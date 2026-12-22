@@ -199,7 +199,9 @@ public static partial class ToolCallHistoryNote
     /// </summary>
     /// <remarks>
     /// A model which sees the note in front of its earlier answers may start writing one of its own.
-    /// Sent back, such a note would claim tool calls which never happened.
+    /// Sent back, such a note would claim tool calls which never happened. An answer drops them once it
+    /// is complete, see ContentText.CompleteText, and the chat leaves them out while the answer streams;
+    /// TextForModel removes them all the same, for a text which holds one nevertheless.
     /// </remarks>
     /// <param name="text">The text of an answer.</param>
     /// <returns>The text without notes.</returns>

@@ -90,6 +90,40 @@ MindWork AI Studio is a cross-platform desktop application for interacting with 
 - **Providers:** Multi-provider architecture supporting OpenAI, Anthropic, Google, Mistral, Perplexity, self-hosted models, and others
 - **Plugin System:** Lua-based plugin system for language packs, configuration, assistants, and model knowledge
 
+## What AI Studio Promises
+
+A few promises set AI Studio apart from other apps, and users and IT departments rely on them. Each one is easy
+to break with a change which seems to be about something else, such as a new export, a button which sends a text
+on, a new tool, or a new kind of data source. So check every change against this list, also when it looks
+unrelated, and whether you work with an agent or without one.
+
+1. **Trust.** Content reaches only providers, tools, and other places which are trusted enough for it, and it takes
+   the restrictions of the place where it was written along wherever it goes: `ChatRestrictions`,
+   `DataSourceRequirements.Of`, `TextLaunchPayload`. See "Sending content on" and "Provider Confidence System" in
+   `app/AGENTS.md`.
+2. **Prompt injections.** Everything which comes from outside, such as files, web pages, mails, data sources, the
+   results of tools which bring such content in, and a text an AI wrote which goes on to another model, passes
+   `PromptInjectionGuardService` before a model reads it. Each tool and each kind of data source calls it itself,
+   so a new one needs the call as well. See "Prompt injection reports" and "Sending content on" in `app/AGENTS.md`,
+   and the area guide of indexing.
+3. **Control by the organization.** An organization can preset or lock every setting through a configuration
+   plugin. See "Enterprise IT Support" in `app/AGENTS.md` and the area guide of the plugin system.
+4. **Local and portable data.** Data stays below the data directory, a backup knows every folder there, stored
+   paths survive a move to another computer, and temporary files stay in the own folder of AI Studio. See "Paths
+   in stored data", "New files and folders in the data or configuration directory", and "Temporary files" in
+   `app/AGENTS.md`.
+5. **Only the app window reaches the app server.** See "Access to the app server" in `app/AGENTS.md` and
+   `runtime/AGENTS.md`.
+6. **Text beyond ASCII works everywhere.** See "Text beyond ASCII" under "Important Development Notes".
+
+**Make the safe way the only one which compiles.** Where a change opens a new path for content, prefer a design in
+which forgetting a promise fails the build or a test: a required parameter, as the restrictions of
+`ContentBlock.CloneApartFromChat`, or a test which checks every place, as `SendToReceiverTests`,
+`ManagedSettingsCoverageTests`, and `AppAccessPipelineTests` do. A list only helps whoever reads it.
+
+**The pull request names them.** The description of every pull request gets the section "Promises": which of them
+the change touches and how it keeps each one, or "none" when it touches none.
+
 ## Building
 
 ### Prerequisites

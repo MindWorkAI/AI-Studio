@@ -93,5 +93,38 @@ public sealed class MarkdownTests
         Assert.That(Markdown.AppendBlock(string.Empty, "**Notice**"), Is.EqualTo("**Notice**"), "With nothing above it, a blank line would only start the text with an empty line.");
     }
 
+    [Test]
+    public void ManyBlankLinesBecomeOne()
+    {
+        var answer = Lines("I'll look that up for you.", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, "**Berlin right now:** about 1 °C.");
+
+        Assert.That(Markdown.CollapseBlankLines(answer), Is.EqualTo(Lines("I'll look that up for you.", string.Empty, "**Berlin right now:** about 1 °C.")), "The blank lines a model writes after thinking or between its tool calls read as one in the chat.");
+    }
+
+    [Test]
+    public void BlankLinesWithSpacesCountAsBlank()
+    {
+        var answer = Lines("First paragraph.", " ", "\t", string.Empty, "Second paragraph.");
+
+        Assert.That(Markdown.CollapseBlankLines(answer), Is.EqualTo(Lines("First paragraph.", string.Empty, "Second paragraph.")));
+    }
+
+    [Test]
+    public void OneBlankLineStays()
+    {
+        var answer = Lines("First paragraph.", string.Empty, "Second paragraph.");
+
+        Assert.That(Markdown.CollapseBlankLines(answer), Is.EqualTo(answer), "One blank line ends a paragraph, so it must stay.");
+    }
+
+    [Test]
+    public void ACodeBlockKeepsItsBlankLines()
+    {
+        var code = Lines("```python", "def first():", "    pass", string.Empty, string.Empty, string.Empty, "def second():", "    pass", "```");
+        var answer = Lines("Here is the code:", string.Empty, string.Empty, string.Empty, code, string.Empty, string.Empty, string.Empty, "That is all.");
+
+        Assert.That(Markdown.CollapseBlankLines(answer), Is.EqualTo(Lines("Here is the code:", string.Empty, code, string.Empty, "That is all.")), "Inside a code block, every line belongs to the code.");
+    }
+
     private static string Lines(params string[] lines) => string.Join('\n', lines);
 }

@@ -4,8 +4,8 @@ namespace AIStudio.Provider.Anthropic;
 /// What one line of a streamed Anthropic messages call has to show to the user.
 /// </summary>
 /// <remarks>
-/// Only text ever shows. Thinking does not: neither of the two paths has ever put it on screen,
-/// and doing so would be a feature of its own rather than a side effect of streaming.
+/// Thinking travels apart from the text, so that it never becomes part of the answer; it only tells
+/// that the model thinks, see ContentStreamChunk.IsReasoning.
 /// </remarks>
 /// <param name="TextDelta">The text this line carried, empty when it carried none.</param>
 /// <param name="Usage">What the provider said the request carried, unknown on every line but the message start.</param>
@@ -26,10 +26,13 @@ public readonly record struct AnthropicStreamPart(string TextDelta, TokenUsage U
     public bool HasContent => this.TextDelta.Length > 0;
 
     /// <summary>
-    /// Whether this line carried thinking of the model, see ContentStreamChunk.IsReasoning.
+    /// Whether this line carried thinking of the model, or opened or closed a block of thoughts, see
+    /// ContentStreamChunk.IsReasoning.
     /// </summary>
     /// <remarks>
-    /// The thinking itself still does not show; only that it happens does.
+    /// The thinking itself still does not show; only that it happens does. The start and the end of a
+    /// block count as well, so that how long the model thought shows also when its thoughts arrive
+    /// without text, as redacted ones always do.
     /// </remarks>
     public bool IsReasoning { get; init; }
 }

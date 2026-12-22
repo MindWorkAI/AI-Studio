@@ -47,7 +47,7 @@ public partial class DataSourceSelectionRow : MSGComponentBase
     {
         DataSourceBlockReason.AWAITING_REINDEX when this.AreUpdatesPaused => TA("This data source is waiting to be indexed again, but its updates are paused. Open your data source settings with the gear icon above to resume them. Until then, it cannot be searched."),
         DataSourceBlockReason.AWAITING_REINDEX => T("This data source is waiting to be indexed again. Until that is finished, it cannot be searched."),
-        DataSourceBlockReason.NEEDS_REPAIR => TA("The index of this data source cannot be read anymore. Open your data source settings with the gear icon above, then use the repair action there."),
+        DataSourceBlockReason.NEEDS_REPAIR => TA("The index of this data source cannot be read anymore. It can be repaired in your data source settings."),
         _ => string.Empty,
     };
 

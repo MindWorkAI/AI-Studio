@@ -28,7 +28,8 @@ public readonly record struct ResponsesStreamPart(string TextDelta, IList<ISourc
     public bool HasContent => this.TextDelta.Length > 0 || this.Sources.Count > 0;
 
     /// <summary>
-    /// Whether this line says that the model reasons, see ContentStreamChunk.IsReasoning.
+    /// Whether this line says that the model reasons, see ContentStreamChunk.IsReasoning: a piece of
+    /// its reasoning arrives, or a reasoning item starts or ends, see ResponsesReasoningItems.
     /// </summary>
     public bool IsReasoning { get; init; }
 }

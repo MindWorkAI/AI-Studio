@@ -61,6 +61,19 @@ public sealed class ChatDraft
     public IReadOnlyList<PreviewedText> PreviewedTexts { get; internal set; } = [];
 
     /// <summary>
+    /// What the texts sent into the draft demand, such as the result of an assistant.
+    /// </summary>
+    /// <remarks>
+    /// Kept apart from what the chat demands, which holds what the example conversation of its chat
+    /// template demands as well. Picking another template for a new chat takes that conversation out,
+    /// while a text sent in stays in the draft, see ChatThread.SwapExampleConversation. Like the
+    /// restrictions of a chat, these only tighten, until sending hands the text to the chat, or until
+    /// the user removed every text of their own, see ChatThread.ForgetTextsSentIn.
+    /// </remarks>
+    [JsonInclude]
+    public ChatRestrictions Restrictions { get; internal set; } = ChatRestrictions.NONE;
+
+    /// <summary>
     /// Whether the draft holds neither text nor attachments.
     /// </summary>
     [JsonIgnore]
@@ -80,6 +93,30 @@ public sealed class ChatDraft
     {
         lock (this.stateLock)
             this.Text = text ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Tightens the draft to what a text sent into it demands, see Restrictions.
+    /// </summary>
+    /// <param name="restrictions">What the text demands.</param>
+    public void RequireRestrictions(ChatRestrictions restrictions)
+    {
+        lock (this.stateLock)
+            this.Restrictions = this.Restrictions.StricterOf(restrictions);
+    }
+
+    /// <summary>
+    /// Lets go of what the texts sent into the draft demanded, once none of them can be left.
+    /// </summary>
+    /// <remarks>
+    /// For a draft without any text of the user, see ChatThread.SwapExampleConversation and
+    /// ChatThread.ForgetTextsSentIn. A draft which still holds such text keeps them, since nobody can
+    /// tell what of the texts sent in is left.
+    /// </remarks>
+    public void ForgetRestrictions()
+    {
+        lock (this.stateLock)
+            this.Restrictions = ChatRestrictions.NONE;
     }
 
     /// <summary>
@@ -208,7 +245,8 @@ public sealed class ChatDraft
     /// </summary>
     /// <remarks>
     /// The texts a preview read go as well. Whoever sends the draft removes those the message went
-    /// without from the provenance store.
+    /// without from the provenance store. What the texts sent in demanded stays with the chat, which
+    /// demanded it all along.
     /// </remarks>
     public void Clear()
     {
@@ -217,6 +255,7 @@ public sealed class ChatDraft
             this.Text = string.Empty;
             this.FileAttachments = [];
             this.PreviewedTexts = [];
+            this.Restrictions = ChatRestrictions.NONE;
         }
     }
 

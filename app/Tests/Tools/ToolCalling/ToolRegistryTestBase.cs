@@ -174,6 +174,13 @@ public abstract class ToolRegistryTestBase
         public string GetDisplayName() => definition.Id;
 
         /// <summary>
+        /// What the tool offers to try; when left out, nothing.
+        /// </summary>
+        public IReadOnlyList<string> TryRequests { get; init; } = [];
+
+        public IReadOnlyList<string> GetTryRequests() => this.TryRequests;
+
+        /// <summary>
         /// The defaults of the settings fields, by field name; when left out, none, as for a tool which names no default.
         /// </summary>
         public IReadOnlyDictionary<string, string> SettingsFieldDefaults { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -258,6 +265,13 @@ public abstract class ToolRegistryTestBase
         public string GetDisplayName() => id;
 
         public string GetDescription() => id;
+
+        /// <summary>
+        /// What the collection offers to try; when left out, nothing.
+        /// </summary>
+        public IReadOnlyList<string> TryRequests { get; init; } = [];
+
+        public IReadOnlyList<string> GetTryRequests() => this.TryRequests;
 
         public PerSourceConfidence? GetPerSourceConfidence() => this.PerSourceConfidence;
     }

@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
 
+using AIStudio.Tools.ToolCallingSystem.Harness;
+
 namespace AIStudio.Provider.OpenAI;
 
 /// <summary>
@@ -22,12 +24,50 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
 {
     private const string DONE = "[DONE]";
     private const string EMPTY_ARGUMENTS = "{}";
+
+    /// <summary>
+    /// The finish reasons of a model which reached a limit of tokens: "length" for its output, and
+    /// "model_length" for its context window, which Mistral reports apart.
+    /// </summary>
+    private static readonly HashSet<string> FINISH_REASONS_OF_A_TOKEN_LIMIT = new(["length", "model_length"], StringComparer.OrdinalIgnoreCase);
     
     private readonly StringBuilder text = new();
     private readonly StringBuilder reasoning = new();
     private readonly List<ToolCallBuilder> toolCalls = [];
     private readonly Dictionary<int, ToolCallBuilder> toolCallsByIndex = [];
     private bool hasReadAnything;
+    private bool hasReadDone;
+    private bool hasReadUsage;
+    private bool hasStreamFailed;
+    private string? finishReason;
+
+    /// <summary>
+    /// Whether there is no round to hand on: the stream broke off with an error, or it said nothing
+    /// at all, which is how a failed request looks from here.
+    /// </summary>
+    /// <remarks>
+    /// Both were reported where they happened, by the stream reader, so neither needs a message of
+    /// its own.
+    /// </remarks>
+    public bool HasFailed => this.hasStreamFailed || !this.hasReadAnything;
+
+    /// <summary>
+    /// How the round ended, read off the end of the stream.
+    /// </summary>
+    /// <remarks>
+    /// A finish reason ends a round, and so do the "[DONE]" and the line which states the usage,
+    /// since both come last. Not every gateway sends all three, so any one of them will do. A
+    /// stream with none of them was cut off. A gateway which sends none of them would have its
+    /// complete answers reported as cut off: losing the second half of an answer without a word
+    /// is worse.
+    /// </remarks>
+    public ToolCallingRoundEnd End => this.finishReason switch
+    {
+        { } reason when FINISH_REASONS_OF_A_TOKEN_LIMIT.Contains(reason) => ToolCallingRoundEnd.TOKEN_LIMIT,
+        not null => ToolCallingRoundEnd.COMPLETE,
+        _ when this.hasReadDone || this.hasReadUsage => ToolCallingRoundEnd.COMPLETE,
+        _ => ToolCallingRoundEnd.CUT_OFF,
+    };
     
     /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
@@ -36,6 +76,12 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
     /// <returns>The text of this event, empty when it carried none.</returns>
     public ChatCompletionStreamPart Process(ServerSentEvent serverSentEvent)
     {
+        if (serverSentEvent.IsStreamFailure)
+            this.hasStreamFailed = true;
+
+        if (serverSentEvent.Data is DONE)
+            this.hasReadDone = true;
+
         if (serverSentEvent.Data.Length is 0 || serverSentEvent.Data is DONE)
             return ChatCompletionStreamPart.Nothing;
 
@@ -66,8 +112,17 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
         // piece of text at some. Read before the choices are looked at, it is not lost in either.
         //
         var usage = line?.Usage?.ToTokenUsage() ?? TokenUsage.UNKNOWN;
+        if (usage.IsKnown)
+            this.hasReadUsage = true;
 
-        var delta = line?.Choices?.FirstOrDefault()?.Delta;
+        //
+        // The finish reason sits on the last line of the choice, which may carry no delta at all:
+        //
+        var choice = line?.Choices?.FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(choice?.FinishReason))
+            this.finishReason = choice.FinishReason;
+
+        var delta = choice?.Delta;
         if (delta is null)
             return WithSources(string.Empty, sources, usage);
 
@@ -87,7 +142,7 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
         {
             if (toolCallDelta is null)
                 continue;
-            
+
             this.Apply(toolCallDelta);
         }
 
@@ -110,9 +165,8 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
     /// </returns>
     /// <remarks>
     /// The end of the stream is the end of the message. There is nothing else to wait for: a
-    /// "[DONE]" is not sent by every gateway, and a finish reason not by every one either. That
-    /// holds for a stream which the provider closed only. A stream which was cut off never gets
-    /// here: its adapter ends the round before, cf. <see cref="ServerSentEventStreamEnd"/>.
+    /// "[DONE]" is not sent by every gateway, and a finish reason not by every one either. Whether
+    /// the model actually finished it is what End tells.
     /// </remarks>
     public ChatCompletionResponseMessage? Build()
     {

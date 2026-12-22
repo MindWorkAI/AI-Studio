@@ -19,6 +19,14 @@ public interface IToolCollection
     public string GetDescription();
 
     /// <summary>
+    /// Two or three requests which show in a chat what the tools of this collection can do together.
+    /// </summary>
+    /// <remarks>
+    /// In place of the requests of its tools, which the chat never asks, see IToolImplementation.GetTryRequests.
+    /// </remarks>
+    public IReadOnlyList<string> GetTryRequests() => [];
+
+    /// <summary>
     /// Whether each source of the content of this collection sets the provider confidence it needs, as each mailbox does.
     /// </summary>
     /// <remarks>

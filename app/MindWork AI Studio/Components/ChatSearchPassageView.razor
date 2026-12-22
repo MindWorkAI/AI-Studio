@@ -1,0 +1,7 @@
+@* One line for each place, which marks the words of the search it shows: *@
+@foreach (var (text, terms) in this.Lines)
+{
+    <div class="chat-search-passage">
+        <SearchHighlightedText Text="@text" Terms="@terms" IsStrong="@true"/>
+    </div>
+}

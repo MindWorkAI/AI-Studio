@@ -1,0 +1,475 @@
+/*
+ * The actions of a message stand in a row below its card, outside of it, since they act on the whole
+ * message and not on a part of its text. Its first icon stands below the text of the card: the card
+ * puts its text 16 pixels in, a small button its icon 5. The buttons keep some room between them, so
+ * each icon reads on its own.
+ *
+ * The row is the gap between two messages: a message adds only a little room above its card, so the
+ * room a hidden row keeps does not pile up on the usual gap.
+ */
+.message-block {
+    margin-top: 4px;
+}
+
+.message-actions {
+    gap: 6px;
+    min-height: 32px;
+    padding-left: 11px;
+}
+
+/*
+ * In a chat, the buttons of the row are the free icons of a row, see --button-height-row in app.css: 32
+ * pixels tall, around an icon of the compact size. The assistants keep MudBlazor's sizes.
+ */
+.message-block.is-chat .message-actions ::deep .mud-icon-button {
+    padding: calc((var(--button-height-row) - var(--icon-size-compact)) / 2);
+}
+
+.message-block.is-chat .message-actions ::deep .mud-icon-button .mud-icon-root {
+    font-size: var(--icon-size-compact);
+}
+
+/*
+ * The time since the message ends the row, after a gap which sets it apart from the buttons: in a chat
+ * in the smallest text of the app, see Typo.caption, elsewhere in the small one. MudText renders it, so
+ * its element carries no scope of this component.
+ */
+.message-actions ::deep .message-time {
+    margin-left: 6px;
+    white-space: nowrap;
+}
+
+/*
+ * In a chat, a prompt shows in a bubble on the right, as wide as its text and at most three quarters
+ * of the page. Its tint is a blue-gray, which is easier on the eyes than a plain gray; purple would
+ * read as a selected item. In both themes, the bubble is a little lighter or darker than the page in
+ * the direction which lifts it off the page: darker than white, lighter than the dark background. A
+ * bubble darker than the dark background reads as a hole in it. MudCard renders the bubble, so its
+ * element carries no scope of this component.
+ *
+ * Design exception C8: no color of the palette fits the bubble; each tint has its value for light and
+ * one for dark mode.
+ */
+.message-block {
+    --prompt-bubble-color: #eaf0f5;
+}
+
+.message-block.is-dark {
+    --prompt-bubble-color: #404757;
+}
+
+.message-block ::deep .prompt-bubble {
+    width: fit-content;
+    max-width: 75%;
+    margin-left: auto;
+    border-radius: 16px;
+    background-color: var(--prompt-bubble-color);
+}
+
+.message-block ::deep .prompt-bubble .mud-card-content {
+    padding: 10px 16px;
+}
+
+/*
+ * In a chat, a long message clamps after four lines of its text and fades out, until Show more opens
+ * it: a prompt from the start, into its bubble, an answer once Collapse all clamped it, into the
+ * page. Tables, code, and formulas are cut like text: the clamp hides what lies below it and splits
+ * nothing. A message clamps only when that hides at least two more lines: Show more takes a line of its
+ * own, so a message hardly longer than the clamp would lose half a line behind the fade and gain
+ * nothing. The page marks every message which is longer than the clamp and this margin with
+ * data-overflows, see watchClamp in app.js. Only such a message clamps to four lines, and only for it
+ * the fade with Show more, and the icon which clamps the message again, appear: a long answer offers
+ * the icon among its actions from the start. An answer still being written has no class message-clamp,
+ * so it offers neither until it is complete.
+ */
+.message-block {
+    --message-clamp-height: 6rem;
+    --message-clamp-margin: 3rem;
+    --message-clamp-fade-color: var(--mud-palette-surface);
+}
+
+.message-block.is-prompt {
+    --message-clamp-fade-color: var(--prompt-bubble-color);
+}
+
+/*
+ * Until the page measured a message, it clamps at the margin, so a message within the margin never
+ * loses a line, and a long one never shows at its full length for a moment.
+ */
+.message-clamp.is-clamped {
+    max-height: calc(var(--message-clamp-height) + var(--message-clamp-margin));
+    overflow: hidden;
+}
+
+.message-clamp.is-clamped[data-overflows] {
+    max-height: var(--message-clamp-height);
+}
+
+/*
+ * The fade of a clamped message and Show more below it are one button, which opens the message: as wide
+ * as the message, and pulled up by the height of the fade, which lies over the last line of the clamp.
+ * Show more stands in a line of its own below the text, so it never covers any of it, and at the side of
+ * the message: at the left in an answer, where its lines start, and at the right in the bubble of a
+ * prompt, which stands at the right of the chat. A button centers its content by itself, so both sides
+ * are set. Show more reads as a link, words only, which are underlined under the pointer. They keep the
+ * color and the weight of a button's text, so they stand out from the faded text.
+ */
+.message-show-more {
+    display: none;
+}
+
+.message-clamp.is-clamped[data-overflows] + .message-show-more {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    margin-top: -1.75rem;
+    padding: 1.75rem 0 0;
+    border: 0;
+    background: linear-gradient(transparent, var(--message-clamp-fade-color)) top / 100% 1.75rem no-repeat;
+    color: var(--mud-palette-primary);
+    font: inherit;
+    font-size: var(--mud-typography-body2-size);
+    font-weight: var(--mud-typography-button-weight);
+    text-align: start;
+    cursor: pointer;
+}
+
+.message-block.is-prompt .message-clamp.is-clamped[data-overflows] + .message-show-more {
+    justify-content: flex-end;
+    text-align: end;
+}
+
+.message-show-more:focus-visible {
+    outline-offset: -2px;
+}
+
+.message-show-more:hover .message-show-more-label,
+.message-show-more:focus-visible .message-show-more-label {
+    text-decoration: underline;
+}
+
+/*
+ * The icon which clamps an opened message again stands among its actions, but only while the message is
+ * longer than the clamp. MudTooltip renders the element around it, so it carries no scope of this
+ * component.
+ */
+.message-block:not(:has(.message-clamp[data-overflows])) .message-actions ::deep .message-show-less {
+    display: none;
+}
+
+/*
+ * The last block of a message keeps no room below it, be it a paragraph, a list, a table, a quote, a
+ * code block, or a formula. MudMarkdown sets that room as important, 20 pixels, and app.css gives a code
+ * block 32. Below an answer, the room would push its actions far away from its text, by a gap which
+ * changes with how the answer ends. It would also make the bubble of a prompt taller at its bottom than
+ * at its top. The text of a message comes in parts, each of them Markdown, a formula, or a step of the
+ * answer, and the list of sources ends an answer which has one: only the end of the last part counts.
+ */
+.message-block ::deep .answer-flow > :last-child,
+.message-block ::deep .answer-flow > .mud-markdown-body:last-child > :last-child {
+    margin-bottom: 0 !important;
+}
+
+/*
+ * A table inside the bubble shows the tint of the bubble, with its lines and stripes, rather than the
+ * white surface of MudBlazor's tables, which would stand out as a box of its own.
+ */
+.message-block ::deep .prompt-bubble .mud-table {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+/*
+ * A quote inside the bubble takes the blue-gray of the bubble, a step darker in light and a step lighter
+ * in dark, so its line and its fill read as part of the bubble rather than as the neutral gray of
+ * MudMarkdown. Quotes in answers keep MudMarkdown's look.
+ *
+ * Design exception C8: the tints of the quotes follow the tint of the bubble, with a value for light and
+ * one for dark mode.
+ */
+.message-block ::deep .prompt-bubble blockquote {
+    border-left-color: #9aaec4;
+    background-color: #dfe7ef;
+}
+
+.message-block.is-dark ::deep .prompt-bubble blockquote {
+    border-left-color: #7f8ca6;
+    background-color: #4a5266;
+}
+
+/*
+ * In a chat, the code of a code block takes the size of the small text, 14 pixels, rather than the
+ * browser's 13 for a font of fixed width, so that the chat shows no size between 12 and 14.
+ */
+.message-block.is-chat ::deep .markdown-code-block pre code {
+    font-size: var(--mud-typography-body2-size);
+}
+
+/*
+ * In dark mode, MudMarkdown's quote in an answer fades into the page: a fill of 4 % white and text in
+ * the secondary color. It reads like a code block of the theme instead, on the color of the code,
+ * with its line and its text brighter.
+ */
+.message-block.is-dark:not(.is-prompt) ::deep blockquote {
+    border-left-color: var(--mud-palette-text-secondary);
+    background-color: var(--mud-markdown-codehightlight-background);
+    color: var(--mud-palette-text-primary);
+}
+
+/*
+ * In a chat, an answer stands on the page without a frame, as its text needs no box to tell it apart
+ * from the prompts. Its code blocks keep their own frame. Its text starts below the name of its author,
+ * past the logo: 16 pixels of the card, 32 of the logo, and 12 between them. Without a frame, the room
+ * of the card below the text only parts the text from its actions, so it keeps 8 of its 16 pixels: the
+ * actions stay closer to their answer than a paragraph to the next one.
+ */
+.message-block ::deep .frameless-message {
+    background-color: transparent;
+}
+
+.message-block ::deep .frameless-message .mud-card-content {
+    padding-bottom: 8px;
+    padding-left: 60px;
+}
+
+/*
+ * The author line of an answer: the logo of its provider on the page, the provider as the selection
+ * names it as its author, and the label of the tools it used. The label looks like a label, not like
+ * a button: a light fill, no outline, and no change under the pointer, since it opens nothing.
+ */
+.answer-author {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 16px 0;
+}
+
+.answer-author ::deep .answer-author-name {
+    font-weight: 500;
+}
+
+.answer-avatar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+}
+
+.answer-avatar ::deep .provider-icon {
+    width: 28px;
+    height: 28px;
+}
+
+/* An older answer keeps the avatar of the AI it had before, at the size of the logo above any other answer. */
+.answer-author ::deep .answer-legacy-avatar {
+    flex: none;
+    width: 32px;
+    height: 32px;
+}
+
+.answer-tools-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 12px;
+    background-color: rgba(0, 0, 0, 0.06);
+    color: var(--mud-palette-text-secondary);
+    font-size: var(--mud-typography-body2-size);
+    white-space: nowrap;
+    cursor: default;
+}
+
+.answer-tools-label ::deep .answer-tools-label-icon {
+    font-size: 16px;
+    color: var(--mud-palette-action-default);
+}
+
+.message-block.is-dark .answer-tools-label {
+    background-color: rgba(255, 255, 255, 0.07);
+}
+
+/*
+ * The parts of an answer in the order they happened: quiet rows in the secondary text color for each step
+ * of thinking and each tool call, between the parts of the text the model wrote. A tool call opens its
+ * arguments and result below its row, behind a line which runs down from its icon. Every other line about
+ * the answer, such as "Writing..." or why it stopped early, is an AnswerStepRow in the same row, so that all
+ * their icons stand in one column.
+ */
+.answer-flow ::deep .answer-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 28px;
+    margin: 2px 0;
+    padding: 2px 6px;
+    color: var(--mud-palette-text-secondary);
+    font-size: var(--mud-typography-body1-size);
+    font-weight: normal;
+    text-transform: none;
+}
+
+.answer-flow ::deep .answer-step .mud-button-label {
+    gap: 8px;
+    min-width: 0;
+}
+
+.answer-flow ::deep .answer-step-icon {
+    flex: none;
+    font-size: 18px;
+    color: var(--mud-palette-action-default);
+}
+
+.answer-step-name {
+    flex: none;
+    color: var(--mud-palette-text-primary);
+}
+
+.answer-step-purpose {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A part of the text which follows a row keeps a little distance to it, as a paragraph does. */
+.answer-flow ::deep .answer-text {
+    margin: 6px 0;
+}
+
+/*
+ * What a tool call was given and what it returned, light and small below its row, each in a gray box of its
+ * own: the arguments as their names and values, the result as text or as its tree. A box scrolls once it is
+ * taller than 240 px, since a page or a search returns far more than anybody reads here.
+ */
+.answer-step-details {
+    align-self: stretch;
+    margin: 2px 0 8px 13px;
+    padding-left: 14px;
+    border-left: 2px solid var(--mud-palette-lines-default);
+}
+
+.answer-step-details-title {
+    margin: 8px 0 2px;
+    color: var(--mud-palette-text-secondary);
+    font-size: var(--mud-typography-body2-size);
+    font-weight: 500;
+}
+
+.answer-step-details-text {
+    font-size: var(--mud-typography-body2-size);
+    overflow-wrap: anywhere;
+}
+
+.answer-step-details-text.is-result {
+    white-space: pre-wrap;
+}
+
+.answer-step-box {
+    max-height: 240px;
+    overflow: auto;
+    padding: 6px 8px;
+    border-radius: 4px;
+    background-color: var(--mud-palette-background-gray);
+}
+
+.answer-step-box .answer-step-details-text {
+    font-size: var(--mud-typography-body2-size);
+    line-height: 20px;
+}
+
+.answer-step-box ::deep .mud-typography {
+    font-size: var(--mud-typography-body2-size);
+    line-height: 20px;
+}
+
+/* The tree of a result in the size of its text: its symbols and arrows, and its rows. */
+.answer-step-box ::deep .mud-treeview-item-content {
+    min-height: 22px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.answer-step-box ::deep .mud-treeview-item-icon,
+.answer-step-box ::deep .mud-treeview-item-arrow {
+    width: 18px;
+    min-width: 0;
+    margin: 0 4px 0 0;
+}
+
+.answer-step-box ::deep .mud-treeview-item-icon .mud-icon-root,
+.answer-step-box ::deep .mud-treeview-item-arrow .mud-icon-root {
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+}
+
+.answer-step-box ::deep .mud-treeview-item-arrow .mud-icon-button {
+    padding: 2px;
+}
+
+/*
+ * The details of an answer, in the card beside its menu: the names on the left, in the secondary
+ * color, what they hold on the right.
+ */
+.answer-details {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 16px;
+    row-gap: 2px;
+    min-width: 260px;
+    max-width: 380px;
+    padding: 8px 16px;
+    font-size: var(--mud-typography-body2-size);
+    line-height: 22px;
+}
+
+/*
+ * Below a prompt bubble, the row stands on the right, with its last button below the end of the text
+ * of the bubble, and the time before the buttons.
+ */
+.message-block.is-prompt .message-actions {
+    justify-content: flex-end;
+    padding-left: 0;
+    padding-right: 11px;
+}
+
+.message-block.is-prompt .message-actions ::deep .message-time {
+    margin-left: 0;
+    margin-right: 6px;
+}
+
+/*
+ * A message whose actions show only under the pointer keeps the room of their row, so nothing moves
+ * when they show up. They show while the pointer is over the message or its row, while the keyboard
+ * is in them, and while their menu is open, which the pointer reaches only by leaving the message.
+ * Transparent rather than hidden, so the keyboard still reaches them. Only focus from the keyboard
+ * counts: a button the user clicked keeps the focus, and would otherwise keep the actions in sight
+ * until the next click elsewhere. Show more of a clamped message stays in sight, since it tells that
+ * the message goes on.
+ */
+.message-block.has-hover-actions .message-actions {
+    opacity: 0;
+}
+
+.message-block.has-hover-actions:hover .message-actions,
+.message-block.has-hover-actions:has(:focus-visible) .message-actions,
+.message-block.has-hover-actions.is-menu-open .message-actions {
+    opacity: 1;
+}
+
+/*
+ * The actions of an answer still being written wait until it is complete, since they would act on
+ * half an answer. Their row keeps its room, so nothing moves when they show up. Hidden rather than
+ * transparent, so neither the pointer nor the keyboard reaches them meanwhile.
+ */
+.message-block.is-being-written .message-actions {
+    visibility: hidden;
+}

@@ -33,6 +33,13 @@ public sealed class MailboxToolCollection : IToolCollection
 
     public string GetDescription() => TA("Lets the AI search, read, and count the mails in your mailboxes, including their attachments.");
 
+    public IReadOnlyList<string> GetTryRequests() =>
+    [
+        TB("Find the mails about the budget from this month"),
+        TB("How many unread mails are in my inbox?"),
+        TB("Summarize the latest mail from the IT service desk"),
+    ];
+
     // The level of the collection is only the lowest a mailbox may ask for, see the remarks above:
     public PerSourceConfidence GetPerSourceConfidence() => new(
         TB("Per mailbox"),

@@ -54,6 +54,23 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task ACollectionSaysWhatToTryInPlaceOfItsTools()
+    {
+        var registry = this.CreateRegistry(
+            [new TestCollection(COLLECTION_ID, ConfidenceLevel.NONE, SEARCH_TOOL_ID) { TryRequests = ["Search with the collection"] }],
+            new TestTool(Definition(SEARCH_TOOL_ID)) { TryRequests = ["Search with the tool"] },
+            new TestTool(Definition()) { TryRequests = ["Use the tool alone"] });
+
+        var catalog = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(catalog.Single(item => item.Id == COLLECTION_ID).TryRequests, Is.EqualTo(new[] { "Search with the collection" }), "The chat lists the collection, so the collection says what to try with its tools.");
+            Assert.That(catalog.Single(item => item.Id == TOOL_ID).TryRequests, Is.EqualTo(new[] { "Use the tool alone" }), "A tool outside a collection says it itself.");
+        }
+    }
+
+    [Test]
     public void ChoosingALevelForOneToolChoosesItForItsWholeCollection()
     {
         var registry = this.CreateCollection(ConfidenceLevel.LOW);

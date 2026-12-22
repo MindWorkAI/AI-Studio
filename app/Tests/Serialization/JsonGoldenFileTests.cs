@@ -96,7 +96,8 @@ public sealed class JsonGoldenFileTests
     /// <summary>
     /// The fixture of the current settings is the one of version V6 with the names of version V7, and without the
     /// tool selection of each component in the settings of the tools, which version V8 moved into the settings of
-    /// the component. The migration has to turn the former fixtures into it without losing a value.
+    /// the component. Its workspace sidebar has the default width, which version V8 gives it in place of the position
+    /// of the splitter. The migration has to turn the former fixtures into it without losing a value.
     /// </summary>
     /// <remarks>
     /// The former fixtures name made-up components in the tool selection, which the migration drops, so the

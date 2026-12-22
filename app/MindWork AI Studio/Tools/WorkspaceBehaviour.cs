@@ -28,6 +28,8 @@ public static partial class WorkspaceBehaviour
         public DateTimeOffset LastEditTime { get; set; }
 
         public bool IsTemporary { get; init; }
+
+        public bool IsNewChat { get; init; }
     }
 
     private sealed class WorkspaceCacheEntry
@@ -134,7 +136,36 @@ public static partial class WorkspaceBehaviour
         return (acquired, semaphore);
     }
 
-    private static WorkspaceTreeChat ToPublicChat(WorkspaceChatCacheEntry chat) => new(chat.WorkspaceId, chat.ChatId, chat.ChatPath, chat.ChatName, chat.LastEditTime, chat.IsTemporary);
+    /// <summary>
+    /// The file which marks a stored chat as the new chat of its place, see ChatThread.IsNewChat.
+    /// </summary>
+    /// <remarks>
+    /// The list reads it next to the file with the name, so it knows the new chat of every place
+    /// without reading a single thread. Storing the chat writes both from the thread.
+    /// </remarks>
+    private const string NEW_CHAT_MARKER_FILE = "newChat";
+
+    /// <summary>
+    /// How much of a message before a word of the search its passage shows at most, see SearchText.FindPassage.
+    /// </summary>
+    /// <remarks>
+    /// The tooltip of a chat in the list shows one passage for each word, so each stays short: about a
+    /// line and a half of the tooltip, enough to see the word in its place.
+    /// </remarks>
+    private const int PASSAGE_CHARACTERS_BEFORE = 20;
+
+    /// <summary>
+    /// How long the passage of a message gets at most, apart from its ellipses, see <see cref="PASSAGE_CHARACTERS_BEFORE"/>.
+    /// </summary>
+    private const int PASSAGE_MAXIMUM_LENGTH = 60;
+
+    private static WorkspaceTreeChat ToPublicChat(WorkspaceChatCacheEntry chat) => new(chat.WorkspaceId, chat.ChatId, chat.ChatPath, chat.ChatName, chat.LastEditTime, chat.IsTemporary, chat.IsNewChat);
+
+    /// <summary>
+    /// Whether the chat in the given directory is the new chat of its place.
+    /// </summary>
+    /// <param name="chatDirectory">The directory of the chat.</param>
+    private static bool IsMarkedAsNewChat(string chatDirectory) => File.Exists(Path.Join(chatDirectory, NEW_CHAT_MARKER_FILE));
 
     private static WorkspaceTreeWorkspace ToPublicWorkspace(WorkspaceCacheEntry workspace) => new(workspace.WorkspaceId,
         workspace.WorkspacePath,
@@ -180,6 +211,7 @@ public static partial class WorkspaceBehaviour
                 ChatName = chatName,
                 LastEditTime = lastEditTime,
                 IsTemporary = false,
+                IsNewChat = IsMarkedAsNewChat(chatPath),
             });
         }
 
@@ -207,6 +239,7 @@ public static partial class WorkspaceBehaviour
                 ChatName = chatName,
                 LastEditTime = lastEditTime,
                 IsTemporary = true,
+                IsNewChat = IsMarkedAsNewChat(tempChatPath),
             });
         }
 
@@ -263,33 +296,71 @@ public static partial class WorkspaceBehaviour
             chats.RemoveAt(existingIndex);
     }
 
-    private static IReadOnlyList<string> ParseSearchTerms(string searchText) => searchText
-        .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-        .Where(term => !string.IsNullOrWhiteSpace(term))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToList();
-
-    private static IReadOnlyList<string> GetMissingTerms(string text, IReadOnlyList<string> terms) => terms
-        .Where(term => text.IndexOf(term, StringComparison.OrdinalIgnoreCase) < 0)
-        .ToList();
-
-    private static bool ChatThreadContainsTerms(ChatThread thread, IReadOnlyList<string> terms)
+    /// <summary>
+    /// Looks for the given words in what the user sees of a thread: the text of its messages and of the
+    /// message not sent yet, the names of the files attached to them, and the titles and addresses of
+    /// their sources.
+    /// </summary>
+    /// <remarks>
+    /// The message not sent yet counts as one of the messages, the last one, as the chat shows it below
+    /// the others: a new chat holds nothing else, and its name is just the beginning of that message.
+    /// The words may be spread over all of these, so every word gets a passage of its own, which shows
+    /// that the chat holds all of them: a passage around one word could show only that one, and other
+    /// words of the search inside words of its own, such as "is" in "this". A passage prefers the text
+    /// of a message, which tells the most, over the name of a file and the title of a source; of each
+    /// kind it comes from the first place, in the order the chat shows its messages.
+    /// </remarks>
+    /// <param name="thread">The thread to search.</param>
+    /// <param name="terms">The words to look for.</param>
+    /// <param name="requiredTerms">The words the thread has to hold, such as those the name of the chat lacks; none for a chat found by its name.</param>
+    /// <returns>Where the thread holds each word it holds, in the order of the words, when it holds the required ones; otherwise null.</returns>
+    private static IReadOnlyList<ChatSearchPassage>? FindTermsInThread(ChatThread thread, IReadOnlyList<string> terms, IReadOnlyCollection<string> requiredTerms)
     {
-        var matchedTerms = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var block in thread.Blocks)
+        var messagePassages = new Dictionary<string, ChatSearchPassage>(StringComparer.OrdinalIgnoreCase);
+        var filePassages = new Dictionary<string, ChatSearchPassage>(StringComparer.OrdinalIgnoreCase);
+        var sourcePassages = new Dictionary<string, ChatSearchPassage>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var block in thread.Blocks.OrderBy(block => block.Time))
         {
-            if (block.HideFromUser || block.Content is not ContentText textContent || string.IsNullOrWhiteSpace(textContent.Text))
+            if (block.HideFromUser || block.Content is not { } content)
                 continue;
 
-            foreach (var term in terms)
-                if (textContent.Text.Contains(term, StringComparison.OrdinalIgnoreCase))
-                    matchedTerms.Add(term);
+            if (content is ContentText { Text: { } text } && !string.IsNullOrWhiteSpace(text))
+                FindTerms(text, messagePassages, term => new(ChatSearchPassageKind.MESSAGE, SearchText.FindPassage(text, [term], PASSAGE_CHARACTERS_BEFORE, PASSAGE_MAXIMUM_LENGTH), term));
 
-            if (matchedTerms.Count == terms.Count)
-                return true;
+            foreach (var file in content.FileAttachments ?? [])
+                FindTerms(file.FileName, filePassages, term => new(ChatSearchPassageKind.ATTACHED_FILE, file.FileName, term));
+
+            foreach (var source in content.Sources ?? [])
+            {
+                var titleAndAddress = string.IsNullOrWhiteSpace(source.Title) ? source.URL : $"{source.Title} ({source.URL})";
+                FindTerms(titleAndAddress, sourcePassages, term => new(ChatSearchPassageKind.SOURCE, titleAndAddress, term));
+            }
         }
 
-        return false;
+        // The message the user has not sent yet, the last one, which shows below the others, in the composer:
+        var unsentText = thread.Draft.Text;
+        if (!string.IsNullOrWhiteSpace(unsentText))
+            FindTerms(unsentText, messagePassages, term => new(ChatSearchPassageKind.MESSAGE, SearchText.FindPassage(unsentText, [term], PASSAGE_CHARACTERS_BEFORE, PASSAGE_MAXIMUM_LENGTH), term));
+
+        foreach (var file in thread.Draft.FileAttachments)
+            FindTerms(file.FileName, filePassages, term => new(ChatSearchPassageKind.ATTACHED_FILE, file.FileName, term));
+
+        var passages = new List<ChatSearchPassage>();
+        foreach (var term in terms)
+            if (messagePassages.TryGetValue(term, out var passage) || filePassages.TryGetValue(term, out passage) || sourcePassages.TryGetValue(term, out passage))
+                passages.Add(passage);
+
+        var isFound = requiredTerms.All(required => passages.Any(passage => string.Equals(passage.Term, required, StringComparison.OrdinalIgnoreCase)));
+        return isFound ? passages : null;
+
+        // Notes the first place of each kind for every word the given place holds:
+        void FindTerms(string place, Dictionary<string, ChatSearchPassage> passagesOfKind, Func<string, ChatSearchPassage> passageOf)
+        {
+            foreach (var term in terms)
+                if (!passagesOfKind.ContainsKey(term) && place.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    passagesOfKind[term] = passageOf(term);
+        }
     }
 
     private static bool WorkspaceNameExistsCore(string workspaceName, Guid excludedWorkspaceId = default)
@@ -299,22 +370,23 @@ public static partial class WorkspaceBehaviour
             string.Equals(workspace.WorkspaceName.Trim(), workspaceName, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static async Task<bool> ThreadContainsTermsAsync(WorkspaceTreeChat chat, IReadOnlyList<string> terms, CancellationToken token)
+    /// <inheritdoc cref="FindTermsInThread"/>
+    private static async Task<IReadOnlyList<ChatSearchPassage>?> FindTermsInThreadAsync(WorkspaceTreeChat chat, IReadOnlyList<string> terms, IReadOnlyCollection<string> requiredTerms, CancellationToken token)
     {
-        var (acquired, semaphore) = await TryAcquireChatSemaphoreAsync(chat.WorkspaceId, chat.ChatId, nameof(ThreadContainsTermsAsync));
+        var (acquired, semaphore) = await TryAcquireChatSemaphoreAsync(chat.WorkspaceId, chat.ChatId, nameof(FindTermsInThreadAsync));
         if (!acquired)
-            return false;
+            return null;
 
         try
         {
             var threadPath = Path.Join(chat.ChatPath, "thread.json");
             if (!File.Exists(threadPath))
-                return false;
+                return null;
 
             var chatData = await File.ReadAllTextAsync(threadPath, Encoding.UTF8, token);
             token.ThrowIfCancellationRequested();
             var thread = JsonSerializer.Deserialize<ChatThread>(chatData, JSON_OPTIONS);
-            return thread is not null && ChatThreadContainsTerms(thread, terms);
+            return thread is null ? null : FindTermsInThread(thread, terms, requiredTerms);
         }
         catch (OperationCanceledException)
         {
@@ -323,7 +395,7 @@ public static partial class WorkspaceBehaviour
         catch (Exception ex)
         {
             LOG.LogWarning(ex, "Failed to search chat thread for workspace '{WorkspaceId}', chat '{ChatId}'.", chat.WorkspaceId, chat.ChatId);
-            return false;
+            return null;
         }
         finally
         {
@@ -331,32 +403,92 @@ public static partial class WorkspaceBehaviour
         }
     }
 
+    /// <summary>
+    /// Finds the chats which hold the given words, in their own names or, when asked for, inside: in their
+    /// messages, sent or not, the names of their attached files, and their sources.
+    /// </summary>
+    /// <remarks>
+    /// When the insides are searched, a chat found by its name gets passages too, as soon as it holds
+    /// any of the words inside: the user sees that the words are in it as well.
+    /// </remarks>
+    /// <param name="chats">The chats to search.</param>
+    /// <param name="terms">The words to find.</param>
+    /// <param name="includeThreadContents">Whether to search the insides, which have to be read from the disk.</param>
+    /// <param name="token">Cancels the search.</param>
     private static async Task<List<WorkspaceSearchResult>> SearchChatsAsync(IReadOnlyList<WorkspaceTreeChat> chats, IReadOnlyList<string> terms, bool includeThreadContents, CancellationToken token)
     {
         var results = new List<WorkspaceSearchResult>();
         foreach (var chat in chats)
         {
             token.ThrowIfCancellationRequested();
-
-            var missingTerms = GetMissingTerms(chat.Name, terms);
-            if (missingTerms.Count == 0)
-            {
-                results.Add(new(chat, NameMatched: true, ThreadMatched: false));
-                continue;
-            }
-
-            if (!includeThreadContents)
-                continue;
-
-            var threadMatched = await ThreadContainsTermsAsync(chat, missingTerms, token);
-            if (threadMatched)
-                results.Add(new(chat, NameMatched: false, ThreadMatched: true));
+            if (await SearchChatAsync(chat, terms, includeThreadContents, requiredTerms => FindTermsInThreadAsync(chat, terms, requiredTerms, token)) is { } result)
+                results.Add(result);
         }
 
         return results;
     }
 
-    private static async Task UpdateCacheAfterChatStored(Guid workspaceId, Guid chatId, string chatDirectory, string chatName, DateTimeOffset lastEditTime)
+    /// <summary>
+    /// Finds the given words in a chat the list knows from memory rather than from the disk: one which
+    /// lives in memory only, see ChatsInMemory, or the open chat, whose stored state may be older than
+    /// what it holds now. The same rule holds as for the stored chats, see <see cref="SearchWorkspaceChatsAsync"/>.
+    /// </summary>
+    /// <param name="chat">The row of the chat in the list, whose name counts.</param>
+    /// <param name="thread">What the chat holds now.</param>
+    /// <param name="searchText">What the user typed.</param>
+    /// <param name="includeThreadContents">Whether to search the content of the chat as well, not only its name.</param>
+    /// <returns>The result, or null when the chat does not hold the words.</returns>
+    public static Task<WorkspaceSearchResult?> SearchChatInMemoryAsync(WorkspaceTreeChat chat, ChatThread thread, string searchText, bool includeThreadContents)
+    {
+        var terms = SearchText.ParseTerms(searchText);
+        return terms.Count == 0
+            ? Task.FromResult<WorkspaceSearchResult?>(null)
+            : SearchChatAsync(chat, terms, includeThreadContents, requiredTerms => Task.FromResult(FindTermsInThread(thread, terms, requiredTerms)));
+    }
+
+    /// <summary>
+    /// Finds the words in one chat: in its own name, and, when asked for, in its content, see
+    /// <see cref="SearchChatsAsync"/>.
+    /// </summary>
+    /// <param name="chat">The chat, whose name counts.</param>
+    /// <param name="terms">The words to find.</param>
+    /// <param name="includeThreadContents">Whether to search the content as well.</param>
+    /// <param name="findInContent">Finds the words of the search in the content of the chat, from wherever the chat is kept, as long as the content holds the given required words.</param>
+    private static async Task<WorkspaceSearchResult?> SearchChatAsync(WorkspaceTreeChat chat, IReadOnlyList<string> terms, bool includeThreadContents, Func<IReadOnlyCollection<string>, Task<IReadOnlyList<ChatSearchPassage>?>> findInContent)
+    {
+        var missingTerms = SearchText.MissingTerms(chat.Name, terms);
+        if (missingTerms.Count == 0)
+            return new WorkspaceSearchResult(chat, NameMatched: true, includeThreadContents ? WithNameLines(await findInContent([]) ?? []) : []);
+
+        if (!includeThreadContents)
+            return null;
+
+        return await findInContent(missingTerms) is { } passages ? new WorkspaceSearchResult(chat, NameMatched: false, WithNameLines(passages)) : null;
+
+        //
+        // Once the content holds a word, every word gets a passage, in the order of the search: a word
+        // which only the name holds shows the name, as it does for a chat whose name holds all words.
+        //
+        IReadOnlyList<ChatSearchPassage> WithNameLines(IReadOnlyList<ChatSearchPassage> contentPassages)
+        {
+            if (contentPassages.Count == 0)
+                return contentPassages;
+
+            var passages = new List<ChatSearchPassage>();
+            foreach (var term in terms)
+            {
+                var contentPassage = contentPassages.Where(passage => string.Equals(passage.Term, term, StringComparison.OrdinalIgnoreCase)).Cast<ChatSearchPassage?>().FirstOrDefault();
+                if (contentPassage is { } found)
+                    passages.Add(found);
+                else if (chat.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    passages.Add(new(ChatSearchPassageKind.NAME, chat.Name, term));
+            }
+
+            return passages;
+        }
+    }
+
+    private static async Task UpdateCacheAfterChatStored(Guid workspaceId, Guid chatId, string chatDirectory, string chatName, DateTimeOffset lastEditTime, bool isNewChat)
     {
         await WORKSPACE_TREE_CACHE_SEMAPHORE.WaitAsync();
         try
@@ -364,7 +496,7 @@ public static partial class WorkspaceBehaviour
             if (!WORKSPACE_TREE_CACHE.IsShellLoaded || WORKSPACE_TREE_CACHE_INVALIDATED)
                 return;
 
-            UpdateCacheAfterChatStoredCore(workspaceId, chatId, chatDirectory, chatName, lastEditTime);
+            UpdateCacheAfterChatStoredCore(workspaceId, chatId, chatDirectory, chatName, lastEditTime, isNewChat);
         }
         finally
         {
@@ -373,7 +505,7 @@ public static partial class WorkspaceBehaviour
     }
 
     /// <summary>Puts a stored chat into the cache. The caller holds the cache semaphore.</summary>
-    private static void UpdateCacheAfterChatStoredCore(Guid workspaceId, Guid chatId, string chatDirectory, string chatName, DateTimeOffset lastEditTime)
+    private static void UpdateCacheAfterChatStoredCore(Guid workspaceId, Guid chatId, string chatDirectory, string chatName, DateTimeOffset lastEditTime, bool isNewChat)
     {
         var chatCacheEntry = new WorkspaceChatCacheEntry
         {
@@ -383,6 +515,7 @@ public static partial class WorkspaceBehaviour
             ChatName = string.IsNullOrWhiteSpace(chatName) ? TB("Unnamed chat") : chatName,
             LastEditTime = lastEditTime,
             IsTemporary = workspaceId == Guid.Empty,
+            IsNewChat = isNewChat,
         };
 
         if (workspaceId == Guid.Empty)
@@ -457,7 +590,7 @@ public static partial class WorkspaceBehaviour
             }
 
             UpdateCacheAfterChatDeletedCore(sourceWorkspaceId, chatId);
-            UpdateCacheAfterChatStoredCore(targetWorkspaceId, chatId, targetDirectory, chatName, lastEditTime);
+            UpdateCacheAfterChatStoredCore(targetWorkspaceId, chatId, targetDirectory, chatName, lastEditTime, IsMarkedAsNewChat(targetDirectory));
         }
         finally
         {
@@ -527,9 +660,21 @@ public static partial class WorkspaceBehaviour
         }
     }
 
+    /// <summary>
+    /// Finds the chats which hold every word of the search, see <see cref="SearchText"/>.
+    /// </summary>
+    /// <remarks>
+    /// Workspaces and chats are found each on their own. A workspace is found when its name holds all
+    /// words. A chat is found when they are spread over its own name and what it holds: its messages, sent
+    /// or not, the names of its attached files, and its sources. The name of its workspace does not count
+    /// for it.
+    /// </remarks>
+    /// <param name="searchText">What the user typed.</param>
+    /// <param name="includeThreadContents">Whether to search the messages too, which have to be read from the disk.</param>
+    /// <param name="token">Cancels the search.</param>
     public static async Task<WorkspaceSearchSnapshot> SearchWorkspaceChatsAsync(string searchText, bool includeThreadContents, CancellationToken token = default)
     {
-        var terms = ParseSearchTerms(searchText);
+        var terms = SearchText.ParseTerms(searchText);
         if (terms.Count == 0)
             return new([], []);
 
@@ -567,9 +712,11 @@ public static partial class WorkspaceBehaviour
         foreach (var workspace in workspaces)
         {
             token.ThrowIfCancellationRequested();
+
+            var isNameMatched = SearchText.MissingTerms(workspace.Name, terms).Count == 0;
             var matchingChats = await SearchChatsAsync(workspace.Chats, terms, includeThreadContents, token);
-            if (matchingChats.Count > 0)
-                matchingWorkspaces.Add(new(workspace.WorkspaceId, workspace.WorkspacePath, workspace.Name, matchingChats));
+            if (matchingChats.Count > 0 || isNameMatched)
+                matchingWorkspaces.Add(new(workspace.WorkspaceId, workspace.WorkspacePath, workspace.Name, matchingChats, isNameMatched));
         }
 
         var matchingTemporaryChats = await SearchChatsAsync(temporaryChats, terms, includeThreadContents, token);
@@ -683,6 +830,25 @@ public static partial class WorkspaceBehaviour
 
     public static string NormalizeWorkspaceName(string workspaceName) => workspaceName.Trim();
 
+    /// <summary>
+    /// The most characters the user may give a workspace, as many as a chat template may have.
+    /// </summary>
+    /// <remarks>
+    /// Only what the user types is checked. A longer name from before the limit, or one an organization's
+    /// chat template names, stays as it is: cutting it short would cut the workspace off from the templates
+    /// which name it, and the list and its menus end every long name with an ellipsis anyway.
+    /// </remarks>
+    public const int MAX_WORKSPACE_NAME_LENGTH = 40;
+
+    /// <summary>
+    /// Tells why a name the user typed for a workspace is too long, or returns null for one which fits,
+    /// see <see cref="MAX_WORKSPACE_NAME_LENGTH"/>.
+    /// </summary>
+    /// <param name="workspaceName">The name, which counts without the spaces around it.</param>
+    public static string? CheckWorkspaceNameLength(string? workspaceName) => NormalizeWorkspaceName(workspaceName ?? string.Empty).Length > MAX_WORKSPACE_NAME_LENGTH
+        ? string.Format(I18N.I.Culture, TB("The workspace name must not exceed {0} characters."), MAX_WORKSPACE_NAME_LENGTH)
+        : null;
+
     public static async Task<bool> IsWorkspaceNameExistingAsync(string workspaceName, Guid excludedWorkspaceId = default)
     {
         var normalizedWorkspaceName = NormalizeWorkspaceName(workspaceName);
@@ -707,24 +873,27 @@ public static partial class WorkspaceBehaviour
         if (string.IsNullOrWhiteSpace(normalizedWorkspaceName))
             return Guid.Empty;
 
-        await WORKSPACE_TREE_CACHE_SEMAPHORE.WaitAsync();
-        try
-        {
-            await EnsureTreeShellLoadedCoreAsync();
-
-            var existingWorkspace = WORKSPACE_TREE_CACHE.Workspaces.Values.FirstOrDefault(workspace =>
-                string.Equals(workspace.WorkspaceName.Trim(), normalizedWorkspaceName, StringComparison.OrdinalIgnoreCase));
-            if (existingWorkspace is not null)
-                return existingWorkspace.WorkspaceId;
-        }
-        finally
-        {
-            WORKSPACE_TREE_CACHE_SEMAPHORE.Release();
-        }
+        var existingWorkspaceId = await FindWorkspaceIdByNameAsync(normalizedWorkspaceName);
+        if (existingWorkspaceId != Guid.Empty)
+            return existingWorkspaceId;
 
         var result = await TryCreateWorkspaceAsync(normalizedWorkspaceName);
         if (result.Success)
             return result.Workspace.WorkspaceId;
+
+        return await FindWorkspaceIdByNameAsync(normalizedWorkspaceName);
+    }
+
+    /// <summary>
+    /// Finds a workspace by its name, without creating it.
+    /// </summary>
+    /// <param name="workspaceName">The name of the workspace, compared without surrounding blanks and regardless of case.</param>
+    /// <returns>The ID of the workspace, or Guid.Empty when there is none of that name.</returns>
+    public static async Task<Guid> FindWorkspaceIdByNameAsync(string workspaceName)
+    {
+        var normalizedWorkspaceName = NormalizeWorkspaceName(workspaceName);
+        if (string.IsNullOrWhiteSpace(normalizedWorkspaceName))
+            return Guid.Empty;
 
         await WORKSPACE_TREE_CACHE_SEMAPHORE.WaitAsync();
         try
@@ -739,6 +908,28 @@ public static partial class WorkspaceBehaviour
         {
             WORKSPACE_TREE_CACHE_SEMAPHORE.Release();
         }
+    }
+
+    /// <summary>
+    /// Finds the stored new chat of a place, see ChatThread.IsNewChat.
+    /// </summary>
+    /// <remarks>
+    /// A place has at most one new chat. Should there be more, e.g., after a backup was restored, the
+    /// one changed last counts; the others stay in the list until the user sends or deletes them.
+    /// </remarks>
+    /// <param name="workspaceId">The workspace, or Guid.Empty for the chats outside of workspaces.</param>
+    /// <returns>Where the chat lies, or null when the place has no stored new chat.</returns>
+    public static async Task<LoadChat?> FindStoredNewChatAsync(Guid workspaceId)
+    {
+        var chats = workspaceId == Guid.Empty
+            ? (await GetOrLoadWorkspaceTreeShellAsync()).TemporaryChats
+            : await GetWorkspaceChatsAsync(workspaceId);
+
+        return chats
+            .Where(chat => chat.IsNewChat)
+            .OrderByDescending(chat => chat.LastEditTime)
+            .Select(chat => (LoadChat?)new LoadChat(chat.WorkspaceId, chat.ChatId))
+            .FirstOrDefault();
     }
 
     /// <summary>
@@ -941,8 +1132,14 @@ public static partial class WorkspaceBehaviour
             FinalizeStagedAttachments(chat, chatDirectory);
             await StoreChatFilesAsync(chat, chatDirectory);
 
+            var newChatMarkerPath = Path.Join(chatDirectory, NEW_CHAT_MARKER_FILE);
+            if (chat.IsNewChat)
+                await File.WriteAllTextAsync(newChatMarkerPath, string.Empty);
+            else if (File.Exists(newChatMarkerPath))
+                File.Delete(newChatMarkerPath);
+
             var lastEditTime = File.GetLastWriteTimeUtc(Path.Join(chatDirectory, "thread.json"));
-            await UpdateCacheAfterChatStored(chat.WorkspaceId, chat.ChatId, chatDirectory, chat.Name, lastEditTime);
+            await UpdateCacheAfterChatStored(chat.WorkspaceId, chat.ChatId, chatDirectory, chat.Name, lastEditTime, chat.IsNewChat);
             return true;
         }
         finally
@@ -957,6 +1154,7 @@ public static partial class WorkspaceBehaviour
     /// </summary>
     /// <param name="dialogService">Used to ask for the name.</param>
     /// <param name="sourceChat">The chat to copy. Its own files and state stay untouched.</param>
+    /// <param name="lastContent">The message of the chat with which the copy ends, or null to copy the whole chat.</param>
     /// <returns>The persisted copy. Null when the user canceled the question, in which case nothing was copied.</returns>
     /// <remarks>
     /// This is the one place that asks for the name of a copy, so every way of copying a chat
@@ -966,7 +1164,7 @@ public static partial class WorkspaceBehaviour
     /// state of the source is not part of the copy: it is rebuilt when the copy gets loaded. When
     /// the copy cannot be written, nothing of it stays behind and the error reaches the caller.
     /// </remarks>
-    public static async Task<ChatThread?> CopyChatAsync(IDialogService dialogService, ChatThread sourceChat)
+    public static async Task<ChatThread?> CopyChatAsync(IDialogService dialogService, ChatThread sourceChat, IContent? lastContent = null)
     {
         var sourceName = string.IsNullOrWhiteSpace(sourceChat.Name) ? TB("Unnamed chat") : sourceChat.Name;
         var dialogParameters = new DialogParameters<SingleInputDialog>
@@ -985,7 +1183,7 @@ public static partial class WorkspaceBehaviour
         if (dialogResult is null || dialogResult.Canceled)
             return null;
 
-        return await CopyChatAsync(sourceChat, (dialogResult.Data as string)!);
+        return await CopyChatAsync(sourceChat, (dialogResult.Data as string)!, lastContent is null ? null : copy => KeepMessagesUpTo(copy, sourceChat, lastContent));
     }
 
     /// <summary>
@@ -1008,7 +1206,8 @@ public static partial class WorkspaceBehaviour
     /// </summary>
     /// <remarks>
     /// A caller which wants the copy to differ from the original, such as compressing a chat, see
-    /// ChatCompression.TurnIntoContinuation, changes it before anything of it is written: only the
+    /// ChatCompression.TurnIntoContinuation, or continuing it from an earlier message, see
+    /// KeepMessagesUpTo, changes it before anything of it is written: only the
     /// transcripts the changed copy still refers to are copied, and the copy reaches the disk only
     /// once, as it is meant to be. When the change fails, nothing of the copy stays behind.
     /// </remarks>
@@ -1050,6 +1249,43 @@ public static partial class WorkspaceBehaviour
             InvalidateWorkspaceTreeCache();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Cuts the copy of a chat back to a message of its original, as a rollback would, see
+    /// ChatThread.RollBackTo. From an answer, the copy ends with that answer. From a prompt, it ends with
+    /// the answer before, and the prompt waits in the composer of the copy, as when editing the last
+    /// prompt, see ChatThread.RemoveForEditing: in place of the message the original waits with. Unlike the
+    /// rollback, nothing deletes a file: the files of the later messages belong to the original.
+    /// </summary>
+    /// <param name="copiedChat">The copy, which holds the same messages in the same order as its original.</param>
+    /// <param name="sourceChat">The original.</param>
+    /// <param name="lastContent">The message of the original from which the copy continues.</param>
+    internal static void KeepMessagesUpTo(ChatThread copiedChat, ChatThread sourceChat, IContent lastContent)
+    {
+        var sourceBlocks = sourceChat.Blocks.OrderBy(x => x.Time).ToList();
+        var lastIndex = sourceBlocks.FindIndex(block => ReferenceEquals(block.Content, lastContent));
+        if (lastIndex < 0)
+            return;
+
+        var copiedBlocks = copiedChat.Blocks.OrderBy(x => x.Time).ToList();
+        var laterBlocks = copiedBlocks.Skip(lastIndex + 1).ToList();
+        foreach (var block in laterBlocks)
+            copiedChat.Blocks.Remove(block);
+
+        var isFromPrompt = sourceBlocks[lastIndex].Role is ChatRole.USER && copiedBlocks[lastIndex].Content is not null;
+        if (isFromPrompt)
+        {
+            copiedChat.Draft = new();
+            copiedChat.RemoveForEditing(copiedBlocks[lastIndex].Content!);
+        }
+
+        if (laterBlocks.Count is 0 && !isFromPrompt)
+            return;
+
+        // Both describe the last retrieval, not a certain message, as for the rollback:
+        copiedChat.AugmentedData = string.Empty;
+        copiedChat.AISelectedDataSources = [];
     }
 
     private static void CopyManagedAttachments(ChatThread chat, string targetChatDirectory)
@@ -1528,27 +1764,66 @@ public static partial class WorkspaceBehaviour
         if (chat is null)
             return true;
 
-        if (askForConfirmation)
-        {
-            var workspaceName = await LoadWorkspaceNameAsync(chat.WorkspaceId);
-            var dialogParameters = new DialogParameters<ConfirmDialog>
-            {
-                {
-                    x => x.Message, (chat.WorkspaceId == Guid.Empty) switch
-                    {
-                        true => string.Format(TA("Are you sure you want to delete the temporary chat '{0}'?"), chat.Name),
-                        false => string.Format(TA("Are you sure you want to delete the chat '{0}' in the workspace '{1}'?"), chat.Name, workspaceName),
-                    }
-                },
-            };
-
-            var dialogReference = await dialogService.ShowAsync<ConfirmDialog>(TB("Delete Chat"), dialogParameters, Dialogs.DialogOptions.FULLSCREEN);
-            var dialogResult = await dialogReference.Result;
-            if (dialogResult is null || dialogResult.Canceled)
-                return false;
-        }
+        if (askForConfirmation && !await AskToDeleteChatAsync(dialogService, chat))
+            return false;
 
         return await DeleteChatWithoutAskingAsync(workspaceId, chatId);
+    }
+
+    /// <summary>
+    /// Asks the user whether to delete the given chat.
+    /// </summary>
+    /// <remarks>
+    /// The one place which words this question, also for a new chat which lives in memory only, see ChatsInMemory.
+    /// </remarks>
+    /// <param name="dialogService">Used to ask.</param>
+    /// <param name="chat">The chat to delete.</param>
+    /// <returns>True when the user agreed.</returns>
+    public static async Task<bool> AskToDeleteChatAsync(IDialogService dialogService, ChatThread chat)
+    {
+        var workspaceName = await LoadWorkspaceNameAsync(chat.WorkspaceId);
+        var dialogParameters = new DialogParameters<ConfirmDialog>
+        {
+            {
+                x => x.Message, (chat.WorkspaceId == Guid.Empty) switch
+                {
+                    true => string.Format(TA("Are you sure you want to delete the chat '{0}'?"), chat.Name),
+                    false => string.Format(TA("Are you sure you want to delete the chat '{0}' in the workspace '{1}'?"), chat.Name, workspaceName),
+                }
+            },
+        };
+
+        var dialogReference = await dialogService.ShowAsync<ConfirmDialog>(TB("Delete Chat"), dialogParameters, Dialogs.DialogOptions.FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        return dialogResult is { Canceled: false };
+    }
+
+    /// <summary>
+    /// Asks the user for a new name of a chat.
+    /// </summary>
+    /// <remarks>
+    /// The one place which words this question, for the menu of a chat in the list and for the menu
+    /// beside the name of the open chat alike.
+    /// </remarks>
+    /// <param name="dialogService">Used to ask.</param>
+    /// <param name="chatName">The name the chat has now, which the field starts with.</param>
+    /// <returns>The new name, or null when the user canceled.</returns>
+    public static async Task<string?> AskForChatNameAsync(IDialogService dialogService, string chatName)
+    {
+        var dialogParameters = new DialogParameters<SingleInputDialog>
+        {
+            { x => x.Message, string.Format(TA("Please enter a new or edit the name for your chat '{0}':"), chatName) },
+            { x => x.InputHeaderText, TB("Chat Name") },
+            { x => x.UserInput, chatName },
+            { x => x.ConfirmText, TB("Rename") },
+            { x => x.ConfirmColor, Color.Info },
+            { x => x.AllowEmptyInput, false },
+            { x => x.EmptyInputErrorMessage, TA("Please enter a chat name.") },
+        };
+
+        var dialogReference = await dialogService.ShowAsync<SingleInputDialog>(TB("Rename Chat"), dialogParameters, Dialogs.DialogOptions.FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        return dialogResult is { Canceled: false, Data: string name } ? name : null;
     }
 
     /// <summary>
@@ -1566,8 +1841,45 @@ public static partial class WorkspaceBehaviour
     /// </remarks>
     internal static async Task<bool> DeleteChatWithoutAskingAsync(Guid workspaceId, Guid chatId)
     {
+        if (!await DeleteChatDirectoryAsync(workspaceId, chatId, beforeDeleting: null))
+            return false;
+
+        // What the chat received goes with it:
+        await ChatProvenance.ForgetChatsAsync([chatId]);
+        return true;
+    }
+
+    /// <summary>
+    /// Takes a chat off the disk while it lives on in memory, because it moves into a place which never stores its chats.
+    /// </summary>
+    /// <remarks>
+    /// Unlike deleting the chat, this keeps what the chat received, since the chat is still there. The
+    /// transcripts of the message being written lie in the directory of the chat, and go back into the
+    /// staging area, from where storing the chat again would take them. A transcript of a sent message
+    /// would go with the directory, but only a new chat moves this way, and it has sent nothing yet.
+    /// </remarks>
+    /// <param name="chat">The chat, which still names the place it is stored in.</param>
+    /// <returns>True when the chat is off the disk, which includes it never having been there. False when another operation holds it.</returns>
+    internal static Task<bool> TakeChatOffDiskAsync(ChatThread chat)
+    {
+        var chatDirectory = GetChatDirectory(chat.WorkspaceId, chat.ChatId);
+        return DeleteChatDirectoryAsync(chat.WorkspaceId, chat.ChatId, beforeDeleting: () => chat.Draft.ReplaceAttachments(attachment =>
+            attachment is ManagedTranscriptAttachment { IsStaged: false } transcript && PathTools.IsInsideDirectory(chatDirectory, transcript.FilePath) && File.Exists(transcript.FilePath)
+                ? ManagedTranscriptAttachment.StageAgain(transcript)
+                : attachment));
+    }
+
+    /// <summary>
+    /// Deletes the directory of a chat, while holding the chat, and removes the chat from the cache.
+    /// </summary>
+    /// <param name="workspaceId">Workspace that owns the chat; an empty id means a temporary chat.</param>
+    /// <param name="chatId">Chat whose directory goes.</param>
+    /// <param name="beforeDeleting">What has to happen while the chat is held, before its directory goes, or null.</param>
+    /// <returns>True when the directory is gone, which includes it never having been there. False when another operation holds the chat.</returns>
+    private static async Task<bool> DeleteChatDirectoryAsync(Guid workspaceId, Guid chatId, Action? beforeDeleting)
+    {
         var chatDirectory = GetChatDirectory(workspaceId, chatId);
-        var (acquired, semaphore) = await TryAcquireChatSemaphoreAsync(workspaceId, chatId, nameof(DeleteChatWithoutAskingAsync));
+        var (acquired, semaphore) = await TryAcquireChatSemaphoreAsync(workspaceId, chatId, nameof(DeleteChatDirectoryAsync));
 
         // Another operation holds the chat, so it stays where it is:
         if (!acquired)
@@ -1575,6 +1887,7 @@ public static partial class WorkspaceBehaviour
 
         try
         {
+            beforeDeleting?.Invoke();
             if (Directory.Exists(chatDirectory))
                 Directory.Delete(chatDirectory, true);
 
@@ -1586,8 +1899,6 @@ public static partial class WorkspaceBehaviour
             ForgetChatSemaphore(workspaceId, chatId);
         }
 
-        // What the chat received goes with it:
-        await ChatProvenance.ForgetChatsAsync([chatId]);
         return true;
     }
 

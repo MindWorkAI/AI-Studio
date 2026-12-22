@@ -1172,7 +1172,7 @@
     "StorageTemporaryMaintenancePolicy": "DELETE_OLDER_THAN_7_DAYS",
     "DisplayBehavior": "TOGGLE_SIDEBAR",
     "IsSidebarVisible": true,
-    "SplitterPosition": 1.5
+    "SidebarWidth": 288
   },
   "IconFinder": {
     "PreselectOptions": true,

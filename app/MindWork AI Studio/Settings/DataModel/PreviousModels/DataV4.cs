@@ -37,7 +37,7 @@ public sealed class DataV4
 
     public DataChat Chat { get; set; } = new();
 
-    public DataWorkspace Workspace { get; set; } = new();
+    public DataWorkspaceV7 Workspace { get; set; } = new();
 
     public DataIconFinder IconFinder { get; set; } = new();
 

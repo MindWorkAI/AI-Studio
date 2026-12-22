@@ -1,6 +1,8 @@
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 
 namespace AIStudio.Tests.Chat;
@@ -22,6 +24,7 @@ public sealed class ChatDraftTests
     private static readonly FileAttachmentImage CHART = new("chart.png", "/documents/chart.png", 4096);
     private static readonly ManagedTranscriptAttachment TRANSCRIPT = new("meeting-transcript-0001.md", "/data/tempChats/meeting-transcript-0001.md", 512, "meeting.mp4", false);
     private static readonly ManagedTranscriptAttachment STAGED_TRANSCRIPT = new("4f1c.md", "/data/tmp/0123456789abcdef0123456789abcdef/4f1c.md", 256, "kickoff.mp4", true);
+    private static readonly ChatRestrictions FROM_MAILBOX = new(ConfidenceLevel.HIGH, DataSourceSecurity.SELF_HOSTED, new(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, OutboundDataOrigin.MAILBOX, "5c9e2a7b-3f1d-4e8a-b6c4-2d7f9a1e3b5c"), []);
 
     [Test]
     public void MirroringTheComposerKeepsATranscriptItDoesNotShowYet()
@@ -167,6 +170,33 @@ public sealed class ChatDraftTests
         var loaded = JsonSerializer.Deserialize<ChatThread>(JsonSerializer.Serialize(thread, WorkspaceBehaviour.JSON_OPTIONS), WorkspaceBehaviour.JSON_OPTIONS)!;
 
         Assert.That(loaded.Draft.PreviewedTexts, Is.EqualTo(new[] { previewed }), "Leaving the chat and coming back must not lose the text, and sending compares the time of the file to the tick.");
+    }
+
+    [Test]
+    public void WhatATextSentInDemandsIsStoredWithTheChat()
+    {
+        var thread = new ChatThread { ChatId = Guid.NewGuid(), Name = "Meeting notes" };
+        thread.Draft.RequireRestrictions(FROM_MAILBOX);
+
+        var loaded = JsonSerializer.Deserialize<ChatThread>(JsonSerializer.Serialize(thread, WorkspaceBehaviour.JSON_OPTIONS), WorkspaceBehaviour.JSON_OPTIONS)!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(loaded.Draft.Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
+            Assert.That(loaded.Draft.Restrictions.OutboundData, Is.EqualTo(FROM_MAILBOX.OutboundData), "Coming back to the chat and picking another template must not lose it.");
+        }
+    }
+
+    [Test]
+    public void SendingHandsWhatTheTextsSentInDemandToTheChat()
+    {
+        var draft = new ChatDraft();
+        draft.SetText("The result of an assistant.");
+        draft.RequireRestrictions(FROM_MAILBOX);
+
+        draft.Clear();
+
+        Assert.That(draft.Restrictions.DemandsAnything, Is.False, "The next message of the chat starts without them; the chat keeps them.");
     }
 
     [Test]

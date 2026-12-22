@@ -19,7 +19,7 @@ public sealed class ContentBlockApartFromChatTests
     {
         var chat = new ChatThread { ChatId = Guid.NewGuid(), Blocks = [Question(Guid.NewGuid()), Answer(Guid.NewGuid())] };
 
-        var template = new ChatThread { ChatId = Guid.NewGuid(), Blocks = chat.Blocks.Select(block => block.CloneApartFromChat()).ToList() };
+        var template = new ChatThread { ChatId = Guid.NewGuid(), Blocks = chat.Blocks.Select(block => block.CloneApartFromChat(chat.CaptureRestrictions())).ToList() };
 
         using (Assert.EnterMultipleScope())
         {
@@ -36,7 +36,7 @@ public sealed class ContentBlockApartFromChatTests
         var transcript = new ManagedTranscriptAttachment("meeting-transcript-0001.md", "/data/tempChats/meeting-transcript-0001.md", 512, "meeting.mp4", false) { ProvenanceId = Guid.NewGuid() };
         var block = new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "Summarize the meeting.", FileAttachments = [transcript] } };
 
-        var attachment = block.CloneApartFromChat().Content!.FileAttachments.Single();
+        var attachment = block.CloneApartFromChat(ChatRestrictions.NONE).Content!.FileAttachments.Single();
 
         using (Assert.EnterMultipleScope())
         {
@@ -55,7 +55,7 @@ public sealed class ContentBlockApartFromChatTests
         var webDocument = new ManagedWebDocumentAttachment("paper-0001.pdf", "/data/tempChats/paper-0001.pdf", 2_048, "https://example.org/paper.pdf", "paper", false) { ProvenanceId = Guid.NewGuid() };
         var block = new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "Summarize the paper.", FileAttachments = [minutes, webDocument] } };
 
-        var clone = block.CloneApartFromChat();
+        var clone = block.CloneApartFromChat(ChatRestrictions.NONE);
 
         // It came in under the restrictions of its chat, which a chat template does not carry into the chats made from it:
         Assert.That(clone.Content!.FileAttachments, Is.EqualTo(new[] { minutes }));
@@ -66,7 +66,7 @@ public sealed class ContentBlockApartFromChatTests
     {
         var visible = new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "Hello" } };
 
-        Assert.That(visible.CloneApartFromChat(true).HideFromUser, Is.True, "A template made from a chat hides its blocks, as before.");
+        Assert.That(visible.CloneApartFromChat(ChatRestrictions.NONE, true).HideFromUser, Is.True, "A template made from a chat hides its blocks, as before.");
     }
 
     private static ContentBlock Question(Guid attachmentId) => new()

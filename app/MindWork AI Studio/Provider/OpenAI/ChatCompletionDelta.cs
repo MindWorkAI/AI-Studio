@@ -37,6 +37,10 @@ public sealed record ChatCompletionDelta
     /// <summary>
     /// Whether the model is reasoning in this fragment, in a field of its own or in a part of the content.
     /// </summary>
+    /// <remarks>
+    /// Only words count. A server whose model has its thinking switched off may still send the blank
+    /// lines of an empty thought, and those must not show the model as thinking.
+    /// </remarks>
     [JsonIgnore]
-    public bool IsReasoning => !string.IsNullOrEmpty(this.ReasoningText) || ChatCompletionContent.HasThinking(this.RawContent);
+    public bool IsReasoning => !string.IsNullOrWhiteSpace(this.ReasoningText) || ChatCompletionContent.HasThinking(this.RawContent);
 }

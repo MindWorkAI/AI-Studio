@@ -1,4 +1,20 @@
 /*
+ * The page of the data sources in the panel of tools and data sources fills the height of the panel.
+ * Only its lists give way, see FramedList: they share the room the choices above them leave, and
+ * scroll on their own. Where even that is too little, the panel scrolls the page.
+ */
+.data-source-page {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/* MudBlazor lets a dropdown grow, which would spread the dropdowns over the room meant for the lists. */
+.data-source-page ::deep .mud-select {
+    flex: none;
+}
+
+/*
  * A plain list renders without markers and without indentation here: something in the global
  * styles takes both off. This is an enumeration of names and wants to read as one, so it states
  * marker, indentation and spacing itself. MudBlazor's Markdown styles fight the same fight for

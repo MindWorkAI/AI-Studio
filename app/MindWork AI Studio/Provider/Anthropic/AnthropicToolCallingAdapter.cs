@@ -17,7 +17,7 @@ namespace AIStudio.Provider.Anthropic;
 /// </remarks>
 public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageBase> baseMessages, string systemPrompt, int maxTokens,
     IDictionary<string, object> apiParameters, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools,
-    Func<ChatRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync) : IToolCallingProviderAdapter
+    Func<ChatRequest, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync) : IToolCallingProviderAdapter
 {
     private readonly List<IMessageBase> internalMessages = [];
     private readonly List<AnthropicToolResultContent> pendingToolResults = [];
@@ -61,22 +61,28 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
         // out with every round: which of them describes the conversation is the loop's decision,
         // which knows which round this is.
         //
-        var streamEnd = new ServerSentEventStreamEnd();
         var accumulator = new AnthropicMessageStreamAccumulator();
-        await foreach (var serverSentEvent in streamRequestAsync(request, streamEnd, token))
+        await foreach (var serverSentEvent in streamRequestAsync(request, token))
         {
             var part = accumulator.Process(serverSentEvent);
-            if (part.HasContent || part.Usage.IsKnown || part.IsReasoning)
+            if (part.HasContent || part.IsReasoning || part.Usage.IsKnown)
                 yield return ToolCallingStreamEvent.TextDelta(new ContentStreamChunk(part.TextDelta, [], Usage: part.Usage) { IsReasoning = part.IsReasoning });
         }
 
-        // A stream which was cut off ends the round without an outcome, cf. IToolCallingProviderAdapter.ExecuteRoundAsync:
-        if (!streamEnd.IsReached)
+        //
+        // A failed request, or a stream which broke off with an error, was reported where it
+        // happened, and there is no round. A round which ended before the model finished it has
+        // nothing to continue from, only the reason why it ended:
+        //
+        if (accumulator.HasFailed)
             yield break;
 
         var response = accumulator.Build();
-        if (response is null)
+        if (response is null || accumulator.End is not ToolCallingRoundEnd.COMPLETE)
+        {
+            yield return ToolCallingStreamEvent.RoundCompleted(ToolCallingRound.EndedEarly(accumulator.End));
             yield break;
+        }
 
         this.lastResponse = response;
         yield return ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(

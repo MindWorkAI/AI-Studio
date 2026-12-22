@@ -310,6 +310,18 @@ public partial class EmbeddedChat : MSGComponentBase
     private readonly Dictionary<string, object?> inputAttributes = new();
 
     /// <summary>
+    /// The attributes of the message field, with the send shortcut as the settings name it right now.
+    /// </summary>
+    private Dictionary<string, object?> InputAttributes
+    {
+        get
+        {
+            this.SettingsManager.InjectSendShortcut(this.inputAttributes);
+            return this.inputAttributes;
+        }
+    }
+
+    /// <summary>
     /// The position in the conversation of the last message which SendMessageAsync sent; null before the first one.
     /// </summary>
     /// <remarks>
@@ -873,9 +885,9 @@ public partial class EmbeddedChat : MSGComponentBase
     };
 
     /// <summary>
-    /// Sends the message when the user releases the shortcut they chose for the chat.
+    /// Sends the message when the user presses the shortcut they chose for the chat, see SendBehaviorExtensions.IsSendShortcut.
     /// </summary>
-    /// <param name="keyEvent">The key released.</param>
+    /// <param name="keyEvent">The key pressed.</param>
     private async Task InputKeyEventAsync(KeyboardEventArgs keyEvent)
     {
         if (this.SettingsManager.ConfigurationData.Chat.ShortcutSendBehavior.IsSendShortcut(keyEvent))

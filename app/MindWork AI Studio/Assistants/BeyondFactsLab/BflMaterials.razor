@@ -67,7 +67,7 @@
                             <MudText Typo="Typo.caption">@T("Its files may be damaged, or a newer version of AI Studio stored it.")</MudText>
                         }
                     </MudStack>
-                    <MudTooltip Text="@T("Remove material")">
+                    <MudTooltip Text="@T("Remove material")" ShowOnFocus="@false">
                         <MudIconButton Icon="@AppIcons.DELETE" Size="Size.Small" OnClick="@(() => this.DeleteAsync(entry))"/>
                     </MudTooltip>
                 </MudStack>

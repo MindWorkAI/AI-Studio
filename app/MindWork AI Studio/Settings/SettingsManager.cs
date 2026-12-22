@@ -467,6 +467,15 @@ public sealed class SettingsManager
     public void InjectSpellchecking(Dictionary<string, object?> attributes) => attributes["spellcheck"] = this.ConfigurationData.App.EnableSpellchecking ? "true" : "false";
 
     /// <summary>
+    /// Names the send shortcut of the chat on a message field, see SendBehaviorExtensions.SendShortcutName.
+    /// </summary>
+    /// <remarks>
+    /// Call it whenever the field renders, not once: the script and IsSendShortcut have to agree on
+    /// the shortcut, also right after the person chose another one.
+    /// </remarks>
+    public void InjectSendShortcut(Dictionary<string, object?> attributes) => attributes[SendBehaviorExtensions.SEND_SHORTCUT_ATTRIBUTE] = this.ConfigurationData.Chat.ShortcutSendBehavior.SendShortcutName;
+
+    /// <summary>
     /// The global minimum confidence level; NONE when neither the user nor the organization enforces one.
     /// </summary>
     public ConfidenceLevel GlobalMinimumConfidenceLevel => this.ConfigurationData.Confidence is { EnforceGlobalMinimumConfidence: true, GlobalMinimumConfidence: not ConfidenceLevel.NONE and not ConfidenceLevel.UNKNOWN }
@@ -1055,7 +1064,7 @@ public sealed class SettingsManager
     /// <returns>The trimmed name of the workspace, or null to keep the chat where it would go anyway.</returns>
     public string? GetChatTemplateWorkspaceName(ChatTemplate chatTemplate)
     {
-        if (string.IsNullOrWhiteSpace(chatTemplate.WorkspaceName) || this.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.DISABLE_WORKSPACES)
+        if (string.IsNullOrWhiteSpace(chatTemplate.WorkspaceName) || !this.ConfigurationData.Workspace.CanChatsGoIntoWorkspaces)
             return null;
 
         return chatTemplate.WorkspaceName.Trim();

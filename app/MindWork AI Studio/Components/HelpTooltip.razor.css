@@ -1,0 +1,42 @@
+/*
+ * An explanation can run to a few sentences, so it wraps at a width which reads well, in the size of the
+ * body text, justified as the help below the fields was before.
+ */
+.help-tooltip-text {
+    max-width: 22rem;
+    font-size: var(--mud-typography-body2-size);
+    line-height: var(--mud-typography-body2-lineheight);
+    text-align: justify;
+    hyphens: auto;
+    word-break: auto-phrase;
+}
+
+/*
+ * The card is as wide as its longest request, so each request stays on one line and nothing scrolls.
+ * The explanation takes no part in that width and wraps within it instead, see the width of zero below.
+ * A card without requests, or with short ones only, keeps a width at which the explanation reads well.
+ */
+.help-card {
+    width: max-content;
+    min-width: 18rem;
+    max-width: min(30rem, 90vw);
+    padding-top: 8px;
+}
+
+.help-card-text {
+    width: 0;
+    min-width: 100%;
+    padding: 0 16px 8px;
+    font-size: var(--mud-typography-body2-size);
+    line-height: var(--mud-typography-body2-lineheight);
+    text-align: justify;
+    hyphens: auto;
+    word-break: auto-phrase;
+}
+
+.help-card-try {
+    padding: 4px 16px 2px;
+    font-size: var(--mud-typography-caption-size);
+    line-height: var(--mud-typography-caption-lineheight);
+    color: var(--mud-palette-text-secondary);
+}

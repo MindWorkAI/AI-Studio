@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Components;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.PluginSystem;
 
 using Microsoft.AspNetCore.Components;
 
@@ -139,6 +140,128 @@ public partial class ChatTemplateDialog : MSGComponentBase
     // We get the form reference from Blazor code to validate it manually:
     private MudForm form = null!;
 
+    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ChatTemplateDialog).Namespace, nameof(ChatTemplateDialog));
+
+    /// <summary>
+    /// Lets the user fill in a new chat template and stores it once saved.
+    /// </summary>
+    /// <remarks>
+    /// Every new template comes this way, whether the user adds, imports, or creates it from a chat, so
+    /// each one gets the next number and reaches every place which lists the templates.
+    /// </remarks>
+    /// <param name="dialogService">The dialog service of the caller.</param>
+    /// <param name="settingsManager">The settings which keep the templates.</param>
+    /// <param name="parameters">What the dialog starts with, such as an imported template or the chat to build on.</param>
+    /// <param name="isImport">Whether the template comes from an import, which the organization may lock meanwhile.</param>
+    /// <returns>True when a template was stored.</returns>
+    public static async Task<bool> AddAsync(IDialogService dialogService, SettingsManager settingsManager, DialogParameters<ChatTemplateDialog> parameters, bool isImport)
+    {
+        var dialogReference = await dialogService.ShowAsync<ChatTemplateDialog>(TB("Add Chat Template"), parameters, DialogOptions.FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        if (dialogResult is null || dialogResult.Canceled)
+            return false;
+
+        //
+        // An organization can lock the import while the user is still filling in the form, e.g.,
+        // with a new version of its configuration plugin. Hence, the permission is checked once
+        // more before the imported chat template is stored:
+        //
+        if (isImport && !settingsManager.ConfigurationData.App.CanImportConfigurationSnippet(PluginConfigurationObjectType.CHAT_TEMPLATE))
+            return false;
+
+        var addedChatTemplate = (ChatTemplate)dialogResult.Data!;
+        addedChatTemplate = addedChatTemplate with { Num = settingsManager.ConfigurationData.NextChatTemplateNum++ };
+        settingsManager.ConfigurationData.ChatTemplates.Add(addedChatTemplate);
+
+        await settingsManager.StoreSettings();
+        await MessageBus.INSTANCE.SendMessage<bool>(null, Event.CONFIGURATION_CHANGED);
+        return true;
+    }
+
+    /// <summary>
+    /// Lets the user build a new chat template on the given chat, see <see cref="AddAsync"/>.
+    /// </summary>
+    /// <remarks>
+    /// The template menu of the composer and the menu beside the name of the open chat both offer this,
+    /// so both start the dialog alike.
+    /// </remarks>
+    /// <param name="dialogService">The dialog service of the caller.</param>
+    /// <param name="settingsManager">The settings which keep the templates.</param>
+    /// <param name="chat">The chat the template starts from.</param>
+    /// <returns>True when a template was stored.</returns>
+    public static Task<bool> AddFromChatAsync(IDialogService dialogService, SettingsManager settingsManager, ChatThread? chat)
+    {
+        var parameters = new DialogParameters<ChatTemplateDialog>
+        {
+            { x => x.IsEditing, false },
+            { x => x.CreateFromExistingChatThread, true },
+            { x => x.ExistingChatThread, chat },
+        };
+
+        return AddAsync(dialogService, settingsManager, parameters, isImport: false);
+    }
+
+    /// <summary>
+    /// Lets the user change one of their chat templates and stores the change once saved.
+    /// </summary>
+    /// <remarks>
+    /// The templates of an organization cannot be changed, see <see cref="ViewAsync"/>.
+    /// </remarks>
+    /// <param name="dialogService">The dialog service of the caller.</param>
+    /// <param name="settingsManager">The settings which keep the templates.</param>
+    /// <param name="chatTemplate">The template to change.</param>
+    /// <returns>True when the template was changed.</returns>
+    public static async Task<bool> EditAsync(IDialogService dialogService, SettingsManager settingsManager, ChatTemplate chatTemplate)
+    {
+        if (chatTemplate == ChatTemplate.NO_CHAT_TEMPLATE || chatTemplate.IsEnterpriseConfiguration)
+            return false;
+
+        var dialogReference = await dialogService.ShowAsync<ChatTemplateDialog>(TB("Edit Chat Template"), CreateParameters(chatTemplate, isEditing: true), DialogOptions.FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        if (dialogResult is null || dialogResult.Canceled)
+            return false;
+
+        var editedChatTemplate = (ChatTemplate)dialogResult.Data!;
+        var chatTemplates = settingsManager.ConfigurationData.ChatTemplates;
+        chatTemplates[chatTemplates.IndexOf(chatTemplate)] = editedChatTemplate;
+
+        await settingsManager.StoreSettings();
+        await MessageBus.INSTANCE.SendMessage<bool>(null, Event.CONFIGURATION_CHANGED);
+        return true;
+    }
+
+    /// <summary>
+    /// Shows a chat template without letting the user change it, as the templates of an organization.
+    /// </summary>
+    /// <param name="dialogService">The dialog service of the caller.</param>
+    /// <param name="chatTemplate">The template to show.</param>
+    public static Task ViewAsync(IDialogService dialogService, ChatTemplate chatTemplate) => dialogService.ShowAsync<ChatTemplateDialog>(TB("View Chat Template"), CreateParameters(chatTemplate, isEditing: true, isReadOnly: true), DialogOptions.FULLSCREEN);
+
+    /// <summary>
+    /// What the dialog starts with to show an existing chat template, such as one to edit or to import.
+    /// </summary>
+    /// <param name="chatTemplate">The template to show.</param>
+    /// <param name="isEditing">Whether the template exists already, rather than being added.</param>
+    /// <param name="isReadOnly">Whether the user may only look at the template.</param>
+    public static DialogParameters<ChatTemplateDialog> CreateParameters(ChatTemplate chatTemplate, bool isEditing, bool isReadOnly = false) => new()
+    {
+        { x => x.DataNum, chatTemplate.Num },
+        { x => x.DataId, chatTemplate.Id },
+        { x => x.DataName, chatTemplate.Name },
+        { x => x.DataSystemPrompt, chatTemplate.SystemPrompt },
+        { x => x.PredefinedUserPrompt, chatTemplate.PredefinedUserPrompt },
+        { x => x.IsEditing, isEditing },
+        { x => x.IsReadOnly, isReadOnly },
+        { x => x.ExampleConversation, chatTemplate.ExampleConversation },
+        { x => x.FileAttachments, chatTemplate.FileAttachments },
+        { x => x.AllowProfileUsage, chatTemplate.AllowProfileUsage },
+        { x => x.ToolIds, chatTemplate.ToolIds },
+        { x => x.DataSourceOptions, chatTemplate.DataSourceOptions },
+        { x => x.ProfileId, chatTemplate.ProfileId },
+        { x => x.ProviderId, chatTemplate.ProviderId },
+        { x => x.WorkspaceName, chatTemplate.WorkspaceName },
+    };
+
     #region Overrides of ComponentBase
 
     protected override async Task OnInitializedAsync()
@@ -175,7 +298,8 @@ public partial class ChatTemplateDialog : MSGComponentBase
         if(this.IsEditing)
             this.dataEditingPreviousName = this.DataName.ToLowerInvariant();
 
-        // An edited template brings its conversation and attachments along, and so does an imported one:
+        // An edited template brings its conversation and attachments along, and so does an imported one.
+        // The messages keep what they carry, see ChatTemplate.CollectRestrictions:
         this.dataExampleConversation = this.ExampleConversation.Select(n => n.DeepClone()).ToList();
         this.fileAttachments = [..this.FileAttachments];
         this.attachmentsToRelink = this.AttachmentsToRelink.Select(path => (path, string.Empty)).ToList();
@@ -183,7 +307,10 @@ public partial class ChatTemplateDialog : MSGComponentBase
         if (this.CreateFromExistingChatThread && this.ExistingChatThread is not null)
         {
             this.DataSystemPrompt = this.ExistingChatThread.SystemPrompt;
-            this.dataExampleConversation = this.ExistingChatThread.Blocks.Select(n => n.CloneApartFromChat(true)).ToList();
+
+            // Each message brings along what the chat read, and so what the chat demands:
+            var restrictionsOfChat = this.ExistingChatThread.CaptureRestrictions();
+            this.dataExampleConversation = this.ExistingChatThread.Blocks.Select(n => n.CloneApartFromChat(restrictionsOfChat, true)).ToList();
             this.DataName = this.ExistingChatThread.Name;
         }
 
@@ -265,17 +392,18 @@ public partial class ChatTemplateDialog : MSGComponentBase
                                                   && this.SettingsManager.GetChatTemplateProvider(this.selectedProviderId) == AIStudio.Settings.Provider.NONE;
 
     /// <summary>
-    /// Whether workspaces are switched off, so that a workspace of this template has no effect for now.
+    /// Whether no new chat goes into a workspace right now, because workspaces are switched off or chats
+    /// in workspaces are not stored, so that a workspace of this template has no effect for now.
     /// </summary>
-    private bool AreWorkspacesDisabled => this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.DISABLE_WORKSPACES;
+    private bool AreWorkspacesDisabled => !this.SettingsManager.ConfigurationData.Workspace.CanChatsGoIntoWorkspaces;
 
     /// <summary>
     /// Whether the workspace of this template can be changed right now.
     /// </summary>
     /// <remarks>
-    /// Not while workspaces are switched off: a choice made then would take effect for no chat,
-    /// and nothing in the chat would say so. A workspace the template already names stays as it
-    /// is, so it applies again once workspaces are back.
+    /// Not while no new chat goes into a workspace: a choice made then would take effect for no chat,
+    /// and nothing in the chat would say so. A workspace the template already names stays as it is, so
+    /// it applies again once new chats go into workspaces again.
     /// </remarks>
     private bool IsWorkspaceChoiceLocked => this.IsReadOnly || this.AreWorkspacesDisabled;
 

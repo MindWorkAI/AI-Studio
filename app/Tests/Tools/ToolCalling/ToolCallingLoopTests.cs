@@ -188,6 +188,43 @@ public sealed class ToolCallingLoopTests
         }
     }
     
+    [TestCase(ToolCallingRoundEnd.TOKEN_LIMIT)]
+    [TestCase(ToolCallingRoundEnd.CUT_OFF)]
+    public async Task ARoundWhichEndedEarlyKeepsItsTextAndRunsNothing(ToolCallingRoundEnd end)
+    {
+        //
+        // The answer which stopped right after "let me look that up": what was written stays, but
+        // the conversation does not go on as if the round had finished.
+        //
+        var adapter = new ScriptedAdapter(
+            [Text(PREAMBLE), EndedEarly(end, PREAMBLE, [Call("call-1")])],
+            [Text(ANSWER), Completed(ANSWER)]);
+
+        var chunks = await Collect(adapter);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(string.Concat(chunks.Select(chunk => chunk.Content)), Is.EqualTo(PREAMBLE), "What was written so far stays, and nothing is added to it.");
+            Assert.That(adapter.Recordings, Is.Empty, "A call of a round which ended early may be cut off itself, so it is not run.");
+            Assert.That(chunks[^1].End, Is.EqualTo(end), "The answer keeps why it is incomplete, see ContentText.End.");
+            Assert.That(chunks.SkipLast(1).Select(chunk => chunk.End), Has.All.EqualTo(ToolCallingRoundEnd.COMPLETE), "Only the last chunk says how the answer ended.");
+        }
+    }
+
+    [Test]
+    public async Task AnAnswerWhichEndedEarlyAfterAToolIsNotPassedOffAsNoAnswer()
+    {
+        //
+        // The round after a tool call stopped before it said anything. That is no model which chose
+        // to say nothing, and the text for that would blame the wrong one.
+        //
+        var written = await Run(new ScriptedAdapter(
+            [Completed(string.Empty, [Call("call-1")])],
+            [EndedEarly(ToolCallingRoundEnd.CUT_OFF)]));
+
+        Assert.That(written, Does.Not.Contain(NO_ANSWER));
+    }
+
     [Test]
     public async Task ACallWithoutAnIdEndsTheConversation()
     {
@@ -292,6 +329,31 @@ public sealed class ToolCallingLoopTests
     }
 
     [Test]
+    public async Task AStopWhichCutOffARoundIsNoEarlyEnd()
+    {
+        //
+        // The stream reader ends a stream which the user stopped without an error, so the adapter
+        // completes the round as one which was cut off. The user knows why the answer is incomplete:
+        // the answer does not say so, and no call of the round runs.
+        //
+        using var cancellation = new CancellationTokenSource();
+        var adapter = new ScriptedAdapter(
+            [EndedEarly(ToolCallingRoundEnd.CUT_OFF, PREAMBLE, [Call("call-1")])],
+            [Text(ANSWER), Completed(ANSWER)])
+        {
+            CancelAfterFirstEvent = cancellation,
+        };
+
+        var chunks = await Collect(adapter, cancellation.Token);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chunks.Select(chunk => chunk.End), Has.All.EqualTo(ToolCallingRoundEnd.COMPLETE), "An answer the user stopped never carries an early end, see ContentStreamChunk.End.");
+            Assert.That(adapter.Recordings, Is.Empty, "Nothing is recorded and nothing is run once the user said stop.");
+        }
+    }
+
+    [Test]
     public async Task OnlyTheFirstRoundsUsageReachesTheAnswer()
     {
         //
@@ -389,6 +451,9 @@ public sealed class ToolCallingLoopTests
     private static ToolCallingStreamEvent Completed(string text, IReadOnlyList<ToolCallingRequestedCall>? calls = null, IReadOnlyList<ISource>? sources = null)
         => ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(text, calls ?? [], sources ?? []));
     
+    private static ToolCallingStreamEvent EndedEarly(ToolCallingRoundEnd end, string text = "", IReadOnlyList<ToolCallingRequestedCall>? calls = null)
+        => ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(text, calls ?? [], []) { End = end });
+
     private static ToolCallingRequestedCall Call(string callId) => new(callId, "some_tool", "{}", true);
     
     private static async Task<string> Run(ScriptedAdapter adapter) => string.Concat((await Collect(adapter)).Select(chunk => chunk.Content));

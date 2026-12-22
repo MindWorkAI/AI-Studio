@@ -1,6 +1,7 @@
 using AIStudio.Provider;
 using AIStudio.Tools;
 using AIStudio.Provider.OpenAI;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 
 namespace AIStudio.Tests.Provider.ToolCalling;
 
@@ -130,22 +131,30 @@ public sealed class ChatCompletionToolCallAccumulatorTests
             Assert.That(message.Content, Is.EqualTo("The answer."), "And it is not mixed into the answer.");
         }
     }
-    
+
     [Test]
-    public void ReasoningSaysThatTheModelReasons()
+    public void ReasoningGoesOutApartFromTheText()
     {
+        //
+        // vLLM and DeepSeek name it reasoning_content, Ollama, OpenRouter, and Groq reasoning. Either
+        // way it tells that the model thinks, apart from the answer, and goes back with the next round.
+        //
         var accumulator = new ChatCompletionToolCallAccumulator();
         var parts = Lines(
-                """{"choices":[{"index":0,"delta":{"reasoning_content":"Thinking about it."}}]}""",
+                """{"choices":[{"index":0,"delta":{"reasoning_content":"Thinking "}}]}""",
+                """{"choices":[{"index":0,"delta":{"reasoning":"further."}}]}""",
                 """{"choices":[{"index":0,"delta":{"content":"The answer."}}]}""")
             .Select(accumulator.Process)
             .ToList();
 
+        var message = accumulator.Build();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(parts[0].IsReasoning, Is.True, "A reasoning delta tells the user why no text arrives yet.");
-            Assert.That(parts[0].HasContent, Is.False, "The reasoning itself still does not show.");
-            Assert.That(parts[1].IsReasoning, Is.False, "Text is the answer, not reasoning.");
+            Assert.That(parts.Take(2).All(part => part.IsReasoning), Is.True, "Each piece of reasoning tells the user why no text arrives yet, under either name.");
+            Assert.That(parts.Take(2).Any(part => part.HasContent), Is.False, "Reasoning alone is no text of the answer.");
+            Assert.That(parts[2].IsReasoning, Is.False, "Text is the answer, not reasoning.");
+            Assert.That(message!.Content, Is.EqualTo("The answer."), "The answer holds its text alone.");
+            Assert.That(message.ReasoningContent, Is.EqualTo("Thinking further."), "What goes back with the next round is all of the reasoning, under either name.");
         }
     }
 
@@ -304,13 +313,72 @@ public sealed class ChatCompletionToolCallAccumulatorTests
         }
     }
 
-    private static ChatCompletionResponseMessage? Read(params string[] data)
+    [TestCase("stop")]
+    [TestCase("tool_calls")]
+    public void AFinishReasonEndsTheRound(string finishReason)
+    {
+        var accumulator = Accumulate(
+            """{"choices":[{"index":0,"delta":{"content":"Hello."}}]}""",
+            $$"""{"choices":[{"index":0,"delta":{},"finish_reason":"{{finishReason}}"}]}""");
+
+        Assert.That(accumulator.End, Is.EqualTo(ToolCallingRoundEnd.COMPLETE), "The model finished the round and said so, also without a [DONE] after it.");
+    }
+
+    [TestCase("length")]
+    [TestCase("model_length")]
+    public void AModelOutOfTokensReachedTheTokenLimit(string finishReason)
+    {
+        var accumulator = Accumulate(
+            """{"choices":[{"index":0,"delta":{"content":"I will check this with a"}}]}""",
+            $$"""{"choices":[{"index":0,"delta":{},"finish_reason":"{{finishReason}}"}]}""",
+            "[DONE]");
+
+        Assert.That(accumulator.End, Is.EqualTo(ToolCallingRoundEnd.TOKEN_LIMIT), "A stream which closed properly can still carry an answer the model could not finish.");
+    }
+
+    [TestCase("[DONE]")]
+    [TestCase("""{"choices":[],"usage":{"prompt_tokens":1200,"completion_tokens":2}}""")]
+    public void AGatewayWithoutAFinishReasonEndsTheRoundWithWhatComesLast(string lastLine)
+    {
+        var accumulator = Accumulate("""{"choices":[{"index":0,"delta":{"content":"Hello."}}]}""", lastLine);
+
+        Assert.That(accumulator.End, Is.EqualTo(ToolCallingRoundEnd.COMPLETE), "Either of the two lines which close a stream tells that it was not cut off.");
+    }
+
+    [Test]
+    public void AStreamWhichJustStoppedWasCutOff()
+    {
+        //
+        // What a proxy leaves behind when it closes a connection which has been quiet for too
+        // long: a stream which ends cleanly, in the middle of the answer.
+        //
+        var accumulator = Accumulate("""{"choices":[{"index":0,"delta":{"content":"I will check this out with a tool."}}]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(accumulator.HasFailed, Is.False, "Nobody reported this end, so the user has not heard of it yet.");
+            Assert.That(accumulator.End, Is.EqualTo(ToolCallingRoundEnd.CUT_OFF), "No finish reason, no [DONE], and no usage: the model did not get to finish.");
+        }
+    }
+
+    [Test]
+    public void AStreamWhichBrokeOffWithAnErrorHasFailed()
+    {
+        var accumulator = Accumulate("""{"choices":[{"index":0,"delta":{"content":"Hel"}}]}""");
+        accumulator.Process(ServerSentEvent.STREAM_FAILURE);
+
+        Assert.That(accumulator.HasFailed, Is.True, "The stream reader told the user about the error already, and a second message would say the same.");
+    }
+
+    private static ChatCompletionResponseMessage? Read(params string[] data) => Accumulate(data).Build();
+
+    private static ChatCompletionToolCallAccumulator Accumulate(params string[] data)
     {
         var accumulator = new ChatCompletionToolCallAccumulator();
         foreach (var serverSentEvent in Lines(data))
             accumulator.Process(serverSentEvent);
 
-        return accumulator.Build();
+        return accumulator;
     }
     
     private static IEnumerable<ServerSentEvent> Lines(params string[] data) => data.Select(Event);

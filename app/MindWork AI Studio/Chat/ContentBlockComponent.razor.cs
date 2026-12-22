@@ -1,10 +1,16 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
 using AIStudio.Components;
 using AIStudio.Dialogs;
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 using Microsoft.AspNetCore.Components;
 
 namespace AIStudio.Chat;
@@ -16,11 +22,25 @@ public partial class ContentBlockComponent : MSGComponentBase
 {
     private const string CHAT_MATH_SYNC_FUNCTION = "chatMath.syncContainer";
     private const string CHAT_MATH_DISPOSE_FUNCTION = "chatMath.disposeContainer";
+    private const string WATCH_CLAMP_FUNCTION = "watchClamp";
+    private const string REMEMBER_MESSAGE_ANCHOR_FUNCTION = "rememberMessageAnchor";
+    private const string RESTORE_CHAT_ANCHOR_FUNCTION = "restoreChatAnchor";
 
     /// <summary>
     /// How many files of an answer the export menu lists one by one; beyond that, it groups them by kind.
     /// </summary>
     private const int MAX_FILES_WITHOUT_SUBMENUS = 5;
+
+    /// <summary>
+    /// How long a step of thinking takes at least, as its line says: one which arrived in a single piece
+    /// took no time at all, and "Thought for 0 s" would read as if it never happened.
+    /// </summary>
+    private static readonly TimeSpan MIN_THINKING_DURATION = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// How many characters of what a tool call was used for its row shows, see ToolCallPurpose.
+    /// </summary>
+    private const int MAX_TOOL_CALL_PURPOSE_LENGTH = 80;
 
     /// <summary>
     /// The role of the chat content block.
@@ -54,7 +74,39 @@ public partial class ContentBlockComponent : MSGComponentBase
     
     [Parameter]
     public bool IsLastContentBlock { get; set; }
-    
+
+    /// <summary>
+    /// Whether the actions below the message show only under the pointer, or while the keyboard or its
+    /// menu is in them. The chat shows those of its last message all the time, and those of every other
+    /// message this way, so that a long chat stays calm. Their row keeps its room either way, so nothing
+    /// moves when they show up.
+    /// </summary>
+    [Parameter]
+    public bool AreActionsOnHoverOnly { get; set; }
+
+    /// <summary>
+    /// Whether the message shows as in a chat: a prompt in a tinted bubble on the right, with its actions
+    /// below it on the right, and any other message on the page without a frame. Assistants keep the
+    /// card, which sets their result apart from their fields.
+    /// </summary>
+    [Parameter]
+    public bool UsesChatLayout { get; set; }
+
+    /// <summary>
+    /// Whether the message in a chat clamps after four lines, see ContentBlockComponent.razor. Null leaves
+    /// it to the message: a prompt clamps from the start, an answer stays open. The chat keeps this in
+    /// memory only, so a chat opens as if it were new.
+    /// </summary>
+    [Parameter]
+    public bool? IsClamped { get; set; }
+
+    /// <summary>
+    /// Tells the chat when Show more or Show less clamps or opens the message, so that Collapse all
+    /// and Expand all know which messages are clamped.
+    /// </summary>
+    [Parameter]
+    public EventCallback<bool> IsClampedChanged { get; set; }
+
     [Parameter]
     public bool IsSecondToLastBlock { get; set; }
 
@@ -77,6 +129,19 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Parameter]
     public Func<IContent, Task>? RollbackFunc { get; set; }
+
+    /// <summary>
+    /// Continues the chat in a copy which holds it up to this message. Null leaves it out of the menu, e.g.,
+    /// for a chat which is not stored.
+    /// </summary>
+    [Parameter]
+    public Func<IContent, Task>? ContinueInCopyFunc { get; set; }
+
+    /// <summary>
+    /// Whether the copy can be made right now. It waits, e.g., while an answer is being written.
+    /// </summary>
+    [Parameter]
+    public Func<bool> IsContinueInCopyEnabled { get; set; } = () => false;
     
     [Parameter]
     public Func<IContent, Task>? EditLastBlockFunc { get; set; }
@@ -184,6 +249,9 @@ public partial class ContentBlockComponent : MSGComponentBase
     private PandocAvailabilityService PandocAvailability { get; init; } = null!;
 
     [Inject]
+    private ToolRegistry ToolRegistry { get; init; } = null!;
+
+    [Inject]
     private DocumentTemplateFillingService DocumentTemplateFilling { get; init; } = null!;
 
     [Inject]
@@ -198,11 +266,18 @@ public partial class ContentBlockComponent : MSGComponentBase
     private IReadOnlyList<MessageFile> cachedMessageFiles = [];
     private char csvSeparator = ',';
     private ElementReference mathContentContainer;
-    private SourcesList? sourcesList;
     private string lastMathRenderSignature = string.Empty;
     private bool hasActiveMathContainer;
     private bool isDisposed;
-    private bool showToolTrace;
+    private bool isMenuOpen;
+    private bool isClamped;
+    private bool hasClampState;
+    private bool? lastIsClampedParameter;
+    private ElementReference clampElement;
+    private ElementReference blockElement;
+    private ElementReference actionsElement;
+    private string watchedClampElementId = string.Empty;
+    private bool mustRestoreAnchorAfterRender;
     private readonly HashSet<int> expandedToolInvocations = [];
 
     /// <summary>
@@ -213,7 +288,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// and waiting keeps us from searching for a text which still grows with every token. Only text
     /// can be completely exported; an image, for example, has no representation our formats could write.
     /// </remarks>
-    private bool CanExport => this.Content is { InitialRemoteWait: false, IsStreaming: false } && this.Content.TryGetMarkdownText(out _);
+    private bool CanExport => !this.IsBeingWritten && this.Content.TryGetMarkdownText(out _);
 
     /// <summary>
     /// Whether this block offers its answer for export through the export menu: entirely, and file by file.
@@ -235,6 +310,12 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool CanSendTo => this.SendToFunc is not null && this.SendToDestinations.Count > 0 && this.Role is ChatRole.AI or ChatRole.USER && this.Content is ContentText;
 
     /// <summary>
+    /// Whether the message has something to copy: not, e.g., an answer which stopped before the model wrote
+    /// a word, which only says why.
+    /// </summary>
+    private bool IsCopyOffered => this.Content is not ContentText text || !string.IsNullOrWhiteSpace(text.Text);
+
+    /// <summary>
     /// Whether the text of this block can be sent right now.
     /// </summary>
     /// <remarks>
@@ -242,7 +323,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// to continue with. Sending changes nothing in this chat, so an answer written meanwhile for another
     /// block does not stand in the way.
     /// </remarks>
-    private bool IsSendToEnabled => this.Content is ContentText { InitialRemoteWait: false, IsStreaming: false } text && !string.IsNullOrWhiteSpace(text.Text);
+    private bool IsSendToEnabled => !this.IsBeingWritten && this.Content is ContentText text && !string.IsNullOrWhiteSpace(text.Text);
 
     /// <summary>
     /// Whether this block leaves AI Studio with the notice that AI generated it, when that is switched on.
@@ -250,12 +331,192 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool GetsAIGeneratedContentDisclosure => this.Role is ChatRole.AI && this.AddsAIGeneratedContentDisclosure;
 
     /// <summary>
-    /// Whether this block tells the user above the progress bar that the model is thinking.
+    /// Whether the menu of this block offers to roll the chat back to it: an answer which is not the last one.
+    /// The last answer offers to regenerate itself instead.
+    /// </summary>
+    private bool IsRollbackOffered => !this.IsLastContentBlock && this.Role is ChatRole.AI && this.RollbackFunc is not null;
+
+    /// <summary>
+    /// Whether the menu of this block offers to continue the chat in a copy which ends with it: every prompt
+    /// and every answer. Right above it, an older answer offers to continue from it in place, see
+    /// <see cref="this.IsRollbackOffered"/>, so that the two read as a pair.
+    /// </summary>
+    private bool IsContinueInCopyOffered => this.ContinueInCopyFunc is not null && this.Role is ChatRole.AI or ChatRole.USER && this.Content is ContentText;
+
+    /// <summary>
+    /// Whether this block offers to edit it: the last prompt of the chat, with its answer after it or,
+    /// when that answer is missing, as the last block, see <see cref="this.EditPromptAsync"/>.
+    /// </summary>
+    private bool IsEditOffered => this.Role is ChatRole.USER
+                                  && ((this.IsSecondToLastBlock && this.EditLastUserBlockFunc is not null)
+                                      || (this.IsLastContentBlock && this.EditLastBlockFunc is not null));
+
+    /// <summary>
+    /// Puts the last prompt back into the composer to edit it. A prompt with an answer after it loses
+    /// that answer as well, since the edited prompt will get a new one; a prompt without an answer, e.g.,
+    /// after the answer failed, simply goes back.
+    /// </summary>
+    private Task EditPromptAsync() => this.IsLastContentBlock ? this.EditLastBlock() : this.EditLastUserBlock();
+
+    /// <summary>
+    /// Whether the menu below this block has any entry, see ContentBlockComponent.razor.
+    /// </summary>
+    private bool HasMessageMenu => this.CanExportAnswer || this.CanSendTo || this.IsDetailsOffered || this.IsContinueInCopyOffered || this.IsRollbackOffered || this.RemoveBlockFunc is not null;
+
+    /// <summary>
+    /// The classes of the content of the message, see ContentBlockComponent.razor.css: in a chat, the clamp
+    /// of every message, which offers Show more or Show less once the message is longer than the clamp. An
+    /// answer still being written has none, so it offers neither until it is complete.
+    /// </summary>
+    private string ClampClasses
+    {
+        get
+        {
+            if (!this.UsesChatLayout || this.IsBeingWritten)
+                return string.Empty;
+
+            return this.isClamped ? "message-clamp is-clamped" : "message-clamp";
+        }
+    }
+
+    /// <summary>
+    /// Takes the clamp from the message the chat hands over, or the one the message starts with: a
+    /// prompt clamps from the start, an answer stays open. The chat decides anew only when it changes its
+    /// mind, such as with Collapse all, so Show more holds until then.
+    /// </summary>
+    private void ApplyClampParameter()
+    {
+        if (!this.hasClampState)
+        {
+            this.hasClampState = true;
+            this.isClamped = this.IsPromptBubble;
+        }
+
+        if (this.IsClamped is not { } isClampedByChat || isClampedByChat == this.lastIsClampedParameter)
+            return;
+
+        this.lastIsClampedParameter = isClampedByChat;
+        this.isClamped = isClampedByChat;
+    }
+
+    /// <summary>
+    /// Opens a clamped message, or clamps it again: right away, and the chat learns it. What the user looks
+    /// at stays exactly where it is, see rememberMessageAnchor in app.js: Show more keeps the message, so
+    /// it grows downward, and Show less keeps the row of the actions with its button under the pointer, so
+    /// the start of the message comes down toward it. Otherwise, a long message which clamps would leave
+    /// the view far below it.
+    /// </summary>
+    private async Task ToggleClampAsync()
+    {
+        var anchor = this.isClamped ? this.blockElement : this.actionsElement;
+        if (await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, REMEMBER_MESSAGE_ANCHOR_FUNCTION, anchor, this.blockElement))
+            this.mustRestoreAnchorAfterRender = true;
+
+        this.isClamped = !this.isClamped;
+        await this.IsClampedChanged.InvokeAsync(this.isClamped);
+    }
+
+    /// <summary>
+    /// Lets the page tell whether the message is longer than the clamp, so that Show more appears only
+    /// then, see watchClamp in app.js. Each element once.
+    /// </summary>
+    private async Task WatchClampIfNeededAsync()
+    {
+        if (!this.UsesChatLayout || string.IsNullOrEmpty(this.clampElement.Id) || this.clampElement.Id == this.watchedClampElementId)
+            return;
+
+        if (await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, WATCH_CLAMP_FUNCTION, this.clampElement))
+            this.watchedClampElementId = this.clampElement.Id;
+    }
+
+    /// <summary>
+    /// Whether the message is an answer still being written: from the request until its last word.
     /// </summary>
     /// <remarks>
-    /// Not while a tool runs: the status of the tools tells what happens then.
+    /// Its actions wait meanwhile. While the model writes text, a pulsing "Writing..." ends the steps of the
+    /// answer, see IsWritingText.
     /// </remarks>
-    private bool ShowsThinkingStatus => this.Content is ContentText { IsThinking: true, ToolRuntimeStatus.IsRunning: false };
+    private bool IsBeingWritten => this.Content.IsStreaming || this.Content.InitialRemoteWait;
+
+    /// <summary>
+    /// Whether the model writes the text of the answer right now: it streams, and neither thinks nor waits
+    /// for a tool, whose own steps pulse meanwhile.
+    /// </summary>
+    /// <remarks>
+    /// Otherwise, a pause of the stream would look like the end of the answer.
+    /// </remarks>
+    private static bool IsWritingText(ContentText text) => text is { IsStreaming: true, IsThinking: false, IsToolRunning: false };
+
+    /// <summary>
+    /// Whether the time of the message shows at the end of its actions: once it is complete, since an
+    /// answer still being written has not settled yet.
+    /// </summary>
+    private bool ShowsTime => !this.IsBeingWritten;
+
+    /// <summary>
+    /// How long ago the message was written: the prompt when it was sent, the answer when it started.
+    /// </summary>
+    private string TimeSince => RelativeTime.Since(this.Time, DateTimeOffset.Now);
+
+    /// <summary>
+    /// The date and the time of the message, which the time since shows under the pointer.
+    /// </summary>
+    private string ExactTime => this.Time.LocalDateTime.ToString("g", I18N.I.Culture);
+
+    /// <summary>
+    /// Whether this message is a prompt in the layout of a chat, see <see cref="this.UsesChatLayout"/>. Its
+    /// bubble has no header: the side already tells who wrote it.
+    /// </summary>
+    private bool IsPromptBubble => this.UsesChatLayout && this.Role is ChatRole.USER;
+
+    /// <summary>
+    /// The classes of the card, see ContentBlockComponent.razor.css: the bubble of a prompt in a chat,
+    /// no frame for any other message there, and an outlined card everywhere else.
+    /// </summary>
+    private string CardClasses => this.IsPromptBubble ? "prompt-bubble" : this.UsesChatLayout ? "frameless-message" : "rounded-lg";
+
+    /// <summary>
+    /// The classes of the message and its actions, see ContentBlockComponent.razor.css.
+    /// </summary>
+    private string BlockClasses
+    {
+        get
+        {
+            var classes = "message-block";
+
+            // The sizes of the chat view apply to a chat only, see --button-height-row in app.css:
+            if (this.UsesChatLayout)
+                classes += " is-chat";
+
+            if (this.IsPromptBubble)
+                classes += " is-prompt";
+
+            if (this.SettingsManager.IsDarkMode)
+                classes += " is-dark";
+
+            if (this.AreActionsOnHoverOnly)
+                classes += " has-hover-actions";
+
+            if (this.isMenuOpen)
+                classes += " is-menu-open";
+
+            if (this.IsBeingWritten)
+                classes += " is-being-written";
+
+            return string.IsNullOrWhiteSpace(this.Class) ? classes : $"{classes} {this.Class}";
+        }
+    }
+
+    /// <summary>
+    /// Keeps the actions in sight while their menu is open, since the pointer leaves the message for the menu.
+    /// </summary>
+    private void MenuOpenChanged(bool isOpen) => this.isMenuOpen = isOpen;
+
+    /// <summary>
+    /// Renders anew once a minute, so the time since the message follows the clock. The render check
+    /// lets the message through only when that time reads differently, see <see cref="this.CreateRenderHash"/>.
+    /// </summary>
+    private void OnMinutePassed() => this.InvokeAsync(this.StateHasChanged).Observe($"{nameof(ContentBlockComponent)}: following the clock");
 
     /// <summary>
     /// The files this block holds, tables, code blocks, and formulas, so that the export menu can offer each of them.
@@ -374,6 +635,7 @@ public partial class ContentBlockComponent : MSGComponentBase
     protected override async Task OnInitializedAsync()
     {
         this.RegisterStreamingEvents();
+        RelativeTime.MinutePassed += this.OnMinutePassed;
         await base.OnInitializedAsync();
 
         //
@@ -396,12 +658,20 @@ public partial class ContentBlockComponent : MSGComponentBase
     protected override Task OnParametersSetAsync()
     {
         this.RegisterStreamingEvents();
+        this.ApplyClampParameter();
         return base.OnParametersSetAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await this.SyncMathRenderIfNeededAsync();
+        await this.WatchClampIfNeededAsync();
+        if (this.mustRestoreAnchorAfterRender)
+        {
+            this.mustRestoreAnchorAfterRender = false;
+            await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, RESTORE_CHAT_ANCHOR_FUNCTION);
+        }
+
         await base.OnAfterRenderAsync(firstRender);
     }
 
@@ -445,6 +715,7 @@ public partial class ContentBlockComponent : MSGComponentBase
             // Let Blazor update the UI, i.e., to see the render tree diff:
             this.StateHasChanged();
             
+
             // Inform the chat that the streaming is done:
             await MessageBus.INSTANCE.SendMessage<bool>(this, Event.CHAT_STREAMING_DONE);
         });
@@ -465,6 +736,12 @@ public partial class ContentBlockComponent : MSGComponentBase
         hash.Add(this.Class);
         hash.Add(this.IsLastContentBlock);
         hash.Add(this.IsSecondToLastBlock);
+        hash.Add(this.AreActionsOnHoverOnly);
+        hash.Add(this.UsesChatLayout);
+        hash.Add(this.Author);
+        hash.Add(this.isMenuOpen);
+        hash.Add(this.isClamped);
+        hash.Add(this.TimeSince);
         hash.Add(this.HideContent);
         hash.Add(this.SettingsManager.IsDarkMode);
         hash.Add(this.RegenerateEnabled());
@@ -487,16 +764,19 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.Sources.Count);
                 hash.Add(text.SourcePassages.Count);
                 hash.Add(text.ToolInvocations.Count);
+                hash.Add(text.End);
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
                 hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
+                hash.Add(text.ThinkingSteps.Count);
+                hash.Add(text.IsToolRunning);
+                hash.Add(text.ToolCallTextLengths.Count);
 
                 // The instance, not only whether there is one: a call may wait right after the one before.
                 hash.Add(text.PendingToolApproval);
                 hash.Add(text.PendingToolApproval?.IsAnswered);
-                hash.Add(this.showToolTrace);
                 hash.Add(this.expandedToolInvocations.Count);
                 foreach (var expandedInvocation in this.expandedToolInvocations.Order())
                     hash.Add(expandedInvocation);
@@ -529,17 +809,16 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     #endregion
     
-    private string CardClasses => $"my-2 rounded-lg {this.Class}";
-
-    private bool HasToolTrace => this.Role is ChatRole.AI && this.GetToolInvocations().Count > 0;
-
-    private static Color GetTraceColor(ToolInvocationTraceStatus status) => status switch
+    /// <summary>
+    /// The class of the status a tool call row shows: only a call which failed, was blocked, or was declined
+    /// by the user has one, since every other call simply ran.
+    /// </summary>
+    private static string TraceStatusClass(ToolInvocationTraceStatus status) => status switch
     {
-        ToolInvocationTraceStatus.SUCCESS => Color.Success,
-        ToolInvocationTraceStatus.ERROR => Color.Error,
-        ToolInvocationTraceStatus.BLOCKED => Color.Warning,
-        ToolInvocationTraceStatus.DECLINED => Color.Error,
-        _ => Color.Default,
+        ToolInvocationTraceStatus.ERROR => "mud-error-text",
+        ToolInvocationTraceStatus.BLOCKED => "mud-warning-text",
+        ToolInvocationTraceStatus.DECLINED => "mud-error-text",
+        _ => string.Empty,
     };
 
     private string GetTraceStatusText(ToolInvocationTrace trace) => trace.Status switch
@@ -551,22 +830,296 @@ public partial class ContentBlockComponent : MSGComponentBase
         _ => this.T("Unknown"),
     };
 
+    /// <summary>
+    /// Why an answer which stopped early is incomplete, or nothing for a complete one, see ContentText.End.
+    /// </summary>
+    private string IncompleteAnswerNote(ContentText textContent) => textContent.End switch
+    {
+        ToolCallingRoundEnd.COMPLETE => string.Empty,
+        ToolCallingRoundEnd.TOKEN_LIMIT => this.T("Incomplete: the model reached its limit of output tokens."),
+        _ => this.T("Incomplete: the connection to the provider ended before the answer was complete."),
+    };
+
     private IReadOnlyList<ToolInvocationTrace> GetToolInvocations() => this.Content is ContentText textContent
         ? textContent.ToolInvocations.OrderBy(x => x.Order).ToList()
         : [];
 
-    private string GetToolTraceTooltip()
+    /// <summary>
+    /// The labels in the author line, one for each place the data of the tools went: the internet first,
+    /// then the services configured in AI Studio, such as the data sources, then this computer alone.
+    /// Each names its tools once, in the order of their first call, so that it is clear at a glance
+    /// whether anything went to the internet. A search of the data sources names the data sources it
+    /// searched instead, which say more than the name of the tool. The classic process, which searches
+    /// the data sources with every message, calls no tool, so its data sources stay out of the labels.
+    /// </summary>
+    private IReadOnlyList<(string Icon, string Title, IReadOnlyList<string> Names)> ToolsLabels
     {
-        var invocations = this.GetToolInvocations();
-        return invocations.Count switch
+        get
         {
-            0 => this.T("No tool calls"),
-            1 => string.Format(this.T("Show tool call for {0}"), invocations[0].ToolName),
-            _ => string.Format(this.T("Show {0} tool calls"), invocations.Count),
-        };
+            var toTheInternet = new List<string>();
+            var toConfiguredServices = new List<string>();
+            var onThisComputer = new List<string>();
+            foreach (var invocation in this.GetToolInvocations())
+            {
+                var names = this.OutboundDataOf(invocation) switch
+                {
+                    ToolOutboundData.NONE => onThisComputer,
+                    ToolOutboundData.CONFIGURED_SERVICE => toConfiguredServices,
+                    _ => toTheInternet,
+                };
+
+                var searchedDataSources = invocation.ToolId is ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID ? SearchedDataSourceNames(invocation) : [];
+                foreach (var name in searchedDataSources.Count > 0 ? searchedDataSources : [invocation.ToolName])
+                    if (!string.IsNullOrWhiteSpace(name) && !names.Contains(name, StringComparer.Ordinal))
+                        names.Add(name);
+            }
+
+            var labels = new List<(string Icon, string Title, IReadOnlyList<string> Names)>();
+            if (toTheInternet.Count > 0)
+                labels.Add((AppIcons.TOOLS_TO_THE_INTERNET, this.T("Internet"), toTheInternet));
+
+            if (toConfiguredServices.Count > 0)
+                labels.Add((AppIcons.TOOLS_TO_CONFIGURED_SERVICES, this.T("Configured services"), toConfiguredServices));
+
+            if (onThisComputer.Count > 0)
+                labels.Add((AppIcons.TOOLS_ON_THIS_COMPUTER, this.T("This computer only"), onThisComputer));
+
+            return labels;
+        }
     }
 
-    private void ToggleToolTrace() => this.showToolTrace = !this.showToolTrace;
+    /// <summary>
+    /// Where the data of a tool call went, as its tool declares it. A tool which no longer exists counts
+    /// as the most open, as every tool does which declares nothing.
+    /// </summary>
+    /// <param name="invocation">The call of the tool.</param>
+    /// <returns>Where the data of the call went.</returns>
+    private ToolOutboundData OutboundDataOf(ToolInvocationTrace invocation) =>
+        this.ToolRegistry.GetDefinition(invocation.ToolId) is { } definition && this.ToolRegistry.GetImplementation(definition.ImplementationKey) is { } implementation
+            ? implementation.OutboundData
+            : ToolOutboundData.MODEL_CHOSEN_ADDRESSES;
+
+    /// <summary>
+    /// The data sources a semantic search searched, as its result names them for the model. A data source
+    /// whose server could not be reached is named without an ID, since it was not searched, and stays out.
+    /// </summary>
+    /// <param name="invocation">The call of the semantic search.</param>
+    /// <returns>The names of the data sources, or none when the result names none.</returns>
+    private static IReadOnlyList<string> SearchedDataSourceNames(ToolInvocationTrace invocation)
+    {
+        if (invocation.JsonResult is not JsonObject { } result || result["data_sources"] is not JsonArray dataSources)
+            return [];
+
+        var names = new List<string>();
+        foreach (var dataSource in dataSources)
+            if (dataSource is JsonObject { } searched && searched["id"] is not null && searched["name"] is JsonValue nameValue && nameValue.TryGetValue<string>(out var name))
+                names.Add(name);
+
+        return names;
+    }
+
+    /// <summary>
+    /// The text of a label in the author line: its names while there are one or two, from three on the
+    /// first and how many more, such as "Web search +2".
+    /// </summary>
+    /// <param name="names">The names of the label.</param>
+    /// <returns>The text of the label.</returns>
+    private static string ToolsLabelText(IReadOnlyList<string> names) => names.Count <= 2
+        ? string.Join(", ", names)
+        : string.Format(I18N.I.Culture, "{0} +{1}", names[0], names.Count - 1);
+
+    /// <summary>
+    /// Where the data of a label went and everything it names, for its tooltip, which shows the label in
+    /// full, such as "Internet: Web search, Read web page".
+    /// </summary>
+    /// <param name="title">Where the data went.</param>
+    /// <param name="names">The names of the label.</param>
+    /// <returns>The tooltip of the label.</returns>
+    private static string ToolsLabelTooltip(string title, IReadOnlyList<string> names) => $"{title}: {string.Join(", ", names)}";
+
+    /// <summary>
+    /// The answer as it came about, in the order it happened: each step of thinking, each part of the text,
+    /// and each tool call, where they happened. What the model wrote between its tool calls is part of the
+    /// answer like everything else it wrote. While the answer is written, every part is only ever added at
+    /// the end, so that nothing moves.
+    /// </summary>
+    /// <remarks>
+    /// A part of the text is given by where it starts and ends in the text of the answer. A text which the
+    /// render plan does not show as it is, such as raw HTML wrapped into a code block, cannot be cut; the
+    /// steps then come first, and the whole text after them.<br/><br/>
+    ///
+    /// A complete answer which knows for none of its tool calls where its text stood, since it was written
+    /// before AI Studio stored that, see ContentText.ToolCallTextLengths, shows its steps first and its
+    /// text after them, as AI Studio showed tool calls before: a model mostly calls its tools before it
+    /// answers. While an answer is written, a call whose place is not noted yet stands after the text so
+    /// far, which is where the next chunk notes it.
+    /// </remarks>
+    private IReadOnlyList<AnswerStep> Flow
+    {
+        get
+        {
+            if (this.Content is not ContentText text)
+                return [];
+
+            var content = text.Text;
+            var lengths = text.ToolCallTextLengths;
+            var thinkingSteps = text.ThinkingSteps;
+            var toolCalls = this.GetToolInvocations();
+            var canCutText = this.Content.IsStreaming || this.GetMarkdownRenderPlan(content).Source.Length == content.Length;
+            var flow = new List<AnswerStep>(2 * (thinkingSteps.Count + toolCalls.Count) + 1);
+            var start = 0;
+            var nextThinkingStep = 0;
+            for (var toolCall = 0; toolCall < toolCalls.Count; toolCall++)
+            {
+                AddThinkingSteps(toolCall);
+                AddText(toolCall < lengths.Count ? lengths[toolCall] : this.Content.IsStreaming || lengths.Count > 0 ? content.Length : 0);
+                flow.Add(new(null, toolCalls[toolCall], 0, 0));
+            }
+
+            AddThinkingSteps(int.MaxValue);
+            AddText(content.Length);
+            if (!canCutText)
+                flow.Add(new(null, null, 0, int.MaxValue));
+
+            return flow;
+
+            void AddThinkingSteps(int toolCallsBefore)
+            {
+                while (nextThinkingStep < thinkingSteps.Count && thinkingSteps[nextThinkingStep].ToolCallsBefore <= toolCallsBefore)
+                {
+                    var step = thinkingSteps[nextThinkingStep++];
+                    AddText(step.TextLength);
+                    flow.Add(new(step, null, 0, 0));
+                }
+            }
+
+            void AddText(int end)
+            {
+                end = Math.Clamp(end, start, content.Length);
+                if (canCutText && end > start)
+                    flow.Add(new(null, null, start, end));
+
+                start = end;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A part of the text as it streams in: without the think tags at the start of the answer, without the
+    /// notes of AI Studio a model may write itself, which the complete answer drops as well, see
+    /// StringExtensions.RemoveTextNotMeantForUser and ContentText.CompleteText, and without the runs of blank
+    /// lines a model often writes after thinking or between its rounds. Empty for a part with nothing but
+    /// blank space, which then shows nothing.
+    /// </summary>
+    private string StreamedText(int start, int end)
+    {
+        //
+        // One reading of the text: it is written on another thread, and the answer trims it once it is
+        // complete, so a second reading may be shorter than the first.
+        //
+        var content = (this.Content as ContentText)?.Text ?? string.Empty;
+        end = Math.Min(end, content.Length);
+        if (start >= end)
+            return string.Empty;
+
+        // The think tags stand at the start of the answer only:
+        var part = content[start..end];
+        part = start is 0 ? part.RemoveTextNotMeantForUser() : ToolCallHistoryNote.RemoveNotesWrittenByModel(part);
+        return ManyLineBreaks().Replace(part.Trim(), "\n\n");
+    }
+
+    /// <summary>
+    /// The pieces of the render plan which show a part of the complete text: its Markdown cut to the part,
+    /// keeping its place in the text for its files, and its formulas which start within it.
+    /// </summary>
+    private static IEnumerable<(MarkdownRenderSegment Segment, string Content, int Start)> RenderedPart(MarkdownRenderPlan renderPlan, int start, int end)
+    {
+        foreach (var segment in renderPlan.Segments)
+        {
+            var segmentEnd = segment.Start + segment.Length;
+            if (segment.Type is MarkdownRenderSegmentType.MARKDOWN)
+            {
+                var partStart = Math.Max(segment.Start, start);
+                var partEnd = Math.Min(segmentEnd, end);
+                if (partEnd > partStart)
+                    yield return (segment, renderPlan.Source[partStart..partEnd], partStart);
+            }
+            else if (segment.Start >= start && segment.Start < end)
+                yield return (segment, segment.GetContent(renderPlan.Source), segment.Start);
+        }
+    }
+
+    /// <summary>
+    /// Three or more line breaks in a row, which read as one blank line.
+    /// </summary>
+    [GeneratedRegex(@"\n{3,}")]
+    private static partial Regex ManyLineBreaks();
+
+    /// <summary>
+    /// Whether the model is thinking in this step right now, which is then the last one.
+    /// </summary>
+    private bool IsRunning(ThinkingStep step) => this.Content is ContentText { IsThinking: true, ThinkingSteps: { Count: > 0 } steps } && ReferenceEquals(steps[^1], step);
+
+    /// <summary>
+    /// How long the model thought, such as 12 s.
+    /// </summary>
+    private static string ThinkingDuration(TimeSpan duration) => ElapsedTime.Format(duration < MIN_THINKING_DURATION ? MIN_THINKING_DURATION : duration);
+
+    /// <summary>
+    /// What a tool call was used for, as its row shows it: the first argument the model gave it, such as
+    /// the search query or the address of the page, shortened to one line. A hidden argument stays out.
+    /// </summary>
+    private static string ToolCallPurpose(ToolInvocationTrace invocation) =>
+        invocation.Arguments.Values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value) && value != ToolExecutor.MASKED_ARGUMENT)?.Shorten(MAX_TOOL_CALL_PURPOSE_LENGTH) ?? string.Empty;
+
+    /// <summary>
+    /// Who wrote this answer, or null for a prompt and for an answer written before AI Studio stored it.
+    /// </summary>
+    private AnswerAuthor? Author => (this.Content as ContentText)?.Author;
+
+    /// <summary>
+    /// The author above an answer: the model, or the role for an answer which does not know its model.
+    /// </summary>
+    private string AuthorName => this.Author?.ToAuthorName() ?? this.Role.Name;
+
+    /// <summary>
+    /// Which kind of provider wrote this answer, such as OpenAI or a self-hosted server, which the logo in
+    /// front of the answer shows; the author line names the provider as it was configured.
+    /// </summary>
+    private string AuthorProviderName => this.Author?.ProviderType.Name ?? this.Role.Name;
+
+    /// <summary>
+    /// The provider which wrote this answer, as long as it still exists, for an icon of its own.
+    /// Otherwise, the logo of its kind stands in.
+    /// </summary>
+    private AIStudio.Settings.Provider? AuthorProviderSettings => this.Author is { } author && this.SettingsManager.GetProviderById(author.ProviderId) is var provider && provider != AIStudio.Settings.Provider.NONE
+        ? provider
+        : null;
+
+    /// <summary>
+    /// Whether the menu of this message offers its details, which every answer has.
+    /// </summary>
+    private bool IsDetailsOffered => this.Role is ChatRole.AI && this.Content is ContentText;
+
+    /// <summary>
+    /// When the answer was asked for: the time of day on the same day, else the date as well.
+    /// </summary>
+    private string StartedTime
+    {
+        get
+        {
+            var started = this.Time.LocalDateTime;
+            return started.ToString(started.Date == DateTime.Today ? "T" : "G", I18N.I.Culture);
+        }
+    }
+
+    /// <summary>
+    /// When the answer was asked for, and how long it took once it is complete, such as "14:31:48, took 12 s".
+    /// An answer written before AI Studio stored its end shows its start only.
+    /// </summary>
+    private string StartedText => (this.Content as ContentText)?.CompletedAt is { } completedAt
+        ? string.Format(this.T("{0}, took {1}"), this.StartedTime, ElapsedTime.Format(completedAt - this.Time))
+        : this.StartedTime;
 
     private bool IsToolInvocationExpanded(int order) => this.expandedToolInvocations.Contains(order);
 
@@ -667,14 +1220,27 @@ public partial class ContentBlockComponent : MSGComponentBase
         if (this.RemoveBlockFunc is null || !this.BlockActionsEnabled())
             return;
         
-        var remove = await this.DialogService.ShowMessageBoxAsync(
-            T("Remove Message"),
-            TA("Do you really want to remove this message?"),
-            T("Yes, remove it"),
-            T("No, keep it"));
-        
-        if (remove.HasValue && remove.Value)
+        if (await this.ConfirmAsync(T("Remove Message"), TA("Do you really want to remove this message?")))
             await this.RemoveBlockFunc(this.Content);
+    }
+
+    /// <summary>
+    /// Asks before an action on this message which deletes something, in the window which asks before
+    /// deleting a chat or a workspace, see ConfirmDialog, so that every such question of the app looks alike.
+    /// </summary>
+    /// <param name="title">The title of the question.</param>
+    /// <param name="message">What the action deletes.</param>
+    /// <returns>True when the user confirmed.</returns>
+    private async Task<bool> ConfirmAsync(string title, string message)
+    {
+        var dialogParameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Message, message },
+        };
+
+        var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(title, dialogParameters, Dialogs.DialogOptions.FULLSCREEN);
+        var dialogResult = await dialogReference.Result;
+        return dialogResult is { Canceled: false };
     }
 
     private async Task SendTo(Tools.Components destination)
@@ -756,13 +1322,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         if(this.Role is not ChatRole.AI)
             return;
         
-        var regenerate = await this.DialogService.ShowMessageBoxAsync(
-            T("Regenerate Message"),
-            TA("Do you really want to regenerate this message?"),
-            T("Yes, regenerate it"),
-            T("No, keep it"));
-        
-        if (regenerate.HasValue && regenerate.Value)
+        if (await this.ConfirmAsync(T("Regenerate Message"), TA("Do you really want to regenerate this message?")))
             await this.RegenerateFunc(this.Content);
     }
 
@@ -771,14 +1331,16 @@ public partial class ContentBlockComponent : MSGComponentBase
         if (this.RollbackFunc is null || this.Role is not ChatRole.AI || !this.BlockActionsEnabled())
             return;
 
-        var rollback = await this.DialogService.ShowMessageBoxAsync(
-            T("Roll Back Chat"),
-            TA("Do you really want to roll back this chat to this AI response? All later messages and their attachments will be permanently removed."),
-            T("Yes, roll back the chat"),
-            T("No, keep it"));
-
-        if (rollback.HasValue && rollback.Value)
+        if (await this.ConfirmAsync(T("Continue from here?"), TA("All later messages and their attachments are deleted for good. To keep them, choose \u201cContinue in a copy from here\u201d instead.")))
             await this.RollbackFunc(this.Content);
+    }
+
+    private async Task ContinueInCopy()
+    {
+        if (this.ContinueInCopyFunc is null || !this.IsContinueInCopyEnabled())
+            return;
+
+        await this.ContinueInCopyFunc(this.Content);
     }
     
     private async Task EditLastBlock()
@@ -800,13 +1362,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         if(this.Role is not ChatRole.USER)
             return;
         
-        var edit = await this.DialogService.ShowMessageBoxAsync(
-            T("Edit Message"),
-            TA("Do you really want to edit this message? In order to edit this message, the AI response will be deleted."),
-            T("Yes, remove the AI response and edit it"),
-            T("No, keep it"));
-        
-        if (edit.HasValue && edit.Value)
+        if (await this.ConfirmAsync(T("Edit Message"), TA("Do you really want to edit this message? In order to edit this message, the AI response will be deleted.")))
             await this.EditLastUserBlockFunc(this.Content);
     }
     
@@ -821,31 +1377,13 @@ public partial class ContentBlockComponent : MSGComponentBase
             await this.RemoveAttachmentsFunc(this.Content, removedAttachments);
     }
 
-    /// <summary>
-    /// Whether the sources of this block stand below the answer, where the counter can take the reader.
-    /// </summary>
-    /// <remarks>
-    /// The same condition the block itself renders the list under. While an answer is still coming
-    /// in, its sources may already be known, but there is nothing on the page yet to scroll to --
-    /// so the counter says it cannot do anything rather than doing nothing when clicked.
-    /// </remarks>
-    private bool HasSourcesToShow => this.Content is { InitialRemoteWait: false, IsStreaming: false, Sources.Count: > 0 };
-
-    /// <summary>
-    /// Takes the reader from the source counter down to the sources themselves.
-    /// </summary>
-    private async Task ShowSources()
-    {
-        if (this.sourcesList is not null)
-            await this.sourcesList.ScrollIntoViewAsync();
-    }
-
     protected override async ValueTask DisposeResourcesAsync()
     {
         if (this.isDisposed)
             return;
 
         this.isDisposed = true;
+        RelativeTime.MinutePassed -= this.OnMinutePassed;
 
         //
         // Our handlers close over this component, while the content belongs to the chat thread and

@@ -16,7 +16,7 @@
         <MudButton OnClick="@this.Cancel" Variant="Variant.Filled">
             @T("No")
         </MudButton>
-        <MudButton OnClick="@this.Confirm" Variant="Variant.Filled" Color="Color.Error">
+        <MudButton OnClick="@this.Confirm" Variant="Variant.Filled" Color="@(this.IsDestructive ? Color.Error : Color.Primary)">
             @T("Yes")
         </MudButton>
     </DialogActions>

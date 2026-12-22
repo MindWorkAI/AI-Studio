@@ -75,12 +75,12 @@ public sealed class AnthropicToolCallingAdapterTests
     }
 
     [Test]
-    public async Task ARoundWhoseStreamWasCutOffEndsWithoutAnOutcome()
+    public async Task ARoundWhoseStreamBrokeOffEndsWithoutAnOutcome()
     {
         //
-        // A message which ended although its stream did not: the user stopped the answer, or the connection broke,
-        // right after the closing event. Every adapter treats a stream which was cut off alike, so the loop never
-        // runs a call the user no longer wants:
+        // A message which ended although its stream did not: the connection broke right after the closing event.
+        // Every adapter treats a stream which broke off alike, so the loop never runs a call of a round which failed.
+        // A stop of the user at that point is the loop's to catch, cf. ToolCallingLoopTests:
         //
         string[] toolUse =
         [
@@ -94,7 +94,7 @@ public sealed class AnthropicToolCallingAdapterTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await ScriptedStream.RoundCompletesAsync(Adapter([..toolUse, ScriptedStream.CUT_OFF])), Is.False, "A stream which was cut off is a failed round, even after the message ended.");
+            Assert.That(await ScriptedStream.RoundCompletesAsync(Adapter([..toolUse, ScriptedStream.BROKEN_OFF])), Is.False, "A stream which broke off is a failed round, even after the message ended.");
             Assert.That(await ScriptedStream.RoundCompletesAsync(Adapter(toolUse)), Is.True, "The same stream, closed by the provider, completes the round.");
         }
     }
@@ -118,6 +118,6 @@ public sealed class AnthropicToolCallingAdapterTests
     private static AnthropicToolCallingAdapter Adapter(params string[][] rounds)
     {
         var nextRound = 0;
-        return new(new Model("claude-test", null), [], "You are a helpful assistant.", 1024, new Dictionary<string, object>(), [], (_, streamEnd, token) => ScriptedStream.Lines(rounds[nextRound++], streamEnd, token));
+        return new(new Model("claude-test", null), [], "You are a helpful assistant.", 1024, new Dictionary<string, object>(), [], (_, token) => ScriptedStream.Lines(rounds[nextRound++], token));
     }
 }

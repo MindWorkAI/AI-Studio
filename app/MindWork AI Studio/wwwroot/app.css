@@ -130,6 +130,16 @@
     color: var(--mud-palette-error);
 }
 
+/*
+ * The arrow which sends the message of the chat, while the message cannot be sent: no provider is
+ * selected, the provider may not see the chat, or an answer is being written. Only the arrow looks
+ * and acts disabled, as a disabled button of MudBlazor does; the message itself stays editable.
+ */
+.send-forbidden .mud-input-adornment-icon-button {
+    color: var(--mud-palette-action-disabled) !important;
+    pointer-events: none;
+}
+
 :root {
     --custom-icon-color: #000000;
 }
@@ -153,10 +163,135 @@
 }
 
 /*
+   Icons which act on an item of a compact list, such as the buttons of a row in the workspace sidebar
+   and the entries of the row's menu, take MudBlazor's small size of 20 pixels, for which MudBlazor has
+   no variable of its own. The icon which names the item itself, such as its folder or its chat bubble,
+   keeps the usual 24, so the item stands out over what can be done with it. An action thus shows the
+   same icon at the same size in the row and in its menu.
+*/
+:root {
+    --icon-size-compact: 1.25rem;
+}
+
+/*
+   The heights of the buttons of the chat view, one step for each role, so that controls of one kind
+   look alike wherever they are: 40 pixels for the free icons of the bar above the chat, 32 for those
+   of a row, such as the actions below a message or the buttons of a row of the list, and 24 for a
+   small button inside another control, such as the buttons of a code block or the arrow of a menu
+   beside a name. A button gets its height from the padding around its icon:
+   calc((height - icon size) / 2). MudBlazor's own buttons are 36 and 26 to 28 pixels tall.
+*/
+:root {
+    --button-height-bar: 2.5rem;
+    --button-height-row: 2rem;
+    --button-height-inside: 1.5rem;
+}
+
+/*
+   An icon in a pill, such as the pen and the arrow of New chat or the icon of the tools label of an
+   answer, is a step smaller than the free icons around it. Lucide is a font here, whose strokes get
+   thinner with its size: 2 of its 24 units, so 1.67 pixels at 20 and 1.33 at 16. A thin line around
+   the glyph makes the icons of a pill a little bolder, about halfway to the 2 pixels of a free icon,
+   so that they stay a step lighter than the free icons beside them. A pill marks itself with the class
+   pill-icons.
+*/
+:root {
+    --icon-stroke-pill: 0.2px;
+}
+
+.pill-icons .lucide {
+    -webkit-text-stroke: var(--icon-stroke-pill) currentColor;
+}
+
+/*
+   Work which goes on right now pulses gently, in place of a spinner or a progress bar: a step of an
+   answer, such as "Thinking..." or "Writing...", and the icon of a chat in the list while an answer or a
+   transcript for it is being made. All of them pulse as one, also one which appears later, since each
+   counts its beats from the moment the page loaded, see the handler of animationstart in app.js. The
+   class lives here because the components which use it share it. Without motion, the text or the icon
+   itself still tells that work goes on.
+*/
+.status-pulse {
+    animation: status-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes status-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.45;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .status-pulse {
+        animation: none;
+    }
+}
+
+/*
+   The menus of CompactMenu keep the spacing of a dense menu, but their text gets the size it has in
+   every other menu of the app. A dense MudMenu sets the text of its items to body2 and leaves their
+   icons at 24 pixels, so the text would look too small next to them. The icons act on the item the
+   menu belongs to and take the compact size, see above. The menu opens in a popover outside of every
+   component, which is why these rules live here rather than with the component.
+*/
+.compact-menu-list .mud-menu-item-text {
+    font-size: var(--mud-typography-body1-size);
+    font-weight: var(--mud-typography-body1-weight);
+    line-height: var(--mud-typography-body1-lineheight);
+    letter-spacing: var(--mud-typography-body1-letterspacing);
+}
+
+.compact-menu-list .mud-menu-item-icon {
+    font-size: var(--icon-size-compact);
+}
+
+/*
+   A compact menu opens over rows which look just like its own entries: the same background, the same
+   text. MudBlazor's shadow falls mostly below a popover, so its upper edge would hardly show. The line
+   around it is the one of MudBlazor's outlined panels, in light and dark mode alike.
+*/
+.compact-menu-popover {
+    border: 1px solid var(--mud-palette-lines-default);
+    overflow: hidden;
+}
+
+/*
+   MudBlazor keeps four pixels of padding above and below the list of a menu, and four pixels of margin
+   around a divider in it. The highlight of an entry covers the entry alone, so these would stay as
+   strips above and below it. The entries take over that space as padding of their own instead, and
+   their highlight then reaches the divider and the edge of the menu, whose rounded corners clip it.
+*/
+.compact-menu-list.mud-menu-list {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.compact-menu-list.mud-menu-list > .mud-divider {
+    margin: 0;
+}
+
+.compact-menu-list .mud-menu-item {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+/*
    MudIcon renders an icon of the form "lucide/<glyph>" as a span with the class lucide and the glyph as
    its only text. MudBlazor already sizes that span to 1em by 1em and colors it through color, just like
    its SVG icons, so the font only has to fill that box: one line of exactly 1em, centered.
 */
+/*
+   An icon which a meaning of AppIcons draws turned a quarter clockwise, such as AppIcons.FORK: Lucide has its
+   glyph only upright. The class goes on the element around the icon, such as a menu item or a button.
+*/
+.icon-turned-right .mud-icon-root.lucide {
+    transform: rotate(90deg);
+}
+
 .mud-icon-root.lucide {
     font-family: 'Lucide';
     font-style: normal;
@@ -231,38 +366,63 @@
     height: 100vh;
 }
 
-/* Fixed MudSplitter inside context div for inner scrolling component */
-.inner-scrolling-context > .mud-splitter {
-    flex-grow: 1;
+/* While the user drags the right border of the workspace sidebar, see watchSidebarResize in app.js,
+   the pointer keeps the resize cursor wherever it goes, and no text gets selected on its way. */
+html[data-resizing-sidebar],
+html[data-resizing-sidebar] * {
+    cursor: col-resize !important;
+    user-select: none !important;
+}
+
+/*
+ * A code block, and a formula of its own, stands in a frame with a header on top, see CodeBlockHeader:
+ * the language on the left, the buttons on the right, always in sight. The frame is the 1 px line
+ * MudMarkdown draws around a code block, now around the header and the code together; the code keeps
+ * the colors of the theme. The header is a step from the color of the code towards the text: darker
+ * in light, lighter in dark.
+ */
+.mud-markdown-body .markdown-code-block,
+.markdown-code-block.formula-block {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
     overflow: hidden;
 }
 
-/* Fixed the slider part of MudSplitter inside context div for inner scrolling component */
-.inner-scrolling-context > .mud-splitter > .mud-slider > .mud-slider-container {
-    padding-bottom: 12px;
+.mud-markdown-body .markdown-code-block .mud-markdown-code-highlight {
+    border: 0;
+    border-radius: 0;
 }
 
 /* Fixed the margin for the Markdown code blocks */
-.mud-card-content .mud-markdown-body .hljs.mud-markdown-code-highlight {
-    margin-bottom:2em;
+.mud-card-content .mud-markdown-body .markdown-code-block {
+    margin-bottom: 2em;
 }
 
-/* The actions of a code block, such as saving it, appear left of its copy button, which is 36px wide plus a margin of 8px */
-.mud-markdown-body .code-block-with-actions {
-    position: relative;
+.markdown-code-block-header {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 32px;
+    padding: 0 4px 0 12px;
+    background-color: color-mix(in srgb, var(--mud-markdown-codehightlight-background) 92%, var(--mud-palette-text-primary));
 }
 
-.mud-markdown-body .code-block-actions {
-    position: absolute;
-    display: none;
-    top: 0;
-    right: 44px;
+.markdown-code-block-buttons {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
 }
 
-/* Both appear while the pointer is on the code block, and the copy button stays while it is on the actions, which are no part of the block */
-.mud-markdown-body .code-block-with-actions:hover > .code-block-actions,
-.mud-markdown-body .code-block-with-actions:hover .mud-markdown-code-highlight-copybtn {
-    display: block;
+/*
+   In a chat, the buttons of a code block are small buttons inside a control, see --button-height-inside.
+   The assistants keep MudBlazor's sizes.
+*/
+.message-block.is-chat .markdown-code-block-buttons .mud-icon-button {
+    padding: calc((var(--button-height-inside) - var(--icon-size-compact)) / 2);
+}
+
+.message-block.is-chat .markdown-code-block-buttons .mud-icon-button .mud-icon-root {
+    font-size: var(--icon-size-compact);
 }
 
 .justified-markdown .mud-markdown-body p,
@@ -292,6 +452,7 @@
     word-break: auto-phrase;
 }
 
+/* Design exception C8: the colors of code form a theme of their own, not a state. */
 .code-block {
     background-color: #2d2d2d;
     color: #f8f8f2;
@@ -343,26 +504,10 @@
     margin-right: 0 !important;
 }
 
-/* The buttons of a formula, such as copying and saving it, appear while the pointer is on it, as they do at a code block */
-.formula-block {
-    position: relative;
-}
-
-.formula-block > .formula-block-actions {
-    position: absolute;
-    display: none;
-    top: 0;
-    right: 0;
-}
-
-.formula-block:hover > .formula-block-actions {
-    display: flex;
-}
-
-/* The copy button stands in the row of the other buttons, not in the corner of a code block */
-.formula-block > .formula-block-actions .mud-markdown-code-highlight-copybtn {
-    position: static;
-    display: block;
+/* A formula stands below its header on the color of the code, as a code block does. */
+.formula-block > .chat-mathjax-block {
+    padding: 8px 12px;
+    background-color: var(--mud-markdown-codehightlight-background);
 }
 
 .log-viewer-shell {
@@ -453,6 +598,38 @@
     border-radius: 2px;
     background-color: var(--mud-palette-warning);
     color: var(--mud-palette-warning-text);
+}
+
+/* The color of the chat search: highlighter yellow, in the workspace list, its tooltips, and the open
+   chat, and never a second color. It comes in three strengths: the soft one marks what the search found,
+   the strong one the current result, and the faint one lies behind the row which finds in the open chat,
+   see ChatFindBar. The soft and faint ones blend a lemon yellow with the surface rather than lie over it,
+   so they stay calm in dark mode. The strong one is a deeper golden yellow, so the current result stands
+   out from the soft marks around it. Text on it is always dark, in light and dark mode, since light text
+   would not show on it. These yellows serve as backgrounds only: as an icon or a thin line, they would
+   hardly show on white. The sign of the search, see SearchFoundIcon, takes a fourth one instead: amber,
+   the warm color which also marks a default with its star, so that found and default share one color
+   and differ by their shape. Chosen for its look: on white it reaches 2.0:1, below the 3:1 an icon
+   should reach. Dark mode takes a lighter amber, see MainLayout.razor.
+   Design exception C11: the amber sign keeps its look; the shape of the magnifier carries the meaning. */
+:root {
+    --chat-search-yellow: #ffeb3b;
+    --chat-search-highlight: color-mix(in srgb, var(--chat-search-yellow) 45%, var(--mud-palette-surface));
+    --chat-search-highlight-strong: #ffd700;
+    --chat-search-highlight-faint: color-mix(in srgb, var(--chat-search-yellow) 14%, var(--mud-palette-surface));
+    --chat-search-on-strong: #212121;
+    --chat-search-sign: #f9a825;
+}
+
+/* The same colors for the matches in the open chat, which the script paints without changing the
+   messages, see setChatFind in app.js. */
+::highlight(chat-search) {
+    background-color: var(--chat-search-highlight);
+}
+
+::highlight(chat-search-current) {
+    background-color: var(--chat-search-highlight-strong);
+    color: var(--chat-search-on-strong);
 }
 
 .log-viewer-empty {
@@ -700,15 +877,14 @@ tr:has(> .provider-group-header) .mud-icon-button {
 /*
  * One source below an answer per row. The title takes the free width and wraps, however long the
  * name of the document is, while the buttons stay at the right edge, one column below the other.
- * The whole row lights up under the mouse, so a button is clearly part of its row. The Markdown
- * styles force every list item to stay one with !important, so the row names their classes to
- * outweigh them.
+ * The whole row lights up under the mouse, so a button is clearly part of its row; its corners stay
+ * square, as those of every other row of the app. The Markdown styles force every list item to stay
+ * one with !important, so the row names their classes to outweigh them.
  */
 .mud-markdown-body li.source-entry {
     display: flex !important;
     align-items: center;
     gap: 0.5rem;
-    border-radius: var(--mud-default-borderradius);
 }
 
 .source-entry:hover {

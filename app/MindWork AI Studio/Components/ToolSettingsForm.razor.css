@@ -1,0 +1,29 @@
+/*
+ * A field and its question mark share a row. The question mark has a column of its own in every row,
+ * also where a field has no help, so all fields end at the same edge. The field gives way to the width
+ * of the page: a long value ends in an ellipsis instead of pushing the row out of it.
+ */
+.tool-settings-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2rem;
+    align-items: center;
+    justify-items: stretch;
+    column-gap: 4px;
+    margin-bottom: 12px;
+}
+
+.tool-settings-field ::deep .mud-select,
+.tool-settings-field ::deep .mud-input-control {
+    min-width: 0;
+}
+
+.tool-settings-field ::deep .mud-input-slot {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tool-settings-field ::deep .mud-tooltip-root {
+    justify-self: center;
+}

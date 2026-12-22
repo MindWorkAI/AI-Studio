@@ -2,283 +2,248 @@
 @using AIStudio.Tools.ToolCallingSystem
 @using MudBlazor
 @using AIStudio.Components
+@* The event directives such as @onclick exist only with this namespace. Without it, the compiler takes them for plain attributes. *@
+@using Microsoft.AspNetCore.Components.Web
 @inherits AIStudio.Components.MSGComponentBase
 
-<MudCard Class="@this.CardClasses" Outlined="@true">
-    <MudCardHeader>
-        <CardHeaderAvatar>
-            <MudAvatar Color="@this.Role.Color">
-                <MudIcon Icon="@this.Role.Icon"/>
-            </MudAvatar>
-        </CardHeaderAvatar>
-        <CardHeaderContent>
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+@{
+    RenderFragment attachmentsButton =
+        @<MudTooltip Text="@T("Number of attachments")" Placement="Placement.Bottom">
+            <MudBadge Content="@this.Content.FileAttachments.Count" Color="Color.Primary" Overlap="true" BadgeClass="sources-card-header">
+                <MudIconButton Icon="@AppIcons.ATTACH_FILE"
+                               OnClick="@this.OpenAttachmentsDialog"/>
+            </MudBadge>
+        </MudTooltip>;
+    RenderFragment timeSince =
+        @<MudTooltip Text="@this.ExactTime" Placement="Placement.Top">
+            <MudText Typo="@(this.UsesChatLayout ? Typo.caption : Typo.body2)" HtmlTag="span" Class="message-time mud-text-secondary">@this.TimeSince</MudText>
+        </MudTooltip>;
+}
+@* A message, and the row of its actions below its card: they act on the whole message, not on a part
+   of its text. In a chat, a prompt shows in a bubble on the right instead of the card, with its
+   attachments above it, and any other message without a frame, see ContentBlockComponent.razor.css: *@
+<div class="@this.BlockClasses" @ref="this.blockElement">
+@if (this.IsPromptBubble && this.Content.FileAttachments.Count > 0)
+{
+    <div class="d-flex justify-end">
+        @attachmentsButton
+    </div>
+}
+<MudCard Class="@this.CardClasses" Outlined="@(!this.UsesChatLayout)" Elevation="0">
+    @if (this.Role is ChatRole.AI)
+    {
+        @* The model is the author of an answer, behind the logo of its provider. The label names the
+           tools the answer used and opens nothing; the line above the text opens their calls. *@
+        <div class="answer-author">
+            @if (this.Author is { } author)
+            {
+                <span class="answer-avatar" role="img" aria-label="@this.AuthorProviderName">
+                    <ProviderIcon ProviderSettings="@this.AuthorProviderSettings" ProviderType="@author.ProviderType"/>
+                </span>
+            }
+            else
+            {
+                @* An answer which does not know its provider keeps the avatar of the AI it always had: *@
+                <MudAvatar Color="@this.Role.Color" Class="answer-legacy-avatar">
+                    <MudIcon Icon="@this.Role.Icon" Size="Size.Small"/>
+                </MudAvatar>
+            }
+            <MudText Typo="Typo.body1" HtmlTag="span" Class="answer-author-name">@this.AuthorName</MudText>
+            @foreach (var label in this.ToolsLabels)
+            {
+                var tooltip = ToolsLabelTooltip(label.Title, label.Names);
+                <MudTooltip Text="@tooltip" Placement="Placement.Top">
+                    <span class="answer-tools-label pill-icons" aria-label="@tooltip">
+                        <MudIcon Icon="@label.Icon" Class="answer-tools-label-icon"/>
+                        @ToolsLabelText(label.Names)
+                    </span>
+                </MudTooltip>
+            }
+            @if (this.Content.FileAttachments.Count > 0)
+            {
+                <div class="ml-auto">
+                    @attachmentsButton
+                </div>
+            }
+        </div>
+    }
+    else if (!this.IsPromptBubble)
+    {
+        <MudCardHeader>
+            <CardHeaderAvatar>
+                <MudAvatar Color="@this.Role.Color">
+                    <MudIcon Icon="@this.Role.Icon"/>
+                </MudAvatar>
+            </CardHeaderAvatar>
+            <CardHeaderContent>
                 <MudText Typo="Typo.body1">
-                    @this.Role.Name (@this.Time.LocalDateTime)
+                    @this.Role.Name
                 </MudText>
-                @if (this.HasToolTrace)
-                {
-                    <MudTooltip Text="@this.GetToolTraceTooltip()" Placement="Placement.Bottom">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   Size="Size.Small"
-                                   Class="px-2 py-1 rounded-pill"
-                                   Style="min-width:auto; border-width:1px; text-transform:none;"
-                                   OnClick="@this.ToggleToolTrace">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MudIcon Icon="@AppIcons.TOOL" Color="Color.Default" Size="Size.Small" />
-                                <MudIcon Icon="@(this.showToolTrace ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)" Size="Size.Small" />
-                            </MudStack>
-                        </MudButton>
-                    </MudTooltip>
-                }
-            </MudStack>
-        </CardHeaderContent>
-        <CardHeaderActions>
-            <div class="d-flex align-center">
-                @if (this.Content.FileAttachments.Count > 0)
-                {
-                    <MudTooltip Text="@T("Number of attachments")" Placement="Placement.Bottom">
-                        <MudBadge Content="@this.Content.FileAttachments.Count" Color="Color.Primary" Overlap="true" BadgeClass="sources-card-header">
-                            <MudIconButton Icon="@AppIcons.ATTACH_FILE"
-                                           OnClick="@this.OpenAttachmentsDialog"/>
-                        </MudBadge>
-                    </MudTooltip>
-                }
-                @if (this.Content.Sources.Count > 0)
-                {
-                    <MudTooltip Text="@T("Number of sources")" Placement="Placement.Bottom">
-                        <MudBadge Content="@this.Content.Sources.Count" Color="Color.Primary" Overlap="true" BadgeClass="sources-card-header">
-                            <MudIconButton Icon="@AppIcons.SOURCES" Disabled="@(!this.HasSourcesToShow)" OnClick="@this.ShowSources"/>
-                        </MudBadge>
-                    </MudTooltip>
-                }
-                @if (this.IsSecondToLastBlock && this.Role is ChatRole.USER && this.EditLastUserBlockFunc is not null)
-                {
-                    <MudTooltip Text="@T("Edit")" Placement="Placement.Bottom">
-                        <MudIconButton Icon="@AppIcons.EDIT" Color="Color.Default" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.EditLastUserBlock"/>
-                    </MudTooltip>
-                }
-                @if (this.IsLastContentBlock && this.Role is ChatRole.USER && this.EditLastBlockFunc is not null)
-                {
-                    <MudTooltip Text="@T("Edit")" Placement="Placement.Bottom">
-                        <MudIconButton Icon="@AppIcons.EDIT" Color="Color.Default" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.EditLastBlock"/>
-                    </MudTooltip>
-                }
-                @if (this.IsLastContentBlock && this.Role is ChatRole.AI && this.RegenerateFunc is not null)
-                {
-                    <MudTooltip Text="@T("Regenerate")" Placement="Placement.Bottom">
-                        <MudIconButton Icon="@AppIcons.REGENERATE" Color="Color.Default" Disabled="@(!this.BlockActionsEnabled() || !this.RegenerateEnabled())" OnClick="@this.RegenerateBlock"/>
-                    </MudTooltip>
-                }
-                @if (!this.IsLastContentBlock && this.Role is ChatRole.AI && this.RollbackFunc is not null)
-                {
-                    <MudTooltip Text="@T("Roll back to this response")" Placement="Placement.Bottom">
-                        <MudIconButton Icon="@AppIcons.ROLLBACK" Color="Color.Default" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RollbackBlock"/>
-                    </MudTooltip>
-                }
-                @if (this.RemoveBlockFunc is not null)
-                {
-                    <MudTooltip Text="@T("Removes this block")" Placement="Placement.Bottom">
-                        <MudIconButton Icon="@AppIcons.DELETE" Color="Color.Error" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RemoveBlock"/>
-                    </MudTooltip>
-                }
-
-                @if (this.CanExportAnswer)
-                {
-                    <MudTooltip Text="@this.EffectiveExportTitle" Placement="Placement.Bottom">
-                        <MudMenu Icon="@AppIcons.EXPORT" MaxHeight="@MenuDefaults.MAX_HEIGHT">
-                            <DocumentFormatMenuItems OnExport="@(choice => this.ExportDocument(choice.Format, choice.DocumentTemplate))"/>
-                            @if (this.MessageFiles.Count > MAX_FILES_WITHOUT_SUBMENUS)
-                            {
-                                <MudDivider/>
-                                @foreach (var filesOfAKind in this.MessageFilesByKind)
-                                {
-                                    <MudMenu StartIcon="@ExportGroupIcon(filesOfAKind)" Label="@this.ExportGroupLabel(filesOfAKind)" MaxHeight="@MenuDefaults.MAX_HEIGHT">
-                                        @foreach (var messageFile in filesOfAKind)
-                                        {
-                                            <MudMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
-                                        }
-                                    </MudMenu>
-                                }
-                            }
-                            else if (this.MessageFiles.Count > 0)
-                            {
-                                <MudDivider/>
-                                @foreach (var messageFile in this.MessageFiles)
-                                {
-                                    <MudMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
-                                }
-                            }
-                            <MudDivider/>
-                            @foreach (var textFormat in FileExportFormat.TextFormats)
-                            {
-                                <MudMenuItem OnClick="@(() => this.ExportDocument(textFormat))" Icon="@textFormat.Icon" Label="@textFormat.Name"/>
-                            }
-                        </MudMenu>
-                    </MudTooltip>
-                }
-                @if (this.CanSendTo)
-                {
-                    <MudTooltip Text="@T("Send to ...")" Placement="Placement.Bottom">
-                        <MudMenu Icon="@AppIcons.SEND_TO" Disabled="@(!this.IsSendToEnabled)" MaxHeight="@MenuDefaults.MAX_HEIGHT">
-                            @foreach (var destination in this.SendToDestinations)
-                            {
-                                <MudMenuItem OnClick="@(() => this.SendTo(destination))" Label="@destination.Name"/>
-                            }
-                        </MudMenu>
-                    </MudTooltip>
-                }
-                <MudCopyClipboardButton Content="@this.Content" Type="@this.Type" Size="Size.Medium" IsAIGenerated="@this.GetsAIGeneratedContentDisclosure"/>
-            </div>
-        </CardHeaderActions>
-    </MudCardHeader>
+            </CardHeaderContent>
+            <CardHeaderActions>
+                <div class="d-flex align-center">
+                    @if (this.Content.FileAttachments.Count > 0)
+                    {
+                        @attachmentsButton
+                    }
+                </div>
+            </CardHeaderActions>
+        </MudCardHeader>
+    }
     <MudCardContent>
+        @* In a chat, a long message clamps after four lines and fades out, until Show more opens it: a
+           prompt from the start, an answer once Collapse all shortened it: *@
+        <div class="@this.ClampClasses" @ref="this.clampElement">
         @if (!this.HideContent)
         {
-            if (this.Content.IsStreaming)
-            {
-                @if (this.ShowsThinkingStatus)
-                {
-                    <MudText Typo="Typo.body2" Class="mb-2">
-                        @T("The model is thinking...")
-                    </MudText>
-                }
-                <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-6" />
-            }
-            
             switch (this.Type)
             {
                 case ContentType.TEXT:
                     if (this.Content is ContentText textContent)
                     {
                         @*
-                            The tool trace and the running-tool status stand outside the waiting and
-                            streaming branches on purpose. While the model works through its tool
-                            calls, nothing has been streamed yet, so those branches show a skeleton
-                            or nothing at all — and that is exactly when the user wants to watch
-                            what the tools are doing.
+                            The answer as it came about, in the order it happened: each step of thinking,
+                            pulsing "Thinking..." while it runs and then how long it took, each part of the
+                            text the model wrote, and each tool call with what it was used for, which opens
+                            its arguments and result; a tool which runs pulses at the end. Every part is only
+                            ever added at the end, and nothing folds away, so that nothing moves while the
+                            answer is written. What the model thought stays out, see ContentText.ThinkingSteps.
+                            While the model works through its tool calls, nothing has been streamed yet, and
+                            that is exactly when the user wants to watch what is going on.
                         *@
-                        @if (this.HasToolTrace && this.showToolTrace)
+                        @if (textContent.InitialRemoteWait)
                         {
-                            <MudPaper Class="pa-3 mb-3 border rounded-lg" Style="border-width:1px;">
-                                <MudText Typo="Typo.subtitle2" Class="mb-2">
-                                    @string.Format(T("Tool Calls ({0})"), textContent.ToolInvocations.Count)
-                                </MudText>
-                                @foreach (var invocation in textContent.ToolInvocations.OrderBy(x => x.Order))
-                                {
-                                    <MudPaper Class="pa-3 mb-3 border rounded-lg" Style="border-width:1px;">
-                                        <MudButton Variant="Variant.Text"
-                                                   Color="Color.Default"
-                                                   FullWidth="@true"
-                                                   Class="px-0 py-0 justify-space-between"
-                                                   Style="min-width:auto; text-transform:none;"
-                                                   OnClick="@(() => this.ToggleToolInvocation(invocation.Order))">
-                                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="w-100">
-                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                                    <MudIcon Icon="@invocation.ToolIcon" Color="Color.Info" />
-                                                    <MudText Typo="Typo.subtitle1">@($"{invocation.Order}. {invocation.ToolName}")</MudText>
-                                                    <MudChip T="string" Color="@ContentBlockComponent.GetTraceColor(invocation.Status)" Size="Size.Small" Variant="Variant.Outlined">
-                                                        @this.GetTraceStatusText(invocation)
-                                                    </MudChip>
-                                                </MudStack>
-                                                <MudIcon Icon="@(this.IsToolInvocationExpanded(invocation.Order) ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)" Size="Size.Small" />
-                                            </MudStack>
-                                        </MudButton>
-
-                                        @if (this.IsToolInvocationExpanded(invocation.Order))
-                                        {
-                                            @if (!string.IsNullOrWhiteSpace(invocation.StatusMessage))
-                                            {
-                                                <MudText Typo="Typo.body2" Color="Color.Warning" Class="mt-3 mb-3">@invocation.StatusMessage</MudText>
-                                            }
-
-                                            <MudText Typo="Typo.subtitle2">@T("Arguments")</MudText>
-                                            @if (invocation.Arguments.Count == 0)
-                                            {
-                                                <MudText Typo="Typo.body2" Class="mb-3">@T("No arguments")</MudText>
-                                            }
-                                            else
-                                            {
-                                                <MudList T="string" Dense="@true" Class="mb-0">
-                                                    @foreach (var argument in invocation.Arguments)
-                                                    {
-                                                        <MudListItem T="string">
-                                                            <MudText Typo="Typo.body2"><strong>@argument.Key:</strong> @argument.Value</MudText>
-                                                        </MudListItem>
-                                                    }
-                                                </MudList>
-                                            }
-
-                                            <MudText Typo="Typo.subtitle2" Class="mt-3">@T("Result")</MudText>
-                                            <MudPaper Class="pa-3 mt-2 mb-3">
-                                                @if (invocation.JsonResult is not null)
-                                                {
-                                                    <JsonTreeView Value="@invocation.JsonResult" />
-                                                }
-                                                else
-                                                {
-                                                    <MudText Typo="Typo.body2" Style="white-space: pre-wrap; overflow-wrap: anywhere;">@this.GetToolInvocationResult(invocation)</MudText>
-                                                }
-                                            </MudPaper>
-                                        }
-                                    </MudPaper>
-                                }
-                            </MudPaper>
-                        }
-
-                        if (textContent.InitialRemoteWait)
-                        {
-                            @if (!textContent.ToolRuntimeStatus.IsRunning)
-                            {
-                                <MudText Typo="Typo.body2" Class="mb-2">
-                                    @T("Processing the prompt...")
-                                </MudText>
-                            }
                             <MudSkeleton Width="30%" Height="42px;"/>
                             <MudSkeleton Width="80%"/>
                             <MudSkeleton Width="100%"/>
                         }
-                        else if (this.Content.IsStreaming)
-                        {
-                            @*
-                                Nothing written yet, e.g., while a tool call waits for confirmation, or only a
-                                note which the model wrote itself: an empty paragraph would only leave a gap above it.
-                            *@
-                            @if (textContent.Text.RemoveTextNotMeantForUser() is var visibleText && !string.IsNullOrWhiteSpace(visibleText))
-                            {
-                                <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
-                                    @visibleText
-                                </MudText>
-                            }
-                        }
                         else
                         {
-                            <div @ref="this.mathContentContainer" class="chat-math-container">
+                            var isComplete = !this.Content.IsStreaming;
+                            var renderPlan = isComplete ? this.GetMarkdownRenderPlan(textContent.Text) : MarkdownRenderPlan.EMPTY;
+                            RenderFragment<MessageFile> saveButton = file =>
+                                @<MudTooltip Text="@this.SaveAsLabel(file)" Placement="Placement.Top">
+                                    <MudIconButton Icon="@AppIcons.EXPORT" Size="Size.Small" Class="icon-button-compact" OnClick="@(() => this.ExportFile(file))"/>
+                                </MudTooltip>;
+                            <div @ref="this.mathContentContainer" class="chat-math-container answer-flow">
                                 <ContentPresentationView Presentation="@textContent.Presentation">
-                                    @{
-                                        var renderPlan = this.GetMarkdownRenderPlan(textContent.Text);
-                                        RenderFragment<MessageFile> saveButton = file =>
-                                            @<MudTooltip Text="@this.SaveAsLabel(file)" Placement="Placement.Top">
-                                                <MudIconButton Icon="@AppIcons.EXPORT" Color="Color.Primary" Variant="Variant.Filled" Class="ma-2" OnClick="@(() => this.ExportFile(file))"/>
-                                            </MudTooltip>;
-                                    }
-                                    @foreach (var segment in renderPlan.Segments)
+                                    @foreach (var step in this.Flow)
                                     {
-                                        var segmentContent = segment.GetContent(renderPlan.Source);
-                                        if (segment.Type is MarkdownRenderSegmentType.MARKDOWN)
+                                        if (step.Thinking is { } thinking)
                                         {
-                                            <ExportableMarkdown @key="@segment.RenderKey" Value="@segmentContent" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segment.Start" CodeBlockActions="@saveButton"/>
+                                            var isRunning = this.IsRunning(thinking);
+                                            <AnswerStepRow Icon="@AppIcons.REASONING" IsRunning="@isRunning">
+                                                @(isRunning ? T("Thinking...") : string.Format(T("Thought for {0}"), ThinkingDuration(thinking.Duration)))
+                                            </AnswerStepRow>
                                         }
-                                        else
+                                        else if (step.ToolCall is { } invocation)
                                         {
-                                            <MathJaxBlock @key="@segment.RenderKey" Value="@segmentContent" Class="mb-5" File="@ExportableMarkdown.FileAt(this.FilesWithSaveButton, segment.FileStart)" Actions="@saveButton"/>
+                                            var isExpanded = this.IsToolInvocationExpanded(invocation.Order);
+                                            <MudButton Variant="Variant.Text"
+                                                       Color="Color.Default"
+                                                       Size="Size.Small"
+                                                       Class="answer-step"
+                                                       EndIcon="@(isExpanded ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)"
+                                                       aria-expanded="@(isExpanded ? "true" : "false")"
+                                                       OnClick="@(() => this.ToggleToolInvocation(invocation.Order))">
+                                                <MudIcon Icon="@invocation.ToolIcon" Class="answer-step-icon"/>
+                                                <span class="answer-step-name">@invocation.ToolName</span>
+                                                @if (ToolCallPurpose(invocation) is { Length: > 0 } purpose)
+                                                {
+                                                    <span class="answer-step-purpose">@purpose</span>
+                                                }
+                                                @if (TraceStatusClass(invocation.Status) is { Length: > 0 } statusClass)
+                                                {
+                                                    <span class="@statusClass">@this.GetTraceStatusText(invocation)</span>
+                                                }
+                                            </MudButton>
+                                            @if (isExpanded)
+                                            {
+                                                <div class="answer-step-details">
+                                                    @if (!string.IsNullOrWhiteSpace(invocation.StatusMessage))
+                                                    {
+                                                        <div class="answer-step-details-text mud-warning-text">@invocation.StatusMessage</div>
+                                                    }
+
+                                                    <div class="answer-step-details-title">@T("Arguments")</div>
+                                                    @if (invocation.Arguments.Count == 0)
+                                                    {
+                                                        <div class="answer-step-details-text">@T("No arguments")</div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="answer-step-box">
+                                                            @foreach (var argument in invocation.Arguments)
+                                                            {
+                                                                <div class="answer-step-details-text"><strong>@argument.Key:</strong> @argument.Value</div>
+                                                            }
+                                                        </div>
+                                                    }
+
+                                                    <div class="answer-step-details-title">@T("Result")</div>
+                                                    <div class="answer-step-box">
+                                                        @if (invocation.JsonResult is not null)
+                                                        {
+                                                            <JsonTreeView Value="@invocation.JsonResult" />
+                                                        }
+                                                        else
+                                                        {
+                                                            <div class="answer-step-details-text is-result">@this.GetToolInvocationResult(invocation)</div>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            }
                                         }
+                                        else if (isComplete)
+                                        {
+                                            @* A part of the complete text, cut out of the render plan of the whole text, so that
+                                               its code blocks and formulas keep their files: *@
+                                            @foreach (var (segment, segmentContent, segmentStart) in RenderedPart(renderPlan, step.TextStart, step.TextEnd))
+                                            {
+                                                if (segment.Type is MarkdownRenderSegmentType.MARKDOWN)
+                                                {
+                                                    <ExportableMarkdown Value="@segmentContent" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segmentStart" CodeBlockActions="@saveButton"/>
+                                                }
+                                                else
+                                                {
+                                                    <MathJaxBlock @key="@segment.RenderKey" Value="@segmentContent" Class="mb-5" File="@ExportableMarkdown.FileAt(this.FilesWithSaveButton, segment.FileStart)" Actions="@saveButton"/>
+                                                }
+                                            }
+                                        }
+                                        else if (this.StreamedText(step.TextStart, step.TextEnd) is { Length: > 0 } streamedText)
+                                        {
+                                            @* While the answer streams, its text shows as it arrives, without blank space
+                                               at its start, and without runs of blank lines: *@
+                                            <MudText Typo="Typo.body1" Class="answer-text" Style="white-space: pre-wrap;">
+                                                @streamedText
+                                            </MudText>
+                                        }
+                                    }
+                                    @if (textContent.IsToolRunning)
+                                    {
+                                        @* The tool which runs right now, until its call takes its place: *@
+                                        <AnswerStepRow Icon="@AppIcons.TOOL" IsRunning="@true">
+                                            <span class="answer-step-name">@string.Join(", ", textContent.ToolRuntimeStatus.ToolNames)</span>
+                                        </AnswerStepRow>
+                                    }
+                                    else if (IsWritingText(textContent))
+                                    {
+                                        @* While the model writes, the last step says so, as "Thinking..." does while it thinks: *@
+                                        <AnswerStepRow Icon="@AppIcons.ANSWER_WRITING" IsRunning="@true">
+                                            @T("Writing...")
+                                        </AnswerStepRow>
                                     }
                                 </ContentPresentationView>
-                                @if (textContent.Sources.Count > 0)
+                                @if (isComplete && this.IncompleteAnswerNote(textContent) is { Length: > 0 } incompleteAnswerNote)
                                 {
-                                    <SourcesList @ref="this.sourcesList" Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
+                                    @* Where the text of an answer which stopped early ends, why it stopped, also long after the message about it is gone: *@
+                                    <AnswerStepRow Icon="@AppIcons.WARNING" Color="Color.Warning">
+                                        @incompleteAnswerNote
+                                    </AnswerStepRow>
+                                }
+                                @if (isComplete && textContent.Sources.Count > 0)
+                                {
+                                    <SourcesList Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
                                 }
                             </div>
                         }
@@ -291,12 +256,6 @@
                         @if (this.Role is ChatRole.AI && textContent.PendingToolApproval is { IsAnswered: false } approval)
                         {
                             <ToolCallApproval Request="@approval" Class="@(string.IsNullOrWhiteSpace(textContent.Text) ? string.Empty : "mt-4")" Answered="@this.StateHasChanged"/>
-                        }
-                        else if (this.Role is ChatRole.AI && !string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Message))
-                        {
-                            <MudAlert Dense="@true" Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-4">
-                                @textContent.ToolRuntimeStatus.Message
-                            </MudAlert>
                         }
                     }
 
@@ -329,5 +288,143 @@
                     break;
             }
         }
+        </div>
+        @if (this.UsesChatLayout && this.isClamped)
+        {
+            @* The fade of a clamped message, which shows only while the message is longer than the clamp.
+               It lies over the last line, has Show more in a line below it, and opens the message on a click anywhere: *@
+            <button type="button" class="message-show-more" aria-expanded="false" @onclick="@this.ToggleClampAsync">
+                <span class="message-show-more-label">@T("Show more")</span>
+            </button>
+        }
     </MudCardContent>
 </MudCard>
+    @* The actions of the message stand below it, as in other chat apps, in one quiet row: copying,
+       editing the last prompt, and regenerating the last answer at hand, everything else in the menu,
+       and at its end how long ago the message was written. Sources and attachments are no actions: the
+       sources keep their list at the end of the answer. As in every menu of the app, an entry which does
+       not apply to the message stays out, one which has to wait shows grayed, and without any entry, the
+       menu stays out. Below a prompt bubble, the row stands on the right and starts with the time, so
+       that its buttons end at the edge of the bubble. An opened message which is longer than the clamp
+       can be clamped again from here, with the icon of Collapse all, see ContentBlockComponent.razor.css.
+       The row of an answer still being written waits until it is complete, see is-being-written there. *@
+    <div class="message-actions d-flex align-center" @ref="this.actionsElement">
+        @if (this.ShowsTime && this.IsPromptBubble)
+        {
+            @timeSince
+        }
+        @if (this.IsCopyOffered)
+        {
+            <MudCopyClipboardButton Content="@this.Content" Type="@this.Type" Size="Size.Small" IsAIGenerated="@this.GetsAIGeneratedContentDisclosure"/>
+        }
+        @if (this.IsEditOffered)
+        {
+            <MudTooltip Text="@T("Edit")" Placement="Placement.Top">
+                <MudIconButton Icon="@AppIcons.EDIT" Size="Size.Small" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.EditPromptAsync"/>
+            </MudTooltip>
+        }
+        @if (this.IsLastContentBlock && this.Role is ChatRole.AI && this.RegenerateFunc is not null)
+        {
+            <MudTooltip Text="@T("Regenerate")" Placement="Placement.Top" ShowOnFocus="@false">
+                <MudIconButton Icon="@AppIcons.REGENERATE" Size="Size.Small" Disabled="@(!this.BlockActionsEnabled() || !this.RegenerateEnabled())" OnClick="@this.RegenerateBlock"/>
+            </MudTooltip>
+        }
+        @if (this.UsesChatLayout && !this.isClamped)
+        {
+            <MudTooltip Text="@T("Show less")" Placement="Placement.Top" RootClass="message-show-less">
+                <MudIconButton Icon="@AppIcons.COLLAPSE" Size="Size.Small" aria-label="@T("Show less")" aria-expanded="true" OnClick="@this.ToggleClampAsync"/>
+            </MudTooltip>
+        }
+        @if (this.HasMessageMenu)
+        {
+            <CompactMenu Icon="@AppIcons.MORE_OPTIONS" Size="Size.Small" AriaLabel="@T("Message options")" OpenChanged="@this.MenuOpenChanged">
+                @if (this.CanExportAnswer)
+                {
+                    <MudMenu StartIcon="@AppIcons.EXPORT" Label="@T("Export")" MaxHeight="@MenuDefaults.MAX_HEIGHT">
+                        <DocumentFormatMenuItems OnExport="@(choice => this.ExportDocument(choice.Format, choice.DocumentTemplate))"/>
+                        @if (this.MessageFiles.Count > MAX_FILES_WITHOUT_SUBMENUS)
+                        {
+                            <MudDivider/>
+                            @foreach (var filesOfAKind in this.MessageFilesByKind)
+                            {
+                                <MudMenu StartIcon="@ExportGroupIcon(filesOfAKind)" Label="@this.ExportGroupLabel(filesOfAKind)" MaxHeight="@MenuDefaults.MAX_HEIGHT">
+                                    @foreach (var messageFile in filesOfAKind)
+                                    {
+                                        <CompactMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
+                                    }
+                                </MudMenu>
+                            }
+                        }
+                        else if (this.MessageFiles.Count > 0)
+                        {
+                            <MudDivider/>
+                            @foreach (var messageFile in this.MessageFiles)
+                            {
+                                <CompactMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
+                            }
+                        }
+                        <MudDivider/>
+                        @foreach (var textFormat in FileExportFormat.TextFormats)
+                        {
+                            <CompactMenuItem OnClick="@(() => this.ExportDocument(textFormat))" Icon="@textFormat.Icon" Label="@textFormat.Name"/>
+                        }
+                    </MudMenu>
+                }
+                @if (this.CanSendTo)
+                {
+                    <MudMenu StartIcon="@AppIcons.SEND_TO" Label="@T("Send to")" Disabled="@(!this.IsSendToEnabled)" MaxHeight="@MenuDefaults.MAX_HEIGHT">
+                        @foreach (var destination in this.SendToDestinations)
+                        {
+                            <CompactMenuItem OnClick="@(() => this.SendTo(destination))" Label="@destination.Name"/>
+                        }
+                    </MudMenu>
+                }
+                @if (this.IsDetailsOffered)
+                {
+                    @* The details of an answer open as a card beside the menu, once it is complete:
+                       who wrote it, when, how long it took, and what it used. *@
+                    <MudMenu StartIcon="@AppIcons.INFO" Label="@T("Details")">
+                        <div class="answer-details">
+                            @if (this.Author is { } author)
+                            {
+                                <span class="mud-text-secondary">@T("Provider")</span>
+                                <span>@this.AuthorProviderName</span>
+                                <span class="mud-text-secondary">@T("Model")</span>
+                                <span>@author.ModelId</span>
+                            }
+                            <span class="mud-text-secondary">@T("Started")</span>
+                            <span>@this.StartedText</span>
+                            @* The labels of the author line in full, one row for each place the data went: *@
+                            @foreach (var label in this.ToolsLabels)
+                            {
+                                <span class="mud-text-secondary">@label.Title</span>
+                                <span>@string.Join(", ", label.Names)</span>
+                            }
+                        </div>
+                    </MudMenu>
+                }
+                @* Continuing in a copy and in place stand together, so that they read as a pair: *@
+                @if (this.IsContinueInCopyOffered)
+                {
+                    <CompactMenuItem Class="icon-turned-right" Icon="@AppIcons.FORK" Label="@T("Continue in a copy from here")" Disabled="@(!this.IsContinueInCopyEnabled())" OnClick="@this.ContinueInCopy"/>
+                }
+                @if (this.IsRollbackOffered)
+                {
+                    <CompactMenuItem Icon="@AppIcons.ROLLBACK" Label="@T("Continue from here...")" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RollbackBlock"/>
+                }
+                @if (this.RemoveBlockFunc is not null)
+                {
+                    @if (this.CanExportAnswer || this.CanSendTo || this.IsDetailsOffered || this.IsContinueInCopyOffered || this.IsRollbackOffered)
+                    {
+                        <MudDivider/>
+                    }
+                    <CompactMenuItem Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Remove")" Disabled="@(!this.BlockActionsEnabled())" OnClick="@this.RemoveBlock"/>
+                }
+            </CompactMenu>
+        }
+        @if (this.ShowsTime && !this.IsPromptBubble)
+        {
+            @timeSince
+        }
+    </div>
+</div>

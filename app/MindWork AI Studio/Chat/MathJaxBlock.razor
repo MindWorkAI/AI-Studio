@@ -1,15 +1,11 @@
 @namespace AIStudio.Chat
 @using AIStudio.Components
 
+@* A formula has the header of a code block: it is a file of LaTeX, which Copy and Save give, see
+   app.css. *@
 <div class="@this.RootClass">
+    <CodeBlockHeader Label="LaTeX" Text="@this.Value" Actions="@this.HeaderActions"/>
     <div class="chat-mathjax-block" data-chat-math-block="true" style="white-space: pre-wrap;">
         @this.MathText
-    </div>
-    <div class="formula-block-actions">
-        @if (this.File is not null && this.Actions is not null)
-        {
-            @this.Actions(this.File)
-        }
-        <CodeBlockCopyButton Text="@this.Value"/>
     </div>
 </div>

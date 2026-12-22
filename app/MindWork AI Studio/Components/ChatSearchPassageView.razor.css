@@ -1,0 +1,4 @@
+/* The lines of the passages stand apart a little, so that each reads as a place of its own. */
+.chat-search-passage + .chat-search-passage {
+    margin-top: 6px;
+}

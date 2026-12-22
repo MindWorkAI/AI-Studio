@@ -274,6 +274,7 @@ public partial class BflMaterials : MSGComponentBase
                  {names}
                  """
             },
+            { dialog => dialog.IsDestructive, false },
         };
 
         var reference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Transcribe recordings"), parameters, DialogOptions.FULLSCREEN);

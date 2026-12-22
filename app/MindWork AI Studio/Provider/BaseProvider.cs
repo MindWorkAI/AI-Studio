@@ -1076,13 +1076,9 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <param name="providerName">The name of the provider, for logging and error reporting.</param>
     /// <param name="operationName">What is being streamed, for logging: a chat completion, say, or a responses call.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
-    /// <param name="streamEnd">
-    /// Marked once the provider closed the stream, and left alone when a stop, a timeout, or a
-    /// broken connection cut it off. Null for a caller to whom both are the same.
-    /// </param>
     /// <param name="token">The cancellation token to use.</param>
     /// <returns>The events of the stream, in the order they arrived.</returns>
-    protected async IAsyncEnumerable<ServerSentEvent> ReadServerSentEventsAsync(string providerName, string operationName, Func<Task<HttpRequestMessage>> requestBuilder, ServerSentEventStreamEnd? streamEnd, [EnumeratorCancellation] CancellationToken token = default)
+    protected async IAsyncEnumerable<ServerSentEvent> ReadServerSentEventsAsync(string providerName, string operationName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default)
     {
         StreamReader? streamReader = null;
         using var timeoutTokenSource = ExternalHttpClientTimeout.CreateTimeoutTokenSource(token);
@@ -1128,6 +1124,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         if (streamReader is null)
             yield break;
 
+        var hasStreamFailed = false;
         try
         {
             //
@@ -1162,11 +1159,13 @@ public abstract class BaseProvider : IProvider, ISecretId
                     {
                         await this.SendTimeoutError("reading the chat response stream");
                         this.logger.LogError(e, "Timed out while reading the {OperationName} stream from {ProviderName} '{ProviderInstanceName}'.", operationName, providerName, this.InstanceName);
+                        hasStreamFailed = true;
                     }
                     else
                     {
                         await MessageBus.INSTANCE.SendError(new(AppIcons.ANSWER_STREAM, string.Format(TB("Tried to stream the LLM provider '{0}' answer. Was not able to read the stream. The message is: '{1}'"), this.NameForUser, e.Message)));
                         this.logger.LogError(e, "Failed to read the stream from {ProviderName} '{ProviderInstanceName}': {ErrorMessage}", providerName, this.InstanceName, e.Message);
+                        hasStreamFailed = true;
                     }
 
                     break;
@@ -1174,13 +1173,11 @@ public abstract class BaseProvider : IProvider, ISecretId
 
                 //
                 // The provider closed the stream. This is the only way to its end: every other
-                // way out of this loop cuts it off.
+                // way out of this loop cuts it off. An error says so with the event below, and a
+                // stop is told by the token, which the caller holds as well.
                 //
                 if (line is null)
-                {
-                    streamEnd?.MarkReached();
                     break;
-                }
 
                 // Skip empty lines:
                 if (string.IsNullOrWhiteSpace(line))
@@ -1196,6 +1193,13 @@ public abstract class BaseProvider : IProvider, ISecretId
                 TryGetServerSentEventData(line, out var data);
                 yield return new ServerSentEvent(line, data);
             }
+
+            //
+            // The user heard about the error above. The tool calling loop, which checks how a stream
+            // ended, learns from this event that the end of this one needs no second message:
+            //
+            if (hasStreamFailed)
+                yield return ServerSentEvent.STREAM_FAILURE;
         }
         finally
         {
@@ -1207,7 +1211,8 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// Streams the chat completion from the provider using the Chat Completion API.
     /// </summary>
     /// <remarks>
-    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator.
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator,
+    /// and of each run of chunks which only say that the model thinks only the first one, cf. WithoutRepeatedThinking.
     /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
@@ -1216,7 +1221,7 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
     protected IAsyncEnumerable<ContentStreamChunk> StreamChatCompletionInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
-        => InlineThinkingSeparator.SeparateAsync(this.ReadChatCompletionStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token);
+        => WithoutRepeatedThinking(InlineThinkingSeparator.SeparateAsync(this.ReadChatCompletionStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token), token);
 
     /// <summary>
     /// Reads the chat completion from the provider using the Chat Completion API, as the provider sends it.
@@ -1232,7 +1237,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
         
-        await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, streamEnd: null, token))
+        await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, token))
         {
             // Skip lines without a payload. According to the specification,
             // we only want to read the data lines:
@@ -1323,7 +1328,8 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// Streams the chat completion from the provider using the Responses API.
     /// </summary>
     /// <remarks>
-    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator.
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator,
+    /// and of each run of chunks which only say that the model thinks only the first one, cf. WithoutRepeatedThinking.
     /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
@@ -1332,7 +1338,31 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
     protected IAsyncEnumerable<ContentStreamChunk> StreamResponsesInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
-        => InlineThinkingSeparator.SeparateAsync(this.ReadResponsesStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token);
+        => WithoutRepeatedThinking(InlineThinkingSeparator.SeparateAsync(this.ReadResponsesStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token), token);
+
+    /// <summary>
+    /// Passes the chunks of a stream on, but of a run of chunks which only say that the model thinks the first one alone.
+    /// </summary>
+    /// <remarks>
+    /// The answer takes from that chunk when the thinking began, see ContentStreamChunk.IsOnlyThinking. Applied after
+    /// InlineThinkingSeparator, which turns every chunk of thinking a server leaves in the answer into such a chunk.
+    /// </remarks>
+    /// <param name="chunks">The chunks of the stream.</param>
+    /// <param name="token">The cancellation token to use.</param>
+    /// <returns>The chunks without each further piece of the same thinking.</returns>
+    private static async IAsyncEnumerable<ContentStreamChunk> WithoutRepeatedThinking(IAsyncEnumerable<ContentStreamChunk> chunks, [EnumeratorCancellation] CancellationToken token = default)
+    {
+        var isThinkingAnnounced = false;
+        await foreach (var chunk in chunks.WithCancellation(token))
+        {
+            var isOnlyThinking = chunk.IsOnlyThinking;
+            if (isOnlyThinking && isThinkingAnnounced)
+                continue;
+
+            isThinkingAnnounced = isOnlyThinking;
+            yield return chunk;
+        }
+    }
 
     /// <summary>
     /// Reads the chat completion from the provider using the Responses API, as the provider sends it.
@@ -1349,7 +1379,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
         
         var isCompleted = false;
-        await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "responses call", requestBuilder, streamEnd: null, token))
+        await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "responses call", requestBuilder, token))
         {
             // Check if the line announces the end of the stream. This one is read off the raw
             // line rather than off a payload, because it has none:
@@ -1384,6 +1414,15 @@ public abstract class BaseProvider : IProvider, ISecretId
                     yield return new(string.Empty, [], Usage: usage);
 
                 yield break;
+            }
+
+            //
+            // Where the model starts and ends to think, which OpenAI tells without the thoughts:
+            //
+            if (ResponsesReasoningItems.MarksThinking(serverSentEvent.Data))
+            {
+                yield return new(string.Empty, []) { IsReasoning = true };
+                continue;
             }
 
             //
@@ -1448,22 +1487,14 @@ public abstract class BaseProvider : IProvider, ISecretId
             }
 
             //
-            // Find the lines which say that the model reasons: the opening of a reasoning item,
-            // which is all the API tells about reasoning it keeps to itself, and the reasoning
-            // which does arrive as text. None of it is shown; the chunk only says that it happens.
+            // Find the lines which carry reasoning as text, as a summary or from an open model. None of
+            // it is shown; the chunk only says that it happens. The reasoning items, which are all the
+            // API tells about reasoning it keeps to itself, are read above.
             //
             else if (serverSentEvent.Data.StartsWith(
                          """
                          {"type":"response.reasoning
-                         """, StringComparison.InvariantCulture) ||
-                     (serverSentEvent.Data.StartsWith(
-                          """
-                          {"type":"response.output_item.added"
-                          """, StringComparison.InvariantCulture) &&
-                      serverSentEvent.Data.Contains(
-                          """
-                          "type":"reasoning"
-                          """, StringComparison.InvariantCulture)))
+                         """, StringComparison.InvariantCulture))
             {
                 yield return new(string.Empty, []) { IsReasoning = true };
             }
@@ -1559,7 +1590,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             {
                 var adapter = new ChatCompletionToolCallingAdapter<TRequest>(requestFactory, systemPrompt, apiParameters,
                     runnableTools.Select(x => (object)ProviderToolAdapters.ToChatCompletionTool(x.Definition, enforcesStrictToolSchemas)).ToList(), mayAskForSequentialToolCalls, runnableTools,
-                    (requestDto, streamEnd, requestToken) => this.StreamChatCompletionRequest(requestDto, providerName, requestPath, requestedSecret, requestHeadersAction, streamEnd, requestToken),
+                    (requestDto, requestToken) => this.StreamChatCompletionRequest(requestDto, providerName, requestPath, requestedSecret, requestHeadersAction, requestToken),
                     ChatCompletionSourceReader.Read<TDelta, TAnnotation>,
                     this.logger);
 
@@ -1652,7 +1683,7 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// belongs to the shared stream reader, which the tool rounds used to go without.
     /// </remarks>
     private IAsyncEnumerable<ServerSentEvent> StreamChatCompletionRequest(ChatCompletionAPIRequest requestDto, string providerName, string requestPath,
-        RequestedSecret requestedSecret, Action<HttpRequestHeaders>? headersAction, ServerSentEventStreamEnd streamEnd, CancellationToken token)
+        RequestedSecret requestedSecret, Action<HttpRequestHeaders>? headersAction, CancellationToken token)
     {
         async Task<HttpRequestMessage> RequestBuilder()
         {
@@ -1665,7 +1696,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             return request;
         }
 
-        return this.ReadServerSentEventsAsync(providerName, "chat completion", RequestBuilder, streamEnd, token);
+        return this.ReadServerSentEventsAsync(providerName, "chat completion", RequestBuilder, token);
     }
 
     /// <summary>

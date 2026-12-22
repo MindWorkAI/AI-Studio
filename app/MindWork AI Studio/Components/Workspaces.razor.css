@@ -1,0 +1,275 @@
+/*
+ * Layout and colors of the workspace list come from MudBlazor. What it has no means for are the
+ * buttons of a row, which show up only where the user is: under the pointer, on the row reached
+ * with the keyboard, on the open chat, and while the row's menu is open. Without this file, they
+ * are simply always shown, and the rows are a little taller.
+ *
+ * Hovering is left to CSS on purpose. A Blazor handler for the mouse would make a round trip to the
+ * server for every row the pointer crosses.
+ *
+ * MudBlazor renders the list items itself, so their elements carry no scope attribute of this
+ * component. The rules reach them through ::deep, from the list container this component renders.
+ */
+
+/*
+ * A row is 40 pixels tall, MudBlazor's own height of a dense list item, as the entries of a menu are:
+ * the 24 of its icon and its name, four pixels of margin above and below its text, and the padding.
+ *
+ * The buttons act on a row or a section, so their icons take the compact size, as the entries of the
+ * row's menu do, see app.css. The icon which names a row, its folder or its chat bubble, keeps the
+ * usual 24 pixels. A button takes the height of a row's buttons, see --button-height-row in app.css,
+ * whatever the size of its icon.
+ */
+.workspace-list ::deep .mud-icon-button {
+    padding: calc((var(--button-height-row) - var(--icon-size-compact)) / 2);
+}
+
+.workspace-list ::deep .mud-icon-button .mud-icon-root {
+    font-size: var(--icon-size-compact);
+}
+
+/*
+ * The titles of the sections stick to the top of the list while it scrolls, the second one right
+ * below the first, so that both stay at hand while the user scrolls through the chats. The second
+ * title also sticks to the bottom while its section still lies below the visible part of the list:
+ * the first title is the first thing in the list and never lies below. A title has a fixed height for
+ * that: its padding of 8 pixels and a button of 32. It covers the rows scrolling beneath it with the
+ * background of the list: the one of the page, unless whatever holds the list sets
+ * --workspace-list-background to its own. The page lies on the paper of the main layout, whose color is
+ * the surface of the palette: in dark mode, it differs from the background of the palette.
+ *
+ * A row scrolled into view, such as the open chat, stops below both titles at the top, and above the
+ * second one at the bottom, instead of behind them.
+ */
+.workspace-list {
+    --workspace-section-header-height: 40px;
+}
+
+.workspace-list ::deep .workspace-section-header {
+    height: var(--workspace-section-header-height);
+    box-sizing: border-box;
+}
+
+/*
+ * The fixed height leaves room for one line only, so a title never wraps. The chat page keeps the
+ * sidebar wide enough for the titles we ship, see Chat.razor.css. A longer one, in another language or
+ * a sidebar narrowed some other way, ends with an ellipsis, and its buttons keep their size.
+ */
+.workspace-list ::deep .workspace-section-toggle .mud-icon-button {
+    flex-shrink: 0;
+}
+
+/* A title is no text to select: it shows the plain arrow, unless a click on it moves the list, see below. */
+.workspace-list ::deep .workspace-section-toggle {
+    min-width: 0;
+    cursor: default;
+}
+
+.workspace-list ::deep .workspace-section-header .mud-typography {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.workspace-list ::deep .workspace-section-header.is-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--workspace-list-background, var(--mud-palette-surface));
+}
+
+.workspace-list ::deep .workspace-section-header.is-sticky.is-second {
+    top: var(--workspace-section-header-height);
+    bottom: 0;
+}
+
+.workspace-list ::deep .mud-list-item {
+    scroll-margin-top: calc(2 * var(--workspace-section-header-height));
+    scroll-margin-bottom: var(--workspace-section-header-height);
+}
+
+/*
+ * The names of chats and workspaces are always in the color of the text, also those of the open chat and
+ * its workspace, and whatever the icon of a chat tells: a name in purple, red, or green reads badly on
+ * white. The icon carries the color instead, see ChatIndicator.
+ */
+.workspace-list ::deep .workspace-item-name {
+    color: var(--mud-palette-text-primary);
+}
+
+/*
+ * During a search, a workspace which shows all of its chats shows those which are no hits in the
+ * secondary color, so that the hits still stand out among them.
+ */
+.workspace-list ::deep .workspace-item-name.is-beside-the-hits {
+    color: var(--mud-palette-text-secondary);
+}
+
+/*
+ * The quiet line below the hits of a workspace during a search, which shows its other chats as well or
+ * hides them again: its arrow stands in the slot of the chats' icons, its text where their names start,
+ * one size smaller and in the secondary color. Under the pointer, its words are underlined, as a link's.
+ */
+.workspace-show-all {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    padding: 0 16px 0 40px;
+    border: 0;
+    background: none;
+    color: var(--mud-palette-text-secondary);
+    font: inherit;
+    font-size: var(--mud-typography-body2-size);
+    text-align: start;
+    cursor: pointer;
+}
+
+/* The arrow sits in a slot as wide as the icons of the chats above, as small as the text beside it. */
+.workspace-show-all-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+}
+
+.workspace-show-all-icon ::deep .mud-icon-root {
+    font-size: 1rem;
+    width: 1rem;
+    height: 1rem;
+}
+
+.workspace-show-all:hover .workspace-show-all-text,
+.workspace-show-all:focus-visible .workspace-show-all-text {
+    text-decoration: underline;
+}
+
+/*
+ * Whatever shows the state of a chat sits in a slot as large as the icon of a folder, so that the names
+ * of chats and workspaces line up. The fixed size keeps a name in its place while the icon in front of
+ * it changes. The states of a chat take the variants of one bubble, apart from the hourglass of work
+ * going on, see AppIcons.CHAT_IN_LIST.
+ *
+ * The slot sizes its content, so that a new state needs no rule of its own. An icon fills the slot,
+ * since it draws within the inner 20 of its 24 units and brings its padding along. So does the sign of
+ * the search, a magnifier wrapped in an element of its own. Work going on is an icon as well, the
+ * hourglass, which pulses, see status-pulse in app.css.
+ *
+ * The slot is an HTML element, so its size follows the interface size on every system, and the icon
+ * in it with it. The fix for SVG icons in app.css is not needed here.
+ */
+.workspace-list ::deep .workspace-chat-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.workspace-list ::deep .workspace-chat-icon > :is(.mud-icon-root, .search-found-icon) {
+    font-size: 1.5rem;
+    width: 100%;
+    height: 100%;
+}
+
+/*
+ * The row of the open chat, or of the collapsed workspace or section which hides it, takes a faint tint
+ * of the primary color, besides the primary color of its icon.
+ */
+.workspace-list ::deep .mud-list-item.is-current {
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
+}
+
+/*
+ * How many results a collapsed workspace hides, in the tint of the chat search, see app.css. It makes
+ * room for the buttons of its row while they show.
+ */
+.workspace-list ::deep .workspace-result-count {
+    min-width: 18px;
+    padding: 0 6px;
+    border-radius: 9px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 18px;
+    text-align: center;
+    background-color: var(--chat-search-highlight);
+}
+
+.workspace-list ::deep .mud-list-item:hover .workspace-result-count,
+.workspace-list ::deep .mud-list-item:focus-visible .workspace-result-count,
+.workspace-list ::deep .mud-list-item:has(:focus-visible) .workspace-result-count,
+.workspace-list ::deep .is-menu-open .workspace-result-count {
+    display: none;
+}
+
+/*
+ * While chats are saved by hand, the open chat shows unsaved changes with a dot, as an editor marks a
+ * file with unsaved changes. The dot takes the color of the name.
+ */
+.workspace-list ::deep .workspace-unsaved-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: currentColor;
+}
+
+/*
+ * A clicked list item keeps the focus, and MudBlazor gives a focused item the background of a hovered
+ * one until the user clicks elsewhere. That background is meant for the keyboard. A click on a
+ * workspace would otherwise leave its row looking hovered, so only focus from the keyboard keeps it.
+ */
+.workspace-list ::deep .mud-list-item-clickable:focus:not(:focus-visible):not(:hover):not(.mud-selected-item) {
+    background-color: transparent;
+}
+
+/*
+ * A click on the title of a section only moves the list: to the open chat of the section while that
+ * is out of sight, or to the start of the section while its title sticks to the top or the bottom of
+ * the list. The script in app.js marks such titles with data-hides-current and data-stuck; a collapsed
+ * section which holds the open chat has the class is-current. Only these titles take the pointer, since
+ * only these do something. Collapsing and expanding is the job of the button beside the title alone.
+ */
+.workspace-list ::deep .workspace-section-header[data-stuck] .workspace-section-toggle,
+.workspace-list ::deep .workspace-section-header[data-hides-current] .workspace-section-toggle,
+.workspace-list ::deep .workspace-section-toggle.is-current {
+    cursor: pointer;
+}
+
+/*
+ * A collapsed section which holds the open chat shows that in its title, in the primary color. An
+ * expanded section does the same while the open chat in it is out of sight, beyond the visible part
+ * of the list or behind the stuck titles; the script in app.js marks such a title with
+ * data-hides-current.
+ */
+.workspace-list ::deep .workspace-section-header[data-hides-current] .workspace-section-toggle .mud-typography,
+.workspace-list ::deep .workspace-section-header[data-hides-current] .workspace-section-toggle .mud-icon-button {
+    color: var(--mud-palette-primary);
+}
+
+/*
+ * Hidden buttons take no space, so that a name uses the whole width of its row. Only a row which
+ * shows its buttons cuts its name shorter. The content of a row has the fixed height of a button,
+ * see the markup: the tooltip and the menu around the buttons are a little taller than they are,
+ * and the row would otherwise grow and push the rows below when the buttons show up.
+ */
+.workspace-list ::deep .workspace-item-actions {
+    display: none;
+}
+
+/*
+ * Of the rows which carry the mark of the open chat, only the chat itself shows its buttons. A
+ * collapsed workspace which carries the mark in its place shows them on hover, like every other one.
+ * The title of a section shows its buttons in the same way.
+ */
+.workspace-list ::deep .mud-list-item:hover .workspace-item-actions,
+.workspace-list ::deep .mud-list-item:focus-visible .workspace-item-actions,
+.workspace-list ::deep .mud-list-item:has(:focus-visible) .workspace-item-actions,
+.workspace-list ::deep .workspace-section-header:hover .workspace-item-actions,
+.workspace-list ::deep .workspace-section-header:has(:focus-visible) .workspace-item-actions,
+.workspace-list ::deep .workspace-chat.is-current .workspace-item-actions,
+.workspace-list ::deep .is-menu-open .workspace-item-actions {
+    display: flex;
+}

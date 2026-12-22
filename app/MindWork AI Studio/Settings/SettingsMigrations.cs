@@ -657,6 +657,9 @@ public static class SettingsMigrations
         // assistant. A component the user had switched the selection on for keeps showing it. A component
         // which hid it takes the new default of its settings: some assistants show it out of the box now,
         // and version V7 cannot tell a hidden selection the user chose from one nobody ever touched.
+        // The workspace sidebar keeps its width in CSS pixels instead of the position of a splitter, a
+        // share of the chat page. A share has no width in pixels without the window it was dragged in, so
+        // the sidebar starts at its default width, which the user changes by dragging its edge.
         //
 
         logger.LogInformation("Migrating from v7 to v8...");
@@ -693,7 +696,13 @@ public static class SettingsMigrations
             App = previousConfig.App,
             Chat = previousConfig.Chat,
             AssistantsPage = previousConfig.AssistantsPage,
-            Workspace = previousConfig.Workspace,
+            Workspace = new()
+            {
+                StorageBehavior = previousConfig.Workspace.StorageBehavior,
+                StorageTemporaryMaintenancePolicy = previousConfig.Workspace.StorageTemporaryMaintenancePolicy,
+                DisplayBehavior = previousConfig.Workspace.DisplayBehavior,
+                IsSidebarVisible = previousConfig.Workspace.IsSidebarVisible,
+            },
             IconFinder = previousConfig.IconFinder,
             Translation = previousConfig.Translation,
             Coding = previousConfig.Coding,

@@ -1,0 +1,75 @@
+@* The event directives such as @onclick exist only with this namespace. Without it, the compiler takes them for plain attributes. *@
+@using Microsoft.AspNetCore.Components.Web
+@inherits MSGComponentBase
+
+@if (this.CanChooseWorkspace)
+{
+    @* A gray pill in the bar above the chat: the pen starts a chat, and the arrow keeps a part of its own: *@
+    <div class="new-chat-button pill-icons">
+        <MudTooltip Text="@T("Start a new chat")" Placement="@TOOLTIP_PLACEMENT" RootClass="d-flex" RootStyle="height: 100%;" ShowOnFocus="@false">
+            <button type="button" class="new-chat-button-main" aria-label="@T("Start a new chat")" @onclick="@(() => this.StartNewChatAsync(Guid.Empty))">
+                <MudIcon Icon="@AppIcons.NEW_CHAT" Size="Size.Small"/>
+            </button>
+        </MudTooltip>
+        <span class="new-chat-button-divider"></span>
+        <CompactMenu Icon="@AppIcons.DROPDOWN_MENU" Size="Size.Small" AriaLabel="@T("Start a new chat in a workspace")" OpenChanged="@this.MenuOpenChanged">
+            <CompactMenuItem Icon="@AppIcons.NEW_CHAT" Label="@T("New chat")" OnClick="@(() => this.StartNewChatAsync(Guid.Empty))"/>
+            @if (this.workspaces is not null)
+            {
+                var currentWorkspace = this.CurrentWorkspaceId == Guid.Empty
+                    ? null
+                    : this.workspaces.Where(workspace => workspace.WorkspaceId == this.CurrentWorkspaceId).Cast<WorkspaceTreeWorkspace?>().FirstOrDefault();
+
+                var otherWorkspaces = this.workspaces.Where(workspace => currentWorkspace is null || workspace.WorkspaceId != this.CurrentWorkspaceId).ToList();
+                <div class="new-chat-places">
+                    @if (currentWorkspace is { } current)
+                    {
+                        @* The workspace of the open chat stays above the part which scrolls: *@
+                        <div class="new-chat-places-fixed">
+                            <div class="new-chat-places-heading">@T("Current workspace")</div>
+                            @this.Place(current)
+                            @if (otherWorkspaces.Count > 0)
+                            {
+                                <div class="new-chat-places-heading">@T("Other workspaces")</div>
+                            }
+                        </div>
+                    }
+                    <div class="new-chat-places-scroll" style="@WORKSPACES_STYLE">
+                        @if (this.workspaces.Count == 0)
+                        {
+                            <CompactMenuItem Disabled="@true" Label="@T("No workspaces yet")"/>
+                        }
+
+                        @foreach (var workspace in otherWorkspaces)
+                        {
+                            @this.Place(workspace)
+                        }
+                    </div>
+                </div>
+            }
+        </CompactMenu>
+    </div>
+}
+else
+{
+    @* Without the arrow, while chats may go into no workspace, the pen is a plain button of the bar, as the toggle beside it is: *@
+    <MudTooltip Text="@T("Start a new chat")" Placement="@TOOLTIP_PLACEMENT">
+        <MudIconButton Icon="@AppIcons.NEW_CHAT" Class="chat-bar-icon" aria-label="@T("Start a new chat")" OnClick="@(() => this.StartNewChatAsync(Guid.Empty))"/>
+    </MudTooltip>
+}
+
+@code {
+    /// <summary>
+    /// The entry of a workspace in the menu: indented below New chat and continuing it, "in Project Alpha",
+    /// so it reads as a new chat in that workspace rather than as the workspace itself, and with the folder
+    /// at its end, which says that the place is a workspace. Every entry looks alike, also the one of the
+    /// open chat's workspace: in a menu, a colored entry would read as the chosen default, while the pen
+    /// starts a chat outside of workspaces.
+    /// </summary>
+    private RenderFragment Place(WorkspaceTreeWorkspace workspace) => @<CompactMenuItem OnClick="@(() => this.StartNewChatAsync(workspace.WorkspaceId))">
+        <span class="new-chat-place">
+            <span class="new-chat-place-name">@string.Format(T("in {0}"), workspace.Name)</span>
+            <MudIcon Icon="@AppIcons.WORKSPACE" Size="Size.Small"/>
+        </span>
+    </CompactMenuItem>;
+}

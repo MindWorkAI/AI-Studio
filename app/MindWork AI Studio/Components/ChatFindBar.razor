@@ -1,0 +1,9 @@
+@inherits MSGComponentBase
+
+@if (this.IsSearching)
+{
+    @* A slim row above the messages, which counts what it finds in this chat only: the list shows only
+       what the search found, and counts nothing. It has no close button of its own: it ends with the
+       search. *@
+    <SearchStepRow Text="@this.FindText" CanStep="@(this.matchCount > 0)" PreviousLabel="@T("Previous match in this chat")" NextLabel="@T("Next match in this chat")" StepRequested="@this.StepAsync" Class="mb-2"/>
+}

@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 
 namespace AIStudio.Tests.Provider.ToolCalling;
 
@@ -47,29 +48,17 @@ public sealed class AnthropicMessageStreamAccumulatorTests
     }
     
     [Test]
-    public void ThinkingNeverReachesTheUser()
+    public void ThinkingStaysApartFromTheText()
     {
         //
-        // Neither path has ever shown thinking, and making it visible would be a feature of its
-        // own rather than something that happens by accident while streaming.
+        // Thinking tells that the model thinks, but it must never become part of the
+        // answer itself: whatever is copied, exported, or sent on is the text alone.
         //
-        var accumulator = new AnthropicMessageStreamAccumulator();
-        var shown = Lines(
-                """{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}""",
-                """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me consider this."}}""")
-            .Select(accumulator.Process)
-            .Any(part => part.HasContent);
-        
-        Assert.That(shown, Is.False, "What the model thinks stays between it and the next round.");
-    }
-    
-    [Test]
-    public void ThinkingSaysThatTheModelReasons()
-    {
         var accumulator = new AnthropicMessageStreamAccumulator();
         var parts = Lines(
                 """{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}""",
-                """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me consider this."}}""",
+                """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me "}}""",
+                """{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"consider this."}}""",
                 """{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}""",
                 """{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"The answer."}}""")
             .Select(accumulator.Process)
@@ -77,8 +66,31 @@ public sealed class AnthropicMessageStreamAccumulatorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(parts[1].IsReasoning, Is.True, "A thinking delta tells the user why no text arrives yet.");
-            Assert.That(parts[3].IsReasoning, Is.False, "Text is the answer, not reasoning.");
+            Assert.That(parts.Take(3).Any(part => part.HasContent), Is.False, "What the model thinks never reaches the text of the answer.");
+            Assert.That(parts.Take(3).All(part => part.IsReasoning), Is.True, "Each piece of thinking tells the user why no text arrives yet.");
+            Assert.That(parts[4].IsReasoning, Is.False, "Text is the answer, not reasoning.");
+            Assert.That(parts[4].TextDelta, Is.EqualTo("The answer."));
+        }
+    }
+    
+    [Test]
+    public void RedactedThinkingStillTellsThatTheModelThought()
+    {
+        //
+        // A redacted block arrives encrypted, without a word to show. Its start and end still tell that,
+        // and how long, the model thought:
+        //
+        var accumulator = new AnthropicMessageStreamAccumulator();
+        var parts = Lines(
+                """{"type":"content_block_start","index":0,"content_block":{"type":"redacted_thinking","data":"EmwKAhgBEgy3va3pzix/LafPsn4a"}}""",
+                """{"type":"content_block_stop","index":0}""")
+            .Select(accumulator.Process)
+            .ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(parts.All(part => part.IsReasoning), Is.True, "Both the start and the end mark the thinking.");
+            Assert.That(parts.Any(part => part.HasContent), Is.False, "Nothing of it is shown.");
         }
     }
 
@@ -271,13 +283,54 @@ public sealed class AnthropicMessageStreamAccumulatorTests
         Assert.That(part.Usage.IsKnown, Is.False);
     }
 
-    private static AnthropicResponse? Read(params string[] data)
+    [TestCase("end_turn", ToolCallingRoundEnd.COMPLETE)]
+    [TestCase("tool_use", ToolCallingRoundEnd.COMPLETE)]
+    [TestCase("max_tokens", ToolCallingRoundEnd.TOKEN_LIMIT)]
+    [TestCase("model_context_window_exceeded", ToolCallingRoundEnd.TOKEN_LIMIT)]
+    public void TheStopReasonTellsHowTheRoundEnded(string stopReason, ToolCallingRoundEnd expectedEnd)
+    {
+        var accumulator = Accumulate(
+            """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
+            """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}""",
+            """{"type":"content_block_stop","index":0}""",
+            $$$"""{"type":"message_delta","delta":{"stop_reason":"{{{stopReason}}}"},"usage":{"output_tokens":5}}""",
+            """{"type":"message_stop"}""");
+
+        Assert.That(accumulator.End, Is.EqualTo(expectedEnd));
+    }
+
+    [Test]
+    public void AMessageWhichNeverEndedWasCutOff()
+    {
+        var accumulator = Accumulate(
+            """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
+            """{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"I will check this out with a tool."}}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(accumulator.HasFailed, Is.False, "Nobody reported this end, so the user has not heard of it yet.");
+            Assert.That(accumulator.End, Is.EqualTo(ToolCallingRoundEnd.CUT_OFF), "Neither a stop reason nor the stop event: the model did not get to finish.");
+        }
+    }
+
+    [Test]
+    public void AStreamWhichBrokeOffWithAnErrorHasFailed()
+    {
+        var accumulator = Accumulate("""{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""");
+        accumulator.Process(ServerSentEvent.STREAM_FAILURE);
+
+        Assert.That(accumulator.HasFailed, Is.True, "The stream reader told the user about the error already, and a second message would say the same.");
+    }
+
+    private static AnthropicResponse? Read(params string[] data) => Accumulate(data).Build();
+
+    private static AnthropicMessageStreamAccumulator Accumulate(params string[] data)
     {
         var accumulator = new AnthropicMessageStreamAccumulator();
         foreach (var serverSentEvent in Lines(data))
             accumulator.Process(serverSentEvent);
 
-        return accumulator.Build();
+        return accumulator;
     }
     
     private static IEnumerable<ServerSentEvent> Lines(params string[] data) => data.Select(Event);

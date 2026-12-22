@@ -1,155 +1,368 @@
-﻿@inherits MSGComponentBase
+﻿@* The event directives such as @onclick exist only with this namespace. Without it, the compiler takes them for plain attributes. *@
+@using Microsoft.AspNetCore.Components.Web
+@inherits MSGComponentBase
 @if (this.isInitialLoading)
 {
     <MudStack Class="ma-3" Spacing="1">
-        <MudSkeleton Width="40%" Height="30px"/>
+        <MudSkeleton Width="40%" Height="24px"/>
         @for (var i = 0; i < 10; i++)
         {
-            <MudSkeleton Width="95%" Height="26px"/>
+            <MudSkeleton Width="95%" Height="24px"/>
         }
     </MudStack>
 }
 else
 {
-    @if (this.SearchVisible)
-    {
-        <MudStack Class="mx-3 mt-2 mb-1" Spacing="1" Style="position: sticky; top: 0; z-index: 2; background-color: var(--mud-palette-background);">
-            <MudStack Row="@true" AlignItems="AlignItems.Center" Wrap="Wrap.NoWrap" Spacing="1">
-                <MudTextField T="string"
-                              Text="@this.searchText"
-                              TextChanged="@this.OnSearchTextChanged"
-                              Placeholder="@this.SearchPlaceholder"
-                              Variant="Variant.Outlined"
-                              Margin="Margin.Dense"
-                              Immediate="@true"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@AppIcons.SEARCH"/>
-                <MudTooltip Text="@T("Clear search")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
-                    <MudIconButton Icon="@AppIcons.CLEAR" Size="Size.Medium" Color="Color.Inherit" Disabled="@(string.IsNullOrWhiteSpace(this.searchText))" OnClick="@this.ClearSearchAsync"/>
-                </MudTooltip>
-            </MudStack>
+    var neverSavedChat = this.GetNeverSavedChat();
+    var workspacesShown = this.WorkspacesShown;
+    var temporaryChatsShown = this.TemporaryChatsShown(neverSavedChat);
+    <div class="workspace-list" @ref="@this.listElement">
+        @* While the field holds words, the list shows only what the search found, and a section without
+           hits hides with its title. While workspaces are switched off, the list holds the disappearing
+           chats only: *@
+        @if (this.IsWorkspacesSectionShown)
+        {
+            <div class="workspace-section-start" @ref="@this.workspacesSectionStart"></div>
+            @this.RenderSectionHeader(T("Workspaces"), this.IsWorkspacesSectionCollapsed, this.IsWorkspaceOfCurrentChatListed, this.ToggleWorkspacesSectionAsync, () => this.workspacesSectionStart, isSecond: false, isCollapsible: true, titleButtons: this.WorkspacesTitleButtons)
 
-            <MudStack Row="@true" AlignItems="AlignItems.Center" Wrap="Wrap.NoWrap" Spacing="1">
-                <MudSwitch T="bool" Value="@this.includeThreadContents" ValueChanged="@this.IncludeThreadContentsChanged" Color="Color.Primary">
-                    @T("Search chat contents")
-                </MudSwitch>
-                @if (this.isSearchRunning)
-                {
-                    <MudProgressCircular Size="Size.Small" Indeterminate="@true"/>
-                }
-            </MudStack>
-        </MudStack>
-    }
-
-    <MudTreeView T="ITreeItem" Items="@this.treeItems" SelectionMode="SelectionMode.SingleSelection" Hover="@true" ExpandOnClick="@true" Class="ma-3">
-        <ItemTemplate Context="item">
-            @switch (item.Value)
+            @if (!this.IsWorkspacesSectionCollapsed)
             {
-                case TreeDivider:
-                    <li style="min-height: 1em;">
-                        <MudDivider Style="margin-top: 1em; width: 90%; border-width: 3pt;"/>
-                    </li>
-                    break;
-
-                case TreeItemData treeItem:
-                    @if (treeItem.Type is TreeItemType.LOADING)
-                    {
-                        <MudTreeViewItem T="ITreeItem" Icon="@this.GetTreeItemIcon(treeItem)" Value="@item.Value" Expanded="@item.Expanded" CanExpand="@false" Items="@treeItem.Children">
-                            <BodyContent>
-                                <MudSkeleton Width="85%" Height="22px"/>
-                            </BodyContent>
-                        </MudTreeViewItem>
-                    }
-                    else if (treeItem.Type is TreeItemType.CHAT)
-                    {
-                        <MudTreeViewItem T="ITreeItem" Icon="@this.GetTreeItemIcon(treeItem)" IconColor="@this.GetChatTreeIconColor(treeItem)" Value="@item.Value" Expanded="@item.Expanded" CanExpand="@treeItem.Expandable" Items="@treeItem.Children" OnClick="@(() => this.LoadChatAsync(treeItem.Path, true))">
-                            <BodyContent>
-                                <div style="display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%">
-                                    <MudText Style="@this.GetChatTreeItemTextStyle(treeItem)">
-                                        @if (string.IsNullOrWhiteSpace(treeItem.Text))
-                                        {
-                                            @T("Empty chat")
-                                        }
-                                        else
-                                        {
-                                            @treeItem.ShortenedText
-                                        }
-                                    </MudText>
-                                    <div style="justify-self: end;">
-
-                                        <MudTooltip Text="@T("Move to workspace")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
-                                            <MudIconButton Icon="@AppIcons.MOVE_TO_WORKSPACE" Size="Size.Medium" Color="Color.Inherit" Disabled="@this.IsChatTreeItemBusy(treeItem)" OnClick="@(() => this.MoveChatFromTreeAsync(treeItem.Path))"/>
-                                        </MudTooltip>
-
-                                        <MudTooltip Text="@T("Copy chat")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
-                                            <MudIconButton Icon="@AppIcons.DUPLICATE" Size="Size.Medium" Color="Color.Inherit" Disabled="@this.IsChatTreeItemBusy(treeItem)" OnClick="@(() => this.CopyChatFromTreeAsync(treeItem.Path))"/>
-                                        </MudTooltip>
-
-                                        <MudTooltip Text="@T("Rename")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
-                                            <MudIconButton Icon="@AppIcons.RENAME" Size="Size.Medium" Color="Color.Inherit" Disabled="@this.IsChatTreeItemBusy(treeItem)" OnClick="@(() => this.RenameChatAsync(treeItem.Path))"/>
-                                        </MudTooltip>
-
-                                        <MudTooltip Text="@T("Delete")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
-                                            <MudIconButton Icon="@AppIcons.DELETE" Size="Size.Medium" Color="Color.Error" Disabled="@this.IsChatTreeItemBusy(treeItem)" OnClick="@(() => this.DeleteChatAsync(treeItem.Path))"/>
-                                        </MudTooltip>
-                                    </div>
-                                </div>
-                            </BodyContent>
-                        </MudTreeViewItem>
-                    }
-                    else if (treeItem.Type is TreeItemType.WORKSPACE)
-                    {
-                        <MudTreeViewItem T="ITreeItem" Icon="@this.GetTreeItemIcon(treeItem)" Value="@item.Value" Expanded="@item.Expanded" CanExpand="@treeItem.Expandable" Items="@treeItem.Children" OnClick="@(() => this.OnWorkspaceClicked(treeItem))">
-                            <BodyContent>
-                                <div style="display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%">
-                                    <MudText Style="justify-self: start;">
-                                        @treeItem.Text
-                                    </MudText>
-                                    @if (!this.HasSearchQuery)
-                                    {
-                                        <div style="justify-self: end;">
-                                            <MudTooltip Text="@this.GetAddChatToWorkspaceTooltip(treeItem.Text)" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
-                                                <MudIconButton Icon="@AppIcons.NEW_CHAT" Size="Size.Medium" Color="Color.Inherit" OnClick="@(() => this.AddChatAsync(treeItem.Path))"/>
-                                            </MudTooltip>
-
-                                            <MudTooltip Text="@T("Rename")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
-                                                <MudIconButton Icon="@AppIcons.RENAME" Size="Size.Medium" Color="Color.Inherit" OnClick="@(() => this.RenameWorkspaceAsync(treeItem.Path))"/>
-                                            </MudTooltip>
-
-                                            <MudTooltip Text="@T("Delete")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
-                                                <MudIconButton Icon="@AppIcons.DELETE" Size="Size.Medium" Color="Color.Error" OnClick="@(() => this.DeleteWorkspaceAsync(treeItem.Path))"/>
-                                            </MudTooltip>
-                                        </div>
-                                    }
-                                </div>
-                            </BodyContent>
-                        </MudTreeViewItem>
-                    }
-                    else
-                    {
-                        <MudTreeViewItem T="ITreeItem" Icon="@this.GetTreeItemIcon(treeItem)" Value="@item.Value" Expanded="@item.Expanded" CanExpand="@treeItem.Expandable" Items="@treeItem.Children">
-                            <BodyContent>
-                                <div style="display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%">
-                                    <MudText Style="justify-self: start;">
-                                        @treeItem.Text
-                                    </MudText>
-                                </div>
-                            </BodyContent>
-                        </MudTreeViewItem>
-                    }
-                    break;
-
-                case TreeButton treeButton:
-                    <li>
-                        <div class="mud-treeview-item-content" style="background-color: unset;">
-                            <div class="mud-treeview-item-arrow"></div>
-                            <MudButton StartIcon="@treeButton.Icon" Variant="Variant.Filled" OnClick="@treeButton.Action">
-                                @treeButton.Text
-                            </MudButton>
-                        </div>
-                    </li>
-                    break;
+                @if (workspacesShown.Count == 0)
+                {
+                    <MudButton Variant="Variant.Text" StartIcon="@AppIcons.ADD_WORKSPACE" Class="ml-2 mb-1" OnClick="@this.AddWorkspaceAsync">
+                        @T("Add workspace")
+                    </MudButton>
+                }
+                else
+                {
+                    <MudList T="string" Dense="@true" ReadOnly="@true">
+                        @foreach (var workspace in workspacesShown)
+                        {
+                            @this.RenderWorkspace(workspace, neverSavedChat)
+                        }
+                    </MudList>
+                }
             }
-        </ItemTemplate>
-    </MudTreeView>
+        }
+
+        @if (this.IsTemporaryChatsSectionShown)
+        {
+            <div class="workspace-section-start" @ref="@this.temporaryChatsSectionStart"></div>
+            @* Chats outside of workspaces disappear only while the user chose to store them temporarily, so the section says what they are, not what happens to them: *@
+            @this.RenderSectionHeader(T("Chats"), this.IsTemporaryChatsSectionCollapsed, this.IsCurrentChatAmongTemporaryChats, this.ToggleTemporaryChatsSectionAsync, () => this.temporaryChatsSectionStart, isSecond: this.IsWorkspacesSectionShown, isCollapsible: this.areWorkspacesShown, titleButtons: this.NewChatOutsideWorkspacesButton)
+
+            @if (!this.IsTemporaryChatsSectionCollapsed)
+            {
+                @if (temporaryChatsShown.Count == 0)
+                {
+                    <MudText Typo="Typo.body1" Class="px-4 py-1 mud-text-secondary">
+                        @(this.areWorkspacesShown ? T("No chats outside of workspaces") : T("No chats yet"))
+                    </MudText>
+                }
+                else
+                {
+                    <MudList T="string" Dense="@true" ReadOnly="@true">
+                        @foreach (var temporaryChat in temporaryChatsShown)
+                        {
+                            @this.RenderChat(temporaryChat, isNested: false, isNeverSaved: temporaryChat == neverSavedChat)
+                        }
+                    </MudList>
+                }
+            }
+        }
+
+        @* A search which found nothing says so in one line, once it looked inside the chats as well: *@
+        @if (this.isShowingSearchResults && this.hasSearchedContents && !this.IsWorkspacesSectionShown && !this.IsTemporaryChatsSectionShown)
+        {
+            <MudText Typo="Typo.body1" Class="px-4 py-2 mud-text-secondary">
+                @T("No chats found")
+            </MudText>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// The title of a section, with the button which collapses the section next to it, and at its end
+    /// the buttons of the section.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Only the button collapses and expands the section. A MudBlazor button stops its click from
+    /// reaching the title, so a click on the button does nothing else.
+    /// </para>
+    /// <para>
+    /// The titles stick to the top of the list while it scrolls, the second one below the first;
+    /// the second one also sticks to the bottom while its section still lies below. A click on a
+    /// title only moves the list: it shows the open chat of its section when that chat is out of
+    /// sight, and otherwise scrolls a stuck title's section into its usual place, as a sticky title
+    /// in an editor does, see <see cref="ClickSectionTitleAsync"/>.
+    /// </para>
+    /// <para>
+    /// While the section hides the open chat, its title carries the mark of the open chat. The
+    /// results of a search cannot be collapsed, so they have no button. Neither have the chats while
+    /// workspaces are switched off: alone in the list, a collapsed section would leave it empty.
+    /// </para>
+    /// <para>
+    /// The buttons of the section show while the pointer is over the title, or the keyboard is in it,
+    /// as the buttons of a row do, see Workspaces.razor.css. So the list stays calm.
+    /// </para>
+    /// </remarks>
+    /// <param name="isCollapsible">Whether the section can be collapsed, and so has the button beside its title.</param>
+    /// <param name="titleButtons">The buttons of the section, see WorkspacesTitleButtons and NewChatOutsideWorkspacesButton. The results of a search show without them.</param>
+    private RenderFragment RenderSectionHeader(string title, bool isCollapsed, bool containsCurrentChat, Func<Task> toggle, Func<ElementReference> sectionStart, bool isSecond, bool isCollapsible, RenderFragment titleButtons) => @<MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.NoWrap" Spacing="0" Class="@GetSectionHeaderClasses(isSecond)">
+        @if (this.isShowingSearchResults)
+        {
+            <MudText Typo="Typo.button" Class="px-2 py-1 mud-text-secondary">
+                @title
+            </MudText>
+        }
+        else
+        {
+            var isMarked = isCollapsed && containsCurrentChat;
+            <div class="@(isMarked ? "workspace-section-toggle d-flex align-center is-current" : "workspace-section-toggle d-flex align-center")" @onclick="@(() => this.ClickSectionTitleAsync(sectionStart(), isCollapsed, containsCurrentChat, toggle))">
+                <MudText Typo="Typo.button" Color="@(isMarked ? Color.Primary : Color.Default)" Class="px-2">
+                    @title
+                </MudText>
+                @if (isCollapsible)
+                {
+                    <MudIconButton Icon="@GetSectionChevron(isCollapsed)" Color="@(isMarked ? Color.Primary : Color.Default)" aria-label="@title" aria-expanded="@(isCollapsed ? "false" : "true")" OnClick="@toggle"/>
+                }
+            </div>
+            <div class="workspace-item-actions flex-shrink-0">
+                @titleButtons
+            </div>
+        }
+    </MudStack>;
+
+    /// <summary>
+    /// The buttons on the title of the workspaces: the one which reads the workspaces from the disk
+    /// anew, e.g., after another program changed them, and the one which adds a workspace.
+    /// </summary>
+    private RenderFragment WorkspacesTitleButtons => @<text>
+        <MudTooltip Text="@TA("Reload your workspaces")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
+            <MudIconButton Icon="@AppIcons.REFRESH" aria-label="@TA("Reload your workspaces")" OnClick="@this.ForceRefreshFromDiskAsync"/>
+        </MudTooltip>
+        <MudTooltip Text="@T("Add workspace")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
+            <MudIconButton Icon="@AppIcons.ADD_WORKSPACE" aria-label="@T("Add workspace")" OnClick="@this.AddWorkspaceAsync"/>
+        </MudTooltip>
+    </text>;
+
+    /// <summary>
+    /// The button on the title of the chats outside of workspaces, which starts a new chat there, with
+    /// the plus the row of a workspace shows for a new chat in that workspace: every place which holds
+    /// chats offers its new chat alike, while the pen of New chat stays with the button for a new chat
+    /// in general.
+    /// </summary>
+    private RenderFragment NewChatOutsideWorkspacesButton => @<MudTooltip Text="@T("Start a new chat")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
+        <MudIconButton Icon="@AppIcons.NEW_CHAT_IN_THIS_PLACE" aria-label="@T("Start a new chat")" OnClick="@(() => this.StartNewChatRequested.InvokeAsync(Guid.Empty))"/>
+    </MudTooltip>;
+
+    /// <summary>
+    /// A workspace, followed by its chats while it is expanded.
+    /// </summary>
+    /// <remarks>
+    /// The chats are rows of the same list, indented below the name of their workspace. A nested
+    /// list of MudBlazor would give every workspace an expand arrow, while the folder icon already
+    /// tells whether a workspace is open. It would also render the chats of collapsed workspaces,
+    /// which the prefetch loads for all of them.
+    /// </remarks>
+    /// <param name="workspace">The workspace.</param>
+    /// <param name="neverSavedChat">The open chat which was never saved, which comes first among the chats of its workspace, see <see cref="GetNeverSavedChat"/>.</param>
+    private RenderFragment RenderWorkspace(WorkspaceTreeWorkspace workspace, WorkspaceTreeChat? neverSavedChat) => @<text>
+        @{
+            var isExpanded = this.IsWorkspaceExpanded(workspace.WorkspaceId);
+            var markColor = this.GetWorkspaceMarkColor(workspace, isExpanded);
+            var folderIcon = markColor is not null ? AppIcons.WORKSPACE_COLLAPSED_WITH_UNSEEN_ANSWER : isExpanded ? AppIcons.WORKSPACE_EXPANDED : AppIcons.WORKSPACE_COLLAPSED;
+        }
+        <MudListItem T="string" Class="@this.GetWorkspaceItemClasses(workspace, isExpanded)" OnClick="@(() => this.ToggleWorkspaceAsync(workspace))">
+            <div class="d-flex align-center gap-2" style="min-width: 0; height: 24px;">
+                <MudIcon Icon="@folderIcon" Color="@(markColor ?? Color.Inherit)" Class="flex-shrink-0"/>
+                <MudText Typo="Typo.body1" Class="workspace-item-name flex-grow-1" Style="@NAME_STYLE">
+                    @this.RenderSearchText(workspace.Name, isResult: this.nameMatchedWorkspaceIds.Contains(workspace.WorkspaceId))
+                </MudText>
+                @if (this.isShowingSearchResults && !isExpanded && this.CountSearchResultsIn(workspace) is > 0 and var resultCount)
+                {
+                    @* A collapsed workspace tells how many results of the search it hides: *@
+                    <span class="workspace-result-count flex-shrink-0">@resultCount</span>
+                }
+                <div class="workspace-item-actions flex-shrink-0" @onclick:stopPropagation="@true">
+                    @* While no chat is stored, a new chat would go into a workspace without being kept there: *@
+                    @if (this.CanChatsGoIntoWorkspaces)
+                    {
+                        <MudTooltip Text="@this.GetAddChatToWorkspaceTooltip(workspace.Name)" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
+                            <MudIconButton Icon="@AppIcons.NEW_CHAT_IN_THIS_PLACE" aria-label="@this.GetAddChatToWorkspaceTooltip(workspace.Name)" OnClick="@(() => this.AddChatAsync(workspace.WorkspacePath))"/>
+                        </MudTooltip>
+                    }
+                    <CompactMenu Icon="@AppIcons.MORE_OPTIONS" AriaLabel="@T("Workspace options")" OpenChanged="@(isOpen => this.ItemMenuOpenChanged(workspace.WorkspaceId, isOpen))">
+                        @if (this.CanChatsGoIntoWorkspaces)
+                        {
+                            <CompactMenuItem Icon="@AppIcons.NEW_CHAT_IN_THIS_PLACE" Label="@T("Start a new chat")" OnClick="@(() => this.AddChatAsync(workspace.WorkspacePath))"/>
+                        }
+                        <CompactMenuItem Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@(() => this.RenameWorkspaceAsync(workspace.WorkspacePath))"/>
+                        <MudDivider/>
+                        <CompactMenuItem Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => this.DeleteWorkspaceAsync(workspace.WorkspacePath))"/>
+                    </CompactMenu>
+                </div>
+            </div>
+        </MudListItem>
+
+        @if (isExpanded)
+        {
+            @if (workspace.ChatsLoaded)
+            {
+                @foreach (var chat in this.ChatsShownIn(workspace, neverSavedChat))
+                {
+                    @this.RenderChat(chat, isNested: true, isNeverSaved: chat == neverSavedChat)
+                }
+
+                @* During a search, a workspace with hits offers its other chats below them, see GetShowAllChatsLabel: *@
+                @if (this.GetShowAllChatsLabel(workspace, neverSavedChat) is { } showAllLabel)
+                {
+                    <button type="button" class="workspace-show-all" @onclick="@(() => this.ToggleShowAllChatsInSearch(workspace))">
+                        <span class="workspace-show-all-icon">
+                            <MudIcon Icon="@(this.searchShowAllWorkspaceIds.Contains(workspace.WorkspaceId) ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)" Size="Size.Small"/>
+                        </span>
+                        <span class="workspace-show-all-text">@showAllLabel</span>
+                    </button>
+                }
+            }
+            else if (this.loadingWorkspaceChatLists.Contains(workspace.WorkspaceId))
+            {
+                @for (var i = 0; i < 3; i++)
+                {
+                    <div class="pl-10 pe-4 py-2">
+                        <MudSkeleton Width="70%" Height="24px"/>
+                    </div>
+                }
+            }
+        }
+    </text>;
+
+    /// <summary>
+    /// One chat, either in a workspace or among the other chats.
+    /// </summary>
+    /// <remarks>
+    /// While chats are saved by hand, a chat shows unsaved changes with a dot and offers to save them.
+    /// The open chat which was never saved has no menu, since there is nothing yet to rename, move,
+    /// copy, or delete. The new chat of a place offers to delete it only: it is named after the message
+    /// being written, and it stays in its place until the user sends it, see ChatsInMemory. So does the
+    /// one chat of a place which never stores its chats, which is marked as not stored.
+    /// </remarks>
+    /// <param name="chat">The chat.</param>
+    /// <param name="isNested">Whether the chat lies in a workspace, below its name.</param>
+    /// <param name="isNeverSaved">Whether the chat is the open one which was never saved, see <see cref="GetNeverSavedChat"/>.</param>
+    private RenderFragment RenderChat(WorkspaceTreeChat chat, bool isNested, bool isNeverSaved) => @<text>
+        @{
+            var state = this.GetChatIndicator(chat.ChatId);
+            var indicator = this.GetChatIcon(chat, state);
+            var name = this.GetChatName(chat);
+            var hasUnsavedChanges = this.HasUnsavedChanges(chat);
+            var chatInMemory = this.FindChatInMemory(chat);
+            var isNotSavedYet = isNeverSaved || (chatInMemory is not null && string.IsNullOrEmpty(chat.ChatPath));
+            var isNotStored = chatInMemory is not null && this.IsNeverStored(chat.WorkspaceId);
+        }
+        <MudListItem T="string" Class="@this.GetChatItemClasses(chat, isNested)" OnClick="@(() => this.OpenChatAsync(chat))">
+            <div class="d-flex align-center gap-2" style="min-width: 0; height: 24px;">
+                @if (this.chatPassages.TryGetValue(chat.ChatId, out var passages))
+                {
+                    @* A chat whose messages, attached files, or sources hold the words shows where under the pointer: *@
+                    <MudTooltip Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT" Delay="@ChatSearchPassageView.TOOLTIP_DELAY" RootClass="d-flex align-center gap-2 flex-grow-1" RootStyle="min-width: 0;">
+                        <ChildContent>
+                            @this.RenderChatIconAndName(chat, indicator, name)
+                        </ChildContent>
+                        <TooltipContent>
+                            <div style="@ChatSearchPassageView.TOOLTIP_CONTENT_STYLE">
+                                <ChatSearchPassageView Passages="@passages"/>
+                            </div>
+                        </TooltipContent>
+                    </MudTooltip>
+                }
+                else
+                {
+                    @this.RenderChatIconAndName(chat, indicator, name)
+                }
+                @if (hasUnsavedChanges)
+                {
+                    <MudTooltip Text="@this.GetUnsavedChangesText(isNotSavedYet)" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT" RootClass="d-flex flex-shrink-0">
+                        <span class="workspace-unsaved-dot" role="img" aria-label="@this.GetUnsavedChangesText(isNotSavedYet)"></span>
+                    </MudTooltip>
+                }
+                @if (isNotStored)
+                {
+                    <MudTooltip Text="@this.NotStoredText" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT" RootClass="d-flex flex-shrink-0">
+                        <MudIcon Icon="@AppIcons.NOT_STORED" Size="Size.Small" aria-label="@this.NotStoredText"/>
+                    </MudTooltip>
+                }
+                <div class="workspace-item-actions flex-shrink-0" @onclick:stopPropagation="@true">
+                    @if (hasUnsavedChanges)
+                    {
+                        @* Disabled while an answer is being written, just like the save button of the chat's toolbar: *@
+                        <MudTooltip Text="@T("Save chat")" Placement="@WORKSPACE_ITEM_TOOLTIP_PLACEMENT">
+                            <MudIconButton Icon="@AppIcons.SAVE" aria-label="@T("Save chat")" Disabled="@this.AIJobService.IsChatGenerationActive(chat.ChatId)" OnClick="@(() => this.SaveChatAsync(chat))"/>
+                        </MudTooltip>
+                    }
+                    @if ((chatInMemory is not null || this.IsNewChat(chat)) && !isNeverSaved)
+                    {
+                        <CompactMenu Icon="@AppIcons.MORE_OPTIONS" AriaLabel="@T("Chat options")" OpenChanged="@(isOpen => this.ItemMenuOpenChanged(chat.ChatId, isOpen))">
+                            <CompactMenuItem Disabled="@this.IsChatBusy(chat.ChatId)" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => chatInMemory is not null ? this.DeleteChatInMemoryAsync(chatInMemory) : this.DeleteChatAsync(chat.ChatPath))"/>
+                        </CompactMenu>
+                    }
+                    else if (!isNeverSaved)
+                    {
+                        <CompactMenu Icon="@AppIcons.MORE_OPTIONS" AriaLabel="@T("Chat options")" OpenChanged="@(isOpen => this.ItemMenuOpenChanged(chat.ChatId, isOpen))">
+                            @{
+                                var isBusy = this.IsChatBusy(chat.ChatId);
+                            }
+                            <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@(() => this.RenameChatAsync(chat.ChatPath))"/>
+                            @if (this.areWorkspacesShown)
+                            {
+                                <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@(() => this.MoveChatFromTreeAsync(chat.ChatPath))"/>
+                            }
+                            <CompactMenuItem Disabled="@isBusy" Class="icon-turned-right" Icon="@AppIcons.FORK" Label="@T("Copy chat")" OnClick="@(() => this.CopyChatFromTreeAsync(chat.ChatPath))"/>
+                            <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.CREATE_CHAT_TEMPLATE" Label="@T("Save as template")" OnClick="@(() => this.SaveChatAsTemplateFromTreeAsync(chat.ChatPath))"/>
+                            <MudDivider/>
+                            <CompactMenuItem Disabled="@isBusy" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@(() => this.DeleteChatAsync(chat.ChatPath))"/>
+                        </CompactMenu>
+                    }
+                </div>
+            </div>
+        </MudListItem>
+    </text>;
+
+    /// <summary>
+    /// The icon and the name of a chat, which a chat found in its messages wraps in its tooltip.
+    /// </summary>
+    /// <param name="chat">The chat.</param>
+    /// <param name="indicator">What the icon shows.</param>
+    /// <param name="name">The name of the chat.</param>
+    private RenderFragment RenderChatIconAndName(WorkspaceTreeChat chat, ChatIndicator indicator, string name) => @<text>
+        @* The slot gives whatever shows the chat's state its size, see Workspaces.razor.css: *@
+        <span class="workspace-chat-icon flex-shrink-0" style="@this.GetChatIconStyle(chat, indicator)">
+            @if (indicator.ShowsSearchSign)
+            {
+                <SearchFoundIcon/>
+            }
+            else
+            {
+                @* The new chat of a place shows a bubble still being typed in, as long as its icon tells no status. Work going on pulses in step with the steps of its answer: *@
+                <MudIcon Icon="@(this.IsNewChat(chat) && !indicator.IsStatus ? AppIcons.NEW_CHAT_IN_LIST : indicator.Icon)" Color="@indicator.Color" Class="@(indicator.IsPulsing ? "status-pulse" : string.Empty)"/>
+            }
+        </span>
+        <MudText Typo="Typo.body1" Class="@(this.IsShownBesideTheHits(chat) ? "workspace-item-name is-beside-the-hits flex-grow-1" : "workspace-item-name flex-grow-1")" Style="@NAME_STYLE">
+            @this.RenderSearchText(name, isResult: this.searchResultChatIds.Contains(chat.ChatId))
+        </MudText>
+    </text>;
+
+    /// <summary>
+    /// A name of the list, with the words of the search marked while the list shows its results.
+    /// </summary>
+    /// <remarks>
+    /// Only a result marks its words. A name which holds some of the words without being a result would
+    /// look found, while the field counts no such result.
+    /// </remarks>
+    /// <param name="text">The name.</param>
+    /// <param name="isResult">Whether the name belongs to a result of the search.</param>
+    /// <param name="isCurrent">Whether it is the current result, whose words take the strong tint.</param>
+    private RenderFragment RenderSearchText(string text, bool isResult) => @<SearchHighlightedText Text="@text" Terms="@this.GetTermsToMark(isResult)"/>;
 }

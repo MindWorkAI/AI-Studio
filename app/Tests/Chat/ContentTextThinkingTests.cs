@@ -7,9 +7,9 @@ namespace AIStudio.Tests.Chat;
 /// Checks when an answer tells the user that the model is thinking.
 /// </summary>
 /// <remarks>
-/// Some providers say that their model reasons, others send nothing to read for a while, and some models write
-/// their thoughts into think tags. All of them have to end in the same status, and the status has to go however
-/// the stream ends.
+/// Some providers say that their model reasons, and some models write their thoughts into think tags, which the
+/// stream takes out of the answer. All of them have to end in the same status, and the status has to go however
+/// the stream ends. How long the model thought is what ThinkingStepsTests check.
 /// </remarks>
 [TestFixture]
 public sealed class ContentTextThinkingTests
@@ -46,50 +46,25 @@ public sealed class ContentTextThinkingTests
     }
 
     [Test]
-    public void AChunkWithoutTextLetsTheModelThink()
+    public void AChunkWithoutTextIsNoThinkingOfItsOwn()
     {
         var answer = new ContentText { InitialRemoteWait = true };
         Apply(answer, new ContentStreamChunk(string.Empty, []));
 
-        Assert.That(answer.IsThinking, Is.True, "A provider which does not say that its model reasons still sends nothing to read yet.");
+        Assert.That(answer.IsThinking, Is.False, "Only the stream says that the model thinks, so that every step of thinking the answer keeps did happen.");
     }
 
-    [Test]
-    public void ThinkTagsLetTheModelThinkUntilTheAnswer()
-    {
-        var answer = new ContentText { InitialRemoteWait = true };
-
-        Apply(answer, new ContentStreamChunk("<think>Let me", []));
-        var whileTheBlockIsOpen = answer.IsThinking;
-
-        Apply(answer, new ContentStreamChunk(" consider this.</think>", []));
-        var afterTheBlock = answer.IsThinking;
-
-        Apply(answer, new ContentStreamChunk("\n\n", []));
-        var afterTheLineBreaks = answer.IsThinking;
-
-        Apply(answer, new ContentStreamChunk("The answer.", []));
-        var afterTheAnswer = answer.IsThinking;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(whileTheBlockIsOpen, Is.True);
-            Assert.That(afterTheBlock, Is.True, "A closed think block is no answer yet.");
-            Assert.That(afterTheLineBreaks, Is.True, "Neither are the line breaks after it.");
-            Assert.That(afterTheAnswer, Is.False);
-        }
-    }
-
-    [Test]
-    public async Task ThinkingWhichTheServerLeavesInTheAnswerLetsTheModelThinkUntilTheAnswer()
+    [TestCase("<think>", "</think>", Description = "DeepSeek, Qwen, and many more.")]
+    [TestCase("[THINK]", "[/THINK]", Description = "The models of Mistral.")]
+    public async Task ThinkingWhichTheServerLeavesInTheAnswerLetsTheModelThinkUntilTheAnswer(string open, string close)
     {
         //
-        // Mistral writes its thinking between [THINK] and [/THINK], and a server without a reasoning parser passes
-        // it on as text. The stream takes it out before it reaches the answer, and says that the model reasons:
+        // A server without a reasoning parser passes the thinking on as text. The stream takes it out before it
+        // reaches the answer, and says that the model reasons:
         //
         var answer = new ContentText { InitialRemoteWait = true };
         var thinking = new List<bool>();
-        await foreach (var chunk in InlineThinkingSeparator.SeparateAsync(Stream("[THINK]Let me", " consider this.[/THINK]", "\n\n", "The answer.")))
+        await foreach (var chunk in InlineThinkingSeparator.SeparateAsync(Stream($"{open}Let me", $" consider this.{close}", "\n\n", "The answer.")))
         {
             Apply(answer, chunk);
             thinking.Add(answer.IsThinking);
@@ -99,6 +74,7 @@ public sealed class ContentTextThinkingTests
         {
             Assert.That(thinking, Is.EqualTo(new[] { true, true, true, false }), "The thinking and the line breaks after it are no answer yet.");
             Assert.That(answer.Text, Is.EqualTo("The answer."), "The thinking never reaches the text of the answer.");
+            Assert.That(answer.ThinkingSteps, Has.Count.EqualTo(1), "The block of thinking is one step.");
         }
     }
 

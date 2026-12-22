@@ -1,0 +1,123 @@
+/*
+ * The one New chat of the chat page, in the bar above the chat right after the toggle of the list: a gray
+ * pill of the height of a compact button, round like the toggle and the other buttons of the bar. It is
+ * one button in two parts: the pen starts a plain chat, and the arrow opens the menu of places. Under the
+ * pointer, each part doubles the gray across the whole of its own half, up to the line between them, so
+ * both read as halves of one button. The round ends of the pill cut off both.
+ */
+.new-chat-button {
+    display: flex;
+    align-items: stretch;
+    height: 32px;
+    overflow: hidden;
+    border-radius: 16px;
+    background-color: var(--mud-palette-action-default-hover);
+}
+
+/*
+ * The pen takes the icon color of the buttons, and a little more room toward the round end.
+ */
+.new-chat-button-main {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+    padding: 0 6px 0 10px;
+    border: 0;
+    background: none;
+    color: var(--mud-palette-action-default);
+    font: inherit;
+    cursor: pointer;
+}
+
+.new-chat-button-main:hover {
+    background-color: var(--mud-palette-action-default-hover);
+}
+
+/*
+ * The pill cuts off what reaches beyond it, so the frame of the keyboard focus stays inside the part.
+ */
+.new-chat-button-main:focus-visible {
+    outline-offset: -2px;
+}
+
+/*
+ * The arrow is a round button of MudBlazor, which takes the shape of its half instead: as tall as the
+ * pill, with a little more room toward the round end. Its own gray under the pointer is the one of the pen.
+ */
+.new-chat-button ::deep .mud-menu {
+    align-self: stretch;
+}
+
+.new-chat-button ::deep .mud-menu .mud-icon-button {
+    padding: 0 10px 0 6px;
+    border-radius: 0;
+}
+
+.new-chat-button-divider {
+    flex-shrink: 0;
+    align-self: center;
+    width: 1px;
+    height: 20px;
+    background-color: var(--mud-palette-lines-default);
+}
+
+/*
+ * The workspaces of the menu stand below New chat and continue it, so their text starts where the text
+ * of New chat starts, behind its icon and the gap of 12, see app.css. MudBlazor moves the text of an
+ * entry without an icon behind the room of a usual icon of 24 instead; this rule has the same weight
+ * and wins by coming later. The folder at the end of an entry takes the gray of the icons of a menu,
+ * as the pen of New chat above does. The menu grows no wider than a wide list, and a longer name ends
+ * with an ellipsis, as it does in the list.
+ */
+.new-chat-places {
+    max-width: 20rem;
+}
+
+/*
+ * The part which scrolls keeps room for its scrollbar at the right, and the part above it the same room,
+ * so that the folders at the end of all entries stand in one column, with a scrollbar or without one.
+ */
+.new-chat-places-fixed,
+.new-chat-places-scroll {
+    scrollbar-gutter: stable;
+}
+
+.new-chat-places-fixed {
+    overflow-y: hidden;
+}
+
+.new-chat-places ::deep .mud-menu-item:not(:has(.mud-menu-item-icon)) .mud-menu-item-text {
+    min-width: 0;
+    margin-inline-start: calc(var(--icon-size-compact) + 12px);
+}
+
+/*
+ * While the open chat is in a workspace, two small muted headings say why its workspace comes first and
+ * that the others follow the list: plain text, which nobody can click, aligned with the text of the
+ * entries below. An entry of a menu puts its icon 12 pixels in, MudBlazor's padding of a menu item.
+ */
+.new-chat-places-heading {
+    padding: 8px 12px 2px calc(12px + var(--icon-size-compact) + 12px);
+    color: var(--mud-palette-text-secondary);
+    font-size: var(--mud-typography-body2-size);
+    cursor: default;
+}
+
+.new-chat-place {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.new-chat-place-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.new-chat-place ::deep .mud-icon-root {
+    color: var(--mud-palette-action-default);
+}

@@ -219,6 +219,7 @@ public partial class VisualBriefingAssistant
             var parameters = new DialogParameters<ConfirmDialog>
             {
                 { dialog => dialog.Message, T("This briefing ID already exists under another name. Import it as a copy with a new ID?") },
+                { dialog => dialog.IsDestructive, false },
             };
 
             var reference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Import as copy"), parameters, DialogOptions.FULLSCREEN);

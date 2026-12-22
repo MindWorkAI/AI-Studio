@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using AIStudio.Tools.ToolCallingSystem.Harness;
+
 namespace AIStudio.Provider.OpenAI;
 
 /// <summary>
@@ -16,16 +18,51 @@ namespace AIStudio.Provider.OpenAI;
 public sealed class ResponsesStreamAccumulator
 {
     private const string EVENT_COMPLETED = "response.completed";
+    private const string EVENT_INCOMPLETE = "response.incomplete";
     private const string EVENT_TEXT_DELTA = "response.output_text.delta";
     private const string EVENT_ANNOTATION_ADDED = "response.output_text.annotation.added";
-    private const string EVENT_OUTPUT_ITEM_DONE = "response.output_item.done";
     private const string EVENT_OUTPUT_ITEM_ADDED = "response.output_item.added";
+    private const string EVENT_OUTPUT_ITEM_DONE = "response.output_item.done";
     private const string EVENT_REASONING_SUMMARY_DELTA = "response.reasoning_summary_text.delta";
     private const string EVENT_REASONING_DELTA = "response.reasoning_text.delta";
-    private const string ITEM_TYPE_REASONING = "reasoning";
-
+    private const string INCOMPLETE_REASON_TOKEN_LIMIT = "max_output_tokens";
+    
     private readonly List<JsonElement> completedOutputItems = [];
     private ResponsesResponse? completedResponse;
+    private bool hasReadAnything;
+    private bool hasStreamFailed;
+    private int openOutputItemCount;
+    private string? incompleteReason;
+
+    /// <summary>
+    /// Whether there is no round to hand on: the stream broke off with an error, or it said nothing
+    /// at all, which is how a failed request looks from here.
+    /// </summary>
+    /// <remarks>
+    /// Both were reported where they happened, by the stream reader, so neither needs a message of
+    /// its own.
+    /// </remarks>
+    public bool HasFailed => this.hasStreamFailed || !this.hasReadAnything;
+
+    /// <summary>
+    /// How the round ended, read off the end of the stream.
+    /// </summary>
+    /// <remarks>
+    /// The completed event ends a round, and so does the incomplete one, which names its reason.
+    /// A gateway which sends neither still ended its round when every output item it opened was
+    /// done as well. An item still open, or none at all, means that the stream was cut off.
+    /// </remarks>
+    public ToolCallingRoundEnd End => this.incompleteReason switch
+    {
+        INCOMPLETE_REASON_TOKEN_LIMIT => ToolCallingRoundEnd.TOKEN_LIMIT,
+
+        // Any other reason, such as the content filter, is the provider ending the round on purpose:
+        not null => ToolCallingRoundEnd.COMPLETE,
+
+        _ when this.completedResponse is not null => ToolCallingRoundEnd.COMPLETE,
+        _ when this.openOutputItemCount > 0 || this.completedOutputItems.Count is 0 => ToolCallingRoundEnd.CUT_OFF,
+        _ => ToolCallingRoundEnd.COMPLETE,
+    };
     
     /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
@@ -34,10 +71,14 @@ public sealed class ResponsesStreamAccumulator
     /// <returns>The text and sources of this event, both empty when it carried neither, and the usage of the completed event.</returns>
     public ResponsesStreamPart Process(ServerSentEvent serverSentEvent)
     {
+        if (serverSentEvent.IsStreamFailure)
+            this.hasStreamFailed = true;
+
         if (serverSentEvent.Data.Length is 0)
             return ResponsesStreamPart.Nothing;
 
         string eventType;
+        bool marksThinking;
         try
         {
             using var document = JsonDocument.Parse(serverSentEvent.Data);
@@ -48,31 +89,41 @@ public sealed class ResponsesStreamAccumulator
                 return ResponsesStreamPart.Nothing;
 
             eventType = typeProperty.GetString() ?? string.Empty;
-            
+            marksThinking = ResponsesReasoningItems.MarksThinking(root);
+            this.hasReadAnything = true;
+
+            //
+            // Which items are still open tells a round cut off in the middle of an item from one
+            // whose gateway never sends the completed event. Counted here, before a reasoning item
+            // returns below:
+            //
+            if (eventType is EVENT_OUTPUT_ITEM_ADDED)
+                this.openOutputItemCount++;
+            else if (eventType is EVENT_OUTPUT_ITEM_DONE)
+                this.openOutputItemCount = Math.Max(0, this.openOutputItemCount - 1);
+            else if (eventType is EVENT_INCOMPLETE)
+                this.incompleteReason = ReadIncompleteReason(root);
+
             //
             // The item is cloned because its document is disposed at the end of this block, and
             // an element which outlives its document reads memory that is no longer there.
             //
             if (eventType is EVENT_OUTPUT_ITEM_DONE && root.TryGetProperty("item", out var outputItem))
                 this.completedOutputItems.Add(outputItem.Clone());
-
-            //
-            // The API mostly keeps its reasoning to itself: all it says is that a reasoning item
-            // opened, and then nothing until the item is done. That opening is the signal.
-            //
-            if (eventType is EVENT_OUTPUT_ITEM_ADDED &&
-                root.TryGetProperty("item", out var addedItem) &&
-                addedItem.ValueKind is JsonValueKind.Object &&
-                addedItem.TryGetProperty("type", out var addedItemType) &&
-                addedItemType.ValueKind is JsonValueKind.String &&
-                addedItemType.GetString() is ITEM_TYPE_REASONING)
-                return ResponsesStreamPart.Reasoning;
         }
         catch (JsonException)
         {
             // A line we cannot read is a line we skip, exactly as the plain text path does:
             return ResponsesStreamPart.Nothing;
         }
+
+        //
+        // The API mostly keeps its reasoning to itself: all it says is that a reasoning item opened,
+        // and then nothing until the item is done. Both tell where the model starts and ends to think.
+        // The item which ends it is kept above all the same, for the next request:
+        //
+        if (marksThinking)
+            return ResponsesStreamPart.Reasoning;
 
         switch (eventType)
         {
@@ -128,8 +179,8 @@ public sealed class ResponsesStreamAccumulator
         //
         // No closing event came, although the provider closed the stream: some gateways never send
         // it. So the round is put back together from the items which did come. Reasoning items are
-        // among them, which is what the next request needs to continue. A stream which was cut off
-        // never gets here: its adapter ends the round before, cf. ServerSentEventStreamEnd.
+        // among them, which is what the next request needs to continue. Whether the model finished
+        // the round is what End tells.
         //
         return new ResponsesResponse
         {
@@ -137,6 +188,16 @@ public sealed class ResponsesStreamAccumulator
         };
     }
     
+    /// <summary>
+    /// Reads why a response ended as incomplete, empty when the event does not say.
+    /// </summary>
+    private static string ReadIncompleteReason(JsonElement root) =>
+        root.TryGetProperty("response", out var response) && response.ValueKind is JsonValueKind.Object &&
+        response.TryGetProperty("incomplete_details", out var details) && details.ValueKind is JsonValueKind.Object &&
+        details.TryGetProperty("reason", out var reason) && reason.ValueKind is JsonValueKind.String
+            ? reason.GetString() ?? string.Empty
+            : string.Empty;
+
     private static T? TryDeserialize<T>(string json) where T : class
     {
         try

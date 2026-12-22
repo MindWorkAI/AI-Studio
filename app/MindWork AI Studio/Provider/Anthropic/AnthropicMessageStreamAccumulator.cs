@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using AIStudio.Tools.ToolCallingSystem.Harness;
+
 namespace AIStudio.Provider.Anthropic;
 
 /// <summary>
@@ -22,12 +24,43 @@ public sealed class AnthropicMessageStreamAccumulator
     private const string EVENT_MESSAGE_STOP = "message_stop";
     
     private const string DELTA_TEXT = "text_delta";
+    private const string TYPE_THINKING = "thinking";
+    private const string TYPE_REDACTED_THINKING = "redacted_thinking";
+
+    /// <summary>
+    /// The stop reasons of a model which reached a limit of tokens: its limit of output tokens, or
+    /// its context window while it was still writing.
+    /// </summary>
+    private static readonly HashSet<string> STOP_REASONS_OF_A_TOKEN_LIMIT = ["max_tokens", "model_context_window_exceeded"];
 
     private readonly Dictionary<int, AnthropicContentBlockBuilder> openBlocks = [];
     private readonly SortedDictionary<int, JsonElement> finishedBlocks = [];
     private readonly Dictionary<string, string> unparsableToolArguments = [];
     private string stopReason = string.Empty;
     private bool messageEnded;
+    private bool hasReadAnything;
+    private bool hasStreamFailed;
+
+    /// <summary>
+    /// Whether there is no round to hand on: the stream broke off with an error, or it said nothing
+    /// at all, which is how a failed request looks from here.
+    /// </summary>
+    /// <remarks>
+    /// Both were reported where they happened, by the stream reader, so neither needs a message of
+    /// its own.
+    /// </remarks>
+    public bool HasFailed => this.hasStreamFailed || !this.hasReadAnything;
+
+    /// <summary>
+    /// How the round ended, read off the end of the stream.
+    /// </summary>
+    /// <remarks>
+    /// A message which never ended was cut off. One which ended names its stop reason, and two of
+    /// them say that the model ran out of tokens.
+    /// </remarks>
+    public ToolCallingRoundEnd End => !this.messageEnded ? ToolCallingRoundEnd.CUT_OFF
+        : STOP_REASONS_OF_A_TOKEN_LIMIT.Contains(this.stopReason) ? ToolCallingRoundEnd.TOKEN_LIMIT
+        : ToolCallingRoundEnd.COMPLETE;
     
     /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
@@ -36,6 +69,9 @@ public sealed class AnthropicMessageStreamAccumulator
     /// <returns>The text of this event, empty when it carried none, and the usage of the message start.</returns>
     public AnthropicStreamPart Process(ServerSentEvent serverSentEvent)
     {
+        if (serverSentEvent.IsStreamFailure)
+            this.hasStreamFailed = true;
+
         if (serverSentEvent.Data.Length is 0)
             return AnthropicStreamPart.Nothing;
 
@@ -50,6 +86,7 @@ public sealed class AnthropicMessageStreamAccumulator
             return AnthropicStreamPart.Nothing;
         }
 
+        this.hasReadAnything = true;
         switch (line.Type)
         {
             case EVENT_MESSAGE_START:
@@ -61,8 +98,14 @@ public sealed class AnthropicMessageStreamAccumulator
                 return usage.IsKnown ? new AnthropicStreamPart(string.Empty, usage) : AnthropicStreamPart.Nothing;
 
             case EVENT_BLOCK_START:
-                this.openBlocks[line.Index] = new AnthropicContentBlockBuilder(line.ContentBlock);
-                return AnthropicStreamPart.Nothing;
+                var startedBlock = new AnthropicContentBlockBuilder(line.ContentBlock);
+                this.openBlocks[line.Index] = startedBlock;
+
+                //
+                // Where thinking starts and ends tells how long the model thought, also when its
+                // thoughts arrive without text, as redacted ones always do:
+                //
+                return MarksThinking(startedBlock);
             
             case EVENT_BLOCK_DELTA:
                 if (!this.openBlocks.TryGetValue(line.Index, out var openBlock))
@@ -84,10 +127,11 @@ public sealed class AnthropicMessageStreamAccumulator
                 return new AnthropicStreamPart(openBlock.Append(line.Delta)) { IsReasoning = line.Delta.Type is AnthropicContentBlockBuilder.DELTA_THINKING };
             
             case EVENT_BLOCK_STOP:
-                if (this.openBlocks.Remove(line.Index, out var finishedBlock))
-                    this.Finish(line.Index, finishedBlock);
-                
-                return AnthropicStreamPart.Nothing;
+                if (!this.openBlocks.Remove(line.Index, out var finishedBlock))
+                    return AnthropicStreamPart.Nothing;
+
+                this.Finish(line.Index, finishedBlock);
+                return MarksThinking(finishedBlock);
             
             case EVENT_MESSAGE_DELTA:
                 //
@@ -117,7 +161,8 @@ public sealed class AnthropicMessageStreamAccumulator
     /// </summary>
     /// <returns>
     /// The answer, or null when the stream ended before the message did. Null is how a failed
-    /// request and a stream cut off mid-sentence look from here, and both end the round.
+    /// request and a stream cut off mid-sentence look from here, and both end the round; HasFailed
+    /// and End tell them apart.
     /// </returns>
     public AnthropicResponse? Build()
     {
@@ -152,6 +197,14 @@ public sealed class AnthropicMessageStreamAccumulator
             this.unparsableToolArguments[builder.ToolUseId] = builder.UnparsableToolArguments;
     }
     
+    /// <summary>
+    /// The part for the start or the end of a block: one which marks the thinking of the model for a block
+    /// of thoughts, redacted or not, and nothing for every other block.
+    /// </summary>
+    private static AnthropicStreamPart MarksThinking(AnthropicContentBlockBuilder block) => block.BlockType is TYPE_THINKING or TYPE_REDACTED_THINKING
+        ? AnthropicStreamPart.Nothing with { IsReasoning = true }
+        : AnthropicStreamPart.Nothing;
+
     private static JsonElement EmptyTextBlock()
     {
         using var document = JsonDocument.Parse("""{"type":"text","text":""}""");

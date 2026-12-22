@@ -1,0 +1,28 @@
+/*
+ * The label takes the small secondary text of a caption, the frame the line of the input fields, so the
+ * list reads as one of the fields of its page.
+ */
+.framed-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.framed-list.fills-height {
+    flex: 1 1 0;
+    min-height: 7rem;
+}
+
+.framed-list-label {
+    margin-bottom: 4px;
+    color: var(--mud-palette-text-secondary);
+    font-size: var(--mud-typography-caption-size);
+    line-height: var(--mud-typography-caption-lineheight);
+}
+
+.framed-list-box {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+}

@@ -32,9 +32,6 @@ public static class AppIcons
     /// <summary>Marks a task which AI Studio hands to a model on its own, such as the security audit or the text content cleaner, e.g., when it has no usable provider.</summary>
     public const string AI_OPERATION = LucideIcons.BOT;
 
-    /// <summary>Marks the data sources that the AI selected for a question.</summary>
-    public const string AI_SELECTED_DATA_SOURCES = LucideIcons.LIST_FILTER;
-
     /// <summary>Lets a tool call which waits for a confirmation run once.</summary>
     public const string ALLOW_TOOL_CALL = LucideIcons.PLAY;
 
@@ -55,6 +52,9 @@ public static class AppIcons
 
     /// <summary>Marks the streamed answer of an AI, such as when generating or reading it fails.</summary>
     public const string ANSWER_STREAM = LucideIcons.ACTIVITY;
+
+    /// <summary>Marks an answer which the model is still writing, such as below its text in a chat.</summary>
+    public const string ANSWER_WRITING = LucideIcons.PEN;
 
     /// <summary>Marks AI Studio itself, such as its version or its app options.</summary>
     public const string APP = LucideIcons.APP_WINDOW;
@@ -149,8 +149,8 @@ public static class AppIcons
     /// <summary>Marks the visual briefing assistant and its briefings.</summary>
     public const string ASSISTANT_VISUAL_BRIEFING = LucideIcons.LAYOUT_DASHBOARD;
 
-    /// <summary>Shows all files attached to a chat.</summary>
-    public const string ATTACHED_FILES = LucideIcons.FILE_STACK;
+    /// <summary>Shows all files attached to a chat, as several files, as FILE_COUNT counts them.</summary>
+    public const string ATTACHED_FILES = LucideIcons.FILES;
 
     /// <summary>Attaches files or marks attachments, such as those of a chat or a mail.</summary>
     public const string ATTACH_FILE = LucideIcons.PAPERCLIP;
@@ -227,8 +227,23 @@ public static class AppIcons
     /// <summary>Marks a chat, such as the chat page or a chat in a workspace.</summary>
     public const string CHAT = LucideIcons.MESSAGE_SQUARE_TEXT;
 
+    /// <summary>Marks a chat in the list of the sidebar. Its states take the variants of the same bubble, such as CHAT_WITH_UNREAD_ANSWER, so that a row keeps the size of its icon. Only work going on shows the pulsing hourglass of PENDING instead, which tells it apart also without motion, and a chat which waits for the user the orange triangle of TOOL_CALL_AWAITS_CONFIRMATION, which tells it apart from a failed answer also without color.</summary>
+    public const string CHAT_IN_LIST = LucideIcons.MESSAGE_SQUARE;
+
+    /// <summary>Marks the settings of all chats, such as their category in the settings window: two bubbles, as WORKSPACE_SETTINGS shows two folders, apart from the bubble with lines of CHAT_TEMPLATE.</summary>
+    public const string CHAT_SETTINGS = LucideIcons.MESSAGES_SQUARE;
+
+    /// <summary>Opens the settings of all chats from the chat page: two sliders, apart from the gear of SETTINGS, which leads to the settings of the app.</summary>
+    public const string CHAT_SETTINGS_BUTTON = LucideIcons.SETTINGS_2;
+
     /// <summary>Marks a chat template.</summary>
     public const string CHAT_TEMPLATE = LucideIcons.MESSAGE_SQUARE_TEXT;
+
+    /// <summary>Marks a chat in the list of the sidebar whose last answer or transcript failed, until the user opens the chat.</summary>
+    public const string CHAT_WITH_FAILED_ANSWER = LucideIcons.MESSAGE_SQUARE_WARNING;
+
+    /// <summary>Marks a chat in the list of the sidebar with an answer or a transcript the user has not seen yet.</summary>
+    public const string CHAT_WITH_UNREAD_ANSWER = LucideIcons.MESSAGE_SQUARE_DOT;
 
     /// <summary>Marks an item in a list of advantages or goals.</summary>
     public const string CHECKLIST_ITEM = LucideIcons.CIRCLE_CHECK_BIG;
@@ -250,6 +265,9 @@ public static class AppIcons
 
     /// <summary>Marks source code, such as a Lua plugin, a programming language, or code contributions.</summary>
     public const string CODE = LucideIcons.CODE;
+
+    /// <summary>Shortens what is long to its start, such as all answers of a chat to their first lines: the two chevrons meet.</summary>
+    public const string COLLAPSE = LucideIcons.CHEVRONS_DOWN_UP;
 
     /// <summary>Stands for a color, such as a color picker or a color variant.</summary>
     public const string COLOR = LucideIcons.PALETTE;
@@ -347,6 +365,9 @@ public static class AppIcons
     /// <summary>Marks the choice of a data source.</summary>
     public const string DATA_SOURCE = LucideIcons.DATABASE;
 
+    /// <summary>Shows that indexing a data source failed, in red, as the counterpart of DATA_SOURCES_UP_TO_DATE.</summary>
+    public const string DATA_SOURCES_FAILED = LucideIcons.DATABASE_X;
+
     /// <summary>Shows that the data sources need no attention, because nothing is indexing and nothing failed.</summary>
     public const string DATA_SOURCES_UP_TO_DATE = LucideIcons.DATABASE_CHECK;
 
@@ -368,8 +389,8 @@ public static class AppIcons
     /// <summary>Deletes or removes an item, such as a chat, a provider, or an attachment.</summary>
     public const string DELETE = LucideIcons.TRASH;
 
-    /// <summary>Deletes the current chat and starts a new one.</summary>
-    public const string DELETE_CHAT_AND_START_NEW = LucideIcons.MESSAGE_SQUARE_X;
+    /// <summary>Deletes the current chat and starts a new one. The trash, as for deleting anything else, since deleting is what the user has to be aware of.</summary>
+    public const string DELETE_CHAT_AND_START_NEW = LucideIcons.TRASH;
 
     /// <summary>Marks a free-text description or context, such as the description of a data source, a plugin, or the context of a word.</summary>
     public const string DESCRIPTION = LucideIcons.SCROLL_TEXT;
@@ -401,7 +422,7 @@ public static class AppIcons
     /// <summary>Marks a button that opens a menu below it.</summary>
     public const string DROPDOWN_MENU = LucideIcons.CHEVRON_DOWN;
 
-    /// <summary>Duplicates an item, such as a chat.</summary>
+    /// <summary>Starts something new with the setup of an existing item, such as a series of the Model Comparison. A chat continued in a copy shows FORK instead.</summary>
     public const string DUPLICATE = LucideIcons.COPY_PLUS;
 
     /// <summary>Edits an item, such as a message, a provider, or a profile.</summary>
@@ -464,17 +485,17 @@ public static class AppIcons
     /// <summary>Leaves the fullscreen view.</summary>
     public const string EXIT_FULLSCREEN = LucideIcons.MINIMIZE;
 
+    /// <summary>Opens everything shortened again, such as the clamped messages of a chat: the two chevrons part, the mirror image of COLLAPSE.</summary>
+    public const string EXPAND_ALL = LucideIcons.CHEVRONS_UP_DOWN;
+
     /// <summary>Collapses a section or closes a list, such as a dropdown.</summary>
     public const string EXPAND_LESS = LucideIcons.CHEVRON_UP;
 
     /// <summary>Expands a section or opens a list, such as a dropdown.</summary>
     public const string EXPAND_MORE = LucideIcons.CHEVRON_DOWN;
 
-    /// <summary>Exports an item to a file, such as a visual briefing or a plugin archive.</summary>
-    public const string EXPORT = LucideIcons.FILE_DOWN;
-
-    /// <summary>Exports settings as a section for an enterprise configuration.</summary>
-    public const string EXPORT_CONFIGURATION = LucideIcons.FILE_OUTPUT;
+    /// <summary>Exports an item, such as an answer, a code block, a visual briefing, or a plugin archive as a file, or a chat template or a provider as a section for the configuration of an organization: the arrow leaves the line, the mirror image of IMPORT, whose arrow comes down to it. Like IMPORT, it stands for both kinds.</summary>
+    public const string EXPORT = LucideIcons.ARROW_UP_FROM_LINE;
 
     /// <summary>Marks a fictional scene which the AI wrote, such as a story of the BeyondFacts Lab.</summary>
     public const string FICTIONAL_SCENE = LucideIcons.FEATHER;
@@ -539,6 +560,9 @@ public static class AppIcons
     /// <summary>Opens a folder or shows a file in the file manager of the system, also in messages about it.</summary>
     public const string FOLDER_OPEN = LucideIcons.FOLDER_OPEN;
 
+    /// <summary>Continues a chat in a copy, of the whole chat or of the chat up to a message. Drawn turned a quarter clockwise, a line from the left branching into two arrows: whatever shows it carries the class icon-turned-right, see app.css. Lucide's git-fork means a source code repository.</summary>
+    public const string FORK = LucideIcons.SPLIT;
+
     /// <summary>Formats the selected text in bold.</summary>
     public const string FORMAT_BOLD = LucideIcons.LETTER_B;
 
@@ -563,6 +587,9 @@ public static class AppIcons
     /// <summary>Checks which placeholders of AI Studio, such as {{date}}, a document template holds, and which of them AI Studio cannot fill.</summary>
     public const string DOCUMENT_TEMPLATE_PLACEHOLDERS = LucideIcons.BRACES;
 
+    /// <summary>Marks what the search found, such as a chat whose messages hold the words searched for.</summary>
+    public const string FOUND_BY_SEARCH = LucideIcons.SEARCH;
+
     /// <summary>Shows a dialog or an editor in fullscreen.</summary>
     public const string FULLSCREEN = LucideIcons.MAXIMIZE;
 
@@ -575,6 +602,12 @@ public static class AppIcons
     /// <summary>The GitHub logo for the links to the repositories of AI Studio. A brand logo, so it stays the one of MudBlazor.</summary>
     public const string GITHUB = Icons.Custom.Brands.GitHub;
 
+    /// <summary>Goes back to the page one level up, such as in the settings window.</summary>
+    public const string GO_BACK = LucideIcons.CHEVRON_LEFT;
+
+    /// <summary>Opens a page one level down, such as a part of the settings window.</summary>
+    public const string GO_TO_PAGE = LucideIcons.CHEVRON_RIGHT;
+
     /// <summary>Marks or inserts a heading, such as the Markdown heading in the chat input or the heading component of an assistant plugin.</summary>
     public const string HEADING = LucideIcons.LETTER_H;
 
@@ -583,9 +616,6 @@ public static class AppIcons
 
     /// <summary>Marks something hidden or switched off, such as a hidden secret, hidden files, or a tool nobody can use.</summary>
     public const string HIDDEN = LucideIcons.EYE_OFF;
-
-    /// <summary>Hides a search field, such as the search of the workspaces.</summary>
-    public const string HIDE_SEARCH = LucideIcons.SEARCH_SLASH;
 
     /// <summary>Hides the sidebar, such as the workspaces.</summary>
     public const string HIDE_SIDEBAR = LucideIcons.PANEL_LEFT_CLOSE;
@@ -614,8 +644,8 @@ public static class AppIcons
     /// <summary>Signals that an image cannot be used, such as an unsupported format or a model that cannot read images.</summary>
     public const string IMAGE_NOT_SUPPORTED = LucideIcons.IMAGE_OFF;
 
-    /// <summary>Imports an item from a file, such as a provider, a profile, a data source, a backup, or a visual briefing.</summary>
-    public const string IMPORT = LucideIcons.IMPORT;
+    /// <summary>Imports an item, such as a backup or a visual briefing from a file, or a provider, a profile, or a data source from a section for the configuration of an organization: the arrow comes down to the line, the mirror image of EXPORT. Like EXPORT, it stands for both kinds.</summary>
+    public const string IMPORT = LucideIcons.ARROW_DOWN_TO_LINE;
 
     /// <summary>Marks a field for aspects the model should focus on.</summary>
     public const string IMPORTANT_ASPECTS = LucideIcons.LIST;
@@ -758,8 +788,11 @@ public static class AppIcons
     /// <summary>Stands for the tool that searches the mails of the user's mailboxes.</summary>
     public const string MAIL_SEARCH = LucideIcons.MAIL_SEARCH;
 
-    /// <summary>Lets you pick items by hand, such as the available data sources.</summary>
-    public const string MANUAL_SELECTION = LucideIcons.MOUSE_POINTER_CLICK;
+    /// <summary>
+    /// Opens the settings of the data sources, where the mailboxes are kept as well, instead of the gear
+    /// of the settings in general.
+    /// </summary>
+    public const string MANAGE_DATA_SOURCES = LucideIcons.DATABASE_COG;
 
     /// <summary>Marks the mathematics tools, such as the calculator.</summary>
     public const string MATHEMATICS = LucideIcons.CALCULATOR;
@@ -782,6 +815,9 @@ public static class AppIcons
     /// <summary>Marks a field for the moderator of a meeting.</summary>
     public const string MODERATOR = LucideIcons.USER_STAR;
 
+    /// <summary>Opens the menu of an item with further options, such as of a chat or a workspace in the sidebar.</summary>
+    public const string MORE_OPTIONS = LucideIcons.ELLIPSIS;
+
     /// <summary>Marks the motivation behind AI Studio on the information page.</summary>
     public const string MOTIVATION = LucideIcons.LIGHTBULB;
 
@@ -794,8 +830,14 @@ public static class AppIcons
     /// <summary>Marks the network port of a server, such as of an ERI server.</summary>
     public const string NETWORK_PORT = LucideIcons.ETHERNET_PORT;
 
-    /// <summary>Starts a new chat in a workspace.</summary>
-    public const string NEW_CHAT = LucideIcons.MESSAGE_SQUARE_PLUS;
+    /// <summary>Starts a new chat, in a workspace or outside of workspaces.</summary>
+    public const string NEW_CHAT = LucideIcons.SQUARE_PEN;
+
+    /// <summary>Marks the new chat of a place in the list of the sidebar while its message is still being written.</summary>
+    public const string NEW_CHAT_IN_LIST = LucideIcons.MESSAGE_SQUARE_MORE;
+
+    /// <summary>Starts a new chat in the place whose row, title, or menu shows the button: a workspace, or the chats outside of workspaces. The row or title names the place, so the plus says enough there, as ADD_WORKSPACE adds a workspace on the title of the workspaces.</summary>
+    public const string NEW_CHAT_IN_THIS_PLACE = LucideIcons.PLUS;
 
     /// <summary>Creates a new folder, such as a workspace or a mail folder.</summary>
     public const string NEW_FOLDER = LucideIcons.FOLDER_PLUS;
@@ -806,6 +848,9 @@ public static class AppIcons
     /// <summary>Goes on to the next version or step.</summary>
     public const string NEXT = LucideIcons.ARROW_RIGHT;
 
+    /// <summary>Steps to the next result of a search, in the list of the sidebar or in a chat.</summary>
+    public const string NEXT_RESULT = LucideIcons.CHEVRON_DOWN;
+
     /// <summary>Shows that something has not been created yet, such as a result.</summary>
     public const string NOT_CREATED = LucideIcons.CIRCLE;
 
@@ -814,6 +859,9 @@ public static class AppIcons
 
     /// <summary>Marks a step that has not started yet, such as a research of the BeyondFacts Lab.</summary>
     public const string NOT_STARTED = LucideIcons.CIRCLE_DASHED;
+
+    /// <summary>Marks a chat which is never stored, so that it is gone when AI Studio ends.</summary>
+    public const string NOT_STORED = LucideIcons.SAVE_OFF;
 
     /// <summary>Marks a result which may still be chance, such as a model with too few decided model comparisons.</summary>
     public const string NOT_YET_CLEAR = LucideIcons.HOURGLASS;
@@ -881,7 +929,7 @@ public static class AppIcons
     /// <summary>Marks the component that reads PDF files, such as the PDFium version on the information page.</summary>
     public const string PDF_READER = LucideIcons.FILE_SCAN;
 
-    /// <summary>Marks something that waits or is still in progress, such as a queued job or a configuration being loaded.</summary>
+    /// <summary>Marks something that waits or is still in progress, such as a queued job, a chat in the list of the sidebar while an answer or a transcript for it is being made, or a configuration being loaded.</summary>
     public const string PENDING = LucideIcons.HOURGLASS;
 
     /// <summary>Stands for a group of people, such as the authors of a plugin or individual contributors.</summary>
@@ -928,6 +976,9 @@ public static class AppIcons
 
     /// <summary>Goes back to the previous version or step.</summary>
     public const string PREVIOUS = LucideIcons.ARROW_LEFT;
+
+    /// <summary>Steps to the previous result of a search, in the list of the sidebar or in a chat.</summary>
+    public const string PREVIOUS_RESULT = LucideIcons.CHEVRON_UP;
 
     /// <summary>Explains which of your data stays private, such as what the research of the BeyondFacts Lab never receives.</summary>
     public const string PRIVACY = LucideIcons.SHIELD_USER;
@@ -1076,6 +1127,12 @@ public static class AppIcons
     /// <summary>Shows that a search found nothing, such as no chats or no log lines.</summary>
     public const string SEARCH_NO_RESULTS = LucideIcons.SEARCH_X;
 
+    /// <summary>Marks a collapsed section of a list, such as a section of the sidebar.</summary>
+    public const string SECTION_COLLAPSED = LucideIcons.CHEVRON_RIGHT;
+
+    /// <summary>Marks an expanded section of a list, such as a section of the sidebar.</summary>
+    public const string SECTION_EXPANDED = LucideIcons.CHEVRON_DOWN;
+
     /// <summary>Marks security in general, such as the security badge of an assistant plugin.</summary>
     public const string SECURITY = LucideIcons.SHIELD;
 
@@ -1121,7 +1178,7 @@ public static class AppIcons
     /// <summary>Marks a server or host, such as the hostname of a provider, a mail server, or an allowed host.</summary>
     public const string SERVER = LucideIcons.SERVER;
 
-    /// <summary>Opens or marks settings, such as the settings of an assistant, the chat, or the data sources.</summary>
+    /// <summary>Opens or marks settings, such as the settings of the app, of an assistant, or of the data sources. The chat page opens the settings of the chats with CHAT_SETTINGS_BUTTON instead.</summary>
     public const string SETTINGS = LucideIcons.SETTINGS;
 
     /// <summary>Shares an item with the native share sheet of the operating system, such as a plugin archive.</summary>
@@ -1238,7 +1295,16 @@ public static class AppIcons
     /// <summary>Marks a tool that the AI can call, or the tool settings.</summary>
     public const string TOOL = LucideIcons.WRENCH;
 
-    /// <summary>Marks a tool call which waits for the user to confirm it, such as in a workspace or on an assistant tile.</summary>
+    /// <summary>Marks the tools whose data stays on the computer, such as the calculator or reading a mail of a local mailbox.</summary>
+    public const string TOOLS_ON_THIS_COMPUTER = LucideIcons.WRENCH;
+
+    /// <summary>Marks the tools whose data goes to services configured in AI Studio, such as the data sources, the wiki of the organization, or a mail server.</summary>
+    public const string TOOLS_TO_CONFIGURED_SERVICES = LucideIcons.DATABASE;
+
+    /// <summary>Marks the tools whose data goes to the internet, such as a web search or a web page the AI reads.</summary>
+    public const string TOOLS_TO_THE_INTERNET = LucideIcons.GLOBE;
+
+    /// <summary>Marks a tool call which waits for the user to confirm it, such as on the chat in the list of the sidebar or on an assistant tile.</summary>
     public const string TOOL_CALL_AWAITS_CONFIRMATION = LucideIcons.TRIANGLE_EXCLAMATION_POINT;
 
     /// <summary>Marks a tool whose calls the user confirms before they run, such as in the tool settings.</summary>
@@ -1255,6 +1321,9 @@ public static class AppIcons
 
     /// <summary>Shows that something is trusted or approved, such as a plugin approved by your organization or a provider trusted for security checks.</summary>
     public const string TRUSTED = LucideIcons.BADGE_CHECK;
+
+    /// <summary>Puts a request to try into the message field, unsent, as the question mark of a tool offers it.</summary>
+    public const string TRY_REQUEST = LucideIcons.CORNER_DOWN_LEFT;
 
     /// <summary>Marks the type or kind of something, such as the type of an embedding or a plugin.</summary>
     public const string TYPE = LucideIcons.SHAPES;
@@ -1356,10 +1425,19 @@ public static class AppIcons
     public const string WORD_OR_PHRASE = LucideIcons.CASE_SENSITIVE;
 
     /// <summary>Marks a workspace that groups chats, such as in the workspace tree or the workspace selection.</summary>
-    public const string WORKSPACE = LucideIcons.FOLDER_KANBAN;
+    public const string WORKSPACE = LucideIcons.FOLDER;
 
-    /// <summary>Shows your workspaces with their chats.</summary>
-    public const string WORKSPACES = LucideIcons.FOLDER_TREE;
+    /// <summary>Marks a collapsed workspace in the list of the sidebar.</summary>
+    public const string WORKSPACE_COLLAPSED = LucideIcons.FOLDER;
+
+    /// <summary>Marks a collapsed workspace in the list of the sidebar which hides a chat with an answer or a transcript not seen yet, in the color of that chat's icon, as CHAT_WITH_UNREAD_ANSWER and CHAT_WITH_FAILED_ANSWER mark the chat itself.</summary>
+    public const string WORKSPACE_COLLAPSED_WITH_UNSEEN_ANSWER = LucideIcons.FOLDER_DOT;
+
+    /// <summary>Marks an expanded workspace in the list of the sidebar, which shows its chats.</summary>
+    public const string WORKSPACE_EXPANDED = LucideIcons.FOLDER_OPEN;
+
+    /// <summary>Marks the settings of all workspaces, such as their category in the settings window. A single workspace is a folder, see WORKSPACE.</summary>
+    public const string WORKSPACE_SETTINGS = LucideIcons.FOLDERS;
 
     /// <summary>Marks the writer mode.</summary>
     public const string WRITER = LucideIcons.PEN_LINE;

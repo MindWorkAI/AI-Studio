@@ -82,6 +82,7 @@ public partial class PandocDialog : MSGComponentBase
         var dialogParameters = new DialogParameters<ConfirmDialog>
         {
             { x => x.Message, message },
+            { x => x.IsDestructive, false },
         };
         
         var dialogReference = await this.DialogService.ShowAsync<ConfirmDialog>(T("Reject Pandoc's Licence"), dialogParameters, DialogOptions.FULLSCREEN);

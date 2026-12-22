@@ -13,6 +13,7 @@ using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Chat;
@@ -34,16 +35,6 @@ public sealed class ContentText : IContent
     /// </summary>
     private static readonly TimeSpan MIN_TIME = TimeSpan.FromSeconds(3);
 
-    /// <summary>
-    /// Whether the provider says that the model reasons, from a chunk which said so until the first text after it.
-    /// </summary>
-    private bool isReasoning;
-
-    /// <summary>
-    /// Whether the text holds anything to read besides a think block, see ApplyStreamChunk.
-    /// </summary>
-    private bool hasReadableText;
-
     #region Implementation of IContent
 
     /// <inheritdoc />
@@ -53,18 +44,6 @@ public sealed class ContentText : IContent
     /// <inheritdoc />
     [JsonIgnore]
     public bool IsStreaming { get; set; }
-
-    /// <summary>
-    /// Whether the model thinks right now, as far as the user can tell: its provider says that it reasons, or
-    /// nothing has arrived yet which the user may read, as while a model reasons inside think tags.
-    /// </summary>
-    /// <remarks>
-    /// Only while the answer streams, so that it holds however the stream ends: in this class, in the job service of
-    /// the chat, or without any stream at all. Both parts are decided once per chunk, see ApplyStreamChunk, and not
-    /// with every render of the answer.
-    /// </remarks>
-    [JsonIgnore]
-    public bool IsThinking => this.IsStreaming && (this.isReasoning || !this.hasReadableText);
 
     /// <summary>
     /// Tells whether the model ended its turn without an answer, so that the text holds a notice of the app rather
@@ -92,6 +71,91 @@ public sealed class ContentText : IContent
     public List<FileAttachment> FileAttachments { get; set; } = [];
 
     public List<ToolInvocationTrace> ToolInvocations { get; set; } = [];
+
+    /// <summary>
+    /// Who wrote this answer, see AnswerAuthor. Null for a prompt, and for every answer written before
+    /// AI Studio stored it.
+    /// </summary>
+    public AnswerAuthor? Author { get; set; }
+
+    /// <summary>
+    /// When this answer was complete, also when it was stopped or failed. Together with the time of its
+    /// block, when it was asked for, this tells how long it took. Null while it is being written, and
+    /// for every answer written before AI Studio stored it.
+    /// </summary>
+    public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>
+    /// How this answer ended: complete, or stopped before the model finished it, see ToolCallingRoundEnd.
+    /// </summary>
+    /// <remarks>
+    /// An answer which stopped early looks like a finished one. The message about it disappears after
+    /// a few seconds, and the user may read the answer much later, so the answer itself keeps why it is
+    /// incomplete and shows that where its text stops. Complete for a prompt, for an answer the user
+    /// stopped, and for every answer written before AI Studio stored this.
+    /// </remarks>
+    public ToolCallingRoundEnd End { get; set; } = ToolCallingRoundEnd.COMPLETE;
+
+    /// <summary>
+    /// Whether the text holds nothing worth keeping: no text, and no word that it stopped early.
+    /// </summary>
+    /// <remarks>
+    /// An empty answer, e.g., of a request which failed or which the user stopped, leaves the chat, see
+    /// AIJobService. An answer which stopped early before the model wrote a word stays, so that it still
+    /// says why it is incomplete when the message about it is gone.
+    /// </remarks>
+    [JsonIgnore]
+    public bool IsEmpty => string.IsNullOrWhiteSpace(this.Text) && this.End is ToolCallingRoundEnd.COMPLETE;
+
+    /// <summary>
+    /// When the model thought while it wrote this answer, step by step, see ThinkingStep.
+    /// </summary>
+    /// <remarks>
+    /// Only the time of each step and its place among the tool calls, never what the model thought: every
+    /// provider tells that its model thinks, but not every one shares the thoughts, so the answer shows
+    /// the steps alike for all of them, and the stored chat stays small.<br/><br/>
+    ///
+    /// Replaced as a whole, never changed in place: it is written by the thread which reads the stream
+    /// and read by the one which renders. Empty for an answer of a model which does not think, and for
+    /// every answer written before AI Studio stored this.
+    /// </remarks>
+    public List<ThinkingStep> ThinkingSteps { get; set; } = [];
+
+    /// <summary>
+    /// How long the text was at each tool call, in the order of the calls: what stands before is what the
+    /// model wrote before it called the tool, such as "let me check the wiki", which the answer shows among
+    /// its steps rather than as part of its answer.
+    /// </summary>
+    /// <remarks>
+    /// Replaced as a whole, never changed in place, see ThinkingSteps. The text itself stays complete, so
+    /// copying, exporting, and the next request take it as before. Empty for an answer without tool calls,
+    /// and for every answer written before AI Studio stored this.
+    /// </remarks>
+    public List<int> ToolCallTextLengths { get; set; } = [];
+
+    /// <summary>
+    /// Whether the model is thinking right now: the latest part of the stream belonged to its thinking,
+    /// and neither text nor a tool call followed it yet.
+    /// </summary>
+    /// <remarks>
+    /// Only while the answer streams, so that it holds however the stream ends: in this class, in the job
+    /// service of the chat, or without any stream at all. Decided once per chunk, see ApplyThinking, and not
+    /// with every render of the answer.
+    /// </remarks>
+    [JsonIgnore]
+    public bool IsThinking
+    {
+        get
+        {
+            var steps = this.ThinkingSteps;
+            return this.IsStreaming && this.isThinking && steps.Count > 0 && steps[^1].ToolCallsBefore == this.ToolInvocations.Count;
+        }
+    }
+
+    /// <summary>
+    /// Whether the latest part of the stream belonged to the thinking, see IsThinking.
+    /// </summary>
+    private bool isThinking;
 
     /// <summary>
     /// The web addresses the tools returned while this answer came about and which a later message
@@ -279,8 +343,42 @@ public sealed class ContentText : IContent
     /// </remarks>
     public ReportedTokenUsage? ReportedUsage { get; set; }
 
+    /// <summary>
+    /// Which tools run right now, see ToolCallingLoopContext.ShowToolRuntimeStatusAsync.
+    /// </summary>
+    /// <remarks>
+    /// A tool which starts ends the step of thinking before it, see ThinkingSteps, and marks the text
+    /// written so far as written before its call, see ToolCallTextLengths.
+    /// </remarks>
     [JsonIgnore]
-    public ToolRuntimeStatus ToolRuntimeStatus { get; set; } = new();
+    public ToolRuntimeStatus ToolRuntimeStatus
+    {
+        get => this.toolRuntimeStatus;
+        set
+        {
+            if (value.IsRunning)
+            {
+                this.EndThinking(DateTimeOffset.Now);
+                this.toolCallsWhenToolsStarted = this.ToolInvocations.Count;
+            }
+
+            this.toolRuntimeStatus = value;
+        }
+    }
+
+    private ToolRuntimeStatus toolRuntimeStatus = new();
+
+    /// <summary>
+    /// How many tool calls the answer held when the running tools started, see IsToolRunning.
+    /// </summary>
+    private int toolCallsWhenToolsStarted;
+
+    /// <summary>
+    /// Whether a tool runs right now whose call is not among the tool calls yet. Once its call is there,
+    /// the call itself shows it.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsToolRunning => this.ToolRuntimeStatus.IsRunning && this.ToolInvocations.Count == this.toolCallsWhenToolsStarted;
 
     /// <summary>
     /// The tool call which waits for the user to confirm it, or null when none does.
@@ -453,7 +551,7 @@ public sealed class ContentText : IContent
 
     /// <summary>
     /// Adds what one chunk of the stream brings to this answer: its text, its sources together with
-    /// their passages, and what the provider says the request cost.
+    /// their passages, what the provider says the request cost, and whether the answer stopped early.
     /// </summary>
     /// <remarks>
     /// The chat and the job service both write answers from a stream, and they used to do so step
@@ -469,17 +567,9 @@ public sealed class ContentText : IContent
         this.InitialRemoteWait = false;
         this.IsStreaming = true;
 
-        // Reasoning lasts until the first text after it:
-        if (chunk.IsReasoning)
-            this.isReasoning = true;
-        else if (!string.IsNullOrEmpty(chunk.Content))
-            this.isReasoning = false;
-
+        this.RecordToolCallTextLengths();
         this.Text += chunk;
-
-        // The text only grows while it streams, so once there is something to read, there always is:
-        if (!this.hasReadableText)
-            this.hasReadableText = this.Text.HasTextBeyondThinkTags;
+        this.ApplyThinking(chunk, DateTimeOffset.Now);
 
         if (chunk.EndsWithoutAnswer)
             this.EndedWithoutAnswer = true;
@@ -488,6 +578,114 @@ public sealed class ContentText : IContent
             this.AddSources(chunk.Sources, chunk.Passages);
 
         this.RecordReportedUsage(chunk.Usage, modelId, blockCount);
+
+        // Only the last chunk of an answer which stopped early says so; every other one says nothing about the end:
+        if (chunk.End is not ToolCallingRoundEnd.COMPLETE)
+            this.End = chunk.End;
+    }
+
+    /// <summary>
+    /// Adds what one chunk of the stream says about the thinking of the model, see ThinkingSteps.
+    /// </summary>
+    /// <remarks>
+    /// The stream marks the thinking apart from the text, see ContentStreamChunk.IsReasoning, also of a
+    /// model which writes its thoughts into the text, cf. InlineThinkingSeparator. The thinking lasts
+    /// until the first text after it.
+    /// </remarks>
+    /// <param name="chunk">The chunk of the stream.</param>
+    /// <param name="now">When the chunk arrived.</param>
+    private void ApplyThinking(ContentStreamChunk chunk, DateTimeOffset now)
+    {
+        if (chunk.IsReasoning)
+            this.ContinueThinking(now, this.Text.Length);
+
+        if (string.IsNullOrWhiteSpace(chunk.Content))
+            return;
+
+        this.EndThinking(now);
+    }
+
+    /// <summary>
+    /// Ends the step the model thinks in, at the given time, when it thinks at all: once it writes, once a
+    /// tool starts, and once the answer is complete.
+    /// </summary>
+    /// <param name="now">When the thinking ended.</param>
+    public void EndThinking(DateTimeOffset now)
+    {
+        if (!this.isThinking)
+            return;
+
+        var steps = this.ThinkingSteps;
+        if (steps.Count > 0)
+            this.ThinkingSteps = [..steps.Take(steps.Count - 1), steps[^1] with { EndedAt = now }];
+
+        this.isThinking = false;
+    }
+
+    /// <summary>
+    /// Notes how long the text was at each tool call which was added since the last chunk, see
+    /// ToolCallTextLengths. The text does not change while a tool runs, so its length now is its length
+    /// at the call.
+    /// </summary>
+    private void RecordToolCallTextLengths()
+    {
+        var lengths = this.ToolCallTextLengths;
+        var toolCalls = this.ToolInvocations.Count;
+        if (lengths.Count >= toolCalls)
+            return;
+
+        this.ToolCallTextLengths = [..lengths, ..Enumerable.Repeat(this.Text.Length, toolCalls - lengths.Count)];
+    }
+
+    /// <summary>
+    /// Completes the text once the answer is complete: without what is no part of the answer, see
+    /// RemoveTextNotMeantForUser, and without the blank space around it. The places of the tool calls and
+    /// of the steps of thinking in the text move along with it.
+    /// </summary>
+    /// <remarks>
+    /// The one place where the text of an answer is cleaned, for every path which completes one: cleaned
+    /// before, the text would no longer tell where these places move to. A note of AI Studio which a
+    /// model wrote itself would show as a code block of HTML at the start of an answer, see
+    /// MarkdownRenderPlanner. Removed here, it neither shows nor leaves the app with a copy.
+    /// </remarks>
+    public void CompleteText()
+    {
+        this.EndThinking(DateTimeOffset.Now);
+        this.RecordToolCallTextLengths();
+
+        var text = this.Text;
+        var completedText = text.RemoveTextNotMeantForUser().Trim();
+        this.ToolCallTextLengths = [..this.ToolCallTextLengths.Select(length => PlaceInCompletedText(text, length, completedText.Length))];
+        this.ThinkingSteps = [..this.ThinkingSteps.Select(step => step with { TextLength = PlaceInCompletedText(text, step.TextLength, completedText.Length) })];
+        this.Text = completedText;
+    }
+
+    /// <summary>
+    /// Where a place in the text lies once the text is complete, see CompleteText: everything removed
+    /// before it moves it forward, and a place within something removed moves to where that started.
+    /// </summary>
+    /// <param name="text">The text as it was streamed.</param>
+    /// <param name="place">The place in that text.</param>
+    /// <param name="completedLength">The length of the completed text.</param>
+    /// <returns>The place in the completed text.</returns>
+    private static int PlaceInCompletedText(string text, int place, int completedLength) =>
+        Math.Min(text[..Math.Clamp(place, 0, text.Length)].RemoveTextNotMeantForUser().TrimStart().Length, completedLength);
+
+    /// <summary>
+    /// Lets the step the model thinks in last until now, or starts a new one once text or a tool call
+    /// came in between.
+    /// </summary>
+    /// <param name="now">When the latest part of the thinking arrived.</param>
+    private void ContinueThinking(DateTimeOffset now, int textLength)
+    {
+        var steps = this.ThinkingSteps;
+        var toolCalls = this.ToolInvocations.Count;
+        if (this.isThinking && steps.Count > 0 && steps[^1].ToolCallsBefore == toolCalls)
+            this.ThinkingSteps = [..steps.Take(steps.Count - 1), steps[^1] with { EndedAt = now }];
+        else
+            this.ThinkingSteps = [..steps, new ThinkingStep { StartedAt = now, EndedAt = now, ToolCallsBefore = toolCalls, TextLength = textLength }];
+
+        this.isThinking = true;
     }
 
     /// <inheritdoc />
@@ -511,6 +709,9 @@ public sealed class ContentText : IContent
             await this.CompleteWithoutStreaming();
             return chatThread;
         }
+
+        // The answer names who writes it from now on, also while the data sources are still searched:
+        this.Author = AnswerAuthor.Of(provider, chatModel);
 
         // Call the RAG process. Right now, we only have one RAG process:
         if (lastUserPrompt is not null)
@@ -633,8 +834,9 @@ public sealed class ContentText : IContent
             else
                 LOGGER.LogInformation("The model '{ModelId}' from '{ProviderInstanceName}' sent no answer within {RequestSeconds:F1} s.", chatModel.Id, provider.InstanceName, requestDuration.TotalSeconds);
 
-            this.Text = this.Text.RemoveTextNotMeantForUser().Trim();
+            this.CompleteText();
             this.EndToolRun();
+            this.CompletedAt = DateTimeOffset.Now;
 
             // Before whoever is told next stores the chat, so that it refers to what the AI received instead of holding it:
             await this.StoreReceivedContentAsync(chatThread.ChatId);
@@ -744,6 +946,11 @@ public sealed class ContentText : IContent
         FileAttachments = [..this.FileAttachments],
         WebAddressesFromTools = new HashSet<string>(this.WebAddressesFromTools, StringComparer.Ordinal),
         Presentation = this.Presentation?.DeepClone(),
+        Author = this.Author is null ? null : this.Author with { },
+        CompletedAt = this.CompletedAt,
+        End = this.End,
+        ThinkingSteps = [..this.ThinkingSteps.Select(step => step with { })],
+        ToolCallTextLengths = [..this.ToolCallTextLengths],
         ToolInvocations = [..this.ToolInvocations.Select(x => new ToolInvocationTrace
         {
             Order = x.Order,

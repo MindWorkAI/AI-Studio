@@ -30,6 +30,8 @@ public static class ConfidenceLevelExtensions
         /// <remarks>
         /// In dark mode, these are light tones: the dark ones of <see cref="GetBackgroundColor"/> almost vanish on the
         /// dark background, especially as the thin strokes of a Lucide icon.
+        ///
+        /// Design exception C8: the trust levels have colors of their own, with a value for light and one for dark mode.
         /// </remarks>
         /// <param name="settingsManager">The settings manager, which knows whether the app shows its dark mode.</param>
         public string GetColor(SettingsManager settingsManager) => (level, settingsManager.IsDarkMode) switch

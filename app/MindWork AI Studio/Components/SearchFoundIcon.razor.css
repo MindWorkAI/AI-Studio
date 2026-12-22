@@ -1,0 +1,23 @@
+/*
+ * The magnifier in the sign color of the search, see app.css: a darker yellow than the one behind found
+ * words, since that one would hardly show as an icon. It needs no highlight behind it, so it is an icon
+ * like any other and fills the sign, as an icon fills its place.
+ */
+.search-found-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25em;
+    width: 1em;
+    height: 1em;
+    color: var(--chat-search-sign);
+}
+
+/* An icon of the Lucide font draws as large as its font size, whatever its box, so the size goes there. */
+.search-found-icon ::deep .mud-icon-root {
+    font-size: inherit;
+    width: 1em;
+    height: 1em;
+    color: inherit;
+}

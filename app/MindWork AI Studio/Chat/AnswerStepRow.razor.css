@@ -1,0 +1,12 @@
+/*
+ * The row, the icon, and the text size come from .answer-step in ContentBlockComponent.razor.css, which the
+ * rows of the tool calls share. A warning or an error colors its icon as well, not only its text. A step
+ * which goes on pulses with status-pulse of app.css, in step with every other pulse of the app.
+ */
+.answer-step.is-colored ::deep .answer-step-icon {
+    color: inherit;
+}
+
+.answer-step-text {
+    min-width: 0;
+}

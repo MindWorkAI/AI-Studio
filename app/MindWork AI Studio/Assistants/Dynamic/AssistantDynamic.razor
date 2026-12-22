@@ -56,7 +56,7 @@ else
 
 @code {
     private protected override RenderFragment? HeaderActions => this.CanReviseCurrentAssistant
-        ? @<MudTooltip Text="@T("Revise assistant")">
+        ? @<MudTooltip Text="@T("Revise assistant")" ShowOnFocus="@false">
               <MudIconButton Variant="Variant.Text" Icon="@AppIcons.REVISE_ASSISTANT" OnClick="@(async () => await this.OpenRevisionDialogAsync())"/>
           </MudTooltip>
         : null;

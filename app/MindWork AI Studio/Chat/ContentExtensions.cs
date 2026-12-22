@@ -68,7 +68,7 @@ public static class ContentExtensions
             }
 
             // An answer stored before AI Studio removed them may still hold the thinking of the model or a note which the model wrote itself. What leaves is what the chat shows, see StringExtensions.RemoveTextNotMeantForUser:
-            markdown = AppendSources(text.Text.RemoveTextNotMeantForUser().Trim(), text.Sources.ToExportMarkdown(keepPageAnchors));
+            markdown = AppendSources(Markdown.CollapseBlankLines(text.Text.RemoveTextNotMeantForUser().Trim()), text.Sources.ToExportMarkdown(keepPageAnchors));
             return true;
         }
 

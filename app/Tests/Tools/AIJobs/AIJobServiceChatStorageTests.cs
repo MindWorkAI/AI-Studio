@@ -127,6 +127,17 @@ public sealed class AIJobServiceChatStorageTests
     }
 
     [Test]
+    public async Task AChatInAWorkspaceIsStoredByTheChoiceForWorkspaces()
+    {
+        var chat = NewChat("What is the capital of France?");
+        chat.WorkspaceId = await WorkspaceBehaviour.ResolveOrCreateWorkspaceIdByNameAsync("Capitals");
+
+        await this.AnswerAsync(chat, WorkspaceStorageBehavior.DISABLE_WORKSPACES, workspaceChatsStorageBehavior: WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY);
+
+        Assert.That(WorkspaceBehaviour.IsChatExisting(new LoadChat(chat.WorkspaceId, chat.ChatId)), Is.True, "Chats in workspaces follow a choice of their own, also while no other chat is stored.");
+    }
+
+    [Test]
     public async Task ADocumentTheToolsHandedOverGoesToTheQuestionAndIntoTheStoredChat()
     {
         var chat = NewChat("Summarize the paper.");
@@ -260,14 +271,16 @@ public sealed class AIJobServiceChatStorageTests
     /// Lets the AI job answer the given chat, like sending a message does, and waits until the job is done.
     /// </summary>
     /// <param name="chat">The chat, with the message to answer as its last block.</param>
-    /// <param name="storageBehavior">How the user wants their chats stored.</param>
+    /// <param name="storageBehavior">How the user wants their chats outside of workspaces stored.</param>
     /// <param name="prepareAnswer">Prepares the answer, e.g., with what its tools handed over.</param>
     /// <param name="stop">Whether the user stops the answer right after it started.</param>
+    /// <param name="workspaceChatsStorageBehavior">How the user wants their chats in workspaces stored, or null for the same.</param>
     /// <returns>The answer.</returns>
-    private async Task<ContentText> AnswerAsync(ChatThread chat, WorkspaceStorageBehavior storageBehavior, Action<ContentText>? prepareAnswer = null, bool stop = false)
+    private async Task<ContentText> AnswerAsync(ChatThread chat, WorkspaceStorageBehavior storageBehavior, Action<ContentText>? prepareAnswer = null, bool stop = false, WorkspaceStorageBehavior? workspaceChatsStorageBehavior = null)
     {
         var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
         settingsManager.ConfigurationData.Workspace.StorageBehavior = storageBehavior;
+        settingsManager.ConfigurationData.Workspace.WorkspaceChatsStorageBehavior = workspaceChatsStorageBehavior;
 
         var aiText = new ContentText { InitialRemoteWait = true };
         prepareAnswer?.Invoke(aiText);

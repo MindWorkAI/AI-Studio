@@ -131,7 +131,10 @@
                     </MudTooltip>
                 </MudStack>
             </MudButton>
-            <MudIconButton Icon="@AppIcons.SETTINGS" Size="Size.Small" OnClick="@(async () => await this.OpenSettings(item))" />
+            @if (item.HasSettings)
+            {
+                <MudIconButton Icon="@AppIcons.SETTINGS" Size="Size.Small" OnClick="@(async () => await this.OpenSettings(item))" />
+            }
         </MudStack>
         @if (this.GetWarningText(item) is var warningText && !string.IsNullOrWhiteSpace(warningText))
         {

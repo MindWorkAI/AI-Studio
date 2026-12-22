@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AIStudio.Chat;
 
 /// <summary>
@@ -30,6 +32,19 @@ public class ContentBlock
     /// </summary>
     public bool HideFromUser { get; set; }
 
+    /// <summary>
+    /// What the chat this message was taken from demanded, or null for a message which comes from no such chat.
+    /// </summary>
+    /// <remarks>
+    /// Only a message which left its chat carries this, such as one in the example conversation of a
+    /// chat template made from a chat: the message may hold whatever that chat read, e.g., a mail, and
+    /// nobody can tell which part of it does. Every chat started with the template demands this, as
+    /// long as the template keeps the message, see ChatTemplate.CollectRestrictions. Inside a chat, the
+    /// chat itself keeps what it demands, see ChatThread.CaptureRestrictions, and this adds nothing.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ChatRestrictions? OriginRestrictions { get; set; }
+
     public ContentBlock DeepClone(bool changeHideState = false, bool hideFromUser = true) => new()
     {
         Time = this.Time,
@@ -37,6 +52,7 @@ public class ContentBlock
         Content = this.Content?.DeepClone(),
         Role = this.Role,
         HideFromUser = changeHideState ? hideFromUser : this.HideFromUser,
+        OriginRestrictions = this.OriginRestrictions,
     };
 
     /// <summary>
@@ -47,15 +63,22 @@ public class ContentBlock
     /// deleted with it. The passages of an answer stay behind, and every chat which receives an
     /// attached document reads it anew from its file, cf. FileAttachment.ProvenanceId.<br/><br/>
     ///
+    /// The clone carries what its chat demands, see OriginRestrictions, since its content may hold
+    /// whatever the chat read. The chat demands everything a message it got from elsewhere carried, so
+    /// that replaces what the message carried before.<br/><br/>
+    ///
     /// A managed attachment, such as a transcript, becomes an ordinary attachment of its file: the file
     /// belongs to the chat, which deletes it whenever it deletes the attachment, or the chat. Should the
     /// file be gone later on, the clone shows that like for any other file. A document the AI loaded from
-    /// the web stays behind: it came in under the restrictions of its chat, such as the confidence the
-    /// chat required of its providers, which a chat template does not carry into the chats made from it.
+    /// the web stays behind.
     /// </remarks>
-    public ContentBlock CloneApartFromChat(bool changeHideState = false, bool hideFromUser = true)
+    /// <param name="restrictionsOfChat">What the chat of this block demands, see ChatThread.CaptureRestrictions.</param>
+    /// <param name="changeHideState">Whether the clone gets the given hide state instead of the one of this block.</param>
+    /// <param name="hideFromUser">The hide state of the clone, when it changes.</param>
+    public ContentBlock CloneApartFromChat(ChatRestrictions restrictionsOfChat, bool changeHideState = false, bool hideFromUser = true)
     {
         var clone = this.DeepClone(changeHideState, hideFromUser);
+        clone.OriginRestrictions = restrictionsOfChat.DemandsAnything ? restrictionsOfChat : null;
         if (clone.Content is ContentText text)
             text.SourcePassages = [];
 

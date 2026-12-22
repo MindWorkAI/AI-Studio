@@ -61,7 +61,7 @@
                         }
                         else if (context.IsEnterpriseConfiguration && context.AllowUserProvidedAPIKey)
                         {
-                            <MudTooltip Text="@TA("This transcription provider is managed by your organization. You can set your own API key.")">
+                            <MudTooltip Text="@TA("This transcription provider is managed by your organization. You can set your own API key.")" ShowOnFocus="@false">
                                 <MudIconButton Color="Color.Info" Icon="@AppIcons.KEY" OnClick="@(() => this.EditTranscriptionProvider(context))"/>
                             </MudTooltip>
                         }
@@ -70,11 +70,11 @@
                             <MudTooltip Text="@T("Open Dashboard")">
                                 <MudIconButton Color="Color.Info" Icon="@AppIcons.OPEN_EXTERNAL" Href="@context.UsedLLMProvider.DashboardURL" Target="_blank" Disabled="@(!context.UsedLLMProvider.HasDashboard)"/>
                             </MudTooltip>
-                            <MudTooltip Text="@T("Edit")">
+                            <MudTooltip Text="@T("Edit")" ShowOnFocus="@false">
                                 <MudIconButton Color="Color.Info" Icon="@AppIcons.EDIT" OnClick="@(() => this.EditTranscriptionProvider(context))"/>
                             </MudTooltip>
                             <AdminExportButton OnClick="@(() => this.ExportTranscriptionProvider(context))" />
-                            <MudTooltip Text="@T("Delete")">
+                            <MudTooltip Text="@T("Delete")" ShowOnFocus="@false">
                                 <MudIconButton Color="Color.Error" Icon="@AppIcons.DELETE" OnClick="@(() => this.DeleteTranscriptionProvider(context))"/>
                             </MudTooltip>
                         }

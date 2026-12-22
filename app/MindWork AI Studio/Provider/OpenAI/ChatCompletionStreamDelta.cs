@@ -8,7 +8,7 @@ namespace AIStudio.Provider.OpenAI;
 /// </summary>
 /// <remarks>
 /// This is the delta of the plain text path plus the two fields that path has no use for: the
-/// reasoning some providers send alongside, and the tool calls the model asks for.
+/// reasoning as it goes back with the next round, and the tool calls the model asks for.
 /// </remarks>
 public sealed record ChatCompletionStreamDelta
 {
@@ -44,8 +44,12 @@ public sealed record ChatCompletionStreamDelta
     /// <summary>
     /// Whether the model is reasoning in this fragment, in a field of its own or in a part of the content.
     /// </summary>
+    /// <remarks>
+    /// Only words count. A server whose model has its thinking switched off may still send the blank
+    /// lines of an empty thought, and those must not show the model as thinking.
+    /// </remarks>
     [JsonIgnore]
-    public bool IsReasoning => !string.IsNullOrEmpty(this.ReasoningText) || ChatCompletionContent.HasThinking(this.RawContent);
+    public bool IsReasoning => !string.IsNullOrWhiteSpace(this.ReasoningText) || ChatCompletionContent.HasThinking(this.RawContent);
 
     /// <summary>
     /// The fragments of the tool calls the model is asking for.

@@ -1,0 +1,33 @@
+@*
+    A question mark beside what it explains. Its text shows while the pointer rests on it, or while it
+    has the focus, which a click gives it. Beside the name of a tool or of the data sources, it opens a
+    card instead, on the pointer as on a click: the text, and below it the requests to try, each of
+    which hands itself to whoever offers them.
+*@
+@if (this.RequestChosen.HasDelegate)
+{
+    <CompactMenu Icon="@AppIcons.HELP" Size="Size.Small" ButtonClass="mud-text-secondary" AriaLabel="@this.Text">
+        <div class="help-card">
+            <div class="help-card-text">@this.Text</div>
+            @if (this.Requests.Count > 0)
+            {
+                <div class="help-card-try">@this.TryLabel</div>
+                @foreach (var request in this.Requests)
+                {
+                    <CompactMenuItem @key="request" Icon="@AppIcons.TRY_REQUEST" IconColor="Color.Primary" Label="@request" OnClick="@(() => this.RequestChosen.InvokeAsync(request))"/>
+                }
+            }
+        </div>
+    </CompactMenu>
+}
+else
+{
+    <MudTooltip Placement="@this.Placement" Arrow="@true">
+        <ChildContent>
+            <MudIconButton Icon="@AppIcons.HELP" Size="Size.Small" Class="mud-text-secondary" aria-label="@this.Text"/>
+        </ChildContent>
+        <TooltipContent>
+            <div class="help-tooltip-text">@this.Text</div>
+        </TooltipContent>
+    </MudTooltip>
+}

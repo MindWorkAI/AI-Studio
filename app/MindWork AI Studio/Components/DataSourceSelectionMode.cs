@@ -3,7 +3,7 @@ namespace AIStudio.Components;
 public enum DataSourceSelectionMode
 {
     /// <summary>
-    /// The user is selecting data sources for, e.g., the chat.
+    /// The user is selecting data sources for the chat, on their page in the panel of tools and data sources.
     /// </summary>
     /// <remarks>
     /// In this case, we have to filter the data sources based on the

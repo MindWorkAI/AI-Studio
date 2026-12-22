@@ -2,10 +2,11 @@ using Markdig;
 using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace AIStudio.Tools;
 
-public static class Markdown
+public static partial class Markdown
 {
     public static readonly MarkdownPipeline SAFE_MARKDOWN_PIPELINE = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions()
@@ -120,6 +121,47 @@ public static class Markdown
         //
         return $"{CloseOpenCodeFence(markdownText)}\n\n{block}";
     }
+
+    /// <summary>Joins every run of blank lines into one blank line, except inside code blocks.</summary>
+    /// <remarks>
+    /// A model often writes several blank lines after it thought or between its rounds of tool calls.
+    /// The chat shows them as one, as Markdown does, but a text which leaves the app, through the
+    /// clipboard, as a file, or sent to an assistant, would carry all of them. Inside a code block,
+    /// every line belongs to the code, so its blank lines stay.
+    /// </remarks>
+    /// <param name="markdownText">The Markdown text.</param>
+    /// <returns>The text with one blank line where it had several.</returns>
+    public static string CollapseBlankLines(string markdownText)
+    {
+        if (string.IsNullOrEmpty(markdownText))
+            return markdownText;
+
+        var document = Markdig.Markdown.Parse(markdownText, SAFE_MARKDOWN_PIPELINE);
+        var builder = new StringBuilder(markdownText.Length);
+        var position = 0;
+
+        // Code blocks never nest, so their spans follow each other in the order of the text:
+        foreach (var codeBlock in document.Descendants<CodeBlock>())
+        {
+            var start = codeBlock.Span.Start;
+            var end = Math.Min(codeBlock.Span.End + 1, markdownText.Length);
+            if (start < position)
+                continue;
+
+            builder.Append(ManyBlankLines().Replace(markdownText[position..start], "\n\n"));
+            builder.Append(markdownText, start, end - start);
+            position = end;
+        }
+
+        builder.Append(ManyBlankLines().Replace(markdownText[position..], "\n\n"));
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// A line break followed by two or more blank lines, which may hold spaces, which read as one blank line.
+    /// </summary>
+    [GeneratedRegex(@"\n(?:[ \t\r]*\n){2,}")]
+    private static partial Regex ManyBlankLines();
 
     public static string RemoveSharedIndentation(string value)
     {

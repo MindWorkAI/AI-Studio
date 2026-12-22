@@ -53,6 +53,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             ToolCallingRound? round = null;
             var roundStreamedText = false;
 
+            // Of a run of deltas which only say that the model thinks, the first one is enough, see ContentStreamChunk.IsOnlyThinking:
+            var isThinkingAnnounced = false;
+
             //
             // Every round is a message of its own, which the model may open with thinking. Only the
             // answer goes on, so that neither the text nor the separator below shows any thinking:
@@ -93,12 +96,17 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 if (!passesOnUsage && delta.Usage.IsKnown)
                 {
                     // A delta which carried nothing but the usage has nothing left to hand over:
-                    if (delta.Content.Length is 0 && delta.Sources.Count is 0)
+                    if (delta.Content.Length is 0 && delta.Sources.Count is 0 && !delta.IsReasoning)
                         continue;
 
                     delta = delta with { Usage = TokenUsage.UNKNOWN };
                 }
 
+                var isOnlyThinking = delta.IsOnlyThinking;
+                if (isOnlyThinking && isThinkingAnnounced)
+                    continue;
+
+                isThinkingAnnounced = isOnlyThinking;
                 if (NeedsSeparatorBefore(delta, ref roundStreamedText, ref hasStreamedTextBefore))
                     yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
 
@@ -115,15 +123,15 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             }
 
             //
-            // No outcome means the round failed: its request errored out, or a stop, a timeout, or
-            // a broken connection cut off its stream. The user has been told about an error
-            // already, and a stop is none. The answer keeps what was written so far, and with it
-            // what the tools of the earlier rounds contributed.
+            // No outcome means the round failed: its request errored out, or a timeout or a broken
+            // connection cut off its stream. The stream reader has told the user about it already.
+            // The answer keeps what was written so far, and with it what the tools of the earlier
+            // rounds contributed.
             //
-            // A stop may also come after the provider closed the stream, before the round is acted
-            // on. It ends the answer the same way: a round without text and without calls is then
-            // no invalid answer of the provider, and a call of this round must not run after the
-            // user said stop.
+            // A stop ends the answer the same way, whether it cut off the stream or came after the
+            // provider closed it, before the round is acted on. A stop is no error: a round without
+            // text and without calls is then no invalid answer of the provider, a round it cut off
+            // no early end to report, and a call of this round must not run after the user said stop.
             //
             if (round is null || token.IsCancellationRequested)
             {
@@ -140,6 +148,30 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             {
                 toolSources.MergeSources(round.Sources);
                 context.CurrentAssistantContent?.KeepWhatTheToolsContributed(WithWhatTheToolsContributed(string.Empty));
+            }
+
+            //
+            // A round which ended before the model finished it would look like a finished answer:
+            // its text is on screen, and nothing says that more was coming. So the user hears why
+            // it stopped, the answer keeps why on its last chunk, and the conversation ends with
+            // what was written so far. Its tool calls are not run, because their arguments may be
+            // cut off as well. A stop of the user never gets here, see above.
+            //
+            if (round.End is not ToolCallingRoundEnd.COMPLETE)
+            {
+                await context.ResetToolRuntimeStatusAsync();
+                logger.LogError(
+                    "Answer ended early: {RoundEnd}. ProviderInstanceName={ProviderInstanceName}, ProviderType={ProviderType}, ModelId={ModelId}, ToolCallCount={ToolCallCount}, HasText={HasText}",
+                    round.End,
+                    context.ProviderInstanceName,
+                    context.ProviderType,
+                    context.ModelId,
+                    toolCallCount,
+                    hasStreamedTextBefore);
+
+                await ToolCallingMessages.SendAnswerEndedEarlyAsync(round.End, context.ProviderInstanceName);
+                yield return WithWhatTheToolsContributed(string.Empty) with { End = round.End };
+                yield break;
             }
 
             //

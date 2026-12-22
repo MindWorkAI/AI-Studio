@@ -109,9 +109,10 @@
     @*
         Lucide draws its icons with thin strokes, and on a dark background they almost vanish in the red of errors,
         such as the trash icons. In dark mode, these icons take the lighter red of the palette, as the heart of the
-        supporters does:
+        supporters does. The sign of the search takes a lighter amber than in light mode, see app.css:
     *@
     <style>
         .mud-error-text .lucide, .lucide.mud-error-text { color: var(--mud-palette-error-lighten) !important; }
+        :root { --chat-search-sign: #fbc02d; }
     </style>
 }

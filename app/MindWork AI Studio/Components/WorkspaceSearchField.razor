@@ -1,0 +1,39 @@
+@inherits MSGComponentBase
+
+@* The field stands at the end of the bar, as the search fields of other apps do, and grows while it is
+   in use, see WorkspaceSearchField.razor.css. The tooltip tells what the search covers, which the field
+   has no room for. It shows only while the pointer rests on the field, not while the user types in it:
+   it would cover the chat below. *@
+<div class="@this.FieldClasses">
+    <MudTooltip Placement="Placement.Bottom" Delay="@ChatSearchPassageView.TOOLTIP_DELAY" ShowOnFocus="@false" RootStyle="width: 100%;">
+        <ChildContent>
+            <MudTextField T="string"
+                          Text="@this.Search.Text"
+                          TextChanged="@this.TextChanged"
+                          OnKeyDown="@this.KeyDown"
+                          Placeholder="@this.Placeholder"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Typo="Typo.body1"
+                          Immediate="@true"
+                          Clearable="@true"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@AppIcons.SEARCH"
+                          Class="mt-0"/>
+        </ChildContent>
+        <TooltipContent>
+            <div style="@ChatSearchPassageView.TOOLTIP_CONTENT_STYLE">
+                <div>@this.CoverageText</div>
+                <div>@T("Put words in quotes to find an exact phrase")</div>
+            </div>
+        </TooltipContent>
+    </MudTooltip>
+
+    @* While the list searches inside the chats, a thin line at the bottom of the field shows it: *@
+    @if (this.Search.IsSearchingContents)
+    {
+        <div class="search-field-progress">
+            <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small"/>
+        </div>
+    }
+</div>

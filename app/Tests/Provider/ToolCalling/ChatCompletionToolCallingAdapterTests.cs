@@ -164,18 +164,18 @@ public sealed class ChatCompletionToolCallingAdapterTests
     }
 
     [Test]
-    public async Task ARoundWhoseStreamWasCutOffEndsWithoutAnOutcome()
+    public async Task ARoundWhoseStreamBrokeOffEndsWithoutAnOutcome()
     {
         //
-        // A reasoning model stopped before its first word, or a connection which broke while it was thinking.
-        // Built from what arrived, the round would have neither text nor calls, and the loop would report a
-        // model which said nothing on top of the message about the stop or the broken connection:
+        // A connection which broke while a reasoning model was thinking. Built from what arrived, the round
+        // would have neither text nor calls, and the loop would report a model which said nothing on top of
+        // the message about the broken connection:
         //
         string[] thinking = ["""{"choices":[{"index":0,"delta":{"reasoning_content":"Let me think."}}]}"""];
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await ScriptedStream.RoundCompletesAsync(Adapter([..thinking, ScriptedStream.CUT_OFF])), Is.False, "A stream which was cut off is a failed round, not a silent one.");
+            Assert.That(await ScriptedStream.RoundCompletesAsync(Adapter([..thinking, ScriptedStream.BROKEN_OFF])), Is.False, "A stream which broke off is a failed round, not a silent one.");
             Assert.That(await ScriptedStream.RoundCompletesAsync(Adapter(thinking)), Is.True, "The same stream, closed by the provider, completes the round although it never said [DONE].");
         }
     }
@@ -194,9 +194,29 @@ public sealed class ChatCompletionToolCallingAdapterTests
         return JsonSerializer.Serialize(sent, ProviderJsonOptions.OPTIONS);
     }
 
-    /// <summary>
-    /// Runs the next round and returns the prompt of every usage it passed on.
-    /// </summary>
+    [Test]
+    public async Task ARoundWhichEndedEarlyHandsOnNoCall()
+    {
+        //
+        // A stream which stopped in the middle of a call: its arguments may be cut off as well, so
+        // the loop gets the reason why the round ended and nothing to run.
+        //
+        var adapter = Adapter(
+        [
+            """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"web_search","arguments":"{\"query\":\"wea"}}]}}]}""",
+        ]);
+
+        ToolCallingRound? round = null;
+        await foreach (var streamEvent in adapter.ExecuteRoundAsync(null, true))
+            round = streamEvent.Round ?? round;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(round?.End, Is.EqualTo(ToolCallingRoundEnd.CUT_OFF), "The round still ends with its outcome, which says that it was cut off.");
+            Assert.That(round?.Calls, Is.Empty, "And the call it was writing is not handed on to be run.");
+        }
+    }
+
     [Test]
     public async Task TheTextBeforeAToolCallGoesOutOnce()
     {
@@ -247,10 +267,10 @@ public sealed class ChatCompletionToolCallingAdapterTests
             [],
             true,
             [],
-            (request, streamEnd, token) =>
+            (request, token) =>
             {
                 sent.Add(request);
-                return ScriptedStream.Lines(rounds[nextRound++], streamEnd, token);
+                return ScriptedStream.Lines(rounds[nextRound++], token);
             },
             _ => [],
             NullLogger.Instance);
@@ -272,6 +292,9 @@ public sealed class ChatCompletionToolCallingAdapterTests
         Assert.That(occurrences, Is.EqualTo(1), "The model reads its own words twice, once as an answer of its own and once with its call, and the provider charges both.");
     }
 
+    /// <summary>
+    /// Runs the next round and returns the prompt of every usage it passed on.
+    /// </summary>
     private static async Task<List<int>> Usages(ChatCompletionToolCallingAdapter<ChatCompletionAPIRequest> adapter)
     {
         var usages = new List<int>();
@@ -362,10 +385,10 @@ public sealed class ChatCompletionToolCallingAdapterTests
             [],
             mayAskForSequentialToolCalls,
             [],
-            (request, streamEnd, token) =>
+            (request, token) =>
             {
                 sent(request);
-                return ScriptedStream.Lines(rounds[nextRound++], streamEnd, token);
+                return ScriptedStream.Lines(rounds[nextRound++], token);
             },
             _ => [],
             NullLogger.Instance);

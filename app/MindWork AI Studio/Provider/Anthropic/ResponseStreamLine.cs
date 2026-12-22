@@ -1,4 +1,6 @@
 // ReSharper disable NotAccessedPositionalProperty.Global
+using System.Text.Json;
+
 namespace AIStudio.Provider.Anthropic;
 
 /// <summary>
@@ -18,6 +20,11 @@ public readonly record struct ResponseStreamLine(string Type, int Index, Delta D
     /// </remarks>
     public AnthropicStreamMessage? Message { get; init; }
 
+    /// <summary>
+    /// The block which opens, on the content block start event only.
+    /// </summary>
+    public JsonElement? ContentBlock { get; init; }
+
     /// <inheritdoc />
     public bool ContainsContent() => this != default && (!string.IsNullOrWhiteSpace(this.Delta.Text) || this.IsThinking);
 
@@ -25,13 +32,24 @@ public readonly record struct ResponseStreamLine(string Type, int Index, Delta D
     public ContentStreamChunk GetContent() => new(this.Delta.Text ?? string.Empty, []) { IsReasoning = this.IsThinking };
 
     /// <summary>
-    /// Whether this line carries thinking of the model, which says that it is reasoning.
+    /// Whether this line carries thinking of the model, which says that it is reasoning, also without any
+    /// text of it: thoughts arrive, a block of thoughts opens, redacted or not, or the signature which ends
+    /// one arrives. That tells how long the model thought, see ContentText.ThinkingSteps.
     /// </summary>
     /// <remarks>
-    /// Asks the type of the delta, as the stream with tools does, cf. AnthropicMessageStreamAccumulator. The thinking
-    /// itself is never read here, so the delta needs no field for it.
+    /// Asks the type of the delta and of the block, as the stream with tools does, cf.
+    /// AnthropicMessageStreamAccumulator. The thinking itself is never read here, so the delta needs no
+    /// field for it.
     /// </remarks>
-    private bool IsThinking => this.Delta.Type is AnthropicContentBlockBuilder.DELTA_THINKING;
+    private bool IsThinking => this.Delta.Type is AnthropicContentBlockBuilder.DELTA_THINKING or DELTA_SIGNATURE
+                               || (this.ContentBlock is { ValueKind: JsonValueKind.Object } block
+                                   && block.TryGetProperty("type", out var blockType)
+                                   && blockType.ValueKind is JsonValueKind.String
+                                   && blockType.GetString() is TYPE_THINKING or TYPE_REDACTED_THINKING);
+
+    private const string DELTA_SIGNATURE = "signature_delta";
+    private const string TYPE_THINKING = "thinking";
+    private const string TYPE_REDACTED_THINKING = "redacted_thinking";
 
     /// <inheritdoc />
     /// <remarks>

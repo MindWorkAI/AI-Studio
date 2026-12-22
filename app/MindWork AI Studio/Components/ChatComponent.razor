@@ -1,44 +1,130 @@
 @using AIStudio.Settings.DataModel
 @using AIStudio.Chat
+@using Microsoft.AspNetCore.Components.Sections
 
 @inherits MSGComponentBase
 
-<InnerScrolling FillEntireHorizontalSpace="@true" @ref="@this.scrollingArea" MinWidth="36em" Style="height: 100%">
-    <ChildContent>
-        @if (this.ChatThread is not null)
+@* The title of the open chat, a path in one line: where the chat is, its workspace or the chats
+   outside of workspaces, then a slash, and its own name, which follows the message being written into
+   a new chat. Both parts show themselves in the list on a click. The page shows the title in the bar
+   above the chat, see Chat.razor; the chat puts it there, since it knows the chat. *@
+<SectionContent SectionId="@PATH_SECTION">
+    <MudStack Row="@true" AlignItems="AlignItems.Center" Wrap="Wrap.NoWrap" Spacing="1" Class="px-1" Style="min-width: 0;">
+        @if (!string.IsNullOrWhiteSpace(this.BreadcrumbPlace))
         {
-            var blocks = this.ChatThread.Blocks.OrderBy(n => n.Time).ToList();
-            var sendToDestinations = this.AssistantLaunchService.GetDestinationsFor(Components.CHAT);
-            for (var i = 0; i < blocks.Count; i++)
+            <MudText Typo="Typo.body1" Class="mud-text-secondary flex-shrink-0" Style="@BREADCRUMB_PLACE_STYLE">
+                @this.RenderBreadcrumbPart(this.BreadcrumbPlace, BreadcrumbPart.PLACE)
+            </MudText>
+            <span class="flex-shrink-0" style="@BREADCRUMB_SEPARATOR_STYLE" aria-hidden="true">/</span>
+        }
+        <MudText Typo="Typo.body1" Style="@BREADCRUMB_CHAT_STYLE">
+            @this.RenderBreadcrumbPart(this.BreadcrumbChatName, BreadcrumbPart.CHAT)
+        </MudText>
+
+        @* The menu of the open chat has an arrow of its own, so a click on the name always shows the
+           chat in the list. What does not apply to this chat stays out of the menu, and what has to
+           wait shows grayed; a new chat with nothing in it yet has no menu at all: *@
+        @if (this.HasChatMenu)
+        {
+            <span class="flex-shrink-0">
+                <CompactMenu Icon="@AppIcons.DROPDOWN_MENU" Size="Size.Small" AriaLabel="@T("Chat options")">
+                    @if (this.IsRenameOffered)
+                    {
+                        <CompactMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.RENAME" Label="@T("Rename")" OnClick="@this.RenameOpenChatAsync"/>
+                    }
+                    @if (this.IsMoveOffered)
+                    {
+                        <CompactMenuItem Disabled="@(!this.CanThreadBeMoved)" Icon="@AppIcons.MOVE_TO_WORKSPACE" Label="@T("Move to workspace")" OnClick="@this.MoveChatToWorkspace"/>
+                    }
+                    @if (this.IsTemplateOffered)
+                    {
+                        <CompactMenuItem Disabled="@(!this.CanThreadBecomeTemplate)" Icon="@AppIcons.CREATE_CHAT_TEMPLATE" Label="@T("Save as template")" OnClick="@this.SaveChatAsTemplateAsync"/>
+                    }
+                    @if (this.IsCollapseAllOffered || this.IsExpandAllOffered)
+                    {
+                        @if (this.IsRenameOffered || this.IsMoveOffered || this.IsTemplateOffered)
+                        {
+                            <MudDivider/>
+                        }
+                        @if (this.IsCollapseAllOffered)
+                        {
+                            <CompactMenuItem Icon="@AppIcons.COLLAPSE" Label="@T("Collapse all")" OnClick="@this.CollapseAllMessagesAsync"/>
+                        }
+                        @if (this.IsExpandAllOffered)
+                        {
+                            <CompactMenuItem Icon="@AppIcons.EXPAND_ALL" Label="@T("Expand all")" OnClick="@this.ExpandAllMessagesAsync"/>
+                        }
+                    }
+                    @if (this.IsDeleteOffered)
+                    {
+                        <MudDivider/>
+                        <CompactMenuItem Disabled="@this.IsCurrentChatStreaming" Icon="@AppIcons.DELETE" IconColor="Color.Error" Label="@T("Delete")" OnClick="@this.DeleteOpenChatAsync"/>
+                    }
+                </CompactMenu>
+            </span>
+        }
+    </MudStack>
+</SectionContent>
+
+<InnerScrolling FillEntireHorizontalSpace="@true" @ref="@this.scrollingArea" MinWidth="36em" Style="height: 100%">
+    <HeaderContent>
+        @* The provider of the chat, which cannot change while an answer is being written: another
+           provider would not reach the answer, which keeps the one it started with, but the chat
+           would show the other one meanwhile. *@
+        <CascadingValue Value="Components.CHAT">
+            <ProviderSelection ProviderSettings="@this.Provider" ProviderSettingsChanged="@this.SelectProviderAsync" Disabled="@this.IsCurrentChatStreaming"/>
+        </CascadingValue>
+
+        @* A new chat with nothing in it yet has nothing to find in, so its find row shows only once it holds something: *@
+        @if (this.Search is not null && (!this.IsNewChat || this.HasNewChatContent()))
+        {
+            <ChatFindBar Search="@this.Search" ChatId="@(this.ChatThread?.ChatId ?? Guid.Empty)" Messages="@(() => this.messagesElement)" UnsentMessageFieldId="@CHAT_INPUT_ID"/>
+        }
+    </HeaderContent>
+    <ChildContent>
+        @* The element around the messages is where the search of the page finds its words, see ChatFindBar: *@
+        <div @ref="@this.messagesElement">
+            @if (this.ChatThread is not null)
             {
-                var block = blocks[i];
-                var isLastBlock = i == blocks.Count - 1;
-                var isSecondLastBlock = i == blocks.Count - 2;
-                @if (block is { HideFromUser: false, Content: not null })
+                var blocks = this.ChatThread.Blocks.OrderBy(n => n.Time).ToList();
+                var sendToDestinations = this.AssistantLaunchService.GetDestinationsFor(Components.CHAT);
+                for (var i = 0; i < blocks.Count; i++)
                 {
-                    <ContentBlockComponent
-                        @key="@block"
-                        Role="@block.Role"
-                        Type="@block.ContentType"
-                        Time="@block.Time"
-                        Content="@block.Content"
-                        ExportFileName="@this.ChatThread.Name"
-                        RemoveBlockFunc="@this.RemoveBlock"
-                        RemoveAttachmentsFunc="@this.RemoveAttachments"
-                        IsLastContentBlock="@isLastBlock"
-                        IsSecondToLastBlock="@isSecondLastBlock"
-                        RegenerateFunc="@this.RegenerateBlock"
-                        RegenerateEnabled="@(() => this.IsProviderSelected && this.ChatThread.IsLLMProviderAllowed(this.Provider))"
-                        RollbackFunc="@this.RollbackBlock"
-                        BlockActionsEnabled="@(() => this.blockActions.AreAllowed(this.ChatThread))"
-                        EditLastBlockFunc="@this.EditLastBlock"
-                        EditLastUserBlockFunc="@this.EditLastUserBlock"
-                        SendToFunc="@this.SendBlockToAsync"
-                        SendToDestinations="@sendToDestinations"
-                        ExportSourceFunc="@this.ExportSourceOfChat"/>
+                    var block = blocks[i];
+                    var isLastBlock = i == blocks.Count - 1;
+                    var isSecondLastBlock = i == blocks.Count - 2;
+                    @if (block is { HideFromUser: false, Content: not null })
+                    {
+                        <ContentBlockComponent
+                            @key="@block"
+                            Role="@block.Role"
+                            Type="@block.ContentType"
+                            Time="@block.Time"
+                            Content="@block.Content"
+                            ExportFileName="@this.ChatThread.Name"
+                            RemoveBlockFunc="@this.RemoveBlock"
+                            RemoveAttachmentsFunc="@this.RemoveAttachments"
+                            IsLastContentBlock="@isLastBlock"
+                            AreActionsOnHoverOnly="@(!isLastBlock)"
+                            UsesChatLayout="@true"
+                            IsClamped="@this.IsMessageClamped(block)"
+                            IsClampedChanged="@(isClamped => this.SetMessageClamped(block, isClamped))"
+                            IsSecondToLastBlock="@isSecondLastBlock"
+                            RegenerateFunc="@this.RegenerateBlock"
+                            RegenerateEnabled="@(() => this.IsProviderSelected && this.ChatThread.IsLLMProviderAllowed(this.Provider))"
+                            RollbackFunc="@this.RollbackBlock"
+                            ContinueInCopyFunc="@this.ContinueInCopyFunc"
+                            IsContinueInCopyEnabled="@(() => this.CanThreadBeCopied)"
+                            BlockActionsEnabled="@(() => this.blockActions.AreAllowed(this.ChatThread))"
+                            EditLastBlockFunc="@this.EditLastBlock"
+                            EditLastUserBlockFunc="@this.EditLastUserBlock"
+                            SendToFunc="@this.SendBlockToAsync"
+                            SendToDestinations="@sendToDestinations"
+                            ExportSourceFunc="@this.ExportSourceOfChat"/>
+                    }
                 }
             }
-        }
+        </div>
     </ChildContent>
     <FooterContent>
         <MediaTranscriptionStatus Owner="@this.CurrentImportOwner"/>
@@ -47,6 +133,7 @@
                 T="string"
                 @ref="@this.inputField"
                 @bind-Text="@this.UserInput"
+                @bind-Text:after="@this.FollowComposerAsync"
                 Variant="Variant.Outlined"
                 Sizing="InputSizing.Auto"
                 Lines="3"
@@ -56,70 +143,56 @@
                 Adornment="Adornment.End"
                 AdornmentIcon="@(this.MediaTranscriptionService.IsBusy(this.CurrentImportOwner) ? AppIcons.PENDING : AppIcons.SEND)"
                 OnAdornmentClick="() => this.SendMessage()"
-                Disabled="@this.IsInputForbidden()"
+                Disabled="@this.IsComposerLocked"
                 Immediate="@true"
-                OnKeyUp="@this.InputKeyEvent"
-                UserAttributes="@USER_INPUT_ATTRIBUTES"
+                OnKeyDown="@this.InputKeyEvent"
+                UserAttributes="@this.UserInputAttributes"
                 Class="@this.UserInputClass"
                 HelperText="@this.TokenCountMessage"
                 Style="@this.UserInputStyle"/>
         </MudElement>
         <MudToolBar WrapContent="true" Gutters="@false" Class="border border-solid rounded" Style="border-color: lightgrey; gap: 2px;">
-            
-            @if (
-                this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is not WorkspaceStorageBehavior.DISABLE_WORKSPACES
-                && this.SettingsManager.ConfigurationData.Workspace.DisplayBehavior is WorkspaceDisplayBehavior.TOGGLE_OVERLAY)
-            {
-                <MudTooltip Text="@TA("Show your workspaces")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                    <MudIconButton Icon="@AppIcons.WORKSPACES" OnClick="@(() => this.ToggleWorkspaceOverlay())"/>
-                </MudTooltip>
-            }
-
-            @if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_MANUALLY)
+            @if (this.ChatStorage is WorkspaceStorageBehavior.STORE_CHATS_MANUALLY)
             {
                 <MudTooltip Text="@T("Save chat")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
                     <MudIconButton Icon="@AppIcons.SAVE" OnClick="@(() => this.SaveThread())" Disabled="@(!this.CanThreadBeSaved || this.IsCurrentChatStreaming)"/>
                 </MudTooltip>
             }
 
-            <MudTooltip Text="@T("Start temporary chat")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                <MudIconButton Icon="@AppIcons.NEW_TEMPORARY_CHAT" OnClick="@(() => this.StartNewChat(useSameWorkspace: false))"/>
-            </MudTooltip>
-
-            @if (!string.IsNullOrWhiteSpace(this.currentWorkspaceName))
-            {
-                <MudTooltip Text="@this.TooltipAddChatToWorkspace" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                    <MudIconButton Icon="@AppIcons.NEW_CHAT" OnClick="@(() => this.StartNewChat(useSameWorkspace: true))"/>
-                </MudTooltip>
-            }
-
             <ChatTemplateSelection MarginLeft="" CanChatThreadBeUsedForTemplate="@this.CanThreadBecomeTemplate" CurrentChatThread="@this.ChatThread" CurrentChatTemplate="@this.currentChatTemplate" CurrentChatTemplateChanged="@this.ChatTemplateWasChanged"/>
             
 
-            @if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
+            @if (this.ChatStorage is WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY)
             {
-                <MudTooltip Text="@T("Delete this chat & start a new one.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
+                <MudTooltip Text="@T("Delete this chat & start a new one.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
                     <MudIconButton Icon="@AppIcons.DELETE_CHAT_AND_START_NEW" Color="Color.Error" OnClick="@(() => this.StartNewChat(useSameWorkspace: true, deletePreviousChat: true))" Disabled="@(!this.CanThreadBeSaved || this.IsCurrentChatStreaming)"/>
                 </MudTooltip>
             }
 
-            @if (this.SettingsManager.ConfigurationData.Workspace.StorageBehavior is not WorkspaceStorageBehavior.DISABLE_WORKSPACES)
+            @if (this.SettingsManager.ConfigurationData.Workspace.CanChatsGoIntoWorkspaces)
             {
-                <MudTooltip Text="@TA("Move the chat to a workspace, or to another if it is already in one.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
+                <MudTooltip Text="@TA("Move the chat to a workspace, or to another if it is already in one.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
                     <MudIconButton Icon="@AppIcons.MOVE_TO_WORKSPACE" Disabled="@(!this.CanThreadBeMoved)" OnClick="@this.MoveChatToWorkspace"/>
                 </MudTooltip>
+            }
 
+            @if (this.ChatStorage is not WorkspaceStorageBehavior.DISABLE_WORKSPACES)
+            {
                 <MudTooltip Text="@T("Copy this chat & continue in the copy.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                    <MudIconButton Icon="@AppIcons.DUPLICATE" Disabled="@(!this.CanThreadBeCopied)" OnClick="@this.CopyCurrentChat"/>
+                    <MudIconButton Icon="@AppIcons.FORK" Class="icon-turned-right" Disabled="@(!this.CanThreadBeCopied)" OnClick="@(() => this.CopyCurrentChatAsync())"/>
                 </MudTooltip>
             }
 
             @* Without workspaces, compressing replaces the earlier messages, so the button stays: *@
-            <MudTooltip Text="@this.CompressTooltip" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
+            <MudTooltip Text="@this.CompressTooltip" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
                 <MudIconButton Icon="@AppIcons.COMPRESS_CHAT" Disabled="@(!this.CanThreadBeCompressed)" OnClick="@this.CompressFromButtonAsync"/>
             </MudTooltip>
             
             <AttachDocuments Name="File Attachments" DocumentPaths="@this.ComposerState.FileAttachments" DocumentPathsChanged="@this.ComposerAttachmentsChanged" CatchAllDocuments="true" UseSmallForm="true" ShowMediaStatus="false" Provider="@this.Provider" OwnerChat="@this.ChatThread" EnsureOwnerChatAsync="@this.EnsureMediaImportChatAsync" KeepPreviewedText="@this.KeepPreviewedTextAsync" FoldersDropped="@this.FoldersDroppedCallback" FoldersRefusedHint="@this.DroppedFoldersHint" Disabled="@(!this.CanAttachFiles)"/>
+
+            <MudTooltip Text="@T("Clear the message and its attachments")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
+                <MudIconButton Icon="@AppIcons.CLEAR" OnClick="@this.ClearComposerAsync" Disabled="@(!this.CanAttachFiles || !this.ComposerState.HasComposerContent)"/>
+            </MudTooltip>
             
             <MudTooltip Text="@T("Show all files attached to this chat")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
                 <MudIconButton Icon="@AppIcons.ATTACHED_FILES" Disabled="@(!this.HasSentFileAttachments)" OnClick="@this.ShowSentFileAttachments"/>
@@ -128,37 +201,32 @@
             <MudDivider Vertical="true" Style="height: 24px; align-self: center;"/>
             
             <MudTooltip Text="@T("Bold")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                <MudIconButton Icon="@AppIcons.FORMAT_BOLD" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_BOLD))" Disabled="@this.IsInputForbidden()"/>
+                <MudIconButton Icon="@AppIcons.FORMAT_BOLD" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_BOLD))" Disabled="@this.IsComposerLocked"/>
             </MudTooltip>
             <MudTooltip Text="@T("Italic")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                <MudIconButton Icon="@AppIcons.FORMAT_ITALIC" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_ITALIC))" Disabled="@this.IsInputForbidden()"/>
+                <MudIconButton Icon="@AppIcons.FORMAT_ITALIC" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_ITALIC))" Disabled="@this.IsComposerLocked"/>
             </MudTooltip>
             <MudTooltip Text="@T("Heading")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                <MudIconButton Icon="@AppIcons.HEADING" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_HEADING))" Disabled="@this.IsInputForbidden()"/>
+                <MudIconButton Icon="@AppIcons.HEADING" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_HEADING))" Disabled="@this.IsComposerLocked"/>
             </MudTooltip>
             <MudTooltip Text="@T("Bulleted List")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                <MudIconButton Icon="@AppIcons.FORMAT_BULLET_LIST" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_BULLET_LIST))" Disabled="@this.IsInputForbidden()"/>
+                <MudIconButton Icon="@AppIcons.FORMAT_BULLET_LIST" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_BULLET_LIST))" Disabled="@this.IsComposerLocked"/>
             </MudTooltip>
             <MudTooltip Text="@T("Code")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
-                <MudIconButton Icon="@AppIcons.FORMAT_CODE" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_CODE))" Disabled="@this.IsInputForbidden()"/>
+                <MudIconButton Icon="@AppIcons.FORMAT_CODE" OnClick="@(() => this.ApplyMarkdownFormat(MARKDOWN_CODE))" Disabled="@this.IsComposerLocked"/>
             </MudTooltip>
             
             <MudDivider Vertical="true" Style="height: 24px; align-self: center;"/>
             
-            <MudTooltip Text="@T("Show the complete system prompt the AI receives")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
+            <MudTooltip Text="@T("Show the complete system prompt the AI receives")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT" ShowOnFocus="@false">
                 <MudIconButton Icon="@AppIcons.PREVIEW" OnClick="@this.ShowSystemPrompt"/>
             </MudTooltip>
 
             <ProfileSelection MarginLeft="" CurrentProfile="@this.currentProfile" CurrentProfileChanged="@this.ProfileWasChanged" Disabled="@(!this.CanProfileBeChanged)" DisabledText="@this.ProfileDisabledText"/>
 
-            @if (this.SettingsManager.AreToolsEnabled())
+            @if (this.SettingsManager.AreToolsEnabled() || PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager))
             {
-                <ToolSelection Component="Components.CHAT" LLMProvider="@this.Provider" RequiredOutboundDataRestriction="@(this.ChatThread?.RequiredOutboundDataRestriction ?? OutboundDataRequirement.NONE)" SelectedToolIds="@this.selectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" SearchFolders="@this.CurrentSearchFolders" SearchFoldersChanged="@this.SearchFoldersChanged" Disabled="@this.IsCurrentChatStreaming" />
-            }
-            
-            @if (PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager))
-            {
-                <DataSourceSelection @ref="@this.dataSourceSelectionComponent" LLMProvider="@this.Provider" DataSourceOptions="@this.GetCurrentDataSourceOptions()" DataSourceOptionsChanged="@this.DataSourceOptionsWereChanged" DataSourcesAISelected="@this.GetAISelectedDataSources()" ReadOnly="@this.IsCurrentChatStreaming" ReadOnlyMessage="@TA("Data source changes are locked while a response is running. Your current selection is shown below and applies again from the next message once the run is finished.")"/>
+                <ToolsAndDataPanel @ref="@this.toolsAndDataPanel" LLMProvider="@this.Provider" AreToolsShown="@this.SettingsManager.AreToolsEnabled()" AreDataSourcesShown="@PreviewFeatures.PRE_RAG_2024.IsEnabled(this.SettingsManager)" RequiredOutboundDataRestriction="@this.RestrictionsOfChat.OutboundData" SelectedToolIds="@this.selectedToolIds" SelectedToolIdsChanged="@this.SelectedToolIdsChanged" SearchFolders="@this.CurrentSearchFolders" SearchFoldersChanged="@this.SearchFoldersChanged" DataSourceOptions="@this.GetCurrentDataSourceOptions()" DataSourceOptionsChanged="@this.DataSourceOptionsWereChanged" DataSourcesAISelected="@this.GetAISelectedDataSources()" ReadOnly="@this.IsCurrentChatStreaming" RequestChosen="@this.PutRequestIntoComposerAsync"/>
             }
             
             @if (this.SettingsManager.ConfigurationData.Confidence.ShowProviderConfidence)
@@ -173,7 +241,7 @@
                 </MudTooltip>
             }
 
-            @if (!this.ChatThread.IsLLMProviderAllowed(this.Provider))
+            @if (!this.RestrictionsOfChat.IsLLMProviderAllowed(this.Provider))
             {
                 <MudTooltip Text="@(this.SettingsManager.IsProviderProhibited(this.Provider.UsedLLMProvider) ? TA("The use of this provider has been prohibited by your organization. Please select a different provider.") : T("The selected provider is not allowed in this chat due to data security or confidence-level requirements."))" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
                     <MudIconButton Icon="@AppIcons.WARNING" Color="Color.Error"/>
@@ -185,3 +253,27 @@
         </MudToolBar>
     </FooterContent>
 </InnerScrolling>
+
+@code {
+    /// <summary>
+    /// One part of the path above the chat: a link which shows the part in the list, or plain text while
+    /// there is no list, since chats are not stored.
+    /// </summary>
+    /// <remarks>
+    /// The link takes the look of the text around it and underlines itself only under the pointer, so the
+    /// path stays calm. The script finds it by its class, since a click on it keeps a list which floats
+    /// over the chat, see watchChatList in app.js.
+    /// </remarks>
+    /// <param name="text">The text of the part.</param>
+    /// <param name="part">Which part it is.</param>
+    private RenderFragment RenderBreadcrumbPart(string text, BreadcrumbPart part) => @<text>
+        @if (this.IsBreadcrumbLinked)
+        {
+            <MudLink Color="Color.Inherit" Typo="Typo.inherit" Class="chat-path-link" Style="cursor: pointer;" OnClick="@(() => this.ShowInListRequested.InvokeAsync(part))">@text</MudLink>
+        }
+        else
+        {
+            @text
+        }
+    </text>;
+}

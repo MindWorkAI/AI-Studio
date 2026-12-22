@@ -1,0 +1,7 @@
+@namespace AIStudio.Chat
+@using MudBlazor
+
+<div class="@this.Classes">
+    <MudIcon Icon="@this.Icon" Class="answer-step-icon"/>
+    <span class="@(this.IsRunning ? "answer-step-text status-pulse" : "answer-step-text")">@this.ChildContent</span>
+</div>

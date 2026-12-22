@@ -1,3 +1,4 @@
+@using AIStudio.Tools.ToolCallingSystem
 @using AIStudio.Settings
 @inherits SettingsPanelBase
 
@@ -95,9 +96,12 @@
             </MudTd>
             <MudTd>
                 <MudStack Row="true" Wrap="Wrap.NoWrap" AlignItems="AlignItems.Center" Spacing="0">
-                    <MudTooltip Text="@T("Settings")">
-                        <MudIconButton Icon="@AppIcons.SETTINGS" OnClick="@(async () => await this.OpenSettings(context))" aria-label="@T("Settings")" />
-                    </MudTooltip>
+                    @if (context.HasSettings)
+                    {
+                        <MudTooltip Text="@T("Settings")" ShowOnFocus="@false">
+                            <MudIconButton Icon="@AppIcons.SETTINGS" OnClick="@(async () => await this.OpenSettings(context))" aria-label="@T("Settings")" />
+                        </MudTooltip>
+                    }
                     <AdminExportButton OnClick="@(() => this.OpenExport(context))" />
                 </MudStack>
             </MudTd>

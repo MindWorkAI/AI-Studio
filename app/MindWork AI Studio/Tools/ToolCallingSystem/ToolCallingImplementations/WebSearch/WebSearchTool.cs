@@ -189,6 +189,13 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
 
     public string GetDescription() => TA("Search the web with one of the configured search services and retrieve the readable content of the best matching pages.");
 
+    public IReadOnlyList<string> GetTryRequests() =>
+    [
+        TB("What is new in the latest version of .NET?"),
+        TB("When is the Deutsches Museum open this weekend?"),
+        TB("Summarize this week's news about solar power"),
+    ];
+
     public string GetSettingsGroupLabel(string groupKey) => this.FindBackend(groupKey)?.GetSettingsGroupLabel() ?? groupKey;
 
     public IReadOnlyList<ToolSettingsGroupLink> GetSettingsGroupLinks(string groupKey) => this.FindBackend(groupKey)?.GetSettingsGroupLinks() ?? [];
