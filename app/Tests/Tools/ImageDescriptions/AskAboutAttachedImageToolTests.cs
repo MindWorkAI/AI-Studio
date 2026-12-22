@@ -315,6 +315,26 @@ public sealed class AskAboutAttachedImageToolTests
         }
     }
 
+    /// <summary>
+    /// Checks that a blind comparison stays blind: without another model, the one of the chat looks at the image itself.
+    /// </summary>
+    [Test]
+    public async Task NothingNamesTheModelWhereNobodyMayKnowTheOneOfTheChat()
+    {
+        var chat = this.ChatWithOneImage();
+        this.questionOperation.BeforeAnswering = () => throw new ProviderRequestException(ProviderRequestFailureReason.NONE, "The provider 'Instance 1' did not answer.");
+
+        var description = await this.DescribeCallAsync(FIRST_IMAGE, chat, hidesIdentity: true);
+        var exception = await Assert.ThrowsAsync<FileUnreadableException>(() => this.AskAsync(FIRST_IMAGE, this.Context(chat, hidesIdentity: true)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(description.Sentences[1].Template, Is.EqualTo("AI Studio sends the image to an AI model, which answers the question."));
+            Assert.That(description.Sentences[1].Values, Is.Empty);
+            Assert.That(exception!.Message, Is.EqualTo("The AI model which looked at the image gave no usable answer."), "The user reads the message in the trace of the call.");
+        }
+    }
+
     [Test]
     public async Task TheModelLearnsThatTheFileChangedSinceItsDescription()
     {
@@ -408,13 +428,13 @@ public sealed class AskAboutAttachedImageToolTests
         ChatThread = chat
     });
 
-    private async Task<ToolCallDescription> DescribeCallAsync(string json, ChatThread chat)
+    private async Task<ToolCallDescription> DescribeCallAsync(string json, ChatThread chat, bool hidesIdentity = false)
     {
         using var arguments = JsonDocument.Parse(json);
         return (await this.tool.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
             ChatThread = chat,
-            Provider = new ProviderOfTheChat(this.chatProvider.Id),
+            Provider = new ProviderOfTheChat(this.chatProvider.Id) { HidesIdentity = hidesIdentity },
             ProviderConfidence = ConfidenceLevel.HIGH,
             SettingsValues = new Dictionary<string, string>()
         }))!;
@@ -428,11 +448,11 @@ public sealed class AskAboutAttachedImageToolTests
         return await this.tool.ExecuteAsync(arguments.RootElement, context);
     }
 
-    private ToolExecutionContext Context(ChatThread chat, int? contextWindowTokens = null) => new()
+    private ToolExecutionContext Context(ChatThread chat, int? contextWindowTokens = null, bool hidesIdentity = false) => new()
     {
         Definition = this.tool.GetDefinition(),
         ChatThread = chat,
-        Provider = new ProviderOfTheChat(this.chatProvider.Id),
+        Provider = new ProviderOfTheChat(this.chatProvider.Id) { HidesIdentity = hidesIdentity },
         ProviderSettings = contextWindowTokens is { } tokens ? this.chatProvider with { CapabilityOverrides = new() { MultipleImageInput = true, ContextWindowTokens = tokens } } : AIStudio.Settings.Provider.NONE,
         OfferedToolDefinitions = [],
         SettingsManager = this.settingsManager,

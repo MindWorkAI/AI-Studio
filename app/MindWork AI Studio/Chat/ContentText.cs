@@ -548,7 +548,7 @@ public sealed class ContentText : IContent
         {
             try
             {
-                await Program.SERVICE_PROVIDER.GetRequiredService<AttachedImageService>().PrepareAsync(chatThread, provider.CreateSettingsProvider(chatModel), this, token: token);
+                await Program.SERVICE_PROVIDER.GetRequiredService<AttachedImageService>().PrepareAsync(chatThread, provider.CreateSettingsProvider(chatModel), this, hidesModelIdentity: provider.HidesIdentity, token: token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {

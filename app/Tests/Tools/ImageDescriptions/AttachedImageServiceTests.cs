@@ -652,6 +652,30 @@ public sealed partial class AttachedImageServiceTests
         }
     }
 
+    /// <summary>
+    /// Checks that a blind comparison stays blind: without another model, the one of the chat describes the image itself.
+    /// </summary>
+    [Test]
+    public async Task NothingNamesTheModelWhereNobodyMayKnowTheOneOfTheChat()
+    {
+        this.descriptionOperation.BeforeAnswering = () => throw new ProviderRequestException(ProviderRequestFailureReason.NONE, $"The provider '{this.localProvider.InstanceName}' did not answer.");
+        var answer = new ContentText();
+        var wasNamed = false;
+        answer.StreamingEvent = () =>
+        {
+            wasNamed |= answer.RuntimeImageDescriber is not null;
+            return Task.CompletedTask;
+        };
+
+        await this.service.PrepareAsync(Chat(this.Message(QUESTION, "photo.png")), this.localProvider, answer, hidesModelIdentity: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(wasNamed, Is.False);
+            Assert.That(this.notifications.Errors.Single(), Is.EqualTo("The image 'photo.png' could not be described, so the AI learns nothing about it."));
+        }
+    }
+
     [Test]
     public async Task ADescriptionWhichFailsLeavesNoModelNamed()
     {
@@ -675,6 +699,7 @@ public sealed partial class AttachedImageServiceTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(described.Notice, Does.Contain(this.cloudProvider.Model.ToString()).And.Contain(this.cloudProvider.InstanceName));
+            Assert.That((described with { HidesDescribingModel = true }).Notice, Is.EqualTo("The AI gets a description of this image, not the image itself."));
             Assert.That(new[] { described.Notice, native.Notice, leftOut.Notice }, Is.Unique);
         }
     }

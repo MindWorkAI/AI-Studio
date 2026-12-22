@@ -14,6 +14,15 @@ public sealed record AttachedImageCheck(ImageDelivery Delivery, AttachedImageIss
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(AttachedImageCheck).Namespace, nameof(AttachedImageCheck));
 
     /// <summary>
+    /// Whether the notice leaves out which model describes the images.
+    /// </summary>
+    /// <remarks>
+    /// Often, the model of the chat describes them itself, so the notice would name it where nobody may know it, see
+    /// IProvider.HidesIdentity.
+    /// </remarks>
+    public bool HidesDescribingModel { get; init; }
+
+    /// <summary>
     /// Whether the AI learns something about the images.
     /// </summary>
     public bool ReachesTheAI => this.Issue is AttachedImageIssue.NONE;
@@ -29,6 +38,7 @@ public sealed record AttachedImageCheck(ImageDelivery Delivery, AttachedImageIss
     /// </summary>
     public string Notice => this.Delivery switch
     {
+        ImageDelivery.DESCRIBED when this.HidesDescribingModel => TB("The AI gets a description of this image, not the image itself."),
         ImageDelivery.DESCRIBED => string.Format(TB("The AI gets a description of this image, not the image itself. The model '{0}' of the provider '{1}' describes it."), this.DescribingProvider.Model, this.DescribingProvider.InstanceName),
         ImageDelivery.NATIVE => TB("The AI gets the image itself, which the protection against prompt injections does not check."),
         _ => TB("The AI gets neither this image nor a description of it."),

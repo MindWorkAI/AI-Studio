@@ -92,6 +92,13 @@ public partial class AttachDocuments : MSGComponentBase
     public ChatRestrictions Restrictions { get; set; } = ChatRestrictions.NONE;
 
     /// <summary>
+    /// Whether nobody may learn which model answers, so that nothing here names the one which describes the images, see
+    /// AttachedImageCheck.HidesDescribingModel.
+    /// </summary>
+    [Parameter]
+    public bool HidesModelIdentity { get; set; }
+
+    /// <summary>
     /// Gets or sets the optional picker and drop filter applied before standard attachment validation.
     /// </summary>
     [Parameter]
@@ -532,7 +539,7 @@ public partial class AttachDocuments : MSGComponentBase
     /// </remarks>
     /// <returns>The check, or null where nobody knows yet, see ValidateMediaFileTypes.</returns>
     private AttachedImageCheck? CheckImages() => this.ValidateMediaFileTypes || this.Provider is not null
-        ? this.AttachedImageService.Check(this.Provider ?? AIStudio.Settings.Provider.NONE, this.Restrictions, Tools.Components.NONE)
+        ? this.AttachedImageService.Check(this.Provider ?? AIStudio.Settings.Provider.NONE, this.Restrictions, Tools.Components.NONE) with { HidesDescribingModel = this.HidesModelIdentity }
         : null;
 
     private static bool IsTranscribableMedia(string path) => FileTypes.IsAllowedPath(path, FileTypes.AUDIO) || FileTypes.IsAllowedPath(path, FileTypes.VIDEO);

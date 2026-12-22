@@ -35,7 +35,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// What describing the images of one request shares.
     /// </summary>
     /// <param name="Thread">The chat.</param>
-    /// <param name="Answer">The answer which waits for the images, and names the model which describes them; null when nobody sees it.</param>
+    /// <param name="Answer">The answer which waits for the images, and names the model which describes them; null when nobody sees it, or may learn that name.</param>
     /// <param name="ChatProviderId">The ID of the provider of the chat.</param>
     /// <param name="Describer">The provider whose model describes the images; null when none may.</param>
     /// <param name="Restrictions">What a model has to meet which describes the images.</param>
@@ -43,7 +43,8 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// <param name="StoredTexts">The filtered texts the chat kept before, by the IDs of their entries.</param>
     /// <param name="ReportingScope">The action which reports what the filter removed.</param>
     /// <param name="Slots">Lets only a few images be described at the same time.</param>
-    private sealed record DescribingRun(ChatThread Thread, ContentText? Answer, string ChatProviderId, AIStudio.Settings.Provider? Describer, ChatRestrictions Restrictions, bool KeepsTexts, IReadOnlyDictionary<Guid, string> StoredTexts, PromptInjectionReportingScope ReportingScope, SemaphoreSlim Slots);
+    /// <param name="HidesModelIdentity">Whether messages to the user leave out which model describes the images.</param>
+    private sealed record DescribingRun(ChatThread Thread, ContentText? Answer, string ChatProviderId, AIStudio.Settings.Provider? Describer, ChatRestrictions Restrictions, bool KeepsTexts, IReadOnlyDictionary<Guid, string> StoredTexts, PromptInjectionReportingScope ReportingScope, SemaphoreSlim Slots, bool HidesModelIdentity);
 
     /// <summary>
     /// An attached image together with what the model gets about it.
@@ -202,8 +203,9 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// <param name="answer">The answer the request is for, which names the describing model while it works; null when nobody sees it.</param>
     /// <param name="within">The action the request belongs to, which reports what the filter removed; null when it is one of its own.</param>
     /// <param name="keepsTexts">Whether the chat keeps the texts about its images, like those of its documents. An assistant makes its messages anew with every run, so it keeps none, see ChatThread.StoreAttachedDocumentsAsync.</param>
+    /// <param name="hidesModelIdentity">Whether nobody may learn which model answers, see IProvider.HidesIdentity. Often, the same model describes the images, so nothing names that one either.</param>
     /// <param name="token">The cancellation token.</param>
-    public async Task PrepareAsync(ChatThread thread, AIStudio.Settings.Provider provider, ContentText? answer = null, PromptInjectionReportingScope? within = null, bool keepsTexts = false, CancellationToken token = default)
+    public async Task PrepareAsync(ChatThread thread, AIStudio.Settings.Provider provider, ContentText? answer = null, PromptInjectionReportingScope? within = null, bool keepsTexts = false, bool hidesModelIdentity = false, CancellationToken token = default)
     {
         var blocks = MessagesWithImagesOf(thread);
         if (blocks.Count is 0)
@@ -225,14 +227,14 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
             await using var reportingScope = guardService.BeginAction(within);
             using var slots = new SemaphoreSlim(MAX_IMAGES_AT_ONCE);
             var storedTexts = await this.ReadStoredTextsAsync(blocks, reportingScope);
-            var run = new DescribingRun(thread, answer, provider.Id, describer, this.RestrictionsForDescribing(provider.GetConfidenceLevel(settingsManager), restrictions, thread.RuntimeComponent), keepsTexts, storedTexts, reportingScope, slots);
+            var run = new DescribingRun(thread, hidesModelIdentity ? null : answer, provider.Id, describer, this.RestrictionsForDescribing(provider.GetConfidenceLevel(settingsManager), restrictions, thread.RuntimeComponent), keepsTexts, storedTexts, reportingScope, slots, hidesModelIdentity);
             try
             {
                 await this.DescribeAsync(blocks, run, token);
             }
             finally
             {
-                await ShowDescriberAsync(answer, null);
+                await ShowDescriberAsync(run.Answer, null);
             }
 
             return;
@@ -531,7 +533,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         {
             logger.LogError(exception, "Describing an attached image failed. HasKeptText={HasKeptText}", !isOnlyText);
             if (isOnlyText)
-                await messageBus.SendError(new(AppIcons.IMAGE_NOT_SUPPORTED, exception is ProviderRequestException providerException
+                await messageBus.SendError(new(AppIcons.IMAGE_NOT_SUPPORTED, exception is ProviderRequestException providerException && !run.HidesModelIdentity
                     ? string.Format(TB("The image '{0}' could not be described, so the AI learns nothing about it. The provider reported: '{1}'"), Path.GetFileName(path), providerException.UserMessage)
                     : string.Format(TB("The image '{0}' could not be described, so the AI learns nothing about it."), Path.GetFileName(path))));
         }
