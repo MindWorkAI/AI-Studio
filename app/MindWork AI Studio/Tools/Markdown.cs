@@ -7,14 +7,38 @@ namespace AIStudio.Tools;
 
 public static class Markdown
 {
+    /// <summary>
+    /// The pipeline for any Markdown text AI Studio shows, unless one of the other two fits better.
+    /// </summary>
+    /// <remarks>
+    /// Every pipeline for showing a text carries the MarkdownDisplayExtension, which keeps the text from loading images
+    /// from the web. MarkdownPipelineTests checks that no component shows a text with any other pipeline.
+    /// </remarks>
     public static readonly MarkdownPipeline SAFE_MARKDOWN_PIPELINE = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions()
         .DisableHtml()
+        .Use<MarkdownDisplayExtension>()
         .Build();
 
+    /// <summary>
+    /// The pipeline for the messages of a chat: the safe pipeline, but each line break of the text stays one.
+    /// </summary>
     public static readonly MarkdownPipeline CHAT_MARKDOWN_PIPELINE = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions()
         .UseSoftlineBreakAsHardlineBreak()
+        .DisableHtml()
+        .Use<MarkdownDisplayExtension>()
+        .Build();
+
+    /// <summary>
+    /// The pipeline for code which reads a Markdown text instead of showing it, such as to find its tables or to write
+    /// it into a Word document. It leaves images and links as they are.
+    /// </summary>
+    /// <remarks>
+    /// Never show a text with this pipeline: it would load the images of the text from the web.
+    /// </remarks>
+    public static readonly MarkdownPipeline READING_MARKDOWN_PIPELINE = new MarkdownPipelineBuilder()
+        .UseAdvancedExtensions()
         .DisableHtml()
         .Build();
 
@@ -31,7 +55,7 @@ public static class Markdown
 
     private static MarkdownPipeline CreateContentPipeline()
     {
-        var builder = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml();
+        var builder = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml().Use<MarkdownDisplayExtension>();
         builder.Extensions.TryRemove<MathExtension>();
         return builder.Build();
     }
@@ -92,7 +116,7 @@ public static class Markdown
         if (string.IsNullOrWhiteSpace(markdownText))
             return markdownText;
 
-        var document = Markdig.Markdown.Parse(markdownText, SAFE_MARKDOWN_PIPELINE);
+        var document = Markdig.Markdown.Parse(markdownText, READING_MARKDOWN_PIPELINE);
 
         // Only the last fence of a text can be an open one: an open fence takes everything
         // after it with it, so no other block is able to follow it.

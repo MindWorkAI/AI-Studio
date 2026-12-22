@@ -1,0 +1,122 @@
+using Markdig;
+using Markdig.Renderers;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
+
+namespace AIStudio.Tools;
+
+/// <summary>
+/// Keeps a Markdown text which AI Studio shows from loading anything by itself: an image from the web becomes a link,
+/// and any other image which is not embedded into the text becomes its description.
+/// </summary>
+/// <remarks>
+/// A model writes the addresses of the images in its answer, and a prompt injection may steer it. Loading such an image
+/// already hands its address to a stranger, and with it whatever the model put there, e.g., a part of the chat. It would
+/// happen without a click, and again with each look at a stored chat. A link leaves that decision to the user.
+/// Embedded images load nothing; the pages of a document which AI Studio shows are such images.<br/>
+/// <br/>
+/// The extension changes the parsed document, not the text: what AI Studio stores, copies, and exports stays as the model
+/// wrote it. The export follows the same rules with a filter of its own.
+/// </remarks>
+public sealed class MarkdownDisplayExtension : IMarkdownExtension
+{
+    private const string EMBEDDED_IMAGE_PREFIX = "data:image/";
+
+    /// <inheritdoc />
+    public void Setup(MarkdownPipelineBuilder pipeline)
+    {
+        // Setting up the same builder twice must not apply the rules twice:
+        pipeline.DocumentProcessed -= ApplyRules;
+        pipeline.DocumentProcessed += ApplyRules;
+    }
+
+    /// <inheritdoc />
+    public void Setup(MarkdownPipeline pipeline, IMarkdownRenderer renderer)
+    {
+    }
+
+    private static void ApplyRules(MarkdownDocument document)
+    {
+        // The rules move and remove elements, so they need a list of their own to walk along:
+        foreach (var link in document.Descendants<LinkInline>().ToList())
+            if (link.IsImage)
+                ApplyImageRule(link);
+    }
+
+    private static void ApplyImageRule(LinkInline image)
+    {
+        // An embedded image may be large, so we look at the start of its address before we read the whole of it:
+        if (image.Url?.StartsWith(EMBEDDED_IMAGE_PREFIX, StringComparison.OrdinalIgnoreCase) is true)
+            return;
+
+        // An embedded file which is no image would bring its whole content as its address:
+        var address = AsReadByBrowser(image.Url);
+        var scheme = SchemeOf(address);
+        if (scheme is not "data" && PlainFileExport.ToPlainText(image).Length is 0)
+            image.AppendChild(new LiteralInline(address));
+
+        if (scheme is "http" or "https" && !IsInsideLink(image))
+        {
+            image.IsImage = false;
+
+            // The description of an image may hold links, but a link cannot:
+            foreach (var inner in image.Descendants<LinkInline>().Where(inner => !inner.IsImage).ToList())
+                ReplaceByContent(inner);
+
+            return;
+        }
+
+        ReplaceByContent(image);
+    }
+
+    /// <remarks>
+    /// The search of Markdig starts with the element itself, so it has to start with its parent here.
+    /// </remarks>
+    private static bool IsInsideLink(LinkInline link) => link.Parent?.ContainsParentOfType<LinkInline>() is true;
+
+    /// <summary>
+    /// Replaces a link or an image by what stands in it, such as the text of the link or the description of the image.
+    /// </summary>
+    /// <remarks>
+    /// The content goes behind the link before the link disappears: in Markdig 1.5.1, InsertBefore does not tell the
+    /// inserted element which one stands before it, and the text up to there gets lost.
+    /// </remarks>
+    private static void ReplaceByContent(LinkInline link)
+    {
+        Inline previous = link;
+        foreach (var child in link.ToList())
+        {
+            child.Remove();
+            previous.InsertAfter(child);
+            previous = child;
+        }
+
+        link.Remove();
+    }
+
+    /// <summary>
+    /// Returns an address as a browser reads it: without the control characters and spaces around it, and without the tabs
+    /// and line breaks inside it.
+    /// </summary>
+    /// <remarks>
+    /// Markdown allows these characters in an address, written as HTML entities. Without this step, they would hide the
+    /// scheme of an address from the rules, but not from the browser.
+    /// </remarks>
+    private static string AsReadByBrowser(string? address) => new string((address ?? string.Empty)
+        .Where(character => character is not ('\t' or '\n' or '\r'))
+        .SkipWhile(character => character <= ' ')
+        .ToArray()).TrimEnd();
+
+    /// <summary>
+    /// Returns the scheme of an address in lowercase, such as "https", or an empty string for an address without one.
+    /// </summary>
+    private static string SchemeOf(string address)
+    {
+        var end = address.IndexOf(':');
+        if (end <= 0 || !char.IsAsciiLetter(address[0]))
+            return string.Empty;
+
+        var scheme = address[..end];
+        return scheme.All(character => char.IsAsciiLetterOrDigit(character) || character is '+' or '-' or '.') ? scheme.ToLowerInvariant() : string.Empty;
+    }
+}
