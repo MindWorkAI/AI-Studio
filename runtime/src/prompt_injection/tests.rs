@@ -888,7 +888,7 @@ fn a_list_of_found_files_keeps_its_harmless_names() {
 /// Splits a dumped corpus back into the chunks the sanitizer sees, or falls back to synthetic
 /// prose when no corpus was given.
 ///
-/// `dump_pdf_text` in `file_data.rs` writes one record separator between pages, so the pages
+/// `dump_pdf_text` in `file_data/readers/pdf.rs` writes one record separator between pages, so the pages
 /// arrive here exactly as `extract_data` would hand them over.
 fn throughput_corpus() -> Vec<String> {
     let Ok(path) = std::env::var("AI_STUDIO_SCAN_CORPUS") else {
