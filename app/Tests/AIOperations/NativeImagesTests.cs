@@ -15,16 +15,24 @@ namespace AIStudio.Tests.AIOperations;
 public sealed class NativeImagesTests
 {
     [Test]
-    public void OnlyTheAIOperationsSendImagesWhateverTheSettingsSay()
-    {
-        const string FLAG = nameof(ChatThread.RuntimeImagesAreNative);
-        var places = Directory.EnumerateFiles(AppSourceDirectory(), "*.cs", SearchOption.AllDirectories)
-            .Concat(Directory.EnumerateFiles(AppSourceDirectory(), "*.razor", SearchOption.AllDirectories))
-            .Where(path => !IsBuildOutput(path) && File.ReadAllText(path).Contains($"{FLAG} ="))
-            .Select(Path.GetFileName);
+    public void OnlyTheAIOperationsSendImagesWhateverTheSettingsSay() =>
+        Assert.That(FilesOfTheAppWhichContain($"{nameof(ChatThread.RuntimeImagesAreNative)} ="), Is.EquivalentTo(new[] { "AIOperationBase.cs" }));
 
-        Assert.That(places, Is.EquivalentTo(new[] { "AIOperationBase.cs" }));
-    }
+    /// <summary>
+    /// Checks that nobody notes on a message that its images go along as they are, except the service which reads the settings.
+    /// </summary>
+    /// <remarks>
+    /// An assistant may take over what the service decided once for several requests, see ChatThread.RuntimeImagesArePrepared.
+    /// It must not decide anything itself.
+    /// </remarks>
+    [Test]
+    public void OnlyTheServiceDecidesThatImagesGoAlongAsTheyAre() =>
+        Assert.That(FilesOfTheAppWhichContain($"({nameof(ImageDelivery)}.{nameof(ImageDelivery.NATIVE)}"), Is.EquivalentTo(new[] { "AttachedImageService.cs" }));
+
+    private static IEnumerable<string?> FilesOfTheAppWhichContain(string text) => Directory.EnumerateFiles(AppSourceDirectory(), "*.cs", SearchOption.AllDirectories)
+        .Concat(Directory.EnumerateFiles(AppSourceDirectory(), "*.razor", SearchOption.AllDirectories))
+        .Where(path => !IsBuildOutput(path) && File.ReadAllText(path).Contains(text))
+        .Select(Path.GetFileName);
 
     private static bool IsBuildOutput(string path) => Path.GetRelativePath(AppSourceDirectory(), path).Split(Path.DirectorySeparatorChar)[0] is "bin" or "obj";
 

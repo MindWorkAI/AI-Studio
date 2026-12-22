@@ -544,7 +544,7 @@ public sealed class ContentText : IContent
         }
 
         // After the RAG process, whose data may restrict which providers see the content, the attached images included:
-        if (chatThread.Blocks.Any(block => block.Content?.FileAttachments.ContainsImages() is true))
+        if (!chatThread.RuntimeImagesArePrepared && chatThread.Blocks.Any(block => block.Content?.FileAttachments.ContainsImages() is true))
         {
             try
             {

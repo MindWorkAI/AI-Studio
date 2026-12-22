@@ -326,6 +326,18 @@ public sealed record ChatThread
     public bool RuntimeImagesAreNative { get; internal set; }
 
     /// <summary>
+    /// Whether somebody decided already what the model gets of the images of this thread, so that its requests take that
+    /// over instead of asking AttachedImageService anew.
+    /// </summary>
+    /// <remarks>
+    /// For an assistant which sends the same images with several requests, each in a thread of its own: it prepares the
+    /// images once, so that a failure and a finding of the filter reach the user once. The result lies on the messages, see
+    /// ContentText.RuntimePreparedImages; an image of a message without one never leaves AI Studio.
+    /// </remarks>
+    [JsonIgnore]
+    public bool RuntimeImagesArePrepared { get; internal set; }
+
+    /// <summary>
     /// The tool collections the user allowed for the rest of this chat, so their calls run without asking.
     /// </summary>
     /// <remarks>
