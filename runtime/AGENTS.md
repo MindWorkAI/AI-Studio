@@ -15,7 +15,14 @@ Key modules:
 - `certificate.rs` - Generates self-signed TLS certificates for secure IPC
 - `secret.rs` - Secure secret storage using OS keyring (Keychain/Credential Manager)
 - `clipboard.rs` - Cross-platform clipboard operations
-- `file_data.rs` - File processing for RAG (extracts text from PDF, DOCX, XLSX, PPTX, etc.)
+- `file_data.rs` - Reads files for the chat, the tools, and RAG; the modules below `file_data/`:
+  - `pipeline.rs` - The route `extract_data`: passes the chunks of a reader through the prompt injection filter, up to the character limit in `budget.rs`
+  - `route.rs` - Finds the reader of a file from its content and its extension
+  - `readers/` - One module for each kind of file, such as `pdf.rs`, `spreadsheet.rs`, and `text.rs`; a new format gets a module here and a route in `route.rs`
+  - `query.rs`, `range.rs` - What the app asks for, and reading a part of a file
+  - `chunk.rs`, `error.rs` - What every reader yields, and the codes of its failures
+  - `outline.rs`, `search.rs`, `phrases.rs` - The outline of a file, and the search in a file
+  - `test_support.rs` - The files and helpers the tests of these modules share
 - `encryption.rs` - AES-256-CBC encryption for sensitive data
 - `pandoc.rs` - Integration with Pandoc for document conversion
 - `log.rs` - Logging infrastructure using `flexi_logger`
