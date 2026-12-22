@@ -59,6 +59,16 @@ public partial class ConfigurationProviderSelection : MSGComponentBase
     [Parameter]
     public string? EmptySelectionText { get; set; }
 
+    /// <summary>
+    /// Whether to offer only providers whose model accepts images.
+    /// </summary>
+    /// <remarks>
+    /// The selected provider stays in the list even when its model accepts none, e.g., after somebody changed the model
+    /// of the provider. The selection would otherwise look empty, while the setting still names it.
+    /// </remarks>
+    [Parameter]
+    public bool OnlyWithImageInput { get; set; }
+
     private IEnumerable<ConfigurationSelectData<string>> FilteredData()
     {
         if (this.NoPreselectionText is not null)
@@ -68,13 +78,16 @@ public partial class ConfigurationProviderSelection : MSGComponentBase
             yield return new(this.EmptySelectionText ?? T("Use app default"), string.Empty);
 
         //
-        // Filter the providers based on the minimum confidence level of this component, the enforced
-        // global minimum, and the explicit minimum level when it is higher. Providers which no longer
+        // Filter the providers based on what their models accept, the minimum confidence level of this component, the
+        // enforced global minimum, and the explicit minimum level when it is higher. Providers which no longer
         // exist resolve to `Provider.NONE` and are dropped by the confidence check as well:
         //
         foreach (var providerId in this.Data)
         {
             var provider = this.SettingsManager.GetProviderById(providerId.Value);
+            if (this.OnlyWithImageInput && providerId.Value != this.SelectedValue() && !provider.SupportsImageInput())
+                continue;
+
             if (this.SettingsManager.IsProviderConfident(provider, this.Component, this.ExplicitMinimumConfidence))
                 yield return providerId;
         }

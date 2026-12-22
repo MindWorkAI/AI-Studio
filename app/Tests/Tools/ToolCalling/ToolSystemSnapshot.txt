@@ -86,6 +86,7 @@ function parameters: {"type":"object","properties":{"path":{"type":"string","des
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
 - fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
+- imageReading: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=image_reading, enum=[], description=
 - maxCharactersPerRead: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 - outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
 - searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
@@ -112,6 +113,7 @@ function parameters: {"type":"object","properties":{"name_patterns":{"type":"str
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
 - fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
+- imageReading: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=image_reading, enum=[], description=
 - maxCharactersPerRead: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 - outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
 - searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
@@ -141,6 +143,7 @@ function parameters: {"type":"object","properties":{"path":{"type":"string","des
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
 - fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
+- imageReading: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=image_reading, enum=[], description=
 - maxCharactersPerRead: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 - outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
 - searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
@@ -154,6 +157,36 @@ Use `read_file` to read a file on the computer of the user, e.g., one which `fin
 - In the content, each line or row starts with its number and a colon, which are not part of the file. The pages of a Word file are estimated and may differ from those a word processor shows.
 - Name the file and the part of it which your answer draws on.
 - Reading files makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you read files.
+
+### read_image
+schema version: 1
+implementation key: read_image
+collection: files
+settings owner: files
+activation: SELECTION
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
+function: read_image, strict=True
+function description: Learn what an image on the computer of the user shows, e.g., a photo, a screenshot, a scanned page, a diagram, or a chart. Another AI model looks at the image. Always returns its description of the image, the objects in it with their number, and the text in it word for word, and also an answer when you pass a question.
+function parameters: {"type":"object","properties":{"path":{"type":"string","description":"The path of the file: the label of its folder, a slash, and the path inside the folder, with / between the names, as find_files writes it, e.g., ~/Documents/Offer.pdf. The file has to be an image of one of these types: jpg, jpeg, png, webp, gif, bmp, tif, tiff."},"question":{"type":"string","description":"Optional question about a detail of the image, as a single line, e.g., \u0027How many people wear a helmet?\u0027. Leave it out when you want the image described or its text, since every result holds both."}},"required":["path"],"additionalProperties":false}
+settings schema: type=object, required=[]
+- exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
+- fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
+- imageReading: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=image_reading, enum=[], description=
+- maxCharactersPerRead: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
+- outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
+- searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
+result filtering: BY_TOOL, execution timeout: none
+outbound data: CONFIGURED_SERVICE, enforces outbound data restriction: False, approval requirement: ALWAYS
+system prompt instructions:
+Use `read_image` to learn what an image on the computer of the user shows, e.g., one which `find_files` found or one the user named, when a request of the user calls for it.
+- You never see the image itself. Another AI model describes it, and may miss or misread a detail. Say so when your answer depends on one.
+- Every result describes the image, lists its objects, and holds the text in it word for word. So leave `question` out when you want the image described or its text: asking for them again only costs the user time.
+- Pass `question` only for a detail which such a result may leave out, e.g., a value in a chart or whether a signature is there. The result then holds an `answer`. For another question about the same image, call the tool again.
+- When `issues` says that a part of the result does not fit, ask for what you need of it in `question`.
+- Of an animated image and of a file with several pages, the tool reads the first picture only.
+- Name the image which your answer draws on.
+- Reading images makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you read images.
 
 ### read_mail
 schema version: 1
@@ -256,6 +289,7 @@ function parameters: {"type":"object","properties":{"path":{"type":"string","des
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, option source=, enum=[], description=
 - fixedFolders: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=True, option source=, enum=[], description=
+- imageReading: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=image_reading, enum=[], description=
 - maxCharactersPerRead: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=, enum=[], description=
 - outboundDataRestriction: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=outbound_data_restriction, enum=[], description=
 - searchScope: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, option source=file_search_scope, enum=[], description=
@@ -384,7 +418,7 @@ DOCUMENT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, read_
 SLIDE_BUILDER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 META_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 I18N_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-CHAT: calculate, compute_symbolically, count_mails, get_file_outline, find_files, read_file, read_mail, read_web_page, search_confluence, search_in_file, search_mails, semantic_search, web_search
+CHAT: calculate, compute_symbolically, count_mails, get_file_outline, find_files, read_file, read_image, read_mail, read_web_page, search_confluence, search_in_file, search_mails, semantic_search, web_search
 DYNAMIC_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 WRITER: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 APP_SETTINGS: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
@@ -400,14 +434,15 @@ MODEL_COMPARISON_ASSISTANT: calculate, compute_symbolically, count_mails, read_m
 AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_IMAGE_DESCRIPTION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 
 ## Catalog of all definitions
 ### files
 display name: Files
 icon: lucide/
-description: Lets the AI find files on your computer by their names, see what they hold and where, search them for words, and read them in parts. You confirm every call.
-description for the LLM: Find files on the computer of the user by their names, see what they hold and where, search them for words, and read them in parts. The user confirms every call.
-tools: find_files, get_file_outline, read_file, search_in_file
+description: Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, and learn what your images show. You confirm every call.
+description for the LLM: Find files on the computer of the user by their names, see what they hold and where, search them for words, read them in parts, and learn what images show. The user confirms every call.
+tools: find_files, get_file_outline, read_file, search_in_file, read_image
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: MEDIUM
@@ -559,6 +594,16 @@ Use `search_in_file` to find where a file on the computer of the user mentions s
 - Pass `from` and `to`, or `sheet`, to search only a part of the file.
 - A call stops after 20 hits or after about a minute. When `has_more` is true, the file goes on behind what the call searched, and `next` holds the arguments which search on there. Pass them unchanged, and search on only as far as the request of the user needs it.
 - Searching inside files makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you search inside files.
+
+## Tool `read_image`
+Use `read_image` to learn what an image on the computer of the user shows, e.g., one which `find_files` found or one the user named, when a request of the user calls for it.
+- You never see the image itself. Another AI model describes it, and may miss or misread a detail. Say so when your answer depends on one.
+- Every result describes the image, lists its objects, and holds the text in it word for word. So leave `question` out when you want the image described or its text: asking for them again only costs the user time.
+- Pass `question` only for a detail which such a result may leave out, e.g., a value in a chart or whether a signature is there. The result then holds an `answer`. For another question about the same image, call the tool again.
+- When `issues` says that a part of the result does not fit, ask for what you need of it in `question`.
+- Of an animated image and of a file with several pages, the tool reads the first picture only.
+- Name the image which your answer draws on.
+- Reading images makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you read images.
 
 ## Tool `read_mail`
 Use `read_mail` to read a mail which `search_mails` found, by its `mail_id`.

@@ -36,7 +36,8 @@ internal static class FilesToolSettingsFields
         .OptionalFolderList(FIXED_FOLDERS_SETTING)
         .OptionalFileExclusions(EXCLUSIONS_SETTING)
         .OptionalChoice(OUTBOUND_DATA_RESTRICTION_SETTING, ToolSettingsOptionSources.OUTBOUND_DATA_RESTRICTION)
-        .Optional(MAX_CHARACTERS_PER_READ_SETTING);
+        .Optional(MAX_CHARACTERS_PER_READ_SETTING)
+        .OptionalChoice(IMAGE_READING_SETTING, ToolSettingsOptionSources.IMAGE_READING);
 
     /// <summary>
     /// The label of a shared field, or null for a field of the tool's own.
@@ -48,6 +49,7 @@ internal static class FilesToolSettingsFields
         EXCLUSIONS_SETTING => TB("Excluded Files and Folders"),
         OUTBOUND_DATA_RESTRICTION_SETTING => TB("Where a chat may send data after the AI found or read files"),
         MAX_CHARACTERS_PER_READ_SETTING => TB("Maximum Characters per Read"),
+        IMAGE_READING_SETTING => TB("Reading Images"),
         _ => null
     };
 
@@ -67,6 +69,7 @@ internal static class FilesToolSettingsFields
         EXCLUSIONS_SETTING => TA("(Optional) Files and folders the AI never finds nor reads, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well."),
         OUTBOUND_DATA_RESTRICTION_SETTING => string.Format(TA("(Optional) Your files can tell a lot, even by their names alone, e.g., about your customers, projects, or health. Once the AI found or read files, a web search or a web address chosen by the AI could carry their names or their content to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to calls later on; a chat keeps the level it had when the AI found or read files."), OutboundDataRestriction.ONLY_LINKS_FROM_CHAT.Name, OutboundDataRestriction.ONLY_CONFIGURED_SERVICES.Name, OutboundDataRestriction.UNRESTRICTED.Name),
         MAX_CHARACTERS_PER_READ_SETTING => string.Format(TA("(Optional) How many characters of a file the AI reads at most in one call, from {0} to {1}. A larger file takes several calls, each of which you confirm. When the context window of the model has less room left, the AI reads less."), LOWEST_MAX_CHARACTERS_PER_READ.ToString("N0", I18N.I.Culture), HIGHEST_MAX_CHARACTERS_PER_READ.ToString("N0", I18N.I.Culture)),
+        IMAGE_READING_SETTING => TA("(Optional) Whether the AI may read images from your folders, such as photos, screenshots, or diagrams. The AI never sees such an image itself: AI Studio sends it to a model which accepts images, describes it in words, and answers questions of the AI about it. The AI receives only these texts. You choose that model in the app settings, among the AI tasks. The protection against prompt injection checks these texts, but it cannot check the image itself, so a manipulated image might lead that model to a wrong description. On is the default."),
         _ => null
     };
 
@@ -80,6 +83,7 @@ internal static class FilesToolSettingsFields
         OUTBOUND_DATA_RESTRICTION_SETTING => DEFAULT_OUTBOUND_DATA_RESTRICTION.ToString(),
         EXCLUSIONS_SETTING => FileExclusions.DEFAULT_PATTERNS,
         MAX_CHARACTERS_PER_READ_SETTING => DEFAULT_MAX_CHARACTERS_PER_READ.ToString(CultureInfo.InvariantCulture),
+        IMAGE_READING_SETTING => DEFAULT_IMAGE_READING.ToString(),
         _ => null
     };
 
@@ -132,6 +136,10 @@ internal static class FilesToolSettingsFields
         // The same for the restriction: guessing a looser level could let the names of files out:
         if (!ToolSettingsValueParser.TryValidateOptionValue(settingsValues, OUTBOUND_DATA_RESTRICTION_SETTING, ToolSettingsOptionSources.OUTBOUND_DATA_RESTRICTION, TA("The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."), out var restrictionError))
             return new ToolConfigurationState { IsConfigured = false, Message = restrictionError };
+
+        // And for the images: an organization which meant to switch them off must not find them read:
+        if (!ToolSettingsValueParser.TryValidateOptionValue(settingsValues, IMAGE_READING_SETTING, ToolSettingsOptionSources.IMAGE_READING, TA("The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."), out var imageReadingError))
+            return new ToolConfigurationState { IsConfigured = false, Message = imageReadingError };
 
         // A part beyond the range either cuts most pages apart or ends the tool calls of the answer at once:
         if (!ToolSettingsValueParser.TryReadBoundedOptionalPositiveInt(settingsValues, MAX_CHARACTERS_PER_READ_SETTING, HIGHEST_MAX_CHARACTERS_PER_READ, TB("The setting '{0}' must be a positive integer."), TB("The setting '{0}' must be less than or equal to {1}."), out var maxCharactersPerRead, out var maxCharactersPerReadError))

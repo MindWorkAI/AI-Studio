@@ -207,6 +207,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             new GetFileOutlineTool(toolSettingsService, null!, null!, null!, NullLogger<GetFileOutlineTool>.Instance),
             new ReadFileTool(toolSettingsService, null!, null!, null!, NullLogger<ReadFileTool>.Instance),
             new SearchInFileTool(toolSettingsService, null!, null!, null!, NullLogger<SearchInFileTool>.Instance),
+            new ReadImageTool(toolSettingsService, this.SettingsManager, null!, null!, null!, NullLogger<ReadImageTool>.Instance),
         ];
     }
 

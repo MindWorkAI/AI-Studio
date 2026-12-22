@@ -1071,7 +1071,8 @@ public sealed class ToolRegistry
         var result = new List<(ToolDefinition, IToolImplementation)>(candidates.Count);
         foreach (var (definition, implementation) in candidates)
         {
-            if (await this.ResolveAsync(definition, implementation, resolutionContext, token) is { } offeredDefinition)
+            var toolContext = resolutionContext with { MinimumProviderConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, definition.Id).ConfidenceLevel };
+            if (await this.ResolveAsync(definition, implementation, toolContext, token) is { } offeredDefinition)
                 result.Add((offeredDefinition, implementation));
         }
 

@@ -45,7 +45,12 @@ public abstract class AIOperationBase<TRequest, TResult>(ILogger logger, Setting
     ///
     /// Content from a chat brings the restrictions of that chat along, such as a data source whose data
     /// only self-hosted models may see. The thread of the request then demands them of the provider, as the
-    /// chat itself would, see ChatThread.RequireRestrictions.
+    /// chat itself would, see ChatThread.RequireRestrictions.<br/><br/>
+    ///
+    /// Images go along with the prompt, prepared for the model like those attached to a chat. A message leaves out what
+    /// it cannot take, both every image when the model reads none and an image which cannot be prepared, and the model
+    /// would then answer about an image it never saw. The first case is refused here. For the second one, an operation
+    /// prepares its images itself before it asks, see ModelImageService, which keeps them for the request.
     /// </remarks>
     /// <param name="request">The request, for the confidence its content requires.</param>
     /// <param name="context">What the call runs with, the provider above all.</param>
@@ -53,12 +58,19 @@ public abstract class AIOperationBase<TRequest, TResult>(ILogger logger, Setting
     /// <param name="userPrompt">The user prompt.</param>
     /// <param name="token">The cancellation token.</param>
     /// <param name="restrictions">The restrictions of the chat the content of the request comes from, or null when it comes from none.</param>
-    /// <returns>The text of the answer, or null when the provider must not see the request or did not answer.</returns>
-    protected async Task<string?> AskAsync(TRequest request, AIOperationContext context, string systemPrompt, string userPrompt, CancellationToken token, ChatRestrictions? restrictions = null)
+    /// <param name="images">The images the model has to see along with the user prompt, or null when there are none.</param>
+    /// <returns>The text of the answer, or null when the provider must not see the request, cannot read its images, or did not answer.</returns>
+    protected async Task<string?> AskAsync(TRequest request, AIOperationContext context, string systemPrompt, string userPrompt, CancellationToken token, ChatRestrictions? restrictions = null, IReadOnlyList<FileAttachmentImage>? images = null)
     {
         var provider = context.Provider;
         if (!this.MayAsk(provider, request))
             return null;
+
+        if (images is { Count: > 0 } && !provider.SupportsImageInput())
+        {
+            this.Logger.LogWarning("The AI operation '{OperationId}' has images for the model, but the model '{ModelId}' of the provider '{ProviderName}' reads none.", this.Id, provider.Model.Id, provider.InstanceName);
+            return null;
+        }
 
         var thread = new ChatThread
         {
@@ -77,6 +89,7 @@ public abstract class AIOperationBase<TRequest, TResult>(ILogger logger, Setting
         var prompt = new ContentText
         {
             Text = userPrompt,
+            FileAttachments = [..images ?? []],
         };
 
         thread.Blocks.Add(new ContentBlock

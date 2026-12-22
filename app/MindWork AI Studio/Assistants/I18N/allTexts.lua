@@ -9601,6 +9601,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1981169629"] = "Keys with w
 -- Tools which AI Studio downloaded for this OS, such as Pandoc. On another computer, AI Studio downloads them again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T1992121437"] = "Tools which AI Studio downloaded for this OS, such as Pandoc. On another computer, AI Studio downloads them again."
 
+-- The descriptions of the images which the AI read in your folders. AI Studio removes a description which nobody used for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2000518784"] = "The descriptions of the images which the AI read in your folders. AI Studio removes a description which nobody used for 30 days."
+
+-- The descriptions of the images which the AI read in your folders. AI Studio removes a description which nobody used for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2000518784::INFORMAL"] = "The descriptions of the images which the AI read in your folders. AI Studio removes a description which nobody used for 30 days."
+
 -- What a backup can leave out
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2120934651"] = "What a backup can leave out"
 
@@ -9706,9 +9712,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3655837348::INFORMAL"] = "B
 -- Files which AI Studio needs only for a moment and deletes again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T366353671"] = "Files which AI Studio needs only for a moment and deletes again."
 
--- Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3676570373"] = "Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed."
-
 -- What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3806894665"] = "What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats."
 
@@ -9741,6 +9744,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T790727583::INFORMAL"] = "Yo
 
 -- The following is meant for experts who back up their computer with a tool of their own.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T813925103"] = "The following is meant for experts who back up their computer with a tool of their own."
+
+-- What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T821170367"] = "What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days."
+
+-- What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T821170367::INFORMAL"] = "What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days."
 
 -- On this computer, the data folder lies inside the configuration folder. A backup of the configuration folder therefore takes the data folder along.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T91194331"] = "On this computer, the data folder lies inside the configuration folder. A backup of the configuration folder therefore takes the data folder along."
@@ -11449,6 +11458,27 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMP
 -- When content is exported into a Word template, a model fills the fields of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T4075426578"] = "When content is exported into a Word template, a model fills the fields of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template."
 
+-- Optionally choose a model for describing images. You find only models here which accept images. When left empty, the model of the chat describes the image, or else the app-wide default provider, as long as it accepts images. A model which must not see the content of the chat never describes an image.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T1879954563"] = "Optionally choose a model for describing images. You find only models here which accept images. When left empty, the model of the chat describes the image, or else the app-wide default provider, as long as it accepts images. A model which must not see the content of the chat never describes an image."
+
+-- Optionally choose a model for describing images. You find only models here which accept images. When left empty, the model of the chat describes the image, or else the app-wide default provider, as long as it accepts images. A model which must not see the content of the chat never describes an image.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T1879954563::INFORMAL"] = "Optionally choose a model for describing images. You find only models here which accept images. When left empty, the model of the chat describes the image, or else the app-wide default provider, as long as it accepts images. A model which must not see the content of the chat never describes an image."
+
+-- Use the model of the chat, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T2387557497"] = "Use the model of the chat, otherwise the app default"
+
+-- The model of the provider '{0}' accepts no images, so AI Studio does not use it for describing images.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T2591210415"] = "The model of the provider '{0}' accepts no images, so AI Studio does not use it for describing images."
+
+-- AI Task: Image Description
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T2972723277"] = "AI Task: Image Description"
+
+-- The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words and answers questions of the AI about it. The AI receives only these texts. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T985902334"] = "The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words and answers questions of the AI about it. The AI receives only these texts. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description."
+
+-- The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words and answers questions of the AI about it. The AI receives only these texts. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T985902334::INFORMAL"] = "The Files tools let the AI of a chat read images from your folders. The AI never sees such an image itself: a model which accepts images describes it in words and answers questions of the AI about it. The AI receives only these texts. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description."
+
 -- Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKRETRIEVALCONTEXTVALIDATION::T1490986595"] = "Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations."
 
@@ -12399,6 +12429,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTRANSCRIPTION::T78
 
 -- Transcript of an audio file
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCEPASSAGEVIEW::T1797766177"] = "Transcript of an audio file"
+
+-- Description of the image, which an AI model wrote
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCEPASSAGEVIEW::T3055687042"] = "Description of the image, which an AI model wrote"
 
 -- Transcript of a video file
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCEPASSAGEVIEW::T3408352114"] = "Transcript of a video file"
@@ -27235,11 +27268,11 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Files
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T3877444400"] = "Files"
 
--- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, and read them in parts. You confirm every call.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T4736510"] = "Lets the AI find files on your computer by their names, see what they hold and where, search them for words, and read them in parts. You confirm every call."
+-- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, and learn what your images show. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T454826426"] = "Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, and learn what your images show. You confirm every call."
 
--- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, and read them in parts. You confirm every call.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T4736510::INFORMAL"] = "Lets the AI find files on your computer by their names, see what they hold and where, search them for words, and read them in parts. You confirm every call."
+-- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, and learn what your images show. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T454826426::INFORMAL"] = "Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, and learn what your images show. You confirm every call."
 
 -- The context window of the current AI model is nearly full, so AI Studio did not read the file. A new chat has room for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLREADING::T1601208258"] = "The context window of the current AI model is nearly full, so AI Studio did not read the file. A new chat has room for it."
@@ -27256,6 +27289,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The fixed folder '{0}' is out of reach for the AI. {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1547081877"] = "The fixed folder '{0}' is out of reach for the AI. {1}"
 
+-- (Optional) Whether the AI may read images from your folders, such as photos, screenshots, or diagrams. The AI never sees such an image itself: AI Studio sends it to a model which accepts images, describes it in words, and answers questions of the AI about it. The AI receives only these texts. You choose that model in the app settings, among the AI tasks. The protection against prompt injection checks these texts, but it cannot check the image itself, so a manipulated image might lead that model to a wrong description. On is the default.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1876693727"] = "(Optional) Whether the AI may read images from your folders, such as photos, screenshots, or diagrams. The AI never sees such an image itself: AI Studio sends it to a model which accepts images, describes it in words, and answers questions of the AI about it. The AI receives only these texts. You choose that model in the app settings, among the AI tasks. The protection against prompt injection checks these texts, but it cannot check the image itself, so a manipulated image might lead that model to a wrong description. On is the default."
+
+-- (Optional) Whether the AI may read images from your folders, such as photos, screenshots, or diagrams. The AI never sees such an image itself: AI Studio sends it to a model which accepts images, describes it in words, and answers questions of the AI about it. The AI receives only these texts. You choose that model in the app settings, among the AI tasks. The protection against prompt injection checks these texts, but it cannot check the image itself, so a manipulated image might lead that model to a wrong description. On is the default.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1876693727::INFORMAL"] = "(Optional) Whether the AI may read images from your folders, such as photos, screenshots, or diagrams. The AI never sees such an image itself: AI Studio sends it to a model which accepts images, describes it in words, and answers questions of the AI about it. The AI receives only these texts. You choose that model in the app settings, among the AI tasks. The protection against prompt injection checks these texts, but it cannot check the image itself, so a manipulated image might lead that model to a wrong description. On is the default."
+
 -- (Optional) In which folders the AI may find and read files. By default, these are the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit the AI to the folders you choose in the chat. Either way, you confirm every call before it runs.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1894046092"] = "(Optional) In which folders the AI may find and read files. By default, these are the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit the AI to the folders you choose in the chat. Either way, you confirm every call before it runs."
 
@@ -27264,6 +27303,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Folders the AI Reaches
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1971575946"] = "Folders the AI Reaches"
+
+-- Reading Images
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1975666047"] = "Reading Images"
 
 -- Maximum Characters per Read
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T2105458268"] = "Maximum Characters per Read"
@@ -27376,6 +27418,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- File Outline
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::GETFILEOUTLINETOOL::T928761785"] = "File Outline"
 
+-- Answer to the question of the AI
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::IMAGEDESCRIPTIONTEXT::T3681761329"] = "Answer to the question of the AI"
+
+-- Text in the image
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::IMAGEDESCRIPTIONTEXT::T650626403"] = "Text in the image"
+
+-- Objects in the image
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::IMAGEDESCRIPTIONTEXT::T742720444"] = "Objects in the image"
+
 -- The AI wants to read row {0} of the file '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T1224366029"] = "The AI wants to read row {0} of the file '{1}'."
 
@@ -27438,6 +27489,33 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The AI wants to read the file '{1}' from line {0} on.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T85484085"] = "The AI wants to read the file '{1}' from line {0} on."
+
+-- The AI asks about the image: '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T1886821201"] = "The AI asks about the image: '{0}'"
+
+-- Reading images is switched off in the settings of the Files tools, so AI Studio did not read the image.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2443878166"] = "Reading images is switched off in the settings of the Files tools, so AI Studio did not read the image."
+
+-- None of the configured AI models reads images and may see this one, so AI Studio did not read it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2583924510"] = "None of the configured AI models reads images and may see this one, so AI Studio did not read it."
+
+-- None of the configured AI models reads images and may see this one, so AI Studio will not read it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2871040319"] = "None of the configured AI models reads images and may see this one, so AI Studio will not read it."
+
+-- Lets the AI learn what the images on your computer show. An AI model which reads images describes them. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T3758792757"] = "Lets the AI learn what the images on your computer show. An AI model which reads images describes them. You confirm every call."
+
+-- Lets the AI learn what the images on your computer show. An AI model which reads images describes them. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T3758792757::INFORMAL"] = "Lets the AI learn what the images on your computer show. An AI model which reads images describes them. You confirm every call."
+
+-- The AI wants to read the image '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T4219870868"] = "The AI wants to read the image '{0}'."
+
+-- AI Studio sends the image to the model '{0}' of the provider '{1}', which describes it for the AI.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T754570541"] = "AI Studio sends the image to the model '{0}' of the provider '{1}', which describes it for the AI."
+
+-- Read Image
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T870175908"] = "Read Image"
 
 -- It searches only row {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T1367012914"] = "It searches only row {0}."
@@ -28291,6 +28369,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- Only documents from public addresses
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3169922088"] = "Only documents from public addresses"
 
+-- Off: the AI reads no images
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3243338353"] = "Off: the AI reads no images"
+
 -- Only the folders chosen in the chat
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3835385927"] = "Only the folders chosen in the chat"
 
@@ -28299,6 +28380,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 
 -- Off: the AI reads documents for the current answer only
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T533099037"] = "Off: the AI reads documents for the current answer only"
+
+-- On: a model describes each image, and the AI gets the description
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T66622650"] = "On: a model describes each image, and the AI gets the description"
 
 -- Any language
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T747012729"] = "Any language"

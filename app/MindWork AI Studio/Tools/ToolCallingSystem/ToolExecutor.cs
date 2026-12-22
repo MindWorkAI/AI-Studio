@@ -213,6 +213,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             ChatThread = chatThread,
             Provider = provider,
             ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
+            MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
             SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
         };
     }
@@ -402,7 +403,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 RequiredOutboundDataRestriction = result.RequiredOutboundDataRestriction,
                 Sources = result.Sources,
                 Passages = result.Passages,
-                ReturnedWebAddresses = FindReturnedWebAddresses(result, document.RootElement),
+                ReturnedWebAddresses = result.WebAddressesCountAsGiven ? FindReturnedWebAddresses(result, document.RootElement) : [],
                 Attachments = result.Attachments,
             };
         }

@@ -87,13 +87,14 @@ public partial class DataFolders : MSGComponentBase
         DataBackupEntryKind.DATA_SOURCE_INDEX => TA("The index of your local data sources: which files AI Studio embedded, and their text."),
         DataBackupEntryKind.VECTOR_STORES => TA("The embeddings of your local data sources."),
         DataBackupEntryKind.MEDIA_TRANSCRIPTS => TA("The transcripts of the audio and video files in your local data sources."),
+        DataBackupEntryKind.IMAGE_DESCRIPTIONS => TA("The descriptions of the images which the AI read in your folders. AI Studio removes a description which nobody used for 30 days."),
+        DataBackupEntryKind.DOCUMENT_TEMPLATE_ANALYSES => TA("What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days."),
 
         DataBackupEntryKind.SETTINGS_OF_OTHER_VERSIONS => TA("Copies of your settings, which every version of AI Studio keeps for itself. Your current settings are all a backup needs."),
         DataBackupEntryKind.BUILT_IN_PLUGINS => T("Plugins which come with AI Studio, such as the language packs. AI Studio brings them back by itself."),
         DataBackupEntryKind.ORGANIZATION_PLUGINS => TA("Plugins of your organization. Your organization brings them back."),
         DataBackupEntryKind.TEMPORARY_FILES => T("Files which AI Studio needs only for a moment and deletes again."),
         DataBackupEntryKind.DOWNLOADED_TOOLS => T("Tools which AI Studio downloaded for this OS, such as Pandoc. On another computer, AI Studio downloads them again."),
-        DataBackupEntryKind.CACHE => T("Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed."),
         DataBackupEntryKind.INTERFACE_KEYS => T("Keys with which AI Studio protects data in its user interface. Only the Flatpak keeps them here, and on another computer, AI Studio creates new ones."),
         DataBackupEntryKind.LOGS => TA("Log files. They help when something goes wrong, but they hold none of your data."),
 

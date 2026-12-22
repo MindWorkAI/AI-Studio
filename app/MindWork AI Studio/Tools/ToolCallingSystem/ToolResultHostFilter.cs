@@ -83,6 +83,7 @@ internal static class ToolResultHostFilter
             RequiredProviderConfidence = result.RequiredProviderConfidence,
             RequiredDataSecurity = result.RequiredDataSecurity,
             RequiredOutboundDataRestriction = result.RequiredOutboundDataRestriction,
+            WebAddressesCountAsGiven = result.WebAddressesCountAsGiven,
         };
     }
 

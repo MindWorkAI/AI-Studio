@@ -17,6 +17,15 @@ public static class SourcePassageExtensions
         public bool IsTranscript => passage.Type is RetrievalContentType.TEXT_TRANSCRIPT;
 
         /// <summary>
+        /// Whether the passage holds the description of an image, which the AI received instead of the image.
+        /// </summary>
+        /// <remarks>
+        /// An image which a data source found comes without a text: the AI was only told about it.
+        /// </remarks>
+        /// <value>True for a description, whether its text lies in the passage or in the provenance store.</value>
+        public bool IsImageDescription => passage.Category is RetrievalContentCategory.IMAGE && (passage.Text.Length > 0 || passage.ProvenanceId is not null);
+
+        /// <summary>
         /// What sort of content the passage is, as the provenance store files it.
         /// </summary>
         /// <remarks>

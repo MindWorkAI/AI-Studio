@@ -230,6 +230,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        FilesToolReading.RefuseImage(context, request.File);
         var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
 
         //

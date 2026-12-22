@@ -29,6 +29,14 @@ public sealed class ToolCallDescriptionContext
     public required ConfidenceLevel ProviderConfidence { get; init; }
 
     /// <summary>
+    /// The provider confidence the collection of the tool needs right now, see ToolExecutionContext.MinimumProviderConfidence.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which hands what it reads to another model, such as Read Image, and names that model beforehand.
+    /// </remarks>
+    public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+
+    /// <summary>
     /// The settings of the tool, as a call reads them.
     /// </summary>
     public required IReadOnlyDictionary<string, string> SettingsValues { get; init; }

@@ -617,6 +617,9 @@ public static class AppIcons
     /// <summary>Reports that an image could not be read or prepared.</summary>
     public const string IMAGE_BROKEN = LucideIcons.IMAGE_OFF;
 
+    /// <summary>Marks the AI task which describes images in words, or its settings.</summary>
+    public const string IMAGE_DESCRIPTION = LucideIcons.SCAN_EYE;
+
     /// <summary>Signals that an image cannot be used, such as an unsupported format or a model that cannot read images.</summary>
     public const string IMAGE_NOT_SUPPORTED = LucideIcons.IMAGE_OFF;
 
@@ -973,6 +976,9 @@ public static class AppIcons
 
     /// <summary>Stands for the tool that reads a file on the computer of the user in parts.</summary>
     public const string READ_FILE = LucideIcons.FILE_TEXT;
+
+    /// <summary>Stands for the tool that reads an image on the computer of the user through its description.</summary>
+    public const string READ_IMAGE = LucideIcons.FILE_IMAGE;
 
     /// <summary>Lets the AI tell a story from a perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
     public const string READ_STORY = LucideIcons.BOOK_OPEN;

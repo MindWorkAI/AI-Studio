@@ -144,6 +144,18 @@ internal static class FilesToolReading
     }
 
     /// <summary>
+    /// Finds what the local data sources which hold a file demand of everybody who sees it.
+    /// </summary>
+    /// <param name="settingsManager">The settings, which list the data sources.</param>
+    /// <param name="file">The file.</param>
+    /// <returns>What they demand; DataSourceRequirements.NONE when no data source holds the file.</returns>
+    public static DataSourceRequirements RequirementsOf(SettingsManager settingsManager, FileSearchFile file)
+    {
+        var configuration = settingsManager.ConfigurationData;
+        return LocalFileRequirements.Create(configuration.DataSources, configuration.DataSourceSecurity.MinimumOutboundDataRestriction).Of(file.FullPath);
+    }
+
+    /// <summary>
     /// Finds the local data sources which hold the file, and checks that the provider of the call may see what they hold.
     /// </summary>
     /// <remarks>
@@ -156,12 +168,34 @@ internal static class FilesToolReading
     /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the file.</exception>
     public static DataSourceRequirements DataSourcesOf(ToolExecutionContext context, FileSearchFile file)
     {
-        var configuration = context.SettingsManager.ConfigurationData;
-        var dataSources = LocalFileRequirements.Create(configuration.DataSources, configuration.DataSourceSecurity.MinimumOutboundDataRestriction).Of(file.FullPath);
+        var dataSources = RequirementsOf(context.SettingsManager, file);
         if (!context.ProviderConfidence.AllowsDataSourceConfidenceLevel(dataSources.Confidence))
             throw new ToolExecutionBlockedException(TB("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
 
         return dataSources;
+    }
+
+    /// <summary>
+    /// Refuses an image for a tool which reads text, and says how images are read in this chat, or why they are not.
+    /// </summary>
+    /// <remarks>
+    /// Without the reason, the model would tell the user that AI Studio cannot read images at all. An image of a type
+    /// which no tool reads, such as HEIC, goes on to the runtime, whose refusal says just that.
+    /// </remarks>
+    /// <param name="context">The call.</param>
+    /// <param name="file">The file to read.</param>
+    /// <exception cref="FileUnreadableException">The file is an image.</exception>
+    public static void RefuseImage(ToolExecutionContext context, FileSearchFile file)
+    {
+        if (!FileTypes.IsAllowedPath(file.FullPath, FileTypes.MODEL_IMAGE))
+            return;
+
+        if (context.OfferedToolDefinitions.Any(definition => definition.Id is ToolSelectionRules.READ_IMAGE_TOOL_ID))
+            throw new FileUnreadableException($"The file is an image, which this tool does not read. {ToolSelectionRules.READ_IMAGE_TOOL_ID} reads images.");
+
+        throw new FileUnreadableException(FilesToolSettings.ReadImageReading(context.SettingsValues.GetValueOrDefault(FilesToolSettings.IMAGE_READING_SETTING)) is ImageReading.OFF
+            ? "The file is an image, and reading images is switched off in the settings of the Files tools."
+            : "The file is an image, and none of the AI models configured in AI Studio reads images and may see what this chat works with.");
     }
 
     /// <summary>

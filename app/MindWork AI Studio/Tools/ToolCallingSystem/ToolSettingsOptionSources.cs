@@ -93,7 +93,12 @@ public static class ToolSettingsOptionSources
     /// </summary>
     public const string FILE_SEARCH_SCOPE = "file_search_scope";
 
-    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION or DOCUMENT_ACCESS or ATTACHED_DOCUMENTS or FILE_SEARCH_SCOPE;
+    /// <summary>
+    /// Whether the Files tools may read images.
+    /// </summary>
+    public const string IMAGE_READING = "image_reading";
+
+    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION or DOCUMENT_ACCESS or ATTACHED_DOCUMENTS or FILE_SEARCH_SCOPE or IMAGE_READING;
 
     /// <summary>
     /// Resolves one option source to its current values and names.
@@ -152,6 +157,12 @@ public static class ToolSettingsOptionSources
         [
             new(nameof(FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS), TB("Fixed folders and the folders chosen in the chat")),
             new(nameof(FileSearchScope.CHAT_FOLDERS_ONLY), TB("Only the folders chosen in the chat")),
+        ],
+
+        IMAGE_READING =>
+        [
+            new(nameof(ImageReading.OFF), TB("Off: the AI reads no images")),
+            new(nameof(ImageReading.ON), TB("On: a model describes each image, and the AI gets the description")),
         ],
 
         _ => [],

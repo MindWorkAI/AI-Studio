@@ -67,6 +67,16 @@ public enum DataBackupEntryKind
     MEDIA_TRANSCRIPTS,
 
     /// <summary>
+    /// The descriptions of the images which the AI read in the folders of the user. Making them again costs money.
+    /// </summary>
+    IMAGE_DESCRIPTIONS,
+
+    /// <summary>
+    /// The analyses of the document templates, which say what their fields and parts mean. Making them again costs money.
+    /// </summary>
+    DOCUMENT_TEMPLATE_ANALYSES,
+
+    /// <summary>
     /// The copies of the settings which every version of AI Studio keeps for itself.
     /// </summary>
     SETTINGS_OF_OTHER_VERSIONS,
@@ -90,11 +100,6 @@ public enum DataBackupEntryKind
     /// Tools AI Studio downloaded, which depend on the OS, such as Pandoc.
     /// </summary>
     DOWNLOADED_TOOLS,
-
-    /// <summary>
-    /// What AI Studio keeps to save work it can do again, such as the analyses of document templates.
-    /// </summary>
-    CACHE,
 
     /// <summary>
     /// The keys with which the user interface protects its data. Only the Flatpak keeps them in the data

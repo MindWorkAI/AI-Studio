@@ -187,7 +187,7 @@ internal static class FilePartText
     /// <param name="text">The text.</param>
     /// <param name="maxLength">How many code units of it may be kept.</param>
     /// <returns>How many code units are kept.</returns>
-    private static int CutIndex(string text, int maxLength)
+    public static int CutIndex(string text, int maxLength)
     {
         if (text.Length <= maxLength)
             return text.Length;
@@ -248,7 +248,7 @@ internal static class FilePartText
     /// </summary>
     private static string WriteNumbered(FileFacts facts, IReadOnlyList<FilePartSegment> segments, FilePartRequest request, string language)
     {
-        var fence = new string('`', Math.Max(3, LongestBacktickRun(segments) + 1));
+        var fence = FenceAround(segments.Select(segment => segment.Content));
         var text = new StringBuilder();
         text.Append(fence).AppendLineLF(language);
         foreach (var segment in segments)
@@ -296,7 +296,12 @@ internal static class FilePartText
         return text.ToString();
     }
 
-    private static int LongestBacktickRun(IReadOnlyList<FilePartSegment> segments) => segments.Select(segment => LongestBacktickRun(segment.Content)).DefaultIfEmpty(0).Max();
+    /// <summary>
+    /// The fence of a code block which holds texts nobody checked: longer than every run of backticks in them, so that no
+    /// text closes it.
+    /// </summary>
+    /// <param name="contents">The texts of the block.</param>
+    public static string FenceAround(IEnumerable<string> contents) => new('`', Math.Max(3, contents.Select(LongestBacktickRun).DefaultIfEmpty(0).Max() + 1));
 
     private static int LongestBacktickRun(string text)
     {
