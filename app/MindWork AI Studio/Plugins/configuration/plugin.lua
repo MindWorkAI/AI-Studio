@@ -2047,17 +2047,23 @@ CONFIG["SETTINGS"] = {}
 -- it offers itself whenever a chat has data sources to search. Disabling it makes AI Studio
 -- search the data sources with every message instead, the way it does for models without
 -- tool usage.
+-- ask_about_attached_image lets the model ask about details of attached images, which it knows only
+-- from their descriptions while DataApp.ImageInputMode is DESCRIBE. Nobody selects it either: it
+-- offers itself whenever a chat has attached images. Disabling it leaves the model with the
+-- descriptions.
 -- Users can switch off further tools themselves in the tool settings, e.g., one they never need.
 -- They can never switch on a tool you disable here.
 -- CONFIG["SETTINGS"]["DataTools.DisabledToolIds"] = { "web_search" }
 
 -- Configure the minimum provider confidence level required for individual tools or tool
 -- collections.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
+-- ask_about_attached_image
 -- Collection IDs include: mailboxes, mathematics, files
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
--- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM
+-- semantic_search = NONE, ask_about_attached_image = NONE, mailboxes = VERY_LOW,
+-- mathematics = NONE, files = MEDIUM
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
@@ -2068,11 +2074,14 @@ CONFIG["SETTINGS"] = {}
 -- semantic_search offers a provider only the data sources whose own confidence level it meets,
 -- so it needs no minimum of its own. A provider below a minimum set here has the data sources
 -- searched with every message instead.
+-- ask_about_attached_image needs none either: the provider of the chat reads the descriptions of the
+-- images anyway, and a model which looks at them has to be trusted at least as much as that provider.
 -- CONFIG["SETTINGS"]["DataTools.MinimumProviderConfidenceByToolId"] = {
 --     ["web_search"] = "VERY_LOW",
 --     ["read_web_page"] = "VERY_LOW",
 --     ["search_confluence"] = "HIGH",
 --     ["semantic_search"] = "NONE",
+--     ["ask_about_attached_image"] = "NONE",
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
 --     ["files"] = "MEDIUM"
@@ -2083,7 +2092,8 @@ CONFIG["SETTINGS"] = {}
 -- worth protecting depends on where its data goes: when your mails live with a provider in the
 -- cloud, a search of the mailboxes sends queries there, while it stays on your own servers when
 -- you run them yourself.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
+-- ask_about_attached_image
 -- Collection IDs include: mailboxes, mathematics, files
 -- Allowed values are: REQUIRED, NOT_REQUIRED
 -- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
@@ -2889,8 +2899,9 @@ CONFIG["CHAT_TEMPLATES"] = {}
 --     -- provider in use, so it may stay unavailable even though this template names it.
 --     -- Tool IDs include: web_search, read_web_page, search_confluence
 --     -- Collection IDs include: mailboxes, mathematics
---     -- Selecting search_confluence also selects read_web_page. semantic_search cannot be
---     -- selected here: it offers itself whenever the chat has data sources to search.
+--     -- Selecting search_confluence also selects read_web_page. semantic_search and
+--     -- ask_about_attached_image cannot be selected here: they offer themselves whenever the
+--     -- chat has data sources to search or attached images.
 --     ["ToolIds"] = {
 --         "read_web_page",
 --     },

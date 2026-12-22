@@ -33,6 +33,10 @@ operation which selects data sources lives in `DataSourceChoice/`.
   the chat demands, e.g., the data security of a data source. Images go along through the parameter `images`. A
   model which reads none is refused, and an operation prepares each image itself before it asks
   (`ModelImageService.PrepareAsync`), because a message silently leaves out an image which cannot be prepared.
+  These are the only requests which send an image whatever `DataApp.ImageInputMode` says: `AskAsync` sets
+  `ChatThread.RuntimeImagesAreNative`, and nothing else may, see "Attached Images" in `documentation/Tools.md`.
+  So an operation gets images only when its task is to turn them into text, and its caller lets the prompt
+  injection filter read that text before another model does, as `ImageDescriptionService` does.
 - **`AIOperationContext`** - what a call runs with apart from its request, the provider above all.
 - **`GetProviderSettings(SettingsManager)`** - every operation declares this public static method, which
   reads its preferred provider and its minimum confidence fresh on every call. It is static, so that a service
