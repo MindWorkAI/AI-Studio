@@ -21,6 +21,7 @@ public sealed class PandocProcessBuilder
     private string? providedOutputFile;
     private string? providedInputFormat;
     private string? providedOutputFormat;
+    private string? providedLuaFilter;
     private bool useStandaloneMode;
     private bool readsStandardInput;
 
@@ -63,6 +64,21 @@ public sealed class PandocProcessBuilder
         return this;
     }
     
+    /// <summary>
+    /// Lets Pandoc change the document with a Lua filter before it writes it.
+    /// </summary>
+    /// <remarks>
+    /// Pandoc starts in the folder of the filter and gets only its name. On Windows, Pandoc opens a filter through the
+    /// code page of the system, which lacks characters a folder may hold, such as those of a username.
+    /// Every other path of the call has to be absolute, therefore.
+    /// </remarks>
+    /// <param name="filterFile">The absolute path of the filter. Its name holds only ASCII characters.</param>
+    public PandocProcessBuilder WithLuaFilter(string filterFile)
+    {
+        this.providedLuaFilter = filterFile;
+        return this;
+    }
+
     public PandocProcessBuilder AddArgument(string argument)
     {
         this.additionalArguments.Add(argument);
@@ -108,6 +124,13 @@ public sealed class PandocProcessBuilder
         {
             startInfo.ArgumentList.Add("-t");
             startInfo.ArgumentList.Add(this.providedOutputFormat);
+        }
+
+        if (!string.IsNullOrWhiteSpace(this.providedLuaFilter))
+        {
+            startInfo.WorkingDirectory = Path.GetDirectoryName(this.providedLuaFilter);
+            startInfo.ArgumentList.Add("--lua-filter");
+            startInfo.ArgumentList.Add(Path.GetFileName(this.providedLuaFilter));
         }
 
         foreach (var additionalArgument in this.additionalArguments)
