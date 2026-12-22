@@ -2335,12 +2335,12 @@ CONFIG["SETTINGS"] = {}
 --                 left, the AI reads less. A value outside of this range keeps the tools from
 --                 running.
 --   imageReading  Whether the AI may read images from the folders of the user. The AI never sees
---                 such an image itself: AI Studio sends it to a model which accepts images and
---                 describes it in words, and the AI receives only this description. Which model
---                 that is, and the confidence it needs, is set by DataImageDescription. The
---                 protection against prompt injection checks the description, but it cannot
---                 check the image itself, so a manipulated image might lead that model to a
---                 wrong description. Allowed values are:
+--                 such an image itself: AI Studio sends it to a model which accepts images,
+--                 describes it in words, and answers questions of the AI about it. The AI
+--                 receives only these texts. Which model that is, and the confidence it needs, is
+--                 set by DataImageDescription. The protection against prompt injection checks these
+--                 texts, but it cannot check the image itself, so a manipulated image might lead
+--                 that model to a wrong description. Allowed values are:
 --                   ON  -> the AI may read images. This is the default.
 --                   OFF -> the AI reads no images. Images which the user attaches to a chat are
 --                          not affected.
@@ -2786,9 +2786,10 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent.AllowUserOverride"] = true
 
--- Configure the AI task which describes images in words. The tool "Read Image" of the collection
--- "Files" uses it: a model with image input describes the image, and the AI of the chat receives
--- the description only. To keep the AI from reading images at all, set files.imageReading, see
+-- Configure the AI task which describes images in words and answers questions about them. The tool
+-- "Read Image" of the collection "Files" uses it: a model with image input writes the description
+-- and the answers, and the AI of the chat receives only these texts. The settings below count for
+-- both. To keep the AI from reading images at all, set files.imageReading, see
 -- "DataTools.DefaultToolSettings" and "DataTools.LockedToolSettings" above.
 -- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
 --
