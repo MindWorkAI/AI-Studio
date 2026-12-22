@@ -952,6 +952,36 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    /// A green JPEG of 16 x 16 pixels with optimized Huffman tables, taken from
+    /// <https://github.com/etemesi254/zune-image/issues/496>.
+    ///
+    /// The encoder of the image crate writes the standard tables only, so the file is kept here.
+    const GREEN_JPEG_WITH_OPTIMIZED_TABLES: &str = concat!(
+        "/9j/4AAQSkZJRgABAgAAAQABAAD/wAARCAAQABADACIAAREBAhEB/9sAQwAGBAUGBQQGBgUGBwcGCAoQCgoJCQoUDg8MEBcUGBgX",
+        "FBYWGh0lHxobIxwWFiAsICMmJykqKRkfLTAtKDAlKCko/9sAQwEHBwcKCAoTCgoTKBoWGigoKCgoKCgoKCgoKCgoKCgoKCgoKCgo",
+        "KCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QA",
+        "FAEBAAAAAAAAAAAAAAAAAAAAB//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQAAAD8AugP/2gAIAQERAD8AH3//2gAIAQIRAD8A",
+        "BX//2Q==",
+    );
+
+    #[test]
+    fn decodes_a_jpeg_with_optimized_huffman_tables_in_its_real_colors() {
+        let path = temporary_image_path("jpg");
+        std::fs::write(&path, general_purpose::STANDARD.decode(GREEN_JPEG_WITH_OPTIMIZED_TABLES).unwrap()).unwrap();
+        let image = decode_oriented(&path, ImageFormat::Jpeg).unwrap().to_rgb8();
+        assert_eq!(image.dimensions(), (16, 16));
+
+        //
+        // Decoders may round differently, so a channel may be off by two. zune-jpeg 0.5.15 gave
+        // the lower half a dark green instead, with a green channel of 105.
+        //
+        for (x, y, Rgb([red, green, blue])) in image.enumerate_pixels() {
+            assert!(*red <= 2 && *green >= 253 && *blue <= 2, "The pixel at {x}, {y} is ({red}, {green}, {blue}).");
+        }
+
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn model_preparation_gives_the_same_bytes_for_the_same_image() {
         let path = temporary_image_path("jpg");
