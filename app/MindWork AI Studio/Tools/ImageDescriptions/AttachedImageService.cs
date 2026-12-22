@@ -2,6 +2,8 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Databases;
+using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
@@ -19,18 +21,32 @@ namespace AIStudio.Tools.ImageDescriptions;
 ///
 /// Every request with attached images goes through PrepareAsync first, which notes the decision on the messages. Building
 /// the messages adds an image only when it finds ImageDelivery.NATIVE there. So a place which forgets to prepare a request
-/// sends no image, rather than an unfiltered one.
+/// sends no image, rather than an unfiltered one.<br/><br/>
+///
+/// A chat keeps the texts about its images like those of its documents, see FileAttachment.ProvenanceId. So the model reads
+/// the same about an image in every request, also when the file is gone by now, and nobody describes it twice.
 /// </remarks>
-public sealed class AttachedImageService(SettingsManager settingsManager, ImageDescriptionService imageDescriptionService, PromptInjectionGuardService guardService, MessageBus messageBus, ILogger<AttachedImageService> logger)
+public sealed class AttachedImageService(SettingsManager settingsManager, ImageDescriptionService imageDescriptionService, DatabaseClientProvider databaseClientProvider, PromptInjectionGuardService guardService, MessageBus messageBus, ILogger<AttachedImageService> logger)
 {
     /// <summary>
     /// What describing the images of one request shares.
     /// </summary>
+    /// <param name="Thread">The chat.</param>
     /// <param name="ChatProviderId">The ID of the provider of the chat.</param>
+    /// <param name="HasDescribingModel">Whether any model may describe an image for this request.</param>
     /// <param name="Restrictions">What a model has to meet which describes the images.</param>
+    /// <param name="KeepsTexts">Whether the chat keeps the texts about its images.</param>
+    /// <param name="StoredTexts">The filtered texts the chat kept before, by the IDs of their entries.</param>
     /// <param name="ReportingScope">The action which reports what the filter removed.</param>
     /// <param name="Slots">Lets only a few images be described at the same time.</param>
-    private sealed record DescribingRun(string ChatProviderId, ChatRestrictions Restrictions, PromptInjectionReportingScope ReportingScope, SemaphoreSlim Slots);
+    private sealed record DescribingRun(ChatThread Thread, string ChatProviderId, bool HasDescribingModel, ChatRestrictions Restrictions, bool KeepsTexts, IReadOnlyDictionary<Guid, string> StoredTexts, PromptInjectionReportingScope ReportingScope, SemaphoreSlim Slots);
+
+    /// <summary>
+    /// An attached image together with what the model gets about it.
+    /// </summary>
+    /// <param name="Attachment">The attachment, with the entries of its texts once the chat kept them.</param>
+    /// <param name="Text">The filtered text; null when the image stays out of the request.</param>
+    private sealed record PreparedImage(FileAttachment Attachment, AttachedImageText? Text);
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(AttachedImageService).Namespace, nameof(AttachedImageService));
 
@@ -84,8 +100,9 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// <param name="thread">The chat which the request sends.</param>
     /// <param name="provider">The provider which answers.</param>
     /// <param name="within">The action the request belongs to, which reports what the filter removed; null when it is one of its own.</param>
+    /// <param name="keepsTexts">Whether the chat keeps the texts about its images, like those of its documents. An assistant makes its messages anew with every run, so it keeps none, see ChatThread.StoreAttachedDocumentsAsync.</param>
     /// <param name="token">The cancellation token.</param>
-    public async Task PrepareAsync(ChatThread thread, AIStudio.Settings.Provider provider, PromptInjectionReportingScope? within = null, CancellationToken token = default)
+    public async Task PrepareAsync(ChatThread thread, AIStudio.Settings.Provider provider, PromptInjectionReportingScope? within = null, bool keepsTexts = false, CancellationToken token = default)
     {
         var blocks = thread.Blocks.Where(block => block is { ContentType: ContentType.TEXT, Content: ContentText { IsStreaming: false } text } && !string.IsNullOrWhiteSpace(text.Text) && text.FileAttachments.ContainsImages()).ToList();
         if (blocks.Count is 0)
@@ -100,10 +117,15 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
             ? new AttachedImageCheck(ImageDelivery.NATIVE, AttachedImageIssue.NONE, AIStudio.Settings.Provider.NONE)
             : this.Check(provider, restrictions, thread.RuntimeComponent);
 
-        if (check.Delivery is ImageDelivery.DESCRIBED)
+        // Texts which the chat kept need no model anymore, e.g., after the user chose a provider which no other one is trusted as much as:
+        var hasDescribingModel = check.Delivery is ImageDelivery.DESCRIBED;
+        if (hasDescribingModel || check.Issue is AttachedImageIssue.NO_DESCRIBING_MODEL && blocks.SelectMany(block => TextOf(block).AttachedImages).Any(image => image.ProvenanceId is not null))
         {
             await using var reportingScope = guardService.BeginAction(within);
-            await this.DescribeAsync(blocks, thread, provider, this.RestrictionsForDescribing(provider, restrictions, thread.RuntimeComponent), reportingScope, token);
+            using var slots = new SemaphoreSlim(MAX_IMAGES_AT_ONCE);
+            var storedTexts = await this.ReadStoredTextsAsync(blocks, reportingScope);
+            var run = new DescribingRun(thread, provider.Id, hasDescribingModel, this.RestrictionsForDescribing(provider, restrictions, thread.RuntimeComponent), keepsTexts, storedTexts, reportingScope, slots);
+            await this.DescribeAsync(blocks, run, token);
             return;
         }
 
@@ -146,38 +168,180 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = settingsManager.GetMinimumConfidenceLevel(component) });
 
     /// <summary>
-    /// Gets the descriptions of all images and notes them on their messages.
+    /// Reads the texts which the chat kept about its images, and filters them once more.
     /// </summary>
-    private async Task DescribeAsync(IReadOnlyList<ContentBlock> blocks, ChatThread thread, AIStudio.Settings.Provider provider, ChatRestrictions restrictions, PromptInjectionReportingScope reportingScope, CancellationToken token)
+    /// <remarks>
+    /// They were filtered before they were stored. Filtering them again applies the rules of today, as for the stored texts
+    /// of documents.
+    /// </remarks>
+    /// <param name="blocks">The messages with images.</param>
+    /// <param name="reportingScope">The action which reports what the filter removed.</param>
+    /// <returns>The filtered texts by the IDs of their entries. An entry which the store lacks, or cannot read, is missing.</returns>
+    private async Task<IReadOnlyDictionary<Guid, string>> ReadStoredTextsAsync(IReadOnlyList<ContentBlock> blocks, PromptInjectionReportingScope reportingScope)
     {
-        using var slots = new SemaphoreSlim(MAX_IMAGES_AT_ONCE);
-        var run = new DescribingRun(provider.Id, restrictions, reportingScope, slots);
+        var filePaths = new Dictionary<Guid, string>();
+        foreach (var image in blocks.SelectMany(block => TextOf(block).AttachedImages))
+            foreach (var id in new[] { image.ProvenanceId, AnswerIdOf(image) }.OfType<Guid>())
+                filePaths[id] = image.FilePath;
+
+        if (filePaths.Count is 0)
+            return new Dictionary<Guid, string>();
+
+        IReadOnlyDictionary<Guid, ProvenanceEntry> entries;
+        try
+        {
+            var store = await databaseClientProvider.GetProvenanceStoreAsync(CancellationToken.None);
+            entries = await store.GetEntriesAsync(filePaths.Keys, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Failed to read the stored texts about the attached images. The images are described again instead.");
+            return new Dictionary<Guid, string>();
+        }
+
+        var ids = entries.Keys.ToList();
+        var filteredTexts = await guardService.SanitizeAsync(ids.Select(id => new PromptInjectionText(entries[id].Content, PromptInjectionSource.ChatAttachment(filePaths[id]))).ToList(), reportingScope);
+        return ids.Zip(filteredTexts).ToDictionary(pair => pair.First, pair => pair.Second);
+    }
+
+    /// <summary>
+    /// Gets the texts about all images and notes them on their messages.
+    /// </summary>
+    private async Task DescribeAsync(IReadOnlyList<ContentBlock> blocks, DescribingRun run, CancellationToken token)
+    {
+        var messageToAnswer = run.Thread.Blocks.LastOrDefault(block => block.Role is ChatRole.USER);
         var number = 1;
         var messages = new List<Task>(blocks.Count);
         foreach (var block in blocks)
         {
             var text = TextOf(block);
-            messages.Add(this.DescribeImagesOfAsync(text, QuestionOf(thread, block, text), number, run, token));
+            messages.Add(this.PrepareImagesOfAsync(text, QuestionOf(run.Thread, block, text), ReferenceEquals(block, messageToAnswer), number, run, token));
             number += text.AttachedImages.Count;
         }
 
         await Task.WhenAll(messages);
-    }
 
-    private async Task DescribeImagesOfAsync(ContentText text, string question, int firstNumber, DescribingRun run, CancellationToken token)
-    {
-        var paths = text.AttachedImages.Select(image => image.FilePath).Distinct(StringComparer.Ordinal).ToList();
-        var texts = await Task.WhenAll(paths.Select(path => this.DescribeImageAsync(path, question, run, token)));
-        text.RuntimePreparedImages = new PreparedImages(ImageDelivery.DESCRIBED, firstNumber, paths.Zip(texts)
-            .Where(pair => pair.Second is not null)
-            .ToDictionary(pair => pair.First, pair => pair.Second!, StringComparer.Ordinal));
+        // Without a model, no image was tried, so nobody told the user yet:
+        if (!run.HasDescribingModel && blocks.Select(TextOf).Any(text => text.AttachedImages.Any(image => !text.RuntimePreparedImages.Texts.ContainsKey(image.FilePath))))
+            await messageBus.SendWarning(new(AppIcons.IMAGE_NOT_SUPPORTED, AttachedImageIssue.NO_DESCRIBING_MODEL.MessageForRequest));
     }
 
     /// <summary>
-    /// Gets the text about one image, or tells the user why there is none.
+    /// Gets the texts about the images of one message.
     /// </summary>
-    /// <returns>The filtered text; null when the image stays out of the request.</returns>
-    private async Task<AttachedImageText?> DescribeImageAsync(string path, string question, DescribingRun run, CancellationToken token)
+    /// <param name="text">The content of the message.</param>
+    /// <param name="question">What the describing model is asked about the images; empty for nothing in particular.</param>
+    /// <param name="isToAnswer">Whether the request asks the AI to answer this very message.</param>
+    /// <param name="firstNumber">The number of the first image of the message.</param>
+    /// <param name="run">What all images of the request share.</param>
+    /// <param name="token">The cancellation token.</param>
+    private async Task PrepareImagesOfAsync(ContentText text, string question, bool isToAnswer, int firstNumber, DescribingRun run, CancellationToken token)
+    {
+        var images = text.AttachedImages.DistinctBy(image => image.FilePath, StringComparer.Ordinal).ToList();
+        var prepared = await Task.WhenAll(images.Select(image => this.PrepareImageAsync(image, question, isToAnswer, run, token)));
+
+        // As a whole rather than one by one, since the user interface may read the list meanwhile:
+        if (images.Zip(prepared).Any(pair => !ReferenceEquals(pair.First, pair.Second.Attachment)))
+        {
+            var attachments = prepared.ToDictionary(image => image.Attachment.FilePath, image => image.Attachment, StringComparer.Ordinal);
+            text.FileAttachments = text.FileAttachments.Select(attachment => attachment.IsImage ? attachments.GetValueOrDefault(attachment.FilePath, attachment) : attachment).ToList();
+        }
+
+        text.RuntimePreparedImages = new PreparedImages(ImageDelivery.DESCRIBED, firstNumber, prepared
+            .Where(image => image.Text is not null)
+            .ToDictionary(image => image.Attachment.FilePath, image => image.Text!, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Takes the texts which the chat kept about an image, or gets new ones and keeps them.
+    /// </summary>
+    /// <remarks>
+    /// The description stays the same for the whole chat, unless its file changed and the user chose to read changed files
+    /// again, see DataChat.ReadChangedAttachmentsAgain. An answer is missing next to a description when the user edited the
+    /// message, or when nobody could answer. Only the message which the AI answers now asks for it then: an earlier one
+    /// would otherwise ask again with every further message of the chat.
+    /// </remarks>
+    private async Task<PreparedImage> PrepareImageAsync(FileAttachment image, string question, bool isToAnswer, DescribingRun run, CancellationToken token)
+    {
+        var kept = KeptTextOf(image, run);
+        var isChanged = kept is not null && run.KeepsTexts && settingsManager.ConfigurationData.Chat.ReadChangedAttachmentsAgain && image.ChangedSinceStored();
+        var isAnswerMissing = kept is { Answer.Length: 0 } && question.Length > 0 && isToAnswer && File.Exists(image.FilePath);
+        if (!run.HasDescribingModel || kept is not null && !isChanged && !isAnswerMissing)
+            return new(image, kept);
+
+        // Taken before anybody looks at the image, so that a change meanwhile counts as a change:
+        var version = FileVersion.Of(image.FilePath);
+        if (await this.DescribeImageAsync(image.FilePath, question, kept is null, run, token) is not { } described)
+            return new(image, kept);
+
+        if (kept is not null && !isChanged)
+        {
+            var answered = kept with { Answer = described.Answer };
+            return new(run.KeepsTexts ? await this.KeepAsync(image, null, described.Answer, version, run.Thread.ChatId) : image, answered);
+        }
+
+        return new(run.KeepsTexts ? await this.KeepAsync(image, described.Description, described.Answer, version, run.Thread.ChatId) : image, described);
+    }
+
+    private static AttachedImageText? KeptTextOf(FileAttachment image, DescribingRun run)
+    {
+        if (image.ProvenanceId is not { } descriptionId || !run.StoredTexts.TryGetValue(descriptionId, out var description))
+            return null;
+
+        return new(description, AnswerIdOf(image) is { } answerId ? run.StoredTexts.GetValueOrDefault(answerId, string.Empty) : string.Empty);
+    }
+
+    private static Guid? AnswerIdOf(FileAttachment image) => (image as FileAttachmentImage)?.AnswerProvenanceId;
+
+    /// <summary>
+    /// Keeps the texts about an image with its chat.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="description">The filtered description; null when the chat keeps the one it has.</param>
+    /// <param name="answer">The filtered answer; empty for none.</param>
+    /// <param name="version">The state of the file before the image was described.</param>
+    /// <param name="chatId">The chat.</param>
+    /// <returns>The attachment with the entries of its texts. Whatever could not be stored is missing, and the next request gets it anew.</returns>
+    private async Task<FileAttachment> KeepAsync(FileAttachment image, string? description, string answer, FileVersion? version, Guid chatId)
+    {
+        // Only an image attachment has a place for the answer:
+        if ((image as FileAttachmentImage ?? image.Normalize()) is not FileAttachmentImage attachment)
+            return image;
+
+        try
+        {
+            // Not cancellable: what the model wrote is what the request sends.
+            var store = await databaseClientProvider.GetProvenanceStoreAsync(CancellationToken.None);
+            if (description is not null)
+            {
+                if (await store.StoreAsync(chatId, ProvenanceKind.ATTACHMENT, description, null, CancellationToken.None) is not { } descriptionId)
+                    return image;
+
+                attachment = attachment with { ProvenanceId = descriptionId, Version = version, AnswerProvenanceId = null };
+            }
+
+            if (answer.Length > 0 && await store.StoreAsync(chatId, ProvenanceKind.ATTACHMENT, answer, null, CancellationToken.None) is { } answerId)
+                attachment = attachment with { AnswerProvenanceId = answerId };
+
+            return attachment;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Failed to store the texts about an attached image. The next request describes it again.");
+            return image;
+        }
+    }
+
+    /// <summary>
+    /// Lets a model describe one image, or tells the user why there is no description.
+    /// </summary>
+    /// <param name="path">The path of the image.</param>
+    /// <param name="question">What the model is asked about it besides; empty for nothing in particular.</param>
+    /// <param name="isOnlyText">Whether the AI answers without the image when this fails. Otherwise, it still gets the text the chat kept, and the user needs no message.</param>
+    /// <param name="run">What all images of the request share.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The filtered text; null when there is none.</returns>
+    private async Task<AttachedImageText?> DescribeImageAsync(string path, string question, bool isOnlyText, DescribingRun run, CancellationToken token)
     {
         await run.Slots.WaitAsync(token);
         try
@@ -186,15 +350,17 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
             if (outcome.Image is { } image)
                 return new AttachedImageText(DescribedImageText.WriteForModel(image), outcome.Answer);
 
-            logger.LogWarning("An attached image has no description, so it stays out of the request. Issue={Issue}, ImageError={ImageError}", outcome.Issue, outcome.ImageError);
-            await this.ReportFailureAsync(path, outcome);
+            logger.LogWarning("An attached image could not be described. Issue={Issue}, ImageError={ImageError}, HasKeptText={HasKeptText}", outcome.Issue, outcome.ImageError, !isOnlyText);
+            if (isOnlyText)
+                await this.ReportFailureAsync(path, outcome);
         }
         catch (Exception exception) when (!token.IsCancellationRequested)
         {
-            logger.LogError(exception, "Describing an attached image failed, so it stays out of the request.");
-            await messageBus.SendError(new(AppIcons.IMAGE_NOT_SUPPORTED, exception is ProviderRequestException providerException
-                ? string.Format(TB("The image '{0}' could not be described, so the AI answers without it. The provider reported: '{1}'"), Path.GetFileName(path), providerException.UserMessage)
-                : string.Format(TB("The image '{0}' could not be described, so the AI answers without it."), Path.GetFileName(path))));
+            logger.LogError(exception, "Describing an attached image failed. HasKeptText={HasKeptText}", !isOnlyText);
+            if (isOnlyText)
+                await messageBus.SendError(new(AppIcons.IMAGE_NOT_SUPPORTED, exception is ProviderRequestException providerException
+                    ? string.Format(TB("The image '{0}' could not be described, so the AI answers without it. The provider reported: '{1}'"), Path.GetFileName(path), providerException.UserMessage)
+                    : string.Format(TB("The image '{0}' could not be described, so the AI answers without it."), Path.GetFileName(path))));
         }
         finally
         {

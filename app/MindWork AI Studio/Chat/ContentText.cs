@@ -936,7 +936,7 @@ public sealed class ContentText : IContent
     /// <summary>
     /// Reads the stored texts of the attached documents.
     /// </summary>
-    /// <param name="attachments">The attachments.</param>
+    /// <param name="attachments">The documents. AttachedImageService reads the stored texts of images.</param>
     /// <param name="getProvenanceStore">Gets the provenance store, or null when there is none. It is asked only when a document has an entry.</param>
     /// <returns>The texts by the ids of their entries. An entry the store lacks, or cannot read, is missing.</returns>
     private static async Task<IReadOnlyDictionary<Guid, string>> ReadStoredDocumentTextsAsync(IEnumerable<FileAttachment> attachments, Func<Task<ProvenanceStoreClient?>> getProvenanceStore)
@@ -1024,7 +1024,7 @@ public sealed class ContentText : IContent
                 .Select(attachment => attachment.Normalize())
                 .ToList();
 
-            var storedTexts = await FilterStoredTextsAsync(await ReadStoredDocumentTextsAsync(normalizedAttachments, getProvenanceStore), normalizedAttachments, getPromptInjectionGuard, reportingScope);
+            var storedTexts = await FilterStoredTextsAsync(await ReadStoredDocumentTextsAsync(normalizedAttachments.Where(x => x.Type is FileAttachmentType.DOCUMENT), getProvenanceStore), normalizedAttachments, getPromptInjectionGuard, reportingScope);
 
             // Get the list of existing documents, those with a stored text included, whether their file is still there or not:
             var existingDocuments = normalizedAttachments.Where(x => x.Type is FileAttachmentType.DOCUMENT && (StoredTextOf(x) is not null || x.Exists)).ToList();

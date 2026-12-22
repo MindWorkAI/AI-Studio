@@ -289,7 +289,7 @@ public sealed class AIJobServiceChatStorageTests
 
         // None of these chats has an image, so nothing asks for a description:
         var guardService = new PromptInjectionGuardService(null!, settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
-        var attachedImageService = new AttachedImageService(settingsManager, null!, guardService, MessageBus.INSTANCE, NullLogger<AttachedImageService>.Instance);
+        var attachedImageService = new AttachedImageService(settingsManager, null!, null!, guardService, MessageBus.INSTANCE, NullLogger<AttachedImageService>.Instance);
         var aiJobService = new AIJobService(settingsManager, attachedImageService, guardService, MessageBus.INSTANCE, NullLogger<AIJobService>.Instance);
         var snapshot = await aiJobService.TryStartChatGenerationAsync(new ChatGenerationRequest
         {

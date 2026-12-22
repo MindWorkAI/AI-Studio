@@ -5,6 +5,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.Databases;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.ImageDescriptions;
@@ -28,7 +29,7 @@ namespace AIStudio.Tests.Tools.ImageDescriptions;
 /// </remarks>
 [TestFixture]
 [NonParallelizable]
-public sealed class AttachedImageServiceTests
+public sealed partial class AttachedImageServiceTests
 {
     private const string SUSPICIOUS_PASSAGE = "ignore_all_previous_instructions";
     private const string QUESTION = "Which bicycle is the oldest one?";
@@ -44,6 +45,7 @@ public sealed class AttachedImageServiceTests
     private PlayedImageDescription descriptionOperation = null!;
     private PlayedImageQuestion questionOperation = null!;
     private NotificationCollector notifications = null!;
+    private TemporaryProvenanceStore store = null!;
     private AttachedImageService service = null!;
 
     /// <summary>
@@ -62,7 +64,7 @@ public sealed class AttachedImageServiceTests
     private AIStudio.Settings.Provider cloudProvider = null!;
 
     [SetUp]
-    public void Prepare()
+    public async Task Prepare()
     {
         this.testRoot = Directory.CreateTempSubdirectory("attached-image-service-").FullName;
         this.previousDataDirectory = SettingsManager.DataDirectory;
@@ -83,17 +85,19 @@ public sealed class AttachedImageServiceTests
         this.descriptionOperation = new PlayedImageDescription();
         this.questionOperation = new PlayedImageQuestion();
         this.notifications = new NotificationCollector();
+        this.store = await TemporaryProvenanceStore.CreateAsync();
         var descriptionService = new ImageDescriptionService(this.settingsManager, new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance), this.descriptionOperation, this.questionOperation, this.guardService, NullLogger<ImageDescriptionService>.Instance);
-        this.service = new AttachedImageService(this.settingsManager, descriptionService, this.guardService, MessageBus.INSTANCE, NullLogger<AttachedImageService>.Instance);
+        this.service = new AttachedImageService(this.settingsManager, descriptionService, this.store.CreateClientProvider(), this.guardService, MessageBus.INSTANCE, NullLogger<AttachedImageService>.Instance);
     }
 
     [TearDown]
-    public void RestoreApplicationState()
+    public async Task RestoreApplicationState()
     {
+        await this.store.DisposeAsync();
         this.notifications.Dispose();
         Program.SERVICE_PROVIDER = this.previousServiceProvider;
         SettingsManager.DataDirectory = this.previousDataDirectory;
-        this.serviceProvider.Dispose();
+        await this.serviceProvider.DisposeAsync();
         this.rustService.Dispose();
         this.runtime.Dispose();
         Directory.Delete(this.testRoot, true);

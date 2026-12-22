@@ -406,7 +406,7 @@ public sealed class AIJobService(SettingsManager settingsManager, AttachedImageS
 
                 // The model gets a filtered text about each attached image, and never the image, unless the settings say otherwise:
                 chatThread.RuntimeUserMessagesAreQuestions = true;
-                await attachedImageService.PrepareAsync(chatThread, request.ProviderSettings, reportingScope, token);
+                await attachedImageService.PrepareAsync(chatThread, request.ProviderSettings, reportingScope, keepsTexts: true, token);
                 token.ThrowIfCancellationRequested();
             }
 
