@@ -110,6 +110,10 @@ toml = "1.2.2"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
 tokenizers = "0.23.2"
 
+# Reads JPEG images from the file piece by piece, which the `image` crate cannot do: its decoder loads
+# the whole file into memory first. `image` uses `zune-jpeg` as well, so both always share one version.
+zune-jpeg = "0.5.17"
+
 [dev-dependencies]
 # Sends requests through the runtime API router in tests, without starting a server.
 tower = { version = "0.5.3", features = ["util"] }

@@ -8,6 +8,7 @@
 //! leave as JPEG or PNG and have to fit into the byte budget of the provider.
 
 mod file_source;
+mod jpeg;
 
 use std::fs::File;
 use std::io::{Cursor, Read, Seek};
@@ -526,6 +527,10 @@ fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat
         return Err(ImageFailure::new(ImageErrorCode::ContentMismatch, "The image content does not match its file extension."));
     }
 
+    if format == ImageFormat::Jpeg {
+        return jpeg::decode_oriented(reader.into_inner());
+    }
+
     let mut decoder = reader.into_decoder().map_err(decoding_failure)?;
     let orientation = decoder.orientation().map_err(decoding_failure)?;
 
@@ -533,11 +538,17 @@ fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat
     // The same check ImageReader::decode makes: the pixel buffer must fit into the decoder's
     // memory limit. into_decoder only checks the dimensions.
     //
-    Limits::default().reserve(decoder.total_bytes()).map_err(decoding_failure)?;
+    ensure_decoding_memory(decoder.total_bytes())?;
 
     let mut image = DynamicImage::from_decoder(decoder).map_err(decoding_failure)?;
     image.apply_orientation(orientation);
     Ok(image)
+}
+
+/// Refuses an image whose decoding would take up more memory than the image crate allows by default,
+/// which is 512 MiB.
+fn ensure_decoding_memory(bytes: u64) -> Result<(), ImageFailure> {
+    Limits::default().reserve(bytes).map_err(decoding_failure)
 }
 
 /// Tells a decoder which hit its memory limit apart from any other decoding failure.

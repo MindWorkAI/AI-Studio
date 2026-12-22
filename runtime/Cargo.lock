@@ -4400,6 +4400,7 @@ dependencies = [
  "windows-native-keyring-store",
  "windows-registry",
  "zip",
+ "zune-jpeg",
 ]
 
 [[package]]
