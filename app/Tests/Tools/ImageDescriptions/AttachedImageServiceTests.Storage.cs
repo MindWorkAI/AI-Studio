@@ -76,7 +76,7 @@ public sealed partial class AttachedImageServiceTests
         thread.Blocks[0].Content!.FileAttachments = [ImageOf(thread) with { ProvenanceId = descriptionId, AnswerProvenanceId = answerId }];
 
         await using var action = this.guardService.BeginAction();
-        await this.service.PrepareAsync(thread, this.localProvider, action, keepsTexts: true);
+        await this.service.PrepareAsync(thread, this.localProvider, within: action, keepsTexts: true);
         var text = await this.TextForTheModelAsync(thread);
         var reported = action.PendingResults.Select(result => result.Source.Label).ToList();
         action.PendingResults.Clear();

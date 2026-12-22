@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.ImageDescription;
 using AIStudio.AIOperations.ImageQuestion;
@@ -149,7 +151,7 @@ public sealed partial class AttachedImageServiceTests
         var thread = Chat(this.Message(QUESTION, "note.png"));
 
         await using var action = this.guardService.BeginAction();
-        await this.service.PrepareAsync(thread, this.localProvider, action);
+        await this.service.PrepareAsync(thread, this.localProvider, within: action);
         var text = await this.TextForTheModelAsync(thread);
         var reported = action.PendingResults.Select(result => result.Source).ToList();
         action.PendingResults.Clear();
@@ -532,6 +534,60 @@ public sealed partial class AttachedImageServiceTests
 
         await Assert.ThatAsync(() => preparing, Throws.InstanceOf<OperationCanceledException>());
         Assert.That(PreparedOf(thread).Delivery, Is.EqualTo(ImageDelivery.NOT_PREPARED), "The decision of the last request does not count for this one.");
+    }
+
+    [Test]
+    public async Task TheWaitingAnswerNamesTheModelOnlyWhileItDescribes()
+    {
+        var thread = Chat(this.Message(QUESTION, "first.png", "second.png"));
+        var answer = new ContentText();
+        var shown = new ConcurrentQueue<AIStudio.Settings.Provider?>();
+        answer.StreamingEvent = () =>
+        {
+            shown.Enqueue(answer.RuntimeImageDescriber);
+            return Task.CompletedTask;
+        };
+
+        await this.service.PrepareAsync(thread, this.localTextProvider, answer);
+        var shownWithoutModel = shown.ToList();
+        shown.Clear();
+
+        this.settingsManager.ConfigurationData.ImageDescription.PreselectedProvider = this.localProvider.Id;
+        await this.service.PrepareAsync(thread, this.localTextProvider, answer);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(shownWithoutModel, Is.Empty, "Nobody describes the images, so there is nothing to wait for.");
+            Assert.That(shown, Is.EqualTo(new[] { this.localProvider, null }), "It names the model which describes, not the one of the chat, and once for all images.");
+            Assert.That(answer.RuntimeImageDescriber, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task ADescriptionWhichFailsLeavesNoModelNamed()
+    {
+        this.descriptionOperation.BeforeAnswering = () => throw new InvalidOperationException("The connection broke.");
+        var answer = new ContentText();
+
+        await this.service.PrepareAsync(Chat(this.Message(QUESTION, "photo.png")), this.localProvider, answer);
+
+        Assert.That(answer.RuntimeImageDescriber, Is.Null, "The answer would otherwise claim to wait for a model which is done.");
+    }
+
+    [Test]
+    public void TheNoticeSaysWhatTheAIGetsOfAnImage()
+    {
+        var described = new AttachedImageCheck(ImageDelivery.DESCRIBED, AttachedImageIssue.NONE, this.cloudProvider);
+        this.UseMode(ImageInputMode.NATIVE);
+        var native = this.service.Check(this.localProvider, ChatRestrictions.NONE, AIStudio.Tools.Components.CHAT);
+        this.UseMode(ImageInputMode.DISABLED);
+        var leftOut = this.service.Check(this.localProvider, ChatRestrictions.NONE, AIStudio.Tools.Components.CHAT);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(described.Notice, Does.Contain(this.cloudProvider.Model.ToString()).And.Contain(this.cloudProvider.InstanceName));
+            Assert.That(new[] { described.Notice, native.Notice, leftOut.Notice }, Is.Unique);
+        }
     }
 
     private static ChatThread Chat(params ContentBlock[] blocks) => new()

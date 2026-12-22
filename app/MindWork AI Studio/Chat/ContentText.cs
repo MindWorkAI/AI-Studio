@@ -548,7 +548,7 @@ public sealed class ContentText : IContent
         {
             try
             {
-                await Program.SERVICE_PROVIDER.GetRequiredService<AttachedImageService>().PrepareAsync(chatThread, provider.CreateSettingsProvider(chatModel), token: token);
+                await Program.SERVICE_PROVIDER.GetRequiredService<AttachedImageService>().PrepareAsync(chatThread, provider.CreateSettingsProvider(chatModel), this, token: token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -809,6 +809,16 @@ public sealed class ContentText : IContent
     /// </remarks>
     [JsonIgnore]
     public PreparedImages RuntimePreparedImages { get; internal set; } = PreparedImages.NOT_PREPARED;
+
+    /// <summary>
+    /// The provider whose model describes the attached images before this answer is requested; null while nobody does.
+    /// </summary>
+    /// <remarks>
+    /// Describing takes a while and sends the images to a model which the user may not have expected, so the waiting
+    /// answer names it, see AttachedImageService.PrepareAsync.
+    /// </remarks>
+    [JsonIgnore]
+    public AIStudio.Settings.Provider? RuntimeImageDescriber { get; internal set; }
 
     /// <summary>
     /// What the model which describes the attached images is asked about them; empty for nothing in particular.

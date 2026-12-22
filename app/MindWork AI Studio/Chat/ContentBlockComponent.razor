@@ -232,7 +232,7 @@
                             @if (!textContent.ToolRuntimeStatus.IsRunning)
                             {
                                 <MudText Typo="Typo.body2" Class="mb-2">
-                                    @T("Processing the prompt...")
+                                    @this.GetWaitingText(textContent)
                                 </MudText>
                             }
                             <MudSkeleton Width="30%" Height="42px;"/>

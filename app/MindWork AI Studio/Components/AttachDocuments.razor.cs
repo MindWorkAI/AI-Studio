@@ -321,7 +321,7 @@ public partial class AttachDocuments : MSGComponentBase
             return;
 
         var previousAttachments = this.DocumentPaths.ToHashSet();
-        this.DocumentPaths = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.DocumentPaths, this.AttachDroppedPathsAsync, () => this.IsUnavailable, this.KeepPreviewedText);
+        this.DocumentPaths = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.DocumentPaths, this.AttachDroppedPathsAsync, () => this.IsUnavailable, this.KeepPreviewedText, imageCheck: this.CheckImages());
         var removedAttachments = previousAttachments.Except(this.DocumentPaths).ToList();
         foreach (var removedAttachment in removedAttachments)
             ManagedAttachment.TryDeleteOwnedFile(removedAttachment, this.OwnerChat?.ChatId);
@@ -442,8 +442,7 @@ public partial class AttachDocuments : MSGComponentBase
             canAddPandocFiles = pandocState.IsAvailable;
         }
 
-        // The provider was selected for its place, so its confidence covers the minimum of that place, and no component is needed here:
-        var imageCheck = this.ValidateMediaFileTypes ? this.AttachedImageService.Check(this.Provider ?? AIStudio.Settings.Provider.NONE, this.Restrictions, Tools.Components.NONE) : null;
+        var imageCheck = this.CheckImages();
         foreach (var path in regularPaths)
         {
             if (!canAddPandocFiles && FileTypes.RequiresPandoc(path))
@@ -523,6 +522,18 @@ public partial class AttachDocuments : MSGComponentBase
         return attached;
     }
 
+    /// <summary>
+    /// Tells what the AI gets of the attached images.
+    /// </summary>
+    /// <remarks>
+    /// The provider was selected for its place, so its confidence covers the minimum of that place, and no component is
+    /// needed here.
+    /// </remarks>
+    /// <returns>The check, or null where nobody knows yet, see ValidateMediaFileTypes.</returns>
+    private AttachedImageCheck? CheckImages() => this.ValidateMediaFileTypes
+        ? this.AttachedImageService.Check(this.Provider ?? AIStudio.Settings.Provider.NONE, this.Restrictions, Tools.Components.NONE)
+        : null;
+
     private static bool IsTranscribableMedia(string path) => FileTypes.IsAllowedPath(path, FileTypes.AUDIO) || FileTypes.IsAllowedPath(path, FileTypes.VIDEO);
 
     /// <summary>
@@ -537,6 +548,7 @@ public partial class AttachDocuments : MSGComponentBase
             { x => x.AttachPaths, this.AttachDroppedPathsAsync },
             { x => x.IsAttachingUnavailable, () => this.IsUnavailable },
             { x => x.KeepReadText, this.KeepPreviewedText },
+            { x => x.ImageCheck, this.CheckImages() },
         };
 
         await this.DialogService.ShowAsync<DocumentCheckDialog>(T("Document Preview"), dialogParameters, DialogOptions.FULLSCREEN);
