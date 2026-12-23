@@ -9633,12 +9633,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2591783227"] = "Ihre Vorber
 -- Your preparations in the BeyondFacts Lab, with their material and conversations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2591783227::INFORMAL"] = "Deine Vorbereitungen im BeyondFacts Lab mit ihrem Material und ihren Gesprächen."
 
--- The transcripts of the audio and video files in your local data sources.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T260303721"] = "Die Transkripte der Audio- und Videodateien in Ihren lokalen Datenquellen."
-
--- The transcripts of the audio and video files in your local data sources.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T260303721::INFORMAL"] = "Die Transkripte der Audio- und Videodateien in deinen lokalen Datenquellen."
-
 -- Explanation
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2840582448"] = "Erklärung"
 
@@ -9680,6 +9674,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3156743605::INFORMAL"] = "D
 
 -- Content
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3244793698"] = "Inhalt"
+
+-- The transcripts of the audio and video files in your local data sources, and of those which the AI had transcribed in your folders. AI Studio removes the latter when nobody used them for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T328822212"] = "Die Transkripte von Audio- und Videodateien in Ihren lokalen Datenquellen sowie von Dateien, die die KI in Ihren Ordnern transkribiert hat. AI Studio löscht die zuletzt genannten Transkripte, wenn sie 30 Tage lang von niemandem verwendet wurden."
+
+-- The transcripts of the audio and video files in your local data sources, and of those which the AI had transcribed in your folders. AI Studio removes the latter when nobody used them for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T328822212::INFORMAL"] = "Die Transkripte von Audio- und Videodateien in deinen lokalen Datenquellen sowie von Dateien, die die KI in deinen Ordnern transkribiert hat. AI Studio löscht die zuletzt genannten Transkripte, wenn sie 30 Tage lang von niemandem verwendet wurden."
 
 -- The embeddings of your local data sources.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3301102729"] = "Die Einbettungen Ihrer lokalen Datenquellen."
@@ -9758,12 +9758,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T790727583"] = "Ihre Einstel
 
 -- Your settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T790727583::INFORMAL"] = "Deine Einstellungen."
-
--- The transcripts of the audio and video files which the AI had transcribed in your folders. AI Studio removes a transcript which nobody used for 30 days.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T812688673"] = "Die Transkripte der Audio- und Videodateien, die die KI in Ihren Ordnern hat transkribieren lassen. AI Studio löscht Transkripte, die 30 Tage lang nicht verwendet wurden."
-
--- The transcripts of the audio and video files which the AI had transcribed in your folders. AI Studio removes a transcript which nobody used for 30 days.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T812688673::INFORMAL"] = "Die Transkripte der Audio- und Videodateien, die die KI in deinen Ordnern hat transkribieren lassen. AI Studio löscht Transkripte, die 30 Tage lang nicht verwendet wurden."
 
 -- The following is meant for experts who back up their computer with a tool of their own.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T813925103"] = "Das Folgende richtet sich an Experten, die ihren Rechner mit einem eigenen Programm sichern."
