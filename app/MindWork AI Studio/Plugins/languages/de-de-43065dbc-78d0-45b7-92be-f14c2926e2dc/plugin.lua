@@ -9759,6 +9759,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T790727583"] = "Ihre Einstel
 -- Your settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T790727583::INFORMAL"] = "Deine Einstellungen."
 
+-- The transcripts of the audio and video files which the AI had transcribed in your folders. AI Studio removes a transcript which nobody used for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T812688673"] = "Die Transkripte der Audio- und Videodateien, die die KI in Ihren Ordnern transkribiert hat. AI Studio löscht Transkripte, die 30 Tage lang nicht verwendet wurden."
+
+-- The transcripts of the audio and video files which the AI had transcribed in your folders. AI Studio removes a transcript which nobody used for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T812688673::INFORMAL"] = "Die Transkripte der Audio- und Videodateien, die die KI in deinen Ordnern transkribiert hat. AI Studio löscht Transkripte, die 30 Tage lang nicht verwendet wurden."
+
 -- The following is meant for experts who back up their computer with a tool of their own.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T813925103"] = "Das Folgende richtet sich an Experten, die ihren Rechner mit einem eigenen Programm sichern."
 
@@ -10839,23 +10845,8 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MANDATORYINFODISPLAY::T941885055"] = "Bit
 -- Please review this text again. The content was changed.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MANDATORYINFODISPLAY::T941885055::INFORMAL"] = "Bitte lies diesen Text erneut durch. Der Inhalt wurde geändert."
 
--- Waiting to prepare media
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MEDIATRANSCRIPTIONSTATUS::T1167267986"] = "Warten, bis die Medien vorbereitet sind"
-
 -- Stop media transcription
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MEDIATRANSCRIPTIONSTATUS::T1868377405"] = "Medientranskription stoppen"
-
--- Stopping media transcription
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MEDIATRANSCRIPTIONSTATUS::T1878101489"] = "Transkription von Medien wird beendet"
-
--- Inspecting media
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MEDIATRANSCRIPTIONSTATUS::T2431421733"] = "Medien werden geprüft"
-
--- Transcribing
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MEDIATRANSCRIPTIONSTATUS::T2938661425"] = "Transkribieren"
-
--- Preparing audio
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MEDIATRANSCRIPTIONSTATUS::T3200155905"] = "Audio wird vorbereitet"
 
 -- Given that my employer's workplace uses both Windows and Linux, I wanted a cross-platform solution that would work seamlessly across all major operating systems, including macOS. Additionally, I wanted to demonstrate that it is possible to create modern, efficient, cross-platform applications without resorting to Electron bloatware. The combination of .NET and Rust with Tauri proved to be an excellent technology stack for building such robust applications.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MOTIVATION::T1057189794"] = "Da mein Arbeitgeber sowohl Windows als auch Linux am Arbeitsplatz nutzt, wollte ich eine plattformübergreifende Lösung, die nahtlos auf allen wichtigen Betriebssystemen, einschließlich macOS, funktioniert. Außerdem wollte ich zeigen, dass es möglich ist, moderne, effiziente und plattformübergreifende Anwendungen zu erstellen, ohne auf Software-Ballast, wie z. B. das Electron-Framework, zurückzugreifen. Die Kombination aus .NET und Rust mit Tauri hat sich dabei als hervorragender Technologie-Stack für den Bau solch robuster Anwendungen erwiesen."
@@ -11631,12 +11622,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1666052109::
 -- seconds
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1723256298"] = "Sekunden"
 
--- Select a transcription provider for transcribing your voice. Without a selected provider, dictation and transcription features will be disabled.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1834486728"] = "Wählen Sie für die Transkription Ihrer Stimme einen Anbieter für Transkriptionen aus. Ohne einen ausgewählten Anbieter wird die Diktier- und Transkriptions-Funktion deaktiviert."
-
--- Select a transcription provider for transcribing your voice. Without a selected provider, dictation and transcription features will be disabled.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1834486728::INFORMAL"] = "Wähle für die Transkription deiner Stimme einen Anbieter für Transkriptionen aus. Ohne einen ausgewählten Anbieter wird die Diktier- und Transkriptions-Funktion deaktiviert."
-
 -- Higher bitrates can improve transcription accuracy, especially for quiet or noisy recordings, at the cost of a larger upload to the transcription provider. 128 kbps is recommended.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1859657826"] = "Höhere Bitraten können die Genauigkeit der Transkription verbessern, insbesondere bei leisen oder verrauschten Aufnahmen. Dafür wird eine größere Datei an den Anbieter der Transkription übertragen. Empfohlen werden 128 kbit/s."
 
@@ -11900,6 +11885,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T654667432"] 
 
 -- Choose the color theme that best suits for you.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T654667432::INFORMAL"] = "Wähle das Farbschema, das am besten zu dir passt."
+
+-- Select the provider that transcribes your voice as well as audio and video files. Without a selected provider, dictation and transcription features will be disabled.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T702381363"] = "Wählen Sie den Anbieter aus, der Ihre Spracheingaben sowie Audio- und Videodateien transkribiert. Ohne ausgewählten Anbieter sind die Diktier- und Transkriptionsfunktionen deaktiviert."
+
+-- Select the provider that transcribes your voice as well as audio and video files. Without a selected provider, dictation and transcription features will be disabled.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T702381363::INFORMAL"] = "Wähle den Anbieter aus, der deine Spracheingaben sowie Audio- und Videodateien transkribiert. Ohne ausgewählten Anbieter sind die Diktier- und Transkriptionsfunktionen deaktiviert."
 
 -- Should updates be installed automatically or manually?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T707880477"] = "Sollen Updates automatisch oder manuell installiert werden?"
@@ -23598,6 +23589,21 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILBOXPROVIDERTEMPLATEEXTENSIONS::T4026
 -- Edit Mailbox
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAILBOXEDITING::T3250445637"] = "Postfach bearbeiten"
 
+-- Waiting to prepare media
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MEDIA::MEDIATRANSCRIPTIONPHASEEXTENSIONS::T1167267986"] = "Warten auf die Medienvorbereitung"
+
+-- Stopping media transcription
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MEDIA::MEDIATRANSCRIPTIONPHASEEXTENSIONS::T1878101489"] = "Medientranskription wird gestoppt"
+
+-- Inspecting media
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MEDIA::MEDIATRANSCRIPTIONPHASEEXTENSIONS::T2431421733"] = "Medien werden analysiert"
+
+-- Transcribing
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MEDIA::MEDIATRANSCRIPTIONPHASEEXTENSIONS::T2938661425"] = "Transkribieren"
+
+-- Preparing audio
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MEDIA::MEDIATRANSCRIPTIONPHASEEXTENSIONS::T3200155905"] = "Audio wird vorbereitet"
+
 -- The transcription provider returned an empty transcript.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MEDIA::PERSISTENTMEDIATRANSCRIPT::T1080540822"] = "Der Transkriptionsanbieter hat ein leeres Transkript zurückgegeben."
 
@@ -27432,17 +27438,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Searching your company's wiki requires a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T882060522::INFORMAL"] = "Für die Suche im Wiki deines Unternehmens ist ein Anbieter mit dem Vertrauensniveau „Hoch“ erforderlich."
 
+-- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, learn what your images show, and transcribe your audio and video files. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T3572575859"] = "Ermöglicht der KI, Dateien auf Ihrem Computer anhand ihrer Namen zu finden, ihren Inhalt und Speicherort einzusehen, nach Wörtern zu durchsuchen und abschnittsweise zu lesen. Außerdem kann sie erkennen, was Ihre Bilder zeigen, und Ihre Audio- und Videodateien transkribieren. Sie bestätigen jeden Aufruf."
+
+-- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, learn what your images show, and transcribe your audio and video files. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T3572575859::INFORMAL"] = "Ermöglicht der KI, Dateien auf deinem Computer anhand ihrer Namen zu finden, ihren Inhalt und Speicherort einzusehen, nach Wörtern zu durchsuchen und abschnittsweise zu lesen. Außerdem kann sie erkennen, was deine Bilder zeigen, und deine Audio- und Videodateien transkribieren. Du bestätigst jeden Aufruf."
+
 -- Files
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T3877444400"] = "Dateien"
 
--- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, and learn what your images show. You confirm every call.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T454826426"] = "Ermöglicht der KI, Dateien auf Ihrem Rechner anhand ihrer Namen zu finden, zu sehen, was darin wo steht, sie nach Wörtern zu durchsuchen, sie in Teilen zu lesen und zu erfahren, was Ihre Bilder zeigen. Sie bestätigen jeden Aufruf."
-
--- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, and learn what your images show. You confirm every call.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T454826426::INFORMAL"] = "Ermöglicht der KI, Dateien auf deinem Rechner anhand ihrer Namen zu finden, zu sehen, was darin wo steht, sie nach Wörtern zu durchsuchen, sie in Teilen zu lesen und zu erfahren, was deine Bilder zeigen. Du bestätigst jeden Aufruf."
-
 -- The context window of the current AI model is nearly full, so AI Studio did not read the file. A new chat has room for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLREADING::T1601208258"] = "Das Kontextfenster des aktuellen KI-Modells ist fast voll, daher hat AI Studio die Datei nicht gelesen. Ein neuer Chat hat dafür Platz."
+
+-- The file is a recording, so the AI gets its transcript.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLREADING::T2960813846"] = "Die Datei ist eine Aufnahme, daher erhält die KI das dazugehörige Transkript."
 
 -- The file lies in a data source which the current AI model may not see, so AI Studio did not read it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLREADING::T3665373318"] = "Die Datei liegt in einer Datenquelle, die das aktuelle KI-Modell nicht sehen darf, deshalb hat AI Studio sie nicht gelesen."
@@ -27603,8 +27612,8 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to read slides {0} to {1} of the file '{2}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T1494907546"] = "Die KI möchte die Folien {0} bis {1} der Datei „{2}“ lesen."
 
--- The AI received the first {0} characters of this part already, so it reads on behind them.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T2057583515"] = "Die KI hat die ersten {0} Zeichen dieses Teils bereits erhalten und liest daher dahinter weiter."
+-- It starts behind the first {0} characters of this part.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T1547071642"] = "Es beginnt nach den ersten {0} Zeichen dieses Abschnitts."
 
 -- The AI wants to read line {0} of the file '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T2688122283"] = "Die KI möchte Zeile {0} der Datei „{1}“ lesen."
@@ -27737,6 +27746,36 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- It searches from row {0} on.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T588610151"] = "Die Suche beginnt bei Zeile {0}."
+
+-- No transcription provider is configured which may hear this recording, so AI Studio did not transcribe it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T1705190644"] = "Es ist kein Transkriptionsanbieter eingerichtet, der diese Aufnahme anhören kann. Daher hat AI Studio sie nicht transkribiert."
+
+-- AI Studio could not transcribe the recording '{0}': {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T1905306777"] = "AI Studio konnte die Aufnahme „{0}“ nicht transkribieren: {1}"
+
+-- No transcription provider is configured which may hear this recording, so AI Studio can only use a transcript it already has.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T2260568129"] = "Es ist kein Transkriptionsanbieter eingerichtet, der diese Aufnahme anhören kann. Daher kann AI Studio nur ein bereits vorhandenes Transkript verwenden."
+
+-- AI Studio sends the sound of the recording to the provider '{0}', which transcribes it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T3511009240"] = "AI Studio sendet den Ton der Aufnahme an den Anbieter „{0}“, der ihn transkribiert."
+
+-- AI Studio sends the sound of the recording to the model '{0}' of the provider '{1}', which transcribes it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T3654116628"] = "AI Studio sendet die Audiodaten der Aufnahme an das Modell '{0}' des Anbieters '{1}', das sie transkribiert."
+
+-- The AI wants to get the transcript of the recording '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T3772373710"] = "Die KI möchte das Transkript der Aufnahme „{0}“ abrufen."
+
+-- When AI Studio already has a transcript of this recording, it uses that one and sends nothing.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T385249783"] = "Wenn AI Studio bereits ein Transkript dieser Aufnahme hat, verwendet es dieses und sendet nichts."
+
+-- Transcribe Audio and Video
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T413372786"] = "Audio und Video transkribieren"
+
+-- Lets the AI learn what is said in the audio and video files on your computer. The transcription provider from the app settings transcribes them. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T614556150"] = "Ermöglicht der KI, zu erfassen, was in den Audio- und Videodateien auf Ihrem Computer gesagt wird. Diese werden vom in den App-Einstellungen festgelegten Transkriptionsanbieter transkribiert. Sie bestätigen jeden Aufruf."
+
+-- Lets the AI learn what is said in the audio and video files on your computer. The transcription provider from the app settings transcribes them. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T614556150::INFORMAL"] = "Ermöglicht der KI, zu erfassen, was in den Audio- und Videodateien auf deinem Computer gesagt wird. Diese werden vom in den App-Einstellungen festgelegten Transkriptionsanbieter transkribiert. Du bestätigst jeden Aufruf."
 
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "In diesem Chat können derzeit in keinem Postfach E-Mails gezählt werden."
