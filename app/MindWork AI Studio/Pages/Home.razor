@@ -49,7 +49,7 @@
                 @if (this.SettingsManager.ConfigurationData.App.ShowLastChangelog)
                 {
                     <ExpansionPanel HeaderIcon="@AppIcons.CHANGELOG" HeaderText="@T("Last Changelog")" IsExpanded="@this.IsPanelExpanded(PANEL_ID_LAST_CHANGELOG)" ExpandedChanged="@(isExpanded => this.SetPanelExpanded(PANEL_ID_LAST_CHANGELOG, isExpanded))">
-                        <MudMarkdown Value="@this.LastChangeContent" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
+                        <HighlightedMarkdown Value="@this.LastChangeContent" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
                     </ExpansionPanel>
                 }
 
@@ -63,7 +63,7 @@
                 @if (this.SettingsManager.ConfigurationData.App.ShowQuickStartGuide)
                 {
                     <ExpansionPanel HeaderIcon="@AppIcons.QUICK_START" HeaderText="@T("Quick Start Guide")" IsExpanded="@this.IsPanelExpanded(PANEL_ID_QUICK_START_GUIDE)" ExpandedChanged="@(isExpanded => this.SetPanelExpanded(PANEL_ID_QUICK_START_GUIDE, isExpanded))">
-                        <MudMarkdown Props="Markdown.DefaultConfig" Value="@QUICK_START_GUIDE" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
+                        <HighlightedMarkdown Props="Markdown.DefaultConfig" Value="@QUICK_START_GUIDE" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
                     </ExpansionPanel>
                 }
             </MudExpansionPanels>

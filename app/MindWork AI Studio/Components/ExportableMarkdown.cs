@@ -23,7 +23,7 @@ public sealed class ExportableMarkdown : HighlightedMarkdown
 {
     /// <summary>
     /// The files of the message, as PlainFileExport.ExtractFiles read them out of its text. Without
-    /// any, this renders exactly as MudMarkdown does.
+    /// any, this renders exactly as HighlightedMarkdown does.
     /// </summary>
     [Parameter]
     public IReadOnlyList<MessageFile> Files { get; set; } = [];

@@ -38,7 +38,7 @@
                         @context.Name
                     </MudTd>
                     <MudTd>
-                        <MudMarkdown Value="@context.GetConfidence(this.SettingsManager).Description" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
+                        <HighlightedMarkdown Value="@context.GetConfidence(this.SettingsManager).Description" MarkdownPipeline="Markdown.SAFE_MARKDOWN_PIPELINE"/>
                         @if (this.SettingsManager.IsProviderProhibited(context))
                         {
                             <MudAlert Severity="Severity.Warning" Dense="@true" Class="mt-2">

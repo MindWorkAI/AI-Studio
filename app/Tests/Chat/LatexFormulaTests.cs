@@ -15,6 +15,9 @@ public sealed class LatexFormulaTests
     [TestCase(@"\begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}")]
     [TestCase("\\begin{align}\n  a &= b \\\\\n  c &= d\n\\end{align}")]
     [TestCase(@"f(x) = \begin{cases} 1 & x > 0 \\ 0 & \text{otherwise} \end{cases}")]
+    [TestCase(@"\begin{dcases} \frac{1}{x} & x > 0 \\ 0 & x \le 0 \end{dcases}", Description = "An environment of the extension mathtools.")]
+    [TestCase(@"\begin{CD} A @>f>> B \end{CD}", Description = "An environment of the extension amscd.")]
+    [TestCase(@"\ce{2 H2 + O2 -> 2 H2O}", Description = "A command of the extension mhchem.")]
     [TestCase(@"x_{max} = \max_i x_i", Description = "A word inside braces is part of the formula.")]
     [TestCase(@"\lim_{n \to \infty} \left\{ a_n \right\}")]
     public void AFormulaIsAFormula(string latex)

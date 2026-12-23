@@ -1,4 +1,7 @@
 using Markdig;
+using Markdig.Extensions.Tables;
+using Markdig.Extensions.TaskLists;
+using Markdig.Parsers.Inlines;
 using Markdig.Renderers;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -8,7 +11,8 @@ namespace AIStudio.Tools;
 /// <summary>
 /// Keeps a Markdown text which AI Studio shows from loading anything by itself and from leading anywhere but to the web,
 /// a mail address, or a phone number: an image from the web becomes a link, any other image which is not embedded into the
-/// text becomes its description, and any other link becomes its text.
+/// text becomes its description, and any other link becomes its text. It also turns what MudMarkdown leaves out, such as
+/// the boxes of tasks and footnotes, into something which MudMarkdown shows.
 /// </summary>
 /// <remarks>
 /// A model writes the addresses of the images in its answer, and a prompt injection may steer it. Loading such an image
@@ -38,6 +42,9 @@ public sealed class MarkdownDisplayExtension : IMarkdownExtension
         // Setting up the same builder twice must not apply the rules twice:
         pipeline.DocumentProcessed -= ApplyRules;
         pipeline.DocumentProcessed += ApplyRules;
+        pipeline.InlineParsers.Replace<TaskListInlineParser>(new TaskBoxParser());
+        if (!pipeline.InlineParsers.Contains<FootnoteMarkParser>())
+            pipeline.InlineParsers.InsertBefore<LinkInlineParser>(new FootnoteMarkParser());
     }
 
     /// <inheritdoc />
@@ -47,10 +54,21 @@ public sealed class MarkdownDisplayExtension : IMarkdownExtension
 
     private static void ApplyRules(MarkdownDocument document)
     {
+        // The footnotes come first, so that the rules reach a note which Markdig dropped:
+        MarkdownFootnotes.Show(document);
+
         // The rules move and remove elements, so they need a list of their own to walk along. MudMarkdown leaves out a
         // character written as an entity, such as "&amp;", so it becomes the character itself:
         foreach (var entity in document.Descendants<HtmlEntityInline>().ToList())
             entity.ReplaceBy(new LiteralInline(entity.Transcoded));
+
+        // It leaves out the box of a task as well, so the box becomes a character, the same one as in a Word document:
+        foreach (var task in document.Descendants<TaskList>().ToList())
+            task.ReplaceBy(new LiteralInline(task.Checked ? "☑" : "☐"));
+
+        // And a table which has nothing but its header, unless another row follows:
+        foreach (var table in document.Descendants<Table>().Where(table => table.Count is 1).ToList())
+            table.Add(new TableRow());
 
         foreach (var autolink in document.Descendants<AutolinkInline>().ToList())
             ReplaceByLink(autolink);

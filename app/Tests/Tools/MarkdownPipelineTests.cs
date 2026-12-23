@@ -276,10 +276,12 @@ public sealed partial class MarkdownPipelineTests
     }
 
     /// <summary>
-    /// Checks that every component which shows Markdown names a pipeline which keeps the text from loading images.
+    /// Checks that every component which shows Markdown names a pipeline which keeps the text from loading images, and that
+    /// none of them uses MudMarkdown itself.
     /// </summary>
     /// <remarks>
-    /// Without a pipeline, MudMarkdown takes one of its own, which allows images and HTML.
+    /// Without a pipeline, MudMarkdown takes one of its own, which allows images and HTML. HighlightedMarkdown and what
+    /// derives from it show the parts of a text which MudMarkdown leaves out.
     /// </remarks>
     [Test]
     public void EveryTextIsShownWithAPipelineForShowing()
@@ -296,6 +298,7 @@ public sealed partial class MarkdownPipelineTests
         {
             Assert.That(tags, Has.Count.GreaterThan(15), "The test found too few components which show Markdown.");
             Assert.That(tags.Where(tag => !DisplayPipeline().IsMatch(tag)), Is.Empty);
+            Assert.That(tags.Where(tag => tag.Contains($"<{nameof(MudMarkdown)} ")), Is.Empty, "Use HighlightedMarkdown, which shows more parts of a text than MudMarkdown does.");
             Assert.That(files.Where(file => components.Any(component => file.Text.Contains($"OpenComponent<{component}>"))).Select(file => file.Name), Is.Empty, "This test only reads the tags of components.");
         }
     }

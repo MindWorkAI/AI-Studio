@@ -20875,6 +20875,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3527399572::INFORMAL"] = "AI Stu
 -- Copies the certificate bundle path to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3550115021"] = "Copies the certificate bundle path to the clipboard"
 
+-- We use this library to typeset the formulas in chats, such as mathematical and chemical equations.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3554764085"] = "We use this library to typeset the formulas in chats, such as mathematical and chemical equations."
+
 -- Motivation
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3563271893"] = "Motivation"
 
