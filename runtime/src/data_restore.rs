@@ -52,7 +52,7 @@ const SETTINGS_FILE_NAME: &str = "settings.json";
 /// (`DataBackupContents`) includes. The runtime refuses a plan which names anything else, so that
 /// whatever goes wrong in the app, a restore never replaces the logs, the downloaded tools, or the
 /// data folder as a whole.
-const REPLACEABLE_ELEMENTS: [(Location, &str); 15] = [
+const REPLACEABLE_ELEMENTS: [(Location, &str); 14] = [
     (Location::ConfigDirectory, SETTINGS_FILE_NAME),
     (Location::DataDirectory, "workspaces/"),
     (Location::DataDirectory, "tempChats/"),
@@ -65,7 +65,6 @@ const REPLACEABLE_ELEMENTS: [(Location, &str); 15] = [
     (Location::DataDirectory, "databases/sqlite/"),
     (Location::DataDirectory, "databases/vector_database/stores/"),
     (Location::DataDirectory, "mediaTranscripts/"),
-    (Location::DataDirectory, "fileTranscripts/"),
     (Location::DataDirectory, "imageDescriptions/"),
     (Location::DataDirectory, "documentTemplateAnalyses/"),
 ];
@@ -814,21 +813,6 @@ mod tests {
         assert_eq!(outcome, Some(RestoreOutcome::Applied));
         assert_eq!(test.read(Location::DataDirectory, "mediaTranscripts/restored/transcript.md").as_deref(), Some("restored transcript"));
         assert!(!test.exists(Location::DataDirectory, "mediaTranscripts/current"));
-    }
-
-    #[test]
-    fn a_restore_replaces_the_transcripts_of_the_files_tools() {
-        let test = TestFolders::new();
-        test.write_current_data();
-        test.write(Location::DataDirectory, "fileTranscripts/current.md", "current transcript");
-        test.prepare_restore(r#"{ "location": "DATA_DIRECTORY", "relative_path": "fileTranscripts/", "keep": [] }"#);
-        test.write(Location::DataDirectory, ".restore-pending/fileTranscripts/restored.md", "restored transcript");
-
-        let outcome = apply_pending_restore_in(&test.folders(), &[]);
-
-        assert_eq!(outcome, Some(RestoreOutcome::Applied));
-        assert_eq!(test.read(Location::DataDirectory, "fileTranscripts/restored.md").as_deref(), Some("restored transcript"));
-        assert!(!test.exists(Location::DataDirectory, "fileTranscripts/current.md"));
     }
 
     #[test]

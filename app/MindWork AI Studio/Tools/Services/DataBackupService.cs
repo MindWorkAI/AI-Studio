@@ -255,9 +255,10 @@ public sealed class DataBackupService(ILogger<DataBackupService> logger, Setting
 
             //
             // The index knows which transcript belongs to which media file, so the transcripts are
-            // copied while the indexing pauses as well, and the backup holds both as they fit together:
+            // copied while the indexing pauses as well, and the backup holds both as they fit together.
+            // Those of the Files tools lie in the same folder and come along:
             //
-            await DataSourceTranscriptStore.CopyAllAsync(dataDirectory, preparation.StagingPath, token);
+            await MediaTranscriptFolder.CopyAllAsync(dataDirectory, preparation.StagingPath, token);
 
             return preparation.StagingPath;
         }

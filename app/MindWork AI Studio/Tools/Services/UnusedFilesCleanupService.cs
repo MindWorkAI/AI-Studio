@@ -40,7 +40,7 @@ public sealed class UnusedFilesCleanupService(ILogger<UnusedFilesCleanupService>
         if (removed > 0)
             logger.LogInformation("Removed {Count} descriptions of images which nobody used for {Days} days.", removed, ImageDescriptionStore.UNUSED_DAYS);
 
-        removed = UnusedFiles.Remove(Path.Combine(dataDirectory, FileTranscriptStore.DIRECTORY), TimeSpan.FromDays(FileTranscriptStore.UNUSED_DAYS), DateTimeOffset.UtcNow, logger, token);
+        removed = UnusedFiles.Remove(FileTranscriptStore.DirectoryIn(dataDirectory), TimeSpan.FromDays(FileTranscriptStore.UNUSED_DAYS), DateTimeOffset.UtcNow, logger, token);
         if (removed > 0)
             logger.LogInformation("Removed {Count} transcripts of recordings which nobody used for {Days} days.", removed, FileTranscriptStore.UNUSED_DAYS);
     }

@@ -22,6 +22,10 @@ public sealed class DataRestorePreparerTests
 
     private static readonly Guid CHAT_ID = Guid.Parse("8a1c4e7f-2b5d-4f9a-b3c6-0e2d4f6a8b1c");
 
+    private const string DATA_SOURCE_TRANSCRIPT = "mediaTranscripts/5c9e2a7b-1d3f-4b6e-8a0c-2e4f6b8d0a1c/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.md";
+
+    private const string FILES_TOOLS_TRANSCRIPT = "mediaTranscripts/files/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.md";
+
     private static readonly DateTime CHAT_LAST_CHANGED = new(2026, 9, 1, 8, 30, 0, DateTimeKind.Local);
 
     private string testDirectory = string.Empty;
@@ -78,6 +82,29 @@ public sealed class DataRestorePreparerTests
             Assert.That(result.Success, Is.True, result.Issue);
             Assert.That(plan.Elements.Select(element => element.RelativePath), Does.Contain("databases/provenance/"), "The chats of the backup refer to the contents in its store, so both are replaced together, whether the backup holds the indexes or not.");
             Assert.That(File.ReadAllText(Path.Combine(dataPending, "databases", "provenance", "provenance.sqlite3")), Is.EqualTo("the provenance store"));
+        }
+    }
+
+    /// <summary>
+    /// Checks that a backup without transcripts of the Files tools, such as one of v26.12.1, does not cost those on the
+    /// computer: they lie in the folder which the restore replaces for the data sources.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TheTranscriptsOfTheFilesToolsStayUnlessTheBackupBringsSome(bool backupHoldsThem)
+    {
+        await this.WriteBackupAsync("26.10.1", "V6", withDataSourceTranscript: true, withFilesToolsTranscript: backupHoldsThem);
+
+        var result = await DataRestorePreparer.PrepareAsync(this.ArchivePath, this.Target, null, CancellationToken.None);
+        var dataPending = Path.Combine(this.Target.DataDirectory, ".restore-pending");
+        var plan = JsonSerializer.Deserialize<DataRestorePlan>(await File.ReadAllTextAsync(Path.Combine(dataPending, DataRestoreFormat.PLAN_FILE_NAME)), DataBackupFormat.JSON_OPTIONS)!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Success, Is.True, result.Issue);
+            Assert.That(plan.Elements.Single(element => element.RelativePath == "mediaTranscripts/").Keep, Is.EqualTo(backupHoldsThem ? [] : (string[])["mediaTranscripts/files/"]));
+            Assert.That(File.Exists(Path.Combine(dataPending, DATA_SOURCE_TRANSCRIPT)), Is.True);
+            Assert.That(File.Exists(Path.Combine(dataPending, FILES_TOOLS_TRANSCRIPT)), Is.EqualTo(backupHoldsThem));
         }
     }
 
@@ -140,7 +167,9 @@ public sealed class DataRestorePreparerTests
     /// <param name="settingsVersion">The version of the settings the manifest names.</param>
     /// <param name="damageThread">Whether to change the chat thread after the manifest noted its hash.</param>
     /// <param name="withProvenanceStore">Whether the data folder holds a provenance store.</param>
-    private async Task WriteBackupAsync(string appVersion, string settingsVersion, bool damageThread = false, bool withProvenanceStore = false)
+    /// <param name="withDataSourceTranscript">Whether a data source has a transcript. The backup then holds the indexes.</param>
+    /// <param name="withFilesToolsTranscript">Whether the Files tools have a transcript.</param>
+    private async Task WriteBackupAsync(string appVersion, string settingsVersion, bool damageThread = false, bool withProvenanceStore = false, bool withDataSourceTranscript = false, bool withFilesToolsTranscript = false)
     {
         var sourceDataDirectory = Path.Combine(this.testDirectory, "source-data");
         var threadPath = Path.Combine(sourceDataDirectory, "workspaces", WORKSPACE_ID.ToString(), CHAT_ID.ToString(), "thread.json");
@@ -151,8 +180,15 @@ public sealed class DataRestorePreparerTests
         if (withProvenanceStore)
             WriteFile(Path.Combine(sourceDataDirectory, "databases", "provenance", "provenance.sqlite3"), "the provenance store");
 
-        var sources = new DataBackupSources(sourceDataDirectory, Path.Combine(this.testDirectory, "source-config"), """{ "Version": "V6" }""", string.Empty, []);
-        var manifest = new DataBackupManifest(DataBackupFormat.FORMAT_VERSION, appVersion, settingsVersion, DateTimeOffset.UtcNow, sourceDataDirectory, string.Empty, false, []);
+        var indexCopiesDirectory = withDataSourceTranscript ? Path.Combine(this.testDirectory, "index-copies") : string.Empty;
+        if (withDataSourceTranscript)
+            WriteFile(Path.Combine(indexCopiesDirectory, DATA_SOURCE_TRANSCRIPT), "Transcript");
+
+        if (withFilesToolsTranscript)
+            WriteFile(Path.Combine(indexCopiesDirectory, FILES_TOOLS_TRANSCRIPT), "Transcript");
+
+        var sources = new DataBackupSources(sourceDataDirectory, Path.Combine(this.testDirectory, "source-config"), """{ "Version": "V6" }""", indexCopiesDirectory, []);
+        var manifest = new DataBackupManifest(DataBackupFormat.FORMAT_VERSION, appVersion, settingsVersion, DateTimeOffset.UtcNow, sourceDataDirectory, string.Empty, withDataSourceTranscript, []);
         await using (var archiveStream = File.Create(this.ArchivePath))
             await DataBackupWriter.WriteAsync(archiveStream, sources, manifest, null, CancellationToken.None);
 

@@ -46,7 +46,7 @@ public sealed class FileTranscriptStoreTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(slot.Path, Is.EqualTo(Path.Join(this.dataDirectory, "fileTranscripts", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad.md")));
+            Assert.That(slot.Path, Is.EqualTo(Path.Join(this.dataDirectory, "mediaTranscripts", "files", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad.md")));
             Assert.That(await store.ResolveAsync(copy, CancellationToken.None), Is.EqualTo(slot));
         }
     }

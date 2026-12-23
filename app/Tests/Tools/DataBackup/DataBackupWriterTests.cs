@@ -27,7 +27,7 @@ public sealed class DataBackupWriterTests
 
     private const string MEDIA_TRANSCRIPT = "mediaTranscripts/5c9e2a7b-1d3f-4b6e-8a0c-2e4f6b8d0a1c/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.md";
 
-    private const string FILE_TRANSCRIPT = "fileTranscripts/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.md";
+    private const string FILE_TRANSCRIPT = "mediaTranscripts/files/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.md";
 
     private const string IMAGE_DESCRIPTION = "imageDescriptions/fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210.json";
 
@@ -62,7 +62,6 @@ public sealed class DataBackupWriterTests
         this.WriteDataFile("visualBriefings/briefing/manifest.json", "{}");
         this.WriteDataFile("beyondFactsLab/preparation/project.json", "{}");
         this.WriteDataFile("modelComparisons/presets/preset.json", "{}");
-        this.WriteDataFile(FILE_TRANSCRIPT, "Transcript");
         this.WriteDataFile(IMAGE_DESCRIPTION, "{}");
         this.WriteDataFile(DOCUMENT_TEMPLATE_ANALYSIS, "{}");
         this.WriteDataFile("tmp/operation/transcript.md", "temporary");
@@ -71,11 +70,13 @@ public sealed class DataBackupWriterTests
         this.WriteDataFile("databases/provenance/provenance.sqlite3-wal", "the write-ahead log of the provenance store");
         this.WriteDataFile("databases/vector_database/stores/store_1/segments/segment", "the store while AI Studio writes to it");
         this.WriteDataFile(MEDIA_TRANSCRIPT, "the transcript while AI Studio writes it");
+        this.WriteDataFile(FILE_TRANSCRIPT, "the transcript of the Files tools while AI Studio writes it");
 
         WriteFile(Path.Combine(this.ConfigDirectory, "settings.json"), "the settings on the disk, with the objects of the organization");
         WriteFile(Path.Combine(this.IndexCopiesDirectory, "databases", "sqlite", "rag-index.sqlite3"), "the copy of the index");
         WriteFile(Path.Combine(this.IndexCopiesDirectory, "databases", "vector_database", "stores", "store_1", "segments", "segment"), "the copy of the store");
         WriteFile(Path.Combine(this.IndexCopiesDirectory, MEDIA_TRANSCRIPT), "the copy of the transcript");
+        WriteFile(Path.Combine(this.IndexCopiesDirectory, FILE_TRANSCRIPT), "the copy of the transcript of the Files tools");
         WriteFile(Path.Combine(this.ProvenanceCopyDirectory, "databases", "provenance", "provenance.sqlite3"), "the copy of the provenance store");
     }
 
@@ -121,6 +122,7 @@ public sealed class DataBackupWriterTests
             Assert.That(archive["data/databases/sqlite/rag-index.sqlite3"], Is.EqualTo("the copy of the index"));
             Assert.That(archive["data/databases/vector_database/stores/store_1/segments/segment"], Is.EqualTo("the copy of the store"));
             Assert.That(archive[$"data/{MEDIA_TRANSCRIPT}"], Is.EqualTo("the copy of the transcript"), "The transcripts are copied together with the index they belong to.");
+            Assert.That(archive[$"data/{FILE_TRANSCRIPT}"], Is.EqualTo("the copy of the transcript of the Files tools"), "They share a folder with those of the data sources, so they come from the copies as well.");
         }
     }
 

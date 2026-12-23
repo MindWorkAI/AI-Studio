@@ -62,15 +62,10 @@ public enum DataBackupEntryKind
     VECTOR_STORES,
 
     /// <summary>
-    /// The transcripts of the audio and video files of the data sources. Making them again costs money.
+    /// The transcripts of the audio and video files of the data sources, and of those which an AI had transcribed with
+    /// the Files tools. Making them again costs money.
     /// </summary>
     MEDIA_TRANSCRIPTS,
-
-    /// <summary>
-    /// The transcripts of the audio and video files which an AI had transcribed with the Files tools. Making them again
-    /// costs money.
-    /// </summary>
-    FILE_TRANSCRIPTS,
 
     /// <summary>
     /// The descriptions of the images which users attached or which the AI read in their folders, and the answers about
