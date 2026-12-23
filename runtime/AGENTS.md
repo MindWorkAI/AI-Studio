@@ -23,6 +23,7 @@ Key modules:
   - `chunk.rs`, `error.rs` - What every reader yields, and the codes of its failures
   - `outline.rs`, `search.rs`, `phrases.rs` - The outline of a file, and the search in a file
   - `test_support.rs` - The files and helpers the tests of these modules share
+- `image.rs` - Prepares images for AI models and for visual briefings; `image/jpeg.rs` reads JPEG images, and `image/file_source.rs` the files, see "Images are read piece by piece"
 - `encryption.rs` - AES-256-CBC encryption for sensitive data
 - `pandoc.rs` - Integration with Pandoc for document conversion
 - `log.rs` - Logging infrastructure using `flexi_logger`
@@ -105,6 +106,18 @@ was doing. Therefore:
   that, or give its call a client of its own with a timeout that covers the work, as
   `updateInstallationHttp` does for `install_update`, which downloads the update.
 - Work which has to go on after the app stopped waiting runs in `tokio::spawn`.
+
+**Images are read piece by piece,** and only through `decode_oriented` in `image.rs`. A photo or a scan
+may be larger than the memory of a small computer. Therefore:
+
+- Never decode a JPEG image with the `image` crate: its decoder loads the whole file into memory before
+  any limit applies. `image/jpeg.rs` uses `zune-jpeg` directly and scales a large image down while reading
+  it. Take the dimensions of the source from `OrientedImage`, since it may hold fewer pixels than the file.
+- Refuse an image before its memory is reserved. Everything a decoder holds counts against the limit in
+  `ensure_decoding_memory`, not only the pixels: a progressive JPEG image, e.g., needs twice as much and
+  more. The decoder for WebP cannot read a lossy image piece by piece, so there the file counts twice.
+- Hand a decoder the file as a `FileSource`, and ask `into_failure` afterward: `zune-jpeg` takes a failed read
+  for the end of the file, and a photo on a lost network drive would end in gray without any error.
 
 **The runtime writes no temporary files of its own into the temporary folder of the system,** whose memory
 it would take on many Linux systems, and always in a Flatpak. The .NET app keeps its temporary files in `tmp/`

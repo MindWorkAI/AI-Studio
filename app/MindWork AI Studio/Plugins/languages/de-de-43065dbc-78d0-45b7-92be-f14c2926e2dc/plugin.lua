@@ -20673,6 +20673,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2557066213"] = "Verwendete Open-
 -- development build, no support for automatic updates
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2582380608"] = "Entwicklerversion, keine Unterstützung für automatische Updates"
 
+-- We use this library to read JPEG images piece by piece, so that AI Studio does not have to load the whole file into memory.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2599255564"] = "Wir nutzen diese Bibliothek, um JPEG-Bilder Stück für Stück zu lesen. So muss AI Studio nicht die ganze Datei in den Arbeitsspeicher laden."
+
 -- Build time
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T260228112"] = "Build-Zeit"
 
