@@ -45,6 +45,7 @@ public static class Markdown
     public static readonly MarkdownPipeline READING_MARKDOWN_PIPELINE = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions()
         .DisableHtml()
+        .Use<LineBreakTagExtension>()
         .Build();
 
     /// <summary>
@@ -75,7 +76,7 @@ public static class Markdown
     /// </remarks>
     private static MarkdownPipelineBuilder CreateDisplayBuilder()
     {
-        var builder = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml().Use<MarkdownDisplayExtension>();
+        var builder = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml().Use<MarkdownDisplayExtension>().Use<LineBreakTagExtension>();
         builder.Extensions.TryRemove<AbbreviationExtension>();
         builder.Extensions.TryRemove<AlertExtension>();
         builder.Extensions.TryRemove<CitationExtension>();
