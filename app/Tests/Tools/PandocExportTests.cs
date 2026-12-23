@@ -338,6 +338,10 @@ public sealed partial class PandocExportTests
     [TestCase(@"a \xlongequal{x} b", @"a \overset{x}{=} b")]
     [TestCase(@"\pu{8.314 J mol-1 K-1}", @"{\mathrm{8.314\,J\,mol^{-1}\,K^{-1}}}")]
     [TestCase(@"\pu{25 °C}", @"{\mathrm{25\,°C}}")]
+    [TestCase(@"20\,^\circ C", "20\\,{\\text{\u200B}}^\\circ C", Description = "Word shows an empty box where nothing stands before an exponent.")]
+    [TestCase("{}^{14}_{6}C", "{\\text{\u200B}}^{14}_{6}C")]
+    [TestCase("x^2_1", "x^2_1")]
+    [TestCase(@"a \not\mid b", @"a \nmid b")]
     [TestCase(@"\begin{matrix} \ket{a} \\\ket{b} \end{matrix}", @"\begin{matrix} {\left|a\right\rangle} \\{\left|b\right\rangle} \end{matrix}")]
     [TestCase(@"\frac{1}{2}", @"\frac{1}{2}", Description = "Pandoc understands it as it is.")]
     [TestCase(@"\ce{2H2 + O2 -> 2H2O}", @"{2\,\mathrm{H}_{2} + \mathrm{O}_{2} \longrightarrow 2\,\mathrm{H}_{2}\mathrm{O}}")]
@@ -404,6 +408,16 @@ public sealed partial class PandocExportTests
     [TestCase(@"\pu{kJ/mol}", "/")]
     [TestCase(@"\mathrm{Na}^+ + x", "+")]
     [TestCase(@"\braket{a|b}", "⟨")]
+    [TestCase("|x|", "|")]
+    [TestCase(@"\left.\frac{df}{dx}\right|_{x=0}", "|")]
+    [TestCase(@"\Bigl|\frac{a}{b}\Bigr|", "|")]
+    [TestCase(@"P(A \mid B)", "|")]
+    [TestCase(@"\text{P|Q}", "P|Q", Description = "Text stays in one piece.")]
+    [TestCase(@"\left\|v\right\|", "‖")]
+    [TestCase(@"\begin{vmatrix} a & b \\ c & d \end{vmatrix}", "|")]
+    [TestCase(@"\begin{array}{c|c} a & |b| \end{array}", "|")]
+    [TestCase(@"|\psi\rangle", "⟩")]
+    [TestCase(@"25\,\mathrm{km/h}", "/")]
     public async Task AnOpenDocumentFileHoldsSignsAsText(string formula, string sign)
     {
         // LibreOffice shows a question mark upside down for many a sign which is an operator:

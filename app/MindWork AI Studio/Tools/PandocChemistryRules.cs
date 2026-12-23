@@ -25,6 +25,10 @@ internal static class PandocChemistryRules
         """
         local IS_OPEN_DOCUMENT = FORMAT == 'odt'
 
+        -- An index or exponent without anything before it, such as the numbers of an isotope, gets an invisible sign, since
+        -- Word shows an empty box there:
+        local NOTHING = '{\\text{\u{200B}}}'
+
         -- Writes letters upright, such as those of an element.
         local function upright(letters)
           return (IS_OPEN_DOCUMENT and '\\text{' or '\\mathrm{') .. letters .. '}'
@@ -68,9 +72,6 @@ internal static class PandocChemistryRules
 
           local BONDS = { ['-'] = sign('−', '{-}'), ['='] = sign('=', '{=}'), ['#'] = sign('≡', '{\\equiv}') }
           local SEPARATORS = { [','] = ',\\,', ['/'] = sign('/', '/'), ['|'] = sign('|', '\\mid ') }
-
-          -- An isotope starts with its numbers. Word would show an empty box in front of them, so they get an invisible sign:
-          local NOTHING = '{\\text{\u{200B}}}'
 
           -- After one of these, a number counts the atoms before it. After anything else, it is an amount:
           local COUNTED = { element = true, bracket = true, script = true }

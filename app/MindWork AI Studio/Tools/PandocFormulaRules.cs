@@ -352,22 +352,51 @@ internal static class PandocFormulaRules
               end)
             end
 
-            -- LibreOffice takes a charge for the start of a sum, and a bar next to an angle for the logical or, see
-            -- PandocChemistryRules. As text, they are what they look like, also in a formula such as |\psi\rangle.
+            -- Models write a temperature as 20\,^\circ C, and an isotope as {}^{14}C:
+            local function with_bases(formula)
+              formula = formula:gsub('^%s*([%^_])', NOTHING .. '%1'):gsub('{}%s*([%^_])', NOTHING .. '%1')
+              return (formula:gsub('(\\[,:;! ]%s*)([%^_])', '%1' .. NOTHING .. '%2'):gsub('([{~]%s*)([%^_])', '%1' .. NOTHING .. '%2'))
+            end
+
+            local function with_symbols(formula)
+              return (formula:gsub('\\not%s*\\mid%f[%A]', '\\nmid'):gsub('\\(%a+)', SYMBOLS))
+            end
+
+            local BARS_AND_ANGLES = {
+              vert = '|', lvert = '|', rvert = '|', mid = '\\,|\\,', Vert = '‖', lVert = '‖', rVert = '‖', langle = '⟨', rangle = '⟩'
+            }
+
+            -- LibreOffice stops at a bar, such as those of |x| and P(A|B), and takes a charge for the start of a sum, see
+            -- PandocChemistryRules. As text, they are what they look like, but a bar no longer grows with a fraction.
             local function with_safe_signs(formula)
-              formula = formula:gsub('%^{(%d*)([+*-])}', function(digits, charge)
-                return '^{\\text{' .. digits .. charge:gsub('-', '−') .. '}}'
-              end):gsub('%^([+*-])', function(charge) return '^{\\text{' .. charge:gsub('-', '−') .. '}}' end)
+              local texts = pandoc.List {}
+              formula = formula:gsub('\\text%s*%b{}', function(text)
+                texts:insert(text)
+                return '\1'
+              end)
 
-              if not formula:find('\\[lr]angle%f[%A]') then
-                return formula
+              formula = formula:gsub('%^{(%d*)([+*-])}', '^{\\text{%1%2}}'):gsub('%^([+*-])', '^{\\text{%1}}')
+              formula = formula:gsub('(%^{\\text{%d*)-}', '%1−}')
+              formula = formula:gsub('(\\mathrm%s*)(%b{})', function(command, content) return command .. content:gsub('/', '\\text{/}') end)
+
+              -- The columns of a table have bars as well, which LibreOffice does not show:
+              formula = formula:gsub('\\begin%s*{array}%s*%b{}', function(start) return (start:gsub('|', '')) end)
+
+              formula = formula:gsub('\\begin%s*{vmatrix}', '|\\begin{matrix}'):gsub('\\end%s*{vmatrix}', '\\end{matrix}|')
+              formula = formula:gsub('\\begin%s*{Vmatrix}', '‖\\begin{matrix}'):gsub('\\end%s*{Vmatrix}', '\\end{matrix}‖')
+              formula = formula:gsub('\\|', '‖'):gsub('\\(%a+)', BARS_AND_ANGLES)
+
+              -- Text takes no size, such as \left. In a pair of sizes, a point stands for the sign which is missing:
+              formula = formula:gsub('\\left%s*%.(.-\\right%s*[|\xE2])', '%1')
+              for _, sign in ipairs { '|', '‖', '⟨', '⟩' } do
+                for _, size in ipairs { 'left', 'middle', 'right', 'big[lmr]?', 'Big[lmr]?', 'bigg[lmr]?', 'Bigg[lmr]?' } do
+                  formula = formula:gsub('\\' .. size .. '%s*' .. sign, sign)
+                end
+
+                formula = formula:gsub(sign, '\\text{' .. sign .. '}')
               end
 
-              for _, size in ipairs { 'left', 'middle', 'right' } do
-                formula = formula:gsub('\\' .. size .. '%s*|', '|'):gsub('\\' .. size .. '%s*(\\[lr]angle%f[%A])', '%1')
-              end
-
-              return (formula:gsub('\\|', '\\Vert '):gsub('\\text{|}', '|'):gsub('|', '\\text{|}'):gsub('\\langle%f[%A]', '\\text{⟨}'):gsub('\\rangle%f[%A]', '\\text{⟩}'))
+              return (formula:gsub('\1', function() return texts:remove(1) end))
             end
 
             -- Pandoc leaves out the color of a formula, but it reads a formula only when it reads the color as well.
@@ -390,7 +419,7 @@ internal static class PandocFormulaRules
               Math = function(math)
                 local formula = math.text:gsub('\\\\', '\0')
                 formula = with_translated_chemistry(with_units_and_characters(formula))
-                formula = with_plain_colors(with_bra_ket(with_arrows(formula:gsub('\\(%a+)', SYMBOLS))))
+                formula = with_plain_colors(with_bra_ket(with_arrows(with_bases(with_symbols(formula)))))
                 formula = IS_OPEN_DOCUMENT and with_safe_signs(formula) or formula
                 formula = formula:gsub('\0', '\\\\')
                 if formula ~= math.text and is_understood(formula) then
