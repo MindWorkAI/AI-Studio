@@ -12,8 +12,8 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// manifest, see ToolPluginManifestReader.<br/><br/>
 /// A tool plugin runs from the snapshot of its code only, see PluginCodeSnapshot: the manifest comes
 /// from it as well, so what the plugin declares belongs to the hash it is approved by.<br/><br/>
-/// Tool plugins are a prototype behind the preview PRE_TOOL_PLUGINS_2026. For now, AI Studio reads
-/// their manifest, but offers none of their tools yet.
+/// Its tools reach the registry through PluginToolSource. Tool plugins are a prototype behind the
+/// preview PRE_TOOL_PLUGINS_2026: without it, AI Studio loads them, but offers none of their tools.
 /// </remarks>
 public sealed class PluginTools(bool isInternal, LuaState state, PluginType type, PluginCodeSnapshot snapshot) : PluginBase(isInternal, state, type)
 {

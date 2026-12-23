@@ -59,7 +59,10 @@ public sealed class ToolPluginRuntime(ToolPluginCapabilities capabilities, ILogg
             // Only now, so the top-level code of the plugin ran without any capability:
             var ctx = ToolPluginContext.Create(scope, logger);
             capabilities.Inject(ctx, scope);
-            var results = await state.CallAsync(execute, [ToolPluginLuaJson.ToLua(arguments), ctx], token);
+
+            // A model may pass null instead of an empty object, but Lua always gets a table:
+            var args = arguments.ValueKind is JsonValueKind.Object ? ToolPluginLuaJson.ToLua(arguments) : new LuaTable();
+            var results = await state.CallAsync(execute, [args, ctx], token);
             if (scope.RefusalMessage is { } refusal)
                 throw new ToolExecutionBlockedException(refusal);
 

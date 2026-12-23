@@ -15,8 +15,9 @@ public sealed record ToolCallDescription(IReadOnlyList<ToolCallSentence> Sentenc
     /// The arguments of the call by name, with the sensitive ones masked, or none.
     /// </summary>
     /// <remarks>
-    /// Only for a description which cannot say in sentences what the call does. A description of a tool leaves
-    /// this empty: its sentences already name every argument which counts.
+    /// Only for a description which cannot say in sentences what the call does. The description of a tool of the
+    /// app leaves this empty: its sentences already name every argument which counts. The sentences of a tool
+    /// plugin may forget an argument, which AI Studio then lists here, see ToolPluginCallDescriber.
     /// </remarks>
     public IReadOnlyDictionary<string, string> Details { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }

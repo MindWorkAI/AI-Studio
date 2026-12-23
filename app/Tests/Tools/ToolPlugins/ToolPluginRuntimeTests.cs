@@ -59,6 +59,16 @@ public sealed class ToolPluginRuntimeTests
     }
 
     [Test]
+    public async Task LuaGetsATableAlsoWithoutArguments()
+    {
+        var plugin = await LoadAsync("return type(args)");
+
+        var result = await RunAsync(plugin, "null");
+
+        Assert.That(result.ToModelContent(), Is.EqualTo("table"), "A plugin reads args.name without checking args first.");
+    }
+
+    [Test]
     public async Task ArgumentsWhichDoNotFitAreRefusedBeforeLuaRuns()
     {
         var plugin = await LoadAsync("""error("Lua ran.")""", """{ type = "object", properties = { count = { type = "integer", minimum = 1, maximum = 10 } } }""");
