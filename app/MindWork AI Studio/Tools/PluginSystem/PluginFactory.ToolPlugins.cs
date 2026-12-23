@@ -45,7 +45,7 @@ public static partial class PluginFactory
     {
         var data = SettingsManagerAccess.ConfigurationData;
         var activationCandidates = candidates.Select(candidate => new PluginActivationCandidate(candidate.Plugin.Id, candidate.Plugin.Name, candidate.Plugin.Snapshot.Hash, candidate.IsDeployedByOrganization)).ToList();
-        var activations = PluginActivations.Apply(activationCandidates, data.ToolPlugins.ApprovedToolPlugins, data.AppliedEnterpriseToolPluginActivations, data.EnabledPlugins, "tool plugin");
+        var activations = PluginActivations.Apply(activationCandidates, data.ToolPlugins.ApprovedToolPlugins, data.AppliedEnterpriseToolPluginActivations, data.EnabledPlugins, PluginApprovals.TOOL_PLUGIN_KIND);
         ENFORCED_TOOL_PLUGIN_ACTIVATIONS = activations.Enforced;
         DEFAULT_TOOL_PLUGIN_ACTIVATIONS = activations.Defaults;
         if (activations.WereSettingsChanged)

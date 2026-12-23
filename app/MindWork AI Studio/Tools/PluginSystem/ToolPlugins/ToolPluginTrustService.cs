@@ -125,7 +125,11 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
     /// </summary>
     /// <remarks>
     /// A plugin nobody vouches for needs their consent to exactly this version. One of the organization
-    /// is only introduced to them, and only the first time.
+    /// is only introduced to them, and only the first time.<br/><br/>
+    /// A plugin of the organization stays off until the user switches it on, unless an approval enables it
+    /// with Activate, see PluginActivations. An approval states that a plugin is safe, not that the
+    /// organization wants every user to have its tools; and a tool which the user never switched on comes
+    /// as a surprise in a chat. The introduction tells them what the tools do and where they get their data.
     /// </remarks>
     /// <param name="trust">What was decided about the plugin.</param>
     public bool ShowsPluginBeforeEnabling(ToolPluginTrust trust) => trust switch

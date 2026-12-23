@@ -20,11 +20,6 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// </remarks>
 internal static class ToolPluginCallDescriber
 {
-    /// <summary>
-    /// Up to this size, a double holds every whole number exactly.
-    /// </summary>
-    private const double MAX_SAFE_INTEGER = 9_007_199_254_740_992d;
-
     // The user reads the JSON, and no web page embeds it, so only what JSON itself requires is escaped:
     private static readonly JsonWriterOptions COMPACT_JSON_OPTIONS = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -81,7 +76,7 @@ internal static class ToolPluginCallDescriber
     /// Lua gets every number as a double, so the user sees that value. The thousands are not separated:
     /// the number may be a year or the number of an employee.
     /// </remarks>
-    private static string ToText(double number) => Math.Floor(number) == number && Math.Abs(number) <= MAX_SAFE_INTEGER
+    private static string ToText(double number) => ToolPluginLimits.IsWholeNumber(number)
         ? ((long)number).ToString(I18N.I.Culture)
         : number.ToString(I18N.I.Culture);
 

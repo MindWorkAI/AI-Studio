@@ -574,7 +574,7 @@ public static partial class PluginFactory
                 return modelPlugin;
 
             case PluginType.TOOL:
-                return await PluginTools.LoadAsync(isInternal, state, type, pluginPath, code, cancellationToken);
+                return await PluginTools.LoadAsync(isInternal, state, type, pluginPath, code, ToolPluginCapabilitiesAccess, cancellationToken);
 
             default:
                 return new NoPlugin("This plugin type is not supported yet. Please try again with a future version of AI Studio.");

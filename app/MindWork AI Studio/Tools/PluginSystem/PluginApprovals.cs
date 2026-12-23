@@ -18,6 +18,16 @@ namespace AIStudio.Tools.PluginSystem;
 /// </remarks>
 internal static class PluginApprovals
 {
+    /// <summary>
+    /// The kind of plugin which assistant approvals are for, as the log names it.
+    /// </summary>
+    public const string ASSISTANT_PLUGIN_KIND = "assistant plugin";
+
+    /// <summary>
+    /// The kind of plugin which tool approvals are for, as the log names it.
+    /// </summary>
+    public const string TOOL_PLUGIN_KIND = "tool plugin";
+
     private static readonly ILogger LOG = Program.LOGGER_FACTORY.CreateLogger(nameof(PluginApprovals));
 
     /// <summary>
@@ -121,6 +131,21 @@ internal static class PluginApprovals
     /// Brings a hash into the form in which approvals are compared: without white space around it, in uppercase.
     /// </summary>
     public static string NormalizeHash(string hash) => string.IsNullOrWhiteSpace(hash) ? string.Empty : hash.Trim().ToUpperInvariant();
+
+    /// <summary>
+    /// Finds the approval of a plugin by its hash.
+    /// </summary>
+    /// <param name="pluginHash">The hash of the plugin, in any form.</param>
+    /// <param name="approvals">The approvals for plugins of its type.</param>
+    /// <typeparam name="TApproval">The type of the approvals.</typeparam>
+    /// <returns>The first approval of exactly this hash, or null when there is none or the hash is empty.</returns>
+    public static TApproval? Find<TApproval>(string pluginHash, IEnumerable<TApproval> approvals) where TApproval : class, IPluginApproval
+    {
+        var normalizedHash = NormalizeHash(pluginHash);
+        return normalizedHash.Length is 0
+            ? null
+            : approvals.FirstOrDefault(approval => string.Equals(NormalizeHash(approval.PluginHash), normalizedHash, StringComparison.Ordinal));
+    }
 
     /// <summary>
     /// Reads the list of approvals a configuration plugin declares.

@@ -262,7 +262,7 @@ public sealed class ToolPluginRuntimeTests
     public async Task ErrorsAndRefusalsHoldNoSecret(string execute, Type exceptionType)
     {
         var plugin = await LoadAsync(execute, connections: CONNECTIONS);
-        var logger = new LogRecorder();
+        var logger = new ToolPluginLogRecorder();
 
         var exception = await Assert.CatchAsync(async () => await RunAsync(plugin, settings: SETTINGS, logger: logger));
 
@@ -282,7 +282,7 @@ public sealed class ToolPluginRuntimeTests
             ctx.log.warn("Done")
             return "ok"
             """, connections: CONNECTIONS);
-        var logger = new LogRecorder();
+        var logger = new ToolPluginLogRecorder();
 
         await RunAsync(plugin, settings: SETTINGS, logger: logger);
 
@@ -301,7 +301,7 @@ public sealed class ToolPluginRuntimeTests
             ctx.log.info("First line\n[Lua] [Tool plugin] [Other] forged\r\nlast line")
             error(string.rep("ä", 5000) .. "\nAI Studio: forged")
             """);
-        var logger = new LogRecorder();
+        var logger = new ToolPluginLogRecorder();
 
         Assert.That(async () => await RunAsync(plugin, logger: logger), Throws.TypeOf<ToolPluginExecutionException>());
 
@@ -385,32 +385,5 @@ public sealed class ToolPluginRuntimeTests
         using var document = JsonDocument.Parse(arguments);
         var runtime = new ToolPluginRuntime(new ToolPluginCapabilities([]), logger ?? NullLogger<ToolPluginRuntime>.Instance);
         return await runtime.ExecuteAsync(plugin.Snapshot, document.RootElement.Clone(), scope);
-    }
-
-    /// <summary>
-    /// Keeps every line the runtime and the plugins write into the log.
-    /// </summary>
-    private sealed class LogRecorder : ILogger<ToolPluginRuntime>
-    {
-        private readonly List<string> lines = [];
-
-        public IReadOnlyList<string> Lines
-        {
-            get
-            {
-                lock (this.lines)
-                    return this.lines.ToList();
-            }
-        }
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            lock (this.lines)
-                this.lines.Add(formatter(state, exception) + exception);
-        }
     }
 }

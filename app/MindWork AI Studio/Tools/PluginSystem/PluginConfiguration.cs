@@ -13,8 +13,6 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(PluginConfiguration).Namespace, nameof(PluginConfiguration));
     private static readonly ILogger LOG = Program.LOGGER_FACTORY.CreateLogger(nameof(PluginConfiguration));
 
-    private const string ASSISTANT_PLUGIN_KIND = "assistant plugin";
-    private const string TOOL_PLUGIN_KIND = "tool plugin";
 
     private List<PluginConfigurationObject> configObjects = [];
     private List<DataMandatoryInfo> mandatoryInfos = [];
@@ -990,13 +988,13 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
     private void TryProcessEnterpriseApprovedAssistantPlugins(LuaTable settingsTable, bool dryRun)
     {
         if (ManagedConfiguration.TryGet(x => x.AssistantPluginAudit, x => x.EnterpriseApprovedPlugins, out ConfigMeta<DataAssistantPluginAudit, IList<DataAssistantPluginEnterpriseApproval>> configMeta))
-            PluginApprovals.Process(configMeta, settingsTable, this.Id, this.PluginPath, ASSISTANT_PLUGIN_KIND, dryRun);
+            PluginApprovals.Process(configMeta, settingsTable, this.Id, this.PluginPath, PluginApprovals.ASSISTANT_PLUGIN_KIND, dryRun);
     }
 
     private void TryProcessApprovedToolPlugins(LuaTable settingsTable, bool dryRun)
     {
         if (ManagedConfiguration.TryGet(x => x.ToolPlugins, x => x.ApprovedToolPlugins, out ConfigMeta<DataToolPlugins, IList<DataToolPluginApproval>> configMeta))
-            PluginApprovals.Process(configMeta, settingsTable, this.Id, this.PluginPath, TOOL_PLUGIN_KIND, dryRun);
+            PluginApprovals.Process(configMeta, settingsTable, this.Id, this.PluginPath, PluginApprovals.TOOL_PLUGIN_KIND, dryRun);
     }
 
     /// <summary>
@@ -1005,7 +1003,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
     /// <returns>True when the effective approvals changed, otherwise false.</returns>
     public static bool RefreshEnterpriseApprovedAssistantPlugins() =>
         ManagedConfiguration.TryGet(x => x.AssistantPluginAudit, x => x.EnterpriseApprovedPlugins, out ConfigMeta<DataAssistantPluginAudit, IList<DataAssistantPluginEnterpriseApproval>> configMeta)
-        && PluginApprovals.Refresh(configMeta, ASSISTANT_PLUGIN_KIND);
+        && PluginApprovals.Refresh(configMeta, PluginApprovals.ASSISTANT_PLUGIN_KIND);
 
     /// <summary>
     /// Recomputes the effective approvals of tool plugins, see PluginApprovals.Refresh.
@@ -1013,7 +1011,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
     /// <returns>True when the effective approvals changed, otherwise false.</returns>
     public static bool RefreshApprovedToolPlugins() =>
         ManagedConfiguration.TryGet(x => x.ToolPlugins, x => x.ApprovedToolPlugins, out ConfigMeta<DataToolPlugins, IList<DataToolPluginApproval>> configMeta)
-        && PluginApprovals.Refresh(configMeta, TOOL_PLUGIN_KIND);
+        && PluginApprovals.Refresh(configMeta, PluginApprovals.TOOL_PLUGIN_KIND);
 
     private void TryReadMandatoryInfos(LuaTable mainTable)
     {

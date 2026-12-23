@@ -60,6 +60,17 @@ public static class ToolPluginLimits
     public const int MAX_LOG_LINES_PER_CALL = 20;
 
     /// <summary>
+    /// The largest whole number a double, and thus Lua and JavaScript, holds exactly: 2^53.
+    /// </summary>
+    public const double MAX_SAFE_INTEGER = 9_007_199_254_740_992d;
+
+    /// <summary>
+    /// Whether a number is whole, and small enough that Lua and JSON readers of every kind take it exactly.
+    /// </summary>
+    /// <param name="number">The number.</param>
+    public static bool IsWholeNumber(double number) => Math.Floor(number) == number && Math.Abs(number) <= MAX_SAFE_INTEGER;
+
+    /// <summary>
     /// How many characters one log line of a plugin may have.
     /// </summary>
     public const int MAX_LOG_LINE_LENGTH = 1_000;

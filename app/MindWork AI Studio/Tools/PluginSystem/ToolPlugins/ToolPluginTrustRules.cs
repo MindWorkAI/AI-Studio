@@ -39,7 +39,7 @@ internal static class ToolPluginTrustRules
         foreach (var candidate in candidates)
         {
             var plugin = candidate.Plugin;
-            var approval = FindApproval(plugin, data.ToolPlugins.ApprovedToolPlugins);
+            var approval = PluginApprovals.Find(plugin.Snapshot.Hash, data.ToolPlugins.ApprovedToolPlugins);
             var consent = data.ToolPluginConsents.FirstOrDefault(consent => consent.PluginId == plugin.Id);
             var source = candidate switch
             {
@@ -63,14 +63,6 @@ internal static class ToolPluginTrustRules
         }
 
         return trustByPluginId;
-    }
-
-    private static DataToolPluginApproval? FindApproval(PluginTools plugin, IEnumerable<DataToolPluginApproval> approvals)
-    {
-        var pluginHash = PluginApprovals.NormalizeHash(plugin.Snapshot.Hash);
-        return pluginHash.Length is 0
-            ? null
-            : approvals.FirstOrDefault(approval => string.Equals(PluginApprovals.NormalizeHash(approval.PluginHash), pluginHash, StringComparison.Ordinal));
     }
 
     /// <summary>

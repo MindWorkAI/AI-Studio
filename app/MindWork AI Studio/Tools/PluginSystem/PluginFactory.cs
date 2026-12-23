@@ -11,6 +11,9 @@ public static partial class PluginFactory
     private static SettingsManager SettingsManagerAccess => Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
     private static ToolPluginCoordinator ToolPluginCoordinatorAccess => Program.SERVICE_PROVIDER.GetRequiredService<ToolPluginCoordinator>();
 
+    // Asked only when a tool plugin declares permissions, since a test may load a plugin without any host:
+    private static ToolPluginCapabilities ToolPluginCapabilitiesAccess() => Program.SERVICE_PROVIDER.GetRequiredService<ToolPluginCapabilities>();
+
     private static string DATA_DIR = string.Empty;
     private static string PLUGINS_ROOT = string.Empty;
     private static string INTERNAL_PLUGINS_ROOT = string.Empty;

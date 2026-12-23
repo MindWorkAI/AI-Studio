@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.PluginSystem.ToolPlugins;
@@ -92,7 +94,7 @@ internal sealed class ToolPluginTextRewriter(string pluginName, Func<string, Pro
             Title = visit(tool.Title),
             Description = visit(tool.Description),
             DescriptionForLLM = visit(tool.DescriptionForLLM),
-            Parameters = ToolPluginParameterSchemaReader.RewriteTexts(tool.Parameters, visit),
+            Parameters = RewriteSchemaTexts(tool.Parameters, visit),
             Confirmation = tool.Confirmation.Select((sentence, index) => RewriteSentence(sentence, tool.Parameters, index is 0, visit)).ToList(),
         };
     }
@@ -103,6 +105,63 @@ internal sealed class ToolPluginTextRewriter(string pluginName, Func<string, Pro
         return string.Equals(newText, sentence.Text, StringComparison.Ordinal)
             ? sentence
             : ToolPluginConfirmationReader.ReadFiltered(newText, parameters, isFirst);
+    }
+
+    /// <summary>
+    /// Rewrites every text of a schema which its author chose freely: the descriptions and the allowed texts of an enum.
+    /// </summary>
+    /// <remarks>
+    /// The keywords are those of ToolPluginParameterSchemaReader. The names of the properties are no
+    /// such texts, since they follow a strict pattern. The texts come in the same order each time.
+    /// Allowed texts which become the same are listed once, because some providers refuse a schema
+    /// which repeats one.
+    /// </remarks>
+    /// <param name="schema">The schema.</param>
+    /// <param name="rewrite">Returns the new text for a text.</param>
+    /// <returns>The schema with the new texts, or the same schema when no text changed.</returns>
+    private static ToolPluginParameterSchema RewriteSchemaTexts(ToolPluginParameterSchema schema, Func<string, string> rewrite)
+    {
+        if (JsonObject.Create(schema.Schema) is not { } root)
+            return schema;
+
+        return RewriteSchemaTexts(root, rewrite)
+            ? schema with { Schema = ToolPluginParameterSchemaReader.ToElement(root) }
+            : schema;
+    }
+
+    /// <returns>True when a text changed.</returns>
+    private static bool RewriteSchemaTexts(JsonObject node, Func<string, string> rewrite)
+    {
+        var hasChanged = false;
+        if (node[ToolPluginParameterSchemaReader.DESCRIPTION] is JsonValue descriptionValue && descriptionValue.TryGetValue<string>(out var description))
+        {
+            var newDescription = rewrite(description);
+            if (!string.Equals(newDescription, description, StringComparison.Ordinal))
+            {
+                node[ToolPluginParameterSchemaReader.DESCRIPTION] = newDescription;
+                hasChanged = true;
+            }
+        }
+
+        if (node[ToolPluginParameterSchemaReader.ENUM] is JsonArray allowedValues && node[ToolPluginParameterSchemaReader.TYPE]?.GetValue<string>() is ToolPluginParameterSchemaReader.TYPE_STRING)
+        {
+            var allowedTexts = allowedValues.Select(value => value?.GetValue<string>() ?? string.Empty).ToList();
+            var newTexts = allowedTexts.Select(rewrite).ToList();
+            if (!newTexts.SequenceEqual(allowedTexts, StringComparer.Ordinal))
+            {
+                node[ToolPluginParameterSchemaReader.ENUM] = new JsonArray(newTexts.Distinct(StringComparer.Ordinal).Select(JsonNode? (text) => JsonValue.Create(text)).ToArray());
+                hasChanged = true;
+            }
+        }
+
+        if (node[ToolPluginParameterSchemaReader.PROPERTIES] is JsonObject properties)
+            foreach (var property in properties.Select(entry => entry.Value).OfType<JsonObject>().ToList())
+                hasChanged |= RewriteSchemaTexts(property, rewrite);
+
+        if (node[ToolPluginParameterSchemaReader.ITEMS] is JsonObject items)
+            hasChanged |= RewriteSchemaTexts(items, rewrite);
+
+        return hasChanged;
     }
 
     /// <summary>

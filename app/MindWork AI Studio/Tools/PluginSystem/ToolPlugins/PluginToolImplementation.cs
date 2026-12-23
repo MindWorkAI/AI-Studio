@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 using System.Text.Json;
 
 using AIStudio.Provider;
@@ -56,7 +58,7 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
     public string Icon => AppIcons.TOOL;
 
     /// <inheritdoc />
-    public IReadOnlySet<string> SensitiveTraceArgumentNames { get; } = new HashSet<string>(StringComparer.Ordinal);
+    public IReadOnlySet<string> SensitiveTraceArgumentNames => FrozenSet<string>.Empty;
 
     /// <inheritdoc />
     public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_HOST;

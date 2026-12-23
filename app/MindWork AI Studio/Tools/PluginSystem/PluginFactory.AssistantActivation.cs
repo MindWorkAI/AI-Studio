@@ -64,7 +64,7 @@ public static partial class PluginFactory
             .Select(plugin => new PluginActivationCandidate(plugin.Id, plugin.Name, plugin.ComputeAuditHash(), AVAILABLE_PLUGINS.FirstOrDefault(availablePlugin => availablePlugin.Id == plugin.Id) is { IsManagedByConfigServer: true }))
             .ToList();
 
-        var activations = PluginActivations.Apply(candidates, data.AssistantPluginAudit.EnterpriseApprovedPlugins, data.AppliedEnterpriseAssistantActivations, data.EnabledPlugins, "assistant plugin");
+        var activations = PluginActivations.Apply(candidates, data.AssistantPluginAudit.EnterpriseApprovedPlugins, data.AppliedEnterpriseAssistantActivations, data.EnabledPlugins, PluginApprovals.ASSISTANT_PLUGIN_KIND);
         ENFORCED_ASSISTANT_ACTIVATIONS = activations.Enforced;
         DEFAULT_ASSISTANT_ACTIVATIONS = activations.Defaults;
         if (activations.WereSettingsChanged)
@@ -98,7 +98,6 @@ public static partial class PluginFactory
         if (!plugin.IsManagedByConfigServer)
             return false;
 
-        var pluginHash = PluginApprovals.NormalizeHash(plugin.ComputeAuditHash());
-        return pluginHash.Length > 0 && approvals.Any(approval => string.Equals(PluginApprovals.NormalizeHash(approval.PluginHash), pluginHash, StringComparison.Ordinal));
+        return PluginApprovals.Find(plugin.ComputeAuditHash(), approvals) is not null;
     }
 }

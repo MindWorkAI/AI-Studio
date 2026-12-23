@@ -23,26 +23,21 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// </remarks>
 internal static partial class ToolPluginParameterSchemaReader
 {
-    private const string TYPE = "type";
-    private const string DESCRIPTION = "description";
-    private const string PROPERTIES = "properties";
+    internal const string TYPE = "type";
+    internal const string DESCRIPTION = "description";
+    internal const string PROPERTIES = "properties";
     private const string REQUIRED = "required";
-    private const string ITEMS = "items";
-    private const string ENUM = "enum";
+    internal const string ITEMS = "items";
+    internal const string ENUM = "enum";
     private const string MINIMUM = "minimum";
     private const string MAXIMUM = "maximum";
     private const string MIN_LENGTH = "minLength";
     private const string MAX_LENGTH = "maxLength";
     private const string ADDITIONAL_PROPERTIES = "additionalProperties";
 
-    /// <summary>
-    /// The largest whole number a double, and thus JavaScript, holds exactly: 2^53.
-    /// </summary>
-    private const double MAX_SAFE_INTEGER = 9_007_199_254_740_992d;
-
     private const string TYPE_OBJECT = "object";
     private const string TYPE_ARRAY = "array";
-    private const string TYPE_STRING = "string";
+    internal const string TYPE_STRING = "string";
     private const string TYPE_NUMBER = "number";
     private const string TYPE_INTEGER = "integer";
     private const string TYPE_BOOLEAN = "boolean";
@@ -83,62 +78,6 @@ internal static partial class ToolPluginParameterSchemaReader
         return new ToolPluginParameterSchema(ToElement(root.Json), reading.IsStrict, root.PropertyNames, root.RequiredNames);
     }
 
-    /// <summary>
-    /// Rewrites every text of a schema which its author chose freely: the descriptions and the allowed texts of an enum.
-    /// </summary>
-    /// <remarks>
-    /// The names of the properties are no such texts, since they follow a strict pattern. The texts come
-    /// in the same order each time. Allowed texts which become the same are listed once, because some
-    /// providers refuse a schema which repeats one.
-    /// </remarks>
-    /// <param name="schema">The schema.</param>
-    /// <param name="rewrite">Returns the new text for a text.</param>
-    /// <returns>The schema with the new texts, or the same schema when no text changed.</returns>
-    public static ToolPluginParameterSchema RewriteTexts(ToolPluginParameterSchema schema, Func<string, string> rewrite)
-    {
-        if (JsonObject.Create(schema.Schema) is not { } root)
-            return schema;
-
-        return RewriteTexts(root, rewrite)
-            ? schema with { Schema = ToElement(root) }
-            : schema;
-    }
-
-    /// <returns>True when a text changed.</returns>
-    private static bool RewriteTexts(JsonObject node, Func<string, string> rewrite)
-    {
-        var hasChanged = false;
-        if (node[DESCRIPTION] is JsonValue descriptionValue && descriptionValue.TryGetValue<string>(out var description))
-        {
-            var newDescription = rewrite(description);
-            if (!string.Equals(newDescription, description, StringComparison.Ordinal))
-            {
-                node[DESCRIPTION] = newDescription;
-                hasChanged = true;
-            }
-        }
-
-        if (node[ENUM] is JsonArray allowedValues && node[TYPE]?.GetValue<string>() is TYPE_STRING)
-        {
-            var allowedTexts = allowedValues.Select(value => value?.GetValue<string>() ?? string.Empty).ToList();
-            var newTexts = allowedTexts.Select(rewrite).ToList();
-            if (!newTexts.SequenceEqual(allowedTexts, StringComparer.Ordinal))
-            {
-                node[ENUM] = new JsonArray(newTexts.Distinct(StringComparer.Ordinal).Select(JsonNode? (text) => JsonValue.Create(text)).ToArray());
-                hasChanged = true;
-            }
-        }
-
-        if (node[PROPERTIES] is JsonObject properties)
-            foreach (var property in properties.Select(entry => entry.Value).OfType<JsonObject>().ToList())
-                hasChanged |= RewriteTexts(property, rewrite);
-
-        if (node[ITEMS] is JsonObject items)
-            hasChanged |= RewriteTexts(items, rewrite);
-
-        return hasChanged;
-    }
-
     private static ToolPluginParameterSchema CreateEmptySchema()
     {
         var schema = new JsonObject
@@ -152,7 +91,7 @@ internal static partial class ToolPluginParameterSchemaReader
         return new ToolPluginParameterSchema(ToElement(schema), true, [], []);
     }
 
-    private static JsonElement ToElement(JsonObject schema)
+    internal static JsonElement ToElement(JsonObject schema)
     {
         using var document = JsonDocument.Parse(schema.ToJsonString());
         return document.RootElement.Clone();
@@ -384,7 +323,7 @@ internal static partial class ToolPluginParameterSchemaReader
                 {
                     TYPE_STRING when ToolPluginLuaValues.TryReadText(value, out var text) => JsonValue.Create(text),
                     TYPE_NUMBER when ToolPluginLuaValues.TryReadNumber(value, out var number) => JsonValue.Create(number),
-                    TYPE_INTEGER when ToolPluginLuaValues.TryReadNumber(value, out var number) && IsWholeNumber(number) => JsonValue.Create((long)number),
+                    TYPE_INTEGER when ToolPluginLuaValues.TryReadNumber(value, out var number) && ToolPluginLimits.IsWholeNumber(number) => JsonValue.Create((long)number),
 
                     _ => null,
                 };
@@ -414,7 +353,7 @@ internal static partial class ToolPluginParameterSchemaReader
                 return null;
 
             this.IsStrict = false;
-            if (!ToolPluginLuaValues.TryReadNumber(value, out var number) || number < 0 || number > int.MaxValue || !IsWholeNumber(number))
+            if (!ToolPluginLuaValues.TryReadNumber(value, out var number) || number < 0 || number > int.MaxValue || !ToolPluginLimits.IsWholeNumber(number))
             {
                 this.issues.Add(ToolPluginIssues.NoWholeNumber($"{path}.{keyword}", ToolPluginLuaValues.Describe(value)));
                 return null;
@@ -447,10 +386,5 @@ internal static partial class ToolPluginParameterSchemaReader
             json[keyword] = number;
             return number;
         }
-
-        /// <summary>
-        /// Whether a number is whole, and small enough that JSON readers of every kind take it exactly.
-        /// </summary>
-        private static bool IsWholeNumber(double number) => Math.Floor(number) == number && Math.Abs(number) <= MAX_SAFE_INTEGER;
     }
 }

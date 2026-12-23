@@ -48,9 +48,10 @@ public sealed class PluginTools(bool isInternal, LuaState state, PluginType type
     /// <param name="type">The type of the plugin.</param>
     /// <param name="pluginPath">The plugin directory, or null when the code has no directory.</param>
     /// <param name="code">The code of plugin.lua, as read from the disk.</param>
+    /// <param name="getCapabilities">Gets the capabilities, which check the permissions of the manifest; asked only when it declares any.</param>
     /// <param name="cancellationToken">Ends the reading and the running.</param>
     /// <returns>The plugin, with an issue for each reason why it cannot be used.</returns>
-    internal static async Task<PluginTools> LoadAsync(bool isInternal, LuaState state, PluginType type, string? pluginPath, string code, CancellationToken cancellationToken)
+    internal static async Task<PluginTools> LoadAsync(bool isInternal, LuaState state, PluginType type, string? pluginPath, string code, Func<ToolPluginCapabilities> getCapabilities, CancellationToken cancellationToken)
     {
         var issues = new List<string>();
         var snapshot = string.IsNullOrWhiteSpace(pluginPath)
@@ -83,7 +84,7 @@ public sealed class PluginTools(bool isInternal, LuaState state, PluginType type
         // From here on, the plugin is what its snapshot holds:
         state.Dispose();
         var plugin = new PluginTools(isInternal, snapshotState, type, snapshot);
-        plugin.ReadManifest();
+        plugin.ReadManifest(getCapabilities);
         return plugin;
     }
 
@@ -96,10 +97,10 @@ public sealed class PluginTools(bool isInternal, LuaState state, PluginType type
     /// <summary>
     /// Reads the manifest; each mistake in it becomes an issue of the plugin.
     /// </summary>
-    private void ReadManifest()
+    private void ReadManifest(Func<ToolPluginCapabilities> getCapabilities)
     {
         var issues = new List<string>();
-        var manifest = ToolPluginManifestReader.Read(this.State.Environment, Program.SERVICE_PROVIDER.GetRequiredService<ToolPluginCapabilities>, issues);
+        var manifest = ToolPluginManifestReader.Read(this.State.Environment, getCapabilities, issues);
         this.PluginIssues.AddRange(issues);
         this.Manifest = issues.Count is 0 ? manifest : ToolPluginManifest.NONE;
     }

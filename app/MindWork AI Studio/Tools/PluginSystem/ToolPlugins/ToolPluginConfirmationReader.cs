@@ -14,7 +14,9 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// and two braces write one brace. A sentence appears only when the model passed every parameter it
 /// names, which is why the first sentence names required parameters only: it always appears. The
 /// host checks all of this while loading, so that a confirmation never misses what a call sends
-/// because of a mistake in its template.
+/// because of a mistake in its template.<br/><br/>
+/// The names become numbers, {0} and so on, because ToolCallSentenceTemplate renders the sentences of
+/// the app and of plugins alike: whoever changes what a template there may hold changes this reader too.
 /// </remarks>
 internal static class ToolPluginConfirmationReader
 {

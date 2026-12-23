@@ -184,7 +184,7 @@ public sealed class ToolPluginCapabilitiesTests
     public async Task AFailureOfACapabilityHoldsNoSecret()
     {
         using var plugin = await LoadAsync(READ_PERMISSION, "'hr_read'", "return ctx.DATABASE.fail()");
-        var logger = new LogRecorder();
+        var logger = new ToolPluginLogRecorder();
 
         var exception = await Assert.ThrowsAsync<ToolPluginExecutionException>(async () => await this.RunAsync(plugin, "query", logger));
 
@@ -312,33 +312,6 @@ public sealed class ToolPluginCapabilitiesTests
                 }),
                 ["fail"] = new LuaFunction((_, _) => throw new InvalidOperationException($"Login failed with {scope.Secrets["hr_db.password"]}.")),
             };
-        }
-    }
-
-    /// <summary>
-    /// Keeps every line the runtime writes into the log.
-    /// </summary>
-    private sealed class LogRecorder : ILogger<ToolPluginRuntime>
-    {
-        private readonly List<string> lines = [];
-
-        public IReadOnlyList<string> Lines
-        {
-            get
-            {
-                lock (this.lines)
-                    return this.lines.ToList();
-            }
-        }
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            lock (this.lines)
-                this.lines.Add(formatter(state, exception) + exception);
         }
     }
 }
