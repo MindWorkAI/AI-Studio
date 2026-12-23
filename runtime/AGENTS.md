@@ -28,7 +28,7 @@ Key modules:
 - `pandoc.rs` - Integration with Pandoc for document conversion
 - `log.rs` - Logging infrastructure using `flexi_logger`
 
-`image-scaling/`, next to `src/`, is a package of its own: it scales images down row by row. Cargo optimizes
+`image-scaling/`, next to `src/`, is a package of its own: it scales images row by row. Cargo optimizes
 only packages in a development build, never the code of the runtime itself, so CPU-heavy code of ours belongs
 into such a package, with an entry below `[profile.dev.package]` in `Cargo.toml`. Run the tests and Clippy with
 `--workspace`; otherwise, Cargo leaves out the tests of these packages.
@@ -121,6 +121,11 @@ may be larger than the memory of a small computer. Therefore:
 - Refuse an image before its memory is reserved. Everything a decoder holds counts against the limit in
   `ensure_decoding_memory`, not only the pixels: a progressive JPEG image, e.g., needs twice as much and
   more. The decoder for WebP cannot read a lossy image piece by piece, so there the file counts twice.
+- Scale an image only through `image-scaling`, never with `resize`, `resize_exact`, or `imageops` of the
+  `image` crate: they hold a copy of 16 bytes per pixel, as wide as the source and as high as the target,
+  which no limit counts, about 500 MB for an image of 12,000 × 12,000 pixels. `image_scaling::scale`
+  returns the same pixels, faster and with about 1 MB. For an extremely wide image, it needs far more than
+  the pixels do, so count `working_bytes` against the limit as well.
 - Hand a decoder the file as a `FileSource`, and ask `into_failure` afterward: `zune-jpeg` takes a failed read
   for the end of the file, and a photo on a lost network drive would end in gray without any error.
 

@@ -120,6 +120,9 @@ toml = "1.2.2"
 image = { workspace = true, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
 tokenizers = "0.23.2"
 
+# Scales images row by row, with little memory. A package of this repository, see its `lib.rs`.
+image-scaling = { path = "image-scaling" }
+
 # Reads JPEG images from the file piece by piece, which the `image` crate cannot do: its decoder loads
 # the whole file into memory first. `image` uses `zune-jpeg` as well, so both always share one version.
 zune-jpeg = "0.5.17"

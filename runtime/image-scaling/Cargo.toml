@@ -3,7 +3,7 @@ name = "image-scaling"
 version = "0.0.0"
 edition = "2024"
 rust-version.workspace = true
-description = "Scales images down row by row for the runtime of MindWork AI Studio"
+description = "Scales images row by row for the runtime of MindWork AI Studio"
 publish = false
 
 [dependencies]

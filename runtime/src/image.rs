@@ -18,7 +18,6 @@ use axum::Json;
 use axum::http::StatusCode;
 use base64::{Engine as _, engine::general_purpose};
 use image::codecs::jpeg::JpegEncoder;
-use image::imageops::FilterType;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, Rgb, RgbImage};
 use log::{info, warn};
@@ -178,13 +177,13 @@ fn supported_format(path: &Path) -> Result<ImageFormat, (StatusCode, String)> {
 /// scaled the image down already.
 fn resize_to_max_edge(decoded: OrientedImage) -> DynamicImage {
     let (width, height) = dimensions_with_longest_edge(decoded.source_width, decoded.source_height, MAX_EDGE_PIXELS);
-    decoded.image.resize_exact(width, height, FilterType::Lanczos3)
+    image_scaling::scale(decoded.image, width, height)
 }
 
 /// Scales an image so that its longest edge equals the given length.
 fn resize_to_longest_edge(image: DynamicImage, longest_edge: u32) -> DynamicImage {
     let (width, height) = dimensions_with_longest_edge(image.width(), image.height(), longest_edge);
-    image.resize_exact(width, height, FilterType::Lanczos3)
+    image_scaling::scale(image, width, height)
 }
 
 /// The dimensions of an image once its longest edge equals the given length.
@@ -577,13 +576,27 @@ fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat
 
     //
     // The same check ImageReader::decode makes: the pixel buffer must fit into the decoder's
-    // memory limit. into_decoder only checks the dimensions.
+    // memory limit. into_decoder only checks the dimensions. What scaling the image down takes up
+    // counts as well. That is about 1 MB for a photo, but far more than the pixels for an extremely
+    // wide image:
     //
-    ensure_decoding_memory(decoder.total_bytes())?;
+    ensure_decoding_memory(decoder.total_bytes().saturating_add(scaling_bytes(&decoder)))?;
 
     let image = DynamicImage::from_decoder(decoder).map_err(decoding_failure)?;
     let (width, height) = (image.width(), image.height());
     Ok(OrientedImage::new(image, width, height, orientation))
+}
+
+/// How many bytes scaling the image of a decoder down to [`MAX_EDGE_PIXELS`] takes up, in addition to
+/// its pixels. A smaller image stays as it is and needs none.
+fn scaling_bytes(decoder: &impl ImageDecoder) -> u64 {
+    let (width, height) = decoder.dimensions();
+    if width.max(height) <= MAX_EDGE_PIXELS {
+        return 0;
+    }
+
+    let target = dimensions_with_longest_edge(width, height, MAX_EDGE_PIXELS);
+    image_scaling::working_bytes(decoder.color_type().channel_count(), (width, height), target)
 }
 
 /// Refuses a WebP file which is too large to be loaded into memory.
@@ -1068,6 +1081,28 @@ mod tests {
         file.set_len(LARGEST_FILE_BYTES + 1).unwrap();
         assert_eq!(prepare_for_model(&path, u64::MAX).err().unwrap().code, ImageErrorCode::TooManyPixels);
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn an_image_which_is_too_wide_to_be_scaled_down_is_refused() {
+        //
+        // The pixels take up 25 MB only, but scaling them down would need several hundred more:
+        //
+        let path = temporary_image_path("png");
+        DynamicImage::new_luma8(25_000_000, 1).save_with_format(&path, ImageFormat::Png).unwrap();
+        assert_eq!(prepare_for_model(&path, u64::MAX).err().unwrap().code, ImageErrorCode::TooManyPixels);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn an_image_may_be_a_pixel_lower_than_the_policy_asks_for() {
+        //
+        // At a quarter of its size, a JPEG image of 10,237 x 6,844 pixels has a width of 2,560 pixels,
+        // rounded up, and a height of 1,711 pixels:
+        //
+        let decoded = OrientedImage { image: DynamicImage::new_luma8(MAX_EDGE_PIXELS, 1_711), source_width: 10_237, source_height: 6_844 };
+        let scaled = resize_to_max_edge(decoded);
+        assert_eq!((scaled.width(), scaled.height()), (MAX_EDGE_PIXELS, 1_712));
     }
 
     #[test]

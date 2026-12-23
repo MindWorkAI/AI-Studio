@@ -1,4 +1,4 @@
-//! Scales images down with the Lanczos filter, row by row.
+//! Scales images with the Lanczos filter, row by row.
 //!
 //! The `image` crate applies the filter to all columns first and keeps the result in memory: the width
 //! of the source times the height of the target, at 16 bytes per pixel. For an image of 12,000 × 12,000
@@ -7,6 +7,10 @@
 //! Therefore, this package takes one row of the source after another and only keeps the sums of the
 //! target rows which are still open, no more than [`MAX_OPEN_ROWS`] at a time. It also is about four
 //! times as fast, since it goes through the memory in order.
+//!
+//! An image may also grow, as it does in the `image` crate. AI Studio only needs that for a single
+//! pixel: a decoder which scales an image down on its own may round its shorter edge down, where we
+//! round it up.
 //!
 //! The formulas and the order of all additions are those of the `image` crate, so both return exactly
 //! the same pixels. The tests compare them.
@@ -23,12 +27,12 @@ use image::{DynamicImage, ImageBuffer, Pixel};
 /// How far the Lanczos filter reaches to each side, in pixels of the target.
 const FILTER_REACH: f32 = 3.0;
 
-/// The most target rows which are open at the same time.
+/// The most target rows which are open at the same time, unless the image grows.
 ///
 /// The windows of neighboring target rows start one step apart, and each is a little more than six
 /// steps long, so a source row lies in seven of them at most. One more covers the rounding of the
 /// floating-point numbers.
-const MAX_OPEN_ROWS: u32 = 8;
+const MAX_OPEN_ROWS: u64 = 8;
 
 /// A kind of number a pixel consists of.
 pub trait Sample: Copy {
@@ -79,7 +83,12 @@ impl Window {
     /// The window of the target pixel at the given position.
     fn new(position: u32, source_length: u32, target_length: u32) -> Self {
         let ratio = source_length as f32 / target_length as f32;
-        let reach = FILTER_REACH * ratio;
+
+        //
+        // When the image grows, the filter still has to reach some source pixels:
+        //
+        let filter_scale = ratio.max(1.0);
+        let reach = FILTER_REACH * filter_scale;
 
         //
         // The center of the target pixel, measured in source pixels:
@@ -92,7 +101,7 @@ impl Window {
         // From here on, a whole number stands for the center of a source pixel instead of its edge:
         //
         let center = center - 0.5;
-        let mut weights: Vec<f32> = (first..end).map(|pixel| lanczos((pixel as f32 - center) / ratio)).collect();
+        let mut weights: Vec<f32> = (first..end).map(|pixel| lanczos((pixel as f32 - center) / filter_scale)).collect();
         let sum: f32 = weights.iter().sum();
         for weight in &mut weights {
             *weight /= sum;
@@ -108,7 +117,7 @@ impl Window {
 
     /// The most source pixels a window can have.
     fn max_length(source_length: u32, target_length: u32) -> u64 {
-        let reach_on_both_sides = (u64::from(source_length) * 6).div_ceil(u64::from(target_length.max(1)));
+        let reach_on_both_sides = (u64::from(source_length) * 6).div_ceil(u64::from(target_length.max(1))).max(6);
         (reach_on_both_sides + 2).min(u64::from(source_length))
     }
 }
@@ -135,7 +144,7 @@ struct OpenRow {
     sums: Vec<f32>,
 }
 
-/// Scales an image down whose rows arrive one after another.
+/// Scales an image whose rows arrive one after another.
 ///
 /// The image never has to be in memory as a whole. `CHANNELS` is the number of samples per pixel, e.g.,
 /// three for RGB.
@@ -163,14 +172,13 @@ pub struct RowScaler<S, const CHANNELS: usize> {
 }
 
 impl<S: Sample, const CHANNELS: usize> RowScaler<S, CHANNELS> {
-    /// Prepares scaling an image down.
+    /// Prepares scaling an image.
     ///
     /// # Panics
     ///
-    /// When the source has no pixels, or when the target is larger than the source in any direction.
+    /// When the source has no pixels.
     pub fn new((source_width, source_height): (u32, u32), (target_width, target_height): (u32, u32)) -> Self {
         assert!(source_width > 0 && source_height > 0, "An image without pixels cannot be scaled.");
-        assert!(target_width <= source_width && target_height <= source_height, "The target is larger than the source.");
 
         Self {
             source_width,
@@ -236,7 +244,7 @@ impl<S: Sample, const CHANNELS: usize> RowScaler<S, CHANNELS> {
         }
     }
 
-    /// Scales a target row, which is still as wide as the source, down to its final width.
+    /// Scales a target row, which is still as wide as the source, to its final width.
     fn finish_row(&mut self, sums: &[f32]) {
         let (pixels, _) = sums.as_chunks::<CHANNELS>();
         for column in &self.columns {
@@ -252,11 +260,21 @@ impl<S: Sample, const CHANNELS: usize> RowScaler<S, CHANNELS> {
     }
 }
 
-/// How many bytes scaling an image down takes up at most, in addition to the source and the target.
+/// How many bytes scaling an image takes up at most, in addition to the source and the target.
 ///
 /// `channels` is the number of samples per pixel, whose size does not matter.
 pub fn working_bytes(channels: u8, (source_width, source_height): (u32, u32), (target_width, target_height): (u32, u32)) -> u64 {
-    let open_rows = u64::from(MAX_OPEN_ROWS.min(target_height));
+    //
+    // When the image grows, the windows of neighboring target rows start less than one source row
+    // apart, while each still is about seven source rows long:
+    //
+    let open_rows = if target_height <= source_height {
+        MAX_OPEN_ROWS
+    } else {
+        (u64::from(target_height) * 7).div_ceil(u64::from(source_height.max(1))) + 1
+    };
+
+    let open_rows = open_rows.min(u64::from(target_height));
     let sums = open_rows.saturating_mul(u64::from(source_width) * u64::from(channels));
     let column_weights = u64::from(target_width).saturating_mul(Window::max_length(source_width, target_width));
 
@@ -267,15 +285,15 @@ pub fn working_bytes(channels: u8, (source_width, source_height): (u32, u32), (t
     sums.saturating_add(column_weights).saturating_add(row_weights).saturating_mul(size_of::<f32>() as u64)
 }
 
-/// Scales an image down to exactly the given dimensions, with the Lanczos filter.
+/// Scales an image to exactly the given dimensions, with the Lanczos filter.
 ///
 /// The result has the same pixels as [`DynamicImage::resize_exact`] returns, but takes up far less
 /// memory, see [`working_bytes`]. An image which has the given dimensions already comes back as it is.
 ///
 /// # Panics
 ///
-/// When the image has no pixels, or when the given dimensions are larger than those of the image.
-pub fn scale_down(image: DynamicImage, width: u32, height: u32) -> DynamicImage {
+/// When the image has no pixels.
+pub fn scale(image: DynamicImage, width: u32, height: u32) -> DynamicImage {
     if (image.width(), image.height()) == (width, height) {
         return image;
     }
@@ -304,7 +322,7 @@ pub fn scale_down(image: DynamicImage, width: u32, height: u32) -> DynamicImage 
     scaled
 }
 
-/// Scales the pixels of an image down. `CHANNELS` has to be the number of samples per pixel.
+/// Scales the pixels of an image. `CHANNELS` has to be the number of samples per pixel.
 fn scale_buffer<P, S, const CHANNELS: usize>(source: &ImageBuffer<P, Vec<S>>, width: u32, height: u32) -> ImageBuffer<P, Vec<S>>
 where
     P: Pixel<Subpixel = S>,
@@ -367,7 +385,7 @@ mod tests {
         for image in noise_of_every_kind(numbers, width, height) {
             let color = image.color();
             let expected = image.resize_exact(target_width, target_height, FilterType::Lanczos3);
-            let scaled = scale_down(image, target_width, target_height);
+            let scaled = scale(image, target_width, target_height);
             assert!(scaled == expected, "{color:?}, {width} x {height} to {target_width} x {target_height}");
         }
     }
@@ -405,20 +423,22 @@ mod tests {
     fn keeps_the_color_space() {
         let mut image = DynamicImage::new_rgb8(40, 30);
         image.set_color_space(Cicp::DISPLAY_P3).unwrap();
-        assert_eq!(scale_down(image, 20, 15).color_space(), Cicp::DISPLAY_P3);
+        assert_eq!(scale(image, 20, 15).color_space(), Cicp::DISPLAY_P3);
     }
 
     #[test]
     fn returns_an_image_of_the_right_size_as_it_is() {
         let image = DynamicImage::new_rgb8(40, 30);
         let pixels = image.as_bytes().as_ptr();
-        assert_eq!(scale_down(image, 40, 30).as_bytes().as_ptr(), pixels, "The pixels must not be copied.");
+        assert_eq!(scale(image, 40, 30).as_bytes().as_ptr(), pixels, "The pixels must not be copied.");
     }
 
     #[test]
-    #[should_panic(expected = "The target is larger than the source.")]
-    fn refuses_to_enlarge_an_image() {
-        scale_down(DynamicImage::new_rgb8(40, 30), 41, 30);
+    fn returns_the_same_pixels_as_the_image_crate_when_an_image_grows() {
+        let mut numbers = Numbers(17);
+        for (source, target) in [((2_560, 100), (2_560, 101)), ((100, 80), (99, 81)), ((1, 1), (5, 5)), ((60, 40), (240, 160))] {
+            assert_same_pixels_as_the_image_crate(&mut numbers, source, target);
+        }
     }
 
     /// The memory a scaler holds, apart from the scaled pixels.
@@ -437,6 +457,8 @@ mod tests {
             let source = (numbers.up_to(900), numbers.up_to(900));
             sizes.push((source, (numbers.up_to(source.0), numbers.up_to(source.1))));
         }
+
+        sizes.extend([((300, 200), (300, 201)), ((300, 200), (900, 600)), ((3, 2), (50, 40))]);
 
         for (source, target) in sizes {
             let announced = working_bytes(3, source, target);
