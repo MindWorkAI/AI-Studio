@@ -1,7 +1,7 @@
-namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 /// <summary>
-/// Which folders Find Files searches.
+/// Which folders the Files tools reach.
 /// </summary>
 /// <remarks>
 /// Stored and configured by name, so a member must never be renamed: an organization addresses these

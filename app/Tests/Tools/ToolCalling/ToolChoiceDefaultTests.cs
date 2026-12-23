@@ -1,6 +1,6 @@
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.SearXNG;
 
@@ -26,8 +26,8 @@ public sealed class ToolChoiceDefaultTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(DefaultOf(tool, "searchScope"), Is.EqualTo(FindFilesTool.ReadSearchScope(null).ToString()));
-            Assert.That(DefaultOf(tool, "outboundDataRestriction"), Is.EqualTo(FindFilesTool.ReadOutboundDataRestriction(null).ToString()));
+            Assert.That(DefaultOf(tool, "searchScope"), Is.EqualTo(FilesToolSettings.ReadSearchScope(null).ToString()));
+            Assert.That(DefaultOf(tool, "outboundDataRestriction"), Is.EqualTo(FilesToolSettings.ReadOutboundDataRestriction(null).ToString()));
         }
     }
 

@@ -4,13 +4,15 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG.RAGProcesses;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tools.AIJobs;
 
-public sealed class AIJobService(SettingsManager settingsManager, MessageBus messageBus, ILogger<AIJobService> logger)
+public sealed class AIJobService(SettingsManager settingsManager, AttachedImageService attachedImageService, PromptInjectionGuardService guardService, MessageBus messageBus, ILogger<AIJobService> logger)
 {
     private sealed class AIJobState
     {
@@ -395,9 +397,18 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
 
             token.ThrowIfCancellationRequested();
 
-            // Read each attached document once, before the request sends it, see ChatThread.StoreAttachedDocumentsAsync:
-            await chatThread.StoreAttachedDocumentsAsync(settingsManager.ConfigurationData.Chat.ReadChangedAttachmentsAgain);
-            token.ThrowIfCancellationRequested();
+            // The user hears once about everything the filter removes from the attachments of this request:
+            await using (var reportingScope = guardService.BeginAction())
+            {
+                // Read each attached document once, before the request sends it, see ChatThread.StoreAttachedDocumentsAsync:
+                await chatThread.StoreAttachedDocumentsAsync(settingsManager.ConfigurationData.Chat.ReadChangedAttachmentsAgain, reportingScope);
+                token.ThrowIfCancellationRequested();
+
+                // The model gets a filtered text about each attached image, and never the image, unless the settings say otherwise:
+                chatThread.RuntimeUserMessagesAreQuestions = true;
+                await attachedImageService.PrepareAsync(chatThread, request.ProviderSettings, request.AIText, reportingScope, keepsTexts: true, token: token);
+                token.ThrowIfCancellationRequested();
+            }
 
             var lastStreamingEvent = DateTimeOffset.MinValue;
             if (!TrySetWaitingForRemote(state, token))

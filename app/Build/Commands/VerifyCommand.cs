@@ -46,8 +46,8 @@ public sealed class VerifyCommand
         var runtimeDirectory = Environment.GetRustRuntimeDirectory();
         if (WhatTauriExpectsIsThere())
         {
-            results.Add(("Rust tests", await CommandRunner.RunAsync(runtimeDirectory, "cargo", "test")));
-            results.Add(("Clippy", await CommandRunner.RunAsync(runtimeDirectory, "cargo", "clippy --all-targets -- -D warnings")));
+            results.Add(("Rust tests", await CommandRunner.RunAsync(runtimeDirectory, "cargo", "test --workspace")));
+            results.Add(("Clippy", await CommandRunner.RunAsync(runtimeDirectory, "cargo", "clippy --workspace --all-targets -- -D warnings")));
         }
         else
         {

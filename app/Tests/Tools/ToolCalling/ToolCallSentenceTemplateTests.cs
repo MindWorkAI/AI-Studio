@@ -98,6 +98,26 @@ public sealed class ToolCallSentenceTemplateTests
     }
 
     [Test]
+    public void APathOrAnAddressMayBreakAnywhereAndOtherValuesMayNot()
+    {
+        var sentence = new ToolCallSentence("The AI wants to search {0} and {1} for {2}, then read '{3}'.",
+        [
+            ToolCallValue.ListOfPaths(["/Users/Ärger/日本/Verträge", @"C:\Daten\Messwerte"]),
+            ToolCallValue.OfPath("~/Prüfhandbuch.pdf"),
+            ToolCallValue.List(["Zebrafink-Prüfung", "ß ж 한"]),
+            ToolCallValue.OfAddress("https://example.org/a/very/long/path")
+        ]);
+
+        var values = ToolCallSentenceTemplate.Render([sentence]).Where(part => part.IsValue).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(values.Where(part => part.BreaksAnywhere).Select(part => part.Text), Is.EqualTo(new[] { "/Users/Ärger/日本/Verträge", @"C:\Daten\Messwerte", "~/Prüfhandbuch.pdf", "https://example.org/a/very/long/path" }));
+            Assert.That(values.Where(part => !part.BreaksAnywhere).Select(part => part.Text), Is.EqualTo(new[] { "Zebrafink-Prüfung", "ß ж 한" }), "A word breaks only where it fits on no line.");
+        }
+    }
+
+    [Test]
     public void NoSentencesGiveNoText() => Assert.That(ToolCallSentenceTemplate.Render([]), Is.Empty);
 
     private static string Show(IEnumerable<ToolCallTextPart> parts) => string.Concat(parts.Select(part => part.IsValue ? $"[{part.Text}]" : part.Text));

@@ -131,6 +131,7 @@ public static class ComponentsExtensions
             Components.AI_TASK_CHAT_COMPRESSION => false,
             Components.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS => false,
             Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING => false,
+            Components.AI_TASK_IMAGE_DESCRIPTION => false,
             Components.META_ASSISTANT => false,
         
             _ => true,
@@ -240,6 +241,9 @@ public static class ComponentsExtensions
 
             // Without a switch for its preselection, and for every provider which fills, see DataDocumentTemplateFilling:
             Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING => settingsManager.ConfigurationData.DocumentTemplateFilling.MinimumProviderConfidence,
+
+            // Without a switch for its preselection, and for every provider which describes an image, see DataImageDescription:
+            Components.AI_TASK_IMAGE_DESCRIPTION => settingsManager.ConfigurationData.ImageDescription.MinimumProviderConfidence,
 
             _ => default,
         };

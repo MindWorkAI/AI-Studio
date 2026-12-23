@@ -54,6 +54,32 @@ internal static class ToolArgumentReader
     }
 
     /// <summary>
+    /// Reads a string argument the model always has to pass, and which has to be a single line of limited length.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="maxCharacters">How long the line may be.</param>
+    /// <returns>The line, trimmed and never empty.</returns>
+    /// <exception cref="ArgumentException">The argument is missing, no string, empty, too long, or holds a line break or another control character.</exception>
+    public static string ReadRequiredLine(JsonElement arguments, string propertyName, int maxCharacters)
+    {
+        var text = ReadRequiredString(arguments, propertyName);
+        CheckLine(propertyName, text, maxCharacters, whenLeftOut: null);
+        return text;
+    }
+
+    /// <summary>
+    /// Reads an argument the model always has to pass, and which has to be a positive integer.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <returns>The value.</returns>
+    /// <exception cref="ArgumentException">The argument is missing or no positive integer.</exception>
+    public static int ReadRequiredPositiveInt(JsonElement arguments, string propertyName) => TryGetArgument(arguments, propertyName, out var value)
+        ? ReadPositiveInt(propertyName, value, whenLeftOut: null)
+        : throw new ArgumentException($"Missing required argument '{propertyName}'.");
+
+    /// <summary>
     /// Reads an optional string argument.
     /// </summary>
     /// <param name="arguments">The arguments the model passed.</param>
@@ -92,12 +118,7 @@ internal static class ToolArgumentReader
         if (text.Length == 0)
             throw Refusal($"Argument '{propertyName}' must not be empty.", whenLeftOut);
 
-        if (text.Length > maxCharacters)
-            throw Refusal($"Argument '{propertyName}' must be at most {maxCharacters} characters long, but had {text.Length}.", whenLeftOut);
-
-        if (text.Any(char.IsControl))
-            throw Refusal($"Argument '{propertyName}' must not contain control characters such as line breaks. Write it as a single line.", whenLeftOut);
-
+        CheckLine(propertyName, text, maxCharacters, whenLeftOut);
         return text;
     }
 
@@ -109,16 +130,9 @@ internal static class ToolArgumentReader
     /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
     /// <returns>The value, or null when the model left the argument out.</returns>
     /// <exception cref="ArgumentException">The argument is no positive integer.</exception>
-    public static int? ReadOptionalPositiveInt(JsonElement arguments, string propertyName, string whenLeftOut)
-    {
-        if (!TryGetArgument(arguments, propertyName, out var value))
-            return null;
-
-        if (value.ValueKind is not JsonValueKind.Number || !value.TryGetInt32(out var intValue) || intValue <= 0)
-            throw InvalidArgument(propertyName, value, "a positive integer", whenLeftOut);
-
-        return intValue;
-    }
+    public static int? ReadOptionalPositiveInt(JsonElement arguments, string propertyName, string whenLeftOut) => TryGetArgument(arguments, propertyName, out var value)
+        ? ReadPositiveInt(propertyName, value, whenLeftOut)
+        : null;
 
     /// <summary>
     /// Reads an optional argument which has to be true or false.
@@ -252,6 +266,50 @@ internal static class ToolArgumentReader
     }
 
     /// <summary>
+    /// Reads a list of single lines of limited length which the model always has to pass, such as the phrases of a search.
+    /// </summary>
+    /// <remarks>
+    /// An empty line is refused rather than left out of the list: in a search, it would match everything. A line which
+    /// the model passes twice counts once.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="maxCount">How many lines the list may hold.</param>
+    /// <param name="maxCharacters">How long each line may be.</param>
+    /// <returns>The lines, trimmed, never empty, and in the order the model named them.</returns>
+    /// <exception cref="ArgumentException">The argument is missing, no list, an empty or too long one, or holds a value which is no string, empty, too long, or holds a line break or another control character.</exception>
+    public static IReadOnlyList<string> ReadRequiredLines(JsonElement arguments, string propertyName, int maxCount, int maxCharacters)
+    {
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            throw new ArgumentException($"Missing required argument '{propertyName}'.");
+
+        if (value.ValueKind is not JsonValueKind.Array || value.GetArrayLength() == 0)
+            throw InvalidArgument(propertyName, value, $"a list of 1 to {maxCount} strings", whenLeftOut: null);
+
+        if (value.GetArrayLength() > maxCount)
+            throw Refusal($"Argument '{propertyName}' must hold at most {maxCount} values, but held {value.GetArrayLength()}.", whenLeftOut: null);
+
+        var lines = new List<string>(value.GetArrayLength());
+        foreach (var item in value.EnumerateArray())
+        {
+            var line = item.ValueKind is JsonValueKind.String ? item.GetString()?.Trim() : null;
+            if (string.IsNullOrEmpty(line))
+                throw InvalidListValue(propertyName, item, "a non-empty string", whenLeftOut: null);
+
+            if (line.Length > maxCharacters)
+                throw Refusal($"Every value of argument '{propertyName}' must be at most {maxCharacters} characters long, but one had {line.Length}.", whenLeftOut: null);
+
+            if (line.Any(char.IsControl))
+                throw Refusal($"Every value of argument '{propertyName}' must be a single line, without control characters such as line breaks.", whenLeftOut: null);
+
+            if (!lines.Contains(line, StringComparer.Ordinal))
+                lines.Add(line);
+        }
+
+        return lines;
+    }
+
+    /// <summary>
     /// Looks up an argument, treating null the same as leaving it out.
     /// </summary>
     private static bool TryGetArgument(JsonElement arguments, string propertyName, out JsonElement value) =>
@@ -263,6 +321,23 @@ internal static class ToolArgumentReader
             throw InvalidArgument(propertyName, value, "a string", whenLeftOut);
 
         return value.GetString()?.Trim() ?? string.Empty;
+    }
+
+    private static int ReadPositiveInt(string propertyName, JsonElement value, string? whenLeftOut)
+    {
+        if (value.ValueKind is not JsonValueKind.Number || !value.TryGetInt32(out var intValue) || intValue <= 0)
+            throw InvalidArgument(propertyName, value, "a positive integer", whenLeftOut);
+
+        return intValue;
+    }
+
+    private static void CheckLine(string propertyName, string text, int maxCharacters, string? whenLeftOut)
+    {
+        if (text.Length > maxCharacters)
+            throw Refusal($"Argument '{propertyName}' must be at most {maxCharacters} characters long, but had {text.Length}.", whenLeftOut);
+
+        if (text.Any(char.IsControl))
+            throw Refusal($"Argument '{propertyName}' must not contain control characters such as line breaks. Write it as a single line.", whenLeftOut);
     }
 
     private static bool TryReadChoice(JsonElement value, IReadOnlyCollection<string> allowedValues, [NotNullWhen(true)] out string? choice)
@@ -288,7 +363,7 @@ internal static class ToolArgumentReader
     /// Only the wrong value is repeated back, not the whole list: the model has to find out which
     /// of its values the tool means.
     /// </remarks>
-    private static ArgumentException InvalidListValue(string propertyName, JsonElement item, string expectation, string whenLeftOut) =>
+    private static ArgumentException InvalidListValue(string propertyName, JsonElement item, string expectation, string? whenLeftOut) =>
         Refusal($"Every value of argument '{propertyName}' must be {expectation}, but one was {Echo(item)}.", whenLeftOut);
 
     /// <summary>

@@ -232,7 +232,7 @@
                             @if (!textContent.ToolRuntimeStatus.IsRunning)
                             {
                                 <MudText Typo="Typo.body2" Class="mb-2">
-                                    @T("Processing the prompt...")
+                                    @this.GetWaitingText(textContent)
                                 </MudText>
                             }
                             <MudSkeleton Width="30%" Height="42px;"/>
@@ -290,7 +290,7 @@
 
                         @if (this.Role is ChatRole.AI && textContent.PendingToolApproval is { IsAnswered: false } approval)
                         {
-                            <ToolCallApproval Request="@approval" Class="@(string.IsNullOrWhiteSpace(textContent.Text) ? string.Empty : "mt-4")" Answered="@this.StateHasChanged"/>
+                            <ToolCallApproval Request="@approval" Class="@GetToolCallApprovalClass(textContent)" Answered="@this.StateHasChanged"/>
                         }
                         else if (this.Role is ChatRole.AI && !string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Message))
                         {

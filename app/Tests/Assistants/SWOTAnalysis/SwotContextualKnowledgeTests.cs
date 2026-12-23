@@ -14,13 +14,13 @@ public sealed class SwotContextualKnowledgeTests
 
     [Test]
     public void DocumentsAloneAreTheSection() =>
-        Assert.That(new SwotContextualKnowledge(DOCUMENTS, []).Describe(), Is.EqualTo(DOCUMENTS));
+        Assert.That(SwotContextualKnowledge.OfDocuments(DOCUMENTS).Describe(), Is.EqualTo(DOCUMENTS));
 
     [Test]
     public void ImagesAloneAreNamedByTheirCount()
     {
-        var oneImage = new SwotContextualKnowledge(string.Empty, [Image("chart.png")]);
-        var twoImages = new SwotContextualKnowledge(string.Empty, [Image("chart.png"), Image("photo.jpg")]);
+        var oneImage = WithImages(string.Empty, "chart.png");
+        var twoImages = WithImages(string.Empty, "chart.png", "photo.jpg");
 
         using (Assert.EnterMultipleScope())
         {
@@ -32,7 +32,7 @@ public sealed class SwotContextualKnowledgeTests
     [Test]
     public void ImagesFollowTheDocuments()
     {
-        var description = new SwotContextualKnowledge(DOCUMENTS, [Image("chart.png")]).Describe();
+        var description = WithImages(DOCUMENTS, "chart.png").Describe();
 
         using (Assert.EnterMultipleScope())
         {
@@ -40,6 +40,17 @@ public sealed class SwotContextualKnowledgeTests
             Assert.That(description, Does.EndWith("The image attached to this message belongs to the contextual knowledge."));
         }
     }
+
+    [Test]
+    public void TheQuestionAboutAnImageNamesTheGoalAndTheFocus()
+    {
+        var question = SwotAnalysisPromptInput.BuildImageQuestion("Decide about a second plant.", "Costs of energy");
+
+        Assert.That(question, Does.Contain("Decide about a second plant.").And.Contain("Costs of energy"));
+    }
+
+    private static SwotContextualKnowledge WithImages(string documents, params string[] fileNames) =>
+        new(documents, [..fileNames.Select(Image)], PreparedImages.Without(ImageDelivery.NATIVE, 1));
 
     private static FileAttachmentImage Image(string fileName) => new(fileName, $"/tmp/{fileName}", 1024);
 }

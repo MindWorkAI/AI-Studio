@@ -1,0 +1,232 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+using AIStudio.Tests.Tools.ToolCalling;
+using AIStudio.Tools;
+using AIStudio.Tools.Rust;
+using AIStudio.Tools.Services;
+
+namespace AIStudio.Tests.Tools;
+
+/// <summary>
+/// Checks that Pandoc loads nothing which an answer names, and that nobody who opens its document does.
+/// </summary>
+/// <remarks>
+/// Whether every export carries the filter is checked always. What the filter does is checked with the Pandoc of this
+/// computer; without one, as on the servers of the pipeline, these tests are skipped.
+/// </remarks>
+[TestFixture]
+[NonParallelizable]
+public sealed partial class PandocExportTests
+{
+    private const string PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+    private readonly RustService rustService = new(new RuntimeOfTheTest());
+    private string folder = string.Empty;
+
+    [SetUp]
+    public void CreateFolder() => this.folder = Directory.CreateDirectory(Path.Join(TestHost.DATA_DIRECTORY, $"export größe 日本 {Guid.NewGuid():N}")).FullName;
+
+    [TearDown]
+    public void DeleteFolder() => Directory.Delete(this.folder, true);
+
+    [OneTimeTearDown]
+    public void DisposeRuntime() => this.rustService.Dispose();
+
+    [TestCase(FileExportFormat.MICROSOFT_WORD)]
+    [TestCase(FileExportFormat.OPEN_DOCUMENT_TEXT)]
+    [TestCase(FileExportFormat.LATEX)]
+    [TestCase(FileExportFormat.HTML)]
+    public async Task EveryExportCarriesTheFilter(FileExportFormat format)
+    {
+        string filterPath;
+        using (var filter = await PandocExportFilter.CreateAsync())
+        {
+            filterPath = filter.FilePath;
+            var call = (await PandocExport.PrepareAsync(this.rustService, filter, this.TargetFile(format), format)).StartInfo;
+            var option = call.ArgumentList.IndexOf("--lua-filter");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(option, Is.GreaterThanOrEqualTo(0));
+                Assert.That(Path.Join(call.WorkingDirectory, call.ArgumentList[option + 1]), Is.EqualTo(filterPath));
+                Assert.That(call.ArgumentList[option + 1], Does.Match("^[ -~]+$"), "On Windows, Pandoc opens a filter only by a name which every code page knows.");
+                Assert.That(File.Exists(filterPath), Is.True);
+            }
+        }
+
+        Assert.That(File.Exists(filterPath), Is.False);
+    }
+
+    [TestCase(FileExportFormat.MICROSOFT_WORD)]
+    [TestCase(FileExportFormat.OPEN_DOCUMENT_TEXT)]
+    [TestCase(FileExportFormat.LATEX)]
+    [TestCase(FileExportFormat.HTML)]
+    public async Task AnExportLoadsNothingFromTheWeb(FileExportFormat format)
+    {
+        using var server = new LoopbackWebServer();
+        await this.ExportAsync(format, $"""
+            ---
+            title: 'A title ![title]({server.Address("/title")})'
+            css: {server.Address("/css")}
+            header-includes: '<script src="{server.Address("/header")}"></script>'
+            ---
+
+            An image ![web]({server.Address("/image")}), and [![inside]({server.Address("/inside")})](https://example.org/target).
+
+            <img src="{server.Address("/html")}">
+
+            | Table |
+            |---|
+            | ![cell]({server.Address("/cell")}) |
+
+            A note.[^1]
+
+            [^1]: ![note]({server.Address("/note")})
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(server.Requests, Is.Empty);
+            Assert.That(Directory.EnumerateFiles(TestHost.DATA_DIRECTORY, "*.lua", SearchOption.AllDirectories), Is.Empty);
+        }
+    }
+
+    [TestCase(FileExportFormat.MICROSOFT_WORD, "word/media/")]
+    [TestCase(FileExportFormat.OPEN_DOCUMENT_TEXT, "Pictures/")]
+    public async Task AnOfficeDocumentHoldsOnlyTheEmbeddedImages(FileExportFormat format, string imageFolder)
+    {
+        var localFile = Path.Join(this.folder, "secret.png");
+        await File.WriteAllTextAsync(localFile, "The content of a local file");
+        var document = await this.ExportAsync(format, $"""
+            ![embedded]({PIXEL}) ![a local file](<{localFile}>) ![the same](<{new Uri(localFile)}>)
+            """);
+
+        await using var archive = await ZipFile.OpenReadAsync(document);
+        var images = archive.Entries.Where(entry => entry.FullName.StartsWith(imageFolder, StringComparison.Ordinal) && entry.Length > 0).ToList();
+        Assert.That(images, Has.Count.EqualTo(1));
+        Assert.That(images[0].Length, Is.EqualTo(Convert.FromBase64String(PIXEL.Split(',')[1]).Length));
+    }
+
+    [Test]
+    public async Task AWebPageRunsAndLoadsNothingOfTheAnswer()
+    {
+        var page = await this.ReadPageAsync("""
+            ---
+            title: 'A title <img src="https://attacker.example/title">'
+            lang: 'de" onload="alert(1)'
+            css: https://attacker.example/style.css
+            header-includes: '<script>alert(1)</script>'
+            ---
+
+            <script>alert(1)</script>
+
+            Line<br>break, H<sub>2</sub>O, <b onclick="alert(1)">bold</b>, and <a href="javascript:alert(1)">raw</a>.
+
+            <img src=x onerror=alert(1)>
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TagsWhichLoadOrRun().Matches(page), Is.Empty);
+            Assert.That(page, Does.Not.Contain("attacker.example/style.css"));
+            Assert.That(page, Does.Contain("&lt;script&gt;alert(1)&lt;/script&gt;"));
+            Assert.That(page, Does.Contain("Line<br>break"));
+            Assert.That(page, Does.Contain("H<sub>2</sub>O"));
+        }
+    }
+
+    [TestCase("![A *picture*](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">A <em>picture</em> (example.org)</a>")]
+    [TestCase("![](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">https://example.org/a.png</a>")]
+    [TestCase("![A picture](HTTPS://example.org/a.png)", "<a href=\"HTTPS://example.org/a.png\">A picture (example.org)</a>")]
+    [TestCase("![A picture][a]\n\n[a]: https://example.org/a.png", "<a href=\"https://example.org/a.png\">A picture (example.org)</a>")]
+    [TestCase("![A picture](https://known.example:443@Example.org:8080/a.png)", ">A picture (example.org)</a>")]
+    [TestCase("![A picture](https://example.org&#92;@known.example/a.png)", ">A picture (example.org)</a>")]
+    [TestCase("![A picture](https://größe.example/日本.png)", ">A picture (größe.example)</a>")]
+    [TestCase("![A picture](https://ŁÓDŹ.example/a.png)", ">A picture (łódź.example)</a>")]
+    [TestCase("![A picture](https://[2001:db8::1]:443/a.png)", ">A picture ([2001:db8::1])</a>")]
+    [TestCase("![A picture](https:///example.org/a.png)", "<p>A picture</p>")]
+    [TestCase("[![A picture](https://example.org/a.png)](https://example.org/b)", "<a href=\"https://example.org/b\">A picture</a>")]
+    [TestCase("![A [link](https://example.org/b)](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">A link (example.org)</a>")]
+    [TestCase("![größe 日本](local.png)", "<p>größe 日本</p>")]
+    [TestCase("![A picture](//example.org/a.png)", "<p>A picture</p>")]
+    [TestCase("![A picture](file:///tmp/a.png)", "<p>A picture</p>")]
+    [TestCase("![A page](data:text/html,x)", "<p>A page</p>")]
+    [TestCase("[A link](javascript:alert(1))", "<p>A link</p>")]
+    [TestCase("[A link](JavaScript:alert(1))", "<p>A link</p>")]
+    [TestCase("[A link](java&#9;script:alert(1))", "<p>A link</p>")]
+    [TestCase("[A link](docs/a.md)", "<p>A link</p>")]
+    [TestCase("[A link](#section)", "<a href=\"#section\">A link</a>")]
+    [TestCase("[A file](file:///tmp/a.pdf#page=3)", "<a href=\"file:///tmp/a.pdf#page=3\">A file</a>")]
+    [TestCase("[Mail](mailto:a@example.org), [phone](tel:+49123)", "<a href=\"mailto:a@example.org\">Mail</a>, <a href=\"tel:+49123\">phone</a>")]
+    [TestCase("<https://example.org/auto>", ">https://example.org/auto</a>")]
+    public async Task ImagesAndLinksFollowTheRules(string markdown, string expected)
+    {
+        var page = await this.ReadPageAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page, Does.Contain(expected));
+            Assert.That(page, Does.Not.Contain("<img"));
+        }
+    }
+
+    [TestCase($"![A picture]({PIXEL})")]
+    [TestCase($"[![A picture]({PIXEL})](https://example.org/b)")]
+    public async Task AnEmbeddedImageStays(string markdown) => Assert.That(await this.ReadPageAsync(markdown), Does.Contain($"src=\"{PIXEL}\""));
+
+    /// <summary>
+    /// Exports an answer as a web page, with every line break of its text read as a space.
+    /// </summary>
+    private async Task<string> ReadPageAsync(string markdown) => (await File.ReadAllTextAsync(await this.ExportAsync(FileExportFormat.HTML, markdown))).ReplaceLineEndings(" ");
+
+    private async Task<string> ExportAsync(FileExportFormat format, string markdown)
+    {
+        await this.IgnoreWithoutPandocAsync();
+        var target = this.TargetFile(format);
+        Assert.That(await PandocExport.ConvertAsync(this.rustService, markdown, target, format), Is.True);
+        return target;
+    }
+
+    private string TargetFile(FileExportFormat format) => Path.Join(this.folder, $"answer.{format.PandocOutputFormat}");
+
+    private async Task IgnoreWithoutPandocAsync()
+    {
+        using var filter = await PandocExportFilter.CreateAsync();
+        var executable = (await PandocExport.PrepareAsync(this.rustService, filter, this.TargetFile(FileExportFormat.HTML), FileExportFormat.HTML)).StartInfo.FileName;
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(executable, "--version") { RedirectStandardOutput = true, UseShellExecute = false })!;
+            await process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync();
+        }
+        catch (Win32Exception)
+        {
+            Assert.Ignore("This computer has no Pandoc.");
+        }
+    }
+
+    /// <summary>
+    /// Finds what makes a browser load or run something: an image, a script, a style sheet, a frame, a handler of an
+    /// event, or a link which runs code.
+    /// </summary>
+    [GeneratedRegex("""<(img|script|link|iframe|object|embed)\b|<[^>]*\son\w+=|<[^>]*href="javascript:""", RegexOptions.IgnoreCase)]
+    private static partial Regex TagsWhichLoadOrRun();
+
+    /// <summary>
+    /// Answers what the export asks the runtime, with a data directory which holds no Pandoc.
+    /// </summary>
+    private sealed class RuntimeOfTheTest : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(request.RequestUri!.AbsolutePath switch
+        {
+            "/system/directories/data" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(TestHost.DATA_DIRECTORY) },
+            "/system/runtime/info" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new RuntimeInfoResponse(string.Empty, string.Empty, default, default, null), RustService.JSON_OPTIONS)) },
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        });
+    }
+}

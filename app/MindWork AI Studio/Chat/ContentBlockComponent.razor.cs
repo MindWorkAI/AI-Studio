@@ -258,6 +258,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool ShowsThinkingStatus => this.Content is ContentText { IsThinking: true, ToolRuntimeStatus.IsRunning: false };
 
     /// <summary>
+    /// What the user reads while the answer waits for its first words.
+    /// </summary>
+    /// <param name="text">The waiting answer.</param>
+    private string GetWaitingText(ContentText text) => text.RuntimeImageDescriber is { } describer
+        ? string.Format(T("The model '{0}' of the provider '{1}' describes the attached images for the AI..."), describer.Model, describer.InstanceName)
+        : T("Processing the prompt...");
+
+    /// <summary>
     /// The files this block holds, tables, code blocks, and formulas, so that the export menu can offer each of them.
     /// </summary>
     /// <remarks>
@@ -492,6 +500,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
+                hash.Add(text.RuntimeImageDescriber);
 
                 // The instance, not only whether there is one: a call may wait right after the one before.
                 hash.Add(text.PendingToolApproval);
@@ -554,6 +563,18 @@ public partial class ContentBlockComponent : MSGComponentBase
     private IReadOnlyList<ToolInvocationTrace> GetToolInvocations() => this.Content is ContentText textContent
         ? textContent.ToolInvocations.OrderBy(x => x.Order).ToList()
         : [];
+
+    /// <summary>
+    /// The margin of the confirmation of a tool call, which keeps its distance to whatever stands above it.
+    /// </summary>
+    /// <remarks>
+    /// Above it stands the answer so far or a notice about the calls the user already confirmed, see
+    /// ToolApprovalNotices. Without either, it is the first thing in the answer and needs no margin.
+    /// </remarks>
+    /// <param name="textContent">The answer which waits for the confirmation.</param>
+    private static string GetToolCallApprovalClass(ContentText textContent) => string.IsNullOrWhiteSpace(textContent.Text) && ToolApprovalNoticeBuilder.Build(textContent.ToolInvocations).Count == 0
+        ? string.Empty
+        : "mt-4";
 
     private string GetToolTraceTooltip()
     {

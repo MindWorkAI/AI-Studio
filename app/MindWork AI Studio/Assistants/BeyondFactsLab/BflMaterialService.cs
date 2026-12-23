@@ -302,8 +302,8 @@ public sealed class BflMaterialService(BeyondFactsLabStore store, RustService ru
     /// <remarks>
     /// The runtime turns the image upright, scales it down to the edge models take, and encodes it anew as JPEG or PNG,
     /// which leaves out its metadata, such as the place where a photo was taken. The copy is as large as any provider
-    /// takes; a provider which takes less gets a smaller one when the lab sends it, see ModelImageService. Like an image
-    /// in a chat, it does not pass the prompt injection filter, which reads text only; see BflConversationService.WithImages.
+    /// takes; a provider which takes less gets a smaller one when the lab sends it, see ModelImageService. By
+    /// default, the lab sends a filtered description instead; see BflConversationService.WithImages.
     /// </remarks>
     /// <param name="projectId">The ID of the preparation.</param>
     /// <param name="path">The image.</param>

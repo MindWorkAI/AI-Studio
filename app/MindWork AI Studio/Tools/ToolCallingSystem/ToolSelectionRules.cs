@@ -11,6 +11,7 @@ public static class ToolSelectionRules
     public const string READ_WEB_PAGE_TOOL_ID = "read_web_page";
     public const string SEARCH_CONFLUENCE_TOOL_ID = "search_confluence";
     public const string SEMANTIC_SEARCH_TOOL_ID = "semantic_search";
+    public const string ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID = "ask_about_attached_image";
     public const string SEARCH_MAILS_TOOL_ID = "search_mails";
     public const string READ_MAIL_TOOL_ID = "read_mail";
     public const string COUNT_MAILS_TOOL_ID = "count_mails";
@@ -19,6 +20,11 @@ public static class ToolSelectionRules
     public const string COMPUTE_SYMBOLICALLY_TOOL_ID = "compute_symbolically";
     public const string MATHEMATICS_COLLECTION_ID = "mathematics";
     public const string FIND_FILES_TOOL_ID = "find_files";
+    public const string GET_FILE_OUTLINE_TOOL_ID = "get_file_outline";
+    public const string READ_FILE_TOOL_ID = "read_file";
+    public const string SEARCH_IN_FILE_TOOL_ID = "search_in_file";
+    public const string READ_IMAGE_TOOL_ID = "read_image";
+    public const string FILES_COLLECTION_ID = "files";
 
     public static string GetMaxToolCallsFinalResponseInstruction() => $"The maximum of {MAX_TOOL_CALLS} tool calls has been reached. No more tools are available. Provide the best possible final answer to the user based on the tool results already available.";
 

@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using AIStudio.AIOperations.DataSourceChoice;
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
+using AIStudio.AIOperations.ImageDescription;
+using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 
@@ -17,4 +19,6 @@ namespace AIStudio.AIOperations;
 [JsonSerializable(typeof(PluginAuditResult))]
 [JsonSerializable(typeof(DocumentStructureAnswer))]
 [JsonSerializable(typeof(DocumentTemplateFillingAnswer))]
+[JsonSerializable(typeof(ImageDescriptionAnswer))]
+[JsonSerializable(typeof(ImageQuestionAnswer))]
 internal sealed partial class AIOperationsJsonContext : JsonSerializerContext;

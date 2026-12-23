@@ -9,6 +9,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -212,6 +213,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             ChatThread = chatThread,
             Provider = provider,
             ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
+            MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
             SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
         };
     }
@@ -406,7 +408,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 RequiredOutboundDataRestriction = result.RequiredOutboundDataRestriction,
                 Sources = result.Sources,
                 Passages = result.Passages,
-                ReturnedWebAddresses = implementation.AreReturnedWebAddressesGiven ? FindReturnedWebAddresses(result, document.RootElement) : [],
+                ReturnedWebAddresses = implementation.AreReturnedWebAddressesGiven && result.WebAddressesCountAsGiven ? FindReturnedWebAddresses(result, document.RootElement) : [],
                 Attachments = result.Attachments,
             };
         }
@@ -436,9 +438,9 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             if (exception is WebPageHttpErrorException httpError)
                 logger.LogWarning("Tool execution failed, because a web page answered with HTTP {HttpStatusCode}. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", (int)httpError.StatusCode, toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, httpError.Message);
 
-            // So are a server which takes too long and a document without readable text, such as a scanned PDF:
-            else if (exception is WebPageTimeoutException or WebDocumentUnreadableException)
-                logger.LogWarning("Tool execution failed, because a web page or document could not be read in time or at all. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, exception.Message);
+            // So are a server which takes too long and a document or a file without readable text, such as a scanned PDF:
+            else if (exception is WebPageTimeoutException or WebDocumentUnreadableException or FileUnreadableException)
+                logger.LogWarning("Tool execution failed, because a web page, a document, or a file could not be read in time or at all. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, exception.Message);
 
             // And a server which cannot be reached or closes the connection, such as a wiki without the VPN:
             else if (exception is WebPageUnreachableException unreachable)

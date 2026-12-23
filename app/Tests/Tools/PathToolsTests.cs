@@ -228,6 +228,47 @@ public sealed class PathToolsTests
         }
     }
 
+    [Test]
+    public void ResolvingFollowsALinkAlongThePath()
+    {
+        var target = Directory.CreateDirectory(Path.Combine(this.testRoot, "Ziel ä ß 日本", "Unterordner")).Parent!.FullName;
+        CreateDirectoryLinkOrIgnore(Path.Combine(this.testRoot, "Abkürzung"), target);
+
+        var resolvedPath = PathTools.ResolveLinks(Path.Combine(this.testRoot, "Abkürzung", "Unterordner", "Befund.pdf"));
+
+        Assert.That(resolvedPath, Is.EqualTo(Path.Combine(PathTools.ResolveLinks(target), "Unterordner", "Befund.pdf")), "The file need not exist: the links before it count all the same.");
+    }
+
+    [Test]
+    public void ResolvingFollowsARelativeLinkAndTheLinksAlongItsTarget()
+    {
+        var target = Directory.CreateDirectory(Path.Combine(this.testRoot, "a", "sub")).Parent!.FullName;
+        CreateDirectoryLinkOrIgnore(Path.Combine(this.testRoot, "b"), "a");
+        CreateDirectoryLinkOrIgnore(Path.Combine(this.testRoot, "c"), Path.Combine("b", "sub"));
+
+        var resolvedPath = PathTools.ResolveLinks(Path.Combine(this.testRoot, "c", "Datei.txt"));
+
+        Assert.That(resolvedPath, Is.EqualTo(Path.Combine(PathTools.ResolveLinks(target), "sub", "Datei.txt")), "A relative target starts at the folder of its link, and the link b along it leads on to a.");
+    }
+
+    [Test]
+    public void ResolvingKeepsThePartOfAPathWhichDoesNotExist()
+    {
+        var resolvedPath = PathTools.ResolveLinks(Path.Combine(this.testRoot, "gibt es nicht", "Ma\u0308rz", "Datei.txt"));
+
+        Assert.That(resolvedPath, Is.EqualTo(Path.Combine(PathTools.ResolveLinks(this.testRoot), "gibt es nicht", "Ma\u0308rz", "Datei.txt")), "Nothing below a folder which does not exist can be a link, and the name stays as written.");
+    }
+
+    [Test]
+    public void ResolvingGivesUpOnLinksWhichFormACycle()
+    {
+        CreateDirectoryLinkOrIgnore(Path.Combine(this.testRoot, "a"), Path.Combine(this.testRoot, "b"));
+        CreateDirectoryLinkOrIgnore(Path.Combine(this.testRoot, "b"), Path.Combine(this.testRoot, "a"));
+        var path = Path.Combine(this.testRoot, "a", "Datei.txt");
+
+        Assert.That(PathTools.ResolveLinks(path), Is.EqualTo(Path.GetFullPath(path)), "The path comes back with its links left in place, instead of walking in circles.");
+    }
+
     private static void CreateDirectoryLinkOrIgnore(string linkPath, string targetPath)
     {
         try

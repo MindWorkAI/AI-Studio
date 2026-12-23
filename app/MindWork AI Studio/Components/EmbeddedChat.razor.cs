@@ -5,6 +5,7 @@ using AIStudio.Dialogs;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.AssistantLaunch;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
@@ -228,6 +229,9 @@ public partial class EmbeddedChat : MSGComponentBase
 
     [Inject]
     private ChatCompressionService CompressionService { get; init; } = null!;
+
+    [Inject]
+    private AttachedImageService AttachedImageService { get; init; } = null!;
 
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
@@ -487,7 +491,7 @@ public partial class EmbeddedChat : MSGComponentBase
                 return;
             }
 
-            var parts = ConversationParts.Of(thread, systemPrompt, string.Empty, null, false, null);
+            var parts = ConversationParts.Of(thread, systemPrompt, string.Empty, null, this.AttachedImageService.Check(this.Provider, thread.CaptureRestrictions(), this.Component), null);
             this.tokens = await this.TokenCounter.CountAsync(this.Provider, parts, thread.ReportedHistoryFor(this.Provider.Model), this.countToken);
         }
         catch (OperationCanceledException)

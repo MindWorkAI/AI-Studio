@@ -7,6 +7,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -65,7 +66,7 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
         
         DOCUMENTS: the only content you may analyze.
         
-        Maybe, there are image files attached. IMAGES may contain important information. Use them as part of your analysis.
+        Maybe, there are IMAGES attached, either as they are or as texts which describe them. IMAGES may contain important information. Use them as part of your analysis.
         
         {this.GetDocumentTaskDescription()}
         
@@ -146,16 +147,16 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
         
         return (numDocuments, numImages) switch
         {
-            (0, 1) => "Your task is to analyze a single image file attached as a document.",
-            (0, > 1) => $"Your task is to analyze {numImages} image file(s) attached as documents.",
+            (0, 1) => "Your task is to analyze a single image attached as a document.",
+            (0, > 1) => $"Your task is to analyze {numImages} images attached as documents.",
             
             (1, 0) => "Your task is to analyze a single DOCUMENT.",
-            (1, 1) => "Your task is to analyze a single DOCUMENT and 1 image file attached as a document.",
-            (1, > 1) => $"Your task is to analyze a single DOCUMENT and {numImages} image file(s) attached as documents.",
+            (1, 1) => "Your task is to analyze a single DOCUMENT and 1 image attached as a document.",
+            (1, > 1) => $"Your task is to analyze a single DOCUMENT and {numImages} images attached as documents.",
             
             (> 0, 0) => $"Your task is to analyze {numDocuments} DOCUMENTS. Different DOCUMENTS are divided by a horizontal rule in markdown formatting followed by the name of the document.",
-            (> 0, 1) => $"Your task is to analyze {numDocuments} DOCUMENTS and 1 image file attached as a document. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
-            (> 0, > 0) => $"Your task is to analyze {numDocuments} DOCUMENTS and {numImages} image file(s) attached as documents. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
+            (> 0, 1) => $"Your task is to analyze {numDocuments} DOCUMENTS and 1 image attached as a document. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
+            (> 0, > 0) => $"Your task is to analyze {numDocuments} DOCUMENTS and {numImages} images attached as documents. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
             
             _ => "Your task is to analyze a single DOCUMENT."
         };
@@ -1040,7 +1041,7 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
             {
                 sb.AppendLineLF($"""
 
-                               There are {numImages} image file(s) attached as documents.
+                               There are {numImages} image(s) attached as documents.
                                Please consider them as documents as well and use them to
                                answer accordingly.
 
@@ -1050,7 +1051,7 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
             {
                 sb.AppendLineLF($"""
 
-                               Additionally, there are {numImages} image file(s) attached.
+                               Additionally, there are {numImages} image(s) attached.
                                Please consider them as documents as well and use them to
                                answer accordingly.
 
@@ -1060,6 +1061,14 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
 
         return sb.ToString();
     }
+
+    /// <summary>
+    /// Tells the model which describes the attached images what the policy wants to know about them.
+    /// </summary>
+    /// <remarks>
+    /// Only the rules for the analysis: the ones for the output concern the answer as a whole, which that model does not write.
+    /// </remarks>
+    private string BuildImageQuestion() => AttachedImageQuestion.ByInstructions(this.policyAnalysisRules);
 
     private async Task Analyze()
     {
@@ -1075,6 +1084,7 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
         var userRequest = this.AddUserRequest(
             await this.PromptLoadDocumentsContent(),
             hideContentFromUser: true,
+            imageQuestion: this.BuildImageQuestion(),
             this.loadedDocumentPaths.Where(n => n is { Exists: true, IsImage: true }).ToList());
 
         await this.AddAIResponseAsync(userRequest);

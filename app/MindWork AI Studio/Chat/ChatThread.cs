@@ -102,7 +102,7 @@ public sealed record ChatThread
     public DataSourceOptions DataSourceOptions { get; set; } = new();
 
     /// <summary>
-    /// The folders the user chose for Find Files in this chat, as full paths, in the order they were chosen.
+    /// The folders the user chose for the Files tools in this chat, as full paths, in the order they were chosen.
     /// </summary>
     /// <remarks>
     /// Paths to folders of the user, so they stay absolute. Depending on the settings of the tool, the
@@ -304,12 +304,48 @@ public sealed record ChatThread
     public bool RuntimeAsksForToolApproval { get; set; }
 
     /// <summary>
+    /// Whether the visible messages of the user in this thread are what the user wrote, so that each one is the question
+    /// about the images attached to it, see AttachedImageService.
+    /// </summary>
+    /// <remarks>
+    /// Set by the chat and by the chats inside other pages. An assistant builds its prompts from its settings, and names a
+    /// question of its own instead, see ContentText.RuntimeImageQuestion.
+    /// </remarks>
+    [JsonIgnore]
+    public bool RuntimeUserMessagesAreQuestions { get; set; }
+
+    /// <summary>
+    /// Whether the model gets the images of this thread themselves, whatever the settings say.
+    /// </summary>
+    /// <remarks>
+    /// Only for the AI operations which look at an image, see AIOperationBase: describing one would never end otherwise.
+    /// Such a model has no tools and no conversation, and the filter against prompt injections checks what it writes.
+    /// Never set this for a chat or an assistant: their images would reach the model unfiltered.
+    /// </remarks>
+    [JsonIgnore]
+    public bool RuntimeImagesAreNative { get; internal set; }
+
+    /// <summary>
+    /// Whether somebody decided already what the model gets of the images of this thread, so that its requests take that
+    /// over instead of asking AttachedImageService anew.
+    /// </summary>
+    /// <remarks>
+    /// For an assistant which sends the same images with several requests, each in a thread of its own: it prepares the
+    /// images once, so that a failure and a finding of the filter reach the user once. The result lies on the messages, see
+    /// ContentText.RuntimePreparedImages; an image of a message without one never leaves AI Studio.
+    /// </remarks>
+    [JsonIgnore]
+    public bool RuntimeImagesArePrepared { get; internal set; }
+
+    /// <summary>
     /// The tool collections the user allowed for the rest of this chat, so their calls run without asking.
     /// </summary>
     /// <remarks>
     /// Stored with the chat, so the allowance holds when the user comes back to the chat, also after a
     /// restart. Counts only while the organization permits such an allowance, and never for a tool which
-    /// asks for every call, see ToolApprovalRules.MayApproveForWholeChat.<br/><br/>
+    /// asks for every call, see ToolApprovalRules.MayApproveForWholeChat. A tool which asks in every mode is
+    /// allowed for the chat by itself, see ApprovedToolIds, but an allowance given beforehand for work out of
+    /// sight names its collection here all the same, see ToolRunConsentService.<br/><br/>
     /// A copy made with a with expression shares this set. That is right for a copy which stays the same
     /// chat, such as one with another profile, since an allowance given while an answer is written then
     /// reaches the chat. A copy which starts another chat gets a set of its own, see AssistantBase.SendToAssistant,
@@ -317,6 +353,18 @@ public sealed record ChatThread
     /// BflThreadFactory.PrepareForRequest.
     /// </remarks>
     public HashSet<string> ApprovedToolCollectionIds { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The tools which ask in every mode and which the user allowed for the rest of this chat, each by itself.
+    /// </summary>
+    /// <remarks>
+    /// Such a tool, see ToolApprovalRequirement.ALWAYS, does something nobody should allow by a setting alone, such as
+    /// searching the computer of the user. Allowing it for the chat therefore allows that tool and no other one of its
+    /// collection: whoever lets the AI find files has not let it read them. Stored, counted, and shared by copies like
+    /// ApprovedToolCollectionIds, and a copy which starts another chat or a hidden thread of a run gets a set of its
+    /// own as well.
+    /// </remarks>
+    public HashSet<string> ApprovedToolIds { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>
     /// The web addresses tools returned in this chat since it was opened, as request keys, see
@@ -708,7 +756,8 @@ public sealed record ChatThread
     /// available, is read when the message is built, as every request did before.
     /// </remarks>
     /// <param name="readChangedAgain">Whether documents whose files changed since they were stored are read again, see DataChat.ReadChangedAttachmentsAgain.</param>
-    public async Task StoreAttachedDocumentsAsync(bool readChangedAgain)
+    /// <param name="within">The action the request belongs to, which reports what the filter removed; null when storing is one of its own.</param>
+    public async Task StoreAttachedDocumentsAsync(bool readChangedAgain, PromptInjectionReportingScope? within = null)
     {
         var messages = this.Blocks.Select(block => block.Content).OfType<ContentText>().Where(text => text.HasDocumentsToStore(readChangedAgain)).ToList();
         if (messages.Count is 0)
@@ -720,7 +769,7 @@ public sealed record ChatThread
                 return;
 
             // One report for everything filtered out of the documents, as for the request itself:
-            await using var reportingScope = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>().BeginAction();
+            await using var reportingScope = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>().BeginAction(within);
             foreach (var message in messages)
                 await message.StoreAttachedDocumentsAsync(store, this.ChatId, Program.RUST_SERVICE, reportingScope, readChangedAgain);
         }

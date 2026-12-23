@@ -1,6 +1,6 @@
 using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 using Microsoft.Extensions.Logging.Abstractions;
 

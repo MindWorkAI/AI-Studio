@@ -15,10 +15,23 @@ Key modules:
 - `certificate.rs` - Generates self-signed TLS certificates for secure IPC
 - `secret.rs` - Secure secret storage using OS keyring (Keychain/Credential Manager)
 - `clipboard.rs` - Cross-platform clipboard operations
-- `file_data.rs` - File processing for RAG (extracts text from PDF, DOCX, XLSX, PPTX, etc.)
+- `file_data.rs` - Reads files for the chat, the tools, and RAG; the modules below `file_data/`:
+  - `pipeline.rs` - The route `extract_data`: passes the chunks of a reader through the prompt injection filter, up to the character limit in `budget.rs`
+  - `route.rs` - Finds the reader of a file from its content and its extension
+  - `readers/` - One module for each kind of file, such as `pdf.rs`, `spreadsheet.rs`, and `text.rs`; a new format gets a module here and a route in `route.rs`
+  - `query.rs`, `range.rs` - What the app asks for, and reading a part of a file
+  - `chunk.rs`, `error.rs` - What every reader yields, and the codes of its failures
+  - `outline.rs`, `search.rs`, `phrases.rs` - The outline of a file, and the search in a file
+  - `test_support.rs` - The files and helpers the tests of these modules share
+- `image.rs` - Prepares images for AI models and for visual briefings; `image/jpeg.rs` reads JPEG images, `image/png.rs` and `image/tiff.rs` large PNG and TIFF images, and `image/file_source.rs` the files, see "Images are read piece by piece"
 - `encryption.rs` - AES-256-CBC encryption for sensitive data
 - `pandoc.rs` - Integration with Pandoc for document conversion
 - `log.rs` - Logging infrastructure using `flexi_logger`
+
+`image-scaling/`, next to `src/`, is a package of its own: it scales images row by row. Cargo optimizes
+only packages in a development build, never the code of the runtime itself, so CPU-heavy code of ours belongs
+into such a package, with an entry below `[profile.dev.package]` in `Cargo.toml`. Run the tests and Clippy with
+`--workspace`; otherwise, Cargo leaves out the tests of these packages.
 
 **Every runtime API route requires the API token.** `require_api_token` in `runtime_api.rs` checks it
 for all routes at once, so handlers take no `APIToken` argument. Register a new route in
@@ -99,6 +112,37 @@ was doing. Therefore:
   `updateInstallationHttp` does for `install_update`, which downloads the update.
 - Work which has to go on after the app stopped waiting runs in `tokio::spawn`.
 
+**Images are read piece by piece,** and only through `decode_image` in `image.rs`. A photo or a scan
+may be larger than the memory of a small computer. Therefore:
+
+- Never decode a JPEG image with the `image` crate: its decoder loads the whole file into memory before
+  any limit applies. `image/jpeg.rs` uses `zune-jpeg` directly and scales a large image down while reading
+  it. Take the dimensions of the source from `DecodedImage`, since it may hold fewer pixels than the file.
+- `image/png.rs` and `image/tiff.rs` hand the rows of a large image to an `ImageScaler` one after another, so
+  the image never has to be in memory as a whole. Return `None` for an image which does not suit that, such as
+  an interlaced PNG: `decode_source` then decodes it through the `image` crate, whose limit is 512 MiB.
+- Both routes have to give the same pixels, so take over the settings and formulas of the `image` crate and
+  compare every kind of pixels with it in a test. Prepare the scaler with `new_scaler`: it counts the memory,
+  and it refuses an image which unpacks to more than `MAX_STREAMED_BYTES`. Such an image needs little memory,
+  but a small computer would still work on it when the app gives up after 100 seconds.
+- Convert samples in `image-scaling`, not in `src/`: a loop over every pixel takes seconds in a development
+  build otherwise.
+- A `DecodedImage` holds the pixels as the file does, and `orientation` says how to turn them upright. Scale
+  first and turn afterward, as `resize_to_max_edge` does: turning by 90 degrees takes up a second copy of
+  the pixels, which no limit counts.
+- Refuse an image before its memory is reserved. Everything a decoder holds counts against the limit in
+  `ensure_decoding_memory`, not only the pixels: a progressive JPEG image, e.g., needs twice as much and
+  more. The decoder for WebP cannot read a lossy image piece by piece, so there the file counts twice.
+- Every route which decodes images waits for `preparation_slot` first, so that no more than two of them are
+  in memory at once, no matter what for.
+- Scale an image only through `image-scaling`, never with `resize`, `resize_exact`, or `imageops` of the
+  `image` crate: they hold a copy of 16 bytes per pixel, as wide as the source and as high as the target,
+  which no limit counts, about 500 MB for an image of 12,000 × 12,000 pixels. `image_scaling::scale`
+  returns the same pixels, faster and with about 1 MB. For an extremely wide image, it needs far more than
+  the pixels do, so count `working_bytes` against the limit as well.
+- Hand a decoder the file as a `FileSource`, and ask `into_failure` afterward: `zune-jpeg` takes a failed read
+  for the end of the file, and a photo on a lost network drive would end in gray without any error.
+
 **The runtime writes no temporary files of its own into the temporary folder of the system,** whose memory
 it would take on many Linux systems, and always in a Flatpak. The .NET app keeps its temporary files in `tmp/`
 below the data directory (`TemporaryFiles`) and hands the runtime the paths, e.g., for the output of a media
@@ -156,8 +200,9 @@ sessions, and, since MindWorkAI/Flatpak#41, the Flatpak as well, which installs 
 the extension `org.freedesktop.Sdk.Extension.rust-stable` of Flathub, which lagged behind by several
 versions. Therefore:
 
-- `rust-version` in `Cargo.toml` names the minor version of line 6, such as `1.100`. Clippy refuses every
-  API of the standard library which is newer (`incompatible_msrv`).
+- `rust-version` below `[workspace.package]` in `Cargo.toml` names the minor version of line 6, such as
+  `1.100`, for all packages of the workspace. Clippy refuses every API of the standard library which is newer
+  (`incompatible_msrv`).
 - Raise both together when you upgrade Rust. The build script writes line 6 from the local `rustc` but
   leaves `rust-version` alone. Never raise `rust-version` above line 6: Cargo then refuses the toolchain
   of line 6, and the pipeline and the Flatpak fail.

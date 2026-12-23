@@ -1,4 +1,5 @@
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Tools.DataBackup;
@@ -51,6 +52,8 @@ public static class DataBackupContents
         new(DataBackupLocation.DATA_DIRECTORY, "databases/sqlite/", DataBackupEntryKind.DATA_SOURCE_INDEX),
         new(DataBackupLocation.DATA_DIRECTORY, "databases/vector_database/stores/", DataBackupEntryKind.VECTOR_STORES),
         new(DataBackupLocation.DATA_DIRECTORY, "mediaTranscripts/", DataBackupEntryKind.MEDIA_TRANSCRIPTS),
+        new(DataBackupLocation.DATA_DIRECTORY, $"{ImageDescriptionStore.DIRECTORY}/", DataBackupEntryKind.IMAGE_DESCRIPTIONS),
+        new(DataBackupLocation.DATA_DIRECTORY, $"{DocumentTemplateAnalysisStore.DIRECTORY}/", DataBackupEntryKind.DOCUMENT_TEMPLATE_ANALYSES),
 
         new(DataBackupLocation.CONFIG_DIRECTORY, "settings.v*.json", DataBackupEntryKind.SETTINGS_OF_OTHER_VERSIONS),
         new(DataBackupLocation.DATA_DIRECTORY, "plugins/.internal/", DataBackupEntryKind.BUILT_IN_PLUGINS),
@@ -68,7 +71,6 @@ public static class DataBackupContents
         new(DataBackupLocation.CONFIG_DIRECTORY, DataRestoreFormat.PREVIOUS_DIRECTORY, DataBackupEntryKind.TEMPORARY_FILES),
         new(DataBackupLocation.DATA_DIRECTORY, DataRestoreFormat.RESULT_FILE_NAME, DataBackupEntryKind.TEMPORARY_FILES),
         new(DataBackupLocation.DATA_DIRECTORY, "pandoc/", DataBackupEntryKind.DOWNLOADED_TOOLS),
-        new(DataBackupLocation.DATA_DIRECTORY, $"{DocumentTemplateAnalysisStore.DIRECTORY}/", DataBackupEntryKind.CACHE),
         new(DataBackupLocation.DATA_DIRECTORY, "data-protection-keys/", DataBackupEntryKind.INTERFACE_KEYS),
         new(DataBackupLocation.DATA_DIRECTORY, "events.log", DataBackupEntryKind.LOGS),
 

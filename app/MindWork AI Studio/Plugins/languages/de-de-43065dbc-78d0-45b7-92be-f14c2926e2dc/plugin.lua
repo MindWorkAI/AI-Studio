@@ -441,6 +441,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T4242312602"] = "Senden an
 -- Copy result
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::ASSISTANTBASE::T83711157"] = "Ergebnis kopieren"
 
+-- Images in JPG, PNG, WebP, GIF, BMP, or TIFF format work as well. By default, an AI model describes each image, and the AI works with that description. In the app settings, you decide how the AI gets images. To process no images, remove their patterns, such as *.jpg or *.png, before you start.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1094195365"] = "Bilder in den Formaten JPG, PNG, WebP, GIF, BMP oder TIFF werden ebenfalls unterstützt. Standardmäßig beschreibt ein KI-Modell jedes Bild, und die KI arbeitet mit dieser Beschreibung. In den App-Einstellungen legen Sie fest, wie die KI Bilder erhält. Wenn keine Bilder verarbeitet werden sollen, entfernen Sie vor dem Start die entsprechenden Dateimuster, z. B. *.jpg oder *.png."
+
+-- Images in JPG, PNG, WebP, GIF, BMP, or TIFF format work as well. By default, an AI model describes each image, and the AI works with that description. In the app settings, you decide how the AI gets images. To process no images, remove their patterns, such as *.jpg or *.png, before you start.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1094195365::INFORMAL"] = "Bilder in den Formaten JPG, PNG, WebP, GIF, BMP oder TIFF werden ebenfalls unterstützt. Standardmäßig beschreibt ein KI-Modell jedes Bild, und die KI arbeitet mit dieser Beschreibung. In den App-Einstellungen legst du fest, wie die KI Bilder erhält. Wenn keine Bilder verarbeitet werden sollen, entferne vor dem Start die entsprechenden Dateimuster, z. B. *.jpg oder *.png."
+
 -- Hide Expert Settings
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1108876344"] = "Experten-Einstellungen ausblenden"
 
@@ -467,6 +473,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Instructions
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1221801316"] = "Anweisungen"
+
+-- {0} (image described by {1})
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T1261626572"] = "{0} (Bild, beschrieben von {1})"
 
 -- declined
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T128482375"] = "abgelehnt"
@@ -678,12 +687,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Was not able to write the result file: {0}
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T2991295581"] = "Die Ergebnisdatei konnte nicht geschrieben werden: {0}"
 
--- Images in JPG, PNG, WebP, GIF, BMP, or TIFF format are given to the model as images, so you need a model that understands images. If the selected model cannot read images, remove the image patterns, such as *.jpg or *.png, before you start.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3011193639"] = "Bilder im JPG-, PNG-, WebP-, GIF-, BMP- oder TIFF-Format werden als Bilder an das Modell übergeben, daher benötigen Sie ein Modell, das Bilder versteht. Falls das ausgewählte Modell keine Bilder lesen kann, entfernen Sie die Dateimuster für Bilder, z. B. *.jpg oder *.png, bevor Sie starten."
-
--- Images in JPG, PNG, WebP, GIF, BMP, or TIFF format are given to the model as images, so you need a model that understands images. If the selected model cannot read images, remove the image patterns, such as *.jpg or *.png, before you start.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3011193639::INFORMAL"] = "Bilder im JPG-, PNG-, WebP-, GIF-, BMP- oder TIFF-Format werden als Bilder an das Modell übergeben, daher benötigst du ein Modell, das Bilder versteht. Falls das ausgewählte Modell keine Bilder lesen kann, entferne die Dateimuster für Bilder, z. B. *.jpg oder *.png, bevor du startest."
-
 -- The batch run finished, but one file could not be processed. See the progress table and log for details.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3201532790"] = "Die Stapelverarbeitung ist abgeschlossen, aber eine Datei konnte nicht verarbeitet werden. Weitere Informationen finden Sie in der Fortschrittstabelle und im Protokoll."
 
@@ -692,9 +695,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- File size limit
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3225743883"] = "Maximale Dateigröße"
-
--- The selected model cannot read images, so the {0} images among the selected files will fail. All other files are processed as usual.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T324865195"] = "Das ausgewählte Modell kann keine Bilder lesen, daher schlägt die Verarbeitung der {0} Bilder unter den ausgewählten Dateien fehl. Alle anderen Dateien werden wie gewohnt verarbeitet."
 
 -- Please choose a template of this format ({0}).
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3262517652"] = "Bitte wählen Sie eine Vorlage in diesem Format ({0})."
@@ -723,12 +723,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Show Expert Settings
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3361153305"] = "Experten-Einstellungen anzeigen"
 
--- All selected files are images, but the selected model cannot read images. Select a model with image support.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3365102967"] = "Alle ausgewählten Dateien sind Bilder, aber das ausgewählte Modell kann keine Bilder lesen. Wählen Sie ein Modell mit Bildunterstützung aus."
-
--- All selected files are images, but the selected model cannot read images. Select a model with image support.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3365102967::INFORMAL"] = "Alle ausgewählten Dateien sind Bilder, aber das ausgewählte Modell kann keine Bilder lesen. Wähle ein Modell mit Bildunterstützung aus."
-
 -- Header of the result column (optional)
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T340994102"] = "Überschrift der Ergebnisspalte (optional)"
 
@@ -740,12 +734,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- The file name of the CSV results table. We add the ending .csv when it is missing. When left empty, we use 'batch-results.csv'.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3439247329::INFORMAL"] = "Der Dateiname der CSV-Ergebnistabelle. Die Endung .csv wird ergänzt, falls sie fehlt. Wenn du das Feld leer lässt, wird „batch-results.csv“ verwendet."
-
--- The selected model cannot read images. Select a model with image support to process this image.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T346986514"] = "Das ausgewählte Modell kann keine Bilder lesen. Wählen Sie ein Modell mit Bildunterstützung aus, um dieses Bild zu verarbeiten."
-
--- The selected model cannot read images. Select a model with image support to process this image.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T346986514::INFORMAL"] = "Das ausgewählte Modell kann keine Bilder lesen. Wähle ein Modell mit Bildunterstützung aus, um dieses Bild zu verarbeiten."
 
 -- Document analysis policy
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3510564924"] = "Regelwerk für die Dokumentenanalyse"
@@ -765,6 +753,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Choose the format of the result files. Pandoc writes all of them except Markdown, and Word files only without a template. AI Studio offers to install Pandoc when it is missing.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3654379631::INFORMAL"] = "Wähle das Format der Ergebnisdateien. Pandoc schreibt alle Formate außer Markdown, Word-Dateien aber nur ohne Vorlage. AI Studio bietet an, Pandoc zu installieren, wenn es fehlt."
 
+-- The image could not be described: {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3684839975"] = "Das Bild konnte nicht beschrieben werden: {0}"
+
 -- Time
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3756319748"] = "Zeit"
 
@@ -776,6 +767,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Cancel the batch run
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3830551741"] = "Stapellauf abbrechen"
+
+-- The image among the selected files will fail, while all other files are processed as usual. {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3854498283"] = "Die Verarbeitung des Bildes unter den ausgewählten Dateien schlägt fehl. Alle anderen Dateien werden wie gewohnt verarbeitet. {0}"
 
 -- Source of the instructions
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T3862670863"] = "Quelle der Anweisungen"
@@ -800,6 +794,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- Continue the previous batch run?
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T4037527734"] = "Vorherigen Stapellauf fortsetzen?"
+
+-- All selected files are images, which the AI cannot get. {0}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T4059884091"] = "Alle ausgewählten Dateien sind Bilder, aber die KI kann keine Bilder erhalten. {0}"
 
 -- Output mode
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T4132795631"] = "Ausgabemodus"
@@ -840,6 +837,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- Enter one punctuation or symbol character.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T469253621::INFORMAL"] = "Gib ein Satz- oder Sonderzeichen ein."
 
+-- The {0} images among the selected files will fail, while all other files are processed as usual. {1}
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T481804627"] = "Die Verarbeitung der {0} Bilder unter den ausgewählten Dateien schlägt fehl. Alle anderen Dateien werden wie gewohnt verarbeitet. {1}"
+
 -- No, only process files in the selected folder
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T49675965"] = "Nein, nur Dateien im ausgewählten Ordner verarbeiten"
 
@@ -867,6 +867,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 -- The template of the result files cannot be found. Please check the template, or write the result files without one.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T650109592::INFORMAL"] = "Die Vorlage der Ergebnisdateien kann nicht gefunden werden. Bitte überprüfe die Vorlage oder erstelle die Ergebnisdateien ohne Vorlage."
 
+-- The AI model wrote no usable description of the image.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T722349294"] = "Das KI-Modell hat keine brauchbare Beschreibung des Bildes erstellt."
+
 -- File
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T723007075"] = "Datei"
 
@@ -893,9 +896,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING
 
 -- The AI may use these tools while working on each document. Every tool has to meet the confidence requirements of the selected provider, so a tool may stay unavailable even when it is selected here.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T967206794"] = "Die KI kann diese Werkzeuge bei der Arbeit an jedem Dokument verwenden. Jedes Werkzeug muss die Vertrauensanforderungen des ausgewählten Anbieters erfüllen. Daher kann ein Werkzeug trotz Auswahl hier weiterhin nicht verfügbar sein."
-
--- The selected model cannot read images, so the image among the selected files will fail. All other files are processed as usual.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T9738678"] = "Das ausgewählte Modell kann keine Bilder lesen, daher schlägt die Verarbeitung des Bildes unter den ausgewählten Dateien fehl. Alle anderen Dateien werden wie gewohnt verarbeitet."
 
 -- Pause between files
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BATCHPROCESSING::ASSISTANTBATCHPROCESSING::T976137570"] = "Pause zwischen Dateien"
@@ -1794,6 +1794,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T2512325161
 -- Transcribe recordings
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T2580687702"] = "Aufnahmen transkribieren"
 
+-- {0} The AI learns only the name of this image.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T2668529893"] = "{0} Die KI erfährt nur den Namen dieses Bildes."
+
 -- Nothing of it fits into the context window of the selected model; the model learns only its name.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T2961384605"] = "Nichts davon passt in das Kontextfenster des ausgewählten Modells; das Modell erfährt nur seinen Namen."
 
@@ -1817,9 +1820,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T3928054987
 
 -- Only its beginning was kept.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T4052039157"] = "Nur sein Anfang wurde übernommen."
-
--- The selected model cannot see images; it learns only the name of this one.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T408521866"] = "Das ausgewählte Modell kann keine Bilder sehen; es erfährt nur den Namen dieses Bildes."
 
 -- Applies to all steps: the lab reads it in every conversation and asks you about it.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLMATERIALS::T4120311495"] = "Gilt für alle Schritte: Das Lab liest es in jedem Gespräch mit und stellt Ihnen Fragen dazu."
@@ -6183,11 +6183,11 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEX
 -- After your own vote on a task, a third model reads both chats and gives its own verdict, without knowing which model wrote which chat. It applies your expectations, values, and goals to every task in the same way and so gives you a second opinion; in the result of the series, you see how often it agreed with you. Since the judge reads both chats in full, it must be allowed to see your data sources as well. It costs one more request per task.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T1606451454::INFORMAL"] = "Nachdem du selbst über eine Aufgabe abgestimmt hast, liest ein drittes Modell beide Chats und gibt ein eigenes Urteil ab, ohne zu wissen, welches Modell welchen Chat geschrieben hat. Der Richter legt deine Erwartungen, Werte und Ziele an jede Aufgabe gleich an und gibt dir so eine zweite Meinung; im Ergebnis der Vergleichsreihe siehst du, wie oft er dir zugestimmt hat. Da er beide Chats vollständig liest, muss er auch deine Datenquellen sehen dürfen. Er kostet eine zusätzliche Anfrage pro Aufgabe."
 
--- Both models work with the same profile, the same tools, and the same data sources, so that the comparison stays fair. AI Studio therefore offers only what each of them may use: the model with the lower confidence decides which tools and data sources you can choose, and the tool selection lists the others with the reason. When both models can search the data sources themselves, they do so with Semantic Search; otherwise, AI Studio searches them with every message for both. In each task, you can attach files to your message, which both models receive; images only when both models can read them.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T2709626367"] = "Beide Modelle verwenden dasselbe Profil, dieselben Werkzeuge und dieselben Datenquellen, damit der Vergleich fair bleibt. AI Studio bietet daher nur an, was beide Modelle nutzen dürfen: Das Modell mit dem geringeren Vertrauensniveau bestimmt, welche Werkzeuge und Datenquellen Sie auswählen können, und die Werkzeugauswahl führt die übrigen mit Begründung auf. Wenn beide Modelle die Datenquellen selbst durchsuchen können, nutzen sie dafür die semantische Suche. Andernfalls durchsucht AI Studio die Datenquellen für beide Modelle bei jeder Nachricht. Bei jeder Aufgabe können Sie Ihrer Nachricht Dateien anhängen, die beide Modelle erhalten – Bilder jedoch nur, wenn beide Modelle sie lesen können."
+-- Both models work with the same profile, the same tools, and the same data sources, so that the comparison stays fair. AI Studio therefore offers only what each of them may use: the model with the lower confidence decides which tools and data sources you can choose, and the tool selection lists the others with the reason. When both models can search the data sources themselves, they do so with Semantic Search; otherwise, AI Studio searches them with every message for both. In each task, you can attach files to your message, which both models receive; images only when both models get them or a description of them.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T1973022102"] = "Beide Modelle verwenden dasselbe Profil, dieselben Werkzeuge und dieselben Datenquellen, damit der Vergleich fair bleibt. AI Studio bietet daher nur an, was beide Modelle nutzen dürfen: Das Modell mit dem geringeren Vertrauensniveau bestimmt, welche Werkzeuge und Datenquellen Sie auswählen können, und die Werkzeugauswahl führt die übrigen mit Begründung auf. Wenn beide Modelle die Datenquellen selbst durchsuchen können, nutzen sie dafür die semantische Suche. Andernfalls durchsucht AI Studio die Datenquellen für beide Modelle bei jeder Nachricht. Bei jeder Aufgabe können Sie Ihrer Nachricht Dateien anhängen, die beide Modelle erhalten – Bilder jedoch nur, wenn beide Modelle die Bilder selbst oder eine Beschreibung davon erhalten."
 
--- Both models work with the same profile, the same tools, and the same data sources, so that the comparison stays fair. AI Studio therefore offers only what each of them may use: the model with the lower confidence decides which tools and data sources you can choose, and the tool selection lists the others with the reason. When both models can search the data sources themselves, they do so with Semantic Search; otherwise, AI Studio searches them with every message for both. In each task, you can attach files to your message, which both models receive; images only when both models can read them.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T2709626367::INFORMAL"] = "Beide Modelle verwenden dasselbe Profil, dieselben Werkzeuge und dieselben Datenquellen, damit der Vergleich fair bleibt. AI Studio bietet daher nur an, was beide Modelle nutzen dürfen: Das Modell mit dem geringeren Vertrauensniveau bestimmt, welche Werkzeuge und Datenquellen du auswählen kannst, und die Werkzeugauswahl führt die übrigen mit Begründung auf. Wenn beide Modelle die Datenquellen selbst durchsuchen können, nutzen sie dafür die semantische Suche. Andernfalls durchsucht AI Studio die Datenquellen für beide Modelle bei jeder Nachricht. Bei jeder Aufgabe kannst du deiner Nachricht Dateien anhängen, die beide Modelle erhalten – Bilder jedoch nur, wenn beide Modelle sie lesen können."
+-- Both models work with the same profile, the same tools, and the same data sources, so that the comparison stays fair. AI Studio therefore offers only what each of them may use: the model with the lower confidence decides which tools and data sources you can choose, and the tool selection lists the others with the reason. When both models can search the data sources themselves, they do so with Semantic Search; otherwise, AI Studio searches them with every message for both. In each task, you can attach files to your message, which both models receive; images only when both models get them or a description of them.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T1973022102::INFORMAL"] = "Beide Modelle verwenden dasselbe Profil, dieselben Werkzeuge und dieselben Datenquellen, damit der Vergleich fair bleibt. AI Studio bietet daher nur an, was beide Modelle nutzen dürfen: Das Modell mit dem geringeren Vertrauensniveau bestimmt, welche Werkzeuge und Datenquellen du auswählen kannst, und die Werkzeugauswahl führt die übrigen mit Begründung auf. Wenn beide Modelle die Datenquellen selbst durchsuchen können, nutzen sie dafür die semantische Suche. Andernfalls durchsucht AI Studio die Datenquellen für beide Modelle bei jeder Nachricht. Bei jeder Aufgabe kannst du deiner Nachricht Dateien anhängen, die beide Modelle erhalten – Bilder jedoch nur, wenn beide Modelle die Bilder selbst oder eine Beschreibung davon erhalten."
 
 -- Choose the two models you want to compare, e.g., the model you work with every day and a new one. For every task, AI Studio decides at random which model you chat with first, and it hides their names until you look at the result of the series.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESTEXTS::T326613437"] = "Wählen Sie die beiden Modelle aus, die Sie vergleichen möchten, zum Beispiel das Modell, mit dem Sie täglich arbeiten, und ein neues Modell. Bei jeder Aufgabe entscheidet AI Studio zufällig, mit welchem Modell Sie zuerst chatten. Die Namen der Modelle bleiben verborgen, bis Sie sich das Ergebnis der Reihe ansehen."
@@ -6324,12 +6324,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIE
 -- Are you sure you want to discard this task with both its chats? It does not count toward the result. This cannot be undone.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3114690087::INFORMAL"] = "Möchtest du diese Aufgabe und beide zugehörigen Chats wirklich verwerfen? Die Aufgabe wird nicht auf das Ergebnis angerechnet. Dies kann nicht rückgängig gemacht werden."
 
--- You cannot attach images in this series, since not both models can read them. Other files, such as documents, work as usual.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3203252119"] = "Sie können in dieser Reihe keine Bilder anhängen, da nicht beide Modelle sie lesen können. Andere Dateien, etwa Dokumente, funktionieren wie gewohnt."
-
--- You cannot attach images in this series, since not both models can read them. Other files, such as documents, work as usual.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3203252119::INFORMAL"] = "Du kannst in dieser Reihe keine Bilder anhängen, da nicht beide Modelle sie lesen können. Andere Dateien, etwa Dokumente, funktionieren wie gewohnt."
-
 -- The result tells you which model answered in which chat. Tasks you decide afterward no longer count as blind: the result shows them apart, and the results of all comparisons leave them out. Do you want to see the result?
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3217444240"] = "Das Ergebnis zeigt Ihnen, welches Modell in welchem Chat geantwortet hat. Aufgaben, die Sie danach entscheiden, gelten nicht mehr als blind: Das Ergebnis weist sie getrennt aus, und die Ergebnisse aller Vergleiche lassen sie weg. Möchten Sie das Ergebnis sehen?"
 
@@ -6342,6 +6336,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIE
 -- Decided tasks so far: {0}. Do you want to test another task?
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3225301908::INFORMAL"] = "Bisher entschiedene Aufgaben: {0}. Möchtest du eine weitere Aufgabe testen?"
 
+-- You cannot attach images in this series. {0} Other files, such as documents, work as usual.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3511046605"] = "Sie können in dieser Reihe keine Bilder anhängen. {0} Andere Dateien, etwa Dokumente, funktionieren wie gewohnt."
+
+-- You cannot attach images in this series. {0} Other files, such as documents, work as usual.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3511046605::INFORMAL"] = "Du kannst in dieser Reihe keine Bilder anhängen. {0} Andere Dateien, etwa Dokumente, funktionieren wie gewohnt."
+
 -- Task {0}: your decision
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3586181851"] = "Aufgabe {0}: Ihre Entscheidung"
 
@@ -6353,6 +6353,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIE
 
 -- Setup of this series
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3798429422"] = "Einstellungen dieser Vergleichsreihe"
+
+-- You cannot attach images in this series: The app settings send images to the AI themselves, but not both models can read them. Other files, such as documents, work as usual.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3845975953"] = "Sie können in dieser Reihe keine Bilder anhängen: Laut den App-Einstellungen werden die Bilder selbst an die KI gesendet, aber nicht beide Modelle können sie lesen. Andere Dateien, etwa Dokumente, funktionieren wie gewohnt."
+
+-- You cannot attach images in this series: The app settings send images to the AI themselves, but not both models can read them. Other files, such as documents, work as usual.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T3845975953::INFORMAL"] = "Du kannst in dieser Reihe keine Bilder anhängen: Laut den App-Einstellungen werden die Bilder selbst an die KI gesendet, aber nicht beide Modelle können sie lesen. Andere Dateien, etwa Dokumente, funktionieren wie gewohnt."
 
 -- Hide the result
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::MODELCOMPARISON::MODELCOMPARISONSERIESVIEW::T4133577695"] = "Ergebnis ausblenden"
@@ -7014,17 +7020,17 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::PRESENTATIONOCCASIONEXTENSI
 -- Documents and images attached here are source material: the LLM reads them, but puts none of them on a slide.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T101042708"] = "Die hier angehängten Dokumente und Bilder sind Quellenmaterial: Das LLM liest sie, setzt aber keines davon auf eine Folie."
 
--- Attach the pictures which the presentation must show, e.g., photos, diagrams, or screenshots. Each of them goes on exactly one slide with room for a picture. Only PNG and JPEG pictures are possible. An LLM which can read images sees them; any other LLM knows only their file names, so clear names help.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1011018167"] = "Fügen Sie die Bilder hinzu, die die Präsentation zeigen muss, z. B. Fotos, Diagramme oder Screenshots. Jedes davon kommt auf genau eine Folie mit Platz für ein Bild. Es sind nur PNG- und JPEG-Bilder möglich. Ein LLM, das Bilder lesen kann, sieht sie; jedes andere LLM kennt nur ihre Dateinamen, deshalb helfen aussagekräftige Namen."
-
--- Attach the pictures which the presentation must show, e.g., photos, diagrams, or screenshots. Each of them goes on exactly one slide with room for a picture. Only PNG and JPEG pictures are possible. An LLM which can read images sees them; any other LLM knows only their file names, so clear names help.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1011018167::INFORMAL"] = "Füge die Bilder hinzu, die die Präsentation zeigen muss, z. B. Fotos, Diagramme oder Screenshots. Jedes davon kommt auf genau eine Folie mit Platz für ein Bild. Es sind nur PNG- und JPEG-Bilder möglich. Ein LLM, das Bilder lesen kann, sieht sie; jedes andere LLM kennt nur ihre Dateinamen, deshalb helfen aussagekräftige Namen."
-
 -- The LLM is planning the structure of the presentation...
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1047730248"] = "Das LLM plant den Aufbau der Präsentation …"
 
 -- Slides of the template
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1178900119"] = "Folien der Vorlage"
+
+-- Attach the pictures which the presentation must show, e.g., photos, diagrams, or screenshots. Each of them goes on exactly one slide with room for a picture. Only PNG and JPEG pictures are possible. By default, the LLM learns from a description what each picture shows. An LLM which gets neither the picture nor a description knows only the file name, so clear names help.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1306176299"] = "Fügen Sie die Bilder hinzu, die die Präsentation zeigen muss, z. B. Fotos, Diagramme oder Screenshots. Jedes davon kommt auf genau eine Folie mit Platz für ein Bild. Es sind nur PNG- und JPEG-Bilder möglich. Standardmäßig erfährt das LLM aus einer Beschreibung, was jedes Bild zeigt. Ein LLM, das weder das Bild noch eine Beschreibung erhält, kennt nur den Dateinamen, deshalb helfen aussagekräftige Namen."
+
+-- Attach the pictures which the presentation must show, e.g., photos, diagrams, or screenshots. Each of them goes on exactly one slide with room for a picture. Only PNG and JPEG pictures are possible. By default, the LLM learns from a description what each picture shows. An LLM which gets neither the picture nor a description knows only the file name, so clear names help.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1306176299::INFORMAL"] = "Füge die Bilder hinzu, die die Präsentation zeigen muss, z. B. Fotos, Diagramme oder Screenshots. Jedes davon kommt auf genau eine Folie mit Platz für ein Bild. Es sind nur PNG- und JPEG-Bilder möglich. Standardmäßig erfährt das LLM aus einer Beschreibung, was jedes Bild zeigt. Ein LLM, das weder das Bild noch eine Beschreibung erhält, kennt nur den Dateinamen, deshalb helfen aussagekräftige Namen."
 
 -- Important Aspects
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SLIDEBUILDER::SLIDEASSISTANT::T1379883528"] = "Wichtige Aspekte"
@@ -7434,9 +7440,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::ASSISTANTSWOTANALYSIS::T285
 -- At least one SWOT category could not be created. The completed categories remain visible below.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::ASSISTANTSWOTANALYSIS::T3160246784"] = "Mindestens eine SWOT-Kategorie konnte nicht erstellt werden. Die abgeschlossenen Kategorien bleiben unten sichtbar."
 
--- The selected model cannot read images. The SWOT analysis continues without the attached images.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::ASSISTANTSWOTANALYSIS::T3248926642"] = "Das ausgewählte Modell kann keine Bilder verarbeiten. Die SWOT-Analyse wird ohne die angehängten Bilder fortgesetzt."
-
 -- To enhance the validity of the SWOT analysis, please upload supplementary documents that provide empirical or contextual data for a comprehensive internal and external assessment.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::ASSISTANTSWOTANALYSIS::T3485401617"] = "Um die Aussagekraft der SWOT-Analyse zu erhöhen, hängen Sie bitte ergänzende Dokumente an, die empirische oder kontextbezogene Daten für eine umfassende interne und externe Bewertung liefern."
 
@@ -7815,6 +7818,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::
 -- This briefing revision was already imported.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T1732858483"] = "Diese Briefing-Revision wurde bereits importiert."
 
+-- This briefing uses images, which the AI cannot get. {0} You can also remove the images from the briefing.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T1749612752"] = "Dieses Briefing verwendet Bilder, die die KI nicht erhalten kann. {0} Sie können die Bilder auch aus dem Briefing entfernen."
+
+-- This briefing uses images, which the AI cannot get. {0} You can also remove the images from the briefing.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T1749612752::INFORMAL"] = "Dieses Briefing verwendet Bilder, die die KI nicht erhalten kann. {0} Du kannst die Bilder auch aus dem Briefing entfernen."
+
 -- Please select a provider.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T1809312323"] = "Bitte wählen Sie einen Anbieter aus."
 
@@ -7901,12 +7910,6 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::
 
 -- Creates a new version from the current sources and instructions while keeping the current structure and design.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T2703645157"] = "Erstellt eine neue Version aus dem aktuellen Ausgangsmaterial und den aktuellen Anweisungen, wobei die bestehende Struktur und das Design beibehalten werden."
-
--- Images are not supported by the selected provider and model. Select a model with image support, or remove the image sources.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T2720475627"] = "Bilder werden vom ausgewählten Anbieter und Modell nicht unterstützt. Wählen Sie ein Modell mit Bildunterstützung aus oder entfernen Sie die Bildquellen."
-
--- Images are not supported by the selected provider and model. Select a model with image support, or remove the image sources.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T2720475627::INFORMAL"] = "Bilder werden vom ausgewählten Anbieter und Modell nicht unterstützt. Wähle ein Modell mit Bildunterstützung aus oder entferne die Bildquellen."
 
 -- Import as copy
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGASSISTANT::T2745663129"] = "Als Kopie importieren"
@@ -8406,6 +8409,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTE
 -- This briefing has no provider selected. Please select a provider before you generate a briefing.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T3834145318::INFORMAL"] = "Für dieses Briefing ist kein Anbieter ausgewählt. Bitte wähle einen Anbieter aus, bevor du ein Briefing erstellst."
 
+-- The AI did not get every image of this briefing. Please try again, or remove the affected images.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T3960477528"] = "Die KI hat nicht alle Bilder dieses Briefings erhalten. Bitte versuchen Sie es erneut oder entfernen Sie die betroffenen Bilder."
+
+-- The AI did not get every image of this briefing. Please try again, or remove the affected images.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T3960477528::INFORMAL"] = "Die KI hat nicht alle Bilder dieses Briefings erhalten. Bitte versuche es erneut oder entferne die betroffenen Bilder."
+
 -- The selected model lacks a capability this briefing needs. Please select another model.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::VISUALBRIEFING::VISUALBRIEFINGFAILUREEXTENSIONS::T4066127340"] = "Dem ausgewählten Modell fehlt eine für dieses Briefing erforderliche Fähigkeit. Bitte wählen Sie ein anderes Modell aus."
 
@@ -8579,6 +8588,9 @@ UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2544592344"] = "Diese N
 
 -- Arguments
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2738624831"] = "Argumente"
+
+-- The model '{0}' of the provider '{1}' describes the attached images for the AI...
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2751471190"] = "Das Modell „{0}“ des Anbieters „{1}“ beschreibt die angehängten Bilder für die KI ..."
 
 -- The model is thinking...
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2807374097"] = "Das Modell denkt nach …"
@@ -8922,6 +8934,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T143112277"] = "Dateien 
 -- The media file could not be transcribed.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1543974632"] = "Die Mediendatei konnte nicht transkribiert werden."
 
+-- Drop files here to attach them, or folders for the Files tools.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1707474501"] = "Dateien hier ablegen, um sie anzuhängen, oder Ordner für die Datei-Werkzeuge."
+
 -- Click here to attach files.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1875575968"] = "Klicken Sie hier, um Dateien anzuhängen."
 
@@ -9005,12 +9020,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1317408357"] = "Generieru
 
 -- Save chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1516264254"] = "Chat speichern"
-
--- To let the AI search them, select Find Files in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1541000654"] = "Damit die KI sie durchsuchen kann, wählen Sie in der Werkzeugauswahl „Dateien finden“ aus und legen Sie die Ordner dann erneut ab."
-
--- To let the AI search them, select Find Files in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1541000654::INFORMAL"] = "Damit die KI sie durchsuchen kann, wähle in der Werkzeugauswahl „Dateien finden“ aus und lege die Ordner dann erneut ab."
 
 -- The media file could not be transcribed.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1543974632"] = "Die Mediendatei konnte nicht transkribiert werden."
@@ -9129,6 +9138,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3928697643"] = "Neuen Cha
 -- {0} of {1} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3996190985"] = "{0} von {1} Token"
 
+-- To let the AI find and read files in them, select the Files tools in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4064540323"] = "Damit die KI darin Dateien finden und lesen kann, wählen Sie in der Werkzeugauswahl „Dateien“ aus und legen Sie die Ordner dann erneut ab."
+
+-- To let the AI find and read files in them, select the Files tools in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4064540323::INFORMAL"] = "Damit die KI darin Dateien finden und lesen kann, wähle in der Werkzeugauswahl „Dateien“ aus und lege die Ordner dann erneut ab."
+
 -- There is nothing to summarize yet before your last message and the last answer of the AI.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4072384721"] = "Vor Ihrer letzten Nachricht und der letzten Antwort der KI gibt es noch nichts zusammenzufassen."
 
@@ -9143,6 +9158,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4183453875"] = "Alle an d
 
 -- Heading
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4231005109"] = "Überschrift"
+
+-- plus {0} image(s), which count once they are described
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4239002952"] = "zuzüglich {0} Bild(er), die erst nach ihrer Beschreibung mitgezählt werden"
 
 -- Please select the workspace where you want to move the chat to.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T474393241"] = "Bitte wählen Sie den Arbeitsbereich aus, in den Sie den Chat verschieben möchten."
@@ -9174,32 +9192,53 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T831965343::INFORMAL"] = "
 -- approx. {0} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T857715435"] = "ca. {0} Token"
 
--- Select a folder for the AI to search
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1503448499"] = "Ordner für die Suche der KI auswählen"
+-- The AI may find and read files in the folder '{0}' in this chat. Click here to see or change the folders.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1108492214"] = "Die KI darf in diesem Chat Dateien im Ordner „{0}“ finden und lesen. Klicken Sie hier, um die Ordner anzuzeigen oder zu ändern."
 
--- The AI searches your home folder and the folders below.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1555496200"] = "Die KI durchsucht Ihren Benutzerordner und die folgenden Ordner."
+-- The AI may find and read files in the folder '{0}' in this chat. Click here to see or change the folders.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1108492214::INFORMAL"] = "Die KI darf in diesem Chat Dateien im Ordner „{0}“ finden und lesen. Klicke hier, um die Ordner anzuzeigen oder zu ändern."
 
--- The AI searches your home folder and the folders below.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1555496200::INFORMAL"] = "Die KI durchsucht deinen Benutzerordner und die folgenden Ordner."
+-- The AI may find and read files in {0} folders in this chat. Click here to see or change them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T2054062400"] = "Die KI darf in diesem Chat Dateien in {0} Ordnern finden und lesen. Klicken Sie hier, um sie anzuzeigen oder zu ändern."
 
--- The AI searches only the folders below.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1883949815"] = "Die KI durchsucht nur die folgenden Ordner."
+-- The AI may find and read files in {0} folders in this chat. Click here to see or change them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T2054062400::INFORMAL"] = "Die KI darf in diesem Chat Dateien in {0} Ordnern finden und lesen. Klicke hier, um sie anzuzeigen oder zu ändern."
 
--- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141"] = "Die KI durchsucht die festen Ordner aus den Einstellungen von „Dateien finden“: {0}. Fügen Sie einen Ordner hinzu, damit sie auch einen weiteren durchsucht."
+-- Folders of this chat
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T2306626165"] = "Ordner dieses Chats"
 
--- The AI searches the fixed folders from the settings of Find Files: {0}. Add a folder to search another one as well.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T192739141::INFORMAL"] = "Die KI durchsucht die festen Ordner aus den Einstellungen von „Dateien finden“: {0}. Füge einen Ordner hinzu, damit sie auch einen weiteren durchsucht."
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T3448155331"] = "Schließen"
+
+-- The AI finds and reads files in your home folder and the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1059526938"] = "Die KI findet und liest Dateien in Ihrem Benutzerordner und in den folgenden Ordnern."
+
+-- The AI finds and reads files in your home folder and the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1059526938::INFORMAL"] = "Die KI findet und liest Dateien in deinem Benutzerordner und in den folgenden Ordnern."
+
+-- The AI finds and reads files in the folders below and in the fixed folders from the settings of the Files tools: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1577038563"] = "Die KI findet und liest Dateien in den folgenden Ordnern und in den festen Ordnern aus den Einstellungen der Datei-Werkzeuge: {0}."
+
+-- Select a folder whose files the AI may find and read
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2255807099"] = "Ordner auswählen, dessen Dateien die KI finden und lesen darf"
+
+-- The AI finds and reads files only in the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2690500763"] = "Die KI findet und liest Dateien nur in den folgenden Ordnern."
 
 -- Not available right now
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3146699123"] = "Derzeit nicht verfügbar"
 
--- The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3322547081"] = "Die Einstellungen von „Dateien finden“ erlauben nur die Ordner, die Sie hier auswählen. Fügen Sie einen Ordner hinzu, damit die KI nach Dateien suchen kann."
+-- The AI finds and reads files in the fixed folders from the settings of the Files tools: {0}. Add a folder to reach another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T362211305"] = "Die KI findet und liest Dateien in den festen Ordnern aus den Einstellungen der Datei-Werkzeuge: {0}. Fügen Sie einen Ordner hinzu, damit sie auch einen weiteren erreicht."
 
--- The settings of Find Files allow only the folders you choose here. Add a folder so that the AI can search for files.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3322547081::INFORMAL"] = "Die Einstellungen von „Dateien finden“ erlauben nur die Ordner, die du hier auswählst. Füge einen Ordner hinzu, damit die KI nach Dateien suchen kann."
+-- The AI finds and reads files in the fixed folders from the settings of the Files tools: {0}. Add a folder to reach another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T362211305::INFORMAL"] = "Die KI findet und liest Dateien in den festen Ordnern aus den Einstellungen der Datei-Werkzeuge: {0}. Füge einen Ordner hinzu, damit sie auch einen weiteren erreicht."
+
+-- The AI finds and reads files in your home folder. Add a folder to reach beyond it as well, such as another drive.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3623178550"] = "Die KI findet und liest Dateien in Ihrem Benutzerordner. Fügen Sie einen Ordner hinzu, damit sie auch Dateien außerhalb davon erreicht, z. B. auf einem anderen Laufwerk."
+
+-- The AI finds and reads files in your home folder. Add a folder to reach beyond it as well, such as another drive.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3623178550::INFORMAL"] = "Die KI findet und liest Dateien in deinem Benutzerordner. Füge einen Ordner hinzu, damit sie auch Dateien außerhalb davon erreicht, z. B. auf einem anderen Laufwerk."
 
 -- Excluded in the tool settings
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3690206578"] = "In den Werkzeugeinstellungen ausgeschlossen"
@@ -9207,14 +9246,11 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3690206578"] 
 -- Add folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3732126600"] = "Ordner hinzufügen"
 
--- The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544"] = "Die KI durchsucht Ihren Benutzerordner. Fügen Sie einen Ordner hinzu, damit sie auch außerhalb davon sucht, z. B. auf einem anderen Laufwerk."
+-- The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can find and read files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3805943761"] = "Die Einstellungen der Datei-Werkzeuge erlauben nur die Ordner, die Sie hier auswählen. Fügen Sie einen Ordner hinzu, damit die KI Dateien finden und lesen kann."
 
--- The AI searches your home folder. Add a folder to search outside of it as well, such as another drive.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3768595544::INFORMAL"] = "Die KI durchsucht deinen Benutzerordner. Füge einen Ordner hinzu, damit sie auch außerhalb davon sucht, z. B. auf einem anderen Laufwerk."
-
--- The AI searches the folders below and the fixed folders from the settings of Find Files: {0}.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4171837293"] = "Die KI durchsucht die folgenden Ordner und die festen Ordner aus den Einstellungen von „Dateien finden“: {0}."
+-- The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can find and read files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3805943761::INFORMAL"] = "Die Einstellungen der Datei-Werkzeuge erlauben nur die Ordner, die du hier auswählst. Füge einen Ordner hinzu, damit die KI Dateien finden und lesen kann."
 
 -- Remove folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4233159539"] = "Ordner entfernen"
@@ -9690,9 +9726,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3655837348::INFORMAL"] = "S
 -- Files which AI Studio needs only for a moment and deletes again.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T366353671"] = "Dateien, die AI Studio nur kurz benötigt und anschließend wieder löscht."
 
--- Results which AI Studio keeps to save work, such as what a model found out about the fields and parts of a document template. Without them, AI Studio does the work again when needed.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3676570373"] = "Ergebnisse, die AI Studio aufbewahrt, um sich Arbeit zu sparen, z. B. was ein Modell über die Platzhalter und Teile einer Dokumentvorlage herausgefunden hat. Ohne sie erledigt AI Studio diese Arbeit bei Bedarf erneut."
-
 -- What the AI received in your chats besides your messages, such as the content of attached files, the results of tools, and passages of your data sources. It is part of your chats.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3806894665"] = "Was die KI in Ihren Chats zusätzlich zu Ihren Nachrichten erhalten hat, z. B. den Inhalt angehängter Dateien, die Ergebnisse von Werkzeugen und Textstellen aus Ihren Datenquellen. Diese Inhalte sind Teil Ihrer Chats."
 
@@ -9717,6 +9750,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T53143530"] = "Protokolldate
 -- Log files. They help when something goes wrong, but they hold none of your data.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T53143530::INFORMAL"] = "Protokolldateien. Diese helfen, wenn etwas schiefgeht, enthalten aber keine deiner Daten."
 
+-- What an AI model wrote about the images you attached and about those which the AI read in your folders. AI Studio removes a description which nobody used for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T570375739"] = "Was ein KI-Modell über die Bilder geschrieben hat, die Sie angehängt haben, und über die Bilder, die die KI in Ihren Ordnern gelesen hat. AI Studio löscht Beschreibungen, die 30 Tage lang nicht verwendet wurden."
+
+-- What an AI model wrote about the images you attached and about those which the AI read in your folders. AI Studio removes a description which nobody used for 30 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T570375739::INFORMAL"] = "Was ein KI-Modell über die Bilder geschrieben hat, die du angehängt hast, und über die Bilder, die die KI in deinen Ordnern gelesen hat. AI Studio löscht Beschreibungen, die 30 Tage lang nicht verwendet wurden."
+
 -- Your settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T790727583"] = "Ihre Einstellungen."
 
@@ -9725,6 +9764,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T790727583::INFORMAL"] = "De
 
 -- The following is meant for experts who back up their computer with a tool of their own.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T813925103"] = "Das Folgende richtet sich an Experten, die ihren Rechner mit einem eigenen Programm sichern."
+
+-- What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T821170367"] = "Was ein KI-Modell über die Platzhalter und Teile Ihrer Dokumentvorlagen herausgefunden hat. AI Studio löscht eine Analyse, wenn sie 90 Tage lang von keinem Export verwendet wurde."
+
+-- What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T821170367::INFORMAL"] = "Was ein KI-Modell über die Platzhalter und Teile deiner Dokumentvorlagen herausgefunden hat. AI Studio löscht eine Analyse, wenn sie 90 Tage lang von keinem Export verwendet wurde."
 
 -- On this computer, the data folder lies inside the configuration folder. A backup of the configuration folder therefore takes the data folder along.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T91194331"] = "Auf diesem Rechner befindet sich der Datenordner im Konfigurationsordner. Bei einer Sicherung des Konfigurationsordners wird daher auch der Datenordner mitgesichert."
@@ -11439,6 +11484,27 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMP
 -- When content is exported into a Word template, a model fills the fields of the template, e.g., the date and the subject of a letter, and puts the content where the template expects it. Without a usable answer of the model, the content replaces the sample text of the template.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKDOCUMENTTEMPLATEFILLING::T4075426578"] = "Wird ein Inhalt in eine Word-Vorlage exportiert, füllt ein Modell die Platzhalter der Vorlage aus, z. B. Datum und Betreff eines Briefs, und setzt den Inhalt dort ein, wo die Vorlage ihn erwartet. Ohne brauchbare Antwort des Modells ersetzt der Inhalt den Beispieltext der Vorlage."
 
+-- Optionally choose a model for describing images. You find only models here which accept images. When left empty, the model of the chat describes the image, or else the app-wide default provider, as long as it accepts images. A model which must not see the content of the chat never describes an image.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T1879954563"] = "Optional können Sie ein Modell für die Beschreibung von Bildern auswählen. Sie finden hier nur Modelle, die Bilder verarbeiten können. Bleibt das Feld leer, beschreibt das Modell des Chats das Bild, sonst der appweite Standardanbieter, sofern er Bilder verarbeiten kann. Ein Modell, das den Inhalt des Chats nicht sehen darf, beschreibt nie ein Bild."
+
+-- Optionally choose a model for describing images. You find only models here which accept images. When left empty, the model of the chat describes the image, or else the app-wide default provider, as long as it accepts images. A model which must not see the content of the chat never describes an image.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T1879954563::INFORMAL"] = "Optional kannst du ein Modell für die Beschreibung von Bildern auswählen. Du findest hier nur Modelle, die Bilder verarbeiten können. Bleibt das Feld leer, beschreibt das Modell des Chats das Bild, sonst der appweite Standardanbieter, sofern er Bilder verarbeiten kann. Ein Modell, das den Inhalt des Chats nicht sehen darf, beschreibt nie ein Bild."
+
+-- Use the model of the chat, otherwise the app default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T2387557497"] = "Modell des Chats verwenden, sonst den App-Standard"
+
+-- The model of the provider '{0}' accepts no images, so AI Studio does not use it for describing images.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T2591210415"] = "Das Modell des Anbieters „{0}“ kann keine Bilder verarbeiten. Daher verwendet AI Studio es nicht für die Beschreibung von Bildern."
+
+-- AI Task: Image Description
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T2972723277"] = "KI-Aufgabe: Bildbeschreibung"
+
+-- AI Studio finds hidden instructions in texts, but not in images. So the AI of a chat or an assistant does not get an image itself: a model which accepts images describes it in words and answers questions about it, and the AI receives only these texts, after AI Studio checked them. This counts for images you attach as well as for those which the AI reads in your folders. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description. Under 'App Options', you choose whether the AI gets images this way.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T4121335827"] = "AI Studio findet versteckte Anweisungen in Texten, aber nicht in Bildern. Deshalb erhält die KI eines Chats oder Assistenten nicht das Bild selbst: Ein Modell, das Bilder verarbeiten kann, beschreibt es in Worten und beantwortet Fragen dazu. Die KI erhält nur diese Texte, nachdem AI Studio sie geprüft hat. Das gilt für Bilder, die Sie anhängen, ebenso wie für Bilder, die die KI in Ihren Ordnern liest. AI Studio speichert eine Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. So muss dasselbe Bild nicht erneut beschrieben werden. Unter „App-Einstellungen“ wählen Sie aus, ob die KI Bilder auf diesem Weg erhält."
+
+-- AI Studio finds hidden instructions in texts, but not in images. So the AI of a chat or an assistant does not get an image itself: a model which accepts images describes it in words and answers questions about it, and the AI receives only these texts, after AI Studio checked them. This counts for images you attach as well as for those which the AI reads in your folders. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description. Under 'App Options', you choose whether the AI gets images this way.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKIMAGEDESCRIPTION::T4121335827::INFORMAL"] = "AI Studio findet versteckte Anweisungen in Texten, aber nicht in Bildern. Deshalb erhält die KI eines Chats oder Assistenten nicht das Bild selbst: Ein Modell, das Bilder verarbeiten kann, beschreibt es in Worten und beantwortet Fragen dazu. Die KI erhält nur diese Texte, nachdem AI Studio sie geprüft hat. Das gilt für Bilder, die du anhängst, ebenso wie für Bilder, die die KI in deinen Ordnern liest. AI Studio speichert eine Beschreibung, bis sie 30 Tage lang nicht mehr verwendet wurde. So muss dasselbe Bild nicht erneut beschrieben werden. Unter „App-Einstellungen“ wählst du aus, ob die KI Bilder auf diesem Weg erhält."
+
 -- Each validation is a request of its own, so more simultaneous validations mean as many simultaneous requests. Some providers limit the number of requests per minute. When you are unsure, choose a low setting between 1 and 6 validations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAITASKRETRIEVALCONTEXTVALIDATION::T1490986595"] = "Jede Validierung ist eine eigene Anfrage. Mehr gleichzeitige Validierungen bedeuten also entsprechend viele gleichzeitige Anfragen. Einige Anbieter begrenzen die Anzahl der Anfragen pro Minute. Wenn Sie unsicher sind, wählen Sie eine niedrige Einstellung zwischen 1 und 6 Validierungen."
 
@@ -11615,6 +11681,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1909339369"]
 
 -- Your organization has disabled update checks and installations.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1909339369::INFORMAL"] = "Deine Organisation hat die Suche nach Updates und deren Installation deaktiviert."
+
+-- Somebody may hide instructions to the AI in an image, e.g., in a screenshot or a photo (prompt injection). AI Studio finds such instructions in texts, but not in images. By default, a model which accepts images therefore describes each image in words and answers questions about it. The AI of your chat or assistant gets only these texts, after AI Studio checked them. You choose that model under 'AI Task: Image Description'. An AI which gets the image itself sees more details, but also the instructions hidden in it. Images which the AI reads in your folders never reach it as the image itself.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1916306954"] = "Jemand kann in einem Bild, z. B. in einem Screenshot oder Foto, Anweisungen an die KI verstecken (Prompt-Injection). AI Studio findet solche Anweisungen in Texten, aber nicht in Bildern. Standardmäßig beschreibt daher ein Modell, das Bilder verarbeiten kann, jedes Bild in Worten und beantwortet Fragen dazu. Die KI Ihres Chats oder Assistenten erhält nur diese Texte, nachdem AI Studio sie geprüft hat. Dieses Modell wählen Sie unter „KI-Aufgabe: Bildbeschreibung“ aus. Eine KI, die das Bild selbst erhält, sieht mehr Details, aber auch die darin versteckten Anweisungen. Bilder, die die KI in Ihren Ordnern liest, erhält sie nie als Bild."
+
+-- Somebody may hide instructions to the AI in an image, e.g., in a screenshot or a photo (prompt injection). AI Studio finds such instructions in texts, but not in images. By default, a model which accepts images therefore describes each image in words and answers questions about it. The AI of your chat or assistant gets only these texts, after AI Studio checked them. You choose that model under 'AI Task: Image Description'. An AI which gets the image itself sees more details, but also the instructions hidden in it. Images which the AI reads in your folders never reach it as the image itself.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1916306954::INFORMAL"] = "Jemand kann in einem Bild, z. B. in einem Screenshot oder Foto, Anweisungen an die KI verstecken (Prompt-Injection). AI Studio findet solche Anweisungen in Texten, aber nicht in Bildern. Standardmäßig beschreibt daher ein Modell, das Bilder verarbeiten kann, jedes Bild in Worten und beantwortet Fragen dazu. Die KI deines Chats oder Assistenten erhält nur diese Texte, nachdem AI Studio sie geprüft hat. Dieses Modell wählst du unter „KI-Aufgabe: Bildbeschreibung“ aus. Eine KI, die das Bild selbst erhält, sieht mehr Details, aber auch die darin versteckten Anweisungen. Bilder, die die KI in deinen Ordnern liest, erhält sie nie als Bild."
 
 -- Shows a dialog listing the removed passages, together with an explanation and an external reference.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2005319120"] = "Zeigt einen Dialog mit den entfernten Textstellen sowie einer Erklärung und einer externen Referenz an."
@@ -11819,6 +11891,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T476576809"] 
 
 -- AI Studio cannot install updates into this installation. Contact the person or organization that installed it for new versions.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T476576809::INFORMAL"] = "AI Studio kann in dieser Installation keine Updates installieren. Wende dich für neue Versionen an die Person oder Organisation, die die Installation vorgenommen hat."
+
+-- How does the AI get images?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T56972390"] = "Wie erhält die KI Bilder?"
 
 -- Applies when you export providers, data sources, or tool settings with their API keys, tokens, or passwords. The protected format makes AI Studio refuse every value which was encrypted with another secret, but versions before v26.10.1 cannot read it. Keep the compatible format until every computer in your organization runs v26.10.1 or newer. Both formats use the same encryption secret.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T602260056"] = "Gilt, wenn Sie Anbieter, Datenquellen oder Werkzeugeinstellungen zusammen mit den zugehörigen API-Schlüsseln, Token oder Passwörtern exportieren. Im geschützten Format lehnt AI Studio alle Werte ab, die mit einem anderen Geheimnis verschlüsselt wurden. Versionen vor v26.10.1 können dieses Format jedoch nicht lesen. Verwenden Sie weiterhin das kompatible Format, bis auf allen Rechnern Ihrer Organisation v26.10.1 oder eine neuere Version installiert ist. Beide Formate verwenden dasselbe Geheimnis für die Verschlüsselung."
@@ -12389,6 +12464,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTRANSCRIPTION::T78
 
 -- Transcript of an audio file
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCEPASSAGEVIEW::T1797766177"] = "Transkript einer Audiodatei"
+
+-- Description of the image, which an AI model wrote
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCEPASSAGEVIEW::T3055687042"] = "Beschreibung des Bildes, die ein KI-Modell verfasst hat"
 
 -- Transcript of a video file
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCEPASSAGEVIEW::T3408352114"] = "Transkript einer Videodatei"
@@ -13433,6 +13511,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::BATCHPROCESSINGRESUMEDIALOG::T900713019"] = 
 
 -- The summary grew too long. The AI is shortening it...
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CHATCOMPRESSIONDIALOG::T1307726948"] = "Die Zusammenfassung ist zu lang geworden. Die KI kürzt sie gerade …"
+
+-- The summary takes in the descriptions of the images attached in this chat, and what the conversation said about them. The AI does not look at the images again.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CHATCOMPRESSIONDIALOG::T1320992479"] = "Die Zusammenfassung berücksichtigt die Beschreibungen der in diesem Chat angehängten Bilder und das, was im Gespräch über sie gesagt wurde. Die KI sieht sich die Bilder nicht noch einmal an."
 
 -- This chat holds data which the model picked for compressing chats must not see, so the model of this chat writes the summary.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::CHATCOMPRESSIONDIALOG::T1403809223"] = "Dieser Chat enthält Daten, die das zum Komprimieren von Chats ausgewählte Modell nicht sehen darf, deshalb schreibt das Modell dieses Chats die Zusammenfassung."
@@ -15468,11 +15549,20 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1205126512"] = "Bitte 
 -- Please wait while we load the content of your file. Depending on the file type and size, this may take a moment.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1205126512::INFORMAL"] = "Bitte warte, während wir den Inhalt deiner Datei laden. Je nach Dateityp und -größe kann dies einen Moment dauern."
 
+-- The AI received a text about your image instead of the image. You can read it formatted or as plain text.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1264088531"] = "Die KI hat einen Text über Ihr Bild erhalten, nicht das Bild selbst. Sie können ihn formatiert oder als Klartext lesen."
+
+-- The AI received a text about your image instead of the image. You can read it formatted or as plain text.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1264088531::INFORMAL"] = "Die KI hat einen Text über dein Bild erhalten, nicht das Bild selbst. Du kannst ihn formatiert oder als Klartext lesen."
+
 -- This is the text the AI received from your file when you first sent it. Later changes to the file do not reach the AI in this chat.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T160563952"] = "Dies ist der Text, den die KI aus Ihrer Datei erhalten hat, als Sie die Datei zum ersten Mal gesendet haben. Spätere Änderungen an der Datei erreichen die KI in diesem Chat nicht."
 
 -- This is the text the AI received from your file when you first sent it. Later changes to the file do not reach the AI in this chat.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T160563952::INFORMAL"] = "Dies ist der Text, den die KI aus deiner Datei erhalten hat, als du die Datei zum ersten Mal gesendet hast. Spätere Änderungen an der Datei erreichen die KI in diesem Chat nicht."
+
+-- Image and the text the AI received about it
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T1897150917"] = "Bild und der Text, den die KI dazu erhalten hat"
 
 -- Load file
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T2129302565"] = "Datei laden"
@@ -15506,6 +15596,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T3448155331"] = "Schlie
 
 -- Loaded Content
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T3529911749"] = "Geladener Inhalt"
+
+-- What the image contributes to the message
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T3763231870"] = "Was das Bild zur Nachricht beiträgt"
+
+-- Attached image
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T4088393460"] = "Angehängtes Bild"
 
 -- The file could not be found. It may have been moved, renamed, or deleted, or it is otherwise inaccessible.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DOCUMENTCHECKDIALOG::T430625309"] = "Die Datei konnte nicht gefunden werden. Möglicherweise wurde sie verschoben, umbenannt oder gelöscht oder ist aus einem anderen Grund nicht zugänglich."
@@ -17150,6 +17246,9 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T3909191077::INFORM
 
 -- Remove this attachment.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T3933470258"] = "Diesen Anhang entfernen."
+
+-- The AI gets a description of this image, not the image itself.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T4039723584"] = "Die KI erhält eine Beschreibung dieses Bildes, nicht das Bild selbst."
 
 -- Loaded by the AI from {0}.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::REVIEWATTACHMENTSDIALOG::T609750584"] = "Die KI hat diese Datei von {0} geladen."
@@ -20523,6 +20622,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1209549230"] = "Dies ist eine pr
 -- Copies the configuration origin to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T125850635"] = "Kopiert den Ursprung der Konfiguration in die Zwischenablage"
 
+-- We use this library to read large TIFF images, such as scans, piece by piece, so that AI Studio does not have to keep the whole image in memory.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1274637242"] = "Wir nutzen diese Bibliothek, um große TIFF-Bilder, z. B. Scans, Stück für Stück zu lesen. So muss AI Studio nicht das ganze Bild im Arbeitsspeicher halten."
+
 -- Installation
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1289059917"] = "Installation"
 
@@ -20570,6 +20672,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1538080625::INFORMAL"] = "MailKi
 
 -- Encryption secret: is not configured
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1560776885"] = "Geheimnis für die Verschlüsselung: ist nicht konfiguriert"
+
+-- We use this library to read large PNG images row by row, so that AI Studio does not have to keep the whole image in memory.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1577201687"] = "Wir nutzen diese Bibliothek, um große PNG-Bilder Zeile für Zeile zu lesen. So muss AI Studio nicht das ganze Bild im Arbeitsspeicher halten."
 
 -- Organizations can replace these logos with their own icons through a configuration plugin. When your organization does so, it is responsible for holding the rights to the icons it provides.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T158845920"] = "Organisationen können diese Logos über ein Konfigurations-Plugin durch eigene Symbole ersetzen. In diesem Fall ist Ihre Organisation dafür verantwortlich, die Rechte an den bereitgestellten Symbolen zu besitzen."
@@ -20765,6 +20870,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2557066213"] = "Verwendete Open-
 
 -- development build, no support for automatic updates
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2582380608"] = "Entwicklerversion, keine Unterstützung für automatische Updates"
+
+-- We use this library to read JPEG images piece by piece, so that AI Studio does not have to load the whole file into memory.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2599255564"] = "Wir nutzen diese Bibliothek, um JPEG-Bilder Stück für Stück zu lesen. So muss AI Studio nicht die ganze Datei in den Arbeitsspeicher laden."
 
 -- Build time
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T260228112"] = "Build-Zeit"
@@ -21963,6 +22071,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T314851818"
 -- Leave the field empty
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3329363834"] = "Platzhalter leer lassen"
 
+-- As a description, which AI Studio checks for hidden instructions
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T335659068"] = "Als Beschreibung, die AI Studio auf versteckte Anweisungen prüft"
+
 -- Compress automatically and replace the earlier messages
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T340081694"] = "Automatisch komprimieren und die bisherigen Nachrichten ersetzen"
 
@@ -21980,6 +22091,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3587225583
 
 -- Disable workspaces
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3612390107"] = "Arbeitsbereiche deaktivieren"
+
+-- As the image itself, without protection against hidden instructions
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3643295"] = "Als Bild selbst, ohne Schutz vor versteckten Anweisungen"
 
 -- Toggle the sidebar: show the workspaces next to the chat when desired
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T3711207137"] = "Seitenleiste umschalten: Arbeitsbereiche bei Bedarf neben dem Chat anzeigen"
@@ -22025,6 +22139,9 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T75376144"]
 
 -- No automatic maintenance for disappearing chats; old chats will never be deleted
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T803751240"] = "Selbstlöschende Chats: keine automatische Wartung; alte Chats werden nie gelöscht"
+
+-- Not at all
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T838681112"] = "Gar nicht"
 
 -- Delete disappearing chats older than 90 days
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::CONFIGURATIONSELECTDATAFACTORY::T869922627"] = "Selbstlöschende Chats: Chats löschen, die älter als 90 Tage sind"
@@ -22146,6 +22263,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::MAILBOXTRANSPORTSECURITYEXTENSIO
 -- Unknown encryption
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::MAILBOXTRANSPORTSECURITYEXTENSIONS::T685301366"] = "Unbekannte Verschlüsselung"
 
+-- This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of the Files tools was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T1096316719"] = "Dieser Chat enthält die Namen oder den Inhalt von Dateien auf Ihrem Rechner, die gefunden oder gelesen wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem die KI Dateien gefunden oder gelesen hat“ der Datei-Werkzeuge auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
+
+-- This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of the Files tools was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T1096316719::INFORMAL"] = "Dieser Chat enthält die Namen oder den Inhalt von Dateien auf deinem Rechner, die gefunden oder gelesen wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem die KI Dateien gefunden oder gelesen hat“ der Datei-Werkzeuge auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
+
 -- This chat holds content from your Confluence wiki, found while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T1689639786"] = "Dieser Chat enthält Inhalte aus Ihrem Confluence-Wiki, die gefunden wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem er interne Seiten gelesen hat“ des Werkzeugs „Webseite lesen“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
 
@@ -22160,12 +22283,6 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSION
 
 -- This chat holds content from a mailbox which has been removed since, read while its setting 'Where a chat may send data after reading mails' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2474328188"] = "Dieser Chat enthält Inhalte aus einem inzwischen entfernten Postfach, die gelesen wurden, als dessen Einstellung „Wohin ein Chat Daten senden darf, nachdem er E-Mails gelesen hat“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
-
--- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055"] = "Dieser Chat enthält die Namen von Dateien auf Ihrem Computer, die gefunden wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem das Werkzeug Dateien gefunden hat“ des Werkzeugs „Dateien finden“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
-
--- This chat holds the names of files found on your computer while the setting 'Where a chat may send data after this tool found files' of the tool 'Find Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T2573077055::INFORMAL"] = "Dieser Chat enthält die Namen von Dateien auf deinem Computer, die gefunden wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem das Werkzeug Dateien gefunden hat“ des Werkzeugs „Dateien finden“ auf „{0}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
 
 -- This chat holds content from an internal web page on '{0}', read while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{1}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3062480014"] = "Dieser Chat enthält Inhalte einer internen Webseite auf „{0}“, die gelesen wurden, als die Einstellung „Wohin ein Chat Daten senden darf, nachdem er interne Seiten gelesen hat“ des Werkzeugs „Webseite lesen“ auf „{1}“ stand. Dieses Werkzeug würde Daten darüber hinaus senden und ist deshalb in diesem Chat nicht verfügbar. In einem neuen Chat ohne diese Inhalte lässt es sich wieder verwenden."
@@ -22719,14 +22836,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATABASES::PROVENANCESTORE::SQLITEPROVENANCEST
 -- unknown
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATABASES::PROVENANCESTORE::SQLITEPROVENANCESTORECLIENTIMPLEMENTATION::T2608177081"] = "Unbekannt"
 
+-- Passages of data sources and files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATABASES::PROVENANCESTORE::SQLITEPROVENANCESTORECLIENTIMPLEMENTATION::T2623940127"] = "Textstellen aus Datenquellen und Dateien"
+
 -- Reported version
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATABASES::PROVENANCESTORE::SQLITEPROVENANCESTORECLIENTIMPLEMENTATION::T3556099842"] = "Gemeldete Version"
 
 -- Schema version
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATABASES::PROVENANCESTORE::SQLITEPROVENANCESTORECLIENTIMPLEMENTATION::T424290830"] = "Schemaversion"
-
--- Passages of data sources
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATABASES::PROVENANCESTORE::SQLITEPROVENANCESTORECLIENTIMPLEMENTATION::T686479917"] = "Textstellen aus Datenquellen"
 
 -- Web pages
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DATABASES::PROVENANCESTORE::SQLITEPROVENANCESTORECLIENTIMPLEMENTATION::T748543057"] = "Webseiten"
@@ -23484,17 +23601,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILENAMEPATTERNS::T495100949::INFORMAL"] = "Bi
 -- The folder '{0}' could not be found.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T1394828415"] = "Der Ordner „{0}“ wurde nicht gefunden."
 
--- The AI may now search these folders in this chat: {0}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2246325964"] = "Die KI darf in diesem Chat jetzt diese Ordner durchsuchen: {0}"
+-- The AI may now find and read files in the folder '{0}' in this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2806927785"] = "Die KI darf in diesem Chat jetzt Dateien im Ordner „{0}“ finden und lesen."
 
--- The AI may now search the folder '{0}' in this chat.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2788597053"] = "Die KI darf in diesem Chat jetzt den Ordner „{0}“ durchsuchen."
+-- The exclusion list in the settings of the Files tools leaves out the folder '{0}', so the AI cannot reach it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2930674424"] = "Die Ausschlussliste in den Einstellungen der Datei-Werkzeuge schließt den Ordner „{0}“ aus, daher kann die KI ihn nicht erreichen."
 
--- The exclusion list in the settings of Find Files leaves out these folders, so the AI cannot search them: {0}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T497513030"] = "Die Ausschlussliste in den Einstellungen von „Dateien finden“ schließt diese Ordner aus, daher kann die KI sie nicht durchsuchen: {0}"
+-- The exclusion list in the settings of the Files tools leaves out these folders, so the AI cannot reach them: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T3748882964"] = "Die Ausschlussliste in den Einstellungen der Datei-Werkzeuge schließt diese Ordner aus, daher kann die KI sie nicht erreichen: {0}"
 
--- The exclusion list in the settings of Find Files leaves out the folder '{0}', so the AI cannot search it.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T580860590"] = "Die Ausschlussliste in den Einstellungen von „Dateien finden“ schließt den Ordner „{0}“ aus, daher kann die KI ihn nicht durchsuchen."
+-- The AI may now find and read files in these folders in this chat: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T491826208"] = "Die KI darf in diesem Chat jetzt Dateien in diesen Ordnern finden und lesen: {0}"
 
 -- These folders could not be found: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T676640470"] = "Diese Ordner wurden nicht gefunden: {0}"
@@ -23506,16 +23623,73 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2609049027"] = "AI Studio kann di
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2934792117"] = "„{0}“ nennt keinen Ordner mit seinem vollständigen Pfad, z. B. C:\\Data oder /Users/Shared, und beginnt auch nicht mit einem Platzhalter wie ~ oder %USERPROFILE%."
 
 -- This folder does not exist on this computer right now.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3091503686"] = "Dieser Ordner existiert auf diesem Computer derzeit nicht."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3091503686"] = "Dieser Ordner existiert auf diesem Rechner derzeit nicht."
 
 -- AI Studio cannot use this entry, because it is a path of another operating system.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3154237156"] = "AI Studio kann diesen Eintrag nicht verwenden, weil er ein Pfad eines anderen Betriebssystems ist."
 
 -- AI Studio cannot use this entry, because the variable {0} is not set on this computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3856349591"] = "AI Studio kann diesen Eintrag nicht verwenden, weil die Variable {0} auf diesem Computer nicht gesetzt ist."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T3856349591"] = "AI Studio kann diesen Eintrag nicht verwenden, weil die Variable {0} auf diesem Rechner nicht gesetzt ist."
 
 -- This entry names no folder by its full path.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T702174891"] = "Dieser Eintrag nennt keinen Ordner mit seinem vollständigen Pfad."
+
+-- The AI gets a description of this image, not the image itself. The model '{0}' of the provider '{1}' describes it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGECHECK::T1575374813"] = "Die KI erhält eine Beschreibung dieses Bildes, nicht das Bild selbst. Das Modell „{0}“ des Anbieters „{1}“ beschreibt es."
+
+-- The AI gets neither this image nor a description of it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGECHECK::T2995571349"] = "Die KI erhält weder dieses Bild noch eine Beschreibung davon."
+
+-- The AI gets the image itself, which the protection against prompt injections does not check.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGECHECK::T3274544088"] = "Die KI erhält das Bild selbst. Der Schutz vor Prompt-Injection prüft es nicht."
+
+-- The AI gets a description of this image, not the image itself.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGECHECK::T4039723584"] = "Die KI erhält eine Beschreibung dieses Bildes, nicht das Bild selbst."
+
+-- The image '{0}' was not attached: The app settings send images to the AI themselves, but the selected model accepts none. Please select a model which accepts images.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1601431903"] = "Das Bild „{0}“ wurde nicht angehängt: Laut den App-Einstellungen werden die Bilder selbst an die KI gesendet, aber das ausgewählte Modell kann keine Bilder verarbeiten. Bitte wählen Sie ein Modell aus, das Bilder verarbeiten kann."
+
+-- The image '{0}' was not attached: The app settings send images to the AI themselves, but the selected model accepts none. Please select a model which accepts images.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1601431903::INFORMAL"] = "Das Bild „{0}“ wurde nicht angehängt: Laut den App-Einstellungen werden die Bilder selbst an die KI gesendet, aber das ausgewählte Modell kann keine Bilder verarbeiten. Bitte wähle ein Modell aus, das Bilder verarbeiten kann."
+
+-- AI Studio found no AI model which may describe images. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1671916388"] = "AI Studio hat kein KI-Modell gefunden, das Bilder beschreiben darf. Ein solches Modell muss Bilder verarbeiten können, und sein Anbieter muss mindestens so vertrauenswürdig sein wie der von Ihnen ausgewählte. Sie können das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- AI Studio found no AI model which may describe images. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1671916388::INFORMAL"] = "AI Studio hat kein KI-Modell gefunden, das Bilder beschreiben darf. Ein solches Modell muss Bilder verarbeiten können, und sein Anbieter muss mindestens so vertrauenswürdig sein wie der von dir ausgewählte. Du kannst das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- The app settings let the AI get no images.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T1993618559"] = "Laut den App-Einstellungen erhält die KI keine Bilder."
+
+-- The image '{0}' was not attached: AI Studio found no AI model which may describe it. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T2106509095"] = "Das Bild „{0}“ wurde nicht angehängt: AI Studio hat kein KI-Modell gefunden, das es beschreiben darf. Ein solches Modell muss Bilder verarbeiten können, und sein Anbieter muss mindestens so vertrauenswürdig sein wie der von Ihnen ausgewählte. Sie können das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- The image '{0}' was not attached: AI Studio found no AI model which may describe it. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T2106509095::INFORMAL"] = "Das Bild „{0}“ wurde nicht angehängt: AI Studio hat kein KI-Modell gefunden, das es beschreiben darf. Ein solches Modell muss Bilder verarbeiten können, und sein Anbieter muss mindestens so vertrauenswürdig sein wie der von dir ausgewählte. Du kannst das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- AI Studio found no AI model which may describe the attached images, so the AI answers without them. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T3228684673"] = "AI Studio hat kein KI-Modell gefunden, das die angehängten Bilder beschreiben darf. Daher antwortet die KI ohne sie. Ein solches Modell muss Bilder verarbeiten können, und sein Anbieter muss mindestens so vertrauenswürdig sein wie der von Ihnen ausgewählte. Sie können das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- AI Studio found no AI model which may describe the attached images, so the AI answers without them. Such a model has to accept images, and its provider has to be trusted at least as much as the one you selected. You can choose the model in the settings, under 'AI Task: Image Description'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T3228684673::INFORMAL"] = "AI Studio hat kein KI-Modell gefunden, das die angehängten Bilder beschreiben darf. Daher antwortet die KI ohne sie. Ein solches Modell muss Bilder verarbeiten können, und sein Anbieter muss mindestens so vertrauenswürdig sein wie der von dir ausgewählte. Du kannst das Modell in den Einstellungen unter „KI-Aufgabe: Bildbeschreibung“ auswählen."
+
+-- The image '{0}' was not attached, because the app settings let the AI get no images.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T34889143"] = "Das Bild „{0}“ wurde nicht angehängt, weil die KI laut den App-Einstellungen keine Bilder erhält."
+
+-- The app settings send images to the AI themselves, but the selected model accepts none.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T3571619669"] = "Laut den App-Einstellungen werden die Bilder selbst an die KI gesendet, aber das ausgewählte Modell kann keine Bilder verarbeiten."
+
+-- The selected model accepts no images, so it answers without the attached ones.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T4292364982"] = "Das ausgewählte Modell kann keine Bilder verarbeiten und antwortet daher ohne die angehängten Bilder."
+
+-- The app settings let the AI get no images, so it answers without the attached ones.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGEISSUEEXTENSIONS::T816618099"] = "Laut den App-Einstellungen erhält die KI keine Bilder. Daher antwortet sie ohne die angehängten Bilder."
+
+-- The image '{0}' could not be described, so the AI learns nothing about it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGESERVICE::T2503717762"] = "Das Bild „{0}“ konnte nicht beschrieben werden, daher erfährt die KI nichts darüber."
+
+-- The image '{0}' could not be described, so the AI learns nothing about it. The provider reported: '{1}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::IMAGEDESCRIPTIONS::ATTACHEDIMAGESERVICE::T2880181956"] = "Das Bild „{0}“ konnte nicht beschrieben werden, daher erfährt die KI nichts darüber. Der Anbieter meldete: „{1}“"
 
 -- The chosen encoding cannot carry your username or your password to this server: it lacks one of their characters, or the server accepts no other encoding than UTF-8. AI Studio did not try to sign in, so that your account is not locked. Choose another encoding in the server details of the mailbox, or ask your IT department which one the server expects.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILBOXCONNECTIONFAILUREEXTENSIONS::T1203063005"] = "Die ausgewählte Zeichenkodierung kann Ihren Benutzernamen oder Ihr Passwort nicht an diesen Server übertragen: Sie unterstützt mindestens eines der darin enthaltenen Zeichen nicht, oder der Server akzeptiert ausschließlich UTF-8. AI Studio hat deshalb keinen Anmeldeversuch unternommen, damit Ihr Konto nicht gesperrt wird. Wählen Sie in den Servereinstellungen des Postfachs eine andere Zeichenkodierung aus, oder fragen Sie Ihre IT-Abteilung, welche Zeichenkodierung der Server erwartet."
@@ -25968,8 +26142,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T344316214"] = "
 -- Lines {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T3536135902"] = "Zeilen {0}"
 
+-- Slides {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T3639118497"] = "Folien {0}"
+
 -- Part {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T3742022998"] = "Teil {0}"
+
+-- Slide {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T3921179924"] = "Folie {0}"
 
 -- Row {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T4122835077"] = "Zeile {0}"
@@ -27792,6 +27972,39 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTE
 -- Tool calling support is not enabled by default for this model, but you can enable this capability in the expert settings of the provider if you are sure the model supports it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGAVAILABILITYEXTENSIONS::T3805542503::INFORMAL"] = "Die Unterstützung für Werkzeug-Aufrufe ist für dieses Modell standardmäßig nicht aktiviert, aber du kannst diese Funktion in den Experten-Einstellungen des Anbieters aktivieren, wenn du sicher bist, dass das Modell dies unterstützt."
 
+-- Lets the AI ask about details of the images you attached to a chat. An AI model which reads images looks at them and answers.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1129741622"] = "Ermöglicht der KI, nach Details der Bilder zu fragen, die Sie an einen Chat angehängt haben. Ein KI-Modell, das Bilder lesen kann, sieht sie sich an und antwortet."
+
+-- Lets the AI ask about details of the images you attached to a chat. An AI model which reads images looks at them and answers.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1129741622::INFORMAL"] = "Ermöglicht der KI, nach Details der Bilder zu fragen, die du an einen Chat angehängt hast. Ein KI-Modell, das Bilder lesen kann, sieht sie sich an und antwortet."
+
+-- The question is: '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1460573964"] = "Die Frage lautet: „{0}“"
+
+-- None of the configured AI models may look at this image right now, so AI Studio will not send it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1732197609"] = "Keines der eingerichteten KI-Modelle darf dieses Bild derzeit ansehen, daher wird AI Studio es nicht senden."
+
+-- The app settings no longer let an AI model describe the attached images, so AI Studio did not ask about the image.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1810097685"] = "Laut den App-Einstellungen darf kein KI-Modell mehr die angehängten Bilder beschreiben, daher hat AI Studio die Frage zum Bild nicht gestellt."
+
+-- None of the configured AI models may look at this image right now, so AI Studio did not ask about it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T2544704260"] = "Keines der eingerichteten KI-Modelle darf dieses Bild derzeit ansehen, daher hat AI Studio die Frage zum Bild nicht gestellt."
+
+-- The AI wants to know more about the attached image '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T2905732735"] = "Die KI möchte mehr über das angehängte Bild „{0}“ erfahren."
+
+-- Ask About Attached Image
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T3326976636"] = "Zu angehängtem Bild nachfragen"
+
+-- The context window of the current AI model is nearly full, so AI Studio did not ask about the image. A new chat has room for it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T445871921"] = "Das Kontextfenster des aktuellen KI-Modells ist fast voll, daher hat AI Studio die Frage zum Bild nicht gestellt. Ein neuer Chat hat dafür Platz."
+
+-- AI Studio sends the image to the model '{0}' of the provider '{1}', which answers the question.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T500955600"] = "AI Studio sendet das Bild an das Modell „{0}“ des Anbieters „{1}“, das die Frage beantwortet."
+
+-- AI Studio sends the image to an AI model, which answers the question.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T756538864"] = "AI Studio sendet das Bild an ein KI-Modell, das die Frage beantwortet."
+
 -- (Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1004195615"] = "(Optional) Gesamtzeitlimit in Sekunden für das sofortige Lesen der Ergebnisse, höchstens {0}. Ein Ergebnis, das bis dahin nicht gelesen wurde, gilt als fehlgeschlagen."
 
@@ -27882,98 +28095,311 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Searching your company's wiki requires a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T882060522::INFORMAL"] = "Für die Suche im Wiki deines Unternehmens ist ein Anbieter mit dem Vertrauensniveau „Hoch“ erforderlich."
 
--- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792"] = "(Optional) Welche Ordner die KI durchsuchen darf. Standardmäßig durchsucht sie die festen Ordner unten – sofern Sie sie nicht ändern, ist das Ihr Benutzerordner – zusammen mit den Ordnern, die Sie im Chat auswählen, z. B. einem Laufwerk außerhalb Ihres Benutzerordners. Sie können die Suche auch auf die Ordner beschränken, die Sie im Chat auswählen. In beiden Fällen bestätigen Sie jede Suche, bevor sie läuft."
+-- Files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T3877444400"] = "Dateien"
 
--- (Optional) Which folders the AI may search. By default, it searches the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit it to the folders you choose in the chat. Either way, you confirm every search before it runs.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1101917792::INFORMAL"] = "(Optional) Welche Ordner die KI durchsuchen darf. Standardmäßig durchsucht sie die festen Ordner unten – sofern du sie nicht änderst, ist das dein Benutzerordner – zusammen mit den Ordnern, die du im Chat auswählst, z. B. einem Laufwerk außerhalb deines Benutzerordners. Du kannst die Suche auch auf die Ordner beschränken, die du im Chat auswählst. In beiden Fällen bestätigst du jede Suche, bevor sie läuft."
+-- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, and learn what your images show. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T454826426"] = "Ermöglicht der KI, Dateien auf Ihrem Rechner anhand ihrer Namen zu finden, zu sehen, was darin wo steht, sie nach Wörtern zu durchsuchen, sie in Teilen zu lesen und zu erfahren, was Ihre Bilder zeigen. Sie bestätigen jeden Aufruf."
 
--- The fixed folder '{0}' is not searched. {1}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1393876891"] = "Der feste Ordner „{0}“ wird nicht durchsucht. {1}"
+-- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, and learn what your images show. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T454826426::INFORMAL"] = "Ermöglicht der KI, Dateien auf deinem Rechner anhand ihrer Namen zu finden, zu sehen, was darin wo steht, sie nach Wörtern zu durchsuchen, sie in Teilen zu lesen und zu erfahren, was deine Bilder zeigen. Du bestätigst jeden Aufruf."
 
--- The AI wants to search the folder '{0}' for files named {1}.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1788977239"] = "Die KI möchte den Ordner „{0}“ nach Dateien namens {1} durchsuchen."
+-- The context window of the current AI model is nearly full, so AI Studio did not read the file. A new chat has room for it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLREADING::T1601208258"] = "Das Kontextfenster des aktuellen KI-Modells ist fast voll, daher hat AI Studio die Datei nicht gelesen. Ein neuer Chat hat dafür Platz."
 
--- Lets the AI find files on your computer by their names, without reading them. You confirm every search.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1792223646"] = "Ermöglicht der KI, Dateien auf Ihrem Computer anhand ihrer Namen zu finden, ohne sie zu lesen. Sie bestätigen jede Suche."
+-- The file lies in a data source which the current AI model may not see, so AI Studio did not read it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLREADING::T3665373318"] = "Die Datei liegt in einer Datenquelle, die das aktuelle KI-Modell nicht sehen darf, deshalb hat AI Studio sie nicht gelesen."
 
--- Lets the AI find files on your computer by their names, without reading them. You confirm every search.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1792223646::INFORMAL"] = "Ermöglicht der KI, Dateien auf deinem Computer anhand ihrer Namen zu finden, ohne sie zu lesen. Du bestätigst jede Suche."
+-- None of the folders chosen in this chat can be reached right now, so AI Studio did not read the file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLREADING::T594556185"] = "Keiner der in diesem Chat ausgewählten Ordner ist derzeit erreichbar, deshalb hat AI Studio die Datei nicht gelesen."
 
--- None of the folders chosen in this chat can be searched right now.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T1961208603"] = "Keiner der in diesem Chat ausgewählten Ordner kann derzeit durchsucht werden."
+-- The setting '{0}' must be less than or equal to {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."
 
--- The AI wants to search for files named {0}, but none of the folders can be searched right now.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2240704639"] = "Die KI möchte nach Dateien namens {0} suchen, aber derzeit kann keiner der Ordner durchsucht werden."
+-- The fixed folder '{0}' is out of reach for the AI. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1547081877"] = "Der feste Ordner „{0}“ ist für die KI nicht erreichbar. {1}"
 
--- Folders to Search
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2283670949"] = "Zu durchsuchende Ordner"
+-- (Optional) In which folders the AI may find and read files. By default, these are the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit the AI to the folders you choose in the chat. Either way, you confirm every call before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1894046092"] = "(Optional) In welchen Ordnern die KI Dateien finden und lesen darf. Standardmäßig sind das die festen Ordner unten – sofern Sie sie nicht ändern, ist das Ihr Benutzerordner – zusammen mit den Ordnern, die Sie im Chat auswählen, z. B. einem Laufwerk außerhalb Ihres Benutzerordners. Sie können die KI auch auf die Ordner beschränken, die Sie im Chat auswählen. In beiden Fällen bestätigen Sie jeden Aufruf, bevor er läuft."
 
--- The AI wants to search the folders {0} for files named {1}.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2411714954"] = "Die KI möchte die Ordner {0} nach Dateien namens {1} durchsuchen."
+-- (Optional) In which folders the AI may find and read files. By default, these are the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit the AI to the folders you choose in the chat. Either way, you confirm every call before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1894046092::INFORMAL"] = "(Optional) In welchen Ordnern die KI Dateien finden und lesen darf. Standardmäßig sind das die festen Ordner unten – sofern du sie nicht änderst, ist das dein Benutzerordner – zusammen mit den Ordnern, die du im Chat auswählst, z. B. einem Laufwerk außerhalb deines Benutzerordners. Du kannst die KI auch auf die Ordner beschränken, die du im Chat auswählst. In beiden Fällen bestätigst du jeden Aufruf, bevor er läuft."
 
--- The AI asks for page {0} of the results.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2490094446"] = "Die KI fordert Seite {0} der Ergebnisse an."
+-- Folders the AI Reaches
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1971575946"] = "Für die KI erreichbare Ordner"
 
--- (Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T259240910"] = "(Optional) Dateien und Ordner, welche die KI nie findet, auch nicht in einem Ordner, den Sie im Chat auswählen. Zum Beispiel lässt *finanzen* jede Datei weg, deren Name „finanzen“ enthält, und *finanzen*/ jeden solchen Ordner samt allem, was darin liegt. Versteckte Dateien und Ordner werden ebenfalls nie durchsucht."
+-- Maximum Characters per Read
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T2105458268"] = "Maximale Zeichen pro Lesevorgang"
 
--- (Optional) Files and folders the AI never finds, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders are never searched either.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T259240910::INFORMAL"] = "(Optional) Dateien und Ordner, welche die KI nie findet, auch nicht in einem Ordner, den du im Chat auswählst. Zum Beispiel lässt *finanzen* jede Datei weg, deren Name „finanzen“ enthält, und *finanzen*/ jeden solchen Ordner samt allem, was darin liegt. Versteckte Dateien und Ordner werden ebenfalls nie durchsucht."
+-- (Optional) Your files can tell a lot, even by their names alone, e.g., about your customers, projects, or health. Once the AI found or read files, a web search or a web address chosen by the AI could carry their names or their content to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to calls later on; a chat keeps the level it had when the AI found or read files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T220658854"] = "(Optional) Ihre Dateien können viel verraten, schon durch ihre Namen allein, z. B. über Ihre Kunden, Ihre Projekte oder Ihre Gesundheit. Sobald die KI Dateien gefunden oder gelesen hat, könnten eine Websuche oder eine Webadresse, die die KI selbst wählt, deren Namen oder Inhalt an Dritte weitertragen. Diese Einstellung legt fest, was der Chat danach noch verwenden darf. Mit „{0}“, dem Standard, sucht der Chat nicht im Web, liest aber weiterhin Webseiten, deren Adressen im Chat stehen. Mit „{1}“ nutzt er nur die in AI Studio konfigurierten Dienste, z. B. Ihr Confluence-Wiki. Mit „{2}“ bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für spätere Aufrufe; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden oder gelesen hat."
 
--- The files changed last come first.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T2786542429"] = "Die zuletzt geänderten Dateien kommen zuerst."
+-- (Optional) Your files can tell a lot, even by their names alone, e.g., about your customers, projects, or health. Once the AI found or read files, a web search or a web address chosen by the AI could carry their names or their content to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to calls later on; a chat keeps the level it had when the AI found or read files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T220658854::INFORMAL"] = "(Optional) Deine Dateien können viel verraten, schon durch ihre Namen allein, z. B. über deine Kunden, deine Projekte oder deine Gesundheit. Sobald die KI Dateien gefunden oder gelesen hat, könnten eine Websuche oder eine Webadresse, die die KI selbst wählt, deren Namen oder Inhalt an Dritte weitertragen. Diese Einstellung legt fest, was der Chat danach noch verwenden darf. Mit „{0}“, dem Standard, sucht der Chat nicht im Web, liest aber weiterhin Webseiten, deren Adressen im Chat stehen. Mit „{1}“ nutzt er nur die in AI Studio konfigurierten Dienste, z. B. dein Confluence-Wiki. Mit „{2}“ bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für spätere Aufrufe; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden oder gelesen hat."
+
+-- (Optional) How many characters of a file the AI reads at most in one call, from {0} to {1}. A larger file takes several calls, each of which you confirm. When the context window of the model has less room left, the AI reads less.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T2377012466"] = "(Optional) Wie viele Zeichen einer Datei die KI höchstens in einem Aufruf liest, von {0} bis {1}. Eine größere Datei erfordert mehrere Aufrufe, die Sie jeweils bestätigen. Wenn im Kontextfenster des Modells weniger Platz übrig ist, liest die KI weniger."
+
+-- (Optional) How many characters of a file the AI reads at most in one call, from {0} to {1}. A larger file takes several calls, each of which you confirm. When the context window of the model has less room left, the AI reads less.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T2377012466::INFORMAL"] = "(Optional) Wie viele Zeichen einer Datei die KI höchstens in einem Aufruf liest, von {0} bis {1}. Eine größere Datei erfordert mehrere Aufrufe, die du jeweils bestätigst. Wenn im Kontextfenster des Modells weniger Platz übrig ist, liest die KI weniger."
 
 -- Excluded Files and Folders
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3101538148"] = "Ausgeschlossene Dateien und Ordner"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T3101538148"] = "Ausgeschlossene Dateien und Ordner"
 
--- The fixed folder '{0}' is not searched, because the excluded files and folders of this tool leave it out.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3242947859"] = "Der feste Ordner „{0}“ wird nicht durchsucht, weil die ausgeschlossenen Dateien und Ordner dieses Werkzeugs ihn auslassen."
+-- The fixed folder '{0}' is out of reach for the AI, because the excluded files and folders in these settings leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T3450133463"] = "Der feste Ordner „{0}“ ist für die KI nicht erreichbar, weil die ausgeschlossenen Dateien und Ordner dieser Einstellungen ihn auslassen."
 
--- Only files changed before {0} count.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3265718796"] = "Nur Dateien, die vor dem {0} geändert wurden, zählen."
+-- (Optional) The folders in which the AI may find and read files in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing for the AI, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\Documents; below such an entry, AI Studio shows which folder it stands for on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T3483064866"] = "(Optional) Die Ordner, in denen die KI in jedem Chat Dateien finden und lesen darf, zusätzlich zu den Ordnern, die Sie dort auswählen. Standardmäßig ist das Ihr Benutzerordner, der Ordner Ihres Benutzerkontos, z. B. /Users/<Name> auf einem Mac, C:\\Users\\<Name> unter Windows oder /home/<Name> unter Linux. Entfernen Sie ihn, wenn er nichts für die KI enthält, z. B. weil er mit einem Server synchronisiert wird, und fügen Sie stattdessen die Ordner hinzu, in denen Ihre Dateien liegen, über den Dialog zur Ordnerauswahl oder indem Sie sie hierher ziehen. Ihre Organisation kann Ordner auch über Variablen Ihres Systems angeben, z. B. %USERPROFILE%\\Documents; unter einem solchen Eintrag zeigt AI Studio, für welchen Ordner er auf diesem Rechner steht."
 
--- Only files changed on {0} or later count.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3495392817"] = "Nur Dateien, die ab dem {0} geändert wurden, zählen."
-
--- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912"] = "Wenn Sie AI Studio als Flatpak verwenden, kann es einen Ordner außerhalb Ihres Benutzerordners nur lesen, wenn Sie ihn über den Dialog zur Ordnerauswahl hinzufügen."
+-- (Optional) The folders in which the AI may find and read files in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing for the AI, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\Documents; below such an entry, AI Studio shows which folder it stands for on this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T3483064866::INFORMAL"] = "(Optional) Die Ordner, in denen die KI in jedem Chat Dateien finden und lesen darf, zusätzlich zu den Ordnern, die du dort auswählst. Standardmäßig ist das dein Benutzerordner, der Ordner deines Benutzerkontos, z. B. /Users/<Name> auf einem Mac, C:\\Users\\<Name> unter Windows oder /home/<Name> unter Linux. Entferne ihn, wenn er nichts für die KI enthält, z. B. weil er mit einem Server synchronisiert wird, und füge stattdessen die Ordner hinzu, in denen deine Dateien liegen, über den Dialog zur Ordnerauswahl oder indem du sie hierher ziehst. Deine Organisation kann Ordner auch über Variablen deines Systems angeben, z. B. %USERPROFILE%\\Documents; unter einem solchen Eintrag zeigt AI Studio, für welchen Ordner er auf diesem Rechner steht."
 
 -- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3623261912::INFORMAL"] = "Wenn du AI Studio als Flatpak verwendest, kann es einen Ordner außerhalb deines Benutzerordners nur lesen, wenn du ihn über den Dialog zur Ordnerauswahl hinzufügst."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T3623261912"] = "Wenn Sie AI Studio als Flatpak verwenden, kann es einen Ordner außerhalb Ihres Benutzerordners nur lesen, wenn Sie ihn über den Dialog zur Ordnerauswahl hinzufügen."
+
+-- When you use AI Studio as a Flatpak, it can read a folder outside of your home folder only when you add it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T3623261912::INFORMAL"] = "Wenn du AI Studio als Flatpak verwendest, kann es einen Ordner außerhalb deines Benutzerordners nur lesen, wenn du ihn über den Dialog zur Ordnerauswahl hinzufügst."
+
+-- Where a chat may send data after the AI found or read files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T3692738905"] = "Wohin ein Chat Daten senden darf, nachdem die KI Dateien gefunden oder gelesen hat"
 
 -- Fixed Folders
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T3743497892"] = "Feste Ordner"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T3743497892"] = "Feste Ordner"
 
--- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T65260401"] = "macOS fragt einmal nach dem Zugriff auf Ihre Ordner „Schreibtisch“, „Dokumente“ und „Downloads“, wenn die KI sie zum ersten Mal durchsucht."
+-- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI reaches into them for the first time.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T4040749260"] = "macOS fragt einmal nach dem Zugriff auf Ihre Ordner „Schreibtisch“, „Dokumente“ und „Downloads“, wenn die KI zum ersten Mal darauf zugreift."
 
--- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI searches them for the first time.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T65260401::INFORMAL"] = "macOS fragt einmal nach dem Zugriff auf deine Ordner „Schreibtisch“, „Dokumente“ und „Downloads“, wenn die KI sie zum ersten Mal durchsucht."
+-- macOS asks once for access to your Desktop, Documents, and Downloads folders when the AI reaches into them for the first time.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T4040749260::INFORMAL"] = "macOS fragt einmal nach dem Zugriff auf deine Ordner „Schreibtisch“, „Dokumente“ und „Downloads“, wenn die KI zum ersten Mal darauf zugreift."
+
+-- The setting '{0}' must be a positive integer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T4199432074"] = "Die Einstellung „{0}“ muss eine positive ganze Zahl sein."
+
+-- The setting '{0}' must be at least {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T4237802119"] = "Die Einstellung „{0}“ muss größer oder gleich {1} sein."
+
+-- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T68683294"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wählen Sie einen der angebotenen Werte aus."
+
+-- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T68683294::INFORMAL"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wähle einen der angebotenen Werte aus."
+
+-- (Optional) Files and folders the AI never finds nor reads, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T703756193"] = "(Optional) Dateien und Ordner, welche die KI weder findet noch liest, auch nicht in einem Ordner, den Sie im Chat auswählen. Zum Beispiel lässt *finanzen* jede Datei weg, deren Name „finanzen“ enthält, und *finanzen*/ jeden solchen Ordner samt allem, was darin liegt. Versteckte Dateien und Ordner bleiben für die KI ebenfalls unerreichbar."
+
+-- (Optional) Files and folders the AI never finds nor reads, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T703756193::INFORMAL"] = "(Optional) Dateien und Ordner, welche die KI weder findet noch liest, auch nicht in einem Ordner, den du im Chat auswählst. Zum Beispiel lässt *finanzen* jede Datei weg, deren Name „finanzen“ enthält, und *finanzen*/ jeden solchen Ordner samt allem, was darin liegt. Versteckte Dateien und Ordner bleiben für die KI ebenfalls unerreichbar."
+
+-- The AI wants to search the folder '{0}' for files named {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T1788977239"] = "Die KI möchte den Ordner „{0}“ nach Dateien namens {1} durchsuchen."
+
+-- Lets the AI find files on your computer by their names, without reading them. You confirm every search.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T1792223646"] = "Ermöglicht der KI, Dateien auf Ihrem Rechner anhand ihrer Namen zu finden, ohne sie zu lesen. Sie bestätigen jede Suche."
+
+-- Lets the AI find files on your computer by their names, without reading them. You confirm every search.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T1792223646::INFORMAL"] = "Ermöglicht der KI, Dateien auf deinem Rechner anhand ihrer Namen zu finden, ohne sie zu lesen. Du bestätigst jede Suche."
+
+-- None of the folders chosen in this chat can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T1961208603"] = "Keiner der in diesem Chat ausgewählten Ordner kann derzeit durchsucht werden."
+
+-- The AI wants to search for files named {0}, but none of the folders can be searched right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T2240704639"] = "Die KI möchte nach Dateien namens {0} suchen, aber derzeit kann keiner der Ordner durchsucht werden."
+
+-- The AI wants to search the folders {0} for files named {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T2411714954"] = "Die KI möchte die Ordner {0} nach Dateien namens {1} durchsuchen."
+
+-- The AI asks for page {0} of the results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T2490094446"] = "Die KI fordert Seite {0} der Ergebnisse an."
+
+-- The files changed last come first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T2786542429"] = "Die zuletzt geänderten Dateien kommen zuerst."
+
+-- Only files changed before {0} count.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T3265718796"] = "Nur Dateien, die vor dem {0} geändert wurden, zählen."
+
+-- Only files changed on {0} or later count.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T3495392817"] = "Nur Dateien, die ab dem {0} geändert wurden, zählen."
 
 -- Find Files
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T666313505"] = "Dateien finden"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T666313505"] = "Dateien finden"
 
--- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T68683294"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wählen Sie einen der angebotenen Werte aus."
+-- Lets the AI see what a file on your computer holds and where, such as its pages and headings. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::GETFILEOUTLINETOOL::T155056832"] = "Ermöglicht der KI, zu sehen, was in einer Datei auf Ihrem Rechner wo steht, etwa ihre Seiten und Überschriften. Sie bestätigen jeden Aufruf."
 
--- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T68683294::INFORMAL"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wähle einen der angebotenen Werte aus."
+-- Lets the AI see what a file on your computer holds and where, such as its pages and headings. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::GETFILEOUTLINETOOL::T155056832::INFORMAL"] = "Ermöglicht der KI, zu sehen, was in einer Datei auf deinem Rechner wo steht, etwa ihre Seiten und Überschriften. Du bestätigst jeden Aufruf."
 
--- (Optional) The folders the AI may search in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\Documents; below such an entry, AI Studio shows which folder it stands for on this computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T924357838"] = "(Optional) Die Ordner, die die KI in jedem Chat durchsuchen darf, zusätzlich zu den Ordnern, die Sie dort auswählen. Standardmäßig ist das Ihr Benutzerordner, der Ordner Ihres Benutzerkontos, z. B. /Users/<Name> auf einem Mac, C:\\Users\\<Name> unter Windows oder /home/<Name> unter Linux. Entfernen Sie ihn, wenn er nichts enthält, was die KI durchsuchen soll, z. B. weil er mit einem Server synchronisiert wird, und fügen Sie stattdessen die Ordner hinzu, in denen Ihre Dateien liegen, über den Dialog zur Ordnerauswahl oder indem Sie sie hierher ziehen. Ihre Organisation kann Ordner auch über Variablen Ihres Systems angeben, z. B. %USERPROFILE%\\Documents; unter einem solchen Eintrag zeigt AI Studio, für welchen Ordner er auf diesem Computer steht."
+-- The AI wants to see the outline of the file '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::GETFILEOUTLINETOOL::T3790512332"] = "Die KI möchte die Gliederung der Datei „{0}“ sehen."
 
--- (Optional) The folders the AI may search in every chat, next to the folders you choose there. By default, this is your home folder, the folder of your user account, e.g., /Users/<name> on a Mac, C:\Users\<name> on Windows, or /home/<name> on Linux. Remove it when it holds nothing to search, e.g., because it is synchronized with a server, and add the folders which hold your files instead, through the folder dialog or by dropping them here. Your organization may name folders by variables of your system, such as %USERPROFILE%\Documents; below such an entry, AI Studio shows which folder it stands for on this computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T924357838::INFORMAL"] = "(Optional) Die Ordner, die die KI in jedem Chat durchsuchen darf, zusätzlich zu den Ordnern, die du dort auswählst. Standardmäßig ist das dein Benutzerordner, der Ordner deines Benutzerkontos, z. B. /Users/<Name> auf einem Mac, C:\\Users\\<Name> unter Windows oder /home/<Name> unter Linux. Entferne ihn, wenn er nichts enthält, was die KI durchsuchen soll, z. B. weil er mit einem Server synchronisiert wird, und füge stattdessen die Ordner hinzu, in denen deine Dateien liegen, über den Dialog zur Ordnerauswahl oder indem du sie hierher ziehst. Deine Organisation kann Ordner auch über Variablen deines Systems angeben, z. B. %USERPROFILE%\\Documents; unter einem solchen Eintrag zeigt AI Studio, für welchen Ordner er auf diesem Computer steht."
+-- The AI wants to see page {0} of the outline of the file '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::GETFILEOUTLINETOOL::T3899213211"] = "Die KI möchte Seite {0} der Gliederung der Datei „{1}“ sehen."
 
--- Where a chat may send data after this tool found files
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T96840263"] = "Wohin ein Chat Daten senden darf, nachdem das Werkzeug Dateien gefunden hat"
+-- File Outline
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::GETFILEOUTLINETOOL::T928761785"] = "Gliederung einer Datei"
 
--- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347"] = "(Optional) Die Namen Ihrer Dateien können viel verraten, z. B. über Ihre Kunden, Ihre Projekte oder Ihre Gesundheit. Sobald die KI Dateien gefunden hat, könnten eine Websuche oder eine Webadresse, die die KI selbst wählt, deren Namen an Dritte weitertragen. Diese Einstellung legt fest, was der Chat danach noch verwenden darf. Mit „{0}“, dem Standard, sucht der Chat nicht im Web, liest aber weiterhin Webseiten, deren Adressen im Chat stehen. Mit „{1}“ nutzt er nur die in AI Studio konfigurierten Dienste, z. B. Ihr Confluence-Wiki. Mit „{2}“ bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für Suchen, die später laufen; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden hat."
+-- Answer to the question of the AI
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::IMAGEDESCRIPTIONTEXT::T3681761329"] = "Antwort auf die Frage der KI"
 
--- (Optional) The names of your files can tell a lot, e.g., about your customers, projects, or health. Once the AI found files, a web search or a web address chosen by the AI could carry their names to third parties. This setting decides what the chat may still use afterwards. With '{0}', the default, the chat does not search the web, but it still reads web pages whose addresses stand in the chat. With '{1}', it uses only the services configured in AI Studio, such as your Confluence wiki. With '{2}', every tool stays available. A change applies to searches run later; a chat keeps the level it had when the AI found files.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILESEARCH::FINDFILESTOOL::T994935347::INFORMAL"] = "(Optional) Die Namen deiner Dateien können viel verraten, z. B. über deine Kunden, deine Projekte oder deine Gesundheit. Sobald die KI Dateien gefunden hat, könnten eine Websuche oder eine Webadresse, die die KI selbst wählt, deren Namen an Dritte weitertragen. Diese Einstellung legt fest, was der Chat danach noch verwenden darf. Mit „{0}“, dem Standard, sucht der Chat nicht im Web, liest aber weiterhin Webseiten, deren Adressen im Chat stehen. Mit „{1}“ nutzt er nur die in AI Studio konfigurierten Dienste, z. B. dein Confluence-Wiki. Mit „{2}“ bleibt jedes Werkzeug verfügbar. Eine Änderung gilt für Suchen, die später laufen; ein Chat behält die Stufe, die galt, als die KI Dateien gefunden hat."
+-- Text in the image
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::IMAGEDESCRIPTIONTEXT::T650626403"] = "Text im Bild"
+
+-- Objects in the image
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::IMAGEDESCRIPTIONTEXT::T742720444"] = "Objekte im Bild"
+
+-- The AI wants to read row {0} of the file '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T1224366029"] = "Die KI möchte Zeile {0} der Datei „{1}“ lesen."
+
+-- Read File
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T1268966609"] = "Datei lesen"
+
+-- The AI wants to read rows {0} to {1} of the file '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T1290549205"] = "Die KI möchte die Zeilen {0} bis {1} der Datei „{2}“ lesen."
+
+-- The AI wants to read row {0} of the sheet '{1}' in the file '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T1337264192"] = "Die KI möchte Zeile {0} des Tabellenblatts „{1}“ in der Datei „{2}“ lesen."
+
+-- The AI wants to read slide {0} of the file '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T140362402"] = "Die KI möchte Folie {0} der Datei „{1}“ lesen."
+
+-- The AI wants to read slides {0} to {1} of the file '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T1494907546"] = "Die KI möchte die Folien {0} bis {1} der Datei „{2}“ lesen."
+
+-- The AI received the first {0} characters of this part already, so it reads on behind them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T2057583515"] = "Die KI hat die ersten {0} Zeichen dieses Teils bereits erhalten und liest daher dahinter weiter."
+
+-- The AI wants to read line {0} of the file '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T2688122283"] = "Die KI möchte Zeile {0} der Datei „{1}“ lesen."
+
+-- The AI wants to read the sheet '{1}' in the file '{2}' from row {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T3370329432"] = "Die KI möchte das Tabellenblatt „{1}“ in der Datei „{2}“ ab Zeile {0} lesen."
+
+-- The AI wants to read rows {0} to {1} of the sheet '{2}' in the file '{3}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T3398872443"] = "Die KI möchte die Zeilen {0} bis {1} des Tabellenblatts „{2}“ in der Datei „{3}“ lesen."
+
+-- The AI wants to read the file '{1}' from row {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T3638672543"] = "Die KI möchte die Datei „{1}“ ab Zeile {0} lesen."
+
+-- The AI wants to read pages {0} to {1} of the file '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T3668509120"] = "Die KI möchte die Seiten {0} bis {1} der Datei „{2}“ lesen."
+
+-- The AI wants to read the file '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T3705787947"] = "Die KI möchte die Datei „{0}“ lesen."
+
+-- The AI wants to read the sheet '{0}' of the file '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T3756485973"] = "Die KI möchte das Tabellenblatt „{0}“ der Datei „{1}“ lesen."
+
+-- The AI wants to read the file '{1}' from page {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T3788367916"] = "Die KI möchte die Datei „{1}“ ab Seite {0} lesen."
+
+-- The AI wants to read lines {0} to {1} of the file '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T3901403403"] = "Die KI möchte die Zeilen {0} bis {1} der Datei „{2}“ lesen."
+
+-- Lets the AI read files on your computer in parts. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T398287693"] = "Ermöglicht der KI, Dateien auf Ihrem Rechner in Teilen zu lesen. Sie bestätigen jeden Aufruf."
+
+-- Lets the AI read files on your computer in parts. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T398287693::INFORMAL"] = "Ermöglicht der KI, Dateien auf deinem Rechner in Teilen zu lesen. Du bestätigst jeden Aufruf."
+
+-- The AI wants to read page {0} of the file '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T616408456"] = "Die KI möchte Seite {0} der Datei „{1}“ lesen."
+
+-- The AI wants to read the file '{1}' from slide {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T670091110"] = "Die KI möchte die Datei „{1}“ ab Folie {0} lesen."
+
+-- The AI wants to read the file '{1}' from line {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READFILETOOL::T85484085"] = "Die KI möchte die Datei „{1}“ ab Zeile {0} lesen."
+
+-- The AI asks about the image: '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T1886821201"] = "Die KI stellt eine Frage zum Bild: „{0}“"
+
+-- None of the configured AI models reads images and may see this one, so AI Studio did not read it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2583924510"] = "Keines der eingerichteten KI-Modelle kann Bilder lesen und darf dieses Bild sehen. Deshalb hat AI Studio es nicht gelesen."
+
+-- The app settings let the AI get no images, so AI Studio did not read the image.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2692187873"] = "Laut den App-Einstellungen erhält die KI keine Bilder, daher hat AI Studio das Bild nicht gelesen."
+
+-- None of the configured AI models reads images and may see this one, so AI Studio will not read it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2871040319"] = "Keines der eingerichteten KI-Modelle kann Bilder lesen und darf dieses Bild sehen. Deshalb wird AI Studio es nicht lesen."
+
+-- Lets the AI learn what the images on your computer show. An AI model which reads images describes them. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T3758792757"] = "Ermöglicht der KI, zu erfahren, was die Bilder auf Ihrem Rechner zeigen. Ein KI-Modell, das Bilder lesen kann, beschreibt sie. Sie bestätigen jeden Aufruf."
+
+-- Lets the AI learn what the images on your computer show. An AI model which reads images describes them. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T3758792757::INFORMAL"] = "Ermöglicht der KI, zu erfahren, was die Bilder auf deinem Rechner zeigen. Ein KI-Modell, das Bilder lesen kann, beschreibt sie. Du bestätigst jeden Aufruf."
+
+-- The AI wants to read the image '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T4219870868"] = "Die KI möchte das Bild „{0}“ lesen."
+
+-- AI Studio sends the image to the model '{0}' of the provider '{1}', which describes it for the AI.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T754570541"] = "AI Studio sendet das Bild an das Modell „{0}“ des Anbieters „{1}“, das es für die KI beschreibt."
+
+-- Read Image
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T870175908"] = "Bild lesen"
+
+-- It searches only row {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T1367012914"] = "Die Suche umfasst nur Zeile {0}."
+
+-- It searches from slide {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T1372273790"] = "Die Suche beginnt bei Folie {0}."
+
+-- It searches from line {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T1530993709"] = "Die Suche beginnt bei Zeile {0}."
+
+-- Lets the AI search files on your computer for words and phrases. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T1686541917"] = "Ermöglicht der KI, Dateien auf Ihrem Rechner nach Wörtern und Wortgruppen zu durchsuchen. Sie bestätigen jeden Aufruf."
+
+-- Lets the AI search files on your computer for words and phrases. You confirm every call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T1686541917::INFORMAL"] = "Ermöglicht der KI, Dateien auf deinem Rechner nach Wörtern und Wortgruppen zu durchsuchen. Du bestätigst jeden Aufruf."
+
+-- It searches only rows {0} to {1} of the sheet '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T1751705580"] = "Die Suche umfasst nur die Zeilen {0} bis {1} des Tabellenblatts „{2}“."
+
+-- It searches only the sheet '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T2107847090"] = "Die Suche umfasst nur das Tabellenblatt „{0}“."
+
+-- It searches only lines {0} to {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T2112372555"] = "Die Suche umfasst nur die Zeilen {0} bis {1}."
+
+-- It searches only slide {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T2331569689"] = "Die Suche umfasst nur Folie {0}."
+
+-- It searches only row {0} of the sheet '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T2655029410"] = "Die Suche umfasst nur Zeile {0} des Tabellenblatts „{1}“."
+
+-- It searches only pages {0} to {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T2698282372"] = "Die Suche umfasst nur die Seiten {0} bis {1}."
+
+-- It searches from page {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T2726693684"] = "Die Suche beginnt bei Seite {0}."
+
+-- It searches only line {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T2903614088"] = "Die Suche umfasst nur Zeile {0}."
+
+-- It searches only page {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T3307732959"] = "Die Suche umfasst nur Seite {0}."
+
+-- It searches only slides {0} to {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T3404391938"] = "Die Suche umfasst nur die Folien {0} bis {1}."
+
+-- The AI searched the first {0} characters where the search starts already, so it goes on behind them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T3621829553"] = "Die KI hat die ersten {0} Zeichen ab dem Beginn der Suche bereits durchsucht und sucht daher dahinter weiter."
+
+-- It searches only rows {0} to {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T4044494185"] = "Die Suche umfasst nur die Zeilen {0} bis {1}."
+
+-- It searches only the sheet '{1}', from row {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T4055164028"] = "Die Suche umfasst nur das Tabellenblatt „{1}“ ab Zeile {0}."
+
+-- The AI wants to search the file '{0}' for: {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T4205004101"] = "Die KI möchte die Datei „{0}“ nach folgenden Begriffen durchsuchen: {1}."
+
+-- Search In File
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T457283358"] = "In Datei suchen"
+
+-- It searches from row {0} on.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::SEARCHINFILETOOL::T588610151"] = "Die Suche beginnt bei Zeile {0}."
 
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "In diesem Chat können derzeit in keinem Postfach E-Mails gezählt werden."
@@ -29117,9 +29543,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::FILEEXTENSIONVALIDATION::T40413515
 
 -- Executables are not allowed
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::FILEEXTENSIONVALIDATION::T4167762413"] = "Ausführbare Dateien sind nicht erlaubt"
-
--- Images are not supported by the selected provider and model
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::FILEEXTENSIONVALIDATION::T999194030"] = "Bilder werden vom ausgewählten Anbieter und Modell nicht unterstützt."
 
 -- The hostname is not a valid HTTP(S) URL.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::PROVIDERVALIDATION::T1013354736"] = "Der Hostname ist keine gültige HTTP(S)-URL."

@@ -59,6 +59,9 @@ public static class AppIcons
     /// <summary>Marks AI Studio itself, such as its version or its app options.</summary>
     public const string APP = LucideIcons.APP_WINDOW;
 
+    /// <summary>Lets the AI ask about an image attached to a chat.</summary>
+    public const string ASK_ABOUT_IMAGE = LucideIcons.MESSAGE_CIRCLE_QUESTION_MARK;
+
     /// <summary>Marks an update of AI Studio, such as checking for one or one being available.</summary>
     public const string APP_UPDATE = LucideIcons.PACKAGE_CHECK;
 
@@ -518,6 +521,12 @@ public static class AppIcons
     /// <summary>Reports that a file, or a part of it, could not be found, such as after it was deleted, renamed, or moved.</summary>
     public const string FILE_NOT_FOUND = LucideIcons.FILE_QUESTION_MARK;
 
+    /// <summary>Stands for the tool that shows what a file on the computer of the user holds and where, such as its headings.</summary>
+    public const string FILE_OUTLINE = LucideIcons.TABLE_OF_CONTENTS;
+
+    /// <summary>Stands for the tool that searches a file on the computer of the user for words and phrases.</summary>
+    public const string SEARCH_IN_FILE = LucideIcons.FILE_SEARCH;
+
     /// <summary>Marks the size of files, such as a file size, the total size of matching files, or the size limit of a data source.</summary>
     public const string FILE_SIZE = LucideIcons.RULER_DIMENSION_LINE;
 
@@ -610,6 +619,9 @@ public static class AppIcons
 
     /// <summary>Reports that an image could not be read or prepared.</summary>
     public const string IMAGE_BROKEN = LucideIcons.IMAGE_OFF;
+
+    /// <summary>Marks the AI task which describes images in words, or its settings.</summary>
+    public const string IMAGE_DESCRIPTION = LucideIcons.SCAN_EYE;
 
     /// <summary>Signals that an image cannot be used, such as an unsupported format or a model that cannot read images.</summary>
     public const string IMAGE_NOT_SUPPORTED = LucideIcons.IMAGE_OFF;
@@ -964,6 +976,12 @@ public static class AppIcons
 
     /// <summary>Stands for the quick start guide.</summary>
     public const string QUICK_START = LucideIcons.ROCKET;
+
+    /// <summary>Stands for the tool that reads a file on the computer of the user in parts.</summary>
+    public const string READ_FILE = LucideIcons.FILE_TEXT;
+
+    /// <summary>Stands for the tool that reads an image on the computer of the user through its description.</summary>
+    public const string READ_IMAGE = LucideIcons.FILE_IMAGE;
 
     /// <summary>Lets the AI tell a story from a perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
     public const string READ_STORY = LucideIcons.BOOK_OPEN;

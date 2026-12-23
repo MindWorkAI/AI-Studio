@@ -3,6 +3,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Assistants.SWOTAnalysis;
 
@@ -113,7 +114,7 @@ public partial class AssistantSWOTAnalysis
 
         try
         {
-            var answer = await this.AskInPrivateThreadAsync(thread, request, contextualKnowledge.Images, token);
+            var answer = await this.AskInPrivateThreadAsync(thread, request, contextualKnowledge, token);
             if (token.IsCancellationRequested)
                 return new(SwotCategoryAnalysisStatus.CANCELED, Message: T("The category analysis was canceled."));
 
@@ -124,7 +125,7 @@ public partial class AssistantSWOTAnalysis
                 await this.PublishAnalysisProgressAsync();
 
                 // In the same thread, so the model sees its own answer; the images went along with the first request:
-                var repairedAnswer = await this.AskInPrivateThreadAsync(thread, SwotModelAnswer.RepairRequestOf(issue), [], token);
+                var repairedAnswer = await this.AskInPrivateThreadAsync(thread, SwotModelAnswer.RepairRequestOf(issue), SwotContextualKnowledge.NONE, token);
                 return repairedAnswer.Text;
             });
 
@@ -237,7 +238,7 @@ public partial class AssistantSWOTAnalysis
 
         try
         {
-            var answer = await this.AskInPrivateThreadAsync(thread, request, contextualKnowledge.Images, token);
+            var answer = await this.AskInPrivateThreadAsync(thread, request, contextualKnowledge, token);
             if (token.IsCancellationRequested)
                 return string.Empty;
 
@@ -296,10 +297,8 @@ public partial class AssistantSWOTAnalysis
     /// Reads the documents and prepares the images of the contextual knowledge, once for all requests.
     /// </summary>
     /// <remarks>
-    /// One prompt injection report for all documents, closed right after reading, so the user hears
-    /// about them before the analysis goes on, see SwotContextualKnowledge. An image which cannot be
-    /// prepared is reported here and left out; the requests find the others in the cache of
-    /// ModelImageService.
+    /// One prompt injection report for all documents and images, closed right after reading, so the user
+    /// hears about them before the analysis goes on, see SwotContextualKnowledge.
     /// </remarks>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The prepared contextual knowledge.</returns>
@@ -308,23 +307,72 @@ public partial class AssistantSWOTAnalysis
         if (this.contextMaterials.Count == 0)
             return SwotContextualKnowledge.NONE;
 
+        await using var promptInjectionScope = this.PromptInjectionGuard.BeginAction();
         var documents = new ContentText { FileAttachments = this.contextMaterials.Where(material => !material.IsImage).ToList() };
-        var documentText = string.Empty;
-        if (documents.FileAttachments.Count > 0)
+        var documentText = documents.FileAttachments.Count > 0
+            ? (await documents.PrepareTextContentForAI(promptInjectionScope)).Trim()
+            : string.Empty;
+
+        var images = this.contextMaterials.Where(material => material.IsImage).ToList();
+        if (images.Count is 0)
+            return SwotContextualKnowledge.OfDocuments(documentText);
+
+        var prepared = await this.PrepareImagesAsync(images, promptInjectionScope, token);
+        return prepared.Delivery switch
         {
-            await using var promptInjectionScope = this.PromptInjectionGuard.BeginAction();
-            documentText = (await documents.PrepareTextContentForAI(promptInjectionScope)).Trim();
+            // Every request reads the images from the disk, so those which cannot be read are sorted out before:
+            ImageDelivery.NATIVE => new(documentText, await this.ReadableImagesOfAsync(images, token), prepared),
+            ImageDelivery.DESCRIBED => new(documentText, images, prepared),
+
+            // The user has heard why the AI learns nothing about the images:
+            _ => SwotContextualKnowledge.OfDocuments(documentText),
+        };
+    }
+
+    /// <summary>
+    /// Decides what the requests of the analysis get of the images, and lets a model describe them.
+    /// </summary>
+    /// <param name="images">The images of the contextual knowledge.</param>
+    /// <param name="promptInjectionScope">The action which reports what the filter removed.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>What the requests get; nothing once the analysis was canceled.</returns>
+    private async Task<PreparedImages> PrepareImagesAsync(List<FileAttachment> images, PromptInjectionReportingScope promptInjectionScope, CancellationToken token)
+    {
+        // Never sent. The thread brings along what the content of the analysis demands of a provider:
+        var thread = this.CreatePrivateThread($"{this.Title} - Images", string.Empty, []);
+        var message = new ContentText
+        {
+            Text = "The images of the contextual knowledge.",
+            FileAttachments = images,
+            RuntimeImageQuestion = SwotAnalysisPromptInput.BuildImageQuestion(this.analysisGoal, this.importantAspects),
+        };
+
+        thread.Blocks.Add(CreateBlock(DateTimeOffset.Now, ChatRole.USER, message));
+        try
+        {
+            await this.AttachedImageService.PrepareAsync(thread, this.ProviderSettings, within: promptInjectionScope, token: token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return PreparedImages.NOT_PREPARED;
         }
 
+        return message.RuntimePreparedImages;
+    }
+
+    /// <summary>
+    /// Finds the images which can be sent to the model as they are, and tells the user about the others.
+    /// </summary>
+    /// <remarks>
+    /// The requests find the prepared images in the cache of ModelImageService.
+    /// </remarks>
+    /// <param name="candidates">The images of the contextual knowledge.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The images which could be prepared for the model.</returns>
+    private async Task<IReadOnlyList<FileAttachment>> ReadableImagesOfAsync(IReadOnlyList<FileAttachment> candidates, CancellationToken token)
+    {
         var images = new List<FileAttachment>();
-        var imageCandidates = this.contextMaterials.OfType<FileAttachmentImage>().ToList();
-        if (imageCandidates.Count > 0 && !this.ProviderSettings.SupportsImageInput())
-        {
-            await this.MessageBus.SendWarning(new(AppIcons.IMAGE_NOT_SUPPORTED, T("The selected model cannot read images. The SWOT analysis continues without the attached images.")));
-            return new(documentText, images);
-        }
-
-        foreach (var image in imageCandidates)
+        foreach (var image in candidates.OfType<FileAttachmentImage>())
         {
             try
             {
@@ -348,7 +396,7 @@ public partial class AssistantSWOTAnalysis
             }
         }
 
-        return new(documentText, images);
+        return images;
     }
 
     /// <summary>
@@ -385,15 +433,17 @@ public partial class AssistantSWOTAnalysis
     /// </summary>
     /// <param name="thread">The private thread.</param>
     /// <param name="request">The request.</param>
-    /// <param name="attachments">The files to attach to the request.</param>
+    /// <param name="contextualKnowledge">The contextual knowledge, whose images go along; NONE for a further request in a thread which holds them already.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The answer, which is empty when the provider failed.</returns>
-    private async Task<ContentText> AskInPrivateThreadAsync(ChatThread thread, string request, IReadOnlyList<FileAttachment> attachments, CancellationToken token)
+    private async Task<ContentText> AskInPrivateThreadAsync(ChatThread thread, string request, SwotContextualKnowledge contextualKnowledge, CancellationToken token)
     {
+        thread.RuntimeImagesArePrepared = true;
         var userPrompt = new ContentText
         {
             Text = request,
-            FileAttachments = [.. attachments],
+            FileAttachments = [.. contextualKnowledge.Images],
+            RuntimePreparedImages = contextualKnowledge.PreparedImages,
         };
 
         thread.Blocks.Add(CreateBlock(DateTimeOffset.Now, ChatRole.USER, userPrompt));

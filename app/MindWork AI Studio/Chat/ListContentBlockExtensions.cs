@@ -35,6 +35,9 @@ public static class ListContentBlockExtensions
             // switched image input on saw it work while attaching the picture and saw it ignored while
             // the message was built -- every chat round and every tool round.
             //
+            // A model which reads images still gets them only when the request was prepared for that. By
+            // default, a message carries a text about each of its images instead, see AttachedImageService.
+            //
             var canProcessImages = provider.SupportsImageInput();
 
             //
@@ -61,20 +64,14 @@ public static class ListContentBlockExtensions
 
                 switch (block.Content)
                 {
-                    // The prompt may or may not contain image(s), but the provider/model cannot process images.
-                    // Thus, we treat it as a regular text message.
-                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text) && !canProcessImages:
-                        messageTaskList.Add(CreateTextMessageAsync(block, text));
-                        break;
-                
-                    // The regular case for text content without images:
-                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text) && !text.FileAttachments.ContainsImages():
-                        messageTaskList.Add(CreateTextMessageAsync(block, text));
-                        break;
-                
-                    // Text prompt with images as attachments, and the provider/model can process images:
-                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text) && text.FileAttachments.ContainsImages():
+                    // The attached images themselves go along, because the request was prepared for that:
+                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text) && canProcessImages && text.RuntimePreparedImages.Delivery is ImageDelivery.NATIVE && text.FileAttachments.ContainsImages():
                         messageTaskList.Add(CreateMultimodalMessageAsync(block, text));
+                        break;
+
+                    // The regular case: a message without images, or with what the model gets to read about them:
+                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text):
+                        messageTaskList.Add(CreateTextMessageAsync(block, text));
                         break;
                 }
             }

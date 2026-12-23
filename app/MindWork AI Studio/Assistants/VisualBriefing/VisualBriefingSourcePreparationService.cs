@@ -26,6 +26,7 @@ internal sealed class VisualBriefingSourcePreparationService(VisualBriefingStore
         try
         {
             List<FileAttachment> attachments = [];
+            Dictionary<Guid, int> imageNumbers = [];
             Dictionary<Guid, string> transcripts = [];
             Dictionary<string, PreparedVisualBriefingAsset> assets = new(StringComparer.Ordinal);
             List<string> fingerprints = [];
@@ -64,17 +65,28 @@ internal sealed class VisualBriefingSourcePreparationService(VisualBriefingStore
                         _ => throw new VisualBriefingBuildException(VisualBriefingFailureCode.SOURCE_PREPARATION_FAILED, VisualBriefingBuildStage.SOURCE_PREPARATION, "A visual asset has an unsupported image format.", "The image optimizer returned an unsupported MIME type."),
                     };
                     
-                    var preparedPath = Path.Combine(temporaryDirectory, $"{source.AssetId}{extension}");
+                    // The model and the user know the asset by the name of its file, so the copy keeps it, in a folder of its own:
+                    var assetDirectory = Directory.CreateDirectory(Path.Combine(temporaryDirectory, source.AssetId)).FullName;
+                    var preparedPath = Path.Combine(assetDirectory, $"{Path.GetFileNameWithoutExtension(source.Path)}{extension}");
                     await File.WriteAllBytesAsync(preparedPath, DecodeDataUrl(optimized.DataUrl), token);
-                    attachments.Add(FileAttachment.FromPath(preparedPath));
+                    Attach(preparedPath);
                     assets[source.AssetId] = new(source.AssetId, optimized.DataUrl, optimized.Width, optimized.Height);
                 }
                 else
                 {
-                    attachments.Add(FileAttachment.FromPath(source.Path));
+                    Attach(source.Path);
                 }
 
                 fingerprints.Add(string.Join('\u001f', source.SourceId, source.Kind, source.AssetId, sourceHash, transcriptHash));
+                continue;
+
+                void Attach(string path)
+                {
+                    var attachment = FileAttachment.FromPath(path);
+                    attachments.Add(attachment);
+                    if (attachment.IsImage)
+                        imageNumbers[source.SourceId] = imageNumbers.Count + 1;
+                }
             }
 
             var fingerprint = VisualBriefingHashing.ComputeSections([manifest.Settings.OptimizeImages.ToString(), .. fingerprints]);
@@ -84,6 +96,7 @@ internal sealed class VisualBriefingSourcePreparationService(VisualBriefingStore
             {
                 TemporaryDirectory = temporaryDirectory,
                 Attachments = attachments,
+                ImageNumbers = imageNumbers,
                 Transcripts = transcripts,
                 Assets = assets,
                 SourceFingerprint = fingerprint,

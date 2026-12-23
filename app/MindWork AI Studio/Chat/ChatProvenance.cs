@@ -23,9 +23,9 @@ public static class ChatProvenance
         /// Collects the entries of the provenance store which a chat refers to.
         /// </summary>
         /// <remarks>
-        /// The passages of its answers, the documents attached to its messages, and those attached to
-        /// the message being written, which may come from a message sent before, e.g., one being edited,
-        /// together with the texts a preview read of them.
+        /// The passages of its answers, the documents and images attached to its messages, and those
+        /// attached to the message being written, which may come from a message sent before, e.g., one
+        /// being edited, together with the texts a preview read of them.
         /// </remarks>
         /// <returns>The ids of the entries.</returns>
         public IReadOnlySet<Guid> CollectProvenanceIds()
@@ -37,14 +37,19 @@ public static class ChatProvenance
                     provenanceIds.UnionWith(text.SourcePassages.Select(passage => passage.ProvenanceId).OfType<Guid>());
 
                 if (block.Content is not null)
-                    provenanceIds.UnionWith(block.Content.FileAttachments.Select(attachment => attachment.ProvenanceId).OfType<Guid>());
+                    provenanceIds.UnionWith(block.Content.FileAttachments.SelectMany(IdsOf));
             }
 
-            provenanceIds.UnionWith(thread.Draft.FileAttachments.Select(attachment => attachment.ProvenanceId).OfType<Guid>());
+            provenanceIds.UnionWith(thread.Draft.FileAttachments.SelectMany(IdsOf));
             provenanceIds.UnionWith(thread.Draft.PreviewedTexts.Select(text => text.ProvenanceId));
             return provenanceIds;
         }
     }
+
+    /// <summary>
+    /// The entries an attachment refers to: its text, and for an image also what it contributes to its message.
+    /// </summary>
+    private static IEnumerable<Guid> IdsOf(FileAttachment attachment) => new[] { attachment.ProvenanceId, (attachment as FileAttachmentImage)?.AnswerProvenanceId }.OfType<Guid>();
 
     /// <summary>
     /// Deletes what the given chats received from the provenance store, for chats which were deleted.

@@ -401,6 +401,10 @@ window.localShortcut = {
 // today and therefore never reach a hit test at all. Should a MudBlazor version drop that, they are
 // covered here already. Children of all of them have to be skipped as well, which is why the test below
 // uses closest rather than matches.
+//
+// The one exception is a drop zone inside such an overlay, such as the folder list of the Files tools in
+// the tool selection: it is placed there on purpose, so it takes the drops aimed at it. The rest of the
+// overlay stays skipped, so a drop beside that zone still lands on the page below.
 const skippedDropOverlays = '.mud-popover, .mud-tooltip, .mud-snackbar, #mud-snackbar-container, .mud-badge-wrapper'
 
 // The drop zones of the app, addressed by the cursor position of a native drag and drop event.
@@ -423,10 +427,12 @@ window.dropZones = {
     // specific zone inside a page-wide one wins -- which is exactly the precedence we want.
     hitTest: function (x, y) {
         for (const element of document.elementsFromPoint(x, y)) {
-            if (element.closest(skippedDropOverlays))
+            const zone = element.closest('[data-drop-zone-id]')
+            const overlay = element.closest(skippedDropOverlays)
+            if (overlay && !(zone && overlay.contains(zone)))
                 continue
 
-            return element.closest('[data-drop-zone-id]')?.getAttribute('data-drop-zone-id') ?? null
+            return zone?.getAttribute('data-drop-zone-id') ?? null
         }
 
         return null

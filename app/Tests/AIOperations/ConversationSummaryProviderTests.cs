@@ -233,7 +233,7 @@ public sealed class ConversationSummaryProviderTests
     {
         var resolver = new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance);
         var tokenCounter = new ConversationTokenCounter(null!, null!, NullLogger<ConversationTokenCounter>.Instance);
-        return new ChatCompressionService(tokenCounter, resolver, this.settingsManager).ChooseWriter(chat, chatProvider);
+        return new ChatCompressionService(tokenCounter, resolver, this.settingsManager, null!).ChooseWriter(chat, chatProvider);
     }
 
     /// <summary>

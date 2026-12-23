@@ -31,6 +31,16 @@ public sealed record ToolResolutionContext
     public required ConfidenceLevel ProviderConfidence { get; init; }
 
     /// <summary>
+    /// The provider confidence the collection of the tool needs right now, see ToolExecutionContext.MinimumProviderConfidence.
+    /// </summary>
+    /// <remarks>
+    /// The provider of the request reached it already. It is there for a tool which hands what it reads to another
+    /// model, such as Read Image, and stays out of the request when no such model may see it. Filled for each tool by
+    /// ToolRegistry.GetRunnableToolsAsync.
+    /// </remarks>
+    public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+
+    /// <summary>
     /// The chat the request continues.
     /// </summary>
     public required ChatThread ChatThread { get; init; }

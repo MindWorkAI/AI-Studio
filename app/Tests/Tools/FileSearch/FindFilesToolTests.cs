@@ -11,7 +11,7 @@ using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -69,7 +69,7 @@ public sealed class FindFilesToolTests
     [TestCase("")]
     [TestCase("1")]
     public void AnUnsetSearchScopeReadsAsTheDefault(string? configuredValue) =>
-        Assert.That(FindFilesTool.ReadSearchScope(configuredValue), Is.EqualTo(FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS));
+        Assert.That(FilesToolSettings.ReadSearchScope(configuredValue), Is.EqualTo(FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS));
 
     [Test]
     public async Task AMisspelledSearchScopeKeepsTheToolFromRunning()
@@ -83,8 +83,8 @@ public sealed class FindFilesToolTests
     [Test]
     public void TheSettingsSayWhereTheToolSearches()
     {
-        var defaults = FindFilesTool.ReadSettings(new Dictionary<string, string>());
-        var chatFoldersOnly = FindFilesTool.ReadSettings(new Dictionary<string, string>
+        var defaults = FilesToolSettings.Read(new Dictionary<string, string>());
+        var chatFoldersOnly = FilesToolSettings.Read(new Dictionary<string, string>
         {
             ["searchScope"] = nameof(FileSearchScope.CHAT_FOLDERS_ONLY),
             ["exclusions"] = "*finanzen*/; *.kdbx",
@@ -104,9 +104,9 @@ public sealed class FindFilesToolTests
     [Test]
     public void TheFixedFoldersOfTheSettingsAreReadWithTheirPlaceholders()
     {
-        var replaced = FindFilesTool.ReadSettings(new Dictionary<string, string> { ["fixedFolders"] = @"C:\_Data; %USERPROFILE%\Documents; C:\_Data" });
-        var empty = FindFilesTool.ReadSettings(new Dictionary<string, string> { ["fixedFolders"] = string.Empty });
-        var ignored = FindFilesTool.ReadSettings(new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["fixedFolders"] = @"C:\_Data" });
+        var replaced = FilesToolSettings.Read(new Dictionary<string, string> { ["fixedFolders"] = @"C:\_Data; %USERPROFILE%\Documents; C:\_Data" });
+        var empty = FilesToolSettings.Read(new Dictionary<string, string> { ["fixedFolders"] = string.Empty });
+        var ignored = FilesToolSettings.Read(new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["fixedFolders"] = @"C:\_Data" });
 
         using (Assert.EnterMultipleScope())
         {
@@ -124,7 +124,7 @@ public sealed class FindFilesToolTests
         var settingsValues = new Dictionary<string, string> { ["fixedFolders"] = $"{data}; ~/Dokumente" };
         Directory.CreateDirectory(Path.Combine(this.home, "Dokumente"));
 
-        var roots = FindFilesTool.ResolveRoots(settingsValues, new ChatThread { SearchFolders = [this.projects, data] }, this.home);
+        var roots = FilesRoots.Resolve(settingsValues, new ChatThread { SearchFolders = [this.projects, data] }, this.home);
         var function = FindFilesTool.DescribeFolders(Tool().GetDefinition().Function, roots.Roots);
 
         using (Assert.EnterMultipleScope())
@@ -144,8 +144,8 @@ public sealed class FindFilesToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(FindFilesTool.ResolveRoots(settingsValues, new ChatThread(), this.home).Roots, Is.Empty, "Without a folder, the tool is not offered at all.");
-            Assert.That(FindFilesTool.ResolveRoots(settingsValues, new ChatThread { SearchFolders = [this.projects] }, this.home).Roots.Select(root => root.Label), Is.EqualTo(new[] { "Projekte ä ß 日本" }));
+            Assert.That(FilesRoots.Resolve(settingsValues, new ChatThread(), this.home).Roots, Is.Empty, "Without a folder, the tool is not offered at all.");
+            Assert.That(FilesRoots.Resolve(settingsValues, new ChatThread { SearchFolders = [this.projects] }, this.home).Roots.Select(root => root.Label), Is.EqualTo(new[] { "Projekte ä ß 日本" }));
         }
     }
 
@@ -180,7 +180,7 @@ public sealed class FindFilesToolTests
     [Test]
     public void TheHomeFolderIsOfferedByDefaultWithoutItsPath()
     {
-        var roots = FindFilesTool.ResolveRoots(new Dictionary<string, string>(), new ChatThread(), this.home);
+        var roots = FilesRoots.Resolve(new Dictionary<string, string>(), new ChatThread(), this.home);
         var function = FindFilesTool.DescribeFolders(Tool().GetDefinition().Function, roots.Roots);
 
         using (Assert.EnterMultipleScope())
@@ -194,7 +194,7 @@ public sealed class FindFilesToolTests
     [Test]
     public void TheFoldersOfTheChatJoinTheHomeFolder()
     {
-        var roots = FindFilesTool.ResolveRoots(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home);
+        var roots = FilesRoots.Resolve(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home);
         var function = FindFilesTool.DescribeFolders(Tool().GetDefinition().Function, roots.Roots);
 
         using (Assert.EnterMultipleScope())
@@ -208,7 +208,7 @@ public sealed class FindFilesToolTests
     [Test]
     public void TheHomeFolderChosenForTheChatIsMarkedAsBoth()
     {
-        var roots = FindFilesTool.ResolveRoots(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.home, this.projects] }, this.home);
+        var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.home, this.projects] }, this.home);
         var function = FindFilesTool.DescribeFolders(Tool().GetDefinition().Function, roots.Roots);
 
         Assert.That(FolderLines(function), Is.EqualTo(new[] { "- ~ (the home folder of the user, chosen by the user for this chat)", "- Projekte ä ß 日本 (chosen by the user for this chat)" }));
@@ -223,8 +223,8 @@ public sealed class FindFilesToolTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(FindFilesTool.ResolveRoots(CHAT_FOLDERS_ONLY, new ChatThread(), this.home).Roots, Is.Empty, "Without a folder, the tool is not offered at all.");
-            Assert.That(FindFilesTool.ResolveRoots(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, this.home).Roots.Select(root => root.Label), Is.EqualTo(new[] { "Projekte ä ß 日本" }));
+            Assert.That(FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread(), this.home).Roots, Is.Empty, "Without a folder, the tool is not offered at all.");
+            Assert.That(FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, this.home).Roots.Select(root => root.Label), Is.EqualTo(new[] { "Projekte ä ß 日本" }));
         }
     }
 
@@ -237,11 +237,11 @@ public sealed class FindFilesToolTests
         var policy = ToolApprovalPolicy.DEFAULT with
         {
             Mode = mode,
-            NeedByCollectionId = new Dictionary<string, ToolApprovalNeed> { [ToolSelectionRules.FIND_FILES_TOOL_ID] = ToolApprovalNeed.NOT_REQUIRED },
+            NeedByCollectionId = new Dictionary<string, ToolApprovalNeed> { [ToolSelectionRules.FILES_COLLECTION_ID] = ToolApprovalNeed.NOT_REQUIRED },
         };
 
         using var arguments = JsonDocument.Parse("""{"name_patterns":"*.pdf"}""");
-        Assert.That(ToolApprovalRules.RequiresApproval(policy, ToolSelectionRules.FIND_FILES_TOOL_ID, tool, arguments.RootElement, new ChatThread()), Is.True, "Searching the computer of the user is nothing a setting alone should allow.");
+        Assert.That(ToolApprovalRules.RequiresApproval(policy, ToolSelectionRules.FILES_COLLECTION_ID, tool, arguments.RootElement, new ChatThread()), Is.True, "Searching the computer of the user is nothing a setting alone should allow.");
     }
 
     [TestCase("""{"name_patterns":":text:"}""", TestName = "A selector which reads what a file holds")]
@@ -267,7 +267,7 @@ public sealed class FindFilesToolTests
     public void AWrongArgumentIsRefused(string json)
     {
         Directory.CreateDirectory(Path.Combine(this.projects, "2026"));
-        var roots = FindFilesTool.ResolveRoots(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
+        var roots = FilesRoots.Resolve(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
 
         Assert.Throws<ArgumentException>(() => ReadRequest(json, roots, FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS)));
     }
@@ -275,7 +275,7 @@ public sealed class FindFilesToolTests
     [Test]
     public void TooManyPatternsAreRefused()
     {
-        var roots = FindFilesTool.ResolveRoots(new Dictionary<string, string>(), new ChatThread(), this.home).Roots;
+        var roots = FilesRoots.Resolve(new Dictionary<string, string>(), new ChatThread(), this.home).Roots;
         var json = new JsonObject { ["name_patterns"] = string.Join(';', Enumerable.Range(1, 21).Select(number => $"*{number}*")) }.ToJsonString();
 
         Assert.Throws<ArgumentException>(() => ReadRequest(json, roots, []));
@@ -285,7 +285,7 @@ public sealed class FindFilesToolTests
     public void AnExcludedSubfolderIsRefused()
     {
         Directory.CreateDirectory(Path.Combine(this.projects, "Finanzen"));
-        var roots = FindFilesTool.ResolveRoots(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
+        var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
 
         var exception = Assert.Throws<ArgumentException>(() => ReadRequest("""{"name_patterns":"*.pdf","subfolder":"Finanzen"}""", roots, ["*finanzen*/"]));
         Assert.That(exception!.Message, Does.Contain("excluded"));
@@ -295,7 +295,7 @@ public sealed class FindFilesToolTests
     public void ACallIsReadAsTheModelMeantIt()
     {
         var march = Directory.CreateDirectory(Path.Combine(this.projects, "2026", "März")).FullName;
-        var roots = FindFilesTool.ResolveRoots(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
+        var roots = FilesRoots.Resolve(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
         using var arguments = JsonDocument.Parse("""
                                                  {
                                                    "name_patterns": "*Rechnung*.pdf; *Pra\u0308sentation*",
@@ -326,7 +326,7 @@ public sealed class FindFilesToolTests
     [Test]
     public void WithoutAFolderEveryFolderIsSearched()
     {
-        var roots = FindFilesTool.ResolveRoots(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
+        var roots = FilesRoots.Resolve(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
         using var arguments = JsonDocument.Parse("""{"name_patterns":"*.pdf"}""");
 
         var request = FindFilesTool.ReadRequest(arguments.RootElement, roots, [], UserTimeZone());
@@ -380,7 +380,7 @@ public sealed class FindFilesToolTests
     [Test]
     public void ASearchOfSeveralFoldersNamesEach()
     {
-        var roots = FindFilesTool.ResolveRoots(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
+        var roots = FilesRoots.Resolve(new Dictionary<string, string>(), new ChatThread { SearchFolders = [this.projects] }, this.home).Roots;
         using var arguments = JsonDocument.Parse("""{"name_patterns":"*.pdf"}""");
 
         var description = FindFilesTool.DescribeRequest(FindFilesTool.ReadRequest(arguments.RootElement, roots, [], UserTimeZone()), UserTimeZone());
@@ -401,7 +401,8 @@ public sealed class FindFilesToolTests
         await WriteFileAsync(Path.Combine(this.projects, "notes.txt"), someDay, 10);
         using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
         using var rustService = new RustService(runtime);
-        var guardService = new PromptInjectionGuardService(rustService, new SettingsManager(NullLogger<SettingsManager>.Instance, rustService), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+        var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, rustService);
+        var guardService = new PromptInjectionGuardService(rustService, settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
         var tool = new FindFilesTool(null!, guardService, NullLogger<FindFilesTool>.Instance);
         using var arguments = JsonDocument.Parse("""{"name_patterns":"*.pdf"}""");
         var context = new ToolExecutionContext
@@ -409,7 +410,7 @@ public sealed class FindFilesToolTests
             Definition = tool.GetDefinition(),
             ChatThread = new ChatThread { SearchFolders = [this.projects, Path.Combine(this.testRoot, "gone")] },
             Provider = new NoProvider(),
-            SettingsManager = null!,
+            SettingsManager = settingsManager,
             SettingsValues = CHAT_FOLDERS_ONLY,
         };
 
@@ -506,10 +507,6 @@ public sealed class FindFilesToolTests
     }
 
     [Test]
-    public void ByDefaultTheToolAsksForAProviderOfMediumConfidence() =>
-        Assert.That(Tool().GetDefinition().MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "The default scheme gives every cloud provider this level; a scheme which trusts a provider less keeps the names of the files from it.");
-
-    [Test]
     public async Task FilesFoundRaiseTheChatToTheMinimumOfTheTool()
     {
         await WriteFileAsync(Path.Combine(this.projects, "Befund Ärztin ø ş ł ж 日本 한.pdf"), DateTime.UtcNow, 10);
@@ -517,6 +514,72 @@ public sealed class FindFilesToolTests
         var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH);
 
         Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH), "A provider below the minimum must not read the names later in the chat, e.g., after a switch.");
+    }
+
+    [Test]
+    public async Task AFileInADataSourceWhichTheProviderMayNotSeeIsLeftOut()
+    {
+        var confidential = Directory.CreateDirectory(Path.Combine(this.projects, "Vertraulich ä ß 日本")).FullName;
+        await WriteFileAsync(Path.Combine(confidential, "Befund Ärztin.pdf"), DateTime.UtcNow, 10);
+        await WriteFileAsync(Path.Combine(this.projects, "Angebot ø ş ł ж 한.pdf"), DateTime.UtcNow, 10);
+        var dataSource = FolderDataSource("Medical records", confidential, ConfidenceLevel.HIGH, OutboundDataRestriction.ONLY_CONFIGURED_SERVICES);
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", CHAT_FOLDERS_ONLY, providerConfidence: ConfidenceLevel.MEDIUM, dataSources: [dataSource]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PathsOf(result), Is.EqualTo(new[] { "Projekte ä ß 日本/Angebot ø ş ł ж 한.pdf" }), "The data source keeps even the names of its files from a provider below its level.");
+            Assert.That(IssuesOf(result), Has.One.StartsWith("1 file(s) of this page lie in data sources"), "The model learns that files are missing, not which.");
+            Assert.That(result.Sources.Select(source => source.Title.Normalize()), Is.EqualTo(new[] { "Projekte ä ß 日本/Angebot ø ş ł ж 한.pdf" }));
+            Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "The file which remains lies in no data source.");
+            Assert.That(result.RequiredOutboundDataRestriction.Origin, Is.EqualTo(OutboundDataOrigin.LOCAL_FILES));
+        }
+    }
+
+    [Test]
+    public async Task AFileInADataSourceRaisesTheChatToItsLevels()
+    {
+        var confidential = Directory.CreateDirectory(Path.Combine(this.projects, "Vertraulich")).FullName;
+        await WriteFileAsync(Path.Combine(confidential, "Befund.pdf"), DateTime.UtcNow, 10);
+        var dataSource = FolderDataSource("Medical records", confidential, ConfidenceLevel.HIGH, OutboundDataRestriction.ONLY_CONFIGURED_SERVICES);
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", CHAT_FOLDERS_ONLY, providerConfidence: ConfidenceLevel.HIGH, dataSources: [dataSource]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PathsOf(result), Is.EqualTo(new[] { "Projekte ä ß 日本/Vertraulich/Befund.pdf" }));
+            Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH), "A chat which read the name demands what a search of the data source demands, above the minimum of the collection.");
+            Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(new OutboundDataRequirement(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, OutboundDataOrigin.DATA_SOURCE, dataSource.Id)), "The stricter level wins, and the user learns which data source set it.");
+        }
+    }
+
+    [Test]
+    public async Task OfTwoEquallyStrictLevelsTheDataSourceIsNamed()
+    {
+        var confidential = Directory.CreateDirectory(Path.Combine(this.projects, "Vertraulich")).FullName;
+        await WriteFileAsync(Path.Combine(confidential, "Befund.pdf"), DateTime.UtcNow, 10);
+        var dataSource = FolderDataSource("Medical records", confidential, ConfidenceLevel.LOW, OutboundDataRestriction.ONLY_LINKS_FROM_CHAT);
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", CHAT_FOLDERS_ONLY, dataSources: [dataSource]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "A data source below the minimum of the collection lowers nothing.");
+            Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(new OutboundDataRequirement(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT, OutboundDataOrigin.DATA_SOURCE, dataSource.Id)), "The data source restricts the chat whatever the settings of the tools say.");
+        }
+    }
+
+    [Test]
+    public async Task TheMinimumOfTheOrganizationTightensADataSourceOfAFileFound()
+    {
+        var confidential = Directory.CreateDirectory(Path.Combine(this.projects, "Vertraulich")).FullName;
+        await WriteFileAsync(Path.Combine(confidential, "Befund.pdf"), DateTime.UtcNow, 10);
+        var dataSource = FolderDataSource("Medical records", confidential, ConfidenceLevel.LOW, OutboundDataRestriction.UNRESTRICTED);
+        var unrestricted = new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["outboundDataRestriction"] = nameof(OutboundDataRestriction.UNRESTRICTED) };
+
+        var result = await this.SearchProjectsAsync("""{"name_patterns":"*.pdf"}""", unrestricted, dataSources: [dataSource], organizationMinimum: OutboundDataRestriction.ONLY_CONFIGURED_SERVICES);
+
+        Assert.That(result.RequiredOutboundDataRestriction, Is.EqualTo(new OutboundDataRequirement(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, OutboundDataOrigin.DATA_SOURCE, dataSource.Id)), "A data source stored before, or one a configuration plugin provides, may hold a level below what the organization allows.");
     }
 
     [Test]
@@ -541,10 +604,10 @@ public sealed class FindFilesToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(FindFilesTool.ReadOutboundDataRestriction("ONLY_LINKS"), Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), "A level guessed too loosely would let the names of files out.");
-            Assert.That(FindFilesTool.ReadOutboundDataRestriction(null), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
-            Assert.That(FindFilesTool.ReadOutboundDataRestriction(string.Empty), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
-            Assert.That(FindFilesTool.ReadOutboundDataRestriction(nameof(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT)), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
+            Assert.That(FilesToolSettings.ReadOutboundDataRestriction("ONLY_LINKS"), Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), "A level guessed too loosely would let the names of files out.");
+            Assert.That(FilesToolSettings.ReadOutboundDataRestriction(null), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
+            Assert.That(FilesToolSettings.ReadOutboundDataRestriction(string.Empty), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
+            Assert.That(FilesToolSettings.ReadOutboundDataRestriction(nameof(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT)), Is.EqualTo(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT));
             Assert.That(state, Is.Not.Null);
             Assert.That(state!.IsConfigured, Is.False);
             Assert.That(state.Message, Does.Contain("ONLY_LINKS"));
@@ -626,7 +689,7 @@ public sealed class FindFilesToolTests
         Directory.CreateDirectory(Path.Combine(this.projects, "2026", "März"));
         var drive = Directory.CreateDirectory(Path.Combine(this.testRoot, "Laufwerk ø ş ł ж 한")).FullName;
         var chat = new ChatThread { SearchFolders = [this.projects] };
-        var settings = FindFilesTool.ReadSettings(CHAT_FOLDERS_ONLY);
+        var settings = FilesToolSettings.Read(CHAT_FOLDERS_ONLY);
         const string ARGUMENTS = """{"name_patterns":"*Rechnung*.pdf","folder":"Projekte ä ß 日本","subfolder":"2026/März","order":"newest_first","page":3}""";
 
         var result = FindFilesTool.ChangeFolder(ARGUMENTS, drive + Path.DirectorySeparatorChar, settings, chat, this.home);
@@ -634,7 +697,7 @@ public sealed class FindFilesToolTests
         Assert.That(result.RefusalMessage, Is.Null);
         var changed = JsonNode.Parse(result.ArgumentsJson!)!.AsObject();
         using var changedDocument = JsonDocument.Parse(result.ArgumentsJson!);
-        var roots = FindFilesTool.ResolveRoots(settings, chat.SearchFolders, this.home).Roots;
+        var roots = FilesRoots.Resolve(settings, chat.SearchFolders, this.home).Roots;
         var request = FindFilesTool.ReadRequest(changedDocument.RootElement, roots, settings.Exclusions, UserTimeZone());
         using (Assert.EnterMultipleScope())
         {
@@ -652,7 +715,7 @@ public sealed class FindFilesToolTests
     public void TheHomeFolderChosenOnTheConfirmationKeepsItsLabelAndDoesNotJoinTheChat()
     {
         var chat = new ChatThread { SearchFolders = [this.projects] };
-        var settings = FindFilesTool.ReadSettings(new Dictionary<string, string>());
+        var settings = FilesToolSettings.Read(new Dictionary<string, string>());
 
         var result = FindFilesTool.ChangeFolder("""{"name_patterns":"*.pdf","folder":"Projekte ä ß 日本"}""", this.home, settings, chat, this.home);
 
@@ -668,7 +731,7 @@ public sealed class FindFilesToolTests
     {
         var data = Directory.CreateDirectory(Path.Combine(this.testRoot, "_Data")).FullName;
         var chat = new ChatThread { SearchFolders = [this.projects] };
-        var settings = FindFilesTool.ReadSettings(new Dictionary<string, string> { ["fixedFolders"] = data });
+        var settings = FilesToolSettings.Read(new Dictionary<string, string> { ["fixedFolders"] = data });
 
         var result = FindFilesTool.ChangeFolder("""{"name_patterns":"*.pdf","folder":"Projekte ä ß 日本"}""", data, settings, chat, this.home);
 
@@ -684,7 +747,7 @@ public sealed class FindFilesToolTests
     {
         var finances = Directory.CreateDirectory(Path.Combine(this.testRoot, "Finanzen")).FullName;
         var chat = new ChatThread { SearchFolders = [this.projects] };
-        var settings = FindFilesTool.ReadSettings(new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["exclusions"] = "*finanzen*/" });
+        var settings = FilesToolSettings.Read(new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["exclusions"] = "*finanzen*/" });
 
         var result = FindFilesTool.ChangeFolder("""{"name_patterns":"*.pdf"}""", finances, settings, chat, this.home);
 
@@ -702,7 +765,7 @@ public sealed class FindFilesToolTests
         var gone = Path.Combine(this.testRoot, "fehlt");
         var chat = new ChatThread { SearchFolders = [this.projects] };
 
-        var result = FindFilesTool.ChangeFolder("""{"name_patterns":"*.pdf"}""", gone, FindFilesTool.ReadSettings(CHAT_FOLDERS_ONLY), chat, this.home);
+        var result = FindFilesTool.ChangeFolder("""{"name_patterns":"*.pdf"}""", gone, FilesToolSettings.Read(CHAT_FOLDERS_ONLY), chat, this.home);
 
         using (Assert.EnterMultipleScope())
         {
@@ -718,11 +781,23 @@ public sealed class FindFilesToolTests
     private static IEnumerable<string> FolderLabelsOffered(ToolFunctionDefinition function) =>
         function.Parameters.GetProperty("properties").GetProperty("folder").GetProperty("enum").EnumerateArray().Select(label => label.GetString()!);
 
-    private async Task<ToolExecutionResult> SearchProjectsAsync(string json, IReadOnlyDictionary<string, string> settingsValues, ConfidenceLevel minimumProviderConfidence = ConfidenceLevel.MEDIUM)
+    /// <summary>
+    /// Searches the folder of the projects, as the folder of a chat.
+    /// </summary>
+    /// <param name="json">The arguments of the model.</param>
+    /// <param name="settingsValues">The settings of the Files tools.</param>
+    /// <param name="minimumProviderConfidence">The minimum of the collection.</param>
+    /// <param name="providerConfidence">The confidence of the provider which reads the result.</param>
+    /// <param name="dataSources">The data sources of the user; none when left out.</param>
+    /// <param name="organizationMinimum">The least strict outbound data restriction the organization allows.</param>
+    private async Task<ToolExecutionResult> SearchProjectsAsync(string json, IReadOnlyDictionary<string, string> settingsValues, ConfidenceLevel minimumProviderConfidence = ConfidenceLevel.MEDIUM, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH, IReadOnlyList<IDataSource>? dataSources = null, OutboundDataRestriction organizationMinimum = OutboundDataRestriction.UNRESTRICTED)
     {
         using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
         using var rustService = new RustService(runtime);
-        var guardService = new PromptInjectionGuardService(rustService, new SettingsManager(NullLogger<SettingsManager>.Instance, rustService), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+        var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, rustService);
+        settingsManager.ConfigurationData.DataSources.AddRange(dataSources ?? []);
+        settingsManager.ConfigurationData.DataSourceSecurity.MinimumOutboundDataRestriction = organizationMinimum;
+        var guardService = new PromptInjectionGuardService(rustService, settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
         var tool = new FindFilesTool(null!, guardService, NullLogger<FindFilesTool>.Instance);
         using var arguments = JsonDocument.Parse(json);
         var context = new ToolExecutionContext
@@ -730,13 +805,28 @@ public sealed class FindFilesToolTests
             Definition = tool.GetDefinition(),
             ChatThread = new ChatThread { SearchFolders = [this.projects] },
             Provider = new NoProvider(),
-            SettingsManager = null!,
+            SettingsManager = settingsManager,
             SettingsValues = settingsValues,
             MinimumProviderConfidence = minimumProviderConfidence,
+            ProviderConfidence = providerConfidence,
         };
 
         return await tool.ExecuteAsync(arguments.RootElement, context);
     }
+
+    private static DataSourceLocalDirectory FolderDataSource(string name, string path, ConfidenceLevel confidence, OutboundDataRestriction restriction) => new()
+    {
+        Id = $"{name}-id",
+        Name = name,
+        Type = DataSourceType.LOCAL_DIRECTORY,
+        Path = path,
+        ConfidenceLevel = confidence,
+        OutboundDataRestriction = restriction
+    };
+
+    private static IEnumerable<string> PathsOf(ToolExecutionResult result) => result.JsonContent!["files"]!.AsArray().Select(file => file!["path"]!.GetValue<string>().Normalize());
+
+    private static IEnumerable<string> IssuesOf(ToolExecutionResult result) => result.JsonContent!["issues"]?.AsArray().Select(issue => issue!.GetValue<string>()) ?? [];
 
     private static async Task GetCallAdjustmentAsync(string json, ToolCallDescriptionContext context)
     {

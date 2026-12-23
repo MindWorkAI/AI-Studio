@@ -831,3 +831,36 @@ tr:has(> .provider-group-header) .mud-icon-button {
     margin: 5px;
     vertical-align: middle;
 }
+
+/*
+ * The field which the small paperclip shows while a path hovers over its drop zone. It covers the row of
+ * the paperclip and takes no room of its own, so nothing on the page moves during a drag. A surrounding
+ * .attach-documents-row names that row. Without one, the field covers the paperclip and what follows it.
+ */
+.attach-documents-row {
+    position: relative;
+}
+
+.attach-documents-small:not(.attach-documents-row *) {
+    position: relative;
+}
+
+.attach-documents-drop-field {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    overflow: hidden;
+    border: 2px dashed var(--mud-palette-primary);
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-surface);
+}
+
+.attach-documents-small:not(.attach-documents-row *) .attach-documents-drop-field {
+    right: auto;
+    width: 22em;
+    max-width: 80vw;
+}

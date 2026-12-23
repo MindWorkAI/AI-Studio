@@ -76,6 +76,23 @@ public enum FileExtractionErrorCode
     /// The file is too large for a reader which holds it in memory whole, such as Pandoc for an HTML file.
     /// </summary>
     FILE_TOO_LARGE,
+
+    /// <summary>
+    /// The app asked for a part of a file which its format cannot answer, e.g. for a range of lines of a format without
+    /// lines, or for a sheet of a file which is no workbook.
+    /// </summary>
+    RANGE_NOT_SUPPORTED,
+
+    /// <summary>
+    /// The part of the file starts behind its end. The end of the part tells where the file ends.
+    /// </summary>
+    RANGE_OUT_OF_BOUNDS,
+
+    /// <summary>
+    /// The workbook has no sheet of the name the app asked for.
+    /// </summary>
+    SHEET_NOT_FOUND,
+
     UNSUPPORTED,
     INTERNAL,
 

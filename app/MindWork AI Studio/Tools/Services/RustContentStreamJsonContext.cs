@@ -1,10 +1,12 @@
 using System.Text.Json.Serialization;
 
+using AIStudio.Tools.FileReading;
+
 namespace AIStudio.Tools.Services;
 
 /// <summary>
-/// The contracts with which System.Text.Json reads the events of a file extraction from the runtime, built at
-/// compile time.
+/// The contracts with which System.Text.Json reads the events of a file extraction, the outline of a file, and the
+/// search of a file from the runtime, built at compile time.
 /// </summary>
 /// <remarks>
 /// A converter reads the metadata of an event as the type its JSON tells, so each of these types needs a
@@ -21,4 +23,10 @@ namespace AIStudio.Tools.Services;
 [JsonSerializable(typeof(ContentStreamDocumentMetadata))]
 [JsonSerializable(typeof(ContentStreamErrorMetadata))]
 [JsonSerializable(typeof(ContentStreamPromptInjectionMetadata))]
+[JsonSerializable(typeof(ContentStreamFactsMetadata))]
+[JsonSerializable(typeof(ContentStreamPartEndMetadata))]
+[JsonSerializable(typeof(FileOutlineResponse))]
+[JsonSerializable(typeof(FileOutlineFailureResponse))]
+[JsonSerializable(typeof(FileTextSearchResponse))]
+[JsonSerializable(typeof(FileTextSearchFailureResponse))]
 internal sealed partial class RustContentStreamJsonContext : JsonSerializerContext;

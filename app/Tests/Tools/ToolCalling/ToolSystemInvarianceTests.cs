@@ -6,7 +6,7 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -119,6 +119,31 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     }
 
     /// <summary>
+    /// Checks that no collection holds a tool which asks in every mode next to one which follows the mode.
+    /// </summary>
+    /// <remarks>
+    /// The user allows a tool which asks in every mode for the chat by itself, see ChatThread.ApprovedToolIds, but any
+    /// other tool with its whole collection. Next to each other in one collection, an allowance for the second would
+    /// let the first run without asking, e.g., read the files of the user after they allowed something harmless.
+    /// </remarks>
+    [Test]
+    public void NoCollectionMixesToolsWhichAlwaysAskWithToolsWhichFollowTheMode()
+    {
+        var requirementByToolId = this.CreateTools(null!).ToDictionary(tool => tool.GetDefinition().Id, tool => tool.ApprovalRequirement, StringComparer.Ordinal);
+        var mixedCollections = CreateCollections()
+            .Select(collection => collection.GetDefinition())
+            .Where(collection => Holds(collection, ToolApprovalRequirement.ALWAYS) && Holds(collection, ToolApprovalRequirement.BY_MODE))
+            .Select(collection => collection.Id)
+            .ToList();
+
+        Assert.That(mixedCollections, Is.Empty, "An allowance for the chat of a tool which follows the mode would hold for a tool which always asks as well.");
+        return;
+
+        bool Holds(ToolCollectionDefinition collection, ToolApprovalRequirement requirement) =>
+            collection.ToolIds.Any(toolId => requirementByToolId.TryGetValue(toolId, out var toolRequirement) && toolRequirement == requirement);
+    }
+
+    /// <summary>
     /// Whoever leaves an optional choice empty follows its default, and the settings dialog names it in the empty
     /// entry, e.g., "Default (Off)", instead of "Not set", which reads as if nothing applied at all.
     /// </summary>
@@ -173,14 +198,24 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             new ConfluenceSearchTool(null!, null!, toolSettingsService, null!),
             new WebSearchTool([new SearXNGSearchBackend(), new StaanSearchBackend(), new TavilySearchBackend()], null!, null!, NullLogger<WebSearchTool>.Instance),
             new SemanticSearchTool(this.SettingsManager, null!, null!, null!, NullLogger<SemanticSearchTool>.Instance),
+            new AskAboutAttachedImageTool(null!, null!, null!, NullLogger<AskAboutAttachedImageTool>.Instance),
             new SearchMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),
             new ReadMailTool(this.SettingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance),
             new CountMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
             new CalculateTool(this.SettingsManager, computationService),
             new ComputeSymbolicallyTool(this.SettingsManager, computationService),
             new FindFilesTool(toolSettingsService, null!, NullLogger<FindFilesTool>.Instance),
+            new GetFileOutlineTool(toolSettingsService, null!, null!, null!, NullLogger<GetFileOutlineTool>.Instance),
+            new ReadFileTool(toolSettingsService, null!, null!, null!, NullLogger<ReadFileTool>.Instance),
+            new SearchInFileTool(toolSettingsService, null!, null!, null!, NullLogger<SearchInFileTool>.Instance),
+            new ReadImageTool(toolSettingsService, this.SettingsManager, null!, null!, null!, NullLogger<ReadImageTool>.Instance),
         ];
     }
+
+    /// <summary>
+    /// The collections of the app, as Program.cs registers them.
+    /// </summary>
+    private static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection()];
 
     /// <summary>
     /// Builds a registry from all tools and collections of the app, as Program.cs registers them, and renders what it knows.
@@ -206,8 +241,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         var toolSettingsService = new ToolSettingsService(this.SettingsManager, rustService, NullLogger<ToolSettingsService>.Instance);
 
         var tools = this.CreateTools(toolSettingsService);
-        IToolCollection[] collections = [new MailboxToolCollection(), new MathematicsToolCollection()];
-        var registry = new ToolRegistry([new CodeToolSource(tools, collections)], this.SettingsManager, toolSettingsService, NullLogger<ToolRegistry>.Instance);
+        var registry = new ToolRegistry([new CodeToolSource(tools, CreateCollections())], this.SettingsManager, toolSettingsService, NullLogger<ToolRegistry>.Instance);
 
         var text = new StringBuilder();
         text.AppendLineLF("# What the tool system knows about the tools of the app, for every tool and collection.");
@@ -246,6 +280,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         text.AppendLineLF($"schema version: {definition.SchemaVersion}");
         text.AppendLineLF($"implementation key: {definition.ImplementationKey}");
         text.AppendLineLF($"collection: {collectionId}");
+        text.AppendLineLF($"settings owner: {ToolSettingsService.GetSettingsOwnerId(definition)}");
         text.AppendLineLF($"activation: {definition.Activation}");
         text.AppendLineLF($"minimum provider confidence: {definition.MinimumProviderConfidence}");
         text.AppendLineLF($"visible in: chat={definition.VisibleIn.Chat}, assistants={definition.VisibleIn.Assistants}, allowed=[{string.Join(", ", definition.VisibleIn.AllowedComponents)}], denied=[{string.Join(", ", definition.VisibleIn.DeniedComponents)}]");

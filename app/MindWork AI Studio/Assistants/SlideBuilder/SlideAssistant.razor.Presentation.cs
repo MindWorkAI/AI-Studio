@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 using AIStudio.Chat;
 using AIStudio.Settings;
@@ -359,6 +360,26 @@ public partial class SlideAssistant
     /// </summary>
     private List<FileAttachment> SourceImagesOfRequest() => this.loadedDocumentPaths.Where(n => n is { Exists: true, IsImage: true }).ToList();
 
+    /// <summary>
+    /// What the describing model is asked about the attached images: both what a slide could say with a picture, and
+    /// what source material holds. One question serves all images, since they go with the same request.
+    /// </summary>
+    private string BuildImageQuestion()
+    {
+        var question = new StringBuilder()
+            .AppendLineLF("The image belongs to the material of a presentation, either as a picture which one of the slides shows or as a")
+            .AppendLineLF("source for their texts. Say in one sentence what a slide with this image would be about. Then give the statements,")
+            .Append("names, and numbers in the image which the presentation could use, with their exact values.");
+
+        if (!string.IsNullOrWhiteSpace(this.inputTitle))
+            question.AppendLineLF().AppendLineLF().AppendLineLF("# Title of the presentation").Append(this.inputTitle);
+
+        if (!string.IsNullOrWhiteSpace(this.importantAspects))
+            question.AppendLineLF().AppendLineLF().AppendLineLF("# Important aspects").Append(this.importantAspects);
+
+        return question.ToString();
+    }
+
     private string PromptPictures()
     {
         var rules = new List<string>();
@@ -382,21 +403,29 @@ public partial class SlideAssistant
     /// </summary>
     /// <remarks>
     /// The names are those of the user's files, so they go with the request, like the paths of the
-    /// attached documents, rather than into the system prompt. A model which reads images gets the
-    /// pictures as well; any other model has only their names to go by.
+    /// attached documents, rather than into the system prompt. By default, the texts which describe the
+    /// attached images follow the request, numbered on their own, see AttachedImageBlocks: the pictures
+    /// for the slides come first there, so both numbers match for them. The pictures of the library
+    /// follow in the numbering of PICTURES, but not among the images. A model which gets neither the
+    /// pictures nor their descriptions has only their names to go by.
     /// </remarks>
     /// <param name="pictures">The pictures taken at the start of the request, in the order the model numbers them.</param>
-    /// <param name="modelSeesPictures">Whether the pictures go to the model as images.</param>
+    /// <param name="delivery">What the model gets of the attached images.</param>
     /// <returns>The section of the request; empty without pictures.</returns>
-    private static string PromptPictureList(IReadOnlyList<FileAttachment> pictures, bool modelSeesPictures)
+    internal static string PromptPictureList(IReadOnlyList<FileAttachment> pictures, ImageDelivery delivery)
     {
         if (pictures.Count == 0)
             return string.Empty;
 
         var list = string.Join('\n',pictures.Select((picture, index) => $"- Picture {index + 1}: {picture.FileName}"));
-        var seeing = modelSeesPictures
-            ? "The images attached to this request start with these pictures, in this order."
-            : "You cannot see these pictures. Place them by what their names say.";
+        var seeing = delivery switch
+        {
+            ImageDelivery.NATIVE => "The images attached to this request start with these pictures, in this order.",
+            ImageDelivery.DESCRIBED => pictures.Count == 1
+                ? "You get this picture as a text at the end of this request, as Image 1. Place it by what that text says it shows. Any further image there is source material, not a picture for a slide."
+                : $"You get these pictures as texts at the end of this request: Image 1 describes picture 1, and so on up to Image {pictures.Count}. Place them by what these texts say they show. Any further image there is source material, not a picture for a slide.",
+            _ => "You cannot see these pictures. Place them by what their names say.",
+        };
 
         return $"""
 

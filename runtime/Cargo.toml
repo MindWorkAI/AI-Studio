@@ -2,15 +2,25 @@
 name = "mindwork-ai-studio"
 version = "26.12.1"
 edition = "2024"
+rust-version.workspace = true
+description = "MindWork AI Studio"
+authors = ["Thorsten Sommer"]
 
+# The packages of our own next to the runtime, see their `lib.rs` for the reason. Cargo tests and Clippy checks all
+# of them with `--workspace`, and they share what stands here.
+[workspace]
+members = ["image-scaling"]
+
+[workspace.package]
 # The minor version of our toolchain, which line 6 of metadata.txt names. Every build of AI Studio uses that
 # toolchain, the Flatpak included, which installs it from the same line since MindWorkAI/Flatpak#41. Clippy refuses
 # every API of the standard library which is newer (incompatible_msrv), Cargo prefers versions of crates which still
 # build with it, and a contributor with an older Rust learns right away why the runtime does not build. Raise it
 # together with line 6 when we upgrade Rust, see runtime/AGENTS.md.
 rust-version = "1.100"
-description = "MindWork AI Studio"
-authors = ["Thorsten Sommer"]
+
+[workspace.dependencies]
+image = { version = "0.25.10", default-features = false }
 
 [build-dependencies]
 tauri-build = { version = "2.7.6", features = [] }
@@ -107,8 +117,23 @@ aho-corasick = "1.1.5"
 # since the phrases only match composed text.
 unicode-normalization = "0.1.26"
 toml = "1.2.2"
-image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
+image = { workspace = true, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
 tokenizers = "0.23.2"
+
+# Scales images row by row, with little memory. A package of this repository, see its `lib.rs`.
+image-scaling = { path = "image-scaling" }
+
+# Reads JPEG images from the file piece by piece, which the `image` crate cannot do: its decoder loads
+# the whole file into memory first. `image` uses `zune-jpeg` as well, so both always share one version.
+zune-jpeg = "0.5.17"
+
+# Reads large PNG images row by row, while the `image` crate hands out all pixels at once. `image` uses
+# `png` as well, so both always share one version.
+png = "0.18.1"
+
+# Reads large TIFF images strip by strip or tile by tile, for the same reason. `image` uses `tiff` as well,
+# so both always share one version.
+tiff = "0.11.3"
 
 [dev-dependencies]
 # Sends requests through the runtime API router in tests, without starting a server.
@@ -187,10 +212,15 @@ opt-level = 3
 # and encodes it again, both for the AI and for the slides of the Slide Assistant. A photo of
 # 2912 × 1632 pixels saved as PNG takes about 0.12 seconds in a release build, 6.6 seconds in a
 # development build without this, and about 0.5 seconds with it; almost all of that is scaling and
-# encoding. `image` does the scaling; `png`, `fdeflate`, `flate2`, `miniz_oxide`, `crc32fast`,
-# and `simd-adler32` read and write PNG files; `zune-jpeg` and `zune-core` read JPEG files; and
-# `image-webp` reads and writes WebP files.
+# encoding. `image-scaling` does the scaling, and `image` the encoding of JPEG files; `png`, `fdeflate`,
+# `flate2`, `miniz_oxide`, `crc32fast`, and `simd-adler32` read and write PNG files; `zune-jpeg` and
+# `zune-core` read JPEG files; and `image-webp` reads and writes WebP files. `tiff` and `weezl` read
+# TIFF files: a scan of 12,000 × 12,000 pixels with LZW compression takes about 2.7 seconds in a
+# release build, 49 seconds in a development build without them, and 3.7 seconds with them.
 [profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.image-scaling]
 opt-level = 3
 
 [profile.dev.package.png]
@@ -218,6 +248,12 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.image-webp]
+opt-level = 3
+
+[profile.dev.package.tiff]
+opt-level = 3
+
+[profile.dev.package.weezl]
 opt-level = 3
 
 # Guessing the encoding of a text file which is not UTF-8, such as a CSV written on Windows, takes

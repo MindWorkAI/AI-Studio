@@ -1,7 +1,7 @@
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -89,7 +89,7 @@ public static class ToolSettingsOptionSources
     public const string ATTACHED_DOCUMENTS = "attached_documents";
 
     /// <summary>
-    /// Which folders Find Files searches.
+    /// Which folders the Files tools reach.
     /// </summary>
     public const string FILE_SEARCH_SCOPE = "file_search_scope";
 

@@ -50,8 +50,9 @@ public sealed record ToolCallOutcome(string Content, ToolInvocationTrace Trace)
     /// ChatThread.IsWebAddressGivenToTheModel. A tool which repeats its arguments would otherwise
     /// turn any address the model makes up into one a tool returned: Semantic Search, for one,
     /// returns its query. Found where the arguments are still at hand in full, because the trace
-    /// hides the sensitive ones. Always empty for a tool whose addresses do not count, such as one
-    /// of a plugin the user installed, see IToolImplementation.AreReturnedWebAddressesGiven.
+    /// hides the sensitive ones. Empty for a result whose addresses count as written by a model, see
+    /// ToolExecutionResult.WebAddressesCountAsGiven, and always empty for a tool whose addresses do not
+    /// count, such as one of a plugin the user installed, see IToolImplementation.AreReturnedWebAddressesGiven.
     /// </remarks>
     public IReadOnlyCollection<string> ReturnedWebAddresses { get; init; } = [];
 

@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Rust;
 
 using ProviderSettings = AIStudio.Settings.Provider;
@@ -183,6 +184,7 @@ internal sealed partial class VisualBriefingBuildOrchestrator
     /// <param name="provider">The provider.</param>
     /// <param name="profile">The profile.</param>
     /// <param name="sourceFingerprint">The source fingerprint.</param>
+    /// <param name="imageFingerprint">How the images reach the model, see ComputeImageFingerprint.</param>
     /// <param name="reusedContentHash">The optional reused content hash.</param>
     /// <returns>The build input fingerprint.</returns>
     private static string ComputeBuildInputFingerprint(
@@ -192,6 +194,7 @@ internal sealed partial class VisualBriefingBuildOrchestrator
         ProviderSettings provider,
         Profile profile,
         string sourceFingerprint,
+        string imageFingerprint,
         string? reusedContentHash) =>
         VisualBriefingHashing.ComputeSections(
             mode.ToString(),
@@ -199,7 +202,7 @@ internal sealed partial class VisualBriefingBuildOrchestrator
             provider.Id,
             provider.Model.Id,
             profile.Id,
-            sourceFingerprint,
+            sourceFingerprint + imageFingerprint,
             VisualBriefingHashing.Compute(manifest.Settings.Instruction),
             manifest.Settings.TargetLanguage.ToString(),
             manifest.Settings.CustomTargetLanguage,
@@ -277,19 +280,62 @@ internal sealed partial class VisualBriefingBuildOrchestrator
     }
 
     /// <summary>
-    /// Validates image-input capabilities for content analysis.
+    /// The images the model gets to see, as a source of facts or as a picture of the briefing.
+    /// </summary>
+    /// <param name="manifest">The briefing manifest.</param>
+    private static VisualBriefingSource[] ImageSourcesOf(VisualBriefingManifest manifest) => manifest.Sources.Where(source =>
+        source.Kind is VisualBriefingSourceKind.VISUAL_ASSET ||
+        FileTypes.IsAllowedPath(source.Path, FileTypes.IMAGE)).ToArray();
+
+    /// <summary>
+    /// Asks in advance what the model gets of the images.
     /// </summary>
     /// <param name="manifest">The briefing manifest.</param>
     /// <param name="provider">The provider.</param>
-    private static void ValidateVisionCapabilities(
-        VisualBriefingManifest manifest,
-        ProviderSettings provider)
+    /// <param name="mode">The requested edit mode.</param>
+    /// <returns>The check, or null when this build sends no images.</returns>
+    private AttachedImageCheck? CheckImages(VisualBriefingManifest manifest, ProviderSettings provider, VisualBriefingEditMode mode) =>
+        mode is VisualBriefingEditMode.CHANGE_DESIGN || ImageSourcesOf(manifest).Length is 0
+            ? null
+            : this.attachedImageService.Check(provider, manifest.Restrictions, Tools.Components.VISUAL_BRIEFING_ASSISTANT);
+
+    /// <summary>
+    /// Computes what the evidence depends on besides the images themselves: the model which describes them.
+    /// </summary>
+    /// <remarks>
+    /// Otherwise, a build would go on with evidence from an image which the settings now keep from the model. Without
+    /// descriptions, the result is empty: the fingerprints name the model of the briefing anyway, and the builds stored
+    /// before AI Studio described images keep theirs.
+    /// </remarks>
+    /// <param name="imageCheck">What the model gets of the images; null for no images.</param>
+    /// <returns>The fingerprint, which goes behind the one of the sources.</returns>
+    internal static string ComputeImageFingerprint(AttachedImageCheck? imageCheck) => imageCheck is { Delivery: ImageDelivery.DESCRIBED, DescribingProvider: var describer }
+        ? VisualBriefingHashing.ComputeSections(nameof(ImageDelivery.DESCRIBED), describer.Id, describer.Model.Id)
+        : string.Empty;
+
+    /// <summary>
+    /// Ensures the model gets the images, or descriptions of them.
+    /// </summary>
+    /// <param name="manifest">The briefing manifest.</param>
+    /// <param name="provider">The provider.</param>
+    /// <param name="imageCheck">What the model gets of the images; null for no images.</param>
+    private static void ValidateImages(VisualBriefingManifest manifest, ProviderSettings provider, AttachedImageCheck? imageCheck)
     {
-        var imageSources = manifest.Sources.Where(source =>
-            source.Kind is VisualBriefingSourceKind.VISUAL_ASSET ||
-            FileTypes.IsAllowedPath(source.Path, FileTypes.IMAGE)).ToArray();
-        if (imageSources.Length == 0)
+        if (imageCheck is null)
             return;
+
+        var imageSources = ImageSourcesOf(manifest);
+        if (!imageCheck.ReachesTheAI)
+            throw new VisualBriefingBuildException(
+                VisualBriefingFailureCode.IMAGES_UNAVAILABLE,
+                VisualBriefingBuildStage.SOURCE_PREPARATION,
+                "The model gets neither the images of the briefing nor descriptions of them.",
+                $"ImageCount={imageSources.Length}; Issue={imageCheck.Issue}.");
+
+        // Descriptions are texts, so the limits for images do not apply to them:
+        if (imageCheck.Delivery is not ImageDelivery.NATIVE)
+            return;
+
         var profile = provider.GetModelProfile();
         var acceptsImages = imageSources.Length == 1
             ? profile.HasAny(Capability.SINGLE_IMAGE_INPUT | Capability.MULTIPLE_IMAGE_INPUT)

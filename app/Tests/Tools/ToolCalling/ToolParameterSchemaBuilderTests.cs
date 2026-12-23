@@ -60,5 +60,22 @@ public sealed class ToolParameterSchemaBuilderTests
         Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "query" }));
     }
 
+    [Test]
+    public void ARequiredListTakesAnyStringAndIsRequired()
+    {
+        var schema = Built(ToolParameterSchemaBuilder.Create()
+            .RequiredString("path", "The file.")
+            .RequiredStringArray("phrases", "The phrases."));
+
+        var property = schema["properties"]!["phrases"]!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(property["type"]!.GetValue<string>(), Is.EqualTo("array"));
+            Assert.That(property["description"]!.GetValue<string>(), Is.EqualTo("The phrases."));
+            Assert.That(property["items"]!.ToJsonString(), Is.EqualTo("""{"type":"string"}"""));
+            Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "path", "phrases" }));
+        }
+    }
+
     private static JsonNode Built(ToolParameterSchemaBuilder builder) => JsonNode.Parse(builder.Build().GetRawText())!;
 }

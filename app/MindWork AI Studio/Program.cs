@@ -3,6 +3,8 @@ using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.AIOperations.DataSourceChoice;
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
+using AIStudio.AIOperations.ImageDescription;
+using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.AIOperations.TextContentCleaning;
@@ -21,6 +23,7 @@ using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
@@ -30,7 +33,7 @@ using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileSearch;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -222,6 +225,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IWebSearchBackend, TavilySearchBackend>();
         builder.Services.AddSingleton<IToolImplementation, WebSearchTool>();
         builder.Services.AddSingleton<IToolImplementation, SemanticSearchTool>();
+        builder.Services.AddSingleton<IToolImplementation, AskAboutAttachedImageTool>();
         builder.Services.AddSingleton<IToolImplementation, SearchMailsTool>();
         builder.Services.AddSingleton<IToolImplementation, ReadMailTool>();
         builder.Services.AddSingleton<IToolImplementation, CountMailsTool>();
@@ -231,6 +235,11 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, FindFilesTool>();
+        builder.Services.AddSingleton<IToolImplementation, GetFileOutlineTool>();
+        builder.Services.AddSingleton<IToolImplementation, ReadFileTool>();
+        builder.Services.AddSingleton<IToolImplementation, SearchInFileTool>();
+        builder.Services.AddSingleton<IToolImplementation, ReadImageTool>();
+        builder.Services.AddSingleton<IToolCollection, FilesToolCollection>();
         builder.Services.AddSingleton<ToolPluginCapabilities>();
         builder.Services.AddSingleton<ToolPluginTrustService>();
         builder.Services.AddSingleton<ToolPluginTextFilter>();
@@ -297,6 +306,12 @@ internal sealed class Program
         builder.Services.AddSingleton<ConversationSummaryOperation>();
         builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
         builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
+        builder.Services.AddSingleton<ImageDescriptionOperation>();
+        builder.Services.AddSingleton<IAIOperation<ImageDescriptionRequest, ImageDescriptionResult>>(services => services.GetRequiredService<ImageDescriptionOperation>());
+        builder.Services.AddSingleton<ImageQuestionOperation>();
+        builder.Services.AddSingleton<IAIOperation<ImageQuestionRequest, ImageQuestionResult>>(services => services.GetRequiredService<ImageQuestionOperation>());
+        builder.Services.AddSingleton<ImageDescriptionService>();
+        builder.Services.AddSingleton<AttachedImageService>();
         builder.Services.AddSingleton<DocumentTemplateStructureService>();
         builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();
@@ -304,6 +319,7 @@ internal sealed class Program
         builder.Services.AddHostedService<TemporaryChatService>();
         builder.Services.AddHostedService<ProvenanceCleanupService>();
         builder.Services.AddHostedService<DocumentTemplateAnalysisCleanupService>();
+        builder.Services.AddHostedService<UnusedFilesCleanupService>();
         builder.Services.AddHostedService<DataRestoreFollowUpService>();
 
         // Compatibility shim, see documentation/compatibility-shims/2026-10-relative-data-paths.md. Remove after 2027-04-14:
@@ -431,6 +447,9 @@ internal sealed class Program
         //
         app.UseHostFiltering();
         app.UseMiddleware<AppAccessMiddleware>();
+
+        // Comes next, so that every page and every file carries the policy:
+        app.UseMiddleware<AppContentSecurityMiddleware>();
 
         programLogger.LogInformation("Initialize internal file system.");
         app.Use(Redirect.HandlerContentAsync);

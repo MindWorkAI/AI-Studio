@@ -31,24 +31,9 @@ public static class PandocExport
 
         try
         {
-            // Call Pandoc to create the document. It reads the text from its standard input, so the text needs no temporary file:
-            var pandocBuilder = PandocProcessBuilder
-                .Create()
-                .UseStandaloneMode()
-                .WithInputFormat("gfm+emoji+tex_math_dollars")
-                .WithOutputFormat(format.PandocOutputFormat)
-                .WithOutputFile(targetFilePath)
-                .WithStandardInput();
-
-            //
-            // The document is named after the file it is written to. Set as metadata, the name
-            // reaches the page as a string which Pandoc escapes; only a file named true or false
-            // is read as a switch, and the page gets the title Pandoc falls back to.
-            //
-            if (format.NeedsPageTitle)
-                pandocBuilder.AddArgument("-M").AddArgument($"pagetitle={Path.GetFileNameWithoutExtension(targetFilePath)}");
-
-            var pandoc = await pandocBuilder.BuildAsync(rustService);
+            // Call Pandoc to create the document:
+            using var filter = await PandocExportFilter.CreateAsync(token);
+            var pandoc = await PrepareAsync(rustService, filter, targetFilePath, format);
 
             using var process = Process.Start(pandoc.StartInfo);
             if (process is null)
@@ -90,5 +75,35 @@ public static class PandocExport
             LOGGER.LogError(ex, "Error during {ExportFormat} conversion.", format);
             return false;
         }
+    }
+
+    /// <summary>
+    /// Puts the call of Pandoc together. Pandoc reads the text from its standard input, so the text needs no temporary file.
+    /// </summary>
+    /// <param name="rustService">The Rust service, used to build the Pandoc call.</param>
+    /// <param name="filter">The filter which keeps the document from loading what the text names.</param>
+    /// <param name="targetFilePath">Where to write the document.</param>
+    /// <param name="format">The format to write.</param>
+    /// <returns>The call.</returns>
+    internal static async Task<PandocPreparedProcess> PrepareAsync(RustService rustService, PandocExportFilter filter, string targetFilePath, FileExportFormat format)
+    {
+        var pandocBuilder = PandocProcessBuilder
+            .Create()
+            .UseStandaloneMode()
+            .WithInputFormat("gfm+emoji+tex_math_dollars")
+            .WithOutputFormat(format.PandocOutputFormat)
+            .WithOutputFile(Path.GetFullPath(targetFilePath))
+            .WithLuaFilter(filter.FilePath)
+            .WithStandardInput();
+
+        //
+        // The document is named after the file it is written to. Set as metadata, the name
+        // reaches the page as a string which Pandoc escapes; only a file named true or false
+        // is read as a switch, and the page gets the title Pandoc falls back to.
+        //
+        if (format.NeedsPageTitle)
+            pandocBuilder.AddArgument("-M").AddArgument($"pagetitle={Path.GetFileNameWithoutExtension(targetFilePath)}");
+
+        return await pandocBuilder.BuildAsync(rustService);
     }
 }

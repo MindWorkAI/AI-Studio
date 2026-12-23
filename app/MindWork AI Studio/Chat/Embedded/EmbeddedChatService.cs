@@ -184,6 +184,7 @@ public sealed class EmbeddedChatService(SettingsManager settingsManager, Assista
             //
             var threadForRequest = preparation.ThreadForRequest(thread);
             threadForRequest.RuntimeAsksForToolApproval = true;
+            threadForRequest.RuntimeUserMessagesAreQuestions = true;
             await this.answerAsync(request, answer, threadForRequest, cancellation.Token);
             status = cancellation.IsCancellationRequested ? AssistantSessionStatus.CANCELED : AssistantSessionStatus.COMPLETED;
         }

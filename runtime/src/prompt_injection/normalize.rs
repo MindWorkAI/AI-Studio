@@ -137,6 +137,112 @@ pub fn collapse_whitespace(text: &str) -> MappedText {
     builder.finish()
 }
 
+/// Whether a search passes over a character, as a reader does who never sees it: the invisible
+/// characters, see `is_invisible`, the soft hyphen, which Word files and web pages hide inside
+/// words where a line may break, the combining grapheme joiner, the Arabic letter mark, the
+/// Mongolian vowel separator, and the variation selectors.
+pub fn is_ignored_in_search(character: char) -> bool {
+    is_invisible(character) || matches!(character, '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{180E}' | '\u{FE00}'..='\u{FE0F}')
+}
+
+/// What the view of a search writes for a character of the text, see `fold_with`.
+enum Folded {
+    /// One space for a run of whitespace, which covers these bytes of the text.
+    Space { start: usize, end: usize },
+
+    /// A character in lowercase, from the character which starts at this byte of the text.
+    Character { character: char, start: usize },
+}
+
+/// Writes the view of a search, see `fold_for_search`, of a text which is composed canonically
+/// already, one piece after another.
+///
+/// Both views of a search come from here, the one with its way back to the text and the one
+/// without, so that they cannot drift apart.
+fn fold_with(text: &str, mut write: impl FnMut(Folded)) {
+    let mut whitespace_start: Option<usize> = None;
+    let mut is_empty = true;
+    for (index, character) in text.char_indices() {
+        if is_ignored_in_search(character) {
+            continue;
+        }
+
+        if character.is_whitespace() {
+            whitespace_start.get_or_insert(index);
+            continue;
+        }
+
+        // Whitespace at the start and at the end stands for nothing a phrase could hold:
+        if let Some(start) = whitespace_start.take() && !is_empty {
+            write(Folded::Space { start, end: index });
+        }
+
+        write(Folded::Character { character, start: index });
+        is_empty = false;
+    }
+}
+
+/// The view of a text which a search compares its phrases with: composed canonically, without
+/// the characters a reader passes over, see `is_ignored_in_search`, in lowercase, and with one
+/// space for every run of whitespace, so that a phrase broken across two lines is found as well.
+///
+/// A phrase is written in the same view, see `fold_for_search_into`. No letter becomes another:
+/// `ä` stays `ä`, and `ł` stays `ł`.
+pub fn fold_for_search(text: &str) -> MappedText {
+    let fold = |composed: &str| {
+        let mut builder = Builder::with_capacity(composed.len());
+        fold_with(composed, |folded| match folded {
+            Folded::Space { start, end } => builder.push(" ", start, end),
+            Folded::Character { character, start } => builder.push_lowercase(character, start),
+        });
+
+        builder.finish()
+    };
+
+    match compose_canonically(text) {
+        Some(composed) => fold(&composed.text).through(&composed),
+        None => fold(text),
+    }
+}
+
+/// Writes the same view as `fold_for_search` into `folded`, without the way back to the text.
+///
+/// A search writes every unit of a file in this view, and only the few which hold a phrase in the
+/// view with the way back, so this has to be fast. A text of ASCII characters only, the most
+/// common one, holds nothing to compose and nothing to pass over, so it is written byte by byte.
+pub fn fold_for_search_into(text: &str, folded: &mut String) {
+    folded.clear();
+    folded.reserve(text.len());
+    if text.is_ascii() {
+        let mut in_whitespace = false;
+        for &byte in text.as_bytes() {
+            if byte.is_ascii_whitespace() || byte == 0x0B {
+                in_whitespace = true;
+                continue;
+            }
+
+            if in_whitespace && !folded.is_empty() {
+                folded.push(' ');
+            }
+
+            in_whitespace = false;
+            folded.push(char::from(byte.to_ascii_lowercase()));
+        }
+
+        return;
+    }
+
+    let mut fold = |composed: &str| fold_with(composed, |part| match part {
+        Folded::Space { .. } => folded.push(' '),
+        Folded::Character { character, .. } => folded.extend(character.to_lowercase()),
+    });
+
+    match compose_canonically(text) {
+        Some(composed) => fold(&composed.text),
+        None => fold(text),
+    }
+}
+
 /// Matches text written one character at a time: `i g n o r e`, `i-g-n-o-r-e`, `i.g.n.o.r.e`.
 ///
 /// Requires at least three separated letters, which is what keeps ordinary prose — and

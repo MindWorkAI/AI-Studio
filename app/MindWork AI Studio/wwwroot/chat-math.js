@@ -9,10 +9,38 @@ let mathJaxReadyPromise = null
 let batchScheduled = false
 let typesetInProgress = false
 
-function applyMathJaxConfiguration() {
-    window.MathJax = window.MathJax ?? {}
-    window.MathJax.options = window.MathJax.options ?? {}
-    window.MathJax.options.enableMenu = false
+// The attributes through which a formula could load something, lead somewhere, or run code:
+const FORBIDDEN_MATH_ATTRIBUTES = ['href', 'src', 'altimg', 'style', 'background', 'class', 'id']
+
+// A formula comes from a model, which a prompt injection may steer. TeX itself loads nothing, but \mmlToken lets a formula set
+// the attributes of its MathML elements: an image or a style with an address would load it without a click, and a link could run
+// code in this window. This filter runs on every formula after MathJax read it and before MathJax writes any HTML.
+function removeForbiddenAttributes({ data }) {
+    const root = data.root ?? data
+    root.walkTree(node => {
+        const attributes = node.attributes?.getAllAttributes()
+        if (!attributes)
+            return
+
+        for (const name of FORBIDDEN_MATH_ATTRIBUTES)
+            delete attributes[name]
+    })
+}
+
+// MathJax takes over this object when it loads, so it has to be in place before anything loads the script. The packages autoload
+// and require fetch extensions which do not come with AI Studio: one such command would fail its formula and the ones next to it.
+// Without them, MathJax shows only the unknown command in red.
+window.MathJax = {
+    options: { enableMenu: false },
+    tex: { packages: { '[-]': ['autoload', 'require'] } },
+    startup: {
+        typeset: false,
+        ready: () => {
+            window.MathJax.startup.defaultReady()
+            for (const input of window.MathJax.startup.input)
+                input.postFilters.add(removeForbiddenAttributes)
+        }
+    }
 }
 
 function isMathJaxReady() {
@@ -41,7 +69,6 @@ function ensureMathJaxLoaded() {
         return mathJaxReadyPromise
 
     mathJaxReadyPromise = new Promise((resolve, reject) => {
-        applyMathJaxConfiguration()
         let script = document.getElementById(MATH_JAX_SCRIPT_ID)
 
         const onLoad = () => {

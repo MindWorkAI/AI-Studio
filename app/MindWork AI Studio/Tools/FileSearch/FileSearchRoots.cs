@@ -1,10 +1,11 @@
 using System.Globalization;
+using System.Text;
 
 namespace AIStudio.Tools.FileSearch;
 
 /// <summary>
-/// Decides which folders a file search looks in, under which labels, and where inside them it may
-/// begin.
+/// Decides which folders a file search looks in, under which labels, where inside them it may
+/// begin, and which file a path with such a label names.
 /// </summary>
 /// <remarks>
 /// The exclusion list counts for the folders themselves as well: a folder the user chose for a
@@ -196,6 +197,190 @@ internal static class FileSearchRoots
         issue = FileSearchStartIssue.NONE;
         return true;
     }
+
+    /// <summary>
+    /// Finds the file which a path names that somebody else wrote, such as a model.
+    /// </summary>
+    /// <remarks>
+    /// The path is written as Find Files writes the paths of the files it finds: the label of a folder, a slash, and
+    /// the path inside that folder, e.g., ~/Contracts/Framework.pdf. Of several labels which fit, the longest wins, so
+    /// that the label / of the root of the file system leaves the others alone. The labels and the paths compare in the
+    /// composed form (NFC) as well, since a model may write a name in either form.<br/><br/>
+    /// The rest of the path must stay inside the folder, cf. PathTools.TryResolveInsideDirectory, also through the
+    /// links along it. It names an existing file, neither hidden nor excluded, which lies in no hidden or excluded
+    /// folder: Find Files would never find it otherwise. A link to a file counts by the place it leads to as well, so
+    /// that a link to an excluded file, such as a key, does not open it. When a name of the path does not exist as
+    /// written, the one entry of its folder whose name is the same in the composed form takes its place: macOS keeps
+    /// names decomposed (NFD), while a model writes them composed.
+    /// </remarks>
+    /// <param name="roots">The folders the tools reach.</param>
+    /// <param name="path">The path, beginning with the label of one of the folders.</param>
+    /// <param name="exclusions">The parsed list of excluded files and folders.</param>
+    /// <param name="file">The file; null when the path names none the tools may read.</param>
+    /// <param name="issue">Why the path names no file the tools may read; NONE when it names one.</param>
+    /// <returns>Whether the path names a file the tools may read.</returns>
+    public static bool TryResolveFile(IReadOnlyList<FileSearchRoot> roots, string path, IReadOnlyList<string> exclusions, out FileSearchFile? file, out FileSearchFileIssue issue)
+    {
+        file = null;
+        if (!TryFindLabel(roots, path, out var root, out var relativePath))
+        {
+            issue = FileSearchFileIssue.UNKNOWN_FOLDER;
+            return false;
+        }
+
+        if (!TryResolveInside(root, relativePath, out var fullPath, out issue))
+            return false;
+
+        //
+        // A name which does not exist as written may exist in the other normalization; the path found so then goes
+        // through the same checks, since the links along it may differ:
+        //
+        if (!Path.Exists(fullPath))
+        {
+            if (FindByComposedNames(root.FolderPath, fullPath) is not { } foundPath)
+            {
+                issue = FileSearchFileIssue.NOT_FOUND;
+                return false;
+            }
+
+            if (!TryResolveInside(root, Path.GetRelativePath(root.FolderPath, foundPath), out fullPath, out issue))
+                return false;
+        }
+
+        if (Directory.Exists(fullPath))
+        {
+            issue = FileSearchFileIssue.NOT_A_FILE;
+            return false;
+        }
+
+        if (!File.Exists(fullPath))
+        {
+            issue = FileSearchFileIssue.NOT_FOUND;
+            return false;
+        }
+
+        var everyFile = new FolderFileSelection(["*"], exclusions, true, false, int.MaxValue);
+        if (everyFile.LeavesOut(root.FolderPath, fullPath) || everyFile.LeavesOut(PathTools.ResolveLinks(root.FolderPath), PathTools.ResolveLinks(fullPath)))
+        {
+            issue = FileSearchFileIssue.LEFT_OUT;
+            return false;
+        }
+
+        file = new FileSearchFile(root, DisplayPathOf(root, fullPath), fullPath);
+        issue = FileSearchFileIssue.NONE;
+        return true;
+    }
+
+    /// <summary>
+    /// The path of a file as the model knows it: the label of its folder and the path inside that folder, with slashes.
+    /// </summary>
+    /// <param name="root">The folder the file lies in.</param>
+    /// <param name="fullPath">The full path of the file.</param>
+    public static string DisplayPathOf(FileSearchRoot root, string fullPath)
+    {
+        var relativePath = Path.GetRelativePath(root.FolderPath, fullPath).Replace(Path.DirectorySeparatorChar, '/');
+        return root.Label.EndsWith('/') ? root.Label + relativePath : $"{root.Label}/{relativePath}";
+    }
+
+    private static bool TryFindLabel(IReadOnlyList<FileSearchRoot> roots, string path, out FileSearchRoot root, out string relativePath)
+    {
+        root = null!;
+        relativePath = string.Empty;
+        var composedPath = Compose(path);
+        var longestLabel = -1;
+        foreach (var candidate in roots)
+        {
+            var composedLabel = Compose(candidate.Label);
+            if (composedLabel.Length <= longestLabel)
+                continue;
+
+            if ((RestAfterLabel(path, candidate.Label) ?? RestAfterLabel(composedPath, composedLabel)) is not { } rest)
+                continue;
+
+            root = candidate;
+            relativePath = rest;
+            longestLabel = composedLabel.Length;
+        }
+
+        return longestLabel >= 0;
+    }
+
+    /// <summary>
+    /// The part of a path after a label and its separator; null when the path does not begin with the label.
+    /// </summary>
+    /// <remarks>
+    /// Both kinds of slashes separate the label from the rest, as they separate the folders inside, cf.
+    /// PathTools.TryResolveInsideDirectory. A label which ends with a slash, such as /, needs no other one.
+    /// </remarks>
+    private static string? RestAfterLabel(string path, string label)
+    {
+        if (!path.StartsWith(label, StringComparison.Ordinal))
+            return null;
+
+        if (label.EndsWith('/') || path.Length == label.Length)
+            return path[label.Length..];
+
+        return path[label.Length] is '/' or '\\' ? path[(label.Length + 1)..] : null;
+    }
+
+    private static bool TryResolveInside(FileSearchRoot root, string relativePath, out string fullPath, out FileSearchFileIssue issue)
+    {
+        if (PathTools.TryResolveInsideDirectory(root.FolderPath, relativePath, out fullPath, out var pathIssue))
+        {
+            issue = FileSearchFileIssue.NONE;
+            return true;
+        }
+
+        issue = pathIssue is RelativePathIssue.LEADS_OUTSIDE ? FileSearchFileIssue.LEADS_OUTSIDE : FileSearchFileIssue.INVALID_PATH;
+        return false;
+    }
+
+    /// <summary>
+    /// Finds a path whose names are the same in the composed form (NFC) as those of a path which does not exist.
+    /// </summary>
+    /// <returns>The path on the computer; null when a name has no such entry in its folder, or more than one.</returns>
+    private static string? FindByComposedNames(string rootPath, string fullPath)
+    {
+        var currentPath = rootPath;
+        try
+        {
+            foreach (var name in Path.GetRelativePath(rootPath, fullPath).Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
+            {
+                var nextPath = Path.Combine(currentPath, name);
+                if (!Path.Exists(nextPath))
+                {
+                    var composedName = Compose(name);
+                    string? foundPath = null;
+                    foreach (var entry in Directory.EnumerateFileSystemEntries(currentPath))
+                    {
+                        if (!string.Equals(Compose(Path.GetFileName(entry)), composedName, PathTools.COMPARISON))
+                            continue;
+
+                        // Two entries which differ only in their normalization leave open which one is meant:
+                        if (foundPath is not null)
+                            return null;
+
+                        foundPath = entry;
+                    }
+
+                    if (foundPath is null)
+                        return null;
+
+                    nextPath = foundPath;
+                }
+
+                currentPath = nextPath;
+            }
+
+            return currentPath;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static string Compose(string text) => text.IsNormalized(NormalizationForm.FormC) ? text : text.Normalize(NormalizationForm.FormC);
 
     /// <summary>
     /// The full path of a folder, without a separator at its end, as AI Studio keeps it.

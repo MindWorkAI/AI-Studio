@@ -70,7 +70,7 @@ public sealed class ToolCallingLoopContext
     /// Waits for as long as the user takes, and ends with the token: pressing stop while a call
     /// waits stops the request. Nobody can answer when there is no assistant message to show the
     /// request on, or when nobody sees the thread, see ChatThread.RuntimeAsksForToolApproval. The
-    /// call then runs only when its collection was allowed beforehand.
+    /// call then runs only when its collection was allowed beforehand, see IsAllowedForWholeChat.
     /// </remarks>
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="implementation">The implementation of the tool.</param>
@@ -96,7 +96,7 @@ public sealed class ToolCallingLoopContext
 
         var collectionId = this.ToolApproval.GetCollectionId(definition.Id);
         var mayApproveForWholeChat = ToolApprovalRules.MayApproveForWholeChat(this.ToolApproval, implementation);
-        if (mayApproveForWholeChat && this.ChatThread.ApprovedToolCollectionIds.Contains(collectionId))
+        if (mayApproveForWholeChat && this.IsAllowedForWholeChat(definition.Id, collectionId, implementation))
         {
             await this.ShowApprovedToolAsync(implementation, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT);
             return ToolCallApproval.Allowed(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT);
@@ -136,7 +136,7 @@ public sealed class ToolCallingLoopContext
         {
             case ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT:
                 if (mayApproveForWholeChat)
-                    this.ChatThread.ApprovedToolCollectionIds.Add(collectionId);
+                    this.AllowForWholeChat(definition.Id, collectionId, implementation);
 
                 await this.ShowApprovedToolAsync(implementation, decision);
                 return ToolCallApproval.Allowed(decision, changedArgumentsJson);
@@ -148,6 +148,35 @@ public sealed class ToolCallingLoopContext
             default:
                 return ToolCallApproval.DECLINED_BY_USER;
         }
+    }
+
+    /// <summary>
+    /// Whether the user allowed this tool for the rest of the chat, by itself or with its collection.
+    /// </summary>
+    /// <remarks>
+    /// The user allows a tool which asks in every mode by itself, see ChatThread.ApprovedToolIds. An allowance given
+    /// beforehand for work out of sight names whole collections all the same, see ToolRunConsentService, and counts
+    /// for such a tool as well. Whether an allowance counts at all is up to ToolApprovalRules.MayApproveForWholeChat.
+    /// </remarks>
+    /// <param name="toolId">The ID of the tool.</param>
+    /// <param name="collectionId">The collection of the tool.</param>
+    /// <param name="implementation">The tool.</param>
+    private bool IsAllowedForWholeChat(string toolId, string collectionId, IToolImplementation implementation) =>
+        this.ChatThread.ApprovedToolCollectionIds.Contains(collectionId)
+        || (implementation.ApprovalRequirement is ToolApprovalRequirement.ALWAYS && this.ChatThread.ApprovedToolIds.Contains(toolId));
+
+    /// <summary>
+    /// Allows a tool for the rest of the chat: a tool which asks in every mode by itself, any other with its collection.
+    /// </summary>
+    /// <param name="toolId">The ID of the tool.</param>
+    /// <param name="collectionId">The collection of the tool.</param>
+    /// <param name="implementation">The tool.</param>
+    private void AllowForWholeChat(string toolId, string collectionId, IToolImplementation implementation)
+    {
+        if (implementation.ApprovalRequirement is ToolApprovalRequirement.ALWAYS)
+            this.ChatThread.ApprovedToolIds.Add(toolId);
+        else
+            this.ChatThread.ApprovedToolCollectionIds.Add(collectionId);
     }
 
     /// <summary>

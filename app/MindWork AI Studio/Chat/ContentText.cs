@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.Databases.ProvenanceStore;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.RAG.RAGProcesses;
@@ -542,6 +543,20 @@ public sealed class ContentText : IContent
             }
         }
 
+        // After the RAG process, whose data may restrict which providers see the content, the attached images included:
+        if (!chatThread.RuntimeImagesArePrepared && chatThread.Blocks.Any(block => block.Content?.FileAttachments.ContainsImages() is true))
+        {
+            try
+            {
+                await Program.SERVICE_PROVIDER.GetRequiredService<AttachedImageService>().PrepareAsync(chatThread, provider.CreateSettingsProvider(chatModel), this, hidesModelIdentity: provider.HidesIdentity, token: token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                // The streaming task below ends the canceled request, see the RAG process above:
+                LOGGER.LogInformation("Preparing the attached images was canceled before the answer was requested.");
+            }
+        }
+
         // Store the last time we got a response. We use this later
         // to determine whether we should notify the UI about the
         // new content or not. Depends on the energy saving mode
@@ -742,6 +757,7 @@ public sealed class ContentText : IContent
         Sources = [..this.Sources],
         SourcePassages = [..this.SourcePassages],
         FileAttachments = [..this.FileAttachments],
+        RuntimeImageQuestion = this.RuntimeImageQuestion,
         WebAddressesFromTools = new HashSet<string>(this.WebAddressesFromTools, StringComparer.Ordinal),
         Presentation = this.Presentation?.DeepClone(),
         ToolInvocations = [..this.ToolInvocations.Select(x => new ToolInvocationTrace
@@ -764,17 +780,57 @@ public sealed class ContentText : IContent
     #endregion
 
     /// <summary>
-    /// The web addresses in the documents attached to this message, as request keys, see
-    /// WebAddresses.CreateRequestKey.
+    /// The web addresses in the documents attached to this message, and in the descriptions of its
+    /// attached images, as request keys, see WebAddresses.CreateRequestKey.
     /// </summary>
     /// <remarks>
     /// The texts of the documents are known only when a message is sent, from the provenance store
     /// or from the disk, so their addresses are collected right then, see PrepareTextContentForAI,
     /// and count as given to the model, see ChatThread.IsWebAddressGivenToTheModel. Not stored:
-    /// every request collects them anew from what it sends.
+    /// every request collects them anew from what it sends.<br/><br/>
+    ///
+    /// An address on a photographed sign counts like one in a document, since whoever described the
+    /// image read nothing else. Whoever answered a question about it read the message as well, and an
+    /// image could make a model put that message into an address, so those in an answer never count.
     /// </remarks>
     [JsonIgnore]
     public IReadOnlySet<string> RuntimeAttachmentWebAddresses { get; internal set; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The images attached to this message, in its order.
+    /// </summary>
+    internal IReadOnlyList<FileAttachment> AttachedImages => [..this.FileAttachments.Where(attachment => attachment.IsImage)];
+
+    /// <summary>
+    /// What the running request does with the attached images, see AttachedImageService.PrepareAsync.
+    /// </summary>
+    /// <remarks>
+    /// Every request decides anew, since the settings and the provider may change in between. Until it did, no image leaves
+    /// AI Studio, see ListContentBlockExtensions.BuildMessagesAsync.
+    /// </remarks>
+    [JsonIgnore]
+    public PreparedImages RuntimePreparedImages { get; internal set; } = PreparedImages.NOT_PREPARED;
+
+    /// <summary>
+    /// The provider whose model describes the attached images before this answer is requested; null while nobody does.
+    /// </summary>
+    /// <remarks>
+    /// Describing takes a while and sends the images to a model which the user may not have expected, so the waiting
+    /// answer names it, see AttachedImageService.PrepareAsync.
+    /// </remarks>
+    [JsonIgnore]
+    public AIStudio.Settings.Provider? RuntimeImageDescriber { get; internal set; }
+
+    /// <summary>
+    /// What the model which describes the attached images is asked about them; empty for nothing in particular, and null
+    /// when the message itself decides.
+    /// </summary>
+    /// <remarks>
+    /// For the prompts of an assistant, which name here what their task needs to know about an image. While it is null, a
+    /// message which the user wrote in a chat is the question itself, see ChatThread.RuntimeUserMessagesAreQuestions.
+    /// </remarks>
+    [JsonIgnore]
+    public string? RuntimeImageQuestion { get; set; }
 
     /// <summary>
     /// Whether this message holds attached documents which were never stored, see StoreAttachedDocumentsAsync.
@@ -892,7 +948,7 @@ public sealed class ContentText : IContent
     /// <summary>
     /// Reads the stored texts of the attached documents.
     /// </summary>
-    /// <param name="attachments">The attachments.</param>
+    /// <param name="attachments">The documents. AttachedImageService reads the stored texts of images.</param>
     /// <param name="getProvenanceStore">Gets the provenance store, or null when there is none. It is asked only when a document has an entry.</param>
     /// <returns>The texts by the ids of their entries. An entry the store lacks, or cannot read, is missing.</returns>
     private static async Task<IReadOnlyDictionary<Guid, string>> ReadStoredDocumentTextsAsync(IEnumerable<FileAttachment> attachments, Func<Task<ProvenanceStoreClient?>> getProvenanceStore)
@@ -945,20 +1001,23 @@ public sealed class ContentText : IContent
     }
 
     /// <summary>
-    /// Builds the text the AI gets for this message, with the content of its attached documents.
+    /// Builds the text the AI gets for this message, with the content of its attached documents and what the request says about its attached images.
     /// </summary>
     /// <param name="reportingScope">The request this message is part of, which tells the user once about everything filtered out of its attachments, or null when the request reads no documents.</param>
     /// <returns>The text for the AI.</returns>
     public Task<string> PrepareTextContentForAI(PromptInjectionReportingScope? reportingScope) => this.PrepareTextContentForAI(reportingScope, Program.RUST_SERVICE, ChatProvenance.GetStoreAsync, () => Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>());
 
     /// <summary>
-    /// Builds the text the AI gets for this message, with the content of its attached documents.
+    /// Builds the text the AI gets for this message, with the content of its attached documents and what the request says about its attached images.
     /// </summary>
     /// <remarks>
     /// A document stored at its first send comes from the provenance store, also when its file
     /// changed or is gone by now, see FileAttachment.ProvenanceId: the AI gets the same text with
     /// every request. Only a document without a stored text is read from the disk, as before. A stored
-    /// text passes the prompt injection filter once more, see FilterStoredTextsAsync.
+    /// text passes the prompt injection filter once more, see FilterStoredTextsAsync.<br/><br/>
+    ///
+    /// An image goes along as the text which AttachedImageService got for this request, already filtered. Without
+    /// one, the AI learns that it does not know the image, see AttachedImageBlocks.
     /// </remarks>
     /// <param name="reportingScope">The request this message is part of, which tells the user once about everything filtered out of its attachments, or null when the request reads no documents.</param>
     /// <param name="rustService">The runtime, which reads the documents without a stored text.</param>
@@ -977,7 +1036,7 @@ public sealed class ContentText : IContent
                 .Select(attachment => attachment.Normalize())
                 .ToList();
 
-            var storedTexts = await FilterStoredTextsAsync(await ReadStoredDocumentTextsAsync(normalizedAttachments, getProvenanceStore), normalizedAttachments, getPromptInjectionGuard, reportingScope);
+            var storedTexts = await FilterStoredTextsAsync(await ReadStoredDocumentTextsAsync(normalizedAttachments.Where(x => x.Type is FileAttachmentType.DOCUMENT), getProvenanceStore), normalizedAttachments, getPromptInjectionGuard, reportingScope);
 
             // Get the list of existing documents, those with a stored text included, whether their file is still there or not:
             var existingDocuments = normalizedAttachments.Where(x => x.Type is FileAttachmentType.DOCUMENT && (StoredTextOf(x) is not null || x.Exists)).ToList();
@@ -1057,10 +1116,7 @@ public sealed class ContentText : IContent
                     documentBlocks.AppendLineLF("````");
                     documentBlocks.AppendLineLF(content);
                     documentBlocks.AppendLineLF("````");
-
-                    foreach (var address in WebAddresses.Find(content))
-                        if (WebAddresses.TryCreateRequestKey(address, out var requestKey))
-                            attachmentWebAddresses.Add(requestKey);
+                    CollectWebAddresses(content);
                 }
 
                 if (documentBlocks.Length > 0)
@@ -1071,7 +1127,7 @@ public sealed class ContentText : IContent
                 }
 
                 var numImages = normalizedAttachments.Count(x => x is { IsImage: true, Exists: true });
-                if (numImages > 0)
+                if (numImages > 0 && this.RuntimePreparedImages.Delivery is ImageDelivery.NATIVE)
                 {
                     sb.AppendLineLF();
                     sb.AppendLineLF($"Additionally, there are {numImages} image file(s) attached to this message. ");
@@ -1079,11 +1135,28 @@ public sealed class ContentText : IContent
                 }
             }
 
+            var images = this.AttachedImages;
+            if (images.Count > 0 && this.RuntimePreparedImages.Delivery is ImageDelivery.NOT_PREPARED)
+                LOGGER.LogError("A message with {ImageCount} attached images was sent although nobody prepared them for the request. The images stay out of it.", images.Count);
+
+            AttachedImageBlocks.Append(sb, images, this.RuntimePreparedImages);
+
+            // Only the descriptions, never the answers, see AttachedImageText:
+            foreach (var imageText in this.RuntimePreparedImages.Texts.Values)
+                CollectWebAddresses(imageText.Description);
+
             string? StoredTextOf(FileAttachment document) => document.ProvenanceId is { } provenanceId ? storedTexts.GetValueOrDefault(provenanceId) : null;
         }
 
         this.RuntimeAttachmentWebAddresses = attachmentWebAddresses;
         return sb.ToString();
+
+        void CollectWebAddresses(string content)
+        {
+            foreach (var address in WebAddresses.Find(content))
+                if (WebAddresses.TryCreateRequestKey(address, out var requestKey))
+                    attachmentWebAddresses.Add(requestKey);
+        }
     }
     
     /// <summary>

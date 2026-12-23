@@ -1,0 +1,20 @@
+@using AIStudio.Settings
+@inherits SettingsPanelBase
+
+<ExpansionPanel HeaderIcon="@AppIcons.IMAGE_DESCRIPTION" HeaderText="@T("AI Task: Image Description")">
+    <MudJustifiedText Typo="Typo.body1" Class="mb-3">
+        @TA("AI Studio finds hidden instructions in texts, but not in images. So the AI of a chat or an assistant does not get an image itself: a model which accepts images describes it in words and answers questions about it, and the AI receives only these texts, after AI Studio checked them. This counts for images you attach as well as for those which the AI reads in your folders. AI Studio keeps a description until nobody used it for 30 days, so the same image needs no second description. Under 'App Options', you choose whether the AI gets images this way.")
+    </MudJustifiedText>
+    <MudPaper Class="pa-3 mb-8 border-dashed border rounded-lg">
+        <ConfigurationMinConfidenceSelection RestrictToGlobalMinimumConfidence="@true" SelectedValue="@(() => this.SettingsManager.ConfigurationData.ImageDescription.MinimumProviderConfidence)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.ImageDescription.MinimumProviderConfidence = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.ImageDescription, x => x.MinimumProviderConfidence, out var meta) && meta.IsLocked"/>
+        <ConfigurationProviderSelection Component="Components.AI_TASK_IMAGE_DESCRIPTION" OnlyWithImageInput="@true" EmptySelectionText="@T("Use the model of the chat, otherwise the app default")" Data="@this.AvailableLLMProvidersFunc()" SelectedValue="@(() => this.SettingsManager.ConfigurationData.ImageDescription.PreselectedProvider)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.ImageDescription.PreselectedProvider = selectedValue)" HelpText="@(() => TA("Optionally choose a model for describing images. You find only models here which accept images. When left empty, the model of the chat describes the image, or else the app-wide default provider, as long as it accepts images. A model which must not see the content of the chat never describes an image."))" IsLocked="() => ManagedConfiguration.TryGet(x => x.ImageDescription, x => x.PreselectedProvider, out var meta) && meta.IsLocked"/>
+        @if (this.SelectedProviderWithoutImageInput is { } provider)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="@true" Class="mb-3">
+                <MudJustifiedText Typo="Typo.body2">
+                    @string.Format(T("The model of the provider '{0}' accepts no images, so AI Studio does not use it for describing images."), provider.InstanceName)
+                </MudJustifiedText>
+            </MudAlert>
+        }
+    </MudPaper>
+</ExpansionPanel>
