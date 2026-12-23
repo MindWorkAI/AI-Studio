@@ -30,7 +30,7 @@ A tool plugin gives the AI tools of your own: small, well-defined actions which 
 4. Open the plugin page and switch your plugin on. AI Studio shows what it does and asks for your consent.
 5. Select its collection in the tool selection of a chat.
 
-AI Studio loads the plugin again whenever one of its files changes, without a restart. Every change needs your consent again, see [Who Decides About a Plugin](#who-decides-about-a-plugin). When something is wrong with the plugin, the plugin page lists every problem, with the place in your code and how to correct it.
+AI Studio loads the plugin again whenever one of its files changes, without a restart. Every change needs your consent again, see [Who Decides About a Plugin](#who-decides-about-a-plugin). When something is wrong with the plugin, AI Studio does not load it, and writes every problem into its usage log file, with the place in your code and how to correct it. You find the log file in the panel **Logbook** on the Information page.
 
 ## Directory Structure
 ```

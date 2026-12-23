@@ -133,9 +133,21 @@ public static partial class PluginFactory
                 
                         case { IsValid: false }:
                             LOG.LogError($"Was not able to load plugin '{pluginMainFile}', because the Lua code is not a valid AI Studio plugin. There are {plugin.Issues.Count()} issues to fix. First issue is: {plugin.Issues.FirstOrDefault()}");
+
+                            //
+                            // The log is the only place where the author of a tool plugin learns what to correct,
+                            // and each issue names its place in the code. All issues go into one entry, since a
+                            // faulty manifest may have dozens of them. Other types keep the details for
+                            // development builds:
+                            //
+                            if (plugin.Type is PluginType.TOOL)
+                                LOG.LogError($"The issues of the tool plugin '{pluginMainFile}':\n- {string.Join("\n- ", plugin.Issues)}");
 #if DEBUG
-                            foreach (var pluginIssue in plugin.Issues)
-                                LOG.LogError($"Plugin issue: {pluginIssue}");
+                            else
+                            {
+                                foreach (var pluginIssue in plugin.Issues)
+                                    LOG.LogError($"Plugin issue: {pluginIssue}");
+                            }
 #endif
                             continue;
 
