@@ -282,6 +282,14 @@ public sealed partial class PandocExportTests
     [TestCase(@"$a \\pu{b}$", @"\(a \\pu{b}\)", Description = "Behind a line break, the letters are no command.")]
     public async Task ALatexDocumentGetsWhatLatexCanTypeset(string markdown, string expected) => Assert.That(await this.ReadLatexAsync(markdown), Does.Contain(expected));
 
+    [TestCase("\\[\nE = mc^2\n\\]", @"\[E = mc^2\]")]
+    [TestCase("```latex\nE = mc^2\n```", @"\[E = mc^2\]")]
+    [TestCase("$$\na\n+ b\n\n- c\n$$", @"\[a + b - c\]")]
+    [TestCase("1. First:\n   \\[\n   a\n   \\]\n2. Second", @"\item First: \[a\] \item Second")]
+    [TestCase("$$\n\\begin{align}\na &= b\n\\end{align}\n$$", @"\begin{align} a &= b \end{align}")]
+    [TestCase("\\[\n\\input{/etc/passwd}\n\\]", @"\texttt{\textbackslash{}input\{/etc/passwd\}}", Description = "The formula goes through the same checks as any other.")]
+    public async Task AFormulaOnLinesOfItsOwnIsAFormula(string markdown, string expected) => Assert.That(await this.ReadLatexAsync(markdown), Does.Contain(expected));
+
     /// <summary>
     /// Exports an answer as a LaTeX document, with every line break and indentation of its text read as one space.
     /// </summary>

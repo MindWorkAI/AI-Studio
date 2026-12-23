@@ -43,10 +43,18 @@ internal static class MarkdownRenderPlanner
     public static MarkdownRenderPlan Build(string text)
     {
         var normalized = NormalizeMarkdownForRendering(text);
-        if (string.IsNullOrWhiteSpace(normalized))
-            return MarkdownRenderPlan.EMPTY;
+        return string.IsNullOrWhiteSpace(normalized) ? MarkdownRenderPlan.EMPTY : Cut(normalized);
+    }
 
-        var normalizedSpan = normalized.AsSpan();
+    /// <summary>
+    /// Cuts a text into Markdown and the formulas between it, without changing the text beforehand. An
+    /// export finds its formulas this way, so that it knows the same ones as the chat, see PandocMarkdown.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The plan. Its parts cover the whole text, except for the markers around the formulas.</returns>
+    public static MarkdownRenderPlan Cut(string text)
+    {
+        var textSpan = text.AsSpan();
         var segments = new List<MarkdownRenderSegment>();
         var activeCodeFenceMarker = '\0';
         var activeMathBlockFenceType = MathBlockFenceType.NONE;
@@ -57,23 +65,23 @@ internal static class MarkdownRenderPlanner
         var codeContentStart = 0;
         var codeFenceLanguage = ReadOnlySpan<char>.Empty;
 
-        for (var lineStart = 0; lineStart < normalizedSpan.Length;)
+        for (var lineStart = 0; lineStart < textSpan.Length;)
         {
             var lineEnd = lineStart;
-            while (lineEnd < normalizedSpan.Length && normalizedSpan[lineEnd] is not '\r' and not '\n')
+            while (lineEnd < textSpan.Length && textSpan[lineEnd] is not '\r' and not '\n')
                 lineEnd++;
 
             var nextLineStart = lineEnd;
-            if (nextLineStart < normalizedSpan.Length)
+            if (nextLineStart < textSpan.Length)
             {
-                if (normalizedSpan[nextLineStart] == '\r')
+                if (textSpan[nextLineStart] == '\r')
                     nextLineStart++;
 
-                if (nextLineStart < normalizedSpan.Length && normalizedSpan[nextLineStart] == '\n')
+                if (nextLineStart < textSpan.Length && textSpan[nextLineStart] == '\n')
                     nextLineStart++;
             }
 
-            var trimmedLine = TrimWhitespace(normalizedSpan[lineStart..lineEnd]);
+            var trimmedLine = TrimWhitespace(textSpan[lineStart..lineEnd]);
             var wasInCodeBlock = activeCodeFenceMarker != '\0';
             if (activeMathBlockFenceType is MathBlockFenceType.NONE && TryUpdateCodeFenceState(trimmedLine, ref activeCodeFenceMarker))
             {
@@ -83,7 +91,7 @@ internal static class MarkdownRenderPlanner
                     codeContentStart = nextLineStart;
                     codeFenceLanguage = FenceLanguageOf(trimmedLine);
                 }
-                else if (activeCodeFenceMarker == '\0' && LatexFormula.TryFind(codeFenceLanguage, normalizedSpan[codeContentStart..lineStart], out var formula))
+                else if (activeCodeFenceMarker == '\0' && LatexFormula.TryFind(codeFenceLanguage, textSpan[codeContentStart..lineStart], out var formula))
                 {
                     var (formulaStart, formulaLength) = formula.GetOffsetAndLength(lineStart - codeContentStart);
                     AddMarkdownSegment(markdownSegmentStart, codeFenceStart);
@@ -123,14 +131,14 @@ internal static class MarkdownRenderPlanner
             }
             else if (activeMathBlockFenceType is MathBlockFenceType.DOLLAR && trimmedLine.SequenceEqual(MATH_BLOCK_MARKER_DOLLAR.AsSpan()))
             {
-                segments.Add(MathSegment(normalizedSpan, mathContentStart, lineStart, mathBlockStart));
+                segments.Add(MathSegment(textSpan, mathContentStart, lineStart, mathBlockStart));
 
                 markdownSegmentStart = nextLineStart;
                 activeMathBlockFenceType = MathBlockFenceType.NONE;
             }
             else if (activeMathBlockFenceType is MathBlockFenceType.BRACKET && trimmedLine.SequenceEqual(MATH_BLOCK_MARKER_BRACKET_CLOSE.AsSpan()))
             {
-                segments.Add(MathSegment(normalizedSpan, mathContentStart, lineStart, mathBlockStart));
+                segments.Add(MathSegment(textSpan, mathContentStart, lineStart, mathBlockStart));
 
                 markdownSegmentStart = nextLineStart;
                 activeMathBlockFenceType = MathBlockFenceType.NONE;
@@ -140,13 +148,13 @@ internal static class MarkdownRenderPlanner
         }
 
         if (activeMathBlockFenceType is not MathBlockFenceType.NONE)
-            return new(normalized, [new(MarkdownRenderSegmentType.MARKDOWN, 0, normalized.Length, 0)]);
+            return new(text, [new(MarkdownRenderSegmentType.MARKDOWN, 0, text.Length, 0)]);
 
-        AddMarkdownSegment(markdownSegmentStart, normalized.Length);
+        AddMarkdownSegment(markdownSegmentStart, text.Length);
         if (segments.Count == 0)
-            segments.Add(new(MarkdownRenderSegmentType.MARKDOWN, 0, normalized.Length, 0));
+            segments.Add(new(MarkdownRenderSegmentType.MARKDOWN, 0, text.Length, 0));
 
-        return new(normalized, segments);
+        return new(text, segments);
 
         void AddMarkdownSegment(int start, int end)
         {
@@ -196,7 +204,7 @@ internal static class MarkdownRenderPlanner
                || content.IndexOf(HTML_SELF_CLOSING_TAG.AsSpan(), StringComparison.Ordinal) >= 0;
     }
 
-    private static bool TryUpdateCodeFenceState(ReadOnlySpan<char> trimmedLine, ref char activeCodeFenceMarker)
+    internal static bool TryUpdateCodeFenceState(ReadOnlySpan<char> trimmedLine, ref char activeCodeFenceMarker)
     {
         var fenceMarker = '\0';
         if (trimmedLine.StartsWith(CODE_FENCE_MARKER_BACKTICK.AsSpan(), StringComparison.Ordinal))

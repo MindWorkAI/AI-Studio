@@ -15,8 +15,9 @@ public static class PandocExport
     /// This says nothing to the user: it reports what happened and lets the caller decide. A batch
     /// run over hundreds of documents would otherwise bury the user under notifications. Pandoc
     /// must be available, which PandocAvailabilityService.EnsureAvailabilityAsync takes care of.
-    /// The text is converted as it is: whether it ends with the notice that AI generated it is up
-    /// to the caller, which knows what the text is.
+    /// The text is converted as it is, except for how its formulas are written, see PandocMarkdown:
+    /// whether it ends with the notice that AI generated it is up to the caller, which knows what the
+    /// text is.
     /// </remarks>
     /// <param name="rustService">The Rust service, used to build the Pandoc call.</param>
     /// <param name="markdownText">The Markdown text to convert.</param>
@@ -49,7 +50,7 @@ public static class PandocExport
             try
             {
                 await using var input = process.StandardInput;
-                await input.WriteAsync(markdownText.AsMemory(), token);
+                await input.WriteAsync(PandocMarkdown.Prepare(markdownText).AsMemory(), token);
             }
             catch (IOException)
             {
