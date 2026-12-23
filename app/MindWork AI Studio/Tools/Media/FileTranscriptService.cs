@@ -1,3 +1,4 @@
+using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.Services;
@@ -29,6 +30,14 @@ public class FileTranscriptService(MediaTranscriptionService transcriptionServic
     /// Tells everybody who waits for a transcription how far it has got, by the key of the transcript.
     /// </summary>
     private event Action<string, MediaTranscriptionPhase, double?>? ProgressMade;
+
+    /// <summary>
+    /// The transcription provider of the app settings, when it may hear a recording which a chat with the given
+    /// restrictions works with, see MediaTranscriptionService.GetUsableProvider.
+    /// </summary>
+    /// <param name="restrictions">What the chat and the recording demand.</param>
+    /// <returns>The provider, or null when none is chosen or it may not hear the recording.</returns>
+    public TranscriptionProvider? GetUsableProvider(ChatRestrictions restrictions) => transcriptionService.GetUsableProvider(restrictions);
 
     /// <summary>
     /// Finds the transcript of a recording, without ever making one.

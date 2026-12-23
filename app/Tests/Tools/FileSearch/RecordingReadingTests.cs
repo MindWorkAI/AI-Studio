@@ -54,10 +54,12 @@ public sealed class RecordingReadingTests
     private ReadFileTool readFile = null!;
     private SearchInFileTool searchInFile = null!;
     private GetFileOutlineTool fileOutline = null!;
+    private IReadOnlyList<ToolDefinition> offeredTools = [];
 
     [SetUp]
     public void Prepare()
     {
+        this.offeredTools = [];
         this.testRoot = Directory.CreateTempSubdirectory("ai-studio-recording-reading-").FullName;
         this.recordings = Directory.CreateDirectory(Path.Combine(this.testRoot, FOLDER)).FullName;
         this.previousDataDirectory = SettingsManager.DataDirectory;
@@ -178,10 +180,21 @@ public sealed class RecordingReadingTests
         }
     }
 
-    [Test]
-    public async Task TheReadingToolsNeverTranscribe()
+    /// <summary>
+    /// Checks that the tools which the user may have allowed for the whole chat send no recording to anybody, even where a
+    /// provider would transcribe it, and that they say how the recording gets its transcript, or why it gets none.
+    /// </summary>
+    [TestCase(true, true, "transcribe_media makes one.")]
+    [TestCase(false, true, "The transcription provider chosen in the app settings may not hear what this chat works with.")]
+    [TestCase(false, false, "No transcription provider is chosen in the app settings, so nobody can make one.")]
+    public async Task TheReadingToolsNeverTranscribe(bool isTranscribingOffered, bool isProviderChosen, string expectedReason)
     {
         await this.WriteRecordingAsync("Interview.mp3");
+        this.settingsManager.ConfigurationData.TranscriptionProviders.Add(new TranscriptionProvider { Id = "whisper", Name = "Whisper", UsedLLMProvider = LLMProviders.SELF_HOSTED, IsSelfHosted = true });
+        this.settingsManager.ConfigurationData.App.UseTranscriptionProvider = isProviderChosen ? "whisper" : string.Empty;
+        if (isTranscribingOffered)
+            this.offeredTools = [new TranscribeMediaTool(null!, null!, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance).GetDefinition()];
+
         const string PATH_ONLY = $$"""{"path":"{{FOLDER}}/Interview.mp3"}""";
 
         var ofReadFile = await this.RefusalOfAsync<FileUnreadableException>(this.readFile, PATH_ONLY);
@@ -190,7 +203,7 @@ public sealed class RecordingReadingTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ofReadFile, Is.EqualTo("The file is a recording, which this tool reads by its transcript, and AI Studio has no transcript of it."));
+            Assert.That(ofReadFile, Is.EqualTo($"The file is a recording, which this tool reads by its transcript, and AI Studio has no transcript of it. {expectedReason}"));
             Assert.That(ofFileOutline, Is.EqualTo(ofReadFile));
             Assert.That(ofSearchInFile, Is.EqualTo(ofReadFile));
             Assert.That(this.transcripts.TranscribedRecordings, Is.Empty);
@@ -290,6 +303,7 @@ public sealed class RecordingReadingTests
         ChatThread = new ChatThread { SearchFolders = [this.recordings] },
         Provider = new NoProvider(),
         ProviderSettings = AIStudio.Settings.Provider.NONE,
+        OfferedToolDefinitions = this.offeredTools,
         SettingsManager = this.settingsManager,
         SettingsValues = CHAT_FOLDERS_ONLY,
         MinimumProviderConfidence = ConfidenceLevel.MEDIUM,

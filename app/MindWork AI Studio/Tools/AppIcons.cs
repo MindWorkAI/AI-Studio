@@ -1268,6 +1268,9 @@ public static class AppIcons
     /// <summary>Marks the trademarks and brand assets of AI Studio.</summary>
     public const string TRADEMARKS = LucideIcons.CIRCLE_LETTER_R;
 
+    /// <summary>Stands for the tool that gets the transcript of an audio or video file on the computer of the user.</summary>
+    public const string TRANSCRIBE_MEDIA = LucideIcons.FILE_PLAY;
+
     /// <summary>Marks the Translation assistant, which translates text into another language.</summary>
     public const string TRANSLATION = LucideIcons.LANGUAGES;
 

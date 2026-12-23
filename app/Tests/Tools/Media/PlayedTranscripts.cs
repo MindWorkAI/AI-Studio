@@ -1,5 +1,6 @@
 using AIStudio.Settings;
 using AIStudio.Tools.Media;
+using AIStudio.Tools.Services;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -8,8 +9,8 @@ namespace AIStudio.Tests.Tools.Media;
 /// <summary>
 /// Finds and stores the transcripts of recordings as the app does, and plays only their transcription.
 /// </summary>
-/// <param name="settingsManager">The settings, which list the data sources.</param>
-internal sealed class PlayedTranscripts(SettingsManager settingsManager) : FileTranscriptService(null!, settingsManager, NullLogger<FileTranscriptService>.Instance)
+/// <param name="settingsManager">The settings, which list the data sources and the transcription providers.</param>
+internal sealed class PlayedTranscripts(SettingsManager settingsManager) : FileTranscriptService(new MediaTranscriptionService(null!, settingsManager, null!, [], NullLogger<MediaTranscriptionService>.Instance), settingsManager, NullLogger<FileTranscriptService>.Instance)
 {
     private readonly Lock listLock = new();
     private readonly List<string> transcribedRecordings = [];
