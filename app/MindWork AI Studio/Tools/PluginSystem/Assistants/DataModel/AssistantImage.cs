@@ -53,6 +53,9 @@ public sealed class AssistantImage : AssistantComponentBase
     /// <summary>
     /// Gets a picture which comes with the plugin as a data URI.
     /// </summary>
+    /// <remarks>
+    /// A plugin shows only its own files: a path which leads out of its directory, by its text or through a link, names no picture.
+    /// </remarks>
     /// <param name="pluginPath">The directory of the plugin.</param>
     /// <returns>The data URI, or an empty string when there is no such picture or when it comes from the web.</returns>
     public string ResolveSource(string pluginPath)
@@ -64,12 +67,8 @@ public sealed class AssistantImage : AssistantComponentBase
 
         if (resolved.StartsWith(PLUGIN_SCHEME, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(pluginPath))
         {
-            var relative = resolved[PLUGIN_SCHEME.Length..]
-                .TrimStart('/', '\\')
-                .Replace('/', Path.DirectorySeparatorChar)
-                .Replace('\\', Path.DirectorySeparatorChar);
-            var filePath = Path.Join(pluginPath, relative);
-            if (!File.Exists(filePath))
+            var relative = resolved[PLUGIN_SCHEME.Length..].TrimStart('/', '\\');
+            if (!PathTools.TryResolveInsideDirectory(pluginPath, relative, out var filePath, out _) || !File.Exists(filePath))
                 return string.Empty;
 
             var mime = GetImageMimeType(filePath);

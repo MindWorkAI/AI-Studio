@@ -88,5 +88,60 @@ public sealed class AssistantImageTests : ToolRegistryTestBase
         }
     }
 
+    [TestCase("plugin://assets/größe 日本.png", true)]
+    [TestCase("plugin:///assets/größe 日本.png", true)]
+    [TestCase(@"plugin://assets\größe 日本.png", true)]
+    [TestCase("plugin://assets/./größe 日本.png", true)]
+    [TestCase("plugin://../outside.png", false)]
+    [TestCase("plugin://assets/../../outside.png", false)]
+    [TestCase(@"plugin://assets\..\..\outside.png", false)]
+    [TestCase("plugin://../plugin-2/other.png", false, Description = "The name of the other directory starts with the one of the plugin.")]
+    public void APluginShowsOnlyItsOwnPictures(string source, bool isShown)
+    {
+        using var folder = new PluginFolder();
+        var image = new AssistantImage { Src = source };
+
+        Assert.That(image.ResolveSource(folder.PluginPath), Is.EqualTo(isShown ? $"data:image/png;base64,{Convert.ToBase64String(PICTURE)}" : string.Empty));
+    }
+
+    [Test]
+    public void ALinkOutOfThePluginShowsNothing()
+    {
+        using var folder = new PluginFolder();
+        try
+        {
+            File.CreateSymbolicLink(Path.Join(folder.PluginPath, "link.png"), Path.Join(folder.Root, "outside.png"));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Assert.Ignore($"This computer does not let the test create a symbolic link: {exception.Message}");
+        }
+
+        Assert.That(new AssistantImage { Src = "plugin://link.png" }.ResolveSource(folder.PluginPath), Is.Empty);
+    }
+
     private static Task<string> LoadAsync(Uri address) => AssistantWebImages.LoadAsync(address, NullLogger.Instance, CancellationToken.None);
+
+    /// <summary>
+    /// The directory of a plugin with a picture, next to pictures which do not belong to it.
+    /// </summary>
+    private sealed class PluginFolder : IDisposable
+    {
+        public PluginFolder()
+        {
+            this.Root = Path.Join(Path.GetTempPath(), $"ai-studio-plugin-images-{Guid.NewGuid():N}");
+            this.PluginPath = Path.Join(this.Root, "plugin");
+            Directory.CreateDirectory(Path.Join(this.PluginPath, "assets"));
+            Directory.CreateDirectory(Path.Join(this.Root, "plugin-2"));
+            File.WriteAllBytes(Path.Join(this.PluginPath, "assets", "größe 日本.png"), PICTURE);
+            File.WriteAllBytes(Path.Join(this.Root, "outside.png"), PICTURE);
+            File.WriteAllBytes(Path.Join(this.Root, "plugin-2", "other.png"), PICTURE);
+        }
+
+        public string Root { get; }
+
+        public string PluginPath { get; }
+
+        public void Dispose() => Directory.Delete(this.Root, true);
+    }
 }
