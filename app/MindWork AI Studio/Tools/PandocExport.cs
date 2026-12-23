@@ -105,6 +105,10 @@ public static class PandocExport
         if (format.NeedsPageTitle)
             pandocBuilder.AddArgument("-M").AddArgument($"pagetitle={Path.GetFileNameWithoutExtension(targetFilePath)}");
 
+        // Every browser draws MathML itself, so the page needs no script for its formulas. Without it, Pandoc writes a fraction as the text \frac{1}{2}:
+        if (format is FileExportFormat.HTML)
+            pandocBuilder.AddArgument("--mathml");
+
         return await pandocBuilder.BuildAsync(rustService);
     }
 }

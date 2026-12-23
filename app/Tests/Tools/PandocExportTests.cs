@@ -140,6 +140,41 @@ public sealed partial class PandocExportTests
         }
     }
 
+    [Test]
+    public async Task AWebPageDrawsItsFormulasItself()
+    {
+        var page = await this.ReadPageAsync("""
+            A half is $\frac{1}{2}$.
+
+            \[
+            E = mc^2
+            \]
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page, Does.Contain("<mfrac><mn>1</mn><mn>2</mn></mfrac>"));
+            Assert.That(page, Does.Contain("display=\"block\""));
+            Assert.That(TagsWhichLoadOrRun().Matches(page), Is.Empty);
+        }
+    }
+
+    [TestCase(@"$\text{<img src=x onerror=alert(1)>}$")]
+    [TestCase(@"$\text{</math><script>alert(1)</script>}$")]
+    [TestCase(@"$\text{</annotation></semantics></math><img src=https://attacker.example/a>}$")]
+    [TestCase(@"$\href{javascript:alert(1)}{x}$")]
+    [TestCase(@"$\unknown{<script>alert(1)</script>}$", Description = "A formula which Pandoc does not know stays LaTeX.")]
+    public async Task AFormulaRunsAndLoadsNothingInAWebPage(string markdown)
+    {
+        var page = await this.ReadPageAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TagsWhichLoadOrRun().Matches(page), Is.Empty);
+            Assert.That(page, Does.Not.Contain("href="));
+        }
+    }
+
     [TestCase("![A *picture*](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">A <em>picture</em> (example.org)</a>")]
     [TestCase("![](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">https://example.org/a.png</a>")]
     [TestCase("![A picture](HTTPS://example.org/a.png)", "<a href=\"HTTPS://example.org/a.png\">A picture (example.org)</a>")]
