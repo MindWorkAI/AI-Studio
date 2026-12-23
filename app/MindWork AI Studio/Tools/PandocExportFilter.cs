@@ -13,6 +13,10 @@ namespace AIStudio.Tools;
 /// server, as in a document which is written into a Word template: the sources of an answer name local documents. And the
 /// name of a server stays as written, e.g., with its umlauts, because Lua cannot turn it into its ASCII form.
 ///
+/// A LaTeX document takes over a formula as the model wrote it, and TeX reads files and runs code also from within one:
+/// \input would put a local file into the PDF of whoever typesets the document. Such a formula becomes text. The rules of
+/// PandocFormulaRules, which prepare all other formulas for the document, run after the rules here.
+///
 /// Pandoc reads a filter from a file only, so this one lies in the temporary folder of AI Studio during the export. When
 /// Pandoc cannot read or run it, Pandoc writes no document.
 /// </remarks>
@@ -84,6 +88,47 @@ public sealed class PandocExportFilter : IDisposable
           end
 
           return pandoc.Inlines { pandoc.Str(image.src) }
+        end
+
+        -- The commands through which TeX reads or writes a file, loads something, leads somewhere, or runs code, and those
+        -- which build the name of a command out of text or change how TeX reads the text behind them. No formula needs them.
+        local REACHING_COMMANDS = {}
+        for command in ([[
+          input include includeonly endinput InputIfFileExists IfFileExists openin read readline openout closeout write
+          immediate special font usepackage RequirePackage documentclass LoadClass bibliography includegraphics graphicspath
+          verbatiminput lstinputlisting ShellEscape DelayedShellEscape directlua latelua luafunction luadef luabytecode
+          pdfobj pdfximage pdfextension pdffeedback pdfliteral pdfannot pdfoutline pdfcatalog pdfstartlink
+          saveimageresource useimageresource pdffiledump pdffilesize pdfmdfivesum pdffilemoddate filedump filesize
+          mdfivesum filemoddate XeTeXpicfile XeTeXpdffile href url nolinkurl hyperref hyperlink hyperimage Acrobatmenu
+          csname UseName ExpandArgs csuse csdef csletcs catcode scantokens scantextokens makeatletter ExplSyntaxOn
+        ]]):gmatch('%a+') do
+          REACHING_COMMANDS[command] = true
+        end
+
+        local function reaches_beyond(formula)
+          -- TeX reads ^^5c as a backslash:
+          if formula:find('^^', 1, true) then
+            return true
+          end
+
+          -- A line break in a formula, \\, starts no command:
+          local commands = formula:gsub('\\\\', ' ')
+          for command in commands:gmatch('\\([A-Za-z]+)') do
+            if REACHING_COMMANDS[command] then
+              return true
+            end
+          end
+
+          -- An environment runs the command of its name, so \begin{input} is \input, and a name which is no plain
+          -- word may become one:
+          for start in commands:gmatch('\\begin%f[^A-Za-z]()') do
+            local environment = commands:match('^%s*{%s*([A-Za-z]+%*?)%s*}', start)
+            if not environment or REACHING_COMMANDS[environment] then
+              return true
+            end
+          end
+
+          return false
         end
 
         local function is_formatting(html)
@@ -166,7 +211,15 @@ public sealed class PandocExportFilter : IDisposable
           })
         end
 
-        return rules
+        if FORMAT == 'latex' then
+          table.insert(rules, {
+            Math = function(math)
+              if reaches_beyond(math.text) then
+                return pandoc.Code(math.text)
+              end
+            end
+          })
+        end
         """;
 
     private PandocExportFilter(string filePath) => this.FilePath = filePath;
@@ -186,7 +239,8 @@ public sealed class PandocExportFilter : IDisposable
         var filter = new PandocExportFilter(TemporaryFiles.GetFilePath(".lua"));
         try
         {
-            await File.WriteAllTextAsync(filter.FilePath, LUA, token);
+            // The rules for formulas come last, so that they find only what the rules above let through:
+            await File.WriteAllTextAsync(filter.FilePath, $"{LUA}\n\n{PandocFormulaRules.LUA}\n\nreturn rules", token);
             return filter;
         }
         catch

@@ -109,6 +109,12 @@ public sealed partial class ChatMathScriptTests
         }
     }
 
+    /// <summary>
+    /// Whoever adds an extension decides as well what an exported LaTeX document needs for its commands.
+    /// </summary>
+    [Test]
+    public async Task TheExportKnowsEveryExtension() => Assert.That(PandocFormulaRules.LATEX_SUPPORT.Select(support => support.Extension).Where(extension => extension.Length > 0), Is.EquivalentTo(await ReadListAsync("MATH_JAX_EXTENSIONS")));
+
     [TestCase("html", Description = "Its commands set addresses, styles, classes, and IDs.")]
     [TestCase("action", Description = "Its formulas react to clicks.")]
     [TestCase("autoload", Description = "It loads any other extension on demand.")]
