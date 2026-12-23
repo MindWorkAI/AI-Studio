@@ -1,4 +1,5 @@
 using Markdig;
+using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
 using Markdig.Parsers.Inlines;
 using Markdig.Renderers;
@@ -64,6 +65,10 @@ public sealed class MarkdownDisplayExtension : IMarkdownExtension
         // It leaves out the box of a task as well, so the box becomes a character, the same one as in a Word document:
         foreach (var task in document.Descendants<TaskList>().ToList())
             task.ReplaceBy(new LiteralInline(task.Checked ? "☑" : "☐"));
+
+        // And a table which has nothing but its header, unless another row follows:
+        foreach (var table in document.Descendants<Table>().Where(table => table.Count is 1).ToList())
+            table.Add(new TableRow());
 
         foreach (var autolink in document.Descendants<AutolinkInline>().ToList())
             ReplaceByLink(autolink);

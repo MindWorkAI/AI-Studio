@@ -144,6 +144,42 @@ public sealed partial class MarkdownRenderingTests
         }
     }
 
+    [TestCase("- Item\n\n  | A | B |\n  |---|---|\n  | 1 | 2 |\n\n  after", "ItemAB12after", "<table", TestName = "{m}(table)")]
+    [TestCase("- Item\n  > Quote\n  >\n  > - with a list", "ItemQuotewith a list", "<blockquote>", TestName = "{m}(quote)")]
+    [TestCase("1. ## Heading\n   Text", "HeadingText", "mud-typography-h2", TestName = "{m}(heading)")]
+    [TestCase("- Item\n\n  ***\n\n  after", "Itemafter", "mud-divider", TestName = "{m}(line)")]
+    [TestCase("- a\n  - b\n\n    > c", "abc", "<blockquote>", TestName = "{m}(in a list of its own)")]
+    public async Task AListItemShowsEverythingInIt(string markdown, string expected, string expectedElement)
+    {
+        var html = await this.RenderAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(html), Is.EqualTo(expected));
+            Assert.That(html, Does.Contain(expectedElement));
+        }
+    }
+
+    [TestCase("| A | B |\n|---|---|", "AB", TestName = "{m}(nothing but a header)")]
+    [TestCase("+-----+-----+\n| A   | B   |\n+=====+=====+\n| - a | x   |\n| - b |     |\n+-----+-----+", "ABabx", TestName = "{m}(a list in a cell)")]
+    public async Task ATableShowsEverythingInIt(string markdown, string expected)
+    {
+        Assert.That(TextOf(await this.RenderAsync(markdown)), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task AListItemFollowsTheRulesOfAnyOtherText()
+    {
+        var html = await this.RenderAsync("- Item\n\n  | ![Plan](https://example.org/plan.png) |\n  |---|\n  | [more](javascript:alert(1)) |\n\n  > ![Local](/local/file?path=a.png) <script>");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(html), Is.EqualTo("ItemPlan (example.org)moreLocal <script>"));
+            Assert.That(Sources().Matches(html), Is.Empty);
+            Assert.That(html, Does.Not.Contain("javascript").And.Not.Contain("<script"));
+        }
+    }
+
     [Test]
     public async Task OnlyAnEmbeddedImageIsRenderedAsAnImage()
     {
