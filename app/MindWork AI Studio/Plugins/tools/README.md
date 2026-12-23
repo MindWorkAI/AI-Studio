@@ -214,7 +214,7 @@ The hash covers the bytes of the files. When you keep your plugin in Git, line e
 All settings for organizations are described in `Plugins/configuration/plugin.lua`; look for `DataToolPlugins`.
 
 ## What AI Studio Does With Your Texts and Results
-- **Your texts are filtered.** Titles, descriptions, the schema, the system prompt, and the sentences of `Confirmation` pass the filter against prompt injections once per version. The model and the user see the filtered texts. Text which orders the model to ignore its rules or to keep something from the user is removed.
+- **Your texts are filtered.** Titles, descriptions, the schema, the system prompt, and the sentences of `Confirmation` pass the filter against prompt injections once per version. The model and the user see the filtered texts. Known phrases which order the model to ignore its rules or to reveal its instructions are removed. The filter does not recognize everything, so whoever approves a plugin or consents to it should read its texts.
 - **Your results are filtered, too**, with every call, because they may quote what others wrote.
 - **Links from results** can be opened by the AI without asking the user only when the organization deployed or approved the plugin.
 
