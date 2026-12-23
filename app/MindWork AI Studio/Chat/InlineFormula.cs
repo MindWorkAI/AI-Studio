@@ -11,8 +11,10 @@ namespace AIStudio.Chat;
 /// \begin. It also goes there when it has TeX inside a group which MudMarkdown shows letter by letter, such as the
 /// exponent in \mathrm{m^2}. All other formulas stay with MudMarkdown, since a text may hold hundreds of them.<br/>
 /// <br/>
-/// A command which a new version of MudMarkdown learns may join the list, but does not have to: MathJax knows it, too.
-/// MarkdownRenderingTests check that MudMarkdown still knows every command on the list.
+/// A command joins the list once MudMarkdown shows it the way TeX means it. Knowing it is not enough: MudMarkdown also
+/// takes \bigl, but ignores the size, takes \color, but drops the color, and sets \bmod right behind the letter before it.
+/// Such a command stays off the list, and MathJax typesets its formula. MarkdownRenderingTests check that MudMarkdown
+/// still knows every command on the list, but not how it looks.
 /// </remarks>
 internal static class InlineFormula
 {
@@ -40,29 +42,33 @@ internal static class InlineFormula
         "Theta", "upsilon", "Upsilon", "varepsilon", "varphi", "varpi", "varrho", "varsigma", "vartheta", "xi", "Xi", "zeta",
 
         // Other letters and symbols:
-        "aleph", "ell", "emptyset", "exists", "forall", "hbar", "Im", "imath", "infty", "jmath", "nabla", "neg", "partial",
-        "Re",
+        "aleph", "angle", "complement", "ell", "emptyset", "exists", "forall", "hbar", "Im", "imath", "infty", "jmath",
+        "nabla", "neg", "nexists", "partial", "Re", "triangle", "varnothing",
 
         // Operators and relations:
-        "approx", "ast", "bullet", "cap", "cdot", "circ", "colon", "cong", "cup", "div", "equiv", "ge", "geq", "gg", "in",
-        "land", "le", "leq", "ll", "lor", "mid", "mp", "ne", "neq", "ni", "notin", "oplus", "otimes", "parallel", "perp",
-        "pm", "propto", "setminus", "sim", "simeq", "star", "subset", "subseteq", "supset", "supseteq", "times", "vee",
-        "wedge",
+        "approx", "ast", "because", "bullet", "cap", "cdot", "circ", "colon", "cong", "cup", "dagger", "ddagger", "div",
+        "equiv", "ge", "geq", "geqslant", "gg", "gt", "in", "land", "le", "leq", "leqslant", "ll", "lor", "lt", "mid", "mp",
+        "ne", "neq", "ngeq", "ni", "nleq", "notin", "odot", "ominus", "oplus", "oslash", "otimes", "parallel", "perp", "pm",
+        "propto", "setminus", "sim", "simeq", "star", "subset", "subseteq", "subsetneq", "supset", "supseteq", "supsetneq",
+        "therefore", "times", "vee", "wedge",
 
         // Arrows and dots:
-        "cdots", "ddots", "dots", "downarrow", "gets", "iff", "implies", "ldots", "leftarrow", "Leftarrow",
-        "leftrightarrow", "Leftrightarrow", "mapsto", "prime", "rightarrow", "Rightarrow", "to", "uparrow", "vdots",
+        "cdotp", "cdots", "ddots", "dots", "dotsb", "dotsc", "downarrow", "gets", "hookrightarrow", "iff", "implies",
+        "ldots", "leftarrow", "Leftarrow", "leftrightarrow", "Leftrightarrow", "longleftarrow", "Longleftarrow",
+        "longleftrightarrow", "Longleftrightarrow", "longrightarrow", "Longrightarrow", "mapsto", "nearrow", "prime",
+        "rightarrow", "Rightarrow", "searrow", "to", "uparrow", "updownarrow", "vdots",
 
         // Delimiters and characters with a meaning in TeX:
-        "backslash", "langle", "lbrace", "lceil", "left", "lfloor", "rangle", "rbrace", "rceil", "rfloor", "right", "vert",
-        "Vert", "|", "{", "}", "%", "$", "&", "#", "_",
+        "backslash", "langle", "lbrace", "lceil", "left", "lfloor", "lvert", "lVert", "rangle", "rbrace", "rceil", "rfloor",
+        "right", "rvert", "rVert", "vert", "Vert", "|", "{", "}", "%", "$", "&", "#", "_",
 
         // Large operators and integrals:
         "bigcap", "bigcup", "bigoplus", "bigotimes", "coprod", "iiint", "iint", "int", "oint", "prod", "sum",
 
         // Functions:
         "arccos", "arcsin", "arctan", "arg", "cos", "cosh", "cot", "coth", "csc", "deg", "det", "dim", "exp", "gcd", "hom",
-        "inf", "ker", "lg", "lim", "ln", "log", "max", "min", "Pr", "sec", "sin", "sinh", "sup", "tan", "tanh",
+        "inf", "ker", "lg", "lim", "liminf", "limsup", "ln", "log", "max", "min", "Pr", "sec", "sin", "sinh", "sup", "tan",
+        "tanh",
 
         // Spaces:
         ",", ":", ">", ";", "!", " ", "quad", "qquad",
