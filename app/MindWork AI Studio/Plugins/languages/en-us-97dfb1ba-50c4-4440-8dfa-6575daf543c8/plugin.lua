@@ -20430,6 +20430,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1209549230"] = "This is a privat
 -- Copies the configuration origin to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T125850635"] = "Copies the configuration origin to the clipboard"
 
+-- We use this library to read large TIFF images, such as scans, piece by piece, so that AI Studio does not have to keep the whole image in memory.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1274637242"] = "We use this library to read large TIFF images, such as scans, piece by piece, so that AI Studio does not have to keep the whole image in memory."
+
 -- Installation
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1289059917"] = "Installation"
 
@@ -20477,6 +20480,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1538080625::INFORMAL"] = "MailKi
 
 -- Encryption secret: is not configured
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1560776885"] = "Encryption secret: is not configured"
+
+-- We use this library to read large PNG images row by row, so that AI Studio does not have to keep the whole image in memory.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1577201687"] = "We use this library to read large PNG images row by row, so that AI Studio does not have to keep the whole image in memory."
 
 -- Organizations can replace these logos with their own icons through a configuration plugin. When your organization does so, it is responsible for holding the rights to the icons it provides.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T158845920"] = "Organizations can replace these logos with their own icons through a configuration plugin. When your organization does so, it is responsible for holding the rights to the icons it provides."
