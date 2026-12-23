@@ -15,8 +15,9 @@ namespace AIStudio.Tools;
 /// <remarks>
 /// A document comes about in one of two ways. Exported into a document template, AI Studio writes it
 /// into the template itself, see Tools/Word; when the export knows where its content comes from, an AI
-/// task first works out what goes where in the template, see DocumentTemplateFillingService. Without a
-/// template, Pandoc converts the content. Everything around the conversion is the same for both: the
+/// task first works out what goes where in the template, see DocumentTemplateFillingService. Pandoc only
+/// converts the formulas then, when it is there, see WordFormulaConverter. Without a template, Pandoc
+/// converts the content. Everything around the conversion is the same for both: the
 /// text, the notice that AI generated it, the save dialog, and what the user hears about the export.
 /// After the save dialog, the export runs apart from the window, so that the user may go on elsewhere
 /// meanwhile; its notification shows the steps of the AI task and lets the user cancel it.
@@ -150,7 +151,7 @@ public static class DocumentExport
             // With a template, the content was read above:
             isWritten = await Task.Run(() => documentTemplate is null || wordContent is null
                 ? PandocExport.ConvertAsync(rustService, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), response.SaveFilePath, format)
-                : FillAndWriteIntoTemplateAsync(documentTemplate, markdownContent, markdownText, wordContent, disclosure, response.SaveFilePath, filling, progress, token), token);
+                : FillAndWriteIntoTemplateAsync(rustService, documentTemplate, markdownContent, markdownText, wordContent, disclosure, response.SaveFilePath, filling, progress, token), token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -243,6 +244,7 @@ public static class DocumentExport
     /// cannot be read, the export fails as a whole, and a warning that the content takes the place of the sample text
     /// would be wrong.
     /// </remarks>
+    /// <param name="rustService">The Rust service, which Pandoc needs to convert the formulas.</param>
     /// <param name="documentTemplate">The template.</param>
     /// <param name="content">The content to export, as it came.</param>
     /// <param name="markdownText">The text to export, with the sources.</param>
@@ -254,7 +256,7 @@ public static class DocumentExport
     /// <param name="token">Tells that the user canceled the export.</param>
     /// <returns>Whether the document was written.</returns>
     /// <exception cref="OperationCanceledException">The user canceled the export.</exception>
-    private static async Task<bool> FillAndWriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, WordContent wordContent, string disclosure, string targetPath, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
+    private static async Task<bool> FillAndWriteIntoTemplateAsync(RustService rustService, DocumentTemplate documentTemplate, IContent content, string markdownText, WordContent wordContent, string disclosure, string targetPath, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
     {
         WordTemplateFilling? templateFilling = null;
         var holdsPlaceholderOfTheContent = false;
@@ -273,7 +275,8 @@ public static class DocumentExport
             progress.Report(string.Empty);
         }
 
-        var isWritten = await WriteIntoTemplateAsync(documentTemplate, content, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), targetPath, filling is null ? null : wordContent, templateFilling, holdsPlaceholderOfTheContent, token);
+        var conversion = await WordFormulaConverter.ConvertAsync(rustService, wordContent, templateFilling?.Plan, token);
+        var isWritten = await WriteIntoTemplateAsync(documentTemplate, content, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), targetPath, filling is null ? null : wordContent, templateFilling, holdsPlaceholderOfTheContent, conversion.Formulas, token);
         if (isWritten && whyNotFilled is not null)
             await TellWhyNotFilledAsync(documentTemplate, whyNotFilled);
 
@@ -445,9 +448,10 @@ public static class DocumentExport
     /// <param name="wordContent">The text to export, split into its blocks, as the AI task read it, with the notice apart; null without a plan.</param>
     /// <param name="filling">What goes where, see DocumentTemplateFillingService; null to write the text into the placeholder of the content of a prepared template, or in place of the sample text of any other, whose placeholders are filled before.</param>
     /// <param name="holdsPlaceholderOfTheContent">Whether a placeholder of AI Studio takes the content, so that the content goes there when the plan cannot fill the template.</param>
+    /// <param name="formulas">The Word formulas of the text and of what the AI task wrote.</param>
     /// <param name="token">Tells that the user canceled the export.</param>
     /// <exception cref="OperationCanceledException">The user canceled the export; the target then holds nothing of it.</exception>
-    private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, WordContent? wordContent, WordTemplateFilling? filling, bool holdsPlaceholderOfTheContent, CancellationToken token)
+    private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, WordContent? wordContent, WordTemplateFilling? filling, bool holdsPlaceholderOfTheContent, WordFormulas formulas, CancellationToken token)
     {
         try
         {
@@ -456,11 +460,11 @@ public static class DocumentExport
             bool isWritten;
             if (wordContent is not null && filling is not null)
             {
-                result = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, wordContent, filling, headingLevels, LOGGER, token);
+                result = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, wordContent, filling, headingLevels, LOGGER, token, formulas);
                 isWritten = result.Outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
             }
             else
-                isWritten = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, token, PlaceholderOptions());
+                isWritten = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, token, PlaceholderOptions(), formulas);
 
             if (!isWritten)
             {

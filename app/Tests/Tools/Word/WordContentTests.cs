@@ -47,6 +47,24 @@ public sealed class WordContentTests
     }
 
     [Test]
+    public void TheContentKnowsEveryFormulaOfTheExport()
+    {
+        var content = WordContent.Of("With $a$, $a$, and $$b$$.\n\n- $$c$$\n\n| $d$ |\n|---|\n| **$e$** |\n\n\\[\nf\n\\]\n\nNo formula: `$x$`.[^1]\n\n[^1]: Note $g$.", "Written by AI: $h$.");
+        var plan = new WordFillPlan(
+            new Dictionary<string, WordSlotFill>(),
+            new Dictionary<string, WordRegionFill> { ["R1"] = new(0, 0, [], [[new WordCellFill([], "Cell $i$"), new WordCellFill([], string.Empty)]]) },
+            [],
+            ["Anew:\n\n$$\na\n$$"]);
+
+        WordFormula[] ofTheContent = [new("a", false), new("b", false), new("c", true), new("d", false), new("e", false), new("f", true), new("g", false), new("h", false)];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(content.FormulasOf(null), Is.EquivalentTo(ofTheContent), "Each one counts once.");
+            Assert.That(content.FormulasOf(plan), Is.EquivalentTo(ofTheContent.Concat([new("i", false), new("a", true)])), "The same formula on a line of its own is another one.");
+        }
+    }
+
+    [Test]
     public void FootnotesAndTargetsOfLinksAreNoBlocks()
     {
         var content = WordContent.Of("Mars is red.[^1] See [NASA][nasa].\n\n[nasa]: https://example.org/nasa\n\n[^1]: Its dust holds iron oxide.");

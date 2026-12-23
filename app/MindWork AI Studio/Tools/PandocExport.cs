@@ -23,8 +23,8 @@ public static class PandocExport
     /// <param name="markdownText">The Markdown text to convert.</param>
     /// <param name="targetFilePath">Where to write the document.</param>
     /// <param name="format">The format to write. Must be a format which uses Pandoc.</param>
-    /// <param name="token">The token to cancel the conversion.</param>
-    /// <returns>True, when the document was written.</returns>
+    /// <param name="token">The token to cancel the conversion, which stops Pandoc.</param>
+    /// <returns>True, when the document was written; false as well when the conversion was canceled.</returns>
     public static async Task<bool> ConvertAsync(RustService rustService, string markdownText, string targetFilePath, FileExportFormat format, CancellationToken token = default)
     {
         if (!format.UsesPandoc)
@@ -42,6 +42,9 @@ public static class PandocExport
                 LOGGER.LogError("Failed to start Pandoc process.");
                 return false;
             }
+
+            // Without this, Pandoc would run on after the conversion was canceled:
+            await using var stop = token.Register(static state => Stop((Process)state!), process);
 
             // Read output streams asynchronously while the process runs (prevents deadlock):
             var outputTask = process.StandardOutput.ReadToEndAsync(token);
@@ -71,10 +74,28 @@ public static class PandocExport
             LOGGER.LogInformation("Pandoc conversion to {ExportFormat} successful.", format);
             return true;
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            LOGGER.LogInformation("The conversion to {ExportFormat} was canceled.", format);
+            return false;
+        }
         catch (Exception ex)
         {
             LOGGER.LogError(ex, "Error during {ExportFormat} conversion.", format);
             return false;
+        }
+    }
+
+    private static void Stop(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception exception)
+        {
+            // Pandoc may have ended by itself in the meantime:
+            LOGGER.LogDebug(exception, "Pandoc could not be stopped.");
         }
     }
 

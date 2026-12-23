@@ -2,12 +2,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
-using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
 namespace AIStudio.Tests.Tools;
@@ -25,7 +23,7 @@ public sealed partial class PandocExportTests
 {
     private const string PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-    private readonly RustService rustService = new(new RuntimeOfTheTest());
+    private readonly RustService rustService = new(new PandocTestRuntime());
     private string folder = string.Empty;
 
     [SetUp]
@@ -510,17 +508,4 @@ public sealed partial class PandocExportTests
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
-
-    /// <summary>
-    /// Answers what the export asks the runtime, with a data directory which holds no Pandoc.
-    /// </summary>
-    private sealed class RuntimeOfTheTest : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(request.RequestUri!.AbsolutePath switch
-        {
-            "/system/directories/data" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(TestHost.DATA_DIRECTORY) },
-            "/system/runtime/info" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new RuntimeInfoResponse(string.Empty, string.Empty, default, default, null), RustService.JSON_OPTIONS)) },
-            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
-        });
-    }
 }

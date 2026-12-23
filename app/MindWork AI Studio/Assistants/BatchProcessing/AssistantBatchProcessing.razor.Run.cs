@@ -407,13 +407,14 @@ public partial class AssistantBatchProcessing
     private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, string resultFilePath, string resultText, string aiAnswer, string disclosure, ResultTemplateFilling? templateFilling, CancellationToken token)
     {
         var headingLevels = MarkdownWordConverter.HeadingLevelsOf(aiAnswer);
+        var content = WordContent.Of(aiAnswer, disclosure);
         if (templateFilling is not null)
         {
-            var content = WordContent.Of(aiAnswer, disclosure);
             var preparation = await this.TemplateFillingService.PrepareAsync(templatePath, content, templateFilling.Source, templateFilling.PromptInjectionScope, null, token);
             if (preparation.Filling is { } filling)
             {
-                var result = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token);
+                var filledFormulas = (await WordFormulaConverter.ConvertAsync(this.RustService, content, filling.Plan, token)).Formulas;
+                var result = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token, filledFormulas);
                 if (result.Outcome is not WordFillOutcome.FILLED and not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE)
                     fileResult.Notice = this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent);
 
@@ -431,7 +432,8 @@ public partial class AssistantBatchProcessing
         }
 
         var placeholders = new WordPlaceholderFallbackOptions(this.SettingsManager.ConfigurationData.DocumentTemplateFilling.UnfilledFields, Tools.PluginSystem.I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
-        return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token, placeholders);
+        var formulas = (await WordFormulaConverter.ConvertAsync(this.RustService, content, null, token)).Formulas;
+        return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token, placeholders, formulas);
     }
 
     /// <summary>
