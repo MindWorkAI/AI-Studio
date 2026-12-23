@@ -2230,6 +2230,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESEARCHAVAILABILITY::
 -- Your organization has switched the tool 'Web Search' off. Therefore, the lab cannot research the event on the web.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESEARCHAVAILABILITY::T1823760665::INFORMAL"] = "Your organization has switched the tool 'Web Search' off. Therefore, the lab cannot research the event on the web."
 
+-- Only self-hosted providers may use the tool 'Web Search', and the selected provider is not self-hosted. Therefore, the lab cannot research the event on the web.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESEARCHAVAILABILITY::T2848087320"] = "Only self-hosted providers may use the tool 'Web Search', and the selected provider is not self-hosted. Therefore, the lab cannot research the event on the web."
+
 -- The tool 'Web Search' is not available in the BeyondFacts Lab. Therefore, the lab cannot research the event on the web.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLRESEARCHAVAILABILITY::T4133073030"] = "The tool 'Web Search' is not available in the BeyondFacts Lab. Therefore, the lab cannot research the event on the web."
 
@@ -10726,6 +10729,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MANAGEDTOOLSWARNING::T1319635088"] = "Som
 -- Some tools selected for this run are not fully configured and stay unused: {0}. Please complete their settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MANAGEDTOOLSWARNING::T1319635088::INFORMAL"] = "Some tools selected for this run are not fully configured and stay unused: {0}. Please complete their settings."
 
+-- Some tools selected for this run return data which only self-hosted providers may get, so they stay unused: {0}. Please choose a self-hosted provider to use them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MANAGEDTOOLSWARNING::T1932303655"] = "Some tools selected for this run return data which only self-hosted providers may get, so they stay unused: {0}. Please choose a self-hosted provider to use them."
+
+-- Some tools selected for this run return data which only self-hosted providers may get, so they stay unused: {0}. Please choose a self-hosted provider to use them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MANAGEDTOOLSWARNING::T1932303655::INFORMAL"] = "Some tools selected for this run return data which only self-hosted providers may get, so they stay unused: {0}. Please choose a self-hosted provider to use them."
+
 -- Not all tools selected for this run can be used with the chosen AI provider: {0}. Please choose a provider with a higher confidence level to use all of them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MANAGEDTOOLSWARNING::T2430645786"] = "Not all tools selected for this run can be used with the chosen AI provider: {0}. Please choose a provider with a higher confidence level to use all of them."
 
@@ -12565,6 +12574,123 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLDEFAULTSCONFIGURATION::T948842182"] =
 -- Choose which tools should be preselected for new chats.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLDEFAULTSCONFIGURATION::T948842182::INFORMAL"] = "Choose which tools should be preselected for new chats."
 
+-- And {0} more
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCHANGELIST::T2747771461"] = "And {0} more"
+
+-- AI Studio does not run tools of plugins which change data yet.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCOLLECTIONLIST::T1100639699"] = "AI Studio does not run tools of plugins which change data yet."
+
+-- Only self-hosted providers may get what the tools return
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCOLLECTIONLIST::T1381810650"] = "Only self-hosted providers may get what the tools return"
+
+-- Providers need at least this confidence level: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCOLLECTIONLIST::T2033823309"] = "Providers need at least this confidence level: {0}"
+
+-- Cloud providers may get what the tools return as well
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCOLLECTIONLIST::T2948416709"] = "Cloud providers may get what the tools return as well"
+
+-- The plugin asks for no minimum confidence level of the provider
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCOLLECTIONLIST::T4116971768"] = "The plugin asks for no minimum confidence level of the provider"
+
+-- Secret, the plugin cannot read it
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCONNECTIONLIST::T1306114511"] = "Secret, the plugin cannot read it"
+
+-- The plugin can read this value
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCONNECTIONLIST::T2417069340"] = "The plugin can read this value"
+
+-- The plugin asks you for the following values. The code of the plugin never sees your passwords and other secrets: AI Studio keeps them in the keyring of your system.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCONNECTIONLIST::T3406103581"] = "The plugin asks you for the following values. The code of the plugin never sees your passwords and other secrets: AI Studio keeps them in the keyring of your system."
+
+-- The plugin asks you for the following values. The code of the plugin never sees your passwords and other secrets: AI Studio keeps them in the keyring of your system.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINCONNECTIONLIST::T3406103581::INFORMAL"] = "The plugin asks you for the following values. The code of the plugin never sees your passwords and other secrets: AI Studio keeps them in the keyring of your system."
+
+-- Version
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T1573770551"] = "Version"
+
+-- Copies the whole hash to the clipboard
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T1940016540"] = "Copies the whole hash to the clipboard"
+
+-- Authors
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T1985367263"] = "Authors"
+
+-- Approval
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T2660226886"] = "Approval"
+
+-- Hash of all files
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T3434820802"] = "Hash of all files"
+
+-- Namespace
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T3576578624"] = "Namespace"
+
+-- No authors specified
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T3586343532"] = "No authors specified"
+
+-- Approved by {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T368022905"] = "Approved by {0}"
+
+-- Approved at {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T4028408885"] = "Approved at {0}"
+
+-- Consent
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T4259133533"] = "Consent"
+
+-- Origin
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T529732719"] = "Origin"
+
+-- Consent to an earlier version
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFACTSTABLE::T938272617"] = "Consent to an earlier version"
+
+-- AI Studio removed suspicious passages from what this plugin tells the AI. They concern: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFINDINGS::T1549286887"] = "AI Studio removed suspicious passages from what this plugin tells the AI. They concern: {0}"
+
+-- AI Studio could not check what this plugin tells the AI for suspicious passages. It tries again as soon as the plugins load the next time.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINFINDINGS::T1847343777"] = "AI Studio could not check what this plugin tells the AI for suspicious passages. It tries again as soon as the plugins load the next time."
+
+-- Collection: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINMODELINSTRUCTIONS::T1107344143"] = "Collection: {0}"
+
+-- Instructions for the AI
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINMODELINSTRUCTIONS::T1147079078"] = "Instructions for the AI"
+
+-- Tool: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINMODELINSTRUCTIONS::T160942937"] = "Tool: {0}"
+
+-- Description for the AI
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINMODELINSTRUCTIONS::T2783127285"] = "Description for the AI"
+
+-- What the AI passes to the tool
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINMODELINSTRUCTIONS::T465453039"] = "What the AI passes to the tool"
+
+-- The plugin asks for no permissions. It has no access to files, the network, or other programs, and works only with what the AI passes to it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINPERMISSIONLIST::T2020176511"] = "The plugin asks for no permissions. It has no access to files, the network, or other programs, and works only with what the AI passes to it."
+
+-- Reason given by the author: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINPERMISSIONLIST::T2082752475"] = "Reason given by the author: {0}"
+
+-- Review and allow
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINSECURITYCARD::T1453293997"] = "Review and allow"
+
+-- {0} (1 tool)
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINSECURITYCARD::T1487958577"] = "{0} (1 tool)"
+
+-- Technical Details
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINSECURITYCARD::T2769062110"] = "Technical Details"
+
+-- Tool Plugin Security
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINSECURITYCARD::T3072787680"] = "Tool Plugin Security"
+
+-- Show what the plugin does
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINSECURITYCARD::T3382613661"] = "Show what the plugin does"
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINSECURITYCARD::T3448155331"] = "Close"
+
+-- {0} ({1} tools)
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLPLUGINSECURITYCARD::T3948168318"] = "{0} ({1} tools)"
+
+-- Only self-hosted providers may get what this tool returns, and not all selected providers are self-hosted.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLSELECTION::T1400348619"] = "Only self-hosted providers may get what this tool returns, and not all selected providers are self-hosted."
+
 -- Tool changes are locked while a response is running. Your current selection is shown below and applies again from the next message once the run is finished.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLSELECTION::T1688023907"] = "Tool changes are locked while a response is running. Your current selection is shown below and applies again from the next message once the run is finished."
 
@@ -12603,6 +12729,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLSELECTION::T3794167684::INFORMAL"] = 
 
 -- No tools are available in this context.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLSELECTION::T3904490680"] = "No tools are available in this context."
+
+-- Only self-hosted providers may get what this tool returns, and the selected provider is not self-hosted.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLSELECTION::T4027067628"] = "Only self-hosted providers may get what this tool returns, and the selected provider is not self-hosted."
 
 -- This tool requires provider confidence {0}. The selected provider has {1}.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLSELECTION::T4097602620"] = "This tool requires provider confidence {0}. The selected provider has {1}."
@@ -19348,6 +19477,69 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T920703436"] = "When you
 -- When you send your next message, AI Studio searches your data sources and adds what it finds here.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T920703436::INFORMAL"] = "When you send your next message, AI Studio searches your data sources and adds what it finds here."
 
+-- A tool plugin gives the AI new tools, whose code runs on your computer without access to anything but the permissions listed here. The names, the descriptions, the authors, and the version come from the plugin, and AI Studio cannot verify them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T1730827604"] = "A tool plugin gives the AI new tools, whose code runs on your computer without access to anything but the permissions listed here. The names, the descriptions, the authors, and the version come from the plugin, and AI Studio cannot verify them."
+
+-- A tool plugin gives the AI new tools, whose code runs on your computer without access to anything but the permissions listed here. The names, the descriptions, the authors, and the version come from the plugin, and AI Studio cannot verify them.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T1730827604::INFORMAL"] = "A tool plugin gives the AI new tools, whose code runs on your computer without access to anything but the permissions listed here. The names, the descriptions, the authors, and the version come from the plugin, and AI Studio cannot verify them."
+
+-- Enable plugin
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T2057806005"] = "Enable plugin"
+
+-- Permissions
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T2264989059"] = "Permissions"
+
+-- These parts differ from the version you allowed. What follows below describes the new version.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T2417272960"] = "These parts differ from the version you allowed. What follows below describes the new version."
+
+-- These parts differ from the version you allowed. What follows below describes the new version.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T2417272960::INFORMAL"] = "These parts differ from the version you allowed. What follows below describes the new version."
+
+-- Tools
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T2499909372"] = "Tools"
+
+-- Tool plugin: {0}
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T2734534586"] = "Tool plugin: {0}"
+
+-- The AI reads exactly these texts when it may use the tools.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T2801980907"] = "The AI reads exactly these texts when it may use the tools."
+
+-- Tool plugin
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T2854827770"] = "Tool plugin"
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T3448155331"] = "Close"
+
+-- Allow and enable
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T3462151798"] = "Allow and enable"
+
+-- What changed
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T3895743811"] = "What changed"
+
+-- AI Studio is still checking this plugin. Please try again in a moment.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T4013865779"] = "AI Studio is still checking this plugin. Please try again in a moment."
+
+-- AI Studio is still checking this plugin. Please try again in a moment.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T4013865779::INFORMAL"] = "AI Studio is still checking this plugin. Please try again in a moment."
+
+-- AI Studio could not enable the plugin.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T4227111350"] = "AI Studio could not enable the plugin."
+
+-- This version of the plugin is not in use anymore, e.g., because the plugin changed meanwhile. Please close this window and open it again to see the current version.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T479893720"] = "This version of the plugin is not in use anymore, e.g., because the plugin changed meanwhile. Please close this window and open it again to see the current version."
+
+-- This version of the plugin is not in use anymore, e.g., because the plugin changed meanwhile. Please close this window and open it again to see the current version.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T479893720::INFORMAL"] = "This version of the plugin is not in use anymore, e.g., because the plugin changed meanwhile. Please close this window and open it again to see the current version."
+
+-- What the plugin tells the AI
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T500092574"] = "What the plugin tells the AI"
+
+-- Credentials and other values
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T614771616"] = "Credentials and other values"
+
+-- Cancel
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLPLUGINCONSENTDIALOG::T900713019"] = "Cancel"
+
 -- Run without these tools
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::TOOLRUNCONSENTDIALOG::T1297164730"] = "Run without these tools"
 
@@ -22027,6 +22219,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T1110
 -- Visual Briefing Assistant: Turn source material into an interactive briefing
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T1217946647"] = "Visual Briefing Assistant: Turn source material into an interactive briefing"
 
+-- Tool plugins: Let the AI use tools which plugins add, for example to look up data of your organization
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T1333611454"] = "Tool plugins: Let the AI use tools which plugins add, for example to look up data of your organization"
+
+-- Tool plugins: Let the AI use tools which plugins add, for example to look up data of your organization
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T1333611454::INFORMAL"] = "Tool plugins: Let the AI use tools which plugins add, for example to look up data of your organization"
+
 -- Writer Mode: Experiments about how to write long texts using AI
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T158702544"] = "Writer Mode: Experiments about how to write long texts using AI"
 
@@ -24220,8 +24418,485 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINTYPEEXTENSIONS::T232156399
 -- Language plugin
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINTYPEEXTENSIONS::T2370593926"] = "Language plugin"
 
+-- Tool plugin
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINTYPEEXTENSIONS::T2854827770"] = "Tool plugin"
+
 -- Configuration plugin
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::PLUGINTYPEEXTENSIONS::T3353383632"] = "Configuration plugin"
+
+-- This tool requires a provider with a higher confidence, so AI Studio did not run it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::PLUGINTOOLIMPLEMENTATION::T125905419"] = "This tool requires a provider with a higher confidence, so AI Studio did not run it."
+
+-- This tool returns data which only self-hosted providers may get, so AI Studio did not run it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::PLUGINTOOLIMPLEMENTATION::T2761071336"] = "This tool returns data which only self-hosted providers may get, so AI Studio did not run it."
+
+-- The plugin '{1}' uses the namespace '{0}' as well, so AI Studio uses neither of them. Please remove one of the two plugins.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T1895470906"] = "The plugin '{1}' uses the namespace '{0}' as well, so AI Studio uses neither of them. Please remove one of the two plugins."
+
+-- The plugin '{1}' uses the namespace '{0}' as well, so AI Studio uses neither of them. Please remove one of the two plugins.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T1895470906::INFORMAL"] = "The plugin '{1}' uses the namespace '{0}' as well, so AI Studio uses neither of them. Please remove one of the two plugins."
+
+-- Your organization only allows approved tool plugins.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T2681348372"] = "Your organization only allows approved tool plugins."
+
+-- Your organization only allows approved tool plugins.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T2681348372::INFORMAL"] = "Your organization only allows approved tool plugins."
+
+-- The plugin may not be used.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T2951339753"] = "The plugin may not be used."
+
+-- The permission '{0}' is of the kind '{1}', which is not allowed for tool plugins you installed yourself.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T3436443455"] = "The permission '{0}' is of the kind '{1}', which is not allowed for tool plugins you installed yourself."
+
+-- The permission '{0}' is of the kind '{1}', which is not allowed for tool plugins you installed yourself.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T3436443455::INFORMAL"] = "The permission '{0}' is of the kind '{1}', which is not allowed for tool plugins you installed yourself."
+
+-- The plugin '{1}' of your organization uses the namespace '{0}' as well and takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T412921994"] = "The plugin '{1}' of your organization uses the namespace '{0}' as well and takes precedence."
+
+-- The plugin '{1}' of your organization uses the namespace '{0}' as well and takes precedence.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T412921994::INFORMAL"] = "The plugin '{1}' of your organization uses the namespace '{0}' as well and takes precedence."
+
+-- The permission '{0}' is not allowed: {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINBLOCKREASON::T4185057959"] = "The permission '{0}' is not allowed: {1}"
+
+-- Permissions
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCHANGEAREAEXTENSIONS::T2264989059"] = "Permissions"
+
+-- Tools
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCHANGEAREAEXTENSIONS::T2499909372"] = "Tools"
+
+-- Collections
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCHANGEAREAEXTENSIONS::T2598807910"] = "Collections"
+
+-- Namespace
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCHANGEAREAEXTENSIONS::T3576578624"] = "Namespace"
+
+-- Files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCHANGEAREAEXTENSIONS::T3877444400"] = "Files"
+
+-- Connections
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCHANGEAREAEXTENSIONS::T635123262"] = "Connections"
+
+-- Removed
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCHANGEKINDEXTENSIONS::T1889693307"] = "Removed"
+
+-- Changed
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCHANGEKINDEXTENSIONS::T2311397435"] = "Changed"
+
+-- New
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCHANGEKINDEXTENSIONS::T2334404017"] = "New"
+
+-- The tool plugin refused the call without giving a reason.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINCONTEXT::T298298877"] = "The tool plugin refused the call without giving a reason."
+
+-- The collection '{0}' has no tools. Please add at least one tool, or remove the collection.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1011331843"] = "The collection '{0}' has no tools. Please add at least one tool, or remove the collection."
+
+-- The collection '{0}' has no tools. Please add at least one tool, or remove the collection.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1011331843::INFORMAL"] = "The collection '{0}' has no tools. Please add at least one tool, or remove the collection."
+
+-- The key '{1}' of the table {0} is too long for the namespace: the name '{2}' has {3} characters, and the name of a tool or collection has at most {4}. Please shorten the key to at most {5} characters.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1058586487"] = "The key '{1}' of the table {0} is too long for the namespace: the name '{2}' has {3} characters, and the name of a tool or collection has at most {4}. Please shorten the key to at most {5} characters."
+
+-- The key '{1}' of the table {0} is too long for the namespace: the name '{2}' has {3} characters, and the name of a tool or collection has at most {4}. Please shorten the key to at most {5} characters.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1058586487::INFORMAL"] = "The key '{1}' of the table {0} is too long for the namespace: the name '{2}' has {3} characters, and the name of a tool or collection has at most {4}. Please shorten the key to at most {5} characters."
+
+-- The field {0} has the value '{1}', which is not valid. Valid values are {2}. Please use one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1224861435"] = "The field {0} has the value '{1}', which is not valid. Valid values are {2}. Please use one of them."
+
+-- The field {0} has the value '{1}', which is not valid. Valid values are {2}. Please use one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1224861435::INFORMAL"] = "The field {0} has the value '{1}', which is not valid. Valid values are {2}. Please use one of them."
+
+-- The tool '{0}' belongs to no collection. Please add it to the field Tools of exactly one collection.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T133910580"] = "The tool '{0}' belongs to no collection. Please add it to the field Tools of exactly one collection."
+
+-- The tool '{0}' belongs to no collection. Please add it to the field Tools of exactly one collection.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T133910580::INFORMAL"] = "The tool '{0}' belongs to no collection. Please add it to the field Tools of exactly one collection."
+
+-- The sentence {0} has a single brace which opens or closes no placeholder. Please write two braces for a brace of its own.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1350197412"] = "The sentence {0} has a single brace which opens or closes no placeholder. Please write two braces for a brace of its own."
+
+-- The sentence {0} has a single brace which opens or closes no placeholder. Please write two braces for a brace of its own.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1350197412::INFORMAL"] = "The sentence {0} has a single brace which opens or closes no placeholder. Please write two braces for a brace of its own."
+
+-- The plugin could not run from the copy of its files which AI Studio keeps: {0} The name of a module in require has to match the name of its file exactly, also in upper and lower case, and uses forward slashes.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1407145119"] = "The plugin could not run from the copy of its files which AI Studio keeps: {0} The name of a module in require has to match the name of its file exactly, also in upper and lower case, and uses forward slashes."
+
+-- The field {0} lists no value. Please list at least one value, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1499114577"] = "The field {0} lists no value. Please list at least one value, or leave it out."
+
+-- The field {0} lists no value. Please list at least one value, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1499114577::INFORMAL"] = "The field {0} lists no value. Please list at least one value, or leave it out."
+
+-- The field {0} names '{1}', which is no property of this object. Please declare the property, or remove the name.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T151150127"] = "The field {0} names '{1}', which is no property of this object. Please declare the property, or remove the name."
+
+-- The field {0} names '{1}', which is no property of this object. Please declare the property, or remove the name.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T151150127::INFORMAL"] = "The field {0} names '{1}', which is no property of this object. Please declare the property, or remove the name."
+
+-- The field {0} is no text. Please write it as a text, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T164877665"] = "The field {0} is no text. Please write it as a text, or leave it out."
+
+-- The field {0} is no text. Please write it as a text, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T164877665::INFORMAL"] = "The field {0} is no text. Please write it as a text, or leave it out."
+
+-- The files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please remove the files it does not need.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1689396469"] = "The files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please remove the files it does not need."
+
+-- The files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please remove the files it does not need.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1689396469::INFORMAL"] = "The files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please remove the files it does not need."
+
+-- The permission '{0}' has the kind '{1}', which needs a newer version of AI Studio. Please update AI Studio, or remove the permission.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1713886454"] = "The permission '{0}' has the kind '{1}', which needs a newer version of AI Studio. Please update AI Studio, or remove the permission."
+
+-- The permission '{0}' has the kind '{1}', which needs a newer version of AI Studio. Please update AI Studio, or remove the permission.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1713886454::INFORMAL"] = "The permission '{0}' has the kind '{1}', which needs a newer version of AI Studio. Please update AI Studio, or remove the permission."
+
+-- The field {0} names '{1}' twice. Please remove one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1770123534"] = "The field {0} names '{1}' twice. Please remove one of them."
+
+-- The field {0} names '{1}' twice. Please remove one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1770123534::INFORMAL"] = "The field {0} names '{1}' twice. Please remove one of them."
+
+-- The field {0} has the type '{1}', but the parameters of a tool are an object. Please describe them with the type object.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1834552373"] = "The field {0} has the type '{1}', but the parameters of a tool are an object. Please describe them with the type object."
+
+-- The field {0} has the type '{1}', but the parameters of a tool are an object. Please describe them with the type object.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1834552373::INFORMAL"] = "The field {0} has the type '{1}', but the parameters of a tool are an object. Please describe them with the type object."
+
+-- The field {0} is no list of texts. Please write it as a list of texts, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1875013317"] = "The field {0} is no list of texts. Please write it as a list of texts, or leave it out."
+
+-- The field {0} is no list of texts. Please write it as a list of texts, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1875013317::INFORMAL"] = "The field {0} is no list of texts. Please write it as a list of texts, or leave it out."
+
+-- The plugin contains two files named '{0}', written in two different Unicode normalizations. Please rename one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1980037929"] = "The plugin contains two files named '{0}', written in two different Unicode normalizations. Please rename one of them."
+
+-- The plugin contains two files named '{0}', written in two different Unicode normalizations. Please rename one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T1980037929::INFORMAL"] = "The plugin contains two files named '{0}', written in two different Unicode normalizations. Please rename one of them."
+
+-- The field {0} is missing or is no list of texts. Please add it as a list of texts.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2092590079"] = "The field {0} is missing or is no list of texts. Please add it as a list of texts."
+
+-- The field {0} is missing or is no list of texts. Please add it as a list of texts.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2092590079::INFORMAL"] = "The field {0} is missing or is no list of texts. Please add it as a list of texts."
+
+-- The tool '{0}' uses the permission '{1}', which the table PERMISSIONS does not declare. Please declare the permission, or remove it from Uses.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2105115221"] = "The tool '{0}' uses the permission '{1}', which the table PERMISSIONS does not declare. Please declare the permission, or remove it from Uses."
+
+-- The tool '{0}' uses the permission '{1}', which the table PERMISSIONS does not declare. Please declare the permission, or remove it from Uses.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2105115221::INFORMAL"] = "The tool '{0}' uses the permission '{1}', which the table PERMISSIONS does not declare. Please declare the permission, or remove it from Uses."
+
+-- The file plugin.lua changed while AI Studio loaded the plugin. AI Studio loads the plugin again once its files no longer change.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T224106204"] = "The file plugin.lua changed while AI Studio loaded the plugin. AI Studio loads the plugin again once its files no longer change."
+
+-- The Lua file '{0}' is not valid UTF-8. Please save it in the encoding UTF-8.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2248802780"] = "The Lua file '{0}' is not valid UTF-8. Please save it in the encoding UTF-8."
+
+-- The Lua file '{0}' is not valid UTF-8. Please save it in the encoding UTF-8.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2248802780::INFORMAL"] = "The Lua file '{0}' is not valid UTF-8. Please save it in the encoding UTF-8."
+
+-- The table TOOLS declares no tool. Please add at least one tool.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2386784670"] = "The table TOOLS declares no tool. Please add at least one tool."
+
+-- The table TOOLS declares no tool. Please add at least one tool.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2386784670::INFORMAL"] = "The table TOOLS declares no tool. Please add at least one tool."
+
+-- The table {0} has the key '{1}'. A key starts with a lowercase letter, followed by lowercase letters, digits, or single underscores, and has at most {2} characters. Please rename it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2526919289"] = "The table {0} has the key '{1}'. A key starts with a lowercase letter, followed by lowercase letters, digits, or single underscores, and has at most {2} characters. Please rename it."
+
+-- The table {0} has the key '{1}'. A key starts with a lowercase letter, followed by lowercase letters, digits, or single underscores, and has at most {2} characters. Please rename it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2526919289::INFORMAL"] = "The table {0} has the key '{1}'. A key starts with a lowercase letter, followed by lowercase letters, digits, or single underscores, and has at most {2} characters. Please rename it."
+
+-- The field {0} is missing or empty. Every tool describes in whole sentences what a call will do, as a text or a list of texts. Please add it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2646037952"] = "The field {0} is missing or empty. Every tool describes in whole sentences what a call will do, as a text or a list of texts. Please add it."
+
+-- The field {0} is missing or empty. Every tool describes in whole sentences what a call will do, as a text or a list of texts. Please add it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2646037952::INFORMAL"] = "The field {0} is missing or empty. Every tool describes in whole sentences what a call will do, as a text or a list of texts. Please add it."
+
+-- The collection '{0}' has tools which use permissions, so it has to state the field {1}. Valid values are {2}. Please add it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2646506276"] = "The collection '{0}' has tools which use permissions, so it has to state the field {1}. Valid values are {2}. Please add it."
+
+-- The collection '{0}' has tools which use permissions, so it has to state the field {1}. Valid values are {2}. Please add it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2646506276::INFORMAL"] = "The collection '{0}' has tools which use permissions, so it has to state the field {1}. Valid values are {2}. Please add it."
+
+-- The permission '{0}' names the connection '{1}', which the table CONNECTIONS does not declare. Please declare the connection, or correct its name.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2648373093"] = "The permission '{0}' names the connection '{1}', which the table CONNECTIONS does not declare. Please declare the connection, or correct its name."
+
+-- The permission '{0}' names the connection '{1}', which the table CONNECTIONS does not declare. Please declare the connection, or correct its name.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2648373093::INFORMAL"] = "The permission '{0}' names the connection '{1}', which the table CONNECTIONS does not declare. Please declare the connection, or correct its name."
+
+-- The plugin has {0} files, and a tool plugin has at most {1}. Please remove the files it does not need.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2851931859"] = "The plugin has {0} files, and a tool plugin has at most {1}. Please remove the files it does not need."
+
+-- The plugin has {0} files, and a tool plugin has at most {1}. Please remove the files it does not need.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2851931859::INFORMAL"] = "The plugin has {0} files, and a tool plugin has at most {1}. Please remove the files it does not need."
+
+-- The field {0} has the value '{1}', which is no whole number of 0 or more. Please correct it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2871542881"] = "The field {0} has the value '{1}', which is no whole number of 0 or more. Please correct it."
+
+-- The field {0} has the value '{1}', which is no whole number of 0 or more. Please correct it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2871542881::INFORMAL"] = "The field {0} has the value '{1}', which is no whole number of 0 or more. Please correct it."
+
+-- The permission '{0}' holds something other than texts, numbers, true or false, and tables of them. Please remove it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2987537236"] = "The permission '{0}' holds something other than texts, numbers, true or false, and tables of them. Please remove it."
+
+-- The permission '{0}' holds something other than texts, numbers, true or false, and tables of them. Please remove it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T2987537236::INFORMAL"] = "The permission '{0}' holds something other than texts, numbers, true or false, and tables of them. Please remove it."
+
+-- The table {0} has the property '{1}'. The name of a property starts with a letter or an underscore, followed by letters, digits, or underscores, and has at most {2} characters. Please rename it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3112125128"] = "The table {0} has the property '{1}'. The name of a property starts with a letter or an underscore, followed by letters, digits, or underscores, and has at most {2} characters. Please rename it."
+
+-- The table {0} has the property '{1}'. The name of a property starts with a letter or an underscore, followed by letters, digits, or underscores, and has at most {2} characters. Please rename it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3112125128::INFORMAL"] = "The table {0} has the property '{1}'. The name of a property starts with a letter or an underscore, followed by letters, digits, or underscores, and has at most {2} characters. Please rename it."
+
+-- The field {0} is missing or is no table. Please add it as a table.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3182522215"] = "The field {0} is missing or is no table. Please add it as a table."
+
+-- The field {0} is missing or is no table. Please add it as a table.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3182522215::INFORMAL"] = "The field {0} is missing or is no table. Please add it as a table."
+
+-- The tables TOOLS and COLLECTIONS both have the key '{0}', but a tool and a collection cannot share a name. Please rename one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3217077876"] = "The tables TOOLS and COLLECTIONS both have the key '{0}', but a tool and a collection cannot share a name. Please rename one of them."
+
+-- The tables TOOLS and COLLECTIONS both have the key '{0}', but a tool and a collection cannot share a name. Please rename one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3217077876::INFORMAL"] = "The tables TOOLS and COLLECTIONS both have the key '{0}', but a tool and a collection cannot share a name. Please rename one of them."
+
+-- The table {0} has the field '{1}', which tool plugins do not know. Known fields are {2}. Please correct or remove it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3241208438"] = "The table {0} has the field '{1}', which tool plugins do not know. Known fields are {2}. Please correct or remove it."
+
+-- The table {0} has the field '{1}', which tool plugins do not know. Known fields are {2}. Please correct or remove it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3241208438::INFORMAL"] = "The table {0} has the field '{1}', which tool plugins do not know. Known fields are {2}. Please correct or remove it."
+
+-- The field {0} is neither true nor false. Please write true or false, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3372475429"] = "The field {0} is neither true nor false. Please write true or false, or leave it out."
+
+-- The field {0} is neither true nor false. Please write true or false, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3372475429::INFORMAL"] = "The field {0} is neither true nor false. Please write true or false, or leave it out."
+
+-- The field {0} is no text, or it is empty. Please write each sentence as a text.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3443116646"] = "The field {0} is no text, or it is empty. Please write each sentence as a text."
+
+-- The field {0} is no text, or it is empty. Please write each sentence as a text.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3443116646::INFORMAL"] = "The field {0} is no text, or it is empty. Please write each sentence as a text."
+
+-- The field {0} is greater than the field {1}. Please correct one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3483834918"] = "The field {0} is greater than the field {1}. Please correct one of them."
+
+-- The field {0} is greater than the field {1}. Please correct one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3483834918::INFORMAL"] = "The field {0} is greater than the field {1}. Please correct one of them."
+
+-- The sentence {0} has {1} characters, and a sentence has at most {2}. Please shorten it, or split it into several sentences.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3523220773"] = "The sentence {0} has {1} characters, and a sentence has at most {2}. Please shorten it, or split it into several sentences."
+
+-- The sentence {0} has {1} characters, and a sentence has at most {2}. Please shorten it, or split it into several sentences.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3523220773::INFORMAL"] = "The sentence {0} has {1} characters, and a sentence has at most {2}. Please shorten it, or split it into several sentences."
+
+-- The collection '{0}' names the tool '{1}', which the table TOOLS does not declare. Please declare the tool, or remove it from the collection.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3606807979"] = "The collection '{0}' names the tool '{1}', which the table TOOLS does not declare. Please declare the tool, or remove it from the collection."
+
+-- The collection '{0}' names the tool '{1}', which the table TOOLS does not declare. Please declare the tool, or remove it from the collection.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3606807979::INFORMAL"] = "The collection '{0}' names the tool '{1}', which the table TOOLS does not declare. Please declare the tool, or remove it from the collection."
+
+-- The schema {0} is nested more than {1} levels deep. Please flatten it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T372594545"] = "The schema {0} is nested more than {1} levels deep. Please flatten it."
+
+-- The schema {0} is nested more than {1} levels deep. Please flatten it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T372594545::INFORMAL"] = "The schema {0} is nested more than {1} levels deep. Please flatten it."
+
+-- The schema {0} has the keyword '{1}', which tool plugins do not support. Supported keywords are {2}. Please remove it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3734933299"] = "The schema {0} has the keyword '{1}', which tool plugins do not support. Supported keywords are {2}. Please remove it."
+
+-- The schema {0} has the keyword '{1}', which tool plugins do not support. Supported keywords are {2}. Please remove it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3734933299::INFORMAL"] = "The schema {0} has the keyword '{1}', which tool plugins do not support. Supported keywords are {2}. Please remove it."
+
+-- AI Studio could not read the files of the plugin: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3925720432"] = "AI Studio could not read the files of the plugin: {0}"
+
+-- The field NAMESPACE has the value '{0}'. A namespace starts with a lowercase letter, followed by 1 to 15 lowercase letters, digits, or underscores. Please choose such a namespace, and keep it once your plugin is in use: the selections and settings of its users refer to it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3999630226"] = "The field NAMESPACE has the value '{0}'. A namespace starts with a lowercase letter, followed by 1 to 15 lowercase letters, digits, or underscores. Please choose such a namespace, and keep it once your plugin is in use: the selections and settings of its users refer to it."
+
+-- The field NAMESPACE has the value '{0}'. A namespace starts with a lowercase letter, followed by 1 to 15 lowercase letters, digits, or underscores. Please choose such a namespace, and keep it once your plugin is in use: the selections and settings of its users refer to it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T3999630226::INFORMAL"] = "The field NAMESPACE has the value '{0}'. A namespace starts with a lowercase letter, followed by 1 to 15 lowercase letters, digits, or underscores. Please choose such a namespace, and keep it once your plugin is in use: the selections and settings of its users refer to it."
+
+-- The Lua files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please make the plugin smaller.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T4067674348"] = "The Lua files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please make the plugin smaller."
+
+-- The Lua files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please make the plugin smaller.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T4067674348::INFORMAL"] = "The Lua files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please make the plugin smaller."
+
+-- The plugin contains the link '{0}'. A tool plugin contains no symbolic links and no junctions, so that it runs exactly what was approved. Please replace the link by a copy of the file or folder it leads to.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T4081458449"] = "The plugin contains the link '{0}'. A tool plugin contains no symbolic links and no junctions, so that it runs exactly what was approved. Please replace the link by a copy of the file or folder it leads to."
+
+-- The plugin contains the link '{0}'. A tool plugin contains no symbolic links and no junctions, so that it runs exactly what was approved. Please replace the link by a copy of the file or folder it leads to.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T4081458449::INFORMAL"] = "The plugin contains the link '{0}'. A tool plugin contains no symbolic links and no junctions, so that it runs exactly what was approved. Please replace the link by a copy of the file or folder it leads to."
+
+-- The first sentence {0} names the optional parameter '{1}'. The first sentence always appears, so it names required parameters only. Please move the parameter into another sentence, or make it required.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T4191946107"] = "The first sentence {0} names the optional parameter '{1}'. The first sentence always appears, so it names required parameters only. Please move the parameter into another sentence, or make it required."
+
+-- The first sentence {0} names the optional parameter '{1}'. The first sentence always appears, so it names required parameters only. Please move the parameter into another sentence, or make it required.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T4191946107::INFORMAL"] = "The first sentence {0} names the optional parameter '{1}'. The first sentence always appears, so it names required parameters only. Please move the parameter into another sentence, or make it required."
+
+-- The field {0} is no number. Please write it as a number, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T419989045"] = "The field {0} is no number. Please write it as a number, or leave it out."
+
+-- The field {0} is no number. Please write it as a number, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T419989045::INFORMAL"] = "The field {0} is no number. Please write it as a number, or leave it out."
+
+-- The tool '{0}' belongs to the collections '{1}' and '{2}', but a tool belongs to exactly one collection. Please remove it from one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T462255090"] = "The tool '{0}' belongs to the collections '{1}' and '{2}', but a tool belongs to exactly one collection. Please remove it from one of them."
+
+-- The tool '{0}' belongs to the collections '{1}' and '{2}', but a tool belongs to exactly one collection. Please remove it from one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T462255090::INFORMAL"] = "The tool '{0}' belongs to the collections '{1}' and '{2}', but a tool belongs to exactly one collection. Please remove it from one of them."
+
+-- The schema {0} has the keyword '{1}', which does not fit its type '{2}'. Please remove the keyword, or change the type.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T530635092"] = "The schema {0} has the keyword '{1}', which does not fit its type '{2}'. Please remove the keyword, or change the type."
+
+-- The schema {0} has the keyword '{1}', which does not fit its type '{2}'. Please remove the keyword, or change the type.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T530635092::INFORMAL"] = "The schema {0} has the keyword '{1}', which does not fit its type '{2}'. Please remove the keyword, or change the type."
+
+-- The field {0} is missing or is no function. Please add the function which runs the tool, as Execute = function(args, ctx) followed by its code and end.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T551308039"] = "The field {0} is missing or is no function. Please add the function which runs the tool, as Execute = function(args, ctx) followed by its code and end."
+
+-- The field {0} is missing or is no function. Please add the function which runs the tool, as Execute = function(args, ctx) followed by its code and end.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T551308039::INFORMAL"] = "The field {0} is missing or is no function. Please add the function which runs the tool, as Execute = function(args, ctx) followed by its code and end."
+
+-- The field {0} is missing or is no text. Please add it as a text which is not empty.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T640141656"] = "The field {0} is missing or is no text. Please add it as a text which is not empty."
+
+-- The field {0} is missing or is no text. Please add it as a text which is not empty.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T640141656::INFORMAL"] = "The field {0} is missing or is no text. Please add it as a text which is not empty."
+
+-- The field {0} holds the value '{1}', which is no value of the type '{2}'. Please correct or remove it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T767322180"] = "The field {0} holds the value '{1}', which is no value of the type '{2}'. Please correct or remove it."
+
+-- The field {0} holds the value '{1}', which is no value of the type '{2}'. Please correct or remove it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T767322180::INFORMAL"] = "The field {0} holds the value '{1}', which is no value of the type '{2}'. Please correct or remove it."
+
+-- The field {0} is no table. Please write it as a table, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T772709257"] = "The field {0} is no table. Please write it as a table, or leave it out."
+
+-- The field {0} is no table. Please write it as a table, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T772709257::INFORMAL"] = "The field {0} is no table. Please write it as a table, or leave it out."
+
+-- The field {0} is no list of values. Please write it as a list of values, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T790594037"] = "The field {0} is no list of values. Please write it as a list of values, or leave it out."
+
+-- The field {0} is no list of values. Please write it as a list of values, or leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T790594037::INFORMAL"] = "The field {0} is no list of values. Please write it as a list of values, or leave it out."
+
+-- The file '{0}' changed while AI Studio read it. AI Studio loads the plugin again once its files no longer change.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T821404339"] = "The file '{0}' changed while AI Studio read it. AI Studio loads the plugin again once its files no longer change."
+
+-- The Lua file '{0}' takes {1}, and a Lua file of a tool plugin takes at most {2}. Please split it into several files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T882154238"] = "The Lua file '{0}' takes {1}, and a Lua file of a tool plugin takes at most {2}. Please split it into several files."
+
+-- The Lua file '{0}' takes {1}, and a Lua file of a tool plugin takes at most {2}. Please split it into several files.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T882154238::INFORMAL"] = "The Lua file '{0}' takes {1}, and a Lua file of a tool plugin takes at most {2}. Please split it into several files."
+
+-- The field {0} has the value '{1}', which is no number of seconds greater than 0. Please correct it, or leave it out for {2} seconds.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T905881091"] = "The field {0} has the value '{1}', which is no number of seconds greater than 0. Please correct it, or leave it out for {2} seconds."
+
+-- The field {0} has the value '{1}', which is no number of seconds greater than 0. Please correct it, or leave it out for {2} seconds.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T905881091::INFORMAL"] = "The field {0} has the value '{1}', which is no number of seconds greater than 0. Please correct it, or leave it out for {2} seconds."
+
+-- The sentence {0} has a placeholder for '{1}', which is no parameter of the tool. A placeholder names a parameter at the top level of Parameters. Please correct the name.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T954024146"] = "The sentence {0} has a placeholder for '{1}', which is no parameter of the tool. A placeholder names a parameter at the top level of Parameters. Please correct the name."
+
+-- The sentence {0} has a placeholder for '{1}', which is no parameter of the tool. A placeholder names a parameter at the top level of Parameters. Please correct the name.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINISSUES::T954024146::INFORMAL"] = "The sentence {0} has a placeholder for '{1}', which is no parameter of the tool. A placeholder names a parameter at the top level of Parameters. Please correct the name."
+
+-- The tool finished without a result.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINRESULTREADER::T2047205986"] = "The tool finished without a result."
+
+-- Disable plugin
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINSWITCH::T1430375822"] = "Disable plugin"
+
+-- Enable plugin
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINSWITCH::T2057806005"] = "Enable plugin"
+
+-- The plugin needs your consent
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINSWITCH::T2904657555"] = "The plugin needs your consent"
+
+-- The plugin needs your consent
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINSWITCH::T2904657555::INFORMAL"] = "The plugin needs your consent"
+
+-- The plugin changed and needs your consent again
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINSWITCH::T3451891676"] = "The plugin changed and needs your consent again"
+
+-- The plugin changed and needs your consent again
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINSWITCH::T3451891676::INFORMAL"] = "The plugin changed and needs your consent again"
+
+-- This plugin is not running
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINSWITCH::T3770262674"] = "This plugin is not running"
+
+-- Your organization requires this plugin to stay enabled
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINSWITCH::T4154197611"] = "Your organization requires this plugin to stay enabled"
+
+-- Your organization requires this plugin to stay enabled
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINSWITCH::T4154197611::INFORMAL"] = "Your organization requires this plugin to stay enabled"
+
+-- Your organization approved this version of the plugin, so it needs no consent from you.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T1148835897"] = "Your organization approved this version of the plugin, so it needs no consent from you."
+
+-- Your organization approved this version of the plugin, so it needs no consent from you.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T1148835897::INFORMAL"] = "Your organization approved this version of the plugin, so it needs no consent from you."
+
+-- AI Studio does not use this plugin.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T144652805"] = "AI Studio does not use this plugin."
+
+-- The plugin changed since you allowed it. AI Studio does not use it until you allow the new version.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T1475705894"] = "The plugin changed since you allowed it. AI Studio does not use it until you allow the new version."
+
+-- The plugin changed since you allowed it. AI Studio does not use it until you allow the new version.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T1475705894::INFORMAL"] = "The plugin changed since you allowed it. AI Studio does not use it until you allow the new version."
+
+-- Your organization provides this plugin, so it needs no consent from you.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T2777230594"] = "Your organization provides this plugin, so it needs no consent from you."
+
+-- Your organization provides this plugin, so it needs no consent from you.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T2777230594::INFORMAL"] = "Your organization provides this plugin, so it needs no consent from you."
+
+-- The AI can use the tools of this plugin only after you allowed it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T3177982343"] = "The AI can use the tools of this plugin only after you allowed it."
+
+-- The AI can use the tools of this plugin only after you allowed it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T3177982343::INFORMAL"] = "The AI can use the tools of this plugin only after you allowed it."
+
+-- You allowed this version of the plugin.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T3505367925"] = "You allowed this version of the plugin."
+
+-- You allowed this version of the plugin.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUST::T3505367925::INFORMAL"] = "You allowed this version of the plugin."
+
+-- Installed by you
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUSTSOURCEEXTENSIONS::T313372805"] = "Installed by you"
+
+-- Installed by you
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUSTSOURCEEXTENSIONS::T313372805::INFORMAL"] = "Installed by you"
+
+-- Approved by your organization
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUSTSOURCEEXTENSIONS::T3508214481"] = "Approved by your organization"
+
+-- Approved by your organization
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUSTSOURCEEXTENSIONS::T3508214481::INFORMAL"] = "Approved by your organization"
+
+-- Provided by your organization
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUSTSOURCEEXTENSIONS::T458651221"] = "Provided by your organization"
+
+-- Provided by your organization
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUSTSOURCEEXTENSIONS::T458651221::INFORMAL"] = "Provided by your organization"
+
+-- Trusted
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUSTSTATUSEXTENSIONS::T271347932"] = "Trusted"
+
+-- Consent needed
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUSTSTATUSEXTENSIONS::T3801879098"] = "Consent needed"
+
+-- Blocked
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::PLUGINSYSTEM::TOOLPLUGINS::TOOLPLUGINTRUSTSTATUSEXTENSIONS::T3816336467"] = "Blocked"
 
 -- Business and projects
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::POWERPOINT::LAYOUTPURPOSEAREAEXTENSIONS::T1042553620"] = "Business and projects"
@@ -27985,6 +28660,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T935060005::INFORMAL"] = "What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another."
 
+-- It is unknown what the tool does to data
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEFFECTEXTENSIONS::T1437000179"] = "It is unknown what the tool does to data"
+
+-- May change or delete data
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEFFECTEXTENSIONS::T2687006550"] = "May change or delete data"
+
+-- Only reads data
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEFFECTEXTENSIONS::T3209190518"] = "Only reads data"
+
 -- The AI sent the following:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1604243462"] = "The AI sent the following:"
 
@@ -28002,6 +28686,21 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T494528326"] 
 
 -- The tool did not finish within {0} seconds, so AI Studio stopped waiting for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T80820277"] = "The tool did not finish within {0} seconds, so AI Studio stopped waiting for it."
+
+-- Sends queries of the AI to external services
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLOUTBOUNDDATAEXTENSIONS::T1088657932"] = "Sends queries of the AI to external services"
+
+-- Sends no data to other services
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLOUTBOUNDDATAEXTENSIONS::T2664007192"] = "Sends no data to other services"
+
+-- It is unknown where the tool sends data
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLOUTBOUNDDATAEXTENSIONS::T2870321301"] = "It is unknown where the tool sends data"
+
+-- Contacts addresses which the AI chooses
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLOUTBOUNDDATAEXTENSIONS::T3370754514"] = "Contacts addresses which the AI chooses"
+
+-- Sends data only to services configured in AI Studio
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLOUTBOUNDDATAEXTENSIONS::T70940742"] = "Sends data only to services configured in AI Studio"
 
 -- These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLRUNCONSENTSERVICE::T3087526495"] = "These tools ask you to confirm every individual call: {0}. This assistant cannot show individual calls for confirmation, so it runs without these tools."

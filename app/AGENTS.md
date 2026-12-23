@@ -111,6 +111,7 @@ Plugins are written in Lua and provide:
 - **Configuration plugins** - Enterprise IT configurations for centrally managed providers, settings
 - **Assistant plugins** - custom assistants and direct-chat launchers, subject to approval or a local security audit
 - **Model plugins** - what an organization's own models can do, see `documentation/Models.md`
+- **Tool plugins** - tools written in Lua which the AI can call, a prototype behind a preview feature, subject to approval or the consent of the user; see "Tool Plugins" in `documentation/Tools.md`
 
 **Example configuration plugin:** `app/MindWork AI Studio/Plugins/configuration/plugin.lua`
 
