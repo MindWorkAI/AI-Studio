@@ -219,8 +219,6 @@ public sealed class PandocExportFilter : IDisposable
             end
           })
         end
-
-        return rules
         """;
 
     private PandocExportFilter(string filePath) => this.FilePath = filePath;
@@ -240,7 +238,8 @@ public sealed class PandocExportFilter : IDisposable
         var filter = new PandocExportFilter(TemporaryFiles.GetFilePath(".lua"));
         try
         {
-            await File.WriteAllTextAsync(filter.FilePath, LUA, token);
+            // The rules for formulas come last, so that they find only what the rules above let through:
+            await File.WriteAllTextAsync(filter.FilePath, $"{LUA}\n\n{PandocFormulaRules.LUA}\n\nreturn rules", token);
             return filter;
         }
         catch

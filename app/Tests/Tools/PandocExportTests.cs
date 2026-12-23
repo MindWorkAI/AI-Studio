@@ -211,10 +211,81 @@ public sealed partial class PandocExportTests
     [TestCase(@"$\text{the input } x \\url$", @"\(\text{the input } x \\url\)", Description = "Words are no commands.")]
     public async Task AnyOtherFormulaStaysInALatexDocument(string markdown, string expected) => Assert.That(await this.ReadLatexAsync(markdown), Does.Contain(expected));
 
+    [TestCase(@"$\ce{H2O}$", @"\usepackage[version=4]{mhchem}")]
+    [TestCase(@"$\ket{\psi}$", @"\usepackage{braket}")]
+    [TestCase(@"$\ketbra{a}{b}$", @"\providecommand{\ketbra}")]
+    [TestCase(@"$\cancelto{0}{x}$", @"\usepackage{cancel}", Description = "Pandoc itself loads the package only for the other commands.")]
+    [TestCase(@"$a \coloneqq b$", @"\usepackage{mathtools}")]
+    [TestCase(@"$\begin{pmatrix*}[r] 1 & -2 \end{pmatrix*}$", @"\usepackage{mathtools}")]
+    [TestCase(@"$a \\\coloneqq b$", @"\usepackage{mathtools}", Description = "Behind a line break of the formula.")]
+    [TestCase(@"$a \xlongequal{x} b$", @"\usepackage{extpfeil}")]
+    [TestCase(@"$\begin{CD} A @>a>> B \end{CD}$", @"\usepackage{amscd}")]
+    [TestCase(@"$\mathscr{L}$", @"\usepackage{mathrsfs}")]
+    [TestCase(@"$20\,\degree$", @"\providecommand{\degree}")]
+    [TestCase(@"$a \lt b$", @"\providecommand{\lt}{<}")]
+    [TestCase(@"$\enclose{circle}{x}$", @"\providecommand{\enclose}")]
+    [TestCase(@"$\color{ForestGreen} x$", @"\documentclass[ dvipsnames]{article}")]
+    [TestCase(@"$\textcolor{DarkGreen}{x}$", @"\providecolor{DarkGreen}{HTML}{006400}")]
+    [TestCase("---\ntitle: '$\\ce{H2O}$'\n---\n\nText", @"\usepackage[version=4]{mhchem}")]
+    public async Task ALatexDocumentLoadsWhatItsFormulasNeed(string markdown, string expected)
+    {
+        var preamble = (await this.ReadLatexAsync(markdown)).Split(@"\begin{document}")[0];
+        Assert.That(preamble, Does.Contain(expected));
+    }
+
+    [Test]
+    public async Task ALatexDocumentLoadsNothingWithoutNeed()
+    {
+        var document = await this.ReadLatexAsync(@"The formula $a \\ce = b$, the code `$\ce{H2O}$`, and the words \ket and mathtools.");
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var preamble in PandocFormulaRules.LATEX_SUPPORT.Select(support => support.Preamble).Where(preamble => preamble.Length > 0))
+                Assert.That(document, Does.Not.Contain(preamble.ReplaceLineEndings(" ")));
+
+            Assert.That(document, Does.Not.Contain("dvipsnames"));
+            Assert.That(document, Does.Not.Contain("providecolor"));
+        }
+    }
+
+    [Test]
+    public async Task AnAnswerAddsNothingToThePreambleOfALatexDocument()
+    {
+        var document = await this.ReadLatexAsync("""
+            ---
+            header-includes: '\input{/etc/passwd}'
+            classoption: 'twocolumn'
+            ---
+
+            $\color{ForestGreen}{\ce{H2O}}$
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(document, Does.Contain("{mhchem}"));
+            Assert.That(document, Does.Contain("dvipsnames"));
+            Assert.That(document, Does.Not.Contain("passwd"));
+            Assert.That(document, Does.Not.Contain("twocolumn"));
+        }
+    }
+
+    [TestCase(@"$\color{#ff0000} x$", @"\(\color{hexFF0000} x\)")]
+    [TestCase(@"$\fcolorbox{red}{#0a0}{x}$", @"\(\fcolorbox{red}{hex00AA00}{x}\)")]
+    [TestCase(@"$\unicode{xE4}\unicode{228}$", @"\(\text{ä}\text{ä}\)")]
+    [TestCase(@"$\unicode{x5C}input$", @"\(\unicode{x5C}input\)", Description = "A backslash would make a command of the word.")]
+    [TestCase(@"$\ce{CuSO4·5H2O}$", @"\(\ce{CuSO4*5H2O}\)")]
+    [TestCase(@"$\ce{CO3^{2−} ⇌ X}$", @"\(\ce{CO3^{2-} <=> X}\)")]
+    [TestCase(@"$\ce{A ->[80 °C] B}$", @"\(\ce{A ->[80 $^{\circ}$C] B}\)")]
+    [TestCase(@"$\ce{A ->[\pu{80 °C}] B}$", @"\(\ce{A ->[{\mathrm{80\,{}^{\circ}C}}] B}\)")]
+    [TestCase(@"$\pu{8.314 J mol-1 K-1}$", @"\({\mathrm{8.314\,J\,mol^{-1}\,K^{-1}}}\)")]
+    [TestCase(@"$\pu{1.2e-3 kJ//mol}$", @"\({\mathrm{1.2\cdot 10^{-3}\,kJ/mol}}\)")]
+    [TestCase(@"$a \\pu{b}$", @"\(a \\pu{b}\)", Description = "Behind a line break, the letters are no command.")]
+    public async Task ALatexDocumentGetsWhatLatexCanTypeset(string markdown, string expected) => Assert.That(await this.ReadLatexAsync(markdown), Does.Contain(expected));
+
     /// <summary>
-    /// Exports an answer as a LaTeX document, with every line break of its text read as a space.
+    /// Exports an answer as a LaTeX document, with every line break and indentation of its text read as one space.
     /// </summary>
-    private async Task<string> ReadLatexAsync(string markdown) => (await File.ReadAllTextAsync(await this.ExportAsync(FileExportFormat.LATEX, markdown))).ReplaceLineEndings(" ");
+    private async Task<string> ReadLatexAsync(string markdown) => Whitespace().Replace(await File.ReadAllTextAsync(await this.ExportAsync(FileExportFormat.LATEX, markdown)), " ");
 
     /// <summary>
     /// Exports an answer as a web page, with every line break of its text read as a space.
@@ -253,6 +324,9 @@ public sealed partial class PandocExportTests
     /// </summary>
     [GeneratedRegex("""<(img|script|link|iframe|object|embed)\b|<[^>]*\son\w+=|<[^>]*href="javascript:""", RegexOptions.IgnoreCase)]
     private static partial Regex TagsWhichLoadOrRun();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
 
     /// <summary>
     /// Answers what the export asks the runtime, with a data directory which holds no Pandoc.
