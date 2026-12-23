@@ -60,7 +60,7 @@ internal static class ToolPluginResultReader
                 return ReadTable(result.Read<LuaTable>(), redactor);
 
             default:
-                throw Error($"Execute returned a value of the type {result.Type.ToString().ToLowerInvariant()}. Return a string, a table with the keys {TEXT}, {JSON}, and {SOURCES}, or nothing.", redactor);
+                throw Error($"Execute returned a value of the type {result.Type.ToString().ToLowerInvariant()}. Allowed are a string, a table with the keys {TEXT}, {JSON}, and {SOURCES}, or nothing.", redactor);
         }
     }
 
@@ -69,7 +69,7 @@ internal static class ToolPluginResultReader
         foreach (var (key, _) in ToolPluginLuaValues.Entries(table))
         {
             if (!ToolPluginLuaValues.TryReadText(key, out var name) || name is not (TEXT or JSON or SOURCES))
-                throw Error($"The table Execute returned has the key {ToolPluginLuaValues.Describe(key)}. It may only have the keys {TEXT}, {JSON}, and {SOURCES}. Put data under {JSON}.", redactor);
+                throw Error($"The table Execute returned has the key {ToolPluginLuaValues.Describe(key)}. It may only have the keys {TEXT}, {JSON}, and {SOURCES}, and data belongs under {JSON}.", redactor);
         }
 
         var textValue = table[TEXT];

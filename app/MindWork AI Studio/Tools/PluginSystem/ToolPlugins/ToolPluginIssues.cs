@@ -18,7 +18,7 @@ internal static class ToolPluginIssues
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(ToolPluginIssues).Namespace, nameof(ToolPluginIssues));
 
-    public static string Link(string relativePath) => string.Format(TA("The plugin contains the link '{0}'. A tool plugin contains no symbolic links and no junctions, so that it runs exactly what was approved. Please replace the link by a copy of the file or folder it leads to."), relativePath);
+    public static string Link(string relativePath) => string.Format(TA("The plugin contains the link '{0}'. A tool plugin contains no symbolic links and no junctions, so that it runs exactly what was approved. Please replace the link with a copy of the file or folder it leads to."), relativePath);
 
     public static string SameName(string relativePath) => string.Format(TA("The plugin contains two files named '{0}', written in two different Unicode normalizations. Please rename one of them."), relativePath);
 
@@ -36,23 +36,23 @@ internal static class ToolPluginIssues
 
     public static string LuaTooLarge(long size) => string.Format(TA("The Lua files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please make the plugin smaller."), size.FileSize(), ToolPluginFileLimits.MAX_LUA_SIZE.FileSize());
 
-    public static string NoUtf8(string relativePath) => string.Format(TA("The Lua file '{0}' is not valid UTF-8. Please save it in the encoding UTF-8."), relativePath);
+    public static string NoUtf8(string relativePath) => string.Format(TA("The Lua file '{0}' is not valid UTF-8. Please save it as UTF-8."), relativePath);
 
     public static string SnapshotDidNotRun(string reason) => string.Format(TB("The plugin could not run from the copy of its files which AI Studio keeps: {0} The name of a module in require has to match the name of its file exactly, also in upper and lower case, and uses forward slashes."), reason);
 
-    public static string RequiredText(string path) => string.Format(TA("The field {0} is missing or is no text. Please add it as a text which is not empty."), path);
+    public static string RequiredText(string path) => string.Format(TA("The field {0} is missing or is not a text. Please add it as a text which is not empty."), path);
 
-    public static string OptionalText(string path) => string.Format(TA("The field {0} is no text. Please write it as a text, or leave it out."), path);
+    public static string OptionalText(string path) => string.Format(TA("The field {0} is not a text. Please write it as a text, or leave it out."), path);
 
-    public static string RequiredTable(string path) => string.Format(TA("The field {0} is missing or is no table. Please add it as a table."), path);
+    public static string RequiredTable(string path) => string.Format(TA("The field {0} is missing or is not a table. Please add it as a table."), path);
 
-    public static string OptionalTable(string path) => string.Format(TA("The field {0} is no table. Please write it as a table, or leave it out."), path);
+    public static string OptionalTable(string path) => string.Format(TA("The field {0} is not a table. Please write it as a table, or leave it out."), path);
 
-    public static string RequiredList(string path) => string.Format(TA("The field {0} is missing or is no list of texts. Please add it as a list of texts."), path);
+    public static string RequiredList(string path) => string.Format(TA("The field {0} is missing or is not a list of texts. Please add it as a list of texts."), path);
 
-    public static string OptionalList(string path) => string.Format(TA("The field {0} is no list of texts. Please write it as a list of texts, or leave it out."), path);
+    public static string OptionalList(string path) => string.Format(TA("The field {0} is not a list of texts. Please write it as a list of texts, or leave it out."), path);
 
-    public static string NoListOfValues(string path) => string.Format(TA("The field {0} is no list of values. Please write it as a list of values, or leave it out."), path);
+    public static string NoListOfValues(string path) => string.Format(TA("The field {0} is not a list of values. Please write it as a list of values, or leave it out."), path);
 
     public static string Boolean(string path) => string.Format(TA("The field {0} is neither true nor false. Please write true or false, or leave it out."), path);
 
@@ -72,7 +72,7 @@ internal static class ToolPluginIssues
 
     public static string NoTools() => TA("The table TOOLS declares no tool. Please add at least one tool.");
 
-    public static string NoExecute(string path) => string.Format(TA("The field {0} is missing or is no function. Please add the function which runs the tool, as Execute = function(args, ctx) followed by its code and end."), path);
+    public static string NoExecute(string path) => string.Format(TA("The field {0} is missing or is not a function. Please add the function which runs the tool, as Execute = function(args, ctx) followed by its code and end."), path);
 
     public static string ToolWithoutCollection(string toolKey) => string.Format(TA("The tool '{0}' belongs to no collection. Please add it to the field Tools of exactly one collection."), toolKey);
 
@@ -92,7 +92,7 @@ internal static class ToolPluginIssues
 
     public static string CollectionNeedsField(string collectionKey, string field, IEnumerable<string> validValues) => string.Format(TA("The collection '{0}' has tools which use permissions, so it has to state the field {1}. Valid values are {2}. Please add it."), collectionKey, field, string.Join(", ", validValues));
 
-    public static string InvalidTimeout(string path, string value, double defaultSeconds) => string.Format(TA("The field {0} has the value '{1}', which is no number of seconds greater than 0. Please correct it, or leave it out for {2} seconds."), path, value, defaultSeconds);
+    public static string InvalidTimeout(string path, string value, double defaultSeconds) => string.Format(TA("The field {0} has the value '{1}', which is not a number of seconds greater than 0. Please correct it, or leave it out for {2} seconds."), path, value, defaultSeconds);
 
     public static string UnknownKeyword(string path, string keyword, IEnumerable<string> keywords) => string.Format(TA("The schema {0} has the keyword '{1}', which tool plugins do not support. Supported keywords are {2}. Please remove it."), path, keyword, string.Join(", ", keywords));
 
@@ -100,17 +100,17 @@ internal static class ToolPluginIssues
 
     public static string InvalidPropertyName(string path, string name) => string.Format(TA("The table {0} has the property '{1}'. The name of a property starts with a letter or an underscore, followed by letters, digits, or underscores, and has at most {2} characters. Please rename it."), path, name, ToolPluginLimits.MAX_KEY_LENGTH);
 
-    public static string UnknownRequiredProperty(string path, string name) => string.Format(TA("The field {0} names '{1}', which is no property of this object. Please declare the property, or remove the name."), path, name);
+    public static string UnknownRequiredProperty(string path, string name) => string.Format(TA("The field {0} names '{1}', which is not a property of this object. Please declare the property, or remove the name."), path, name);
 
-    public static string NoWholeNumber(string path, string value) => string.Format(TA("The field {0} has the value '{1}', which is no whole number of 0 or more. Please correct it."), path, value);
+    public static string NoWholeNumber(string path, string value) => string.Format(TA("The field {0} has the value '{1}', which is not a whole number of 0 or more. Please correct it."), path, value);
 
-    public static string NoNumber(string path) => string.Format(TA("The field {0} is no number. Please write it as a number, or leave it out."), path);
+    public static string NoNumber(string path) => string.Format(TA("The field {0} is not a number. Please write it as a number, or leave it out."), path);
 
     public static string GreaterThan(string path, string otherPath) => string.Format(TA("The field {0} is greater than the field {1}. Please correct one of them."), path, otherPath);
 
     public static string EmptyEnum(string path) => string.Format(TA("The field {0} lists no value. Please list at least one value, or leave it out."), path);
 
-    public static string EnumValueOfAnotherType(string path, string value, string type) => string.Format(TA("The field {0} holds the value '{1}', which is no value of the type '{2}'. Please correct or remove it."), path, value, type);
+    public static string EnumValueOfAnotherType(string path, string value, string type) => string.Format(TA("The field {0} holds the value '{1}', which is not a value of the type '{2}'. Please correct or remove it."), path, value, type);
 
     public static string SchemaTooDeep(string path) => string.Format(TA("The schema {0} is nested more than {1} levels deep. Please flatten it."), path, ToolPluginLimits.MAX_SCHEMA_DEPTH);
 
@@ -118,11 +118,11 @@ internal static class ToolPluginIssues
 
     public static string MissingConfirmation(string path) => string.Format(TA("The field {0} is missing or empty. Every tool describes in whole sentences what a call will do, as a text or a list of texts. Please add it."), path);
 
-    public static string InvalidSentence(string path) => string.Format(TA("The field {0} is no text, or it is empty. Please write each sentence as a text."), path);
+    public static string InvalidSentence(string path) => string.Format(TA("The field {0} is not a text, or it is empty. Please write each sentence as a text."), path);
 
     public static string SentenceTooLong(string path, int length) => string.Format(TA("The sentence {0} has {1} characters, and a sentence has at most {2}. Please shorten it, or split it into several sentences."), path, length, ToolPluginLimits.MAX_CONFIRMATION_SENTENCE_LENGTH);
 
-    public static string UnknownPlaceholder(string path, string name) => string.Format(TA("The sentence {0} has a placeholder for '{1}', which is no parameter of the tool. A placeholder names a parameter at the top level of Parameters. Please correct the name."), path, name);
+    public static string UnknownPlaceholder(string path, string name) => string.Format(TA("The sentence {0} has a placeholder for '{1}', which is not a parameter of the tool. A placeholder names a parameter at the top level of Parameters. Please correct the name."), path, name);
 
     public static string SingleBrace(string path) => string.Format(TA("The sentence {0} has a single brace which opens or closes no placeholder. Please write two braces for a brace of its own."), path);
 

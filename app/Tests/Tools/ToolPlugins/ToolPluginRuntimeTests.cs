@@ -177,7 +177,7 @@ public sealed class ToolPluginRuntimeTests
     }
 
     [TestCase("return 42", "Execute returned a value of the type number")]
-    [TestCase("return { data = 1 }", "The table Execute returned has the key data. It may only have the keys text, json, and sources.")]
+    [TestCase("return { data = 1 }", "The table Execute returned has the key data. It may only have the keys text, json, and sources, and data belongs under json.")]
     [TestCase("return { text = 42 }", "The key text of the result has to be a string.")]
     [TestCase("return { json = { f = function() end } }", "json.f is a function")]
     [TestCase("return { json = { 1, 2, x = 3 } }", "The table json mixes keys")]

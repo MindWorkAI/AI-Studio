@@ -157,7 +157,7 @@ When something goes wrong:
 
 - `error("…")` ends the call as failed. The model reads your text and may try again, so say what was wrong and what would work.
 - `ctx.refuse("…")` ends the call as refused, for something which is not allowed at all.
-- "Nothing found" is no error. Return it as a text.
+- "Nothing found" is not an error. Return it as a text.
 
 ## `CONNECTIONS`
 A connection describes what users enter in the tool settings, such as the address of a server. All tools of the plugin share the values.
