@@ -12,6 +12,9 @@
 //! pixel: a decoder which scales an image down on its own may round its shorter edge down, where we
 //! round it up.
 //!
+//! [`scale`] takes an image which is in memory already. [`ImageScaler`] takes the rows of an image from its
+//! decoder instead, so the image never has to be in memory as a whole.
+//!
 //! The formulas and the order of all additions are those of the `image` crate, so both return exactly
 //! the same pixels. The tests compare them.
 //!
@@ -19,10 +22,14 @@
 //! depends on, when `Cargo.toml` says so, but never the code of the runtime itself. Without that,
 //! scaling a photo down would take seconds there.
 
+mod image_scaler;
+
 use std::collections::VecDeque;
 use std::f32::consts::PI;
 
 use image::{DynamicImage, ImageBuffer, Pixel};
+
+pub use image_scaler::{ByteOrder, ImageScaler, row_bytes};
 
 /// How far the Lanczos filter reaches to each side, in pixels of the target.
 const FILTER_REACH: f32 = 3.0;
@@ -344,7 +351,7 @@ mod tests {
     use image::{Rgba, RgbaImage};
 
     /// Numbers which look random but are the same on every run.
-    struct Numbers(u32);
+    pub(crate) struct Numbers(pub(crate) u32);
 
     impl Numbers {
         /// The next number from zero up to, but not including, the given end.
@@ -361,7 +368,7 @@ mod tests {
 
     /// The same noise as an image of every kind. One channel only has the darkest and the brightest
     /// value, since the filter overshoots most between them.
-    fn noise_of_every_kind(numbers: &mut Numbers, width: u32, height: u32) -> [DynamicImage; 10] {
+    pub(crate) fn noise_of_every_kind(numbers: &mut Numbers, width: u32, height: u32) -> [DynamicImage; 10] {
         let noise = DynamicImage::ImageRgba8(RgbaImage::from_fn(width, height, |_, _| {
             Rgba([numbers.below(256) as u8, numbers.below(256) as u8, numbers.below(2) as u8 * u8::MAX, numbers.below(256) as u8])
         }));

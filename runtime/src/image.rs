@@ -9,6 +9,8 @@
 
 mod file_source;
 mod jpeg;
+mod png;
+mod tiff;
 
 use std::fs::File;
 use std::io::{Cursor, Read, Seek};
@@ -19,7 +21,8 @@ use axum::http::StatusCode;
 use base64::{Engine as _, engine::general_purpose};
 use image::codecs::jpeg::JpegEncoder;
 use image::metadata::Orientation;
-use image::{DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, Rgb, RgbImage};
+use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, Rgb, RgbImage};
+use image_scaling::{ByteOrder, ImageScaler};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Semaphore, SemaphorePermit};
@@ -31,6 +34,14 @@ const MAX_EDGE_PIXELS: u32 = 2_560;
 
 /// The quality used when re-encoding JPEG images. Pinned so that repeated runs are byte-identical.
 const JPEG_QUALITY: u8 = 85;
+
+/// The most bytes an image may unpack to when it is scaled down while it is read.
+///
+/// Such an image takes up little memory, no matter how large it is. It still takes time, though, and a
+/// file of a few megabytes may hold an image of enormous size. A laptop needs up to six seconds for this
+/// many bytes when they are easy to unpack, and a small computer many times as long, while the app gives
+/// up after 100 seconds. This is enough for one gigapixel in RGB.
+const MAX_STREAMED_BYTES: u64 = 3_000_000_000;
 
 /// How many images are prepared at the same time, no matter what for.
 ///
@@ -511,8 +522,9 @@ fn model_input_format(path: &Path) -> Result<ImageFormat, ImageFailure> {
 
 /// A decoded image, whose pixels still lie as they do in its file.
 struct DecodedImage {
-    /// The pixels. A large JPEG image is scaled down while it is read, so there may be fewer of them
-    /// than in the source. Its longest edge never gets shorter than [`MAX_EDGE_PIXELS`] by that.
+    /// The pixels. A large image is scaled down while it is read, unless its format does not allow
+    /// that, so there may be fewer of them than in the source. Its longest edge never gets shorter
+    /// than [`MAX_EDGE_PIXELS`] by that.
     image: DynamicImage,
 
     /// How to turn the pixels upright, see [`DecodedImage::into_upright`].
@@ -600,11 +612,29 @@ fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat
     }
 
     let source = reader.into_inner();
-    match format {
-        ImageFormat::Jpeg => return jpeg::decode_image(source, MAX_EDGE_PIXELS),
-        ImageFormat::WebP => ensure_webp_fits_into_memory(source)?,
-        _ => {}
+    let decoded = match format {
+        ImageFormat::Jpeg => Some(jpeg::decode_image(source, MAX_EDGE_PIXELS)?),
+        ImageFormat::Png => png::decode_large_image(source, MAX_EDGE_PIXELS)?,
+        ImageFormat::Tiff => tiff::decode_large_image(source, MAX_EDGE_PIXELS)?,
+
+        ImageFormat::WebP => {
+            ensure_webp_fits_into_memory(source)?;
+            None
+        }
+
+        _ => None,
+    };
+
+    if let Some(decoded) = decoded {
+        return Ok(decoded);
     }
+
+    //
+    // All other images go through the image crate, which reads the file from its start:
+    //
+    source
+        .rewind()
+        .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}")))?;
 
     let mut decoder = ImageReader::with_format(source, format).into_decoder().map_err(decoding_failure)?;
     let orientation = decoder.orientation().map_err(decoding_failure)?;
@@ -632,6 +662,39 @@ fn scaling_bytes(decoder: &impl ImageDecoder) -> u64 {
 
     let target = dimensions_with_longest_edge(width, height, MAX_EDGE_PIXELS);
     image_scaling::working_bytes(decoder.color_type().channel_count(), (width, height), target)
+}
+
+/// Prepares scaling an image down while its decoder reads it, and refuses an image which would take up
+/// too much memory or time that way.
+///
+/// `source` and `target` are the dimensions as the image is stored. `unpacked_row_bytes` says how many
+/// bytes the decoder unpacks for each row of the source, and `buffered_bytes` how many it holds at
+/// most.
+fn new_scaler(
+    color: ExtendedColorType,
+    byte_order: ByteOrder,
+    source: (u32, u32),
+    target: (u32, u32),
+    unpacked_row_bytes: u64,
+    buffered_bytes: u64,
+) -> Result<ImageScaler, ImageFailure> {
+    //
+    // An image with one bit per pixel has fewer bytes than samples, and each sample takes its time:
+    //
+    let (width, height) = source;
+    let samples_per_row = u64::from(width) * u64::from(color.channel_count());
+    if unpacked_row_bytes.max(samples_per_row).saturating_mul(u64::from(height)) > MAX_STREAMED_BYTES {
+        return Err(ImageFailure::new(ImageErrorCode::TooManyPixels, format!("The image has {width} x {height} pixels, which would take too long to read.")));
+    }
+
+    //
+    // The scaler holds the samples of one row as well, with two bytes each at most:
+    //
+    let scaling_bytes = image_scaling::working_bytes(color.channel_count(), source, target);
+    ensure_decoding_memory(buffered_bytes.saturating_add(samples_per_row * 2).saturating_add(scaling_bytes))?;
+
+    ImageScaler::new(color, byte_order, source, target)
+        .ok_or_else(|| ImageFailure::new(ImageErrorCode::NotDecodable, format!("Pixels of the kind {color:?} cannot be scaled while reading them.")))
 }
 
 /// Refuses a WebP file which is too large to be loaded into memory.
@@ -785,6 +848,8 @@ fn encode_model_image(image: &DynamicImage, encoding: ModelEncoding, jpeg_qualit
 mod tests {
     use super::*;
     use super::file_source::tests::CountingFile;
+    use super::tiff::tests::{Layout, TiffImage};
+    use ::tiff::tags::Tag;
     use image::codecs::png::PngEncoder;
     use image::{GrayImage, ImageEncoder, Luma};
     use std::time::Duration;
@@ -962,15 +1027,18 @@ mod tests {
 
     /// Noise which compresses badly, the same on every run.
     fn noise_image(width: u32, height: u32) -> RgbImage {
+        RgbImage::from_raw(width, height, noise((width * height * 3) as usize)).unwrap()
+    }
+
+    /// Bytes which look random but are the same on every run.
+    pub(super) fn noise(length: usize) -> Vec<u8> {
         let mut state: u32 = 0x1234_5678;
-        RgbImage::from_fn(width, height, |_, _| {
-            let mut channel = || {
+        (0..length)
+            .map(|_| {
                 state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 (state >> 24) as u8
-            };
-
-            Rgb([channel(), channel(), channel()])
-        })
+            })
+            .collect()
     }
 
     /// EXIF data which only say how to turn an image: a big-endian TIFF header with one entry.
@@ -1012,39 +1080,12 @@ mod tests {
 
     /// The TIFF file of an image which says how to turn it.
     ///
-    /// The encoder writes no orientation, so the file is put together by hand: a little-endian header,
-    /// one IFD, and the pixels behind it.
+    /// The encoder of the `image` crate writes no orientation. All pixels lie in one strip.
     fn tiff_with_orientation(image: &GrayImage, orientation: u8) -> Vec<u8> {
-        const ENTRY_COUNT: u16 = 10;
-        const PIXELS_OFFSET: u32 = 8 + 2 + ENTRY_COUNT as u32 * 12 + 4;
-
         let (width, height) = image.dimensions();
-        let entries: [(u16, u32); ENTRY_COUNT as usize] = [
-            (256, width),
-            (257, height),
-            (258, 8), // bits per sample
-            (259, 1), // no compression
-            (262, 1), // zero is black
-            (273, PIXELS_OFFSET),
-            (274, u32::from(orientation)),
-            (277, 1), // one sample per pixel
-            (278, height), // all rows in one strip
-            (279, width * height),
-        ];
-
-        let mut tiff = b"II\x2A\0\x08\0\0\0".to_vec();
-        tiff.extend_from_slice(&ENTRY_COUNT.to_le_bytes());
-        for (tag, value) in entries {
-            let kind: u16 = if value > u32::from(u16::MAX) { 4 } else { 3 };
-            tiff.extend_from_slice(&tag.to_le_bytes());
-            tiff.extend_from_slice(&kind.to_le_bytes());
-            tiff.extend_from_slice(&1_u32.to_le_bytes());
-            tiff.extend_from_slice(&value.to_le_bytes());
-        }
-
-        tiff.extend_from_slice(&[0; 4]); // no further IFD
-        tiff.extend_from_slice(image.as_raw());
-        tiff
+        let mut tiff = TiffImage::gray(width, height, Layout::Strips(height));
+        tiff.further_tags.push((Tag::Orientation, vec![u32::from(orientation)]));
+        tiff.file(&[image.as_raw()])
     }
 
     #[test]
@@ -1126,20 +1167,25 @@ mod tests {
 
     #[test]
     fn a_file_which_breaks_off_while_reading_is_not_readable_in_any_format() {
-        let image = DynamicImage::ImageRgb8(noise_image(300, 300));
-        for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP, ImageFormat::Gif, ImageFormat::Bmp, ImageFormat::Tiff] {
-            let mut encoded = Cursor::new(Vec::new());
-            image.write_to(&mut encoded, format).unwrap();
-            let encoded = encoded.into_inner();
-            let half = encoded.len() as u64 / 2;
+        //
+        // The large image is scaled down while it is read, when its format allows that:
+        //
+        for (width, height) in [(300, 300), (MAX_EDGE_PIXELS + 1, 40)] {
+            let image = DynamicImage::ImageRgb8(noise_image(width, height));
+            for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP, ImageFormat::Gif, ImageFormat::Bmp, ImageFormat::Tiff] {
+                let mut encoded = Cursor::new(Vec::new());
+                image.write_to(&mut encoded, format).unwrap();
+                let encoded = encoded.into_inner();
+                let half = encoded.len() as u64 / 2;
 
-            let intact = FileSource::new(CountingFile::new(encoded.clone())).unwrap();
-            assert_eq!(decode_image_from(intact, format).unwrap().source_width, 300, "{format:?}");
+                let intact = FileSource::new(CountingFile::new(encoded.clone())).unwrap();
+                assert_eq!(decode_image_from(intact, format).unwrap().source_width, width, "{format:?}, width {width}");
 
-            let breaking = FileSource::new(CountingFile::breaking_at(encoded, half)).unwrap();
-            let failure = decode_image_from(breaking, format).err().unwrap();
-            assert_eq!(failure.code, ImageErrorCode::FileNotReadable, "{format:?}");
-            assert!(failure.message.contains("The drive is gone."), "{format:?}: {}", failure.message);
+                let breaking = FileSource::new(CountingFile::breaking_at(encoded, half)).unwrap();
+                let failure = decode_image_from(breaking, format).err().unwrap();
+                assert_eq!(failure.code, ImageErrorCode::FileNotReadable, "{format:?}, width {width}");
+                assert!(failure.message.contains("The drive is gone."), "{format:?}, width {width}: {}", failure.message);
+            }
         }
     }
 
@@ -1221,12 +1267,44 @@ mod tests {
     #[test]
     fn an_image_which_is_too_wide_to_be_scaled_down_is_refused() {
         //
-        // The pixels take up 25 MB only, but scaling them down would need several hundred more:
+        // The pixels take up 25 MB only, but scaling them down would need several hundred more. The
+        // first image would be scaled down while it is read, and the interlaced one afterward:
         //
-        let path = temporary_image_path("png");
-        DynamicImage::new_luma8(25_000_000, 1).save_with_format(&path, ImageFormat::Png).unwrap();
-        assert_eq!(prepare_for_model(&path, u64::MAX).err().unwrap().code, ImageErrorCode::TooManyPixels);
-        std::fs::remove_file(path).unwrap();
+        const WIDTH: u32 = 25_000_000;
+
+        for file in [png::tests::black_png(WIDTH, 1), png::tests::with_claimed_size(png::tests::interlaced_png(&[0; 9]), WIDTH, 1)] {
+            let failure = decode_image_from(FileSource::new(CountingFile::new(file)).unwrap(), ImageFormat::Png).err().unwrap();
+            assert_eq!(failure.code, ImageErrorCode::TooManyPixels);
+        }
+    }
+
+    #[test]
+    fn a_large_image_gives_the_same_result_when_it_is_scaled_down_while_reading() {
+        let stored = GrayImage::from_raw(MAX_EDGE_PIXELS + 140, 60, noise_image(MAX_EDGE_PIXELS + 140, 20).into_raw()).unwrap();
+        for orientation in 1..=8 {
+            let whole = DecodedImage::new(DynamicImage::ImageLuma8(stored.clone()), stored.width(), stored.height(), Orientation::from_exif(orientation).unwrap());
+            let (source_width, source_height) = (whole.source_width, whole.source_height);
+            let expected = resize_to_max_edge(whole);
+
+            for (format, file) in [
+                (ImageFormat::Png, png_with_orientation(&stored, orientation)),
+                (ImageFormat::Tiff, tiff_with_orientation(&stored, orientation)),
+            ] {
+                let decoded = decode_image_from(FileSource::new(CountingFile::new(file)).unwrap(), format).unwrap();
+                assert_eq!(decoded.image.width(), MAX_EDGE_PIXELS, "{format:?}, orientation {orientation}: The image has its final size already.");
+                assert_eq!((decoded.source_width, decoded.source_height), (source_width, source_height), "{format:?}, orientation {orientation}");
+                assert!(decoded.exceeds_max_edge(), "{format:?}, orientation {orientation}");
+                assert!(resize_to_max_edge(decoded) == expected, "{format:?}, orientation {orientation}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_large_interlaced_png_is_decoded_as_a_whole() {
+        let pixels = GrayImage::from_fn(MAX_EDGE_PIXELS + 140, 1, |x, _| Luma([(x * 7 % 251) as u8]));
+        let file = png::tests::interlaced_png(pixels.as_raw());
+        let decoded = decode_image_from(FileSource::new(CountingFile::new(file)).unwrap(), ImageFormat::Png).unwrap();
+        assert_eq!(decoded.image, DynamicImage::ImageLuma8(pixels));
     }
 
     #[test]
