@@ -74,6 +74,26 @@ internal static class ToolPluginConfirmationReader
     }
 
     /// <summary>
+    /// Reads a sentence again after the prompt injection filter changed it.
+    /// </summary>
+    /// <remarks>
+    /// The filter knows no placeholders, so it may remove one, or a part of it. What is left then
+    /// stands for no value anymore and appears as it is written. No value gets lost that way: the
+    /// confirmation shows each argument which no sentence names on its own.
+    /// </remarks>
+    /// <param name="text">The sentence as the filter left it.</param>
+    /// <param name="parameters">The parameters of the tool.</param>
+    /// <param name="isFirst">Whether this is the first sentence, which always appears.</param>
+    /// <returns>The sentence.</returns>
+    public static ToolPluginConfirmationSentence ReadFiltered(string text, ToolPluginParameterSchema parameters, bool isFirst)
+    {
+        if (TryConvert(new WrittenSentence(string.Empty, text), parameters, isFirst, [], out var sentence))
+            return sentence;
+
+        return new ToolPluginConfirmationSentence(text, text.Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal), []);
+    }
+
+    /// <summary>
     /// Replaces the names of the placeholders by numbers, as ToolCallSentence expects them.
     /// </summary>
     /// <param name="writtenSentence">The sentence as the plugin wrote it.</param>

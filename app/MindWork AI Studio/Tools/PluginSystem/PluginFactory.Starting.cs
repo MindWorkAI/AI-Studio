@@ -144,9 +144,11 @@ public static partial class PluginFactory
         //
         // The same holds for the tools: the registry asks its sources for them only while it
         // rebuilds, and the tools of a tool plugin come and go with the plugin. A component which
-        // lists the tools as soon as it hears about the reload would otherwise list the old ones:
+        // lists the tools as soon as it hears about the reload would otherwise list the old ones.
+        // Before that, it has to be clear which tool plugins may be used, and what the model may
+        // read about them:
         //
-        ToolRegistryAccess.Rebuild();
+        await ToolPluginCoordinatorAccess.PluginsStartedAsync(GetToolPluginCandidates());
 
         // Inform all components that the plugins have been reloaded or started:
         await MessageBus.INSTANCE.SendMessage<bool>(null, Event.PLUGINS_RELOADED);

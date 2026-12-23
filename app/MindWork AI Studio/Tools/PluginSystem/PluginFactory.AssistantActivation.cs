@@ -48,7 +48,8 @@ public static partial class PluginFactory
     /// <remarks>
     /// Approving an assistant plugin only states that it is safe. Whether it is enabled is a second
     /// decision, and an organization expresses it with the Activate field of an approval. Without that
-    /// field nothing changes: the plugin is approved, and the user switches it on.<br/><br/>
+    /// field nothing changes: the plugin is approved, and the user switches it on. PluginActivations
+    /// applies this for every type of plugin.<br/><br/>
     /// We read the approvals as they are stored, which is the same source the security card uses. They
     /// survive a configuration plugin which failed to load, so one broken configuration cannot
     /// silently withdraw what an organization enabled.<br/><br/>
@@ -57,78 +58,16 @@ public static partial class PluginFactory
     /// <returns>True when the settings were changed and have to be stored, otherwise false.</returns>
     private static bool RefreshEnterpriseAssistantActivations()
     {
-        var approvalsByHash = new Dictionary<string, DataAssistantPluginEnterpriseApproval>(StringComparer.Ordinal);
-        foreach (var approval in SettingsManagerAccess.ConfigurationData.AssistantPluginAudit.EnterpriseApprovedPlugins)
-            approvalsByHash[NormalizeAssistantHash(approval.PluginHash)] = approval;
+        var data = SettingsManagerAccess.ConfigurationData;
+        var candidates = RUNNING_PLUGINS
+            .OfType<PluginAssistants>()
+            .Select(plugin => new PluginActivationCandidate(plugin.Id, plugin.Name, plugin.ComputeAuditHash(), AVAILABLE_PLUGINS.FirstOrDefault(availablePlugin => availablePlugin.Id == plugin.Id) is { IsManagedByConfigServer: true }))
+            .ToList();
 
-        var appliedActivations = SettingsManagerAccess.ConfigurationData.AppliedEnterpriseAssistantActivations;
-        var enforcedActivations = new HashSet<Guid>();
-        var defaultActivations = new HashSet<Guid>();
-        var wasConfigurationChanged = false;
-
-        foreach (var assistantPlugin in RUNNING_PLUGINS.OfType<PluginAssistants>())
-        {
-            var pluginHash = NormalizeAssistantHash(assistantPlugin.ComputeAuditHash());
-            if (!approvalsByHash.TryGetValue(pluginHash, out var approval) || !approval.Activate)
-                continue;
-
-            //
-            // An approval is matched by its hash alone, without looking at where the plugin is stored:
-            // a plugin the user placed themselves counts as approved as soon as its Lua files are the
-            // ones the organization approved. For an approval that is right, because the hash is the
-            // code. For enabling a plugin on the user's behalf it is not enough: the organization would
-            // then enforce a copy it never rolled out, cannot update, and cannot withdraw again. So we
-            // ask for the rollout in addition to the approval:
-            //
-            var pluginMetadata = AVAILABLE_PLUGINS.FirstOrDefault(plugin => plugin.Id == assistantPlugin.Id);
-            if (pluginMetadata is not { IsManagedByConfigServer: true })
-            {
-                LOG.LogInformation($"Your organization asks for the assistant plugin '{assistantPlugin.Name}' (id '{assistantPlugin.Id}') to be enabled, but it did not deploy this copy of the plugin. Ignoring the activation: the approval stays in place, and you decide about enabling it.");
-                continue;
-            }
-
-            if (!approval.AllowUserOverride)
-            {
-                enforcedActivations.Add(assistantPlugin.Id);
-                LOG.LogInformation($"Your organization requires the assistant plugin '{assistantPlugin.Name}' (id '{assistantPlugin.Id}') to stay enabled.");
-                continue;
-            }
-
-            defaultActivations.Add(assistantPlugin.Id);
-
-            // An organization default is applied once. Afterwards the decision belongs to the user:
-            if (appliedActivations.Contains(pluginHash))
-                continue;
-
-            appliedActivations.Add(pluginHash);
-            wasConfigurationChanged = true;
-
-            if (SettingsManagerAccess.ConfigurationData.EnabledPlugins.Contains(assistantPlugin.Id))
-                continue;
-
-            SettingsManagerAccess.ConfigurationData.EnabledPlugins.Add(assistantPlugin.Id);
-            LOG.LogInformation($"Enabled the assistant plugin '{assistantPlugin.Name}' (id '{assistantPlugin.Id}') because your organization enables it by default. You may switch it off again.");
-        }
-
-        ENFORCED_ASSISTANT_ACTIVATIONS = enforcedActivations;
-        DEFAULT_ASSISTANT_ACTIVATIONS = defaultActivations;
-
-        //
-        // Forget the defaults we applied for plugins no approval asks for anymore. Otherwise, an
-        // organization which rolls the same plugin out again later would find its default silently
-        // ignored, because we would still consider it applied:
-        //
-        var leftOverActivations = appliedActivations.Where(hash => !IsOrganizationDefaultActivation(approvalsByHash, hash)).ToList();
-        foreach (var leftOverActivation in leftOverActivations)
-        {
-            appliedActivations.Remove(leftOverActivation);
-            wasConfigurationChanged = true;
-        }
-
-        if (leftOverActivations.Count > 0)
-            LOG.LogInformation($"Forgot {leftOverActivations.Count} applied organization default(s) for assistant plugin activations, because your organization does not ask for them anymore.");
-
-        return wasConfigurationChanged;
+        var activations = PluginActivations.Apply(candidates, data.AssistantPluginAudit.EnterpriseApprovedPlugins, data.AppliedEnterpriseAssistantActivations, data.EnabledPlugins, "assistant plugin");
+        ENFORCED_ASSISTANT_ACTIVATIONS = activations.Enforced;
+        DEFAULT_ASSISTANT_ACTIVATIONS = activations.Defaults;
+        return activations.WereSettingsChanged;
     }
 
     /// <summary>
@@ -153,12 +92,7 @@ public static partial class PluginFactory
         if (!plugin.IsManagedByConfigServer)
             return false;
 
-        var pluginHash = NormalizeAssistantHash(plugin.ComputeAuditHash());
-        return pluginHash.Length > 0 && approvals.Any(approval => string.Equals(NormalizeAssistantHash(approval.PluginHash), pluginHash, StringComparison.Ordinal));
+        var pluginHash = PluginApprovals.NormalizeHash(plugin.ComputeAuditHash());
+        return pluginHash.Length > 0 && approvals.Any(approval => string.Equals(PluginApprovals.NormalizeHash(approval.PluginHash), pluginHash, StringComparison.Ordinal));
     }
-
-    private static bool IsOrganizationDefaultActivation(Dictionary<string, DataAssistantPluginEnterpriseApproval> approvalsByHash, string pluginHash)
-        => approvalsByHash.TryGetValue(pluginHash, out var approval) && approval is { Activate: true, AllowUserOverride: true };
-
-    private static string NormalizeAssistantHash(string hash) => string.IsNullOrWhiteSpace(hash) ? string.Empty : hash.Trim().ToUpperInvariant();
 }

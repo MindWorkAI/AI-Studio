@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 using AIStudio.Provider;
@@ -81,14 +82,18 @@ internal static partial class ToolPluginManifestReader
         var pluginNamespace = ReadNamespace(environment[NAMESPACE], issues);
         var connections = ReadConnections(environment[CONNECTIONS], issues);
         var permissions = new List<ToolPluginPermission>();
-        var permissionKeys = ReadPermissions(environment[PERMISSIONS], connections, getCapabilities, permissions, issues);
+        var permissionsJson = new JsonObject();
+        var permissionKeys = ReadPermissions(environment[PERMISSIONS], connections, getCapabilities, permissions, permissionsJson, issues);
         var tools = ReadTools(environment[TOOLS], pluginNamespace, permissionKeys, issues);
         var collections = ReadCollections(environment[COLLECTIONS], pluginNamespace, tools, issues);
 
         foreach (var key in tools.Keys.Intersect(collections.Select(collection => collection.Key), StringComparer.Ordinal))
             issues.Add(ToolPluginIssues.SharedName(key));
 
-        return new ToolPluginManifest(pluginNamespace, connections, permissions, collections, AssignCollections(tools, collections, issues));
+        return new ToolPluginManifest(pluginNamespace, connections, permissions, collections, AssignCollections(tools, collections, issues))
+        {
+            PermissionsJson = permissionsJson.ToJsonString(),
+        };
     }
 
     private static string ReadNamespace(LuaValue value, ICollection<string> issues)
@@ -152,11 +157,17 @@ internal static partial class ToolPluginManifestReader
     /// <summary>
     /// Reads the permissions, each with the capability of its kind.
     /// </summary>
+    /// <param name="value">The value of the table PERMISSIONS.</param>
+    /// <param name="connections">The connections of the plugin, which a permission may name.</param>
+    /// <param name="getCapabilities">Returns the capabilities of the host.</param>
+    /// <param name="permissions">Collects the permissions.</param>
+    /// <param name="permissionsJson">Collects the permissions as the plugin wrote them, sorted by their keys.</param>
+    /// <param name="issues">Collects the issues.</param>
     /// <returns>
     /// The keys of all declared permissions, which the tools may name in Uses. A permission which could not
     /// be read is among them, so that its own issue is the only one.
     /// </returns>
-    private static HashSet<string> ReadPermissions(LuaValue value, List<ToolPluginConnection> connections, Func<ToolPluginCapabilities> getCapabilities, List<ToolPluginPermission> permissions, ICollection<string> issues)
+    private static HashSet<string> ReadPermissions(LuaValue value, List<ToolPluginConnection> connections, Func<ToolPluginCapabilities> getCapabilities, List<ToolPluginPermission> permissions, JsonObject permissionsJson, ICollection<string> issues)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
         if (value.Type is LuaValueType.Nil)
@@ -196,10 +207,35 @@ internal static partial class ToolPluginManifestReader
                 continue;
             }
 
+            if (!TryConvertPermission(permissionTable, key, out var permissionJson))
+            {
+                issues.Add(ToolPluginIssues.PermissionIsNoData(key));
+                continue;
+            }
+
             permissions.Add(permission);
+            permissionsJson[key] = permissionJson;
         }
 
         return keys;
+    }
+
+    /// <summary>
+    /// Converts a permission into JSON, as the plugin wrote it.
+    /// </summary>
+    /// <returns>False when the permission holds something which is no data, such as a function.</returns>
+    private static bool TryConvertPermission(LuaTable permissionTable, string key, out JsonNode? json)
+    {
+        try
+        {
+            json = ToolPluginLuaJson.FromLua(permissionTable, $"{PERMISSIONS}.{key}", SecretRedactor.NONE);
+            return true;
+        }
+        catch (ToolPluginExecutionException)
+        {
+            json = null;
+            return false;
+        }
     }
 
     /// <summary>

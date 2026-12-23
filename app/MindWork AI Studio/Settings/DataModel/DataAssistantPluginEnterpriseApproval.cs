@@ -3,7 +3,7 @@ namespace AIStudio.Settings.DataModel;
 /// <summary>
 /// Enterprise-managed approval entry for an assistant plugin hash.
 /// </summary>
-public sealed class DataAssistantPluginEnterpriseApproval
+public sealed class DataAssistantPluginEnterpriseApproval : IPluginApproval
 {
     public string PluginHash { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;

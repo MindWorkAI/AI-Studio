@@ -98,7 +98,7 @@ public static partial class PluginFactory
             ModelRegistry.Shared.Declare(GetModelDeclarations());
 
         if (unloadedAToolPlugin)
-            ToolRegistryAccess.Rebuild();
+            ToolPluginCoordinatorAccess.PluginsRemoved(GetToolPluginCandidates());
 
         if (!Directory.Exists(configurationDirectory))
             return;

@@ -21,6 +21,15 @@ public sealed record ToolPluginManifest(string Namespace, IReadOnlyList<ToolPlug
     public static readonly ToolPluginManifest NONE = new(string.Empty, [], [], [], []);
 
     /// <summary>
+    /// The permissions as the plugin wrote them, as a JSON object with sorted keys: the key of each permission, then its fields.
+    /// </summary>
+    /// <remarks>
+    /// It holds every field, also those only the capability of a permission understands, so that two
+    /// versions of a plugin can be compared without knowing any capability, see ToolPluginConsent.
+    /// </remarks>
+    public string PermissionsJson { get; init; } = "{}";
+
+    /// <summary>
     /// The permissions a tool names in Uses, the only ones its calls may use.
     /// </summary>
     /// <param name="tool">A tool of this manifest.</param>

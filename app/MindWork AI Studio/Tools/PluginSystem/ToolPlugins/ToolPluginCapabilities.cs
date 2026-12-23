@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
+using AIStudio.Settings;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Lua;
@@ -35,6 +36,15 @@ public sealed class ToolPluginCapabilities(IEnumerable<IToolPluginCapability> ca
         .Select(permission => this.GetRequired(permission.Kind).GetOutboundData(permission))
         .DefaultIfEmpty(ToolOutboundData.NONE)
         .Max();
+
+    /// <summary>
+    /// Asks the capability of a permission whether a plugin of this origin may have it.
+    /// </summary>
+    /// <param name="permission">The permission.</param>
+    /// <param name="source">Who vouches for the plugin.</param>
+    /// <param name="settings">The settings, with the policy of the organization.</param>
+    /// <returns>Why the permission is not allowed, or null when it is.</returns>
+    public string? CheckPolicy(ToolPluginPermission permission, ToolPluginTrustSource source, SettingsManager settings) => this.GetRequired(permission.Kind).CheckPolicy(permission, source, settings);
 
     /// <summary>
     /// Adds the functions a call may use to its ctx, once for each kind among its permissions.

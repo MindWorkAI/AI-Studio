@@ -104,6 +104,14 @@ public sealed class ToolPluginCapabilitiesTests
     }
 
     [Test]
+    public async Task APermissionHoldsOnlyData()
+    {
+        using var plugin = await LoadAsync("hr_read = { Kind = 'DATABASE', Justification = 'Reads the employees.', OnRead = function() end }", "'hr_read'");
+
+        Assert.That(plugin.Issues, Is.EqualTo(new[] { ToolPluginIssues.PermissionIsNoData("hr_read") }), "Two versions of a permission can only be compared when all of it is data.");
+    }
+
+    [Test]
     public void TwoCapabilitiesOfOneKindAreAMistake() => Assert.That(() => new ToolPluginCapabilities([this.database, new TestCapability("DATABASE", ToolOutboundData.NONE)]), Throws.ArgumentException);
 
     #endregion

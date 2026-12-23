@@ -83,6 +83,62 @@ internal static partial class ToolPluginParameterSchemaReader
         return new ToolPluginParameterSchema(ToElement(root.Json), reading.IsStrict, root.PropertyNames, root.RequiredNames);
     }
 
+    /// <summary>
+    /// Rewrites every text of a schema which its author chose freely: the descriptions and the allowed texts of an enum.
+    /// </summary>
+    /// <remarks>
+    /// The names of the properties are no such texts, since they follow a strict pattern. The texts come
+    /// in the same order each time. Allowed texts which become the same are listed once, because some
+    /// providers refuse a schema which repeats one.
+    /// </remarks>
+    /// <param name="schema">The schema.</param>
+    /// <param name="rewrite">Returns the new text for a text.</param>
+    /// <returns>The schema with the new texts, or the same schema when no text changed.</returns>
+    public static ToolPluginParameterSchema RewriteTexts(ToolPluginParameterSchema schema, Func<string, string> rewrite)
+    {
+        if (JsonObject.Create(schema.Schema) is not { } root)
+            return schema;
+
+        return RewriteTexts(root, rewrite)
+            ? schema with { Schema = ToElement(root) }
+            : schema;
+    }
+
+    /// <returns>True when a text changed.</returns>
+    private static bool RewriteTexts(JsonObject node, Func<string, string> rewrite)
+    {
+        var hasChanged = false;
+        if (node[DESCRIPTION] is JsonValue descriptionValue && descriptionValue.TryGetValue<string>(out var description))
+        {
+            var newDescription = rewrite(description);
+            if (!string.Equals(newDescription, description, StringComparison.Ordinal))
+            {
+                node[DESCRIPTION] = newDescription;
+                hasChanged = true;
+            }
+        }
+
+        if (node[ENUM] is JsonArray allowedValues && node[TYPE]?.GetValue<string>() is TYPE_STRING)
+        {
+            var allowedTexts = allowedValues.Select(value => value?.GetValue<string>() ?? string.Empty).ToList();
+            var newTexts = allowedTexts.Select(rewrite).ToList();
+            if (!newTexts.SequenceEqual(allowedTexts, StringComparer.Ordinal))
+            {
+                node[ENUM] = new JsonArray(newTexts.Distinct(StringComparer.Ordinal).Select(JsonNode? (text) => JsonValue.Create(text)).ToArray());
+                hasChanged = true;
+            }
+        }
+
+        if (node[PROPERTIES] is JsonObject properties)
+            foreach (var property in properties.Select(entry => entry.Value).OfType<JsonObject>().ToList())
+                hasChanged |= RewriteTexts(property, rewrite);
+
+        if (node[ITEMS] is JsonObject items)
+            hasChanged |= RewriteTexts(items, rewrite);
+
+        return hasChanged;
+    }
+
     private static ToolPluginParameterSchema CreateEmptySchema()
     {
         var schema = new JsonObject

@@ -232,8 +232,11 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, FindFilesTool>();
         builder.Services.AddSingleton<ToolPluginCapabilities>();
+        builder.Services.AddSingleton<ToolPluginTrustService>();
+        builder.Services.AddSingleton<ToolPluginTextFilter>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
+        builder.Services.AddSingleton<ToolPluginCoordinator>();
         builder.Services.AddSingleton<ToolExecutor>();
         builder.Services.AddSingleton<ContextWindowRoom>();
         builder.Services.AddSingleton<WebDocumentAttacher>();

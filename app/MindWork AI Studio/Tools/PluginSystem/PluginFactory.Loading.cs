@@ -346,8 +346,15 @@ public static partial class PluginFactory
         // withdrawing them would demand a new security audit for assistant plugins the
         // organization has approved:
         //
-        if(unloadedEnterpriseConfigPluginIds.Count == 0 && notStartedConfigPluginIds.Count == 0 && PluginConfiguration.RefreshEnterpriseApprovedAssistantPlugins())
-            wasConfigurationChanged = true;
+        if(unloadedEnterpriseConfigPluginIds.Count == 0 && notStartedConfigPluginIds.Count == 0)
+        {
+            if(PluginConfiguration.RefreshEnterpriseApprovedAssistantPlugins())
+                wasConfigurationChanged = true;
+
+            // The same holds for the approvals of tool plugins, which would need a new consent of the user:
+            if(PluginConfiguration.RefreshApprovedToolPlugins())
+                wasConfigurationChanged = true;
+        }
 
         //
         // Now that the approvals are final, we know which assistant plugins your organization wants
@@ -355,6 +362,10 @@ public static partial class PluginFactory
         // when a configuration plugin could not be loaded:
         //
         if(RefreshEnterpriseAssistantActivations())
+            wasConfigurationChanged = true;
+
+        // Tool plugins follow the same way, and which of them may be used follows from their approvals as well:
+        if(ToolPluginCoordinatorAccess.OrganizationRulesSettled())
             wasConfigurationChanged = true;
 
         // Compatibility shim, see documentation/compatibility-shims/2026-08-orphaned-config-locks.md (remove after 2027-08-06):
