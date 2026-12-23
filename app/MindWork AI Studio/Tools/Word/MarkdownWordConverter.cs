@@ -227,7 +227,10 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
                 var headingStyleId = styles.HeadingOf(Math.Max(1, heading.Level - this.headingShift));
                 var headingParagraph = this.ParagraphOf(heading.Inline, headingStyleId);
                 if (headingsCarryNumbers && this.ShowsNumbers(headingStyleId))
+                {
                     WordHeadingNumbers.RemoveLeadingNumber(headingParagraph);
+                    MarkdownWordInlines.KeepLoneFormulaInText(headingParagraph);
+                }
 
                 elements.Add(headingParagraph);
                 break;

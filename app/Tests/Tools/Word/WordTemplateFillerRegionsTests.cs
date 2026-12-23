@@ -130,7 +130,7 @@ public sealed class WordTemplateFillerRegionsTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
-            Assert.That(shown, Does.Contain("[a]"), "The template numbers its chapters itself, also when nothing but a formula follows the number.");
+            Assert.That(shown, Does.Contain("[a]·"), "The template numbers its chapters itself, also when nothing but a formula follows the number.");
             Assert.That(shown, Does.Contain("The sum [a].").And.Contain("Written with [b]:").And.Contain("[[c]]"));
             Assert.That(ValidationErrorsOf(document), Is.Empty);
         }

@@ -30,6 +30,11 @@ namespace AIStudio.Tools.Word;
 internal sealed class MarkdownWordInlines(WordStyles styles, WordFormulas formulas, Func<Uri, string> linkIdOf)
 {
     /// <summary>
+    /// A space without any width, which keeps a formula in the text, see KeepLoneFormulaInText.
+    /// </summary>
+    private const string ZERO_WIDTH_SPACE = "\u200B";
+
+    /// <summary>
     /// The kinds of link targets a reader of the document can follow. A link to a heading of the
     /// answer, for instance, leads nowhere in the document.
     /// </summary>
@@ -47,6 +52,7 @@ internal sealed class MarkdownWordInlines(WordStyles styles, WordFormulas formul
         if (inlines is not null)
             this.AppendInlines(paragraph, inlines, RunFormat.PLAIN);
 
+        KeepLoneFormulaInText(paragraph);
         return paragraph;
     }
 
@@ -75,6 +81,18 @@ internal sealed class MarkdownWordInlines(WordStyles styles, WordFormulas formul
         }
 
         formula.Remove();
+        KeepLoneFormulaInText(paragraph);
+    }
+
+    /// <summary>
+    /// Keeps a formula within the text when its paragraph holds nothing else, e.g., in a cell of a table: Word would
+    /// move it to a line of its own, in the middle, whatever the alignment of the paragraph is.
+    /// </summary>
+    /// <param name="paragraph">The paragraph.</param>
+    public static void KeepLoneFormulaInText(W.Paragraph paragraph)
+    {
+        if (paragraph.ChildElements.Where(child => child is not W.ParagraphProperties).ToList() is [M.OfficeMath])
+            paragraph.Append(PlainRunOf(ZERO_WIDTH_SPACE));
     }
 
     /// <summary>

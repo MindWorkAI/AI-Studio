@@ -45,7 +45,8 @@ public sealed class WordFormulaWritingTests
     [TestCase("$$a$$\n$$b$$", "[[a]]|[[b]]")]
     [TestCase("The sum:\n$$x$$\nis small.", "The sum: $$x$$ is small.")]
     [TestCase("# The sum $a$", "The sum [a]")]
-    [TestCase("# $$a$$", "[a]", Description = "A heading is a line already.")]
+    [TestCase("$a$", "[a]·", Description = "Word would center it otherwise.")]
+    [TestCase("# $$a$$", "[a]·", Description = "A heading is a line already.")]
     public void AFormulaWithinAParagraphBecomesAWordFormula(string markdown, string expected)
     {
         using var file = Write(markdown);
@@ -73,7 +74,7 @@ public sealed class WordFormulaWritingTests
         }
     }
 
-    [TestCase("a", "b", "[a]", "[[b]]")]
+    [TestCase("a", "b", "[a]·", "[[b]]")]
     [TestCase("x", "y", "$$|x|$$", "$$|y|$$", Description = "The same holds for formulas which stay LaTeX.")]
     public void AFormulaStaysInItsListItem(string first, string second, string shownFirst, string shownSecond)
     {
@@ -102,7 +103,7 @@ public sealed class WordFormulaWritingTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
-            Assert.That(cells.Select(ShownIn), Is.EqualTo(new[] { "Sum [a]", "[b]" }), "Word would center a formula on a line of its own.");
+            Assert.That(cells.Select(ShownIn), Is.EqualTo(new[] { "Sum [a]", "[b]·" }), "Word would center a formula which is alone in its paragraph.");
             Assert.That(cells[1].ParagraphProperties?.Justification?.Val?.Value, Is.EqualTo(W.JustificationValues.Right));
         }
     }
@@ -116,7 +117,7 @@ public sealed class WordFormulaWritingTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(ValidationErrorsOf(document), Is.Empty);
-            Assert.That(ShownParagraphsOf(document), Is.EqualTo(new[] { "Mars1 is red.", string.Empty, "1 [a]" }));
+            Assert.That(ShownParagraphsOf(document), Is.EqualTo(new[] { "Mars1 is red.", string.Empty, "1 [a]·" }));
         }
     }
 

@@ -22,11 +22,11 @@ internal static class TestWordFormulas
 
     /// <summary>
     /// The text of a paragraph, with a bar for each line break, a Word formula within the text as [a], and one on a
-    /// line of its own as [[a]].
+    /// line of its own as [[a]]. A dot stands for the space without any width which keeps a formula in the text.
     /// </summary>
     public static string ShownIn(OpenXmlElement element) => element switch
     {
-        W.Text text => text.Text,
+        W.Text text => text.Text.Replace('\u200B', '·'),
         W.Break => "|",
         M.Text math => math.Text,
         M.OfficeMath math => $"[{TextOf(math)}]",
