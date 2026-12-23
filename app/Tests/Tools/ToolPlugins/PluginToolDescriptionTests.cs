@@ -92,6 +92,20 @@ public sealed class PluginToolDescriptionTests : PluginToolTestBase
     }
 
     [Test]
+    public async Task AListWithoutASentenceIsListedWithCommas()
+    {
+        var description = await this.DescribeAsync("""{ "term": "Budget", "names": ["Köln", "Łódź", "日本"] }""", """
+            TOOLS.look_up.Parameters = { type = "object", required = { "term" }, properties = {
+                term = { type = "string" },
+                names = { type = "array", items = { type = "string" } },
+            } }
+            TOOLS.look_up.Confirmation = "The AI wants to look up '{term}'."
+            """);
+
+        Assert.That(description.Details, Is.EqualTo(new Dictionary<string, string> { ["names"] = "Köln, Łódź, 日本" }));
+    }
+
+    [Test]
     public async Task RefusedArgumentsAreListedAsTheModelSentThem()
     {
         var description = await this.DescribeAsync("""{ "term": "Budget", "language": "Klingon" }""");

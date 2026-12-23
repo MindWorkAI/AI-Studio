@@ -51,14 +51,14 @@ public sealed class ToolArgumentSchemaValidatorTests
     [TestCase("""{}""", "Missing required argument 'name'.")]
     [TestCase("""{ "name": null }""", "Missing required argument 'name'.")]
     [TestCase("""{ "name": 5 }""", "Argument 'name' must be a string, but was 5.")]
-    [TestCase("""{ "name": "A" }""", "Argument 'name' must be at least 2 characters long, but had 1.")]
-    [TestCase("""{ "name": "Adelheid" }""", "Argument 'name' must be at most 5 characters long, but had 8.")]
+    [TestCase("""{ "name": "A" }""", "Argument 'name' must be at least 2 characters long, but was \"A\", which has 1.")]
+    [TestCase("""{ "name": "Adelheid" }""", "Argument 'name' must be at most 5 characters long, but was \"Adelheid\", which has 8.")]
     [TestCase("""{ "name": "Ada", "count": 11 }""", "Argument 'count' must be an integer from 1 to 10, but was 11. Leave it out if you do not need it.")]
     [TestCase("""{ "name": "Ada", "count": 1.5 }""", "Argument 'count' must be an integer from 1 to 10, but was 1.5. Leave it out if you do not need it.")]
     [TestCase("""{ "name": "Ada", "count": "3" }""", "Argument 'count' must be an integer from 1 to 10, but was \"3\". Leave it out if you do not need it.")]
     [TestCase("""{ "name": "Ada", "ratio": "half" }""", "Argument 'ratio' must be a number, but was \"half\". Leave it out if you do not need it.")]
     [TestCase("""{ "name": "Ada", "exact": "yes" }""", "Argument 'exact' must be true or false, but was \"yes\". Leave it out if you do not need it.")]
-    [TestCase("""{ "name": "Ada", "kind": "group" }""", "Argument 'kind' must be one of person, team, but was \"group\". Leave it out if you do not need it.")]
+    [TestCase("""{ "name": "Ada", "kind": "group" }""", "Argument 'kind' must be one of \"person\", \"team\", but was \"group\". Leave it out if you do not need it.")]
     [TestCase("""{ "name": "Ada", "tags": "a" }""", "Argument 'tags' must be a list, but was \"a\". Leave it out if you do not need it.")]
     [TestCase("""{ "name": "Ada", "tags": ["a", 2] }""", "Argument 'tags[1]' must be a string, but was 2. Leave it out if you do not need it.")]
     [TestCase("""{ "name": "Ada", "filter": {} }""", "Missing required argument 'filter.city'.")]
@@ -83,6 +83,26 @@ public sealed class ToolArgumentSchemaValidatorTests
             Assert.That(() => ToolArgumentSchemaValidator.Validate(default, schema.RootElement), Throws.Nothing, "A call without arguments has none to check.");
             Assert.That(() => ToolArgumentSchemaValidator.Validate(extra.RootElement, schema.RootElement), Throws.ArgumentException.With.Message.EqualTo("The tool takes no argument 'query'. Its arguments are: none."));
         }
+    }
+
+    [TestCase("""{ "description": "A name" }""", "The schema of argument 'name' names no type, so AI Studio cannot check it. The tool cannot be used.")]
+    [TestCase("""{ "type": ["string", "null"] }""", "The schema of argument 'name' names the type [\"string\", \"null\"], which is not a single text, so AI Studio cannot check it. The tool cannot be used.")]
+    [TestCase("""{ "type": "text" }""", "The schema of argument 'name' names the type 'text', which is none of object, array, string, number, integer, and boolean, so AI Studio cannot check it. The tool cannot be used.")]
+    public void ASchemaOutsideTheSubsetRefusesTheCall(string nameSchema, string refusal)
+    {
+        using var schema = JsonDocument.Parse($$"""{ "type": "object", "properties": { "name": {{nameSchema}} } }""");
+        using var arguments = JsonDocument.Parse("""{ "name": "Ada" }""");
+
+        Assert.That(() => ToolArgumentSchemaValidator.Validate(arguments.RootElement, schema.RootElement), Throws.ArgumentException.With.Message.EqualTo(refusal));
+    }
+
+    [Test]
+    public void ARequiredEntryWhichIsNoNameRefusesTheCall()
+    {
+        using var schema = JsonDocument.Parse("""{ "type": "object", "properties": { "name": { "type": "string" } }, "required": [1] }""");
+        using var arguments = JsonDocument.Parse("""{ "name": "Ada" }""");
+
+        Assert.That(() => ToolArgumentSchemaValidator.Validate(arguments.RootElement, schema.RootElement), Throws.ArgumentException.With.Message.EqualTo("The schema of the arguments lists 1 as a required property, which is not a name, so AI Studio cannot check them. The tool cannot be used."));
     }
 
     private static void Validate(string arguments)

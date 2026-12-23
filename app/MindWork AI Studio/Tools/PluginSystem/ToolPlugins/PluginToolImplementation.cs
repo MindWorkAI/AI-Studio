@@ -67,6 +67,13 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
     /// <inheritdoc />
     public ToolOutboundData OutboundData { get; } = capabilities.GetOutboundData(plugin.Manifest.GetUsedPermissions(tool));
 
+    //
+    // A collection which states neither a minimum confidence nor a data security, e.g., one whose tools
+    // only compute in Lua, gets the defaults of the app tools: NONE and NOT_SPECIFIED. They keep nothing
+    // back, which is right for a result made from the arguments alone. A plugin which reads data of
+    // its organization states both, and the capabilities it uses say what leaves the computer anyway.
+    //
+
     /// <inheritdoc />
     public DataSourceSecurity ResultDataSecurity => collection.DataSecurity ?? DataSourceSecurity.NOT_SPECIFIED;
 

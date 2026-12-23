@@ -24,9 +24,10 @@ internal static class ToolPluginConfirmationReader
     /// <param name="value">The value of the field Confirmation.</param>
     /// <param name="path">Where the field is, for the issues.</param>
     /// <param name="parameters">The parameters of the tool, which the placeholders name.</param>
+    /// <param name="areParametersComplete">False when Parameters had issues. A placeholder then names no parameter only because of those, so its sentence gets no issue of its own for it.</param>
     /// <param name="issues">Collects the issues.</param>
     /// <returns>The sentences which could be read.</returns>
-    public static IReadOnlyList<ToolPluginConfirmationSentence> Read(LuaValue value, string path, ToolPluginParameterSchema parameters, ICollection<string> issues)
+    public static IReadOnlyList<ToolPluginConfirmationSentence> Read(LuaValue value, string path, ToolPluginParameterSchema parameters, bool areParametersComplete, ICollection<string> issues)
     {
         var writtenSentences = new List<WrittenSentence>();
         if (ToolPluginLuaValues.TryReadText(value, out var singleSentence))
@@ -63,10 +64,12 @@ internal static class ToolPluginConfirmationReader
         for (var index = 0; index < writtenSentences.Count; index++)
         {
             var writtenSentence = writtenSentences[index];
-            if (writtenSentence.Text.Length > ToolPluginLimits.MAX_CONFIRMATION_SENTENCE_LENGTH)
-                issues.Add(ToolPluginIssues.SentenceTooLong(writtenSentence.Path, writtenSentence.Text.Length));
+            // Counted in code points, as JSON schema counts the length of a text, so an emoji counts once:
+            var length = writtenSentence.Text.EnumerateRunes().Count();
+            if (length > ToolPluginLimits.MAX_CONFIRMATION_SENTENCE_LENGTH)
+                issues.Add(ToolPluginIssues.SentenceTooLong(writtenSentence.Path, length));
 
-            if (TryConvert(writtenSentence, parameters, index is 0, issues, out var sentence))
+            if (TryConvert(writtenSentence, parameters, index is 0, issues, areParametersComplete ? issues : [], out var sentence))
                 sentences.Add(sentence);
         }
 
@@ -87,7 +90,7 @@ internal static class ToolPluginConfirmationReader
     /// <returns>The sentence.</returns>
     public static ToolPluginConfirmationSentence ReadFiltered(string text, ToolPluginParameterSchema parameters, bool isFirst)
     {
-        if (TryConvert(new WrittenSentence(string.Empty, text), parameters, isFirst, [], out var sentence))
+        if (TryConvert(new WrittenSentence(string.Empty, text), parameters, isFirst, [], [], out var sentence))
             return sentence;
 
         return new ToolPluginConfirmationSentence(text, text.Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal), []);
@@ -100,9 +103,10 @@ internal static class ToolPluginConfirmationReader
     /// <param name="parameters">The parameters of the tool.</param>
     /// <param name="isFirst">Whether this is the first sentence, which always appears.</param>
     /// <param name="issues">Collects the issues.</param>
+    /// <param name="placeholderIssues">Collects the issues of placeholders which name no fitting parameter.</param>
     /// <param name="sentence">The sentence with numbered placeholders.</param>
     /// <returns>False when the sentence has an issue.</returns>
-    private static bool TryConvert(WrittenSentence writtenSentence, ToolPluginParameterSchema parameters, bool isFirst, ICollection<string> issues, out ToolPluginConfirmationSentence sentence)
+    private static bool TryConvert(WrittenSentence writtenSentence, ToolPluginParameterSchema parameters, bool isFirst, ICollection<string> issues, ICollection<string> placeholderIssues, out ToolPluginConfirmationSentence sentence)
     {
         var text = writtenSentence.Text;
         var template = new StringBuilder(text.Length);
@@ -133,14 +137,14 @@ internal static class ToolPluginConfirmationReader
                 position = end;
                 if (!parameters.PropertyNames.Contains(name, StringComparer.Ordinal))
                 {
-                    issues.Add(ToolPluginIssues.UnknownPlaceholder(writtenSentence.Path, name));
+                    placeholderIssues.Add(ToolPluginIssues.UnknownPlaceholder(writtenSentence.Path, name));
                     isValid = false;
                     continue;
                 }
 
                 if (isFirst && !parameters.RequiredNames.Contains(name, StringComparer.Ordinal))
                 {
-                    issues.Add(ToolPluginIssues.OptionalParameterInFirstSentence(writtenSentence.Path, name));
+                    placeholderIssues.Add(ToolPluginIssues.OptionalParameterInFirstSentence(writtenSentence.Path, name));
                     isValid = false;
                 }
 

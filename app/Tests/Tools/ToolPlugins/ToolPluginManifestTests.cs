@@ -815,6 +815,20 @@ public sealed class ToolPluginManifestTests
     }
 
     [Test]
+    public async Task FaultyParametersGiveNoIssuesForThePlaceholders()
+    {
+        using var plugin = await LoadAsync("TOOLS.find_employee.Parameters = 42");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plugin.Issues, Is.Not.Empty);
+            Assert.That(plugin.Issues, Has.None.EqualTo(ToolPluginIssues.UnknownPlaceholder("TOOLS.find_employee.Confirmation[1]", "name")), "The issue of the parameters is the one to fix.");
+            Assert.That(plugin.Issues, Has.None.EqualTo(ToolPluginIssues.UnknownPlaceholder("TOOLS.find_employee.Confirmation[2]", "department")));
+            AssertNoManifest(plugin);
+        }
+    }
+
+    [Test]
     public async Task APlaceholderForANestedParameterIsInvalid()
     {
         using var plugin = await LoadAsync("""
@@ -860,6 +874,15 @@ public sealed class ToolPluginManifestTests
         using var plugin = await LoadAsync("TOOLS.find_employee.Confirmation = \"Looks up '{name}' " + new string('x', 283) + "\"");
 
         AssertIssue(plugin, ToolPluginIssues.SentenceTooLong("TOOLS.find_employee.Confirmation", ToolPluginLimits.MAX_CONFIRMATION_SENTENCE_LENGTH + 1));
+    }
+
+    [Test]
+    public async Task TheLengthOfASentenceCountsAnEmojiOnce()
+    {
+        // "Looks up '{name}' " has 18 characters, and every emoji takes two UTF-16 units:
+        using var plugin = await LoadAsync("TOOLS.find_employee.Confirmation = \"Looks up '{name}' " + string.Concat(Enumerable.Repeat("😀", 282)) + "\"");
+
+        Assert.That(plugin.Issues, Is.Empty);
     }
 
     [Test]

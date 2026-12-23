@@ -15,7 +15,8 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// confirms a call, Lua must not get to see it. The sentences are the words of the plugin, so AI
 /// Studio does not translate them.<br/><br/>
 /// The user has to see everything a call passes on. An argument none of the shown sentences names is
-/// therefore listed below them, whether the plugin forgot it or its sentence was left out.
+/// therefore listed below them, whether the plugin forgot it or its sentence was left out. A list
+/// appears there as its entries, separated by commas, as a sentence shows it.
 /// </remarks>
 internal static class ToolPluginCallDescriber
 {
@@ -48,7 +49,7 @@ internal static class ToolPluginCallDescriber
         var namedArguments = shownSentences.SelectMany(sentence => sentence.ParameterNames).ToHashSet(StringComparer.Ordinal);
         return new ToolCallDescription(shownSentences.Select(sentence => new ToolCallSentence(sentence.Template, sentence.ParameterNames.Select(name => ToValue(values[name])).ToList())).ToList())
         {
-            Details = values.Where(value => !namedArguments.Contains(value.Key)).ToDictionary(value => value.Key, value => ToText(value.Value), StringComparer.Ordinal),
+            Details = values.Where(value => !namedArguments.Contains(value.Key)).ToDictionary(value => value.Key, value => ToDetail(value.Value), StringComparer.Ordinal),
         };
     }
 
@@ -58,6 +59,13 @@ internal static class ToolPluginCallDescriber
     private static ToolCallValue ToValue(JsonElement argument) => argument.ValueKind is JsonValueKind.Array && argument.GetArrayLength() > 0
         ? ToolCallValue.List(argument.EnumerateArray().Select(ToText).ToList())
         : ToolCallValue.Of(ToText(argument));
+
+    /// <summary>
+    /// The text the details show for an argument: the entries of a list separated by commas, everything else as one text.
+    /// </summary>
+    private static string ToDetail(JsonElement argument) => argument.ValueKind is JsonValueKind.Array && argument.GetArrayLength() > 0
+        ? string.Join(", ", argument.EnumerateArray().Select(ToText))
+        : ToText(argument);
 
     private static string ToText(JsonElement value) => value.ValueKind switch
     {

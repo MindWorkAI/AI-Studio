@@ -268,8 +268,9 @@ internal static partial class ToolPluginManifestReader
             var effect = ReadEffect(toolTable, path, issues);
             var uses = ReadUses(toolTable, path, key, permissionKeys, issues);
             var timeout = ReadTimeout(toolTable, path, issues);
+            var issueCountBeforeParameters = issues.Count;
             var parameters = ToolPluginParameterSchemaReader.Read(toolTable[FIELD_PARAMETERS], $"{path}.{FIELD_PARAMETERS}", issues);
-            var confirmation = ToolPluginConfirmationReader.Read(toolTable[FIELD_CONFIRMATION], $"{path}.{FIELD_CONFIRMATION}", parameters, issues);
+            var confirmation = ToolPluginConfirmationReader.Read(toolTable[FIELD_CONFIRMATION], $"{path}.{FIELD_CONFIRMATION}", parameters, issues.Count == issueCountBeforeParameters, issues);
             if (!toolTable[FIELD_EXECUTE].TryRead<LuaFunction>(out _))
                 issues.Add(ToolPluginIssues.NoExecute($"{path}.{FIELD_EXECUTE}"));
 

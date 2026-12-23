@@ -118,8 +118,8 @@ Before a call runs, AI Studio may ask the user whether it may. The user reads th
 
 Write what the call does in words which somebody understands who knows nothing about your code. The rules:
 
-- **Whole sentences**, one text for a single sentence or a list of texts for several, each with at most 300 characters. AI Studio does not translate them, so write them in the language of your users.
-- **`{name}` stands for the value of an argument.** Only the arguments at the top level of `Parameters` have such a placeholder, and each name has to exist there. A list shows its entries, separated by commas. Write `{{` and `}}` for a brace of its own.
+- **Whole sentences**, one text for a single sentence or a list of texts for several, each with at most 300 characters, where an emoji counts once. AI Studio does not translate them, so write them in the language of your users.
+- **`{name}` stands for the value of an argument.** Only the arguments at the top level of `Parameters` have such a placeholder, and each name has to exist there. A list shows its entries, separated by commas, also when the confirmation lists an argument which no sentence names. Write `{{` and `}}` for a brace of its own.
 - **The first sentence names required arguments only**, since it always appears. It may also do without any argument.
 - **A sentence disappears when an argument it names is missing.** Give every optional argument a sentence of its own.
 - **Nothing stays hidden.** An argument which none of the sentences names appears below them with its technical name. This is correct, but hard to read: better name every argument.

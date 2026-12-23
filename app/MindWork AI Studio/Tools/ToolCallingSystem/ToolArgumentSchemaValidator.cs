@@ -12,11 +12,20 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// schema only, and whose code AI Studio does not know, gets its arguments checked here, before any
 /// of its code runs. A provider which binds the model to the schema does not catch everything, and
 /// most tools of plugins are not strict anyway.<br/><br/>
-/// The validator knows the keywords a tool plugin may use: type, properties, required, items, enum,
-/// minimum, maximum, minLength, and maxLength. Every object refuses properties it does not list.
+/// The validator supports a subset of JSON schema, the one a tool plugin may use, and a caller with
+/// a schema from elsewhere, such as an MCP server, has to keep to it as well:
+/// <list type="bullet">
+/// <item>Every value names its type, one of object, array, string, number, integer, and boolean, as a
+/// single text. A schema without a type, with a list of types, or with another type refuses every
+/// call, since its values cannot be checked.</item>
+/// <item>The keywords it checks are properties, required, items, enum, minimum, maximum, minLength,
+/// and maxLength. Every other keyword, such as pattern, format, or additionalProperties, is ignored,
+/// and every object refuses properties it does not list.</item>
+/// </list>
 /// Refusals use the words of ToolArgumentReader: they name the argument, what arrived, what would
 /// have been right, and that an optional argument may be left out. A null counts the same as leaving
-/// an argument out.
+/// an argument out. Every refusal, also one for a schema outside the subset, is an ArgumentException,
+/// which the model reads as the result of the call.
 /// </remarks>
 internal static class ToolArgumentSchemaValidator
 {
@@ -64,8 +73,12 @@ internal static class ToolArgumentSchemaValidator
         if (schema.TryGetProperty("required", out var requiredNames) && requiredNames.ValueKind is JsonValueKind.Array)
         {
             foreach (var name in requiredNames.EnumerateArray())
-                if (name.GetString() is { } requiredName)
-                    required.Add(requiredName);
+            {
+                if (name.ValueKind is not JsonValueKind.String)
+                    throw UnsupportedSchema(path, $"lists {ToolArgumentReader.Echo(name)} as a required property, which is not a name");
+
+                required.Add(name.GetString()!);
+            }
         }
 
         foreach (var property in value.EnumerateObject())
@@ -105,7 +118,13 @@ internal static class ToolArgumentSchemaValidator
     /// <param name="whenLeftOut">What happens without the value, completing "Leave it out ...", or null for a required one.</param>
     private static void CheckValue(JsonElement value, JsonElement schema, string path, string? whenLeftOut)
     {
-        var type = schema.TryGetProperty("type", out var declaredType) ? declaredType.GetString() : null;
+        if (!schema.TryGetProperty("type", out var declaredType))
+            throw UnsupportedSchema(path, "names no type");
+
+        if (declaredType.ValueKind is not JsonValueKind.String)
+            throw UnsupportedSchema(path, $"names the type {ToolArgumentReader.Echo(declaredType)}, which is not a single text");
+
+        var type = declaredType.GetString();
         switch (type)
         {
             case "string":
@@ -148,6 +167,9 @@ internal static class ToolArgumentSchemaValidator
 
                 CheckObject(value, schema, path);
                 break;
+
+            default:
+                throw UnsupportedSchema(path, $"names the type '{type}', which is none of object, array, string, number, integer, and boolean");
         }
     }
 
@@ -161,10 +183,10 @@ internal static class ToolArgumentSchemaValidator
         // JSON schema counts characters as Unicode code points, so an emoji counts once:
         var length = value.GetString()!.EnumerateRunes().Count();
         if (schema.TryGetProperty("minLength", out var minLength) && length < minLength.GetDouble())
-            throw ToolArgumentReader.Refusal($"Argument '{path}' must be at least {Number(minLength)} characters long, but had {length}.", whenLeftOut);
+            throw ToolArgumentReader.Refusal($"Argument '{path}' must be at least {Number(minLength)} characters long, but was {ToolArgumentReader.Echo(value)}, which has {length}.", whenLeftOut);
 
         if (schema.TryGetProperty("maxLength", out var maxLength) && length > maxLength.GetDouble())
-            throw ToolArgumentReader.Refusal($"Argument '{path}' must be at most {Number(maxLength)} characters long, but had {length}.", whenLeftOut);
+            throw ToolArgumentReader.Refusal($"Argument '{path}' must be at most {Number(maxLength)} characters long, but was {ToolArgumentReader.Echo(value)}, which has {length}.", whenLeftOut);
     }
 
     private static void CheckNumber(JsonElement value, JsonElement schema, string path, bool wholeNumber, string? whenLeftOut)
@@ -200,11 +222,21 @@ internal static class ToolArgumentSchemaValidator
         if (allowedValues.EnumerateArray().Any(allowedValue => JsonElement.DeepEquals(allowedValue, value)))
             return;
 
-        var offered = string.Join(", ", allowedValues.EnumerateArray().Select(allowedValue => allowedValue.ValueKind is JsonValueKind.String ? allowedValue.GetString() : allowedValue.GetRawText()));
+        // Written as JSON, so that "1" and 1, or a value with a comma, stay apart:
+        var offered = string.Join(", ", allowedValues.EnumerateArray().Select(ToolArgumentReader.Echo));
         throw InvalidArgument(path, value, $"one of {offered}", whenLeftOut);
     }
 
     private static string Number(JsonElement value) => value.GetDouble().ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Refuses a call whose schema leaves the supported subset, since none of its values can be checked.
+    /// </summary>
+    /// <param name="path">The name of the value whose schema it is, or null for the arguments themselves.</param>
+    /// <param name="problem">What the schema does, completing "The schema of argument 'x' ...".</param>
+    private static ArgumentException UnsupportedSchema(string? path, string problem) => new(path is null
+        ? $"The schema of the arguments {problem}, so AI Studio cannot check them. The tool cannot be used."
+        : $"The schema of argument '{path}' {problem}, so AI Studio cannot check it. The tool cannot be used.");
 
     private static ArgumentException InvalidArgument(string path, JsonElement value, string expectation, string? whenLeftOut) =>
         ToolArgumentReader.Refusal($"Argument '{path}' must be {expectation}, but was {ToolArgumentReader.Echo(value)}.", whenLeftOut);

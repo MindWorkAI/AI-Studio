@@ -5,8 +5,10 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// </summary>
 /// <remarks>
 /// A tool which comes from outside the app, such as one a plugin defines, declares its effect.
-/// The declaration is a promise of its author, not a guarantee: the host checks each operation of
-/// such a tool on its own and blocks a change made by a tool which declared to read only.
+/// The declaration is a promise of its author, not a guarantee. For now, AI Studio offers only the
+/// tools of plugins which declare READ, see PluginToolImplementation.IsAvailable, and no capability
+/// of a tool plugin can change data yet. Once one can, the host checks each of its operations on its
+/// own and blocks a change made by a tool which declared to read only.
 /// </remarks>
 public enum ToolEffect
 {
