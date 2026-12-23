@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace AIStudio.Tools.Mail;
 
@@ -8,13 +9,15 @@ namespace AIStudio.Tools.Mail;
 /// <remarks>
 /// Characters nobody sees go first. They are the ones the prompt injection filter of the runtime
 /// treats as invisible (normalize::is_invisible), plus the soft hyphen and the combining grapheme
-/// joiner. Newsletters pad their preview text with long runs of them, and the filter would report
-/// every such newsletter as an attack for carrying invisible characters. Removing them costs the
-/// filter nothing, as it reads past them anyway: "ig&lt;zero-width space&gt;nore" is "ignore" to it.
-/// The two extra characters are ones the filter does not read past, so without them a hidden word
-/// gets whole again for it.
+/// joiner. Newsletters pad their preview text with long runs of them, which would leave lines behind
+/// that look empty. Removing them costs the filter nothing, as it reads past them anyway:
+/// "ig&lt;zero-width space&gt;nore" is "ignore" to it. The two extra characters are ones the filter
+/// does not read past, so without them a hidden word gets whole again for it.<br/><br/>
+/// A single joiner stays where it holds an emoji together or connects two letters, as in Persian and
+/// Hindi. The filter decides more precisely which joiners a text needs (normalize::is_needed_joiner)
+/// and removes the others afterward.
 /// </remarks>
-public static class MailTextNormalization
+public static partial class MailTextNormalization
 {
     private const char NO_BREAK_SPACE = (char)0x00A0;
 
@@ -75,13 +78,16 @@ public static class MailTextNormalization
         return string.Join(' ', string.Concat(cleaned).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 
-    private static string WithoutInvisibleCharacters(string text) => text.Any(IsInvisible)
-        ? string.Concat(text.Where(character => !IsInvisible(character)))
-        : text;
+    private static string WithoutInvisibleCharacters(string text) => InvisibleCharacter().Replace(text, "${joiner}");
 
-    private static bool IsInvisible(char character) => (int)character is
-        0x00AD or 0x034F or 0xFEFF or
-        (>= 0x200B and <= 0x200F) or
-        (>= 0x2060 and <= 0x2064) or
-        (>= 0x2066 and <= 0x2069);
+    /// <summary>
+    /// Matches a character nobody sees. The group "joiner" holds a joiner which stays: one between two
+    /// emojis, or one next to letters which it shapes, i.e., those of the Arabic and Indic scripts.
+    /// </summary>
+    /// <remarks>
+    /// Most emojis take up two characters in .NET (category Cs), the others are symbols. The arrow
+    /// U+2194, which belongs to the emoji of a shaken head, is the only one of another category.
+    /// </remarks>
+    [GeneratedRegex(@"(?<joiner>(?<=[\p{Cs}\p{So}\uFE0F])\u200D(?=[\p{Cs}\p{So}\u2194])|(?<=[\u0600-\u0DFF\u1000-\u109F\u1780-\u18AF])(?:\u200D(?![\u00AD\u034F\uFEFF\u200B-\u200F\u2060-\u2064\u2066-\u2069])|\u200C(?=[\u0600-\u0DFF\u1000-\u109F\u1780-\u18AF])))|[\u00AD\u034F\uFEFF\u200B-\u200F\u2060-\u2064\u2066-\u2069]")]
+    private static partial Regex InvisibleCharacter();
 }
