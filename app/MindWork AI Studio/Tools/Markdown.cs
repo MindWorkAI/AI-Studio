@@ -53,8 +53,8 @@ public static class Markdown
     /// </summary>
     /// <remarks>
     /// Such text uses the dollar sign for prices, and a PDF puts it among the characters it could
-    /// not read in a figure. Taken for math, it makes MudMarkdown typeset the whole page with
-    /// MathJax, which replaces elements Blazor renders, so that the next render of them fails.
+    /// not read in a figure. Taken for math, the text between two of them would turn into a formula
+    /// which nobody wrote, without its spaces.
     /// </remarks>
     public static readonly MarkdownPipeline CONTENT_MARKDOWN_PIPELINE = CreateContentPipeline();
 

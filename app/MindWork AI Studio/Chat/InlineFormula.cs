@@ -12,7 +12,7 @@ namespace AIStudio.Chat;
 /// exponent in \mathrm{m^2}. All other formulas stay with MudMarkdown, since a text may hold hundreds of them.<br/>
 /// <br/>
 /// A command which a new version of MudMarkdown learns may join the list, but does not have to: MathJax knows it, too.
-/// InlineFormulaTests check that MudMarkdown still knows every command on the list.
+/// MarkdownRenderingTests check that MudMarkdown still knows every command on the list.
 /// </remarks>
 internal static class InlineFormula
 {
