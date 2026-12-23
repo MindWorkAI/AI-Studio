@@ -333,9 +333,27 @@ public sealed partial class PandocExportTests
     [TestCase(@"\Set{x | |x| < 1}", @"{\left\{x \,\middle|\, |x| < 1\right\}}")]
     [TestCase(@"\textcolor{red}{x}", @"{\color{red} {x}}")]
     [TestCase(@"\textcolor{#ff0000}{x} + \color[HTML]{FF0000} y", "{ {x}} + y")]
-    [TestCase(@"20\,\degree", @"20\,{{}^{\circ}}")]
+    [TestCase(@"20\,\degree", @"20\,\mathrm{°}")]
+    [TestCase(@"A \xrightleftharpoons[k_2]{k_1} B", @"A \underset{k_2}{\overset{k_1}{\rightleftharpoons}} B")]
+    [TestCase(@"a \xlongequal{x} b", @"a \overset{x}{=} b")]
+    [TestCase(@"\pu{8.314 J mol-1 K-1}", @"{\mathrm{8.314\,J\,mol^{-1}\,K^{-1}}}")]
+    [TestCase(@"\pu{25 °C}", @"{\mathrm{25\,°C}}")]
     [TestCase(@"\begin{matrix} \ket{a} \\\ket{b} \end{matrix}", @"\begin{matrix} {\left|a\right\rangle} \\{\left|b\right\rangle} \end{matrix}")]
     [TestCase(@"\frac{1}{2}", @"\frac{1}{2}", Description = "Pandoc understands it as it is.")]
+    [TestCase(@"\ce{2H2 + O2 -> 2H2O}", @"{2\,\mathrm{H}_{2} + \mathrm{O}_{2} \longrightarrow 2\,\mathrm{H}_{2}\mathrm{O}}")]
+    [TestCase(@"\ce{SO4^2- + Ba^{2+} -> BaSO4 v}", @"{\mathrm{SO}_{4}^{2-} + \mathrm{Ba}^{2+} \longrightarrow \mathrm{BaSO}_{4}\downarrow }")]
+    [TestCase(@"\ce{CO2 ^}", @"{\mathrm{CO}_{2}\uparrow }")]
+    [TestCase(@"\ce{H+ + OH-}", @"{\mathrm{H}^{+} + \mathrm{OH}^{-}}", Description = "The same sign is a charge, or it adds.")]
+    [TestCase(@"\ce{[Cu(NH3)4]^2+}", @"{[\mathrm{Cu}(\mathrm{NH}_{3})_{4}]^{2+}}")]
+    [TestCase(@"\ce{A ->[H2SO4][80 °C] B}", @"{\mathrm{A} \underset{\text{80 °C}}{\overset{{\mathrm{H}_{2}\mathrm{SO}_{4}}}{\longrightarrow}} \mathrm{B}}")]
+    [TestCase(@"\ce{A <=> B}", @"{\mathrm{A} \rightleftharpoons \mathrm{B}}")]
+    [TestCase(@"\ce{^{14}_{6}C}", "{{\\text{\u200B}}^{14}_{6}\\mathrm{C}}")]
+    [TestCase(@"\ce{CuSO4·5H2O}", @"{\mathrm{CuSO}_{4}\cdot 5\,\mathrm{H}_{2}\mathrm{O}}")]
+    [TestCase(@"\ce{CH3-CH=O}", @"{\mathrm{CH}_{3}{-}\mathrm{CH}{=}\mathrm{O}}")]
+    [TestCase(@"\ce{HC#CH}", @"{\mathrm{HC}{\equiv}\mathrm{CH}}")]
+    [TestCase(@"\ce{1/2 O2}", @"{\frac{1}{2}\,\mathrm{O}_{2}}")]
+    [TestCase(@"\ce{NaCl(aq)}", @"{\mathrm{NaCl}\mathrm{(aq)}}")]
+    [TestCase(@"\ce{CH3^.}", @"{\mathrm{CH}_{3}^{\bullet }}")]
     public async Task AFormulaBecomesOneWhichPandocUnderstands(string formula, string expected)
     {
         // Next to the formula, MathML holds the LaTeX which Pandoc read:
@@ -345,6 +363,8 @@ public sealed partial class PandocExportTests
 
     [TestCase(@"\ket{\unknown{x}} + \textcolor{red}{y}")]
     [TestCase(@"\ket")]
+    [TestCase(@"\ce{A\bond{...}B}")]
+    [TestCase(@"\ce{H2O} + \ce{CH3-2}", Description = "A formula which is half translated would only confuse.")]
     public async Task AFormulaWhichPandocDoesNotUnderstandStaysAsItWas(string formula)
     {
         var page = WebUtility.HtmlDecode(await this.ReadPageAsync($"${formula}$"));
@@ -360,20 +380,42 @@ public sealed partial class PandocExportTests
     [TestCase(FileExportFormat.OPEN_DOCUMENT_TEXT, "Formula-0/content.xml", "<math")]
     public async Task AnOfficeDocumentHoldsRealFormulas(FileExportFormat format, string part, string expected)
     {
-        await using var archive = await ZipFile.OpenReadAsync(await this.ExportAsync(format, """
+        var content = await this.ReadPartAsync(format, part, """
             \[
-            \ket{\psi} = \textcolor{red}{\alpha}\ket{0} + \beta\ket{1}
+            \ket{\psi} = \textcolor{red}{\alpha}\ket{0} + \beta\ket{1}, \ce{H2O <=> H+ + OH-}
             \]
-            """));
+            """);
 
-        using var reader = new StreamReader(await archive.GetEntry(part)!.OpenAsync());
-        var content = await reader.ReadToEndAsync();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(content, Does.Contain(expected));
             Assert.That(content, Does.Contain("⟩"));
+            Assert.That(content, Does.Contain("⇌"));
             Assert.That(content, Does.Not.Contain(@"\ket"));
+            Assert.That(content, Does.Not.Contain(@"\ce"));
         }
+    }
+
+    [TestCase(@"\ce{SO4^2- + X}", "2−")]
+    [TestCase(@"\ce{CH3-OH}", "−")]
+    [TestCase(@"\ce{Zn | Zn^2+}", "|")]
+    [TestCase(@"\ce{CO2 ^}", "↑")]
+    [TestCase(@"\ce{A <=>[k_1] B}", "⇌")]
+    [TestCase(@"\pu{kJ/mol}", "/")]
+    [TestCase(@"\mathrm{Na}^+ + x", "+")]
+    [TestCase(@"\braket{a|b}", "⟨")]
+    public async Task AnOpenDocumentFileHoldsSignsAsText(string formula, string sign)
+    {
+        // LibreOffice shows a question mark upside down for many a sign which is an operator:
+        var content = await this.ReadPartAsync(FileExportFormat.OPEN_DOCUMENT_TEXT, "Formula-0/content.xml", $"${formula}$");
+        Assert.That(content, Does.Match($"<mtext[^>]*>{Regex.Escape(sign)}</mtext>"));
+    }
+
+    private async Task<string> ReadPartAsync(FileExportFormat format, string part, string markdown)
+    {
+        await using var archive = await ZipFile.OpenReadAsync(await this.ExportAsync(format, markdown));
+        using var reader = new StreamReader(await archive.GetEntry(part)!.OpenAsync());
+        return await reader.ReadToEndAsync();
     }
 
     /// <summary>

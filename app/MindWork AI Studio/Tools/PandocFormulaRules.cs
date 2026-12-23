@@ -111,33 +111,36 @@ internal static class PandocFormulaRules
             {{{string.Join(", ", Enum.GetValues<KnownColor>().Select(WebColor.FromKnownColor).Where(color => !color.IsSystemColor).Select(ToLua))}}}
           }
 
-          -- What mhchem reads in place of the characters which models like to write into a chemical formula. LaTeX stops
-          -- at every other character beyond ASCII.
+        {{{PandocChemistryRules.LUA}}}
+
+          -- What mhchem reads in place of the characters which models like to write into a chemical formula.
           local CHEMICAL_CHARACTERS = {
             ['·'] = '*', ['⋅'] = '*', ['•'] = '*', ['−'] = '-', ['–'] = '-', ['≡'] = '#',
             ['→'] = ' ->', ['←'] = ' <-', ['↔'] = ' <->', ['⇌'] = ' <=>', ['⇄'] = ' <=>'
           }
 
-          local function with_chemical_characters(chemistry)
+          local function with_known_characters(chemistry)
             for character, replacement in pairs(CHEMICAL_CHARACTERS) do
               chemistry = chemistry:gsub(character, replacement)
-            end
-
-            -- Within a formula of its own, a dollar sign would end it:
-            if not chemistry:find('$', 1, true) then
-              chemistry = chemistry:gsub('°', '$^{\\circ}$'):gsub('Δ', '$\\Delta$'):gsub('∆', '$\\Delta$')
             end
 
             return chemistry
           end
 
-          -- MathJax reads \pu{8.314 J mol-1 K-1}, LaTeX knows no such command.
+          -- LaTeX reads the sign of a degree only as a command, and Word shows an empty box in front of that:
+          local DEGREE = FORMAT == 'latex' and '{}^{\\circ}' or '°'
+
+          -- MathJax reads \pu{8.314 J mol-1 K-1}, neither LaTeX nor Pandoc knows such a command.
           local function units_of(units)
             units = units:gsub('^%s+', ''):gsub('%s+$', ''):gsub('//', '/'):gsub('−', '-')
-            units = units:gsub('°', '{}^{\\circ}'):gsub('µ', '{\\mu}'):gsub('μ', '{\\mu}'):gsub('Ω', '{\\Omega}')
+            units = units:gsub('°', DEGREE):gsub('µ', '{\\mu}'):gsub('μ', '{\\mu}'):gsub('Ω', '{\\Omega}')
             units = units:gsub('%^([+-]?%d+)', '^{%1}'):gsub('(%d)[eE]([+-]?%d+)', '%1\\cdot 10^{%2}')
             units = units:gsub('(%a)([+-]?%d+)', '%1^{%2}')
             units = units:gsub('·', '*'):gsub('%s*%*%s*', '\\cdot '):gsub('%s+', '\\,'):gsub('cdot\\,', 'cdot ')
+            if IS_OPEN_DOCUMENT then
+              return '{' .. units:gsub('\\?%a+', function(word) return word:find('^%a') and upright(word) end):gsub('/', upright('/')):gsub('°', upright('°')) .. '}'
+            end
+
             return '{\\mathrm{' .. units .. '}}'
           end
 
@@ -149,15 +152,27 @@ internal static class PandocFormulaRules
             end
           end
 
-          local function for_latex(formula)
+          local function with_units_and_characters(formula)
             formula = formula:gsub('\\pu%s*(%b{})', function(units) return units_of(units:sub(2, -2)) end)
-            formula = formula:gsub('\\ce%s*(%b{})', function(chemistry) return '\\ce' .. with_chemical_characters(chemistry) end)
             return (formula:gsub('\\unicode%s*{%s*(x?)(%x+)%s*}', character_of))
           end
 
           if FORMAT == 'latex' then
             local used = {}
             local used_colors = pandoc.List {}
+
+            -- LaTeX stops at any other character beyond ASCII in a chemical formula. Within a formula of its own, a dollar
+            -- sign would end it:
+            local function with_known_chemistry(formula)
+              return (formula:gsub('\\ce%s*(%b{})', function(chemistry)
+                chemistry = with_known_characters(chemistry)
+                if not chemistry:find('$', 1, true) then
+                  chemistry = chemistry:gsub('°', '$^{\\circ}$'):gsub('Δ', '$\\Delta$'):gsub('∆', '$\\Delta$')
+                end
+
+                return '\\ce' .. chemistry
+              end))
+            end
 
             -- The document defines the colors which LaTeX does not know. Within a formula, only a name works everywhere,
             -- also in \ce, so a number such as #ff0000 gets one.
@@ -194,7 +209,8 @@ internal static class PandocFormulaRules
             table.insert(rules, {
               Math = function(math)
                 -- A line break in a formula, \\, starts no command, so it steps aside for a character no formula holds:
-                local formula = with_known_colors(for_latex((math.text:gsub('\\\\', '\0'))))
+                local formula = math.text:gsub('\\\\', '\0')
+                formula = with_known_colors(with_known_chemistry(with_units_and_characters(formula)))
                 for command in formula:gmatch('\\([A-Za-z]+)') do
                   used[command] = true
                 end
@@ -246,8 +262,34 @@ internal static class PandocFormulaRules
           else
             -- What Pandoc knows no command for:
             local SYMBOLS = {
-              degree = '{{}^{\\circ}}', celsius = '{{}^{\\circ}\\mathrm{C}}', ohm = '{\\Omega}', micro = '{\\mu}', perthousand = '\\text{‰}'
+              degree = upright('°'), celsius = upright('°C'), ohm = '{\\Omega}', micro = '{\\mu}', perthousand = '\\text{‰}'
             }
+
+            -- Pandoc knows only some of the arrows which take a label, in brackets the one below:
+            local ARROWS = {
+              xlongequal = { character = '=', command = '=' },
+              xmapsto = { character = '↦', command = '\\longmapsto' },
+              xleftrightarrow = { character = '↔', command = '\\longleftrightarrow' },
+              xrightleftharpoons = { character = '⇌', command = '\\rightleftharpoons' },
+              xleftrightharpoons = { character = '⇋', command = '\\leftrightharpoons' }
+            }
+
+            local function with_arrows(formula)
+              formula = formula:gsub('\\(x%a+)%s*(%b[])%s*(%b{})', function(command, below, above)
+                return ARROWS[command] and labeled_arrow(ARROWS[command], above:sub(2, -2), below:sub(2, -2))
+              end)
+
+              return (formula:gsub('\\(x%a+)%s*(%b{})', function(command, above)
+                return ARROWS[command] and labeled_arrow(ARROWS[command], above:sub(2, -2))
+              end))
+            end
+
+            -- A formula which holds anything the translation does not know keeps its command:
+            local function with_translated_chemistry(formula)
+              return (formula:gsub('\\ce%s*(%b{})', function(chemistry)
+                return chemistry_to_math(with_known_characters(chemistry:sub(2, -2)))
+              end))
+            end
 
             -- An argument stands in braces, or it is a single command or character, as in \ket\psi.
             local ARGUMENTS = { '^%s*(%b{})()', '^%s*(\\%a+)()', '^%s*([^%s{}\\\0][\x80-\xBF]*)()' }
@@ -296,13 +338,36 @@ internal static class PandocFormulaRules
               return (formula:gsub('|', bar, limit):gsub('{}', function() return groups:remove(1) end))
             end
 
-            -- LibreOffice reads a bar without \left, \middle, or \right as the logical or, and |a⟩ as an error.
             local function with_bra_ket(formula)
               formula = replace_command(formula, '[bB]ra', 1, function(state) return '{\\left\\langle ' .. state .. '\\right|}' end)
               formula = replace_command(formula, '[kK]et', 1, function(state) return '{\\left|' .. state .. '\\right\\rangle}' end)
               formula = replace_command(formula, '[kK]etbra', 2, function(ket, bra) return '{\\left|' .. ket .. '\\right\\rangle\\left\\langle ' .. bra .. '\\right|}' end)
               formula = replace_command(formula, '[bB]raket', 1, function(states) return '{\\left\\langle ' .. with_bars(states, '\\middle|') .. '\\right\\rangle}' end)
-              return replace_command(formula, '[sS]et', 1, function(elements) return '{\\left\\{' .. with_bars(elements, '\\,\\middle|\\,', 1) .. '\\right\\}}' end)
+              return replace_command(formula, '[sS]et', 1, function(elements)
+                if IS_OPEN_DOCUMENT then
+                  return '{\\{' .. with_bars(elements, '\\,\\text{|}\\,', 1) .. '\\}}'
+                end
+
+                return '{\\left\\{' .. with_bars(elements, '\\,\\middle|\\,', 1) .. '\\right\\}}'
+              end)
+            end
+
+            -- LibreOffice takes a charge for the start of a sum, and a bar next to an angle for the logical or, see
+            -- PandocChemistryRules. As text, they are what they look like, also in a formula such as |\psi\rangle.
+            local function with_safe_signs(formula)
+              formula = formula:gsub('%^{(%d*)([+*-])}', function(digits, charge)
+                return '^{\\text{' .. digits .. charge:gsub('-', '−') .. '}}'
+              end):gsub('%^([+*-])', function(charge) return '^{\\text{' .. charge:gsub('-', '−') .. '}}' end)
+
+              if not formula:find('\\[lr]angle%f[%A]') then
+                return formula
+              end
+
+              for _, size in ipairs { 'left', 'middle', 'right' } do
+                formula = formula:gsub('\\' .. size .. '%s*|', '|'):gsub('\\' .. size .. '%s*(\\[lr]angle%f[%A])', '%1')
+              end
+
+              return (formula:gsub('\\|', '\\Vert '):gsub('\\text{|}', '|'):gsub('|', '\\text{|}'):gsub('\\langle%f[%A]', '\\text{⟨}'):gsub('\\rangle%f[%A]', '\\text{⟩}'))
             end
 
             -- Pandoc leaves out the color of a formula, but it reads a formula only when it reads the color as well.
@@ -324,7 +389,9 @@ internal static class PandocFormulaRules
             table.insert(rules, {
               Math = function(math)
                 local formula = math.text:gsub('\\\\', '\0')
-                formula = with_plain_colors(with_bra_ket(formula:gsub('\\(%a+)', SYMBOLS)))
+                formula = with_translated_chemistry(with_units_and_characters(formula))
+                formula = with_plain_colors(with_bra_ket(with_arrows(formula:gsub('\\(%a+)', SYMBOLS))))
+                formula = IS_OPEN_DOCUMENT and with_safe_signs(formula) or formula
                 formula = formula:gsub('\0', '\\\\')
                 if formula ~= math.text and is_understood(formula) then
                   math.text = formula
