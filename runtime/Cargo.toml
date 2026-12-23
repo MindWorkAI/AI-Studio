@@ -131,6 +131,10 @@ zune-jpeg = "0.5.17"
 # `png` as well, so both always share one version.
 png = "0.18.1"
 
+# Reads large TIFF images strip by strip or tile by tile, for the same reason. `image` uses `tiff` as well,
+# so both always share one version.
+tiff = "0.11.3"
+
 [dev-dependencies]
 # Sends requests through the runtime API router in tests, without starting a server.
 tower = { version = "0.5.3", features = ["util"] }
@@ -210,7 +214,9 @@ opt-level = 3
 # development build without this, and about 0.5 seconds with it; almost all of that is scaling and
 # encoding. `image-scaling` does the scaling, and `image` the encoding of JPEG files; `png`, `fdeflate`,
 # `flate2`, `miniz_oxide`, `crc32fast`, and `simd-adler32` read and write PNG files; `zune-jpeg` and
-# `zune-core` read JPEG files; and `image-webp` reads and writes WebP files.
+# `zune-core` read JPEG files; and `image-webp` reads and writes WebP files. `tiff` and `weezl` read
+# TIFF files: a scan of 12,000 × 12,000 pixels with LZW compression takes about 2.7 seconds in a
+# release build, 49 seconds in a development build without them, and 3.7 seconds with them.
 [profile.dev.package.image]
 opt-level = 3
 
@@ -242,6 +248,12 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.image-webp]
+opt-level = 3
+
+[profile.dev.package.tiff]
+opt-level = 3
+
+[profile.dev.package.weezl]
 opt-level = 3
 
 # Guessing the encoding of a text file which is not UTF-8, such as a CSV written on Windows, takes

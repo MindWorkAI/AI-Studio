@@ -23,7 +23,7 @@ Key modules:
   - `chunk.rs`, `error.rs` - What every reader yields, and the codes of its failures
   - `outline.rs`, `search.rs`, `phrases.rs` - The outline of a file, and the search in a file
   - `test_support.rs` - The files and helpers the tests of these modules share
-- `image.rs` - Prepares images for AI models and for visual briefings; `image/jpeg.rs` reads JPEG images, `image/png.rs` large PNG images, and `image/file_source.rs` the files, see "Images are read piece by piece"
+- `image.rs` - Prepares images for AI models and for visual briefings; `image/jpeg.rs` reads JPEG images, `image/png.rs` and `image/tiff.rs` large PNG and TIFF images, and `image/file_source.rs` the files, see "Images are read piece by piece"
 - `encryption.rs` - AES-256-CBC encryption for sensitive data
 - `pandoc.rs` - Integration with Pandoc for document conversion
 - `log.rs` - Logging infrastructure using `flexi_logger`

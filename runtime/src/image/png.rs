@@ -98,23 +98,13 @@ pub(super) mod tests {
     use super::*;
     use crate::image::MAX_STREAMED_BYTES;
     use crate::image::file_source::tests::CountingFile;
+    use crate::image::tests::noise;
     use image::{DynamicImage, ImageFormat};
     use png::{Encoder, chunk};
 
     const WIDTH: u32 = 301;
     const HEIGHT: u32 = 83;
     const LONGEST_EDGE: u32 = 90;
-
-    /// Bytes which look random but are the same on every run.
-    fn noise(length: usize) -> Vec<u8> {
-        let mut state: u32 = 0x1234_5678;
-        (0..length)
-            .map(|_| {
-                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-                (state >> 24) as u8
-            })
-            .collect()
-    }
 
     /// The PNG file of an image with the given kind of pixels, whose rows hold these bytes.
     ///

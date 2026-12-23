@@ -10,6 +10,7 @@
 mod file_source;
 mod jpeg;
 mod png;
+mod tiff;
 
 use std::fs::File;
 use std::io::{Cursor, Read, Seek};
@@ -37,7 +38,7 @@ const JPEG_QUALITY: u8 = 85;
 /// The most bytes an image may unpack to when it is scaled down while it is read.
 ///
 /// Such an image takes up little memory, no matter how large it is. It still takes time, though, and a
-/// file of a few megabytes may hold an image of enormous size. A laptop needs up to four seconds for this
+/// file of a few megabytes may hold an image of enormous size. A laptop needs up to six seconds for this
 /// many bytes when they are easy to unpack, and a small computer many times as long, while the app gives
 /// up after 100 seconds. This is enough for one gigapixel in RGB.
 const MAX_STREAMED_BYTES: u64 = 3_000_000_000;
@@ -611,25 +612,29 @@ fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat
     }
 
     let source = reader.into_inner();
-    match format {
-        ImageFormat::Jpeg => return jpeg::decode_image(source, MAX_EDGE_PIXELS),
+    let decoded = match format {
+        ImageFormat::Jpeg => Some(jpeg::decode_image(source, MAX_EDGE_PIXELS)?),
+        ImageFormat::Png => png::decode_large_image(source, MAX_EDGE_PIXELS)?,
+        ImageFormat::Tiff => tiff::decode_large_image(source, MAX_EDGE_PIXELS)?,
 
-        ImageFormat::Png => {
-            if let Some(decoded) = png::decode_large_image(source, MAX_EDGE_PIXELS)? {
-                return Ok(decoded);
-            }
-
-            //
-            // The usual route starts over, at the start of the file:
-            //
-            source
-                .rewind()
-                .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}")))?;
+        ImageFormat::WebP => {
+            ensure_webp_fits_into_memory(source)?;
+            None
         }
 
-        ImageFormat::WebP => ensure_webp_fits_into_memory(source)?,
-        _ => {}
+        _ => None,
+    };
+
+    if let Some(decoded) = decoded {
+        return Ok(decoded);
     }
+
+    //
+    // All other images go through the image crate, which reads the file from its start:
+    //
+    source
+        .rewind()
+        .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}")))?;
 
     let mut decoder = ImageReader::with_format(source, format).into_decoder().map_err(decoding_failure)?;
     let orientation = decoder.orientation().map_err(decoding_failure)?;
@@ -843,6 +848,8 @@ fn encode_model_image(image: &DynamicImage, encoding: ModelEncoding, jpeg_qualit
 mod tests {
     use super::*;
     use super::file_source::tests::CountingFile;
+    use super::tiff::tests::{Layout, TiffImage};
+    use ::tiff::tags::Tag;
     use image::codecs::png::PngEncoder;
     use image::{GrayImage, ImageEncoder, Luma};
     use std::time::Duration;
@@ -1020,15 +1027,18 @@ mod tests {
 
     /// Noise which compresses badly, the same on every run.
     fn noise_image(width: u32, height: u32) -> RgbImage {
+        RgbImage::from_raw(width, height, noise((width * height * 3) as usize)).unwrap()
+    }
+
+    /// Bytes which look random but are the same on every run.
+    pub(super) fn noise(length: usize) -> Vec<u8> {
         let mut state: u32 = 0x1234_5678;
-        RgbImage::from_fn(width, height, |_, _| {
-            let mut channel = || {
+        (0..length)
+            .map(|_| {
                 state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 (state >> 24) as u8
-            };
-
-            Rgb([channel(), channel(), channel()])
-        })
+            })
+            .collect()
     }
 
     /// EXIF data which only say how to turn an image: a big-endian TIFF header with one entry.
@@ -1070,39 +1080,12 @@ mod tests {
 
     /// The TIFF file of an image which says how to turn it.
     ///
-    /// The encoder writes no orientation, so the file is put together by hand: a little-endian header,
-    /// one IFD, and the pixels behind it.
+    /// The encoder of the `image` crate writes no orientation. All pixels lie in one strip.
     fn tiff_with_orientation(image: &GrayImage, orientation: u8) -> Vec<u8> {
-        const ENTRY_COUNT: u16 = 10;
-        const PIXELS_OFFSET: u32 = 8 + 2 + ENTRY_COUNT as u32 * 12 + 4;
-
         let (width, height) = image.dimensions();
-        let entries: [(u16, u32); ENTRY_COUNT as usize] = [
-            (256, width),
-            (257, height),
-            (258, 8), // bits per sample
-            (259, 1), // no compression
-            (262, 1), // zero is black
-            (273, PIXELS_OFFSET),
-            (274, u32::from(orientation)),
-            (277, 1), // one sample per pixel
-            (278, height), // all rows in one strip
-            (279, width * height),
-        ];
-
-        let mut tiff = b"II\x2A\0\x08\0\0\0".to_vec();
-        tiff.extend_from_slice(&ENTRY_COUNT.to_le_bytes());
-        for (tag, value) in entries {
-            let kind: u16 = if value > u32::from(u16::MAX) { 4 } else { 3 };
-            tiff.extend_from_slice(&tag.to_le_bytes());
-            tiff.extend_from_slice(&kind.to_le_bytes());
-            tiff.extend_from_slice(&1_u32.to_le_bytes());
-            tiff.extend_from_slice(&value.to_le_bytes());
-        }
-
-        tiff.extend_from_slice(&[0; 4]); // no further IFD
-        tiff.extend_from_slice(image.as_raw());
-        tiff
+        let mut tiff = TiffImage::gray(width, height, Layout::Strips(height));
+        tiff.further_tags.push((Tag::Orientation, vec![u32::from(orientation)]));
+        tiff.file(&[image.as_raw()])
     }
 
     #[test]
@@ -1184,20 +1167,25 @@ mod tests {
 
     #[test]
     fn a_file_which_breaks_off_while_reading_is_not_readable_in_any_format() {
-        let image = DynamicImage::ImageRgb8(noise_image(300, 300));
-        for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP, ImageFormat::Gif, ImageFormat::Bmp, ImageFormat::Tiff] {
-            let mut encoded = Cursor::new(Vec::new());
-            image.write_to(&mut encoded, format).unwrap();
-            let encoded = encoded.into_inner();
-            let half = encoded.len() as u64 / 2;
+        //
+        // The large image is scaled down while it is read, when its format allows that:
+        //
+        for (width, height) in [(300, 300), (MAX_EDGE_PIXELS + 1, 40)] {
+            let image = DynamicImage::ImageRgb8(noise_image(width, height));
+            for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP, ImageFormat::Gif, ImageFormat::Bmp, ImageFormat::Tiff] {
+                let mut encoded = Cursor::new(Vec::new());
+                image.write_to(&mut encoded, format).unwrap();
+                let encoded = encoded.into_inner();
+                let half = encoded.len() as u64 / 2;
 
-            let intact = FileSource::new(CountingFile::new(encoded.clone())).unwrap();
-            assert_eq!(decode_image_from(intact, format).unwrap().source_width, 300, "{format:?}");
+                let intact = FileSource::new(CountingFile::new(encoded.clone())).unwrap();
+                assert_eq!(decode_image_from(intact, format).unwrap().source_width, width, "{format:?}, width {width}");
 
-            let breaking = FileSource::new(CountingFile::breaking_at(encoded, half)).unwrap();
-            let failure = decode_image_from(breaking, format).err().unwrap();
-            assert_eq!(failure.code, ImageErrorCode::FileNotReadable, "{format:?}");
-            assert!(failure.message.contains("The drive is gone."), "{format:?}: {}", failure.message);
+                let breaking = FileSource::new(CountingFile::breaking_at(encoded, half)).unwrap();
+                let failure = decode_image_from(breaking, format).err().unwrap();
+                assert_eq!(failure.code, ImageErrorCode::FileNotReadable, "{format:?}, width {width}");
+                assert!(failure.message.contains("The drive is gone."), "{format:?}, width {width}: {}", failure.message);
+            }
         }
     }
 
@@ -1298,12 +1286,16 @@ mod tests {
             let (source_width, source_height) = (whole.source_width, whole.source_height);
             let expected = resize_to_max_edge(whole);
 
-            let file = png_with_orientation(&stored, orientation);
-            let decoded = decode_image_from(FileSource::new(CountingFile::new(file)).unwrap(), ImageFormat::Png).unwrap();
-            assert_eq!(decoded.image.width(), MAX_EDGE_PIXELS, "Orientation {orientation}: The image has its final size already.");
-            assert_eq!((decoded.source_width, decoded.source_height), (source_width, source_height), "Orientation {orientation}");
-            assert!(decoded.exceeds_max_edge(), "Orientation {orientation}");
-            assert!(resize_to_max_edge(decoded) == expected, "Orientation {orientation}");
+            for (format, file) in [
+                (ImageFormat::Png, png_with_orientation(&stored, orientation)),
+                (ImageFormat::Tiff, tiff_with_orientation(&stored, orientation)),
+            ] {
+                let decoded = decode_image_from(FileSource::new(CountingFile::new(file)).unwrap(), format).unwrap();
+                assert_eq!(decoded.image.width(), MAX_EDGE_PIXELS, "{format:?}, orientation {orientation}: The image has its final size already.");
+                assert_eq!((decoded.source_width, decoded.source_height), (source_width, source_height), "{format:?}, orientation {orientation}");
+                assert!(decoded.exceeds_max_edge(), "{format:?}, orientation {orientation}");
+                assert!(resize_to_max_edge(decoded) == expected, "{format:?}, orientation {orientation}");
+            }
         }
     }
 
