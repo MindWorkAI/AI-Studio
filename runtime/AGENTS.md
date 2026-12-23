@@ -124,6 +124,8 @@ may be larger than the memory of a small computer. Therefore:
 - Refuse an image before its memory is reserved. Everything a decoder holds counts against the limit in
   `ensure_decoding_memory`, not only the pixels: a progressive JPEG image, e.g., needs twice as much and
   more. The decoder for WebP cannot read a lossy image piece by piece, so there the file counts twice.
+- Every route which decodes images waits for `preparation_slot` first, so that no more than two of them are
+  in memory at once, no matter what for.
 - Scale an image only through `image-scaling`, never with `resize`, `resize_exact`, or `imageops` of the
   `image` crate: they hold a copy of 16 bytes per pixel, as wide as the source and as high as the target,
   which no limit counts, about 500 MB for an image of 12,000 × 12,000 pixels. `image_scaling::scale`

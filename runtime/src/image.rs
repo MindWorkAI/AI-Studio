@@ -22,7 +22,7 @@ use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, Rgb, RgbImage};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 use file_source::FileSource;
 
@@ -31,6 +31,24 @@ const MAX_EDGE_PIXELS: u32 = 2_560;
 
 /// The quality used when re-encoding JPEG images. Pinned so that repeated runs are byte-identical.
 const JPEG_QUALITY: u8 = 85;
+
+/// How many images are prepared at the same time, no matter what for.
+///
+/// A request with several photos would otherwise decode all of them at once, and every decoded
+/// photo holds a pixel buffer of up to the decoder's limit of 512 MiB. That is too much for small
+/// devices such as a Raspberry Pi, while two at a time still keep a multi-core computer busy.
+const MAX_PARALLEL_PREPARATIONS: usize = 2;
+
+/// Lets no more than [`MAX_PARALLEL_PREPARATIONS`] images be prepared at once.
+static PREPARATION_SLOTS: Semaphore = Semaphore::const_new(MAX_PARALLEL_PREPARATIONS);
+
+/// Waits until another image may be prepared. The slot is taken until the result is dropped.
+///
+/// The semaphore is never closed, so acquiring a slot cannot fail. Should it fail anyway, the image is
+/// prepared without a slot rather than not at all.
+async fn preparation_slot() -> Option<SemaphorePermit<'static>> {
+    PREPARATION_SLOTS.acquire().await.ok()
+}
 
 /// The request to prepare one local image file.
 #[derive(Debug, Deserialize)]
@@ -65,10 +83,12 @@ pub struct PrepareImageResponse {
 /// Decodes one supported image, applies the size policy, and returns a Data URL.
 ///
 /// Decoding runs on a blocking worker because it is CPU-bound and would otherwise stall the
-/// async runtime for large images.
+/// async runtime for large images. Only a few images are prepared at a time, see
+/// [`MAX_PARALLEL_PREPARATIONS`].
 pub async fn prepare_image(
     Json(request): Json<PrepareImageRequest>,
 ) -> Result<Json<PrepareImageResponse>, (StatusCode, String)> {
+    let _slot = preparation_slot().await;
     tokio::task::spawn_blocking(move || prepare_image_sync(&request))
         .await
         .map_err(|error| {
@@ -257,16 +277,6 @@ const BUDGET_EDGE_FACTOR: f64 = 0.75;
 /// photo or a document below that, so such an image is refused instead of sent unreadable.
 const MIN_BUDGET_EDGE_PIXELS: u32 = 1_024;
 
-/// How many images are prepared for models at the same time.
-///
-/// A request with several photos would otherwise decode all of them at once, and every decoded
-/// photo holds a pixel buffer of up to the decoder's limit of 512 MiB. That is too much for small
-/// devices such as a Raspberry Pi, while two at a time still keep a multi-core computer busy.
-const MAX_PARALLEL_MODEL_PREPARATIONS: usize = 2;
-
-/// Lets no more than [`MAX_PARALLEL_MODEL_PREPARATIONS`] images be prepared at once.
-static MODEL_PREPARATION_SLOTS: Semaphore = Semaphore::const_new(MAX_PARALLEL_MODEL_PREPARATIONS);
-
 /// Why an image could not be prepared, so the .NET app can tell the user in their language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -388,15 +398,11 @@ struct EncodedModelImage {
 ///
 /// The answer is always a success at the HTTP level; `error_code` tells whether the image was
 /// prepared. Decoding runs on a blocking worker, and only a few images at a time, see
-/// [`MAX_PARALLEL_MODEL_PREPARATIONS`].
+/// [`MAX_PARALLEL_PREPARATIONS`].
 pub async fn prepare_image_for_model(
     Json(request): Json<PrepareModelImageRequest>,
 ) -> Json<PrepareModelImageResponse> {
-    //
-    // The semaphore is never closed, so acquiring it cannot fail. Should it fail anyway, the
-    // image is prepared without a slot rather than not at all:
-    //
-    let _slot = MODEL_PREPARATION_SLOTS.acquire().await.ok();
+    let _slot = preparation_slot().await;
     let response = tokio::task::spawn_blocking(move || prepare_image_for_model_sync(&request))
         .await
         .unwrap_or_else(|error| {
@@ -781,6 +787,8 @@ mod tests {
     use super::file_source::tests::CountingFile;
     use image::codecs::png::PngEncoder;
     use image::{GrayImage, ImageEncoder, Luma};
+    use std::time::Duration;
+    use tokio::time::timeout;
 
     /// A path no other test works on.
     ///
@@ -1303,6 +1311,32 @@ mod tests {
             assert!(*red <= 2 && *green >= 253 && *blue <= 2, "The pixel at {x}, {y} is ({red}, {green}, {blue}).");
         }
 
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// Holds all slots and checks that neither route prepares a further image meanwhile, while the only
+    /// worker of the runtime stays free for others.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+    async fn both_routes_wait_for_a_free_slot_without_blocking_the_runtime() {
+        let path = temporary_image_path("png");
+        DynamicImage::new_rgb8(9, 7).save_with_format(&path, ImageFormat::Png).unwrap();
+        let path_text = path.to_string_lossy().into_owned();
+
+        let all_slots = PREPARATION_SLOTS.acquire_many(MAX_PARALLEL_PREPARATIONS as u32).await.unwrap();
+        let embeddable = tokio::spawn(prepare_image(Json(PrepareImageRequest { path: path_text.clone(), optimize: true })));
+        let for_model = tokio::spawn(prepare_image_for_model(Json(PrepareModelImageRequest { path: path_text, max_bytes: u64::MAX })));
+
+        //
+        // An image of this size takes a few milliseconds:
+        //
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(!embeddable.is_finished(), "The image was prepared without a slot.");
+        assert!(!for_model.is_finished(), "The image for a model was prepared without a slot.");
+        timeout(Duration::from_secs(5), tokio::spawn(async {})).await.expect("The runtime is blocked.").unwrap();
+
+        drop(all_slots);
+        assert_eq!(embeddable.await.unwrap().unwrap().width, 9);
+        assert_eq!(for_model.await.unwrap().width, 9);
         std::fs::remove_file(path).unwrap();
     }
 
