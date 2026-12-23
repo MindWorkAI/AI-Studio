@@ -260,7 +260,7 @@ mod tests {
         assert!(is_searchable("Kündigung"));
         assert!(is_searchable("日本"));
 
-        for phrase in ["\u{00AD}", "\u{200B}\u{00AD}", "", "  \t "] {
+        for phrase in ["\u{00AD}", "\u{200B}\u{00AD}", "\u{E0049}\u{E0067}", "", "  \t "] {
             assert!(!is_searchable(phrase), "{phrase:?}");
             assert_eq!(PhraseMatcher::new(&[phrase.to_string()]).err(), Some(PhraseError::NotSearchable(0)), "{phrase:?}");
         }

@@ -462,9 +462,17 @@ impl Sanitizer {
                     continue;
                 }
 
-                // Only invisible characters are no evidence at all, and a few of them have a job to do:
-                if rule.evidence == Evidence::Never && normalize::is_needed_joiner(text, matched.start(), matched.end()) {
-                    continue;
+                // Only invisible characters are no evidence by themselves. A few of them are needed,
+                // and some spell a text of their own, which is quoted the way a model reads it:
+                if rule.evidence == Evidence::Never {
+                    if normalize::is_needed_in_text(text, matched.start(), matched.end()) {
+                        continue;
+                    }
+
+                    let hidden = normalize::hidden_text(matched.as_str());
+                    if !hidden.is_empty() && let Some((rule_id, category)) = first_hit(&hidden) {
+                        self.push_finding(&rule_id, category, snippet_of(&hidden, 0, hidden.len()), matched.start(), matched.end());
+                    }
                 }
 
                 if rule.evidence == Evidence::Reference {
@@ -893,7 +901,7 @@ fn holds_instruction(carrier: &str) -> bool {
         || PHRASE_RULES.automaton().is_match(&normalize::collapse_whitespace(carrier).text)
 }
 
-/// Returns the first rule that matches a decoded payload, if any.
+/// Returns the first rule that matches a decoded payload or a hidden text, if any.
 fn first_hit(text: &str) -> Option<(String, FindingCategory)> {
     // Stops at the first rule that matches; which one it is only decides how the finding is
     // labelled, and the carrier is removed either way. A carrier within the payload, such as an

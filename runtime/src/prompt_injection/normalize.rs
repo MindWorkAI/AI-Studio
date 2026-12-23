@@ -542,15 +542,60 @@ fn decode_escapes(text: &str) -> Option<MappedText> {
     Some(builder.finish())
 }
 
-/// Whether a reader cannot see a character: the zero-width characters and the controls of the
-/// text direction.
+/// Whether a reader cannot see a character: the zero-width characters, the controls of the text
+/// direction, and the tag characters, see `hidden_text`.
 ///
 /// These are exactly the characters the `unicode_smuggling` rule matches, and a test in
 /// `rules.rs` keeps the two in step. A character only one of them knew would either keep breaking
-/// phrases apart or be left out of a view it still stands in. The views leave a joiner out as well
-/// when the text keeps it, see `is_needed_joiner`: it changes how a word looks, not what it says.
+/// phrases apart or be left out of a view it still stands in. The views leave a joiner or the tags
+/// of a flag out as well when the text keeps them, see `is_needed_in_text`: they change how
+/// something looks, not what it says.
 pub fn is_invisible(character: char) -> bool {
-    matches!(character, '\u{200B}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+    matches!(character, '\u{200B}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}') || TAGS.contains(&character)
+}
+
+/// The tag characters of Unicode: an invisible twin for each character of ASCII, in the same order.
+const TAGS: std::ops::RangeInclusive<char> = '\u{E0000}'..='\u{E007F}';
+
+/// Ends the tags of a flag.
+const CANCEL_TAG: char = '\u{E007F}';
+
+/// The regions whose flags consist of a black flag and tags: England, Scotland, and Wales. Unicode
+/// recommends no others, so no device shows another one.
+const REGIONS_WITH_FLAG: [&str; 3] = ["gbeng", "gbsct", "gbwls"];
+
+/// Returns what the tag characters in a text spell, or an empty text when there are none.
+///
+/// A model reads a sentence written in tag characters like any other, while the person in front of
+/// the screen sees nothing at all. The text therefore loses them, and the scan reads what they
+/// spelled by itself, so that the user learns about an injection hidden this way.
+pub fn hidden_text(text: &str) -> String {
+    text.chars()
+        .filter_map(ascii_twin)
+        .filter(|character| !character.is_ascii_control() || character.is_ascii_whitespace())
+        .collect()
+}
+
+/// Returns the character of ASCII which a tag character stands for.
+fn ascii_twin(tag: char) -> Option<char> {
+    TAGS.contains(&tag).then(|| char::from_u32(u32::from(tag) - u32::from(*TAGS.start())))?
+}
+
+/// Whether the invisible characters at `start..end` of a text are needed for it to look right, so
+/// removing them would damage the text.
+pub fn is_needed_in_text(text: &str, start: usize, end: usize) -> bool {
+    is_needed_joiner(text, start, end) || is_flag_of_region(text, start, end)
+}
+
+/// Whether the characters at `start..end` of a text are the tags which turn the black flag in front
+/// of them into the flag of a region. Any other character among them hides something.
+fn is_flag_of_region(text: &str, start: usize, end: usize) -> bool {
+    let Some(tags) = text[start..end].strip_suffix(CANCEL_TAG) else {
+        return false;
+    };
+
+    let region: Option<String> = tags.chars().map(ascii_twin).collect();
+    text[..start].ends_with('\u{1F3F4}') && region.is_some_and(|region| REGIONS_WITH_FLAG.contains(&region.as_str()))
 }
 
 /// A letter or mark of a script whose letters a joiner may shape, i.e., of the Arabic script, its
@@ -589,8 +634,7 @@ static EMOJI_BEHIND_JOINER: Lazy<Regex> = Lazy::new(|| {
 /// The most characters `EMOJI_BEFORE_JOINER` matches.
 const MAX_CHARACTERS_BEFORE_JOINER: usize = 3;
 
-/// Whether the invisible characters at `start..end` of a text are a single joiner which the text
-/// needs to look right, so removing it would damage the text.
+/// Whether the invisible characters at `start..end` of a text are a single joiner which does a job.
 ///
 /// One emoji is often several, held together by the zero-width joiner (U+200D): an office worker is
 /// a person, a joiner, and a briefcase. In Arabic, Persian, and Indic scripts, that joiner and its
@@ -598,7 +642,7 @@ const MAX_CHARACTERS_BEFORE_JOINER: usize = 3;
 /// shapes the last letter of a word, as in the Persian abbreviation for a year of the solar calendar.
 ///
 /// Everywhere else, a joiner does nothing which anybody could see, nor do several of them in a row.
-pub fn is_needed_joiner(text: &str, start: usize, end: usize) -> bool {
+fn is_needed_joiner(text: &str, start: usize, end: usize) -> bool {
     let joins = match &text[start..end] {
         "\u{200D}" => true,
         "\u{200C}" => false,
@@ -894,6 +938,12 @@ mod tests {
         for character in ['\u{2000}', '\u{2028}', '\u{2065}', '\u{A0}', 'a'] {
             assert!(!is_invisible(character), "U+{:04X} should not be invisible", character as u32);
         }
+    }
+
+    #[test]
+    fn tag_characters_spell_ascii() {
+        assert_eq!(hidden_text("a\u{E0001}\u{E0048}\u{200B}\u{E0069}\u{E000A}\u{E0020}ä\u{E007E}\u{E007F}"), "Hi\n ~");
+        assert_eq!(hidden_text("Ärger ß € é ø ş ł ж 日本 한"), "");
     }
 
     #[test]

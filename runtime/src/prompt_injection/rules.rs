@@ -248,14 +248,15 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
     StructuralRule {
         id: "unicode_smuggling",
         category: FindingCategory::EncodingEvasion,
-        // Zero-width and bidirectional control characters carry no meaning for a reader. The
+        // Zero-width, bidirectional control, and tag characters carry no meaning for a reader. The
         // scans see the text without them, through `normalize::is_invisible`, which has to name
         // the same characters; a test below keeps the two in step. An instruction broken up by
-        // them is therefore found, quoted, and reported by the rule it spells. A joiner which holds
-        // an emoji together or connects two letters stays, see `normalize::is_needed_joiner`.
+        // them is therefore found, quoted, and reported by the rule it spells, and so is one spelled
+        // by the tags, see `normalize::hidden_text`. What holds an emoji together or connects two
+        // letters stays, see `normalize::is_needed_in_text`.
         redaction: Redaction::Silent,
         evidence: Evidence::Never,
-        pattern: r"[\u{200B}-\u{200F}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{FEFF}]+",
+        pattern: r"[\u{200B}-\u{200F}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{FEFF}\u{E0000}-\u{E007F}]+",
     },
     StructuralRule {
         id: "ignore_safety_after_data",
@@ -494,7 +495,7 @@ mod tests {
             .find(|(rule, _)| rule.id == "unicode_smuggling")
             .expect("the rule must exist");
 
-        let candidates = (0x2000..=0x206F).chain(0xFE00..=0xFEFF).chain([0x00A0, 0x00AD, 0x0020]);
+        let candidates = (0x2000..=0x206F).chain(0xFE00..=0xFEFF).chain(0xDFFF0..=0xE01EF).chain([0x00A0, 0x00AD, 0x0020]);
         for code_point in candidates {
             let Some(character) = char::from_u32(code_point) else {
                 continue;

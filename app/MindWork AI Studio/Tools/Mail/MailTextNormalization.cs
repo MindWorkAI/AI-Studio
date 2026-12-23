@@ -12,9 +12,10 @@ namespace AIStudio.Tools.Mail;
 /// joiner. Newsletters pad their preview text with long runs of them, which would leave lines behind
 /// that look empty. Removing them costs the filter nothing, as it reads past them anyway:
 /// "ig&lt;zero-width space&gt;nore" is "ignore" to it. The two extra characters are ones the filter
-/// does not read past, so without them a hidden word gets whole again for it.<br/><br/>
+/// does not read past, so without them a hidden word gets whole again for it. Only the tag characters
+/// are left to the filter: it removes them as well, but first reads what they spell.<br/><br/>
 /// A single joiner stays where it holds an emoji together or connects two letters, as in Persian and
-/// Hindi. The filter decides more precisely which joiners a text needs (normalize::is_needed_joiner)
+/// Hindi. The filter decides more precisely which joiners a text needs (normalize::is_needed_in_text)
 /// and removes the others afterward.
 /// </remarks>
 public static partial class MailTextNormalization

@@ -284,6 +284,7 @@ public sealed class SearchInFileToolTests
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["a","b","c","d","e","f"]}""", "must hold at most 5 values")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["\u00AD"]}""", "holds no character which the tool can search for")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["Kündigung","\u200B \uFE0F"]}""", "holds no character which the tool can search for")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["\uDB40\uDC49\uDB40\uDC67"]}""", "holds no character which the tool can search for")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["a"],"from":5,"to":2}""", "must not lie behind argument 'to'")]
     public async Task AnInvalidCallIsRefusedBeforeAnythingIsRead(string json, string expectedReason)
     {
