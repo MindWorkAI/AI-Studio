@@ -36,11 +36,12 @@ internal static class WordDocumentFile
     /// <param name="logger">Where to report a staged file which cannot be removed.</param>
     /// <param name="token">The cancellation token.</param>
     /// <param name="placeholders">What filling the placeholders of a prepared template needs, see WordPlaceholderFallback; null to write the Markdown in place of the body of every template.</param>
+    /// <param name="formulas">The Word formulas of the Markdown; null to leave all of its formulas LaTeX.</param>
     /// <returns>Whether the document was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
     /// <exception cref="DocumentTooLargeException">The XML of the template would not fit into the memory of this computer.</exception>
     /// <exception cref="ArgumentException">The target is the file of the template itself, see IsTheTemplate.</exception>
-    public static Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token, WordPlaceholderFallbackOptions? placeholders = null) =>
-        CreateAsync(templatePath, targetPath, markdown, headingLevels, MaxTemplateXmlSize, logger, token, placeholders);
+    public static Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token, WordPlaceholderFallbackOptions? placeholders = null, WordFormulas? formulas = null) =>
+        CreateAsync(templatePath, targetPath, markdown, headingLevels, MaxTemplateXmlSize, logger, token, placeholders, formulas);
 
     /// <summary>
     /// Writes the Markdown into the skeleton of the template, and the document into the target, when the XML of the
@@ -54,10 +55,11 @@ internal static class WordDocumentFile
     /// <param name="logger">Where to report a staged file which cannot be removed.</param>
     /// <param name="token">The cancellation token.</param>
     /// <param name="placeholders">What filling the placeholders of a prepared template needs, see WordPlaceholderFallback; null to write the Markdown in place of the body of every template.</param>
+    /// <param name="formulas">The Word formulas of the Markdown; null to leave all of its formulas LaTeX.</param>
     /// <returns>Whether the document was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
     /// <exception cref="DocumentTooLargeException">The XML of the template is larger than maxXmlSize.</exception>
     /// <exception cref="ArgumentException">The target is the file of the template itself, see IsTheTemplate.</exception>
-    public static async Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, long maxXmlSize, ILogger logger, CancellationToken token, WordPlaceholderFallbackOptions? placeholders = null)
+    public static async Task<bool> CreateAsync(string templatePath, string targetPath, string markdown, WordHeadingLevels headingLevels, long maxXmlSize, ILogger logger, CancellationToken token, WordPlaceholderFallbackOptions? placeholders = null, WordFormulas? formulas = null)
     {
         RefuseTheTemplateAsTarget(templatePath, targetPath);
 
@@ -68,7 +70,7 @@ internal static class WordDocumentFile
             return PackageSkeleton.Create(templatePath, ".docx", logger, token);
         }, token);
         using var document = StagedDocument.Create(".docx", logger);
-        if (!await Task.Run(() => TryWriteWithoutPlan(templatePath, skeleton, WordContent.Of(markdown), headingLevels, placeholders, document, logger, token), token))
+        if (!await Task.Run(() => TryWriteWithoutPlan(templatePath, skeleton, WordContent.Of(markdown), headingLevels, placeholders, formulas ?? WordFormulas.NONE, document, logger, token), token))
             return false;
 
         await document.WriteIntoAsync(targetPath, token);
@@ -94,15 +96,17 @@ internal static class WordDocumentFile
     /// <param name="headingLevels">The heading levels of the content which become the first heading level of the template.</param>
     /// <param name="logger">Where to report slots whose value the document lacks, why the plan did not fit, and a staged file which cannot be removed.</param>
     /// <param name="token">The cancellation token.</param>
+    /// <param name="formulas">The Word formulas of the content and of what the AI task wrote; null to leave all formulas LaTeX.</param>
     /// <returns>How the export ended, with what the document lacks of the plan; TEMPLATE_CHANGED_MEANWHILE when nothing was written.</returns>
     /// <exception cref="DocumentTooLargeException">The XML of the template would not fit into the memory of this computer.</exception>
     /// <exception cref="ArgumentException">The target is the file of the template itself, see IsTheTemplate.</exception>
-    public static async Task<WordFillResult> CreateAsync(string templatePath, string targetPath, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token)
+    public static async Task<WordFillResult> CreateAsync(string templatePath, string targetPath, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger, CancellationToken token, WordFormulas? formulas = null)
     {
         RefuseTheTemplateAsTarget(templatePath, targetPath);
 
         // The Open XML SDK works synchronously, so it runs off the thread of the UI, and so does every step through a whole file:
         var maxXmlSize = MaxTemplateXmlSize;
+        var wordFormulas = formulas ?? WordFormulas.NONE;
         using var skeleton = await Task.Run(() =>
         {
             PackageSkeleton.RefuseTooLargeXml(templatePath, maxXmlSize);
@@ -119,7 +123,7 @@ internal static class WordDocumentFile
             result = WordFillResult.Of(WordFillOutcome.TEMPLATE_DIFFERS_FROM_ANALYSIS);
         }
         else
-            result = await Task.Run(() => TryFill(skeleton, content, filling, headingLevels, logger), token);
+            result = await Task.Run(() => TryFill(skeleton, content, filling, headingLevels, wordFormulas, logger), token);
 
         bool isWritten;
         if (result.Outcome is WordFillOutcome.FILLED)
@@ -128,7 +132,7 @@ internal static class WordDocumentFile
         {
             var placeholders = new WordPlaceholderFallbackOptions(filling.UnfilledFields, filling.Culture, DateOnly.FromDateTime(DateTime.Now));
             using var freshSkeleton = await Task.Run(() => PackageSkeleton.Create(templatePath, ".docx", logger, token), token);
-            isWritten = await Task.Run(() => TryWriteWithoutPlan(templatePath, freshSkeleton, content, headingLevels, placeholders, document, logger, token), token);
+            isWritten = await Task.Run(() => TryWriteWithoutPlan(templatePath, freshSkeleton, content, headingLevels, placeholders, wordFormulas, document, logger, token), token);
         }
 
         if (!isWritten)
@@ -169,22 +173,22 @@ internal static class WordDocumentFile
     /// template whose placeholders leave the content open gets them filled first, e.g., the date in its header.
     /// </remarks>
     /// <returns>Whether the document was written; false when the template changed meanwhile.</returns>
-    private static bool TryWriteWithoutPlan(string templatePath, PackageSkeleton skeleton, WordContent content, WordHeadingLevels headingLevels, WordPlaceholderFallbackOptions? placeholders, StagedDocument document, ILogger logger, CancellationToken token)
+    private static bool TryWriteWithoutPlan(string templatePath, PackageSkeleton skeleton, WordContent content, WordHeadingLevels headingLevels, WordPlaceholderFallbackOptions? placeholders, WordFormulas formulas, StagedDocument document, ILogger logger, CancellationToken token)
     {
         if (placeholders is not null)
         {
-            var outcome = TryFillPlaceholders(skeleton, content, headingLevels, placeholders, logger);
+            var outcome = TryFillPlaceholders(skeleton, content, headingLevels, placeholders, formulas, logger);
             if (outcome is WordFillOutcome.FILLED)
                 return skeleton.TryWriteDocument([], ReadOnlyDictionary<string, string>.Empty, document.FilePath, token);
 
             if (outcome is not null)
             {
                 using var freshSkeleton = PackageSkeleton.Create(templatePath, ".docx", logger, token);
-                return TryWrite(freshSkeleton, content.Markdown, headingLevels, document, token);
+                return TryWrite(freshSkeleton, content.Markdown, headingLevels, formulas, document, token);
             }
         }
 
-        return TryWrite(skeleton, content.Markdown, headingLevels, document, token);
+        return TryWrite(skeleton, content.Markdown, headingLevels, formulas, document, token);
     }
 
     /// <summary>
@@ -197,7 +201,7 @@ internal static class WordDocumentFile
     /// </remarks>
     /// <returns>FILLED, or why the filler refused; null for a template without a placeholder which takes the content,
     /// whose skeleton holds its filled placeholders then, if it has any.</returns>
-    private static WordFillOutcome? TryFillPlaceholders(PackageSkeleton skeleton, WordContent content, WordHeadingLevels headingLevels, WordPlaceholderFallbackOptions options, ILogger logger)
+    private static WordFillOutcome? TryFillPlaceholders(PackageSkeleton skeleton, WordContent content, WordHeadingLevels headingLevels, WordPlaceholderFallbackOptions options, WordFormulas formulas, ILogger logger)
     {
         try
         {
@@ -220,7 +224,7 @@ internal static class WordDocumentFile
             }
 
             skeletonFile.Position = 0;
-            var outcome = WordTemplateFiller.Fill(skeletonFile, content, filling, headingLevels, logger).Outcome;
+            var outcome = WordTemplateFiller.Fill(skeletonFile, content, filling, headingLevels, logger, formulas).Outcome;
             if (outcome is not WordFillOutcome.FILLED)
                 logger.LogWarning("AI Studio did not fill the placeholders of the Word template, but wrote the content in place of its body ({Outcome}).", outcome);
 
@@ -280,12 +284,12 @@ internal static class WordDocumentFile
     /// Fills the skeleton of a template as a plan says.
     /// </summary>
     /// <returns>FILLED with what the document lacks of the plan, or why the skeleton is of no use for the document.</returns>
-    private static WordFillResult TryFill(PackageSkeleton skeleton, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger)
+    private static WordFillResult TryFill(PackageSkeleton skeleton, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, WordFormulas formulas, ILogger logger)
     {
         try
         {
             using var skeletonFile = skeleton.OpenForEditing();
-            var result = WordTemplateFiller.Fill(skeletonFile, content, filling, headingLevels, logger);
+            var result = WordTemplateFiller.Fill(skeletonFile, content, filling, headingLevels, logger, formulas);
             if (result.Outcome is not WordFillOutcome.FILLED)
                 logger.LogWarning("AI Studio did not fill the Word template, but wrote the content in place of its body ({Outcome}).", result.Outcome);
 
@@ -303,10 +307,10 @@ internal static class WordDocumentFile
     /// Writes the Markdown in place of the body of a skeleton, and the document into the staged file.
     /// </summary>
     /// <returns>Whether the document was written; false when the template changed meanwhile.</returns>
-    private static bool TryWrite(PackageSkeleton skeleton, string markdown, WordHeadingLevels headingLevels, StagedDocument document, CancellationToken token)
+    private static bool TryWrite(PackageSkeleton skeleton, string markdown, WordHeadingLevels headingLevels, WordFormulas formulas, StagedDocument document, CancellationToken token)
     {
         using (var skeletonFile = skeleton.OpenForEditing())
-            WordDocumentWriter.Write(skeletonFile, markdown, headingLevels);
+            WordDocumentWriter.Write(skeletonFile, markdown, headingLevels, formulas);
 
         return skeleton.TryWriteDocument([], ReadOnlyDictionary<string, string>.Empty, document.FilePath, token);
     }

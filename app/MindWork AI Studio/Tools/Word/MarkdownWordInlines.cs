@@ -9,6 +9,7 @@ using Markdig.Extensions.Mathematics;
 using Markdig.Extensions.TaskLists;
 using Markdig.Syntax.Inlines;
 
+using M = DocumentFormat.OpenXml.Math;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tools.Word;
@@ -20,11 +21,13 @@ namespace AIStudio.Tools.Word;
 /// <remarks>
 /// Every text takes its look from the styles of the template; only what Markdown itself marks, such as bold text, is
 /// formatted directly. A line break within a paragraph becomes a space, as with Pandoc, which writes a document without
-/// a template. Math stays in the notation of TeX, and a picture is replaced by its description.
+/// a template. Only a formula on a line of its own keeps that line. A formula which has no Word formula stays LaTeX,
+/// and a picture is replaced by its description.
 /// </remarks>
 /// <param name="styles">The styles of the template, e.g., of links and of code.</param>
+/// <param name="formulas">The Word formulas of the text.</param>
 /// <param name="linkIdOf">Adds the target of a link to the document and returns the ID of its relationship.</param>
-internal sealed class MarkdownWordInlines(WordStyles styles, Func<Uri, string> linkIdOf)
+internal sealed class MarkdownWordInlines(WordStyles styles, WordFormulas formulas, Func<Uri, string> linkIdOf)
 {
     /// <summary>
     /// The kinds of link targets a reader of the document can follow. A link to a heading of the
@@ -54,6 +57,25 @@ internal sealed class MarkdownWordInlines(WordStyles styles, Func<Uri, string> l
     public static W.Paragraph ParagraphWithStyle(string? styleId) => styleId is null
         ? new W.Paragraph()
         : new W.Paragraph(new W.ParagraphProperties { ParagraphStyleId = new W.ParagraphStyleId { Val = styleId } });
+
+    /// <summary>
+    /// Moves a formula with which a paragraph starts from a line of its own into the text, so that it follows what
+    /// stands before it, e.g., the number of a list item. On a line of its own, it would move to the middle.
+    /// </summary>
+    /// <param name="paragraph">The paragraph.</param>
+    public static void KeepFirstFormulaInText(W.Paragraph paragraph)
+    {
+        if (paragraph.ChildElements.FirstOrDefault(child => child is not W.ParagraphProperties) is not M.Paragraph formula)
+            return;
+
+        foreach (var math in formula.Elements<M.OfficeMath>().ToList())
+        {
+            math.Remove();
+            formula.InsertBeforeSelf(math);
+        }
+
+        formula.Remove();
+    }
 
     /// <summary>
     /// Returns the raised number of a footnote, the way the chat shows it.
@@ -94,6 +116,10 @@ internal sealed class MarkdownWordInlines(WordStyles styles, Func<Uri, string> l
                     AppendText(target, code.Content, format with { CharacterStyle = styles.InlineCode });
                     break;
 
+                case MathInline math when formulas.TryGet(WordFormula.Of(math), out var wordFormula):
+                    target.Append(WordFormula.Of(math).IsOnItsOwnLine ? new M.Paragraph(wordFormula) : wordFormula);
+                    break;
+
                 case MathInline math:
                     var delimiter = new string(math.Delimiter, math.DelimiterCount);
                     AppendText(target, $"{delimiter}{math.Content}{delimiter}", format);
@@ -112,7 +138,7 @@ internal sealed class MarkdownWordInlines(WordStyles styles, Func<Uri, string> l
                     AppendText(target, footnoteLink.Footnote.Order.ToString(), format with { Position = W.VerticalPositionValues.Superscript });
                     break;
 
-                case LineBreakInline { IsHard: true }:
+                case LineBreakInline lineBreak when lineBreak.IsHard || this.IsLineOfFormula(lineBreak.PreviousSibling) || this.IsLineOfFormula(lineBreak.NextSibling):
                     target.Append(new W.Run(new W.Break()));
                     break;
 
@@ -142,6 +168,11 @@ internal sealed class MarkdownWordInlines(WordStyles styles, Func<Uri, string> l
                     break;
             }
     }
+
+    /// <summary>
+    /// Whether an inline element becomes a Word formula on a line of its own.
+    /// </summary>
+    private bool IsLineOfFormula(Inline? inline) => inline is MathInline math && WordFormula.Of(math) is { IsOnItsOwnLine: true } formula && formulas.Contains(formula);
 
     /// <summary>
     /// Appends a link, or only its text when the document cannot lead anywhere with it.

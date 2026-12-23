@@ -9,6 +9,7 @@ using Markdig.Extensions.Tables;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
+using M = DocumentFormat.OpenXml.Math;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tools.Word;
@@ -23,9 +24,9 @@ namespace AIStudio.Tools.Word;
 /// goes through the blocks; what a block holds within its lines goes to MarkdownWordInlines, and
 /// lists and tables go to MarkdownWordLists and MarkdownWordTables.
 ///
-/// Some things Markdown knows have no counterpart which a template could style: math stays in the
-/// notation of TeX, and the footnotes follow the text as a list, with their numbers raised, rather
-/// than going to the foot of the page.
+/// A formula becomes a Word formula when WordFormulas knows it, and stays LaTeX otherwise. The footnotes
+/// have no counterpart which a template could style, so they follow the text as a list, with their
+/// numbers raised, rather than going to the foot of the page.
 ///
 /// A line across the page, which models like to put between the parts of an answer, stays out: a
 /// template divides its text by its headings and sections, and a line of its own would only stand in
@@ -34,9 +35,10 @@ namespace AIStudio.Tools.Word;
 /// <param name="mainPart">The main part of the document, which keeps the targets of the links.</param>
 /// <param name="styles">The styles of the template.</param>
 /// <param name="numbering">The numbering of the lists.</param>
+/// <param name="formulas">The Word formulas of the text.</param>
 /// <param name="headingsCarryNumbers">Whether the answer numbers its headings itself, see WordHeadingLevels; a heading
 /// whose style the template numbers leaves its own number out then.</param>
-internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyles styles, WordNumbering numbering, bool headingsCarryNumbers)
+internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyles styles, WordNumbering numbering, WordFormulas formulas, bool headingsCarryNumbers)
 {
     /// <summary>
     /// The thickness of the line above the footnotes, in eighths of a point: three quarters of a point, as Word draws it.
@@ -48,7 +50,7 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     /// </summary>
     private const uint THEMATIC_BREAK_SPACE = 1;
 
-    private readonly MarkdownWordInlines inlines = new(styles, uri => mainPart.AddHyperlinkRelationship(uri, true).Id);
+    private readonly MarkdownWordInlines inlines = new(styles, formulas, uri => mainPart.AddHyperlinkRelationship(uri, true).Id);
     private readonly MarkdownWordLists lists = new(styles, numbering);
     private readonly MarkdownWordTables tables = new(styles);
 
@@ -158,9 +160,10 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     }
 
     /// <summary>
-    /// Converts what a heading holds into a paragraph whose links add no target to the document.
+    /// Converts what a heading holds into a paragraph whose links add no target to the document, for a place which
+    /// takes its text only. So its formulas stay LaTeX.
     /// </summary>
-    private W.Paragraph UnlinkedParagraphOf(HeadingBlock heading) => new MarkdownWordInlines(styles, _ => string.Empty).ParagraphOf(heading.Inline, null);
+    private W.Paragraph UnlinkedParagraphOf(HeadingBlock heading) => new MarkdownWordInlines(styles, WordFormulas.NONE, _ => string.Empty).ParagraphOf(heading.Inline, null);
 
     /// <summary>
     /// Converts the blocks of a Markdown text.
@@ -237,10 +240,8 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
             case LinkReferenceDefinitionGroup or LinkReferenceDefinition:
                 break;
 
-            // Word has no notation of its own for TeX, so math stays as the model wrote it:
             case MathBlock math:
-                var fence = new string(math.FencedChar, math.OpeningFencedCharCount);
-                elements.Add(ParagraphOfLines([fence, ..LinesOf(math), fence], paragraphStyleId));
+                elements.Add(this.ParagraphOf(math, paragraphStyleId));
                 break;
 
             case CodeBlock code:
@@ -293,6 +294,26 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     /// <param name="styleId">The ID of the paragraph style; null for the default style.</param>
     /// <returns>The paragraph.</returns>
     public W.Paragraph ParagraphOf(ContainerInline? content, string? styleId) => this.inlines.ParagraphOf(content, styleId);
+
+    /// <summary>
+    /// Converts a formula on lines of its own into a paragraph: a Word formula, or its LaTeX as the model wrote it.
+    /// </summary>
+    /// <param name="math">The formula.</param>
+    /// <param name="styleId">The ID of the paragraph style; null for the default style.</param>
+    /// <returns>The paragraph.</returns>
+    public W.Paragraph ParagraphOf(MathBlock math, string? styleId)
+    {
+        if (!formulas.TryGet(WordFormula.Of(math), out var wordFormula))
+        {
+            var fence = new string(math.FencedChar, math.OpeningFencedCharCount);
+            return ParagraphOfLines([fence, ..LinesOf(math), fence], styleId);
+        }
+
+        // Without a justification of its own, the formula stands where the template wants its formulas:
+        var paragraph = MarkdownWordInlines.ParagraphWithStyle(styleId);
+        paragraph.Append(new M.Paragraph(wordFormula));
+        return paragraph;
+    }
 
     /// <summary>
     /// Determines whether the template numbers the paragraphs of a style, e.g., of its chapters.
@@ -357,6 +378,7 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
             if (note.FirstOrDefault() is not W.Paragraph firstParagraph)
                 note.Insert(0, firstParagraph = new W.Paragraph());
 
+            MarkdownWordInlines.KeepFirstFormulaInText(firstParagraph);
             var number = MarkdownWordInlines.RaisedNumberOf(footnote.Order);
             var space = MarkdownWordInlines.PlainRunOf(" ");
             if (firstParagraph.ParagraphProperties is { } properties)
