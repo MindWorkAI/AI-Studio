@@ -14,7 +14,8 @@ namespace AIStudio.Tools;
 /// name of a server stays as written, e.g., with its umlauts, because Lua cannot turn it into its ASCII form.
 ///
 /// A LaTeX document takes over a formula as the model wrote it, and TeX reads files and runs code also from within one:
-/// \input would put a local file into the PDF of whoever typesets the document. Such a formula becomes text.
+/// \input would put a local file into the PDF of whoever typesets the document. Such a formula becomes text. The rules of
+/// PandocFormulaRules, which prepare all other formulas for the document, run after the rules here.
 ///
 /// Pandoc reads a filter from a file only, so this one lies in the temporary folder of AI Studio during the export. When
 /// Pandoc cannot read or run it, Pandoc writes no document.
