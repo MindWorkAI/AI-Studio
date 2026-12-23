@@ -24,6 +24,7 @@ using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
+using AIStudio.Tools.PluginSystem.ToolPlugins;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -230,6 +231,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, FindFilesTool>();
+        builder.Services.AddSingleton<ToolPluginCapabilities>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();

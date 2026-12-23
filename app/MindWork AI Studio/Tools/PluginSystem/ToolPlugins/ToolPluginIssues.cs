@@ -84,6 +84,8 @@ internal static class ToolPluginIssues
 
     public static string UnknownKind(string permissionKey, string kind) => string.Format(TA("The permission '{0}' has the kind '{1}', which needs a newer version of AI Studio. Please update AI Studio, or remove the permission."), permissionKey, kind);
 
+    public static string UnknownConnection(string permissionKey, string connectionKey) => string.Format(TA("The permission '{0}' names the connection '{1}', which the table CONNECTIONS does not declare. Please declare the connection, or correct its name."), permissionKey, connectionKey);
+
     public static string CollectionNeedsField(string collectionKey, string field, IEnumerable<string> validValues) => string.Format(TA("The collection '{0}' has tools which use permissions, so it has to state the field {1}. Valid values are {2}. Please add it."), collectionKey, field, string.Join(", ", validValues));
 
     public static string InvalidTimeout(string path, string value, double defaultSeconds) => string.Format(TA("The field {0} has the value '{1}', which is no number of seconds greater than 0. Please correct it, or leave it out for {2} seconds."), path, value, defaultSeconds);

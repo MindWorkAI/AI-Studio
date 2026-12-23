@@ -11,4 +11,5 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// <param name="Key">The key of the permission in the table PERMISSIONS, e.g., hr_read.</param>
 /// <param name="Kind">The kind of the permission, which names the capability of the host.</param>
 /// <param name="Justification">Why the plugin needs the permission, in the words of its author.</param>
-public abstract record ToolPluginPermission(string Key, string Kind, string Justification);
+/// <param name="ConnectionKey">The key of the connection whose settings the permission needs, e.g., hr_db, or null when it needs none.</param>
+public abstract record ToolPluginPermission(string Key, string Kind, string Justification, string? ConnectionKey);

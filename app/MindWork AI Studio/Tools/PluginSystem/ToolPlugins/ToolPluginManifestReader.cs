@@ -16,7 +16,8 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// The reader reports every mistake it finds, not only the first one, so that an author fixes a
 /// plugin in one go. It reads the tables as data and calls no function of the plugin: the top-level
 /// code of a tool plugin has run once already, without any capability, and the function Execute of
-/// a tool runs only when a call does.<br/><br/>
+/// a tool runs only when a call does. A permission is read by the capability of its kind, see
+/// IToolPluginCapability.<br/><br/>
 /// The keys of the tables become parts of names: of tools and collections, of settings, and of the
 /// keys in the keyring. That is why they follow one strict pattern, which keeps every combined name
 /// unambiguous, see PrefixedToolNames.
@@ -72,20 +73,22 @@ internal static partial class ToolPluginManifestReader
     /// Reads the manifest of a tool plugin.
     /// </summary>
     /// <param name="environment">The global table of the plugin, after its code ran.</param>
+    /// <param name="getCapabilities">Returns the capabilities of the host. Asked only when the plugin declares permissions.</param>
     /// <param name="issues">Collects the issues.</param>
     /// <returns>The manifest, as far as it could be read. It counts only when there was no issue.</returns>
-    public static ToolPluginManifest Read(LuaTable environment, ICollection<string> issues)
+    public static ToolPluginManifest Read(LuaTable environment, Func<ToolPluginCapabilities> getCapabilities, ICollection<string> issues)
     {
         var pluginNamespace = ReadNamespace(environment[NAMESPACE], issues);
         var connections = ReadConnections(environment[CONNECTIONS], issues);
-        var permissionKeys = ReadPermissions(environment[PERMISSIONS], issues);
+        var permissions = new List<ToolPluginPermission>();
+        var permissionKeys = ReadPermissions(environment[PERMISSIONS], connections, getCapabilities, permissions, issues);
         var tools = ReadTools(environment[TOOLS], pluginNamespace, permissionKeys, issues);
         var collections = ReadCollections(environment[COLLECTIONS], pluginNamespace, tools, issues);
 
         foreach (var key in tools.Keys.Intersect(collections.Select(collection => collection.Key), StringComparer.Ordinal))
             issues.Add(ToolPluginIssues.SharedName(key));
 
-        return new ToolPluginManifest(pluginNamespace, connections, [], collections, AssignCollections(tools, collections, issues));
+        return new ToolPluginManifest(pluginNamespace, connections, permissions, collections, AssignCollections(tools, collections, issues));
     }
 
     private static string ReadNamespace(LuaValue value, ICollection<string> issues)
@@ -147,10 +150,13 @@ internal static partial class ToolPluginManifestReader
     }
 
     /// <summary>
-    /// Reads the keys of the permissions and reports each permission no capability of the host reads.
+    /// Reads the permissions, each with the capability of its kind.
     /// </summary>
-    /// <returns>The keys of all declared permissions, which the tools may name in Uses.</returns>
-    private static HashSet<string> ReadPermissions(LuaValue value, ICollection<string> issues)
+    /// <returns>
+    /// The keys of all declared permissions, which the tools may name in Uses. A permission which could not
+    /// be read is among them, so that its own issue is the only one.
+    /// </returns>
+    private static HashSet<string> ReadPermissions(LuaValue value, List<ToolPluginConnection> connections, Func<ToolPluginCapabilities> getCapabilities, List<ToolPluginPermission> permissions, ICollection<string> issues)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
         if (value.Type is LuaValueType.Nil)
@@ -162,6 +168,7 @@ internal static partial class ToolPluginManifestReader
             return keys;
         }
 
+        var capabilities = getCapabilities();
         foreach (var (key, permissionTable) in ReadEntries(table, PERMISSIONS, issues))
         {
             keys.Add(key);
@@ -171,8 +178,25 @@ internal static partial class ToolPluginManifestReader
                 continue;
             }
 
-            // No capability of the host provides a permission yet, so no kind is known:
-            issues.Add(ToolPluginIssues.UnknownKind(key, kind));
+            if (!capabilities.TryGet(kind, out var capability))
+            {
+                issues.Add(ToolPluginIssues.UnknownKind(key, kind));
+                continue;
+            }
+
+            if (!capability.TryParsePermission(key, permissionTable, out var permission, out var issue))
+            {
+                issues.Add(issue);
+                continue;
+            }
+
+            if (permission.ConnectionKey is { } connectionKey && connections.All(connection => !connection.Key.Equals(connectionKey, StringComparison.Ordinal)))
+            {
+                issues.Add(ToolPluginIssues.UnknownConnection(key, connectionKey));
+                continue;
+            }
+
+            permissions.Add(permission);
         }
 
         return keys;

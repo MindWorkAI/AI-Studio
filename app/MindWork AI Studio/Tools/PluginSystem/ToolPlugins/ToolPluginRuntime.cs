@@ -24,8 +24,9 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// its result as well as its errors and refusals, is free of the secrets of the call, see
 /// SecretRedactor.
 /// </remarks>
+/// <param name="capabilities">The capabilities which add their functions to ctx.</param>
 /// <param name="logger">The logger of the runtime, which the log lines of the plugins go to as well.</param>
-public sealed class ToolPluginRuntime(ILogger<ToolPluginRuntime> logger)
+public sealed class ToolPluginRuntime(ToolPluginCapabilities capabilities, ILogger<ToolPluginRuntime> logger)
 {
     /// <summary>
     /// Runs one call of a tool.
@@ -54,7 +55,11 @@ public sealed class ToolPluginRuntime(ILogger<ToolPluginRuntime> logger)
         {
             await state.DoStringAsync(snapshot.MainCode, cancellationToken: token);
             var execute = FindExecute(state, scope);
-            var results = await state.CallAsync(execute, [ToolPluginLuaJson.ToLua(arguments), ToolPluginContext.Create(scope, logger)], token);
+
+            // Only now, so the top-level code of the plugin ran without any capability:
+            var ctx = ToolPluginContext.Create(scope, logger);
+            capabilities.Inject(ctx, scope);
+            var results = await state.CallAsync(execute, [ToolPluginLuaJson.ToLua(arguments), ctx], token);
             if (scope.RefusalMessage is { } refusal)
                 throw new ToolExecutionBlockedException(refusal);
 

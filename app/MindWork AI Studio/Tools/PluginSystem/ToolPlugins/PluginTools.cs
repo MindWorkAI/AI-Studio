@@ -99,7 +99,7 @@ public sealed class PluginTools(bool isInternal, LuaState state, PluginType type
     private void ReadManifest()
     {
         var issues = new List<string>();
-        var manifest = ToolPluginManifestReader.Read(this.State.Environment, issues);
+        var manifest = ToolPluginManifestReader.Read(this.State.Environment, Program.SERVICE_PROVIDER.GetRequiredService<ToolPluginCapabilities>, issues);
         this.PluginIssues.AddRange(issues);
         this.Manifest = issues.Count is 0 ? manifest : ToolPluginManifest.NONE;
     }

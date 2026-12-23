@@ -9,18 +9,19 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// The scope lives for one call only. Lua sees part of it through ctx: the ID of the call, the
 /// language, and the settings without a secret. The rest stays in C#: the secrets, which a capability
 /// puts in where they are needed, the redactor built from them, and the token which ends the call.
-/// The capabilities of later steps get the scope to check their policy and to read the secrets.<br/><br/>
+/// The capabilities get the scope to see which permissions the tool uses, and to read the secrets.<br/><br/>
 /// A refusal is recorded here, whether it comes from ctx.refuse or from a capability. The call then
 /// counts as refused, also when the Lua code caught the error with pcall and went on.
 /// </remarks>
 /// <param name="pluginName">The name of the plugin, for the log.</param>
 /// <param name="tool">The tool which is called.</param>
+/// <param name="permissions">The permissions the tool uses.</param>
 /// <param name="callId">The ID of the call, as the model gave it.</param>
 /// <param name="language">The language of the app, such as en-US.</param>
 /// <param name="settings">The settings without a secret: per key of a connection, the values of its fields by their keys.</param>
 /// <param name="secrets">The secrets, by the names of their settings, such as hr_db.password.</param>
 /// <param name="token">Ends the call, when the user stops it or its time is up.</param>
-public sealed class ToolPluginCallScope(string pluginName, ToolPluginTool tool, string callId, string language, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> settings, IReadOnlyDictionary<string, string> secrets, CancellationToken token)
+public sealed class ToolPluginCallScope(string pluginName, ToolPluginTool tool, IReadOnlyList<ToolPluginPermission> permissions, string callId, string language, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> settings, IReadOnlyDictionary<string, string> secrets, CancellationToken token)
 {
     private int writtenLogLines;
 
@@ -29,6 +30,11 @@ public sealed class ToolPluginCallScope(string pluginName, ToolPluginTool tool, 
     public ToolPluginTool Tool { get; } = tool;
 
     public ToolEffect Effect => this.Tool.Effect;
+
+    /// <summary>
+    /// The permissions the tool names in Uses, the only ones a capability may act on in this call.
+    /// </summary>
+    public IReadOnlyList<ToolPluginPermission> Permissions { get; } = permissions;
 
     public string CallId { get; } = callId;
 
@@ -101,7 +107,7 @@ public sealed class ToolPluginCallScope(string pluginName, ToolPluginTool tool, 
             settings[connection.Key] = fields;
         }
 
-        return new ToolPluginCallScope(pluginName, tool, callId, language, settings, secrets, token);
+        return new ToolPluginCallScope(pluginName, tool, manifest.GetUsedPermissions(tool), callId, language, settings, secrets, token);
     }
 
     /// <summary>

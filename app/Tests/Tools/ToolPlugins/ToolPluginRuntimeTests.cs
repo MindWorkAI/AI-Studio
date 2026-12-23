@@ -351,7 +351,7 @@ public sealed class ToolPluginRuntimeTests
         var tool = plugin.Manifest.Tools.Single();
         var scope = ToolPluginCallScope.Create(plugin.Name, plugin.Manifest, tool, settings ?? new Dictionary<string, string>(), "call-1", "en-US", token);
         using var document = JsonDocument.Parse(arguments);
-        var runtime = new ToolPluginRuntime(logger ?? NullLogger<ToolPluginRuntime>.Instance);
+        var runtime = new ToolPluginRuntime(new ToolPluginCapabilities([]), logger ?? NullLogger<ToolPluginRuntime>.Instance);
         return await runtime.ExecuteAsync(plugin.Snapshot, document.RootElement.Clone(), scope);
     }
 

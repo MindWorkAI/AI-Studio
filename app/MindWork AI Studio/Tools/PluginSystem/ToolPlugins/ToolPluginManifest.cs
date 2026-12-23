@@ -19,4 +19,10 @@ public sealed record ToolPluginManifest(string Namespace, IReadOnlyList<ToolPlug
     /// The manifest of a plugin which was not read, or could not be read.
     /// </summary>
     public static readonly ToolPluginManifest NONE = new(string.Empty, [], [], [], []);
+
+    /// <summary>
+    /// The permissions a tool names in Uses, the only ones its calls may use.
+    /// </summary>
+    /// <param name="tool">A tool of this manifest.</param>
+    public IReadOnlyList<ToolPluginPermission> GetUsedPermissions(ToolPluginTool tool) => this.Permissions.Where(permission => tool.Uses.Contains(permission.Key, StringComparer.Ordinal)).ToList();
 }

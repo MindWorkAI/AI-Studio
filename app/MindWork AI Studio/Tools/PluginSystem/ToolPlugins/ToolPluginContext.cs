@@ -16,8 +16,8 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// <item>refuse(message), which refuses the call: the model and the user read the message.</item>
 /// </list>
 /// ctx holds nothing of the chat, nothing of the provider, and no secret. Every host function reads its
-/// arguments as data, removes the secrets of the call from them, and shortens them. The capabilities
-/// of later steps add a table of their own each, for the tools which use them.
+/// arguments as data, removes the secrets of the call from them, and shortens them. A capability adds a
+/// table of its own, for the tools which use its permissions, see ToolPluginCapabilities.Inject.
 /// </remarks>
 internal static class ToolPluginContext
 {

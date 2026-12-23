@@ -4,6 +4,8 @@ using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.ToolPlugins;
 using AIStudio.Tools.ToolCallingSystem;
 
+using Microsoft.Extensions.DependencyInjection;
+
 namespace AIStudio.Tests.Tools.ToolPlugins;
 
 /// <summary>
@@ -86,6 +88,24 @@ public sealed class ToolPluginManifestTests
     private static readonly string[] MINIMUM_CONFIDENCES = ["NONE", "UNTRUSTED", "VERY_LOW", "LOW", "MODERATE", "MEDIUM", "HIGH"];
 
     private static readonly string[] DATA_SECURITIES = ["ALLOW_ANY", "SELF_HOSTED"];
+
+    private ServiceProvider serviceProvider = null!;
+    private IServiceProvider previousServiceProvider = null!;
+
+    [SetUp]
+    public void RegisterNoCapability()
+    {
+        this.previousServiceProvider = Program.SERVICE_PROVIDER;
+        this.serviceProvider = new ServiceCollection().AddSingleton(new ToolPluginCapabilities([])).BuildServiceProvider();
+        Program.SERVICE_PROVIDER = this.serviceProvider;
+    }
+
+    [TearDown]
+    public void RestoreServiceProvider()
+    {
+        Program.SERVICE_PROVIDER = this.previousServiceProvider;
+        this.serviceProvider.Dispose();
+    }
 
     #region Valid plugins
 
@@ -552,7 +572,7 @@ public sealed class ToolPluginManifestTests
             COLLECTIONS.employees.DataSecurity = 'SELF_HOSTED'
             """);
 
-        // Until a capability provides a kind, every permission still needs a newer version:
+        // Without a capability for its kind, the permission still needs a newer version:
         Assert.That(plugin.Issues, Is.EqualTo(new[] { ToolPluginIssues.UnknownKind("hr_read", "SQL") }));
     }
 
