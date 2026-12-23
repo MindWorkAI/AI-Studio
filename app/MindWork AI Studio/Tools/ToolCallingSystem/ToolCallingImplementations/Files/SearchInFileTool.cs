@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
@@ -24,7 +25,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// stopped: a large file with few hits would otherwise take minutes for every page. The file is named, checked, and
 /// confirmed as for Read File, see FilesToolReading.
 /// </remarks>
-public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, RustService rustService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<SearchInFileTool> logger) : IToolImplementation
+public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<SearchInFileTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(SearchInFileTool).Namespace, nameof(SearchInFileTool));
 
@@ -234,14 +235,15 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         if (part.SkipCharacters > 0)
             sentences.Add(new ToolCallSentence(TB("The AI searched the first {0} characters where the search starts already, so it goes on behind them."), [ToolCallValue.Of(part.SkipCharacters)]));
 
+        FilesToolReading.AddTranscriptNote(sentences, request.File);
+
         return new ToolCallDescription(sentences);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
-        FilesToolReading.RefuseImage(context, request.File);
-        var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
+        var readable = await FilesToolReading.OpenAsync(transcripts, context, request.File, token);
         var room = await contextWindowRoom.MeasureAsync(context, token);
         if (room.Tokens < LEAST_ROOM_TOKENS)
             throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
@@ -252,13 +254,13 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         await using (var reportingScope = guardService.BeginAction())
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
-            search = await rustService.SearchFileAsync(request.File.FullPath, request.Phrases, request.Part, MAX_HITS, SEARCH_TIME, reportingScope, token);
+            search = await rustService.SearchFileAsync(readable.TextPath, request.Phrases, request.Part, MAX_HITS, SEARCH_TIME, reportingScope, PromptInjectionSource.FileContent(request.File.FullPath), token);
         }
 
         if (!search.IsSuccess || search.Response is not { } found)
             throw FailureOf(search);
 
-        var facts = new FileFacts(found.Format, found.ParsedUnit, found.UnitCount, found.SheetNames ?? []);
+        var facts = new FileFacts(readable.FormatOf(found.Format), found.ParsedUnit, found.UnitCount, found.SheetNames ?? []);
         IReadOnlyList<SearchInFileHit> foundHits = [..found.Hits.Select(hit => new SearchInFileHit(hit.Unit, hit.Sheet, hit.Start, hit.End, hit.Excerpt, hit.PhraseIndexes, hit.ResumeSkipCharacters))];
         IReadOnlyList<FilePartRange> searched = [..found.Searched.Select(range => new FilePartRange(range.Sheet, range.From, range.To))];
 
@@ -298,8 +300,8 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
             JsonContent = description,
             Sources = SourcesOf(shownPath, request.File.FullPath, facts, hits),
             Passages = PassagesOf(shownPath, request.File.FullPath, facts, hits),
-            RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(dataSources, context),
-            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(dataSources, context)
+            RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(readable.DataSources, context),
+            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(readable.DataSources, context)
         };
     }
 

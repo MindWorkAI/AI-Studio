@@ -8,7 +8,7 @@ namespace AIStudio.Tools.Media;
 /// the content of the recording, as for a data source, see DataSourceTranscriptStore: the tools never write into the
 /// folders of the user, and a recording which somebody renamed or moved finds its transcript again. Every chat shares
 /// them. A transcript costs money, so a backup takes it along, and it stays until nobody used it for UNUSED_DAYS days,
-/// see UnusedFilesCleanupService.<br/><br/>
+/// see UnusedFilesCleanupService. FileTranscriptService notes each use.<br/><br/>
 ///
 /// The files hold what the transcription provider wrote before the filter against prompt injections saw it. The runtime
 /// filters them with every use, as every other file: an improved filter then covers older transcripts as well.

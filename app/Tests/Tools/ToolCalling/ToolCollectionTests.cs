@@ -213,9 +213,9 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     {
         var definition = new FilesToolCollection().GetDefinition();
         var findFiles = new FindFilesTool(null!, null!, NullLogger<FindFilesTool>.Instance).GetDefinition();
-        var fileOutline = new GetFileOutlineTool(null!, null!, null!, null!, NullLogger<GetFileOutlineTool>.Instance).GetDefinition();
-        var readFile = new ReadFileTool(null!, null!, null!, null!, NullLogger<ReadFileTool>.Instance).GetDefinition();
-        var searchInFile = new SearchInFileTool(null!, null!, null!, null!, NullLogger<SearchInFileTool>.Instance).GetDefinition();
+        var fileOutline = new GetFileOutlineTool(null!, null!, null!, null!, null!, NullLogger<GetFileOutlineTool>.Instance).GetDefinition();
+        var readFile = new ReadFileTool(null!, null!, null!, null!, null!, NullLogger<ReadFileTool>.Instance).GetDefinition();
+        var searchInFile = new SearchInFileTool(null!, null!, null!, null!, null!, NullLogger<SearchInFileTool>.Instance).GetDefinition();
         var readImage = new ReadImageTool(null!, null!, null!, null!, null!, NullLogger<ReadImageTool>.Instance).GetDefinition();
 
         using (Assert.EnterMultipleScope())

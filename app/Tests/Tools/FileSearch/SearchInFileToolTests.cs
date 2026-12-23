@@ -562,7 +562,7 @@ public sealed class SearchInFileToolTests
         CapabilityOverrides = new ProviderCapabilityOverrides { ContextWindowTokens = contextWindowTokens }
     };
 
-    private SearchInFileTool Tool() => new(null!, this.rustService, this.contextWindowRoom, this.guardService, NullLogger<SearchInFileTool>.Instance);
+    private SearchInFileTool Tool() => new(null!, this.rustService, null!, this.contextWindowRoom, this.guardService, NullLogger<SearchInFileTool>.Instance);
 
     private async Task<string> WriteFileAsync(string name, string content)
     {

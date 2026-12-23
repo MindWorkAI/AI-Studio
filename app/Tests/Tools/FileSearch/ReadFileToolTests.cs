@@ -70,7 +70,7 @@ public sealed class ReadFileToolTests
 
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         this.contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
-        this.tool = new ReadFileTool(null!, this.rustService, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
+        this.tool = new ReadFileTool(null!, this.rustService, null!, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
     }
 
     [TearDown]

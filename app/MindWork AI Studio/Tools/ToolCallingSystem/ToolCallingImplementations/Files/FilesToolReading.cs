@@ -7,6 +7,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Rust;
@@ -149,11 +150,7 @@ internal static class FilesToolReading
     /// <param name="settingsManager">The settings, which list the data sources.</param>
     /// <param name="file">The file.</param>
     /// <returns>What they demand; DataSourceRequirements.NONE when no data source holds the file.</returns>
-    public static DataSourceRequirements RequirementsOf(SettingsManager settingsManager, FileSearchFile file)
-    {
-        var configuration = settingsManager.ConfigurationData;
-        return LocalFileRequirements.Create(configuration.DataSources, configuration.DataSourceSecurity.MinimumOutboundDataRestriction).Of(file.FullPath);
-    }
+    public static DataSourceRequirements RequirementsOf(SettingsManager settingsManager, FileSearchFile file) => LocalFileRequirements.Create(settingsManager.ConfigurationData).Of(file.FullPath);
 
     /// <summary>
     /// Finds the local data sources which hold the file, and checks that the provider of the call may see what they hold.
@@ -166,13 +163,64 @@ internal static class FilesToolReading
     /// <param name="file">The file to read.</param>
     /// <returns>What the data sources which hold the file demand.</returns>
     /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the file.</exception>
-    public static DataSourceRequirements DataSourcesOf(ToolExecutionContext context, FileSearchFile file)
+    public static DataSourceRequirements DataSourcesOf(ToolExecutionContext context, FileSearchFile file) => CheckDataSources(context, file.FullPath);
+
+    private static DataSourceRequirements CheckDataSources(ToolExecutionContext context, params IReadOnlyList<string> filePaths)
     {
-        var dataSources = RequirementsOf(context.SettingsManager, file);
+        var dataSources = LocalFileRequirements.Create(context.SettingsManager.ConfigurationData).Of(filePaths);
         if (!context.ProviderConfidence.AllowsDataSourceConfidenceLevel(dataSources.Confidence))
             throw new ToolExecutionBlockedException(TB("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
 
         return dataSources;
+    }
+
+    /// <summary>
+    /// Finds what a tool which reads text reads for a file, and checks that the provider of the call may see it.
+    /// </summary>
+    /// <remarks>
+    /// The one place where the tools which read text learn what they read, so a recording and an image mean the same to
+    /// all of them. An image is refused, since another tool describes it. Of a recording, the tools read the transcript,
+    /// but they never make one: a transcription may cost money and sends the recording to a provider, which the user
+    /// confirms for itself. What a transcript holds goes through the filter of the runtime as the content of every file,
+    /// and is reported under the recording, which is the file the user knows.
+    /// </remarks>
+    /// <param name="transcripts">Finds the transcripts of recordings.</param>
+    /// <param name="context">The call.</param>
+    /// <param name="file">The file the model named.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>What to read.</returns>
+    /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the file.</exception>
+    /// <exception cref="FileUnreadableException">The file is an image, or a recording without a transcript.</exception>
+    public static async Task<ReadableFile> OpenAsync(FileTranscriptService transcripts, ToolExecutionContext context, FileSearchFile file, CancellationToken token)
+    {
+        RefuseImage(context, file);
+        var dataSources = DataSourcesOf(context, file);
+        if (!PersistentMediaTranscript.IsMediaPath(file.FullPath))
+            return new ReadableFile(file.FullPath, false, dataSources);
+
+        var transcript = await transcripts.FindAsync(file, RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues), token);
+        if (transcript.Status is not PersistentMediaTranscriptStatus.READY)
+            throw transcript.Status switch
+            {
+                PersistentMediaTranscriptStatus.CANCELLED => new OperationCanceledException(token),
+                PersistentMediaTranscriptStatus.NO_PROVIDER => new FileUnreadableException("The file is a recording, which this tool reads by its transcript, and AI Studio has no transcript of it."),
+                PersistentMediaTranscriptStatus.TRANSCRIPT_UNREADABLE => new FileUnreadableException("The file is a recording. AI Studio found its transcript, but could not read it, e.g., for lack of permission."),
+                _ => FailureOf(FileExtractionErrorCode.FILE_NOT_READABLE, null)
+            };
+
+        // A transcript next to the recording may be a data source of its own, with a stricter level than the recording has:
+        return new ReadableFile(transcript.TranscriptPath, true, CheckDataSources(context, file.FullPath, transcript.TranscriptPath));
+    }
+
+    /// <summary>
+    /// Tells the user who confirms a call that the AI gets the transcript of a recording.
+    /// </summary>
+    /// <param name="sentences">The description of the call.</param>
+    /// <param name="file">The file the call reads.</param>
+    public static void AddTranscriptNote(List<ToolCallSentence> sentences, FileSearchFile file)
+    {
+        if (PersistentMediaTranscript.IsMediaPath(file.FullPath))
+            sentences.Add(new ToolCallSentence(TB("The file is a recording, so the AI gets its transcript.")));
     }
 
     /// <summary>
@@ -185,7 +233,7 @@ internal static class FilesToolReading
     /// <param name="context">The call.</param>
     /// <param name="file">The file to read.</param>
     /// <exception cref="FileUnreadableException">The file is an image.</exception>
-    public static void RefuseImage(ToolExecutionContext context, FileSearchFile file)
+    private static void RefuseImage(ToolExecutionContext context, FileSearchFile file)
     {
         if (!FileTypes.IsAllowedPath(file.FullPath, FileTypes.MODEL_IMAGE))
             return;

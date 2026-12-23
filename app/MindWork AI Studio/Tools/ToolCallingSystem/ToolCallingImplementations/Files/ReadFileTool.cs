@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
@@ -26,7 +27,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// is nothing anybody should allow by a setting alone, so every call asks first, see ApprovalRequirement. The folders and
 /// the settings are those of the Files tools, see FilesRoots and FilesToolSettingsFields.
 /// </remarks>
-public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustService rustService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadFileTool> logger) : IToolImplementation
+public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadFileTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ReadFileTool).Namespace, nameof(ReadFileTool));
 
@@ -224,14 +225,15 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         if (part.SkipCharacters > 0)
             sentences.Add(new ToolCallSentence(TB("It starts behind the first {0} characters of this part."), [ToolCallValue.Of(part.SkipCharacters)]));
 
+        FilesToolReading.AddTranscriptNote(sentences, request.File);
+
         return new ToolCallDescription(sentences);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
-        FilesToolReading.RefuseImage(context, request.File);
-        var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
+        var readable = await FilesToolReading.OpenAsync(transcripts, context, request.File, token);
 
         //
         // The runtime reads no more than the room can take at the most characters a token holds, so that a part never
@@ -254,7 +256,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         await using (var reportingScope = guardService.BeginAction())
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
-            part = await rustService.ReadFilePartAsync(request.File.FullPath, partRequest, maxCharacters, reportingScope, token);
+            part = await rustService.ReadFilePartAsync(readable.TextPath, partRequest, maxCharacters, reportingScope, PromptInjectionSource.FileContent(request.File.FullPath), token);
 
             //
             // A part which ended inside the first line of the file, which came along in front of it, such as the long
@@ -264,13 +266,14 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
             {
                 partRequest = partRequest with { WithFirstLine = false };
                 firstLineDidNotFit = true;
-                part = await rustService.ReadFilePartAsync(request.File.FullPath, partRequest, maxCharacters, reportingScope, token);
+                part = await rustService.ReadFilePartAsync(readable.TextPath, partRequest, maxCharacters, reportingScope, PromptInjectionSource.FileContent(request.File.FullPath), token);
             }
         }
 
-        if (!part.IsSuccess || part.Facts is not { } facts || part.End is not { } end)
+        if (!part.IsSuccess || part.Facts is not { } readFacts || part.End is not { } end)
             throw FailureOf(part);
 
+        var facts = readable.FactsOf(readFacts);
         var kept = room.Tokens is { } tokensLeft
             ? await this.FitIntoRoomAsync(context, facts, part.Segments, partRequest, tokensLeft, token)
             : new KeptFilePart(part.Segments, null, false);
@@ -286,8 +289,8 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
             JsonContent = DescribeResult(shownPath, facts, ranges, content, next, DescribeIssues(part, facts, firstLineDidNotFit || kept.LeftOutFirstLine)),
             Sources = [FilePassages.SourceOf(shownPath, request.File.FullPath, facts, ranges.Count > 0 ? ranges[0].From : null)],
             Passages = [..sections.Select(section => FilePassages.PassageOf(shownPath, request.File.FullPath, facts, section.Range, section.Text))],
-            RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(dataSources, context),
-            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(dataSources, context)
+            RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(readable.DataSources, context),
+            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(readable.DataSources, context)
         };
     }
 
