@@ -4366,6 +4366,7 @@ dependencies = [
  "onenote_parser",
  "pbkdf2",
  "pdfium-render",
+ "png",
  "pptx-to-md",
  "qdrant-edge",
  "rand 0.10.4",

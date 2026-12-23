@@ -127,6 +127,10 @@ image-scaling = { path = "image-scaling" }
 # the whole file into memory first. `image` uses `zune-jpeg` as well, so both always share one version.
 zune-jpeg = "0.5.17"
 
+# Reads large PNG images row by row, while the `image` crate hands out all pixels at once. `image` uses
+# `png` as well, so both always share one version.
+png = "0.18.1"
+
 [dev-dependencies]
 # Sends requests through the runtime API router in tests, without starting a server.
 tower = { version = "0.5.3", features = ["util"] }
