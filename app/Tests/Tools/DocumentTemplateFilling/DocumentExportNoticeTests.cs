@@ -82,6 +82,15 @@ public sealed class DocumentExportNoticeTests
         }));
     }
 
+    [TestCase(nameof(WordFormulaOutcome.CONVERTED), null, Description = "A single formula which Pandoc does not know is worth no notice.")]
+    [TestCase(nameof(WordFormulaOutcome.NO_PANDOC), "You can install Pandoc on the page 'Information'")]
+    [TestCase(nameof(WordFormulaOutcome.FAILED), "The log of AI Studio tells why.")]
+    public void FormulasWhichStayLatexGetANotice(string outcome, string? expected)
+    {
+        var notice = DocumentExport.FormulaNoticeOf(Enum.Parse<WordFormulaOutcome>(outcome));
+        Assert.That(notice, expected is null ? Is.Null : Does.StartWith("The formulas in the document stay LaTeX").And.Contain(expected));
+    }
+
     [Test]
     public void AFilledTemplateWhichLacksNothingGetsNoNotice()
     {

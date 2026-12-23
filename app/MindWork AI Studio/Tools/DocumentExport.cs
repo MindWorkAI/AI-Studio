@@ -280,6 +280,9 @@ public static class DocumentExport
         if (isWritten && whyNotFilled is not null)
             await TellWhyNotFilledAsync(documentTemplate, whyNotFilled);
 
+        if (isWritten && FormulaNoticeOf(conversion.Outcome) is { } formulaNotice)
+            await MessageBus.INSTANCE.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, formulaNotice));
+
         return isWritten;
     }
 
@@ -393,6 +396,22 @@ public static class DocumentExport
         if (result.UnwrittenPlaces.Count > 0)
             yield return UnwrittenMessageOf(templateName, result.UnwrittenPlaces);
     }
+
+    /// <summary>
+    /// Tells why all formulas of a document in a Word template stayed LaTeX.
+    /// </summary>
+    /// <remarks>
+    /// A single formula which Pandoc does not know is worth no notice, as in an export without a template.
+    /// </remarks>
+    /// <param name="outcome">How it went to turn the formulas into Word formulas.</param>
+    /// <returns>The message for the user; null when there is nothing to tell.</returns>
+    internal static string? FormulaNoticeOf(WordFormulaOutcome outcome) => outcome switch
+    {
+        WordFormulaOutcome.NO_PANDOC => TA("The formulas in the document stay LaTeX, because AI Studio needs an up-to-date Pandoc to turn them into Word formulas. You can install Pandoc on the page 'Information' and then export again."),
+        WordFormulaOutcome.FAILED => TB("The formulas in the document stay LaTeX, because Pandoc could not turn them into Word formulas. The log of AI Studio tells why."),
+
+        _ => null,
+    };
 
     /// <summary>
     /// Joins the first items of a list for a message, followed by an ellipsis when it has more.
