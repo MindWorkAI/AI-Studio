@@ -389,7 +389,7 @@ public sealed class MediaTranscriptionService(
     private async Task<MediaTranscriptionResult> TranscribeImportAsync(string mediaPath, ImportTarget target, CancellationToken token = default)
     {
         this.ThrowIfDisposed();
-        var operation = this.CreateOperation(target, token);
+        var operation = this.CreateOperation(token);
         lock (this.stateLock)
         {
             if (!this.currentImports.TryAdd(target.Owner, operation))
@@ -465,7 +465,7 @@ public sealed class MediaTranscriptionService(
     private async Task<MediaTranscriptionResult> TranscribeWithoutImportAsync(string mediaPath, TranscriptionProvider? provider, Action<MediaTranscriptionPhase, double?>? reportProgress, CancellationToken token)
     {
         this.ThrowIfDisposed();
-        var operation = this.CreateOperation(null, token);
+        var operation = this.CreateOperation(token);
 
         try
         {
@@ -821,12 +821,11 @@ public sealed class MediaTranscriptionService(
     }
 
     /// <summary>Creates and registers operation-owned cancellation state.</summary>
-    /// <param name="target">Optional visible media import target.</param>
     /// <param name="token">Caller token linked to the operation.</param>
     /// <returns>The registered operation.</returns>
-    private MediaOperation CreateOperation(ImportTarget? target, CancellationToken token)
+    private MediaOperation CreateOperation(CancellationToken token)
     {
-        var operation = new MediaOperation(target, token);
+        var operation = new MediaOperation(token);
         lock (this.stateLock)
             this.operations.Add(operation);
         
@@ -1008,25 +1007,14 @@ public sealed class MediaTranscriptionService(
     }
 
     /// <summary>Cancellation and runtime-job ownership for exactly one media operation.</summary>
-    private sealed class MediaOperation : IDisposable
+    /// <param name="token">Caller cancellation token, to which the operation is linked.</param>
+    private sealed class MediaOperation(CancellationToken token) : IDisposable
     {
-        /// <summary>Creates operation state linked to a caller token.</summary>
-        /// <param name="target">Optional visible media import target.</param>
-        /// <param name="token">Caller cancellation token.</param>
-        public MediaOperation(ImportTarget? target, CancellationToken token)
-        {
-            this.Target = target;
-            this.Cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
-        }
-
-        /// <summary>Gets the optional visible import target; voice operations have none.</summary>
-        public ImportTarget? Target { get; }
-
         /// <summary>Gets the unique temporary-path identifier.</summary>
         public Guid Id { get; } = Guid.NewGuid();
 
         /// <summary>Gets the operation-owned cancellation source.</summary>
-        public CancellationTokenSource Cancellation { get; }
+        public CancellationTokenSource Cancellation { get; } = CancellationTokenSource.CreateLinkedTokenSource(token);
 
         /// <summary>Gets or sets the Rust job after its POST response establishes ownership.</summary>
         public string? JobId { get; set; }
