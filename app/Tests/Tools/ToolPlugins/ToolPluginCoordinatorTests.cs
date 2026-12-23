@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
@@ -54,7 +56,7 @@ public sealed class ToolPluginCoordinatorTests
         Program.SERVICE_PROVIDER = this.serviceProvider;
 
         var toolRegistry = new ToolRegistry([this.toolSource], this.settingsManager, new ToolSettingsService(this.settingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance), NullLogger<ToolRegistry>.Instance);
-        this.coordinator = new ToolPluginCoordinator(this.settingsManager, this.trustService, this.textFilter, toolRegistry, MessageBus.INSTANCE);
+        this.coordinator = new ToolPluginCoordinator(this.settingsManager, this.trustService, this.textFilter, toolRegistry, MessageBus.INSTANCE, [new AppTool("find_files", "files"), new AppTool("web_search")]);
         this.settingsChanges.Register();
 
         // Only what happens after the registry was built counts:
@@ -200,6 +202,18 @@ public sealed class ToolPluginCoordinatorTests
         }
     }
 
+    [TestCase("files")]
+    [TestCase("web_search")]
+    public async Task APluginCannotTakeTheSettingsOfAToolOfTheApp(string pluginNamespace)
+    {
+        using var plugin = await ToolPluginSample.LoadAsync(pluginNamespace: pluginNamespace);
+        this.SwitchPreviewOn();
+
+        await this.coordinator.PluginsStartedAsync([new ToolPluginCandidate(plugin, DEPLOYED)]);
+
+        Assert.That(this.trustService.TryGetTrust(plugin, out var trust) ? trust.BlockReasons : [], Is.EqualTo(new[] { new ToolPluginBlockReason(ToolPluginBlockReasonKind.NAMESPACE_OF_APP, pluginNamespace) }));
+    }
+
     private ToolPluginTrustStatus? StatusOf(PluginTools plugin)
     {
         if (this.trustService.TryGetTrust(plugin, out var trust))
@@ -209,6 +223,22 @@ public sealed class ToolPluginCoordinatorTests
     }
 
     private void SwitchPreviewOn() => this.settingsManager.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_TOOL_PLUGINS_2026);
+
+    /// <summary>
+    /// A tool of the app, of which the coordinator only reads the settings owner.
+    /// </summary>
+    /// <param name="toolId">The ID of the tool.</param>
+    /// <param name="settingsOwnerId">The settings owner; when left out, the tool owns its settings itself.</param>
+    private sealed class AppTool(string toolId, string settingsOwnerId = "") : IToolImplementation
+    {
+        public string ImplementationKey => toolId;
+
+        public IReadOnlySet<string> SensitiveTraceArgumentNames { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+        public ToolDefinition GetDefinition() => new() { Id = toolId, ImplementationKey = toolId, SettingsOwnerId = settingsOwnerId };
+
+        public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default) => throw new NotSupportedException("The coordinator never runs a tool.");
+    }
 
     /// <summary>
     /// A source without tools which counts how often the registry asks it.

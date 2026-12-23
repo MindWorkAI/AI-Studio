@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 
 using AIStudio.Settings;
@@ -22,6 +23,7 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
 {
     private readonly Lock updateLock = new();
     private volatile Decisions current = new([], new Dictionary<Guid, ToolPluginTrust>());
+    private volatile FrozenSet<string> namespacesOfApp = FrozenSet<string>.Empty;
 
     /// <summary>
     /// The running plugins together with what was decided about them. Replaced as a whole, never changed.
@@ -41,6 +43,21 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
     public bool IsPreviewEnabled => PreviewFeatures.PRE_TOOL_PLUGINS_2026.IsEnabled(settingsManager);
 
     /// <summary>
+    /// Names the settings owners of the tools of AI Studio, which no plugin may take as its namespace.
+    /// </summary>
+    /// <remarks>
+    /// ToolPluginCoordinator names them once, before the plugins start. The registry would leave out the
+    /// tools of such a plugin, since the settings owner belongs to the tools of the app; deciding so here
+    /// lets the plugin page say why.
+    /// </remarks>
+    /// <param name="settingsOwnerIds">The settings owners of the tools of AI Studio.</param>
+    public void ReserveNamespacesOfApp(IEnumerable<string> settingsOwnerIds)
+    {
+        lock (this.updateLock)
+            this.namespacesOfApp = settingsOwnerIds.ToFrozenSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
     /// Replaces the running tool plugins and decides about them.
     /// </summary>
     /// <param name="candidates">All running tool plugins.</param>
@@ -49,7 +66,7 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
         IReadOnlyDictionary<Guid, ToolPluginTrust> trustByPluginId;
         lock (this.updateLock)
         {
-            trustByPluginId = ToolPluginTrustRules.Decide(candidates, capabilities, settingsManager);
+            trustByPluginId = ToolPluginTrustRules.Decide(candidates, this.namespacesOfApp, capabilities, settingsManager);
             this.current = new Decisions(candidates, trustByPluginId);
         }
 
@@ -68,7 +85,7 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
         lock (this.updateLock)
         {
             var previous = this.current;
-            var trustByPluginId = ToolPluginTrustRules.Decide(previous.Candidates, capabilities, settingsManager);
+            var trustByPluginId = ToolPluginTrustRules.Decide(previous.Candidates, this.namespacesOfApp, capabilities, settingsManager);
             this.current = previous with { TrustByPluginId = trustByPluginId };
 
             return trustByPluginId.Values.Any(trust => previous.TrustByPluginId.GetValueOrDefault(trust.PluginId) is not { } previousTrust || previousTrust.Status != trust.Status || previousTrust.Source != trust.Source);

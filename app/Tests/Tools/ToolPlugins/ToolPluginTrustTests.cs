@@ -209,6 +209,16 @@ public sealed class ToolPluginTrustTests
     }
 
     [Test]
+    public async Task ANamespaceOfTheAppIsTakenEvenForTheOrganization()
+    {
+        using var plugin = await ToolPluginSample.LoadAsync(pluginNamespace: "files");
+        this.trustService.ReserveNamespacesOfApp(["files", "web_search"]);
+        this.trustService.SetPlugins([new ToolPluginCandidate(plugin, DEPLOYED)]);
+
+        AssertBlocked(this.TrustOf(plugin), new ToolPluginBlockReason(ToolPluginBlockReasonKind.NAMESPACE_OF_APP, "files"));
+    }
+
+    [Test]
     public void EveryReasonHasATextOfItsOwn()
     {
         var texts = Enum.GetValues<ToolPluginBlockReasonKind>().Select(kind => new ToolPluginBlockReason(kind, "the subject", "the detail").Describe()).ToList();

@@ -29,7 +29,8 @@ public sealed class ToolPluginCoordinator : IMessageBusReceiver
     /// </summary>
     private volatile bool areActivationsPending;
 
-    public ToolPluginCoordinator(SettingsManager settingsManager, ToolPluginTrustService trustService, ToolPluginTextFilter textFilter, ToolRegistry toolRegistry, MessageBus messageBus)
+    /// <param name="appTools">The tools of AI Studio, whose settings owners no plugin may take as its namespace.</param>
+    public ToolPluginCoordinator(SettingsManager settingsManager, ToolPluginTrustService trustService, ToolPluginTextFilter textFilter, ToolRegistry toolRegistry, MessageBus messageBus, IEnumerable<IToolImplementation> appTools)
     {
         this.settingsManager = settingsManager;
         this.trustService = trustService;
@@ -37,6 +38,8 @@ public sealed class ToolPluginCoordinator : IMessageBusReceiver
         this.toolRegistry = toolRegistry;
         this.messageBus = messageBus;
 
+        // Never the tools of plugins: Program.cs registers only the tools of the app as IToolImplementation.
+        this.trustService.ReserveNamespacesOfApp(appTools.Select(tool => ToolSettingsService.GetSettingsOwnerId(tool.GetDefinition())));
         this.messageBus.RegisterComponent(this);
         this.messageBus.ApplyFilters(this, [], [Event.CONFIGURATION_CHANGED]);
     }

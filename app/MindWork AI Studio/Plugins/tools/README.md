@@ -61,6 +61,7 @@ The ID of a tool or a collection is the namespace, two underscores, and its key:
 
 - Keep the namespace once your plugin is in use. The selections and the settings of its users refer to it.
 - A namespace belongs to one plugin. When two plugins use the same one, the plugin deployed by the organization wins; two plugins which users installed themselves block each other.
+- AI Studio keeps the namespaces under which its own tools store their settings, such as `files` or `web_search`. A plugin with such a namespace is blocked.
 
 ## `COLLECTIONS`
 Users select tools as collections. Every tool belongs to exactly one collection, and a plugin may have several. A key starts with a lowercase letter, followed by lowercase letters, digits, or single underscores. A tool and a collection cannot share a key.

@@ -21,6 +21,11 @@ public enum ToolPluginBlockReasonKind
     PERMISSION_AGAINST_POLICY,
 
     /// <summary>
+    /// The tools of AI Studio use the namespace for their settings.
+    /// </summary>
+    NAMESPACE_OF_APP,
+
+    /// <summary>
     /// A plugin of the organization uses the same namespace and takes precedence.
     /// </summary>
     NAMESPACE_OF_ORGANIZATION,
