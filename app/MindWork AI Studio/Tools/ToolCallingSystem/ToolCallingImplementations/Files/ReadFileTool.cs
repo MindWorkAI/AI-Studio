@@ -137,7 +137,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         .OptionalInteger(FROM_ARGUMENT, $"Optional first unit to read, counted from 1: a line, a page, a slide, or a row of the sheet named in {SHEET_ARGUMENT}. Leave it out to start at the beginning.")
         .OptionalInteger(TO_ARGUMENT, $"Optional last unit to read, counted as {FROM_ARGUMENT}. Leave it out to read on as far as one part reaches.")
         .OptionalString(SHEET_ARGUMENT, $"Optional name of a sheet of a workbook, as the sheets of an earlier result list it. A workbook with several sheets needs it for {FROM_ARGUMENT} and {TO_ARGUMENT}. Leave it out to read every sheet from the first on.")
-        .OptionalInteger(SKIP_CHARACTERS_ARGUMENT, "Optional number of characters at the start of the part which an earlier result held already, as next gives it. Leave it out otherwise.")
+        .OptionalInteger(SKIP_CHARACTERS_ARGUMENT, "Optional number of characters at the start of the part to leave out, as next or a hit of search_in_file gives it. Leave it out otherwise.")
         .Build();
 
     public string Icon => AppIcons.READ_FILE;
@@ -222,7 +222,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         }
 
         if (part.SkipCharacters > 0)
-            sentences.Add(new ToolCallSentence(TB("The AI received the first {0} characters of this part already, so it reads on behind them."), [ToolCallValue.Of(part.SkipCharacters)]));
+            sentences.Add(new ToolCallSentence(TB("It starts behind the first {0} characters of this part."), [ToolCallValue.Of(part.SkipCharacters)]));
 
         return new ToolCallDescription(sentences);
     }
@@ -312,7 +312,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
         if (from is { } first && to is { } last && first > last)
             throw new ArgumentException($"Argument '{FROM_ARGUMENT}' must not lie behind argument '{TO_ARGUMENT}', but the part would run from {first} back to {last}.");
 
-        var skipCharacters = ToolArgumentReader.ReadOptionalPositiveInt(arguments, SKIP_CHARACTERS_ARGUMENT, "unless next names it") ?? 0;
+        var skipCharacters = ToolArgumentReader.ReadOptionalPositiveInt(arguments, SKIP_CHARACTERS_ARGUMENT, "unless next or a hit names it") ?? 0;
         var start = from ?? (to is null ? null : 1);
         var withFirstLine = start > 1 && FileTypes.IsAllowedPath(file.FullPath, FileTypes.TABULAR, FileTypes.SPREADSHEET);
         return new ReadFileRequest(file, new FilePartRequest(start, to, sheet, skipCharacters, withFirstLine));

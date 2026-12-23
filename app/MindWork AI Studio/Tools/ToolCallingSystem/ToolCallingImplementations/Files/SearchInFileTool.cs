@@ -79,6 +79,15 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     internal static readonly TimeSpan SEARCH_TIME = TimeSpan.FromSeconds(60);
 
     /// <summary>
+    /// How far behind the start of its line, page, slide, or row a hit may be before the result says how far.
+    /// </summary>
+    /// <remarks>
+    /// A unit can be longer than what Read File returns at once, such as a transcript or a JSON file in a single line. Its
+    /// number alone would then lead the model to the start of the unit and not to the hit.
+    /// </remarks>
+    internal const int FAR_INSIDE_UNIT_CHARACTERS = 1_000;
+
+    /// <summary>
     /// What the tool does, before the folders it reaches in a request are listed.
     /// </summary>
     private const string DESCRIPTION = "Search a file on the computer of the user for words or phrases, and show where they stand: the line, page, slide, or row of each hit, with the text around it. Finds a phrase regardless of case and of the line breaks between its words, but only within one line, page, slide, or row.";
@@ -97,7 +106,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         return $"""
                 Use `search_in_file` to find where a file on the computer of the user mentions something, e.g., a term in a long PDF file or a value in a large CSV file, before you read the parts around the hits with `read_file`.
                 - Pass up to {MAX_PHRASES} `phrases`. A hit holds one of them, regardless of case and of the spaces and line breaks between its words, but only within one line, page, slide, or row. The tool knows no word forms and no synonyms, so pass the forms you expect.
-                - Each hit names its `line`, `page`, `slide`, or `row`, together with the `sheet` of a row, which `read_file` takes as `from` and `sheet`, and shows the text around it. A hit in a file without these, such as a web page, names `skip_characters` instead, which `read_file` takes as it is.
+                - Each hit names its `line`, `page`, `slide`, or `row`, together with the `sheet` of a row, which `read_file` takes as `from` and `sheet`, and shows the text around it. A hit far inside a long line or page names `skip_characters` as well, and one in a file without lines or pages, such as a web page, names it instead. `read_file` takes it as it is.
                 - Pass `from` and `to`, or `sheet`, to search only a part of the file.
                 - A call stops after {MAX_HITS} hits or after about a minute. When `has_more` is true, the file goes on behind what the call searched, and `next` holds the arguments which search on there. Pass them unchanged, and search on only as far as the request of the user needs it.{webSearchRule}
                 """;
@@ -489,9 +498,11 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         if (hit.Sheet is { } sheet)
             description[SHEET_ARGUMENT] = sheet;
 
-        if (unit.HasUnits && hit.Unit is { } number)
-            description[FilesToolReading.UnitNameOf(unit)] = number;
-        else
+        var isInUnit = unit.HasUnits && hit.Unit is not null;
+        if (isInUnit)
+            description[FilesToolReading.UnitNameOf(unit)] = hit.Unit;
+
+        if (!isInUnit || hit.Start > FAR_INSIDE_UNIT_CHARACTERS)
             description[SKIP_CHARACTERS_ARGUMENT] = hit.Start;
 
         description["excerpt"] = hit.Excerpt;
