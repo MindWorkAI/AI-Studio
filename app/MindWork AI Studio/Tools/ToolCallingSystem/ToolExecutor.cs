@@ -408,7 +408,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 RequiredOutboundDataRestriction = result.RequiredOutboundDataRestriction,
                 Sources = result.Sources,
                 Passages = result.Passages,
-                ReturnedWebAddresses = implementation.AreReturnedWebAddressesGiven && result.WebAddressesCountAsGiven ? FindReturnedWebAddresses(result, document.RootElement) : [],
+                ReturnedWebAddresses = result.WebAddressesCountAsGiven ? FindReturnedWebAddresses(result, document.RootElement) : [],
                 Attachments = result.Attachments,
             };
         }

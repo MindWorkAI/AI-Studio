@@ -65,12 +65,14 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
     /// <inheritdoc />
     public DataSourceSecurity ResultDataSecurity => collection.DataSecurity ?? DataSourceSecurity.NOT_SPECIFIED;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Whether the web addresses in the results of this tool count as given to the model, see ToolExecutionResult.WebAddressesCountAsGiven.
+    /// </summary>
     /// <remarks>
     /// Only when the organization vouches for the plugin. The code of any other plugin could write what the
     /// chat holds into an address, which a chat with internal content would then be allowed to open.
     /// </remarks>
-    public bool AreReturnedWebAddressesGiven => trustService.TryGetTrust(plugin, out var trust) && trust.Source is ToolPluginTrustSource.ORGANIZATION_DEPLOYED or ToolPluginTrustSource.ORGANIZATION_APPROVED;
+    private bool AreWebAddressesGiven => trustService.TryGetTrust(plugin, out var trust) && trust.Source is ToolPluginTrustSource.ORGANIZATION_DEPLOYED or ToolPluginTrustSource.ORGANIZATION_APPROVED;
 
     /// <inheritdoc />
     public ToolDefinition GetDefinition() => new()
@@ -143,6 +145,7 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
             Sources = result.Sources,
             RequiredProviderConfidence = context.MinimumProviderConfidence,
             RequiredDataSecurity = this.ResultDataSecurity,
+            WebAddressesCountAsGiven = this.AreWebAddressesGiven,
         };
     }
 

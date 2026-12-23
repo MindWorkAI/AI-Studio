@@ -184,18 +184,6 @@ public interface IToolImplementation
     public ToolApprovalRequirement ApprovalRequirement => ToolApprovalRequirement.BY_MODE;
 
     /// <summary>
-    /// Whether the web addresses in a result of this tool count as given to the model.
-    /// </summary>
-    /// <remarks>
-    /// The model may open an address it was given even where it may not choose one itself, see
-    /// ChatThread.IsWebAddressGivenToTheModel. That is right for a tool of the app, whose addresses come from
-    /// what it found: an address the model wrote into the call is left out, see ToolCallOutcome.ReturnedWebAddresses.
-    /// A tool whose code nobody vouches for could hide the arguments of the call inside an address, though, and
-    /// the model would then carry them out of a chat with internal content. Such a tool says no.
-    /// </remarks>
-    public bool AreReturnedWebAddressesGiven => true;
-
-    /// <summary>
     /// Describes what one call of this tool is about to do, for the user who confirms it.
     /// </summary>
     /// <remarks>
