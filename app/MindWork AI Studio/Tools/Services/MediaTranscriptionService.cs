@@ -795,6 +795,23 @@ public sealed class MediaTranscriptionService(
             : null;
     }
 
+    /// <summary>
+    /// The configured provider, when it may also hear a recording which a chat with the given restrictions works with.
+    /// </summary>
+    /// <remarks>
+    /// The provider learns what is in the recording, not what is in the chat. Still, somebody whose chat only continues with
+    /// a provider of a certain confidence expects that of everybody who gets a file from it.
+    /// </remarks>
+    /// <param name="restrictions">What the chat and the recording demand.</param>
+    /// <returns>The provider, or null when none is configured or it falls short of the global minimum or of the restrictions.</returns>
+    public TranscriptionProvider? GetUsableProvider(ChatRestrictions restrictions)
+    {
+        var provider = this.GetUsableProvider();
+        return provider is not null && restrictions.IsLLMProviderAllowed(provider)
+            ? provider
+            : null;
+    }
+
     /// <summary>Creates and registers operation-owned cancellation state.</summary>
     /// <param name="target">Optional visible media import target.</param>
     /// <param name="token">Caller token linked to the operation.</param>
