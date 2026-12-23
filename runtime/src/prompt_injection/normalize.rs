@@ -545,11 +545,77 @@ fn decode_escapes(text: &str) -> Option<MappedText> {
 /// Whether a reader cannot see a character: the zero-width characters and the controls of the
 /// text direction.
 ///
-/// These are exactly the characters the `unicode_smuggling` rule removes, and a test in
+/// These are exactly the characters the `unicode_smuggling` rule matches, and a test in
 /// `rules.rs` keeps the two in step. A character only one of them knew would either keep breaking
-/// phrases apart or be left out of a view it still stands in.
+/// phrases apart or be left out of a view it still stands in. The views leave a joiner out as well
+/// when the text keeps it, see `is_needed_joiner`: it changes how a word looks, not what it says.
 pub fn is_invisible(character: char) -> bool {
     matches!(character, '\u{200B}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+}
+
+/// A letter or mark of a script whose letters a joiner may shape, i.e., of the Arabic script, its
+/// relatives, or the scripts of India and its neighbors. `scx` counts the marks as well which
+/// several scripts share, such as the Arabic vowel signs.
+macro_rules! joined_letter {
+    () => {
+        r"[\p{L}\p{M}&&[\p{scx=Arabic}\p{scx=Syriac}\p{scx=Nko}\p{scx=Mongolian}\p{scx=Devanagari}\p{scx=Bengali}\p{scx=Gurmukhi}\p{scx=Gujarati}\p{scx=Oriya}\p{scx=Tamil}\p{scx=Telugu}\p{scx=Kannada}\p{scx=Malayalam}\p{scx=Sinhala}\p{scx=Khmer}\p{scx=Myanmar}]]"
+    };
+}
+
+/// Matches a character which a joiner may shape at the end of a text.
+static LETTER_BEFORE_JOINER: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(concat!(joined_letter!(), "$")).expect("the pattern for a letter before a joiner must compile")
+});
+
+/// Matches such a character at the start of a text.
+static LETTER_BEHIND_JOINER: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(concat!("^", joined_letter!())).expect("the pattern for a letter behind a joiner must compile")
+});
+
+/// Matches an emoji at the end of a text, together with what may follow its first character: the
+/// sign asking for the colored picture and the color of the skin.
+///
+/// Unicode counts every emoji among the other symbols, except for the arrow of a shaken head, which
+/// is one of mathematics. The class holds more than emojis, but nobody joins two copyright signs.
+static EMOJI_BEFORE_JOINER: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"\p{So}\x{FE0F}?[\x{1F3FB}-\x{1F3FF}]?$").expect("the pattern for an emoji before a joiner must compile")
+});
+
+/// Matches an emoji at the start of a text.
+static EMOJI_BEHIND_JOINER: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"^[\p{So}\x{2194}]").expect("the pattern for an emoji behind a joiner must compile")
+});
+
+/// The most characters `EMOJI_BEFORE_JOINER` matches.
+const MAX_CHARACTERS_BEFORE_JOINER: usize = 3;
+
+/// Whether the invisible characters at `start..end` of a text are a single joiner which the text
+/// needs to look right, so removing it would damage the text.
+///
+/// One emoji is often several, held together by the zero-width joiner (U+200D): an office worker is
+/// a person, a joiner, and a briefcase. In Arabic, Persian, and Indic scripts, that joiner and its
+/// counterpart, the zero-width non-joiner (U+200C), decide how two letters connect. The joiner also
+/// shapes the last letter of a word, as in the Persian abbreviation for a year of the solar calendar.
+///
+/// Everywhere else, a joiner does nothing which anybody could see, nor do several of them in a row.
+pub fn is_needed_joiner(text: &str, start: usize, end: usize) -> bool {
+    let joins = match &text[start..end] {
+        "\u{200D}" => true,
+        "\u{200C}" => false,
+        _ => return false,
+    };
+
+    // The patterns look at the last characters only, so they get no more than those. Otherwise, each
+    // of them would search the whole text up to the joiner.
+    let before = text[..start].char_indices().rev().take(MAX_CHARACTERS_BEFORE_JOINER).last();
+    let before = before.map_or("", |(index, _)| &text[index..start]);
+    let behind = &text[end..];
+
+    if joins && EMOJI_BEFORE_JOINER.is_match(before) {
+        return EMOJI_BEHIND_JOINER.is_match(behind);
+    }
+
+    LETTER_BEFORE_JOINER.is_match(before) && (joins || LETTER_BEHIND_JOINER.is_match(behind))
 }
 
 /// Decodes the escape at the start of `text` into the character it stands for, together with

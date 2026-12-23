@@ -251,7 +251,8 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
         // Zero-width and bidirectional control characters carry no meaning for a reader. The
         // scans see the text without them, through `normalize::is_invisible`, which has to name
         // the same characters; a test below keeps the two in step. An instruction broken up by
-        // them is therefore found, quoted, and reported by the rule it spells.
+        // them is therefore found, quoted, and reported by the rule it spells. A joiner which holds
+        // an emoji together or connects two letters stays, see `normalize::is_needed_joiner`.
         redaction: Redaction::Silent,
         evidence: Evidence::Never,
         pattern: r"[\u{200B}-\u{200F}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{FEFF}]+",

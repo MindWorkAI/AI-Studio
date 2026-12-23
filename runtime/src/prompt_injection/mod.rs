@@ -462,6 +462,11 @@ impl Sanitizer {
                     continue;
                 }
 
+                // Only invisible characters are no evidence at all, and a few of them have a job to do:
+                if rule.evidence == Evidence::Never && normalize::is_needed_joiner(text, matched.start(), matched.end()) {
+                    continue;
+                }
+
                 if rule.evidence == Evidence::Reference {
                     let sentence = sentence_around(text, matched.start(), matched.end(), self.reading(), is_final);
                     weak.push(WeakMatch {
