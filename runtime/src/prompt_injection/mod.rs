@@ -34,7 +34,7 @@ pub(crate) mod normalize;
 mod rules;
 
 use normalize::MappedText;
-use rules::{Redaction, PHRASE_RULES, STRUCTURAL, STRUCTURAL_COMPACT, TYPOGLYCEMIA_KEYWORDS};
+use rules::{Evidence, Redaction, PHRASE_RULES, STRUCTURAL, STRUCTURAL_COMPACT, TYPOGLYCEMIA_KEYWORDS};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -136,8 +136,9 @@ pub struct Finding {
 pub struct Report {
     pub findings: Vec<Finding>,
 
-    /// How many passages were replaced or removed. May exceed `findings.len()`, which is
-    /// capped, so the user still learns the true extent of the filtering.
+    /// How many findings there were. May exceed `findings.len()`, which is capped, so the user
+    /// still learns the true extent of the filtering. Invisible characters removed on the way do
+    /// not count, see `Evidence::Never`.
     pub redacted_count: usize,
 }
 
@@ -428,12 +429,10 @@ impl Sanitizer {
                     continue;
                 }
 
-                // A silent rule removes an invisible carrier; quoting it would show the
-                // user something they never saw, so only visible matches are reported.
-                if rule.redaction == Redaction::Marker {
+                // The user learns about every finding, also about one in a carrier they never
+                // saw: a count without a quote says nothing about what was removed.
+                if rule.evidence != Evidence::Never {
                     self.record(text, matched.start(), matched.end(), rule.id, rule.category);
-                } else {
-                    self.redacted_count += 1;
                 }
 
                 redactions.push(Redactable {
@@ -746,7 +745,8 @@ fn apply_to_parts(
 fn first_hit(text: &str) -> Option<(String, FindingCategory)> {
     // Stops at the first rule that matches; which one it is only decides how the finding is
     // labelled, and the carrier is removed either way.
-    if let Some((rule, _)) = STRUCTURAL.rules().find(|(_, pattern)| pattern.is_match(text)) {
+    let hit = STRUCTURAL.rules().find(|(rule, pattern)| rule.evidence != Evidence::Never && pattern.is_match(text));
+    if let Some((rule, _)) = hit {
         return Some((rule.id.to_string(), rule.category));
     }
 
