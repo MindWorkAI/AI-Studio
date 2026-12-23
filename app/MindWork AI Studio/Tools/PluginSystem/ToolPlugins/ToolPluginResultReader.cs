@@ -9,7 +9,8 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// </summary>
 /// <remarks>
 /// A plugin returns a string, which the model reads as text; a table with text, json, and sources;
-/// or nothing, which the model learns in a short sentence. Any other key of the table, and any other
+/// or nothing, which the model learns in a short sentence. An empty or blank text counts as nothing,
+/// since the model would otherwise read an answer without content. Any other key of the table, and any other
 /// kind of value, ends the call with an error which says what is allowed: a guess would pass on
 /// something the plugin did not mean. A second return value is ignored.<br/><br/>
 /// The model reads json when there is one, see ToolExecutionResult.ToModelContent; text then only
@@ -27,7 +28,13 @@ internal static class ToolPluginResultReader
     private const string TITLE = "title";
     private const string URL = "url";
 
-    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ToolPluginResultReader).Namespace, nameof(ToolPluginResultReader));
+    /// <summary>
+    /// What the model reads when a call returned nothing.
+    /// </summary>
+    /// <remarks>
+    /// In English, as every text for the model, whatever language the user chose.
+    /// </remarks>
+    internal const string NO_RESULT = "The tool finished without a result.";
 
     /// <summary>
     /// Reads the values the Execute function returned.
@@ -44,10 +51,10 @@ internal static class ToolPluginResultReader
         switch (result.Type)
         {
             case LuaValueType.Nil:
-                return new ToolExecutionResult { TextContent = NoResult() };
+                return new ToolExecutionResult { TextContent = NO_RESULT };
 
             case LuaValueType.String:
-                return new ToolExecutionResult { TextContent = redactor.Redact(result.Read<string>()) };
+                return new ToolExecutionResult { TextContent = TextOrNoResult(redactor.Redact(result.Read<string>())) };
 
             case LuaValueType.Table:
                 return ReadTable(result.Read<LuaTable>(), redactor);
@@ -79,7 +86,7 @@ internal static class ToolPluginResultReader
         var sources = ReadSources(table[SOURCES], redactor);
         return new ToolExecutionResult
         {
-            TextContent = text is null && json is null ? NoResult() : text,
+            TextContent = json is null ? TextOrNoResult(text) : text,
             JsonContent = json,
             Sources = sources,
         };
@@ -117,7 +124,7 @@ internal static class ToolPluginResultReader
         return sources;
     }
 
-    private static string NoResult() => TB("The tool finished without a result.");
+    private static string TextOrNoResult(string? text) => string.IsNullOrWhiteSpace(text) ? NO_RESULT : text;
 
     private static ToolPluginExecutionException Error(string problem, SecretRedactor redactor) => ToolPluginExecutionException.Of($"The tool plugin returned a result AI Studio cannot pass on: {problem}", redactor);
 }

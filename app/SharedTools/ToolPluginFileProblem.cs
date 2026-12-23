@@ -19,4 +19,9 @@ public enum ToolPluginFileProblem
     /// A file changed its length while it was read.
     /// </summary>
     CHANGED_WHILE_READING,
+
+    /// <summary>
+    /// The plugin has more files than ToolPluginFileLimits.MAX_FILES.
+    /// </summary>
+    TOO_MANY_FILES,
 }

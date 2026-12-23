@@ -74,25 +74,24 @@ public sealed class ToolPluginRuntime(ToolPluginCapabilities capabilities, ILogg
         }
         catch (Exception) when (scope.RefusalMessage is { } refusal)
         {
-            logger.LogInformation("A tool plugin refused a call. PluginName={PluginName}, ToolId={ToolId}, CallId={CallId}, Reason={Reason}", scope.PluginName, scope.Tool.Id, scope.CallId, refusal);
+            logger.LogInformation("A tool plugin refused a call. PluginName={PluginName}, ToolId={ToolId}, CallId={CallId}, Reason={Reason}", scope.PluginName, scope.Tool.Id, scope.CallId, scope.Redactor.ToLogLine(refusal));
             throw new ToolExecutionBlockedException(refusal);
         }
         catch (ToolPluginExecutionException exception)
         {
-            logger.LogWarning("A tool plugin broke its contract. PluginName={PluginName}, ToolId={ToolId}, CallId={CallId}, Reason={Reason}", scope.PluginName, scope.Tool.Id, scope.CallId, exception.Message);
+            logger.LogWarning("A tool plugin broke its contract. PluginName={PluginName}, ToolId={ToolId}, CallId={CallId}, Reason={Reason}", scope.PluginName, scope.Tool.Id, scope.CallId, scope.Redactor.ToLogLine(exception.Message));
             throw;
         }
         catch (Exception exception) when (exception is LuaRuntimeException or LuaParseException)
         {
-            var reason = scope.Redactor.Redact(exception.Message);
-            logger.LogWarning("A tool plugin failed. PluginName={PluginName}, ToolId={ToolId}, CallId={CallId}, Reason={Reason}", scope.PluginName, scope.Tool.Id, scope.CallId, reason);
-            throw ToolPluginExecutionException.Of($"The tool plugin failed: {reason}", scope.Redactor);
+            logger.LogWarning("A tool plugin failed. PluginName={PluginName}, ToolId={ToolId}, CallId={CallId}, Reason={Reason}", scope.PluginName, scope.Tool.Id, scope.CallId, scope.Redactor.ToLogLine(exception.Message));
+            throw ToolPluginExecutionException.Of($"The tool plugin failed: {exception.Message}", scope.Redactor);
         }
         catch (Exception exception)
         {
             // An exception of the host, e.g., of the Lua runtime itself. Its message may name a secret
             // as well, and the model has no use for it:
-            logger.LogWarning("A tool plugin failed because of an exception in AI Studio. PluginName={PluginName}, ToolId={ToolId}, CallId={CallId}, ExceptionType={ExceptionType}, Reason={Reason}", scope.PluginName, scope.Tool.Id, scope.CallId, exception.GetType().Name, scope.Redactor.Redact(exception.Message));
+            logger.LogWarning("A tool plugin failed because of an exception in AI Studio. PluginName={PluginName}, ToolId={ToolId}, CallId={CallId}, ExceptionType={ExceptionType}, Reason={Reason}", scope.PluginName, scope.Tool.Id, scope.CallId, exception.GetType().Name, scope.Redactor.ToLogLine(exception.Message));
             throw new ToolPluginExecutionException("The tool plugin failed for a reason within AI Studio. Its log names the reason.");
         }
         finally

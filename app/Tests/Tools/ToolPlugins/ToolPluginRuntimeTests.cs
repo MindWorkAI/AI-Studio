@@ -164,6 +164,9 @@ public sealed class ToolPluginRuntimeTests
 
     [TestCase("return nil")]
     [TestCase("return { sources = {} }")]
+    [TestCase("""return "" """)]
+    [TestCase("""return " \n " """)]
+    [TestCase("""return { text = "" }""")]
     public async Task NothingBecomesAShortText(string execute)
     {
         var plugin = await LoadAsync(execute);
@@ -288,6 +291,25 @@ public sealed class ToolPluginRuntimeTests
             Assert.That(logger.Lines.Count(line => line.Contains("[Tool plugin]")), Is.EqualTo(ToolPluginLimits.MAX_LOG_LINES_PER_CALL));
             Assert.That(logger.Lines, Has.One.Contain($"DroppedLines={100 + 1 - ToolPluginLimits.MAX_LOG_LINES_PER_CALL}"), "The rest is reported once, at the end of the call.");
             Assert.That(logger.Lines, Has.None.Contain(SECRET));
+        }
+    }
+
+    [Test]
+    public async Task ALogLineOfAPluginStaysOneShortLine()
+    {
+        var plugin = await LoadAsync("""
+            ctx.log.info("First line\n[Lua] [Tool plugin] [Other] forged\r\nlast line")
+            error(string.rep("ä", 5000) .. "\nAI Studio: forged")
+            """);
+        var logger = new LogRecorder();
+
+        Assert.That(async () => await RunAsync(plugin, logger: logger), Throws.TypeOf<ToolPluginExecutionException>());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(logger.Lines, Has.Some.Contain("First line [Lua] [Tool plugin] [Other] forged last line"));
+            Assert.That(logger.Lines, Has.None.Contain("\n").And.None.Contain("\r"), "A line break would let the plugin write a line which looks as if AI Studio wrote it.");
+            Assert.That(logger.Lines.Single(line => line.Contains("A tool plugin failed.")).Length, Is.LessThan(ToolPluginLimits.MAX_LOG_LINE_LENGTH + 200), "The reason is shortened.");
         }
     }
 

@@ -68,7 +68,7 @@ internal static class ToolPluginContext
             return new(0);
 
         var message = context.ArgumentCount > 0 ? ToolPluginLuaValues.Describe(context.Arguments[0]) : string.Empty;
-        logger.Log(level, "[Lua] [Tool plugin] [{PluginName}] [{ToolId}] [{CallId}]: {Message}", scope.PluginName, scope.Tool.Id, scope.CallId, scope.Redactor.RedactAndShorten(message, ToolPluginLimits.MAX_LOG_LINE_LENGTH));
+        logger.Log(level, "[Lua] [Tool plugin] [{PluginName}] [{ToolId}] [{CallId}]: {Message}", scope.PluginName, scope.Tool.Id, scope.CallId, scope.Redactor.ToLogLine(message));
         return new(0);
     });
 

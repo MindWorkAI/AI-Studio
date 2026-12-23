@@ -184,12 +184,26 @@ public sealed class PluginCodeSnapshotTests
     {
         this.WritePlugin();
 
-        var snapshot = PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { ["plugin.lua"] = MAIN_CODE, ["lib\\tools.lua"] = TOOLS_CODE });
+        var snapshot = PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { ["plugin.lua"] = MAIN_CODE, ["lib\\tools.lua"] = TOOLS_CODE }, []);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(snapshot.Hash, Is.EqualTo((await ToolPluginHash.ComputeAsync(this.pluginDirectory)).Hash));
             Assert.That(snapshot.TryGetLuaFile("lib/tools.lua", out _), Is.True);
+        }
+    }
+
+    [Test]
+    public void CodeInMemoryWithHalfASurrogatePairIsRefused()
+    {
+        var issues = new List<string>();
+
+        var snapshot = PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { ["plugin.lua"] = "-- ä ß € 日本 \uD800" }, issues);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(snapshot, Is.SameAs(PluginCodeSnapshot.NONE));
+            Assert.That(issues, Is.EqualTo(new[] { ToolPluginIssues.NoUtf8("plugin.lua") }));
         }
     }
 
@@ -220,7 +234,7 @@ public sealed class PluginCodeSnapshotTests
     public async Task ALuaFileAtTheLimitIsRead()
     {
         this.WritePlugin();
-        File.WriteAllText(Path.Combine(this.pluginDirectory, "large.lua"), new string('-', (int)ToolPluginLimits.MAX_LUA_FILE_SIZE));
+        File.WriteAllText(Path.Combine(this.pluginDirectory, "large.lua"), new string('-', (int)ToolPluginFileLimits.MAX_LUA_FILE_SIZE));
 
         var snapshot = await this.ReadSnapshotAsync();
 
@@ -231,30 +245,30 @@ public sealed class PluginCodeSnapshotTests
     public async Task ALuaFileBeyondTheLimitIsRefused()
     {
         this.WritePlugin();
-        File.WriteAllText(Path.Combine(this.pluginDirectory, "large.lua"), new string('-', (int)ToolPluginLimits.MAX_LUA_FILE_SIZE + 1));
+        File.WriteAllText(Path.Combine(this.pluginDirectory, "large.lua"), new string('-', (int)ToolPluginFileLimits.MAX_LUA_FILE_SIZE + 1));
 
-        await this.AssertRefusedAsync(ToolPluginIssues.LuaFileTooLarge("large.lua", ToolPluginLimits.MAX_LUA_FILE_SIZE + 1));
+        await this.AssertRefusedAsync(ToolPluginIssues.LuaFileTooLarge("large.lua", ToolPluginFileLimits.MAX_LUA_FILE_SIZE + 1));
     }
 
     [Test]
     public async Task TooMuchLuaIsRefused()
     {
-        var fileCount = (int)(ToolPluginLimits.MAX_LUA_SIZE / ToolPluginLimits.MAX_LUA_FILE_SIZE) + 1;
+        var fileCount = (int)(ToolPluginFileLimits.MAX_LUA_SIZE / ToolPluginFileLimits.MAX_LUA_FILE_SIZE) + 1;
         for (var index = 0; index < fileCount; index++)
-            File.WriteAllText(Path.Combine(this.pluginDirectory, $"part{index}.lua"), new string('-', (int)ToolPluginLimits.MAX_LUA_FILE_SIZE));
+            File.WriteAllText(Path.Combine(this.pluginDirectory, $"part{index}.lua"), new string('-', (int)ToolPluginFileLimits.MAX_LUA_FILE_SIZE));
 
-        await this.AssertRefusedAsync(ToolPluginIssues.LuaTooLarge(fileCount * ToolPluginLimits.MAX_LUA_FILE_SIZE));
+        await this.AssertRefusedAsync(ToolPluginIssues.LuaTooLarge(fileCount * ToolPluginFileLimits.MAX_LUA_FILE_SIZE));
     }
 
     [Test]
     public async Task TooManyFilesAreRefused()
     {
         this.WritePlugin();
-        var fileCount = ToolPluginLimits.MAX_FILES + 1 - 2;
+        var fileCount = ToolPluginFileLimits.MAX_FILES * 4;
         for (var index = 0; index < fileCount; index++)
             File.WriteAllText(Path.Combine(this.pluginDirectory, $"note{index}.txt"), "Note");
 
-        await this.AssertRefusedAsync(ToolPluginIssues.TooManyFiles(ToolPluginLimits.MAX_FILES + 1));
+        await this.AssertRefusedAsync(ToolPluginIssues.TooManyFiles());
     }
 
     [Test]
@@ -262,9 +276,9 @@ public sealed class PluginCodeSnapshotTests
     {
         this.WritePlugin();
         await using (var data = File.Create(Path.Combine(this.pluginDirectory, "data.bin")))
-            data.SetLength(ToolPluginLimits.MAX_PLUGIN_SIZE + 1);
+            data.SetLength(ToolPluginFileLimits.MAX_PLUGIN_SIZE + 1);
 
-        await this.AssertRefusedAsync(ToolPluginIssues.PluginTooLarge(ToolPluginLimits.MAX_PLUGIN_SIZE + 1 + Encoding.UTF8.GetByteCount(MAIN_CODE) + Encoding.UTF8.GetByteCount(TOOLS_CODE)));
+        await this.AssertRefusedAsync(ToolPluginIssues.PluginTooLarge(ToolPluginFileLimits.MAX_PLUGIN_SIZE + 1 + Encoding.UTF8.GetByteCount(MAIN_CODE) + Encoding.UTF8.GetByteCount(TOOLS_CODE)));
     }
 
     #endregion
@@ -280,7 +294,7 @@ public sealed class PluginCodeSnapshotTests
     [TestCase("/lib/helpers", false)]
     public void TheSnapshotFindsAModuleByItsExactName(string moduleName, bool exists)
     {
-        var loader = new SnapshotModuleLoader(PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { ["plugin.lua"] = string.Empty, ["lib/helpers.lua"] = "return 42" }));
+        var loader = new SnapshotModuleLoader(PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { ["plugin.lua"] = string.Empty, ["lib/helpers.lua"] = "return 42" }, []));
 
         Assert.That(loader.Exists(moduleName), Is.EqualTo(exists));
     }
@@ -288,7 +302,7 @@ public sealed class PluginCodeSnapshotTests
     [Test]
     public void AModuleNameCountsInNormalizationFormC()
     {
-        var loader = new SnapshotModuleLoader(PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { ["plugin.lua"] = string.Empty, ["lib/gr\u00F6\u00DFe.lua"] = "return 42" }));
+        var loader = new SnapshotModuleLoader(PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { ["plugin.lua"] = string.Empty, ["lib/gr\u00F6\u00DFe.lua"] = "return 42" }, []));
 
         Assert.That(loader.Exists("lib/gro\u0308\u00DFe"), Is.True);
     }

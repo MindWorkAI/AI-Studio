@@ -195,7 +195,11 @@ public sealed class PluginToolSourceTests : PluginToolTestBase
 
         var outcome = await this.RunLookUpAsync(registry).WaitAsync(PATIENCE);
 
-        Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.ERROR));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.ERROR));
+            Assert.That(outcome.Content, Does.Contain("did not finish within 1 seconds"), "The model learns that the time limit of the tool ended the call, not an error of the plugin.");
+        }
     }
 
     [Test]

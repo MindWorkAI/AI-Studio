@@ -3,6 +3,14 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// <summary>
 /// The limits the host sets for tool plugins, whatever a plugin declares.
 /// </summary>
+/// <remarks>
+/// The limits for the files of a plugin are in ToolPluginFileLimits, which the build command
+/// tool-plugin-hash checks as well.<br/><br/>
+/// One limit is missing: LuaCSharp offers none for the memory a call takes. A plugin which builds a huge
+/// string or table in a loop is stopped only by the time limit of its tool, and until then, it takes as
+/// much memory as it gets. AI Studio would fail with it. Whoever approves a plugin or consents to it
+/// accepts this risk, as for every program they run.
+/// </remarks>
 public static class ToolPluginLimits
 {
     /// <summary>
@@ -40,33 +48,6 @@ public static class ToolPluginLimits
     /// which contains itself, which a Lua table can do.
     /// </remarks>
     public const int MAX_SCHEMA_DEPTH = 8;
-
-    /// <summary>
-    /// How many files a tool plugin may have, of every kind.
-    /// </summary>
-    public const int MAX_FILES = 256;
-
-    /// <summary>
-    /// How many bytes one Lua file of a tool plugin may have.
-    /// </summary>
-    public const long MAX_LUA_FILE_SIZE = 1024 * 1024;
-
-    /// <summary>
-    /// How many bytes all Lua files of a tool plugin may have together.
-    /// </summary>
-    /// <remarks>
-    /// AI Studio keeps them in memory for as long as the plugin is loaded, see PluginCodeSnapshot.
-    /// </remarks>
-    public const long MAX_LUA_SIZE = 4 * 1024 * 1024;
-
-    /// <summary>
-    /// How many bytes all files of a tool plugin may have together, of every kind.
-    /// </summary>
-    /// <remarks>
-    /// AI Studio reads every file for the hash whenever it loads the plugins, e.g., at every start. Lua
-    /// reaches no file but its modules, so a plugin has no use for large files anyway.
-    /// </remarks>
-    public const long MAX_PLUGIN_SIZE = 64 * 1024 * 1024;
 
     /// <summary>
     /// How many lines one call of a tool may write into the log.

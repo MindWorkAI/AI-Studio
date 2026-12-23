@@ -171,12 +171,12 @@ A tool plugin is a Lua plugin of the type `TOOL`, which declares tools and colle
 
 The way of a plugin from its files to an answer:
 
-1. **Snapshot.** `PluginCodeSnapshot` reads the files once and keeps the Lua code in memory. The hash over all files, `ToolPluginHash`, comes from the same bytes, so AI Studio runs exactly what was approved, whatever happens to the files afterward. A plugin with a symbolic link or a junction is refused.
+1. **Snapshot.** `PluginCodeSnapshot` reads the files once and keeps the Lua code in memory. The hash over all files, `ToolPluginHash`, comes from the same bytes, so AI Studio runs exactly what was approved, whatever happens to the files afterward. A plugin with a symbolic link or a junction is refused, and so is one which breaks `ToolPluginFileLimits`; the build command `tool-plugin-hash` checks the same limits.
 2. **Manifest.** `ToolPluginManifestReader` reads the tables as data and reports every mistake as an issue which names the place, the value, what would be valid, and the way out.
 3. **Trust.** `ToolPluginTrustRules` decides who vouches for the plugin, see below.
 4. **Filter.** `ToolPluginTextFilter` runs the texts of a plugin through the prompt injection filter, once per hash. This covers the names of the connections, the titles of their fields, and the justifications of the permissions as well, which only the user reads. The model and the user see the filtered texts. A plugin nobody filtered yet is not offered, and neither is one for which the filter could not run: unlike content of a single answer, its texts would reach the model with every request. The coordinator tries again whenever the plugins load or a setting changes.
 5. **Registry.** `PluginToolSource` contributes a `PluginToolImplementation` per tool and a `PluginToolCollection` per collection. IDs are the namespace of the plugin and the key, joined by `PrefixedToolNames`, and the namespace is the settings owner of all tools of the plugin.
-6. **Call.** `ToolPluginRuntime` gives every call a Lua runtime of its own, checks the arguments against the schema before any Lua runs, and ends an endless loop with the token of the call. The executor filters the result, `BY_HOST`.
+6. **Call.** `ToolPluginRuntime` gives every call a Lua runtime of its own, checks the arguments against the schema before any Lua runs, and ends an endless loop with the token of the call. The executor filters the result, `BY_HOST`. The memory of a call has no limit, since LuaCSharp offers none: a plugin which builds a huge table runs until the time limit of its tool, see `ToolPluginLimits`. Every line a call writes into the log goes through `SecretRedactor.ToLogLine`, without secrets and line breaks.
 
 `ToolPluginCoordinator` keeps the steps 3 to 5 in order when plugins or settings change.
 

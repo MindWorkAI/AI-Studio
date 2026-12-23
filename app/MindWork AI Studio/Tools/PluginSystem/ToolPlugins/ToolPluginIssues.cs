@@ -1,5 +1,7 @@
 using AIStudio.Tools.ToolCallingSystem;
 
+using SharedTools;
+
 namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 
 /// <summary>
@@ -26,13 +28,13 @@ internal static class ToolPluginIssues
 
     public static string FilesNotReadable(string reason) => string.Format(TB("AI Studio could not read the files of the plugin: {0}"), reason);
 
-    public static string TooManyFiles(int count) => string.Format(TA("The plugin has {0} files, and a tool plugin has at most {1}. Please remove the files it does not need."), count, ToolPluginLimits.MAX_FILES);
+    public static string TooManyFiles() => string.Format(TA("The plugin has more than {0} files, the most a tool plugin may have. Please remove the files it does not need."), ToolPluginFileLimits.MAX_FILES);
 
-    public static string PluginTooLarge(long size) => string.Format(TA("The files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please remove the files it does not need."), size.FileSize(), ToolPluginLimits.MAX_PLUGIN_SIZE.FileSize());
+    public static string PluginTooLarge(long size) => string.Format(TA("The files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please remove the files it does not need."), size.FileSize(), ToolPluginFileLimits.MAX_PLUGIN_SIZE.FileSize());
 
-    public static string LuaFileTooLarge(string relativePath, long size) => string.Format(TA("The Lua file '{0}' takes {1}, and a Lua file of a tool plugin takes at most {2}. Please split it into several files."), relativePath, size.FileSize(), ToolPluginLimits.MAX_LUA_FILE_SIZE.FileSize());
+    public static string LuaFileTooLarge(string relativePath, long size) => string.Format(TA("The Lua file '{0}' takes {1}, and a Lua file of a tool plugin takes at most {2}. Please split it into several files."), relativePath, size.FileSize(), ToolPluginFileLimits.MAX_LUA_FILE_SIZE.FileSize());
 
-    public static string LuaTooLarge(long size) => string.Format(TA("The Lua files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please make the plugin smaller."), size.FileSize(), ToolPluginLimits.MAX_LUA_SIZE.FileSize());
+    public static string LuaTooLarge(long size) => string.Format(TA("The Lua files of the plugin take {0} together, and those of a tool plugin take at most {1}. Please make the plugin smaller."), size.FileSize(), ToolPluginFileLimits.MAX_LUA_SIZE.FileSize());
 
     public static string NoUtf8(string relativePath) => string.Format(TA("The Lua file '{0}' is not valid UTF-8. Please save it in the encoding UTF-8."), relativePath);
 

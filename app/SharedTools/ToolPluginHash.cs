@@ -17,7 +17,11 @@ namespace SharedTools;
 /// The paths are taken in Unicode normalization form C, since macOS may write the same name decomposed,
 /// and a hash computed there has to match the one computed elsewhere. The files which file managers
 /// leave in every folder they open, such as .DS_Store, are left out: opening a plugin in Finder must not
-/// withdraw its approval. No such file is ever loaded as code.
+/// withdraw its approval. No such file is ever loaded as code.<br/><br/>
+/// What lies in the plugin directory is trusted to be a regular file or a folder: .NET tells neither a
+/// named pipe nor a device from a file, and reading a named pipe would wait for a writer. Only somebody
+/// who can write into the plugins folder could place one there, and a plugin imported from a ZIP archive
+/// never holds one.
 /// </remarks>
 public static class ToolPluginHash
 {
@@ -37,7 +41,7 @@ public static class ToolPluginHash
     /// </summary>
     /// <param name="pluginDirectory">The plugin directory.</param>
     /// <returns>The files, sorted by the ordinal order of their relative paths.</returns>
-    /// <remarks>Throws a ToolPluginFileException when the plugin contains a link, or two names which differ only in their normalization.</remarks>
+    /// <remarks>Throws a ToolPluginFileException when the plugin contains a link, two names which differ only in their normalization, or more files than ToolPluginFileLimits.MAX_FILES.</remarks>
     public static IReadOnlyList<ToolPluginFile> ListFiles(string pluginDirectory)
     {
         var files = new List<ToolPluginFile>();
@@ -69,10 +73,19 @@ public static class ToolPluginHash
     /// <param name="cancellationToken">Stops the reading.</param>
     /// <returns>The hash over all files and the hash of each file.</returns>
     /// <remarks>Throws a ToolPluginFileException when the files cannot be hashed.</remarks>
-    public static async Task<ToolPluginHashResult> ComputeAsync(string pluginDirectory, CancellationToken cancellationToken = default)
+    public static Task<ToolPluginHashResult> ComputeAsync(string pluginDirectory, CancellationToken cancellationToken = default) => ComputeAsync(ListFiles(pluginDirectory), cancellationToken);
+
+    /// <summary>
+    /// Computes the hash of a tool plugin over files which were listed before, e.g., to check their limits first.
+    /// </summary>
+    /// <param name="files">The files, as ListFiles listed them.</param>
+    /// <param name="cancellationToken">Stops the reading.</param>
+    /// <returns>The hash over all files and the hash of each file.</returns>
+    /// <remarks>Throws a ToolPluginFileException when a file changed since it was listed.</remarks>
+    public static async Task<ToolPluginHashResult> ComputeAsync(IReadOnlyList<ToolPluginFile> files, CancellationToken cancellationToken = default)
     {
         using var writer = new ToolPluginHashWriter();
-        foreach (var file in ListFiles(pluginDirectory))
+        foreach (var file in files)
         {
             await using var stream = OpenFile(file);
             await writer.AddAsync(file.RelativePath, stream, file.Length, cancellationToken);
@@ -104,6 +117,9 @@ public static class ToolPluginHash
                     break;
 
                 case FileInfo file:
+                    if (files.Count is ToolPluginFileLimits.MAX_FILES)
+                        throw new ToolPluginFileException(ToolPluginFileProblem.TOO_MANY_FILES, relativePath);
+
                     files.Add(new ToolPluginFile(relativePath, file.FullName, file.Length));
                     break;
             }

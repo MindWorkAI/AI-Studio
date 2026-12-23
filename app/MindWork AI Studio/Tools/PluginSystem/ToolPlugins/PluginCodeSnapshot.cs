@@ -13,7 +13,7 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// user consented to, even when the files on the disk change meanwhile. A change on the disk leads to
 /// a new snapshot with a new hash, once the plugins load again.<br/><br/>
 /// The Lua files are kept as text. All other files are only read for the hash, since Lua reaches no
-/// file but its modules. Limits keep the memory and the time small, see ToolPluginLimits.
+/// file but its modules. Limits keep the memory and the time small, see ToolPluginFileLimits.
 /// </remarks>
 public sealed class PluginCodeSnapshot
 {
@@ -21,8 +21,6 @@ public sealed class PluginCodeSnapshot
     /// The main file of every plugin, which AI Studio runs first.
     /// </summary>
     public const string MAIN_FILE = "plugin.lua";
-
-    private const string LUA_EXTENSION = ".lua";
 
     /// <summary>
     /// Reads UTF-8 and refuses invalid bytes instead of replacing them, since a replaced byte would run as other code than the file holds.
@@ -80,8 +78,9 @@ public sealed class PluginCodeSnapshot
     /// Makes a snapshot of Lua code which is in memory already, such as the code of a plugin without a directory.
     /// </summary>
     /// <param name="luaFiles">The code by the path of its file, relative to the plugin directory.</param>
-    /// <returns>The snapshot, hashed over the code in UTF-8.</returns>
-    public static PluginCodeSnapshot FromLuaFiles(IReadOnlyDictionary<string, string> luaFiles)
+    /// <param name="issues">Collects why the code cannot be hashed.</param>
+    /// <returns>The snapshot, hashed over the code in UTF-8, or NONE when there was an issue.</returns>
+    public static PluginCodeSnapshot FromLuaFiles(IReadOnlyDictionary<string, string> luaFiles, ICollection<string> issues)
     {
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var (relativePath, code) in luaFiles)
@@ -89,7 +88,20 @@ public sealed class PluginCodeSnapshot
 
         using var writer = new ToolPluginHashWriter();
         foreach (var (relativePath, code) in files)
-            writer.Add(relativePath, STRICT_UTF8.GetBytes(code));
+        {
+            byte[] bytes;
+            try
+            {
+                bytes = STRICT_UTF8.GetBytes(code);
+            }
+            catch (EncoderFallbackException)
+            {
+                // A string of .NET may hold half of a surrogate pair, which UTF-8 cannot express:
+                return Refuse([ToolPluginIssues.NoUtf8(relativePath)], issues);
+            }
+
+            writer.Add(relativePath, bytes);
+        }
 
         var result = writer.Finish();
         return new PluginCodeSnapshot(result.Hash, result.FileHashes, new Dictionary<string, string>(files, StringComparer.Ordinal));
@@ -108,7 +120,7 @@ public sealed class PluginCodeSnapshot
         try
         {
             var files = ToolPluginHash.ListFiles(pluginDirectory);
-            CheckLimits(files, readIssues);
+            readIssues.AddRange(ToolPluginFileLimits.Check(files).Select(Describe));
             if (readIssues.Count > 0)
                 return Refuse(readIssues, issues);
 
@@ -117,7 +129,7 @@ public sealed class PluginCodeSnapshot
             foreach (var file in files)
             {
                 await using var stream = ToolPluginHash.OpenFile(file);
-                if (!IsLuaFile(file))
+                if (!file.IsLuaFile)
                 {
                     await writer.AddAsync(file.RelativePath, stream, file.Length, cancellationToken);
                     continue;
@@ -145,11 +157,13 @@ public sealed class PluginCodeSnapshot
                 ToolPluginFileProblem.LINK => ToolPluginIssues.Link(e.RelativePath),
                 ToolPluginFileProblem.SAME_NAME => ToolPluginIssues.SameName(e.RelativePath),
                 ToolPluginFileProblem.CHANGED_WHILE_READING => ToolPluginIssues.ChangedWhileReading(e.RelativePath),
+                ToolPluginFileProblem.TOO_MANY_FILES => ToolPluginIssues.TooManyFiles(),
 
                 _ => ToolPluginIssues.FilesNotReadable(e.Message),
             });
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or EncoderFallbackException)
+        // Windows allows a file name with half of a surrogate pair, which neither the normalization nor UTF-8 can take:
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or EncoderFallbackException or ArgumentException)
         {
             readIssues.Add(ToolPluginIssues.FilesNotReadable(e.Message));
         }
@@ -165,28 +179,17 @@ public sealed class PluginCodeSnapshot
         return NONE;
     }
 
-    private static bool IsLuaFile(ToolPluginFile file) => file.RelativePath.EndsWith(LUA_EXTENSION, StringComparison.Ordinal);
-
     /// <summary>
-    /// Checks the limits before anything is read, by the lengths the files had when they were listed.
+    /// Describes a limit the files break, in the language of the user.
     /// </summary>
-    private static void CheckLimits(IReadOnlyList<ToolPluginFile> files, List<string> issues)
+    private static string Describe(ToolPluginLimitViolation violation) => violation.Kind switch
     {
-        if (files.Count > ToolPluginLimits.MAX_FILES)
-            issues.Add(ToolPluginIssues.TooManyFiles(files.Count));
+        ToolPluginLimitViolationKind.PLUGIN_TOO_LARGE => ToolPluginIssues.PluginTooLarge(violation.Size),
+        ToolPluginLimitViolationKind.LUA_FILE_TOO_LARGE => ToolPluginIssues.LuaFileTooLarge(violation.RelativePath, violation.Size),
+        ToolPluginLimitViolationKind.LUA_TOO_LARGE => ToolPluginIssues.LuaTooLarge(violation.Size),
 
-        var pluginSize = files.Sum(file => file.Length);
-        if (pluginSize > ToolPluginLimits.MAX_PLUGIN_SIZE)
-            issues.Add(ToolPluginIssues.PluginTooLarge(pluginSize));
-
-        var luaFiles = files.Where(IsLuaFile).ToList();
-        foreach (var file in luaFiles.Where(file => file.Length > ToolPluginLimits.MAX_LUA_FILE_SIZE))
-            issues.Add(ToolPluginIssues.LuaFileTooLarge(file.RelativePath, file.Length));
-
-        var luaSize = luaFiles.Sum(file => file.Length);
-        if (luaSize > ToolPluginLimits.MAX_LUA_SIZE)
-            issues.Add(ToolPluginIssues.LuaTooLarge(luaSize));
-    }
+        _ => violation.Describe(),
+    };
 
     /// <summary>
     /// Reads a Lua file, which has to have exactly the length it had when it was listed.

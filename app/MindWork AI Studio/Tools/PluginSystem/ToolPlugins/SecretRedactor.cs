@@ -51,6 +51,18 @@ public sealed class SecretRedactor(IEnumerable<string> secrets)
     }
 
     /// <summary>
+    /// Makes one line for the log out of a text: without secrets, without line breaks, and at most MAX_LOG_LINE_LENGTH characters long.
+    /// </summary>
+    /// <remarks>
+    /// A line break would let a plugin write a line which looks as if AI Studio wrote it. The secrets
+    /// are removed before and after the line breaks are replaced, since a secret may contain a space
+    /// which a line break of the text stood for.
+    /// </remarks>
+    /// <param name="text">The text, as a plugin or a Lua error handed it on.</param>
+    /// <returns>The line for the log.</returns>
+    public string ToLogLine(string text) => this.RedactAndShorten(this.Redact(text).ReplaceLineEndings(" "), ToolPluginLimits.MAX_LOG_LINE_LENGTH);
+
+    /// <summary>
     /// Removes every secret from a text and shortens it.
     /// </summary>
     /// <remarks>

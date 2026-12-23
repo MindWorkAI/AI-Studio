@@ -189,10 +189,12 @@ Permissions are how a plugin will ask for something beyond Lua, such as querying
 | A call | 30 seconds, or `TimeoutSeconds` up to 120 seconds |
 | Texts of a result | 30,000 characters together |
 | Sources of a result | 50 |
-| Log lines of a call | 20, each with up to 1,000 characters |
+| Log lines of a call | 20, each with up to 1,000 characters, line breaks become spaces |
 | Texts of `error` and `ctx.refuse` | 1,000 characters |
 
 AI Studio cuts longer texts off. Better return only what the question needs.
+
+AI Studio sets no limit for the memory of a call, because the Lua runtime offers none. A call which builds a huge table in a loop runs until the time limit of its tool and may slow down AI Studio until then. Keep your tables small.
 
 ## Who Decides About a Plugin
 | Where the plugin comes from | What happens |

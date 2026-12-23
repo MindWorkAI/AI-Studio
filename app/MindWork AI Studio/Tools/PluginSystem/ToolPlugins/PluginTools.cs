@@ -54,7 +54,7 @@ public sealed class PluginTools(bool isInternal, LuaState state, PluginType type
     {
         var issues = new List<string>();
         var snapshot = string.IsNullOrWhiteSpace(pluginPath)
-            ? PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { [PluginCodeSnapshot.MAIN_FILE] = code })
+            ? PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { [PluginCodeSnapshot.MAIN_FILE] = code }, issues)
             : await PluginCodeSnapshot.ReadAsync(pluginPath, issues, cancellationToken);
 
         if (issues.Count is 0 && !string.Equals(snapshot.MainCode, code, StringComparison.Ordinal))

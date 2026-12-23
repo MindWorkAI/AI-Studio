@@ -22,6 +22,7 @@ public sealed class ToolPluginFileException(ToolPluginFileProblem problem, strin
         ToolPluginFileProblem.LINK => $"The plugin contains the link '{relativePath}'. A tool plugin contains no symbolic links and no junctions.",
         ToolPluginFileProblem.SAME_NAME => $"The plugin contains two files named '{relativePath}', in two different Unicode normalizations.",
         ToolPluginFileProblem.CHANGED_WHILE_READING => $"The file '{relativePath}' changed while it was read.",
+        ToolPluginFileProblem.TOO_MANY_FILES => $"The plugin has more than {ToolPluginFileLimits.MAX_FILES} files; '{relativePath}' is one too many.",
 
         _ => $"The file '{relativePath}' cannot be hashed.",
     };

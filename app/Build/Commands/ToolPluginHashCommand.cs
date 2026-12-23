@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 using SharedTools;
 
@@ -36,12 +37,26 @@ public sealed class ToolPluginHashCommand
             return;
         }
 
+        //
+        // The same limits as in AI Studio: a hash of a plugin which AI Studio refuses to load would
+        // approve nothing.
+        //
         string pluginHash;
         try
         {
-            pluginHash = (await ToolPluginHash.ComputeAsync(resolvedPath)).Hash;
+            var files = ToolPluginHash.ListFiles(resolvedPath);
+            var violations = ToolPluginFileLimits.Check(files);
+            if (violations.Count > 0)
+            {
+                foreach (var violation in violations)
+                    Console.WriteLine($"- Error: {violation.Describe()}");
+
+                return;
+            }
+
+            pluginHash = (await ToolPluginHash.ComputeAsync(files)).Hash;
         }
-        catch (ToolPluginFileException e)
+        catch (Exception e) when (e is ToolPluginFileException or IOException or UnauthorizedAccessException or EncoderFallbackException or ArgumentException)
         {
             Console.WriteLine($"- Error: {e.Message}");
             return;

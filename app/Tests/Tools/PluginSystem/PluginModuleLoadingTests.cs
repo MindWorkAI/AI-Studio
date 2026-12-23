@@ -237,7 +237,7 @@ public sealed class PluginModuleLoadingTests(Type moduleLoader)
         foreach (var path in Directory.EnumerateFiles(directory, "*.lua", SearchOption.AllDirectories))
             luaFiles[Path.GetRelativePath(directory, path)] = await File.ReadAllTextAsync(path);
 
-        return PluginCodeSnapshot.FromLuaFiles(luaFiles);
+        return PluginCodeSnapshot.FromLuaFiles(luaFiles, []);
     }
 
     /// <summary>
@@ -299,7 +299,7 @@ public sealed class PluginModuleLoadingTests(Type moduleLoader)
     private async Task<LuaValue> RunWithoutPluginDirectoryAsync(string code)
     {
         using var state = this.fromSnapshot
-            ? PluginFactory.CreateLuaStateWith(new SnapshotModuleLoader(PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { [PluginCodeSnapshot.MAIN_FILE] = code })))
+            ? PluginFactory.CreateLuaStateWith(new SnapshotModuleLoader(PluginCodeSnapshot.FromLuaFiles(new Dictionary<string, string> { [PluginCodeSnapshot.MAIN_FILE] = code }, [])))
             : PluginFactory.CreateLuaState(null);
 
         var results = await state.DoStringAsync(code);
