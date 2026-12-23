@@ -91,6 +91,59 @@ public sealed partial class MarkdownRenderingTests
         Assert.That(TextOf(await this.RenderAsync(markdown)), Is.EqualTo(expected));
     }
 
+    [TestCase("One[^a] and two[^2].\n\n[^2]: Second\n[^a]: First **note**", "One1 and two2.1 First note2 Second", TestName = "{m}(numbered as they come in the text)")]
+    [TestCase("Twice[^1] the same[^1].\n\n[^1]: Note", "Twice1 the same1.1 Note", TestName = "{m}(used twice)")]
+    [TestCase("Both[^1][^2].\n\n[^1]: A\n[^2]: B", "Both1, 2.1 A2 B", TestName = "{m}(two at the same place)")]
+    [TestCase("All[^1][^2][^3].\n\n[^1]: A\n[^2]: B\n[^3]: C", "All1, 2, 3.1 A2 B3 C", TestName = "{m}(three at the same place)")]
+    [TestCase("**Bold[^1]**[^2]\n\n[^1]: A\n[^2]: B", "Bold121 A2 B", TestName = "{m}(within bold text)")]
+    [TestCase("A [text][^1] and [**more** [x]][^2]\n\n[^1]: A\n[^2]: B", "A [text]1 and [more [x]]21 A2 B", TestName = "{m}(behind brackets)")]
+    [TestCase("See [the page[^1]](https://example.org) and [ref][^1]\n\n[^1]: A\n\n[ref]: https://example.org", "See the page1 and [ref]11 A", TestName = "{m}(within and behind a link)")]
+    [TestCase("Long[^1].\n\n[^1]: First\n\n    Second[^2]\n[^2]: Inner", "Long1.1 FirstSecond22 Inner", TestName = "{m}(several paragraphs)")]
+    [TestCase("List[^1].\n\n[^1]: - a\n    - b", "List1.1ab", TestName = "{m}(starting with a list)")]
+    [TestCase("- Item[^1]\n\n| A[^2] |\n|---|\n| B |\n\n[^1]: One\n[^2]: Two", "Item1A2B1 One2 Two", TestName = "{m}(from a list and a table)")]
+    [TestCase("Empty[^1].\n\n[^1]:", "Empty1.1", TestName = "{m}(without a text)")]
+    public async Task AFootnoteShowsItsNumberAndItsText(string markdown, string expected)
+    {
+        var html = await this.RenderAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(html), Is.EqualTo(expected));
+            Assert.That(html, Does.Contain("<sup>1</sup>"));
+            Assert.That(html, Does.Contain("mud-divider"), "A line separates the notes from the text.");
+        }
+    }
+
+    /// <summary>
+    /// The chat shows the text before and after a formula of its own separately, so a note often stands without its number.
+    /// </summary>
+    [Test]
+    public async Task ANoteWithoutItsNumberStaysInTheText()
+    {
+        var html = await this.RenderAsync("Text[^3] and[^1].\n\n[^1]: A\n[^2]: Source **B**\n[^3]: C\n[^4]: Source D");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(html), Is.EqualTo("Text1 and2.1 C2 A[^2]: Source B[^4]: Source D"));
+            Assert.That(TextOf(await this.RenderAsync("[^1]: Source A")), Is.EqualTo("[^1]: Source A"));
+            Assert.That(TextOf(await this.RenderAsync("Text[^1]")), Is.EqualTo("Text[^1]"), "A number without its note stays as well.");
+        }
+    }
+
+    [TestCase("Text[^1].\n\n[^1]: ![Plan](https://example.org/plan.png) and [more](javascript:alert(1)) &amp; <b>", "Text1.1 Plan (example.org) and more & <b>")]
+    [TestCase("[^1]: ![Plan](https://example.org/plan.png) and [more](javascript:alert(1)) &amp; <b>", "[^1]: Plan (example.org) and more & <b>")]
+    public async Task ANoteFollowsTheRulesOfAnyOtherText(string markdown, string expected)
+    {
+        var html = await this.RenderAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(html), Is.EqualTo(expected));
+            Assert.That(Sources().Matches(html), Is.Empty);
+            Assert.That(html, Does.Not.Contain("javascript"));
+        }
+    }
+
     [Test]
     public async Task OnlyAnEmbeddedImageIsRenderedAsAnImage()
     {
