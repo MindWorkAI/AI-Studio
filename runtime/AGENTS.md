@@ -118,6 +118,15 @@ may be larger than the memory of a small computer. Therefore:
 - Never decode a JPEG image with the `image` crate: its decoder loads the whole file into memory before
   any limit applies. `image/jpeg.rs` uses `zune-jpeg` directly and scales a large image down while reading
   it. Take the dimensions of the source from `DecodedImage`, since it may hold fewer pixels than the file.
+- `image/png.rs` and `image/tiff.rs` hand the rows of a large image to an `ImageScaler` one after another, so
+  the image never has to be in memory as a whole. Return `None` for an image which does not suit that, such as
+  an interlaced PNG: `decode_source` then decodes it through the `image` crate, whose limit is 512 MiB.
+- Both routes have to give the same pixels, so take over the settings and formulas of the `image` crate and
+  compare every kind of pixels with it in a test. Prepare the scaler with `new_scaler`: it counts the memory,
+  and it refuses an image which unpacks to more than `MAX_STREAMED_BYTES`. Such an image needs little memory,
+  but a small computer would still work on it when the app gives up after 100 seconds.
+- Convert samples in `image-scaling`, not in `src/`: a loop over every pixel takes seconds in a development
+  build otherwise.
 - A `DecodedImage` holds the pixels as the file does, and `orientation` says how to turn them upright. Scale
   first and turn afterward, as `resize_to_max_edge` does: turning by 90 degrees takes up a second copy of
   the pixels, which no limit counts.
