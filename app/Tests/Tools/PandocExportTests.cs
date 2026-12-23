@@ -237,6 +237,48 @@ public sealed partial class PandocExportTests
         }
     }
 
+    [TestCase(FileExportFormat.MICROSOFT_WORD, "word/document.xml", "<w:br />")]
+    [TestCase(FileExportFormat.OPEN_DOCUMENT_TEXT, "content.xml", "<text:line-break />")]
+    public async Task ALineBreakInACellStaysOne(FileExportFormat format, string part, string lineBreak)
+    {
+        var content = await this.ReadPartAsync(format, part, """
+            | A<br>B | C |
+            |---|---|
+            | größe<br/>日本 | **one <BR /> two** |
+
+            three<br>
+            four
+            """);
+
+        var text = Tags().Replace(content.Replace(lineBreak, "|"), string.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(text, Does.Contain("A|B"));
+            Assert.That(text, Does.Contain("größe|日本"));
+            Assert.That(text, Does.Contain("one|two"));
+            Assert.That(text, Does.Contain("three|four"));
+        }
+    }
+
+    [Test]
+    public async Task ALineBreakInACellStaysOneInALatexDocument()
+    {
+        var document = await this.ReadLatexAsync("""
+            | A | B |
+            |---|---|
+            | one<br>two | 3 |
+
+            three<br>four
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(document, Does.Not.Contain("onetwo"));
+            Assert.That(document, Does.Contain("one").And.Contain("two"));
+            Assert.That(document, Does.Contain(@"three\\ four"));
+        }
+    }
+
     [TestCase($"![A picture]({PIXEL})")]
     [TestCase($"[![A picture]({PIXEL})](https://example.org/b)")]
     public async Task AnEmbeddedImageStays(string markdown) => Assert.That(await this.ReadPageAsync(markdown), Does.Contain($"src=\"{PIXEL}\""));
@@ -505,6 +547,9 @@ public sealed partial class PandocExportTests
     /// </summary>
     [GeneratedRegex("""<(img|script|link|iframe|object|embed)\b|<[^>]*\son\w+=|<[^>]*href="javascript:""", RegexOptions.IgnoreCase)]
     private static partial Regex TagsWhichLoadOrRun();
+
+    [GeneratedRegex("<[^>]*>")]
+    private static partial Regex Tags();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
