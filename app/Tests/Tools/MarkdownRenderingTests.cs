@@ -180,6 +180,41 @@ public sealed partial class MarkdownRenderingTests
         }
     }
 
+    [TestCase("Set {name=value} here.", TestName = "{m}(a value in braces)")]
+    [TestCase("The sets {a, b} and {x}.", TestName = "{m}(a set)")]
+    [TestCase("Call f(x){#id .class} here.", TestName = "{m}(attributes)")]
+    [TestCase("*[HTML]: Hyper Text\n\nHTML is here.", TestName = "{m}(an abbreviation)")]
+    [TestCase("Apple\n:   A fruit\n\nPear\n:   Another one", TestName = "{m}(a list of definitions)")]
+    [TestCase(":::info Title\nInside\n:::\nafter", TestName = "{m}(a container)")]
+    [TestCase("Before ::inline:: after", TestName = "{m}(a container within a line)")]
+    [TestCase("^^^\nInside\n^^^ Caption", TestName = "{m}(a figure)")]
+    [TestCase("^^ Below the text", TestName = "{m}(a footer)")]
+    [TestCase("x^2 + y^2 = z^2 and H~2~O", TestName = "{m}(raised and lowered characters)")]
+    [TestCase("if a ==b== c and i++ + ++j++", TestName = "{m}(marked and inserted text)")]
+    [TestCase("He said \"\"well\"\" twice", TestName = "{m}(a citation)")]
+    public async Task ARareNotationStaysAsItsAuthorWroteIt(string markdown)
+    {
+        foreach (var pipeline in new[] { Markdown.CHAT_MARKDOWN_PIPELINE, Markdown.SAFE_MARKDOWN_PIPELINE, Markdown.CONTENT_MARKDOWN_PIPELINE })
+        {
+            var html = await this.RenderAsync(markdown, pipeline);
+
+            using (Assert.EnterMultipleScope())
+            {
+                // The pipelines treat line breaks differently, and only the characters count here:
+                Assert.That(WhiteSpace().Replace(TextOf(html), string.Empty), Is.EqualTo(WhiteSpace().Replace(markdown, string.Empty)));
+                Assert.That(html, Does.Not.Contain("mud-markdown-error"));
+            }
+        }
+    }
+
+    [TestCase("> [!NOTE]\n> Mind this.", "[!NOTE]Mind this.")]
+    [TestCase("# Heading {#anchor}", "Heading {#anchor}")]
+    [TestCase("`code`{.cs} and ~~gone~~", "code{.cs} and gone")]
+    public async Task ARareNotationStaysNextToAKnownOne(string markdown, string expected)
+    {
+        Assert.That(TextOf(await this.RenderAsync(markdown)), Is.EqualTo(expected));
+    }
+
     [Test]
     public async Task OnlyAnEmbeddedImageIsRenderedAsAnImage()
     {
@@ -214,7 +249,7 @@ public sealed partial class MarkdownRenderingTests
 
     [TestCase(@"Water is $\ce{H2O}$.", @"\(\ce{H2O}\)", TestName = "{m}(in a sentence)")]
     [TestCase(@"Water is $$\ce{H2O}$$.", @"\[\ce{H2O}\]", TestName = "{m}(between two dollar signs)")]
-    [TestCase(@"# About $\hslash$", @"\(\hslash\)", TestName = "{m}(in a heading)")]
+    [TestCase(@"# About $\ce{H2O}$", @"\(\ce{H2O}\)", TestName = "{m}(in a heading)")]
     [TestCase("| Water |\n|---|\n| $\\ce{H2O}$ |", @"\(\ce{H2O}\)", TestName = "{m}(in a table)")]
     [TestCase(@"- $\ce{H2O}$", @"\(\ce{H2O}\)", TestName = "{m}(in a list)")]
     [TestCase(@"> **$\ce{H2O}$**", @"\(\ce{H2O}\)", TestName = "{m}(in a quote)")]
@@ -283,6 +318,9 @@ public sealed partial class MarkdownRenderingTests
 
     [GeneratedRegex("<[^>]*>")]
     private static partial Regex Tags();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhiteSpace();
 
     [GeneratedRegex("\\ssrc=\"([^\"]*)\"")]
     private static partial Regex Sources();

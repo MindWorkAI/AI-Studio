@@ -1,5 +1,14 @@
 using AIStudio.Chat;
 using Markdig;
+using Markdig.Extensions.Abbreviations;
+using Markdig.Extensions.Alerts;
+using Markdig.Extensions.Citations;
+using Markdig.Extensions.CustomContainers;
+using Markdig.Extensions.DefinitionLists;
+using Markdig.Extensions.EmphasisExtras;
+using Markdig.Extensions.Figures;
+using Markdig.Extensions.Footers;
+using Markdig.Extensions.GenericAttributes;
 using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 using System.Text;
@@ -15,21 +24,14 @@ public static class Markdown
     /// Every pipeline for showing a text carries the MarkdownDisplayExtension, which keeps the text from loading images
     /// from the web. MarkdownPipelineTests checks that no component shows a text with any other pipeline.
     /// </remarks>
-    public static readonly MarkdownPipeline SAFE_MARKDOWN_PIPELINE = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions()
-        .DisableHtml()
-        .Use<MarkdownDisplayExtension>()
-        .Build();
+    public static readonly MarkdownPipeline SAFE_MARKDOWN_PIPELINE = CreateDisplayBuilder().Build();
 
     /// <summary>
     /// The pipeline for the messages of a chat: the safe pipeline, but each line break of the text stays one, and
     /// MathJax typesets the formulas which MudMarkdown cannot show.
     /// </summary>
-    public static readonly MarkdownPipeline CHAT_MARKDOWN_PIPELINE = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions()
+    public static readonly MarkdownPipeline CHAT_MARKDOWN_PIPELINE = CreateDisplayBuilder()
         .UseSoftlineBreakAsHardlineBreak()
-        .DisableHtml()
-        .Use<MarkdownDisplayExtension>()
         .Use<MathJaxFormulaExtension>()
         .Build();
 
@@ -58,9 +60,34 @@ public static class Markdown
 
     private static MarkdownPipeline CreateContentPipeline()
     {
-        var builder = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml().Use<MarkdownDisplayExtension>();
+        var builder = CreateDisplayBuilder();
         builder.Extensions.TryRemove<MathExtension>();
         return builder.Build();
+    }
+
+    /// <summary>
+    /// Starts a pipeline for showing a text, with everything the pipelines for showing one have in common.
+    /// </summary>
+    /// <remarks>
+    /// Some extensions of Markdig read notations which MudMarkdown does not know. It then leaves them out, such as the "{x}"
+    /// in "the set {x}", or shows them in red, such as the "^2 + y^" in "x^2 + y^2". Without these extensions, the text stays
+    /// as its author wrote it.
+    /// </remarks>
+    private static MarkdownPipelineBuilder CreateDisplayBuilder()
+    {
+        var builder = new MarkdownPipelineBuilder().UseAdvancedExtensions().DisableHtml().Use<MarkdownDisplayExtension>();
+        builder.Extensions.TryRemove<AbbreviationExtension>();
+        builder.Extensions.TryRemove<AlertExtension>();
+        builder.Extensions.TryRemove<CitationExtension>();
+        builder.Extensions.TryRemove<CustomContainerExtension>();
+        builder.Extensions.TryRemove<DefinitionListExtension>();
+        builder.Extensions.TryRemove<FigureExtension>();
+        builder.Extensions.TryRemove<FooterExtension>();
+        builder.Extensions.TryRemove<GenericAttributesExtension>();
+
+        // Of the extra emphases, MudMarkdown knows only the text struck through:
+        builder.Extensions.TryRemove<EmphasisExtraExtension>();
+        return builder.UseEmphasisExtras(EmphasisExtraOptions.Strikethrough);
     }
 
     public static MudMarkdownProps DefaultConfig => new()
