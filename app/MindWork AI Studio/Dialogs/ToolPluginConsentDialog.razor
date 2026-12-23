@@ -45,14 +45,14 @@
 
             <MudStack Spacing="1">
                 <MudText Typo="Typo.h6">@T("Permissions")</MudText>
-                <ToolPluginPermissionList Manifest="@this.review.Plugin.Manifest"/>
+                <ToolPluginPermissionList Manifest="@this.review.Texts.Manifest"/>
             </MudStack>
 
-            @if (this.review.Plugin.Manifest.Connections.Count > 0)
+            @if (this.review.Texts.Manifest.Connections.Count > 0)
             {
                 <MudStack Spacing="1">
                     <MudText Typo="Typo.h6">@T("Credentials and other values")</MudText>
-                    <ToolPluginConnectionList Connections="@this.review.Plugin.Manifest.Connections"/>
+                    <ToolPluginConnectionList Connections="@this.review.Texts.Manifest.Connections"/>
                 </MudStack>
             }
 

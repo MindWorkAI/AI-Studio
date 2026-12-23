@@ -21,12 +21,12 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// </remarks>
 /// <param name="plugin">The plugin.</param>
 /// <param name="tool">The tool, as the plugin declares it.</param>
-/// <param name="filteredTool">The same tool with its filtered texts.</param>
+/// <param name="filteredManifest">The manifest of the plugin with its filtered texts, which the model and the user read.</param>
 /// <param name="collection">The collection of the tool.</param>
 /// <param name="trustService">Knows whether the plugin may be used, and who vouches for it.</param>
 /// <param name="capabilities">The capabilities of the host, which know where the permissions of the tool send data.</param>
 /// <param name="runtime">Runs the calls.</param>
-public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool tool, ToolPluginTool filteredTool, ToolPluginCollection collection, ToolPluginTrustService trustService, ToolPluginCapabilities capabilities, ToolPluginRuntime runtime) : IToolImplementation
+public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool tool, ToolPluginManifest filteredManifest, ToolPluginCollection collection, ToolPluginTrustService trustService, ToolPluginCapabilities capabilities, ToolPluginRuntime runtime) : IToolImplementation
 {
     /// <summary>
     /// The language ctx.language names while AI Studio has not loaded one.
@@ -34,6 +34,11 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
     private const string FALLBACK_LANGUAGE = "en-US";
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(PluginToolImplementation).Namespace, nameof(PluginToolImplementation));
+
+    /// <summary>
+    /// The tool with its filtered texts.
+    /// </summary>
+    private readonly ToolPluginTool filteredTool = filteredManifest.Tools.Single(candidate => string.Equals(candidate.Key, tool.Key, StringComparison.Ordinal));
 
     /// <inheritdoc />
     public string ImplementationKey => tool.Id;
@@ -85,20 +90,20 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
         Function = new ToolFunctionDefinition
         {
             Name = tool.Id,
-            DescriptionForLLM = filteredTool.DescriptionForLLM,
-            Strict = filteredTool.Parameters.IsStrict,
-            Parameters = filteredTool.Parameters.Schema,
+            DescriptionForLLM = this.filteredTool.DescriptionForLLM,
+            Strict = this.filteredTool.Parameters.IsStrict,
+            Parameters = this.filteredTool.Parameters.Schema,
         },
     };
 
     /// <inheritdoc />
-    public string GetDisplayName() => $"{plugin.Name}: {filteredTool.Title}";
+    public string GetDisplayName() => $"{plugin.Name}: {this.filteredTool.Title}";
 
     /// <inheritdoc />
-    public string GetDescription() => filteredTool.Description;
+    public string GetDescription() => this.filteredTool.Description;
 
     /// <inheritdoc />
-    public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => plugin.Manifest.Connections
+    public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => filteredManifest.Connections
         .SelectMany(connection => connection.Fields)
         .FirstOrDefault(field => field.SettingName.Equals(fieldName, StringComparison.Ordinal))?.Title ?? fieldName;
 
@@ -109,13 +114,13 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
     public string GetSettingsFieldDescription(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => string.Empty;
 
     /// <inheritdoc />
-    public string GetSettingsGroupLabel(string groupKey) => plugin.Manifest.Connections.FirstOrDefault(connection => connection.Key.Equals(groupKey, StringComparison.Ordinal))?.Name ?? groupKey;
+    public string GetSettingsGroupLabel(string groupKey) => filteredManifest.Connections.FirstOrDefault(connection => connection.Key.Equals(groupKey, StringComparison.Ordinal))?.Name ?? groupKey;
 
     /// <inheritdoc />
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         ToolArgumentSchemaValidator.Validate(arguments, tool.Parameters.Schema);
-        return ValueTask.FromResult<ToolCallDescription?>(ToolPluginCallDescriber.Describe(filteredTool.Confirmation, arguments));
+        return ValueTask.FromResult<ToolCallDescription?>(ToolPluginCallDescriber.Describe(this.filteredTool.Confirmation, arguments));
     }
 
     /// <inheritdoc />

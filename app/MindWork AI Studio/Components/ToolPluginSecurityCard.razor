@@ -3,9 +3,6 @@
 
 @if (this.TrustService.TryGetTrust(this.Plugin, out var trust))
 {
-    this.TextFilter.TryGet(this.Plugin, out var texts);
-    var manifest = texts?.Manifest ?? this.Plugin.Manifest;
-
     <div class="d-flex">
         <MudTooltip Text="@trust.Describe()" Placement="Placement.Top">
             <MudIconButton Icon="@trust.Status.Icon" Color="@trust.Status.Color" Size="Size.Small" OnClick="@this.ToggleSecurityCard"/>
@@ -43,16 +40,25 @@
 
                 <MudCardContent Class="pt-0">
                     <MudStack Spacing="3">
-                        <ToolPluginFindings Trust="@trust" Texts="@texts"/>
+                        <ToolPluginFindings Trust="@trust" Texts="@this.Texts"/>
 
-                        <div class="d-flex align-center gap-2 flex-wrap">
-                            @foreach (var collection in manifest.Collections)
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@AppIcons.TOOL">
-                                    @this.GetCollectionLabel(collection)
-                                </MudChip>
-                            }
-                        </div>
+                        @if (this.Texts is { } texts)
+                        {
+                            <div class="d-flex align-center gap-2 flex-wrap">
+                                @foreach (var collection in texts.Manifest.Collections)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@AppIcons.TOOL">
+                                        @this.GetCollectionLabel(collection)
+                                    </MudChip>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <MudJustifiedText Typo="Typo.body2">
+                                @T("AI Studio has not checked yet what this plugin tells the AI, so it does not show the tools of the plugin yet.")
+                            </MudJustifiedText>
+                        }
 
                         <MudPaper Outlined="@true" Class="pa-2">
                             <div class="d-flex align-center justify-space-between gap-2">

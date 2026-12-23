@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.Security;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.ToolPlugins;
@@ -45,7 +46,7 @@ public sealed class ToolPluginTextFilterTests
         using var rustService = new RustService(runtime);
         var textFilter = CreateFilter(rustService);
 
-        var hasFiltered = await textFilter.FilterAsync([plugin], retryUnchecked: false);
+        var hasFiltered = await textFilter.FilterAsync([plugin]);
 
         using (Assert.EnterMultipleScope())
         {
@@ -75,7 +76,7 @@ public sealed class ToolPluginTextFilterTests
         using var rustService = new RustService(new FakeRuntime(PASSAGE));
         var textFilter = CreateFilter(rustService);
 
-        await textFilter.FilterAsync([plugin], retryUnchecked: false);
+        await textFilter.FilterAsync([plugin]);
 
         var texts = TextsOf(textFilter, plugin);
         var tool = ToolOf(textFilter, plugin);
@@ -101,7 +102,7 @@ public sealed class ToolPluginTextFilterTests
         using var rustService = new RustService(new FakeRuntime(PASSAGE));
         var textFilter = CreateFilter(rustService);
 
-        await textFilter.FilterAsync([plugin], retryUnchecked: false);
+        await textFilter.FilterAsync([plugin]);
 
         var schema = ToolOf(textFilter, plugin).Parameters.Schema;
         using (Assert.EnterMultipleScope())
@@ -120,7 +121,7 @@ public sealed class ToolPluginTextFilterTests
         using var rustService = new RustService(new FakeRuntime(PASSAGE));
         var textFilter = CreateFilter(rustService);
 
-        await textFilter.FilterAsync([plugin], retryUnchecked: false);
+        await textFilter.FilterAsync([plugin]);
 
         var allowedValues = ToolOf(textFilter, plugin).Parameters.Schema.GetProperty("properties").GetProperty("language").GetProperty("enum");
         Assert.That(allowedValues.EnumerateArray().Select(value => value.GetString()), Is.EqualTo(new[] { "German", FakeRuntime.REDACTION_MARKER }));
@@ -133,7 +134,7 @@ public sealed class ToolPluginTextFilterTests
         using var rustService = new RustService(new FakeRuntime("look up '{te"));
         var textFilter = CreateFilter(rustService);
 
-        await textFilter.FilterAsync([plugin], retryUnchecked: false);
+        await textFilter.FilterAsync([plugin]);
 
         var sentence = ToolOf(textFilter, plugin).Confirmation[0];
         using (Assert.EnterMultipleScope())
@@ -152,7 +153,7 @@ public sealed class ToolPluginTextFilterTests
         var runtime = new FakeRuntime(PASSAGE);
         using var rustService = new RustService(runtime);
 
-        await CreateFilter(rustService).FilterAsync([first, second], retryUnchecked: false);
+        await CreateFilter(rustService).FilterAsync([first, second]);
 
         using (Assert.EnterMultipleScope())
         {
@@ -171,10 +172,10 @@ public sealed class ToolPluginTextFilterTests
         using var rustService = new RustService(runtime);
         var textFilter = CreateFilter(rustService);
 
-        await textFilter.FilterAsync([plugin], retryUnchecked: true);
-        var hasFilteredAgain = await textFilter.FilterAsync([plugin], retryUnchecked: true);
+        await textFilter.FilterAsync([plugin]);
+        var hasFilteredAgain = await textFilter.FilterAsync([plugin]);
         var batchesForOneVersion = runtime.FilteredBatches.Count;
-        var hasFilteredTheChange = await textFilter.FilterAsync([changedPlugin], retryUnchecked: true);
+        var hasFilteredTheChange = await textFilter.FilterAsync([changedPlugin]);
 
         using (Assert.EnterMultipleScope())
         {
@@ -187,34 +188,101 @@ public sealed class ToolPluginTextFilterTests
     }
 
     [Test]
-    public async Task ACheckWhichCouldNotRunIsMadeUpFor()
+    public async Task APluginWhichCouldNotBeCheckedOffersNoToolsUntilACheckSucceeds()
     {
         using var plugin = await ToolPluginSample.LoadAsync(changes: $"TOOLS.look_up.DescriptionForLLM = \"{PASSAGE}\"");
         using var runtime = new SwitchableRuntime(new FakeRuntime(PASSAGE));
         using var rustService = new RustService(runtime);
-        var textFilter = CreateFilter(rustService);
+        var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
+        settingsManager.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_TOOL_PLUGINS_2026);
+        var textFilter = CreateFilter(rustService, settingsManager);
+        var toolSource = CreateToolSource(settingsManager, textFilter, plugin);
 
         runtime.IsReachable = false;
-        await textFilter.FilterAsync([plugin], retryUnchecked: false);
+        var hasFilteredTheNewPlugin = await textFilter.FilterAsync([plugin]);
         var textsWithoutCheck = TextsOf(textFilter, plugin);
+        var toolsWithoutCheck = toolSource.GetContribution().Implementations;
+        var hasFilteredWhileUnreachable = await textFilter.FilterAsync([plugin]);
 
         runtime.IsReachable = true;
-        var hasFilteredWithoutRetry = await textFilter.FilterAsync([plugin], retryUnchecked: false);
-        var hasFilteredWithRetry = await textFilter.FilterAsync([plugin], retryUnchecked: true);
+        var hasFilteredOnceReachable = await textFilter.FilterAsync([plugin]);
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(hasFilteredTheNewPlugin, Is.True, "The plugin page has to tell the user that the check could not run.");
             Assert.That(textsWithoutCheck.WasChecked, Is.False);
             Assert.That(textsWithoutCheck.HasFindings, Is.False);
-            Assert.That(textsWithoutCheck.Manifest.Tools.Single().DescriptionForLLM, Is.EqualTo(PASSAGE), "As everywhere in AI Studio, the content is used as it is when the check cannot run.");
-            Assert.That(hasFilteredWithoutRetry, Is.False);
-            Assert.That(hasFilteredWithRetry, Is.True);
+            Assert.That(toolsWithoutCheck, Is.Empty, "The unchecked texts would reach the model with every request.");
+            Assert.That(hasFilteredWhileUnreachable, Is.False, "A check which fails once more changes nothing, so that announcing the change cannot start the next try.");
+            Assert.That(hasFilteredOnceReachable, Is.True);
             Assert.That(TextsOf(textFilter, plugin).WasChecked, Is.True);
             Assert.That(ToolOf(textFilter, plugin).DescriptionForLLM, Is.EqualTo(FakeRuntime.REDACTION_MARKER));
+            Assert.That(toolSource.GetContribution().Implementations.Select(implementation => implementation.ImplementationKey), Is.EqualTo(new[] { "glossary__look_up" }));
         }
     }
 
-    private static ToolPluginTextFilter CreateFilter(RustService rustService) => new(new PromptInjectionGuardService(rustService, new SettingsManager(NullLogger<SettingsManager>.Instance, null!), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance));
+    [Test]
+    public async Task TheTextsOfTheConnectionsAreCheckedAsWell()
+    {
+        using var plugin = await ToolPluginSample.LoadAsync(changes: $$"""
+            CONNECTIONS = {
+                hr_db = { Name = "HR database {{PASSAGE}}", Fields = {
+                    server = { Title = "Server" },
+                    password = { Title = "Password {{PASSAGE}}", Secret = true },
+                } },
+            }
+            """);
+        using var rustService = new RustService(new FakeRuntime(PASSAGE));
+        var textFilter = CreateFilter(rustService);
+
+        await textFilter.FilterAsync([plugin]);
+
+        var texts = TextsOf(textFilter, plugin);
+        var connection = texts.Manifest.Connections.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(connection.Name, Is.EqualTo($"HR database {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(connection.Fields.Select(field => field.Title), Is.EqualTo(new[] { $"Password {FakeRuntime.REDACTION_MARKER}", "Server" }));
+            Assert.That(connection.Fields.Select(field => field.SettingName), Is.EqualTo(new[] { "hr_db.password", "hr_db.server" }), "The settings keep their names.");
+            Assert.That(texts.ChangedConnectionKeys, Is.EqualTo(new[] { "hr_db" }));
+            Assert.That(texts.ChangedNames, Is.EqualTo(new[] { $"HR database {FakeRuntime.REDACTION_MARKER}" }));
+            Assert.That(texts.ChangedToolKeys, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task TheJustificationOfAPermissionIsCheckedAsWell()
+    {
+        using var plugin = await ToolPluginSample.LoadAsync();
+        var manifest = plugin.Manifest with { Permissions = [new TestPermission("hr_read", "DATABASE", $"Reads the employees. {PASSAGE}", null)] };
+        var collectedTexts = new List<string>();
+
+        var rewriter = new ToolPluginTextRewriter(plugin.Name, (text, _) =>
+        {
+            collectedTexts.Add(text);
+            return text.Replace(PASSAGE, FakeRuntime.REDACTION_MARKER, StringComparison.Ordinal);
+        });
+
+        var permission = rewriter.Rewrite(manifest).Permissions.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(collectedTexts, Does.Contain($"Reads the employees. {PASSAGE}"));
+            Assert.That(permission, Is.TypeOf<TestPermission>(), "The capability of the permission still gets its own type.");
+            Assert.That(permission.Justification, Is.EqualTo($"Reads the employees. {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(permission.Key, Is.EqualTo("hr_read"));
+            Assert.That(rewriter.ChangedPermissionKeys, Is.EqualTo(new[] { "hr_read" }));
+        }
+    }
+
+    private static ToolPluginTextFilter CreateFilter(RustService rustService, SettingsManager? settingsManager = null) => new(new PromptInjectionGuardService(rustService, settingsManager ?? new SettingsManager(NullLogger<SettingsManager>.Instance, null!), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance));
+
+    private static PluginToolSource CreateToolSource(SettingsManager settingsManager, ToolPluginTextFilter textFilter, PluginTools plugin)
+    {
+        var capabilities = new ToolPluginCapabilities([]);
+        var trustService = new ToolPluginTrustService(settingsManager, capabilities, NullLogger<ToolPluginTrustService>.Instance);
+        trustService.SetPlugins([new ToolPluginCandidate(plugin, 1)]);
+        return new PluginToolSource(trustService, textFilter, capabilities, new ToolPluginRuntime(capabilities, NullLogger<ToolPluginRuntime>.Instance));
+    }
 
     private static ToolPluginFilteredTexts TextsOf(ToolPluginTextFilter textFilter, PluginTools plugin)
     {
@@ -223,6 +291,11 @@ public sealed class ToolPluginTextFilterTests
     }
 
     private static ToolPluginTool ToolOf(ToolPluginTextFilter textFilter, PluginTools plugin) => TextsOf(textFilter, plugin).Manifest.Tools.Single();
+
+    /// <summary>
+    /// A permission of a kind which no capability of AI Studio provides.
+    /// </summary>
+    private sealed record TestPermission(string Key, string Kind, string Justification, string? ConnectionKey) : ToolPluginPermission(Key, Kind, Justification, ConnectionKey);
 
     /// <summary>
     /// A runtime which a test makes unreachable for a while.

@@ -52,7 +52,7 @@ public sealed class ToolPluginCoordinator : IMessageBusReceiver
         {
             this.trustService.SetPlugins(candidates);
             if (this.trustService.IsPreviewEnabled)
-                await this.textFilter.FilterAsync(candidates.Select(candidate => candidate.Plugin).ToList(), retryUnchecked: true);
+                await this.textFilter.FilterAsync(candidates.Select(candidate => candidate.Plugin).ToList());
 
             this.toolRegistry.Rebuild();
         }
@@ -112,7 +112,9 @@ public sealed class ToolPluginCoordinator : IMessageBusReceiver
     /// <remarks>
     /// Every change of any setting ends up here, and most of them change nothing for tool plugins. Only
     /// when something did change, everybody hears about the settings once more. That message comes back
-    /// here as well, finds nothing left to do, and ends it.
+    /// here as well, finds nothing left to do, and ends it.<br/><br/>
+    /// It also checks the texts of a plugin again for which the filter could not run before, since such
+    /// a plugin is not offered. A check which fails once more counts as no change, see ToolPluginTextFilter.
     /// </remarks>
     internal async Task FollowSettingsAsync()
     {
@@ -134,7 +136,7 @@ public sealed class ToolPluginCoordinator : IMessageBusReceiver
                         await this.settingsManager.StoreSettings();
                 }
 
-                if (await this.textFilter.FilterAsync(this.trustService.Candidates.Select(candidate => candidate.Plugin).ToList(), retryUnchecked: false))
+                if (await this.textFilter.FilterAsync(this.trustService.Candidates.Select(candidate => candidate.Plugin).ToList()))
                 {
                     this.toolRegistry.Rebuild();
                     hasChanged = true;

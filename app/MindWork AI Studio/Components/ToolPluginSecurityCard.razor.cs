@@ -32,6 +32,14 @@ public partial class ToolPluginSecurityCard : MSGComponentBase
     private bool showSecurityCard;
     private bool showMetadata;
 
+    /// <summary>
+    /// The texts of the plugin after the filter went over them, or null while they were not checked yet.
+    /// </summary>
+    /// <remarks>
+    /// Never the texts of the manifest: the user reads only what the filter saw, see ToolPluginTextFilter.
+    /// </remarks>
+    private ToolPluginFilteredTexts? Texts => this.TextFilter.TryGet(this.Plugin, out var texts) ? texts : null;
+
     #region Overrides of MSGComponentBase
 
     protected override async Task OnInitializedAsync()

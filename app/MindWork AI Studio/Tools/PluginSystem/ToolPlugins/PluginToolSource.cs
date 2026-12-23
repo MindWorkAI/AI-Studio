@@ -10,7 +10,8 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// switched on yet: each tool says itself whether it may be used right now, see
 /// PluginToolImplementation. Two kinds of plugins are left out. One which lost its namespace to another
 /// plugin would only get in its way, since both supply tools of the same names. And one whose texts were
-/// not filtered yet must not reach a model; without the preview, that holds for every plugin.<br/><br/>
+/// not filtered yet, or for which the filter could not run, must not reach a model; without the preview,
+/// that holds for every plugin.<br/><br/>
 /// ToolPluginCoordinator has the registry built again whenever the plugins or their filtered texts change.
 /// </remarks>
 /// <param name="trustService">Knows the running plugins and whether each of them may be used.</param>
@@ -29,14 +30,13 @@ public sealed class PluginToolSource(ToolPluginTrustService trustService, ToolPl
         var collections = new List<IToolCollection>();
         foreach (var plugin in trustService.Candidates.Select(candidate => candidate.Plugin))
         {
-            if (!this.OwnsItsNamespace(plugin) || !textFilter.TryGet(plugin, out var texts))
+            if (!this.OwnsItsNamespace(plugin) || !textFilter.TryGet(plugin, out var texts) || !texts.WasChecked)
                 continue;
 
             var toolsByKey = plugin.Manifest.Tools.ToDictionary(tool => tool.Key, StringComparer.Ordinal);
-            var filteredToolsByKey = texts.Manifest.Tools.ToDictionary(tool => tool.Key, StringComparer.Ordinal);
             foreach (var collection in texts.Manifest.Collections)
             {
-                implementations.AddRange(collection.ToolKeys.Select(key => new PluginToolImplementation(plugin, toolsByKey[key], filteredToolsByKey[key], collection, trustService, capabilities, runtime)));
+                implementations.AddRange(collection.ToolKeys.Select(key => new PluginToolImplementation(plugin, toolsByKey[key], texts.Manifest, collection, trustService, capabilities, runtime)));
                 collections.Add(new PluginToolCollection(collection, collection.ToolKeys.Select(key => toolsByKey[key].Id).ToList()));
             }
         }

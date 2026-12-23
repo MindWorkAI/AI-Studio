@@ -78,7 +78,7 @@ public abstract class PluginToolTestBase : ToolRegistryTestBase
     {
         this.TrustService.SetPlugins(candidates);
         if (this.TrustService.IsPreviewEnabled)
-            await this.TextFilter.FilterAsync(candidates.Select(candidate => candidate.Plugin).ToList(), retryUnchecked: true);
+            await this.TextFilter.FilterAsync(candidates.Select(candidate => candidate.Plugin).ToList());
 
         return this.CreateRegistry([this.toolSource]);
     }
