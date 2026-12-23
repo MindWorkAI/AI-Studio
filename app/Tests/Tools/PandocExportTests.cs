@@ -179,6 +179,43 @@ public sealed partial class PandocExportTests
     [TestCase($"[![A picture]({PIXEL})](https://example.org/b)")]
     public async Task AnEmbeddedImageStays(string markdown) => Assert.That(await this.ReadPageAsync(markdown), Does.Contain($"src=\"{PIXEL}\""));
 
+    [TestCase(@"$\input{/etc/passwd}$", @"\input")]
+    [TestCase(@"$$\input /etc/passwd$$", @"\input")]
+    [TestCase(@"$x \\\input{/etc/passwd}$", @"\input", Description = "Behind a line break of the formula.")]
+    [TestCase(@"$\begin{input}{/etc/passwd}\end{input}$", @"\begin{input}", Description = "An environment runs the command of its name.")]
+    [TestCase(@"$\begin{\iffalse\fi input}{/etc/passwd}$", @"\begin{\iffalse")]
+    [TestCase(@"$\def\x{input}\begin\x{/etc/passwd}$", @"\begin\x")]
+    [TestCase(@"$\csname input\endcsname{/etc/passwd}$", @"\csname")]
+    [TestCase(@"$\UseName{input}{/etc/passwd}$", @"\UseName")]
+    [TestCase("$^^5cinput{/etc/passwd}$", "^^5cinput", Description = "TeX reads ^^5c as a backslash.")]
+    [TestCase(@"$\catcode`!=0 !input{/etc/passwd}$", @"\catcode")]
+    [TestCase(@"$\immediate\write18{id}$", @"\write")]
+    [TestCase(@"$\directlua{os.execute('id')}$", @"\directlua")]
+    [TestCase(@"$\text{\includegraphics{/tmp/a.png}}$", @"\includegraphics")]
+    [TestCase(@"$\text{\href{https://attacker.example}{x}}$", @"\href")]
+    [TestCase("---\ntitle: '$\\input{/etc/passwd}$'\n---\n\nText", @"\input")]
+    public async Task AFormulaReachesNothingBeyondALatexDocument(string markdown, string command)
+    {
+        var document = await this.ReadLatexAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(document, Does.Not.Contain(command));
+            Assert.That(document, Does.Contain(@"\texttt{"), "The formula stays readable as text.");
+        }
+    }
+
+    [TestCase("$E = mc^2$", @"\(E = mc^2\)")]
+    [TestCase(@"$\begin{pmatrix} 1 \\ 2 \end{pmatrix}$", @"\(\begin{pmatrix} 1 \\ 2 \end{pmatrix}\)")]
+    [TestCase(@"$\begin{align*} a &= b \\ c &= d \end{align*}$", @"\begin{align*} a &= b \\ c &= d \end{align*}")]
+    [TestCase(@"$\text{the input } x \\url$", @"\(\text{the input } x \\url\)", Description = "Words are no commands.")]
+    public async Task AnyOtherFormulaStaysInALatexDocument(string markdown, string expected) => Assert.That(await this.ReadLatexAsync(markdown), Does.Contain(expected));
+
+    /// <summary>
+    /// Exports an answer as a LaTeX document, with every line break of its text read as a space.
+    /// </summary>
+    private async Task<string> ReadLatexAsync(string markdown) => (await File.ReadAllTextAsync(await this.ExportAsync(FileExportFormat.LATEX, markdown))).ReplaceLineEndings(" ");
+
     /// <summary>
     /// Exports an answer as a web page, with every line break of its text read as a space.
     /// </summary>
