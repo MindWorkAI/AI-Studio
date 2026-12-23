@@ -79,7 +79,7 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
     /// <summary>
     /// Decides about the running tool plugins again, after the settings changed.
     /// </summary>
-    /// <returns>True when the source or the status of a plugin is another one now.</returns>
+    /// <returns>True when the source, the status, or the reasons of a block of a plugin are other ones now.</returns>
     public bool Refresh()
     {
         lock (this.updateLock)
@@ -88,7 +88,7 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
             var trustByPluginId = ToolPluginTrustRules.Decide(previous.Candidates, this.namespacesOfApp, capabilities, settingsManager);
             this.current = previous with { TrustByPluginId = trustByPluginId };
 
-            return trustByPluginId.Values.Any(trust => previous.TrustByPluginId.GetValueOrDefault(trust.PluginId) is not { } previousTrust || previousTrust.Status != trust.Status || previousTrust.Source != trust.Source);
+            return trustByPluginId.Values.Any(trust => previous.TrustByPluginId.GetValueOrDefault(trust.PluginId) is not { } previousTrust || previousTrust.Status != trust.Status || previousTrust.Source != trust.Source || !previousTrust.BlockReasons.SequenceEqual(trust.BlockReasons));
         }
     }
 
@@ -136,17 +136,31 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
     };
 
     /// <summary>
-    /// Switches a plugin on for the user, and records their consent when the plugin needs it.
+    /// Switches a plugin on for the user, which they need not see first.
     /// </summary>
     /// <remarks>
-    /// The caller names the version the user saw. When the plugin changed while they were reading,
-    /// nothing happens, since nobody read what is running now. A consent replaces the one to an earlier
-    /// version. Whoever calls this for a plugin which ShowsPluginBeforeEnabling names has shown it.
+    /// Refuses a plugin which ShowsPluginBeforeEnabling names, such as one which needs the consent of
+    /// the user: only EnableAfterReviewAsync records that, once the user read what the plugin does.
+    /// </remarks>
+    /// <param name="pluginId">The ID of the plugin.</param>
+    /// <param name="pluginHash">The hash of the version the user switched on.</param>
+    /// <returns>True when the plugin works now. False when the preview is off, the plugin changed or is gone, it is blocked, or the user has to see it first.</returns>
+    public Task<bool> EnableAsync(Guid pluginId, string pluginHash) => this.EnableAsync(pluginId, pluginHash, hasUserSeenPlugin: false);
+
+    /// <summary>
+    /// Switches a plugin on for the user after they read what it does, and records their consent when the plugin needs it.
+    /// </summary>
+    /// <remarks>
+    /// Only ToolPluginConsentDialog calls this. The caller names the version the user saw. When the
+    /// plugin changed while they were reading, nothing happens, since nobody read what is running now. A
+    /// consent replaces the one to an earlier version.
     /// </remarks>
     /// <param name="pluginId">The ID of the plugin.</param>
     /// <param name="pluginHash">The hash of the version the user saw.</param>
     /// <returns>True when the plugin works now. False when the preview is off, the plugin changed or is gone, or it is blocked.</returns>
-    public async Task<bool> EnableAsync(Guid pluginId, string pluginHash)
+    public Task<bool> EnableAfterReviewAsync(Guid pluginId, string pluginHash) => this.EnableAsync(pluginId, pluginHash, hasUserSeenPlugin: true);
+
+    private async Task<bool> EnableAsync(Guid pluginId, string pluginHash, bool hasUserSeenPlugin)
     {
         if (!this.IsPreviewEnabled)
             return false;
@@ -154,6 +168,12 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
         var plugin = this.Candidates.FirstOrDefault(candidate => candidate.Plugin.Id == pluginId && string.Equals(candidate.Plugin.Snapshot.Hash, pluginHash, StringComparison.Ordinal))?.Plugin;
         if (plugin is null || !this.TryGetTrust(plugin, out var trust) || trust.Status is ToolPluginTrustStatus.BLOCKED)
             return false;
+
+        if (!hasUserSeenPlugin && this.ShowsPluginBeforeEnabling(trust))
+        {
+            logger.LogWarning("Did not enable the tool plugin '{PluginName}' (id '{PluginId}'), because the user has to see what it does first.", plugin.Name, pluginId);
+            return false;
+        }
 
         // The lists are replaced instead of changed, since the settings may be written at the same time:
         var data = settingsManager.ConfigurationData;

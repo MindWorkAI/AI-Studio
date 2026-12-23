@@ -13,7 +13,10 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// whether a plugin is trusted, the filtered texts of the plugins, and the tools in the registry.<br/><br/>
 /// Tool plugins load whether their preview is on or not, so that switching it on needs no restart. But
 /// without the preview, nothing is filtered, and the organization enables nothing. Both are made up for
-/// as soon as somebody switches the preview on.
+/// as soon as somebody switches the preview on.<br/><br/>
+/// Every step runs under one semaphore, since the plugin factory and the message bus call in from other
+/// threads. The synchronous steps wait for it without await: their callers in PluginFactory are
+/// synchronous, and nothing under the semaphore waits for them.
 /// </remarks>
 public sealed class ToolPluginCoordinator : IMessageBusReceiver
 {
@@ -71,8 +74,16 @@ public sealed class ToolPluginCoordinator : IMessageBusReceiver
     /// <param name="candidates">All tool plugins which are still running.</param>
     public void PluginsRemoved(IReadOnlyList<ToolPluginCandidate> candidates)
     {
-        this.trustService.SetPlugins(candidates);
-        this.toolRegistry.Rebuild();
+        this.updateSemaphore.Wait();
+        try
+        {
+            this.trustService.SetPlugins(candidates);
+            this.toolRegistry.Rebuild();
+        }
+        finally
+        {
+            this.updateSemaphore.Release();
+        }
     }
 
     /// <summary>
@@ -84,17 +95,25 @@ public sealed class ToolPluginCoordinator : IMessageBusReceiver
     /// <returns>True when the settings were changed and have to be stored, otherwise false.</returns>
     public bool OrganizationRulesSettled()
     {
-        var wereSettingsChanged = false;
-        if (this.trustService.IsPreviewEnabled)
+        this.updateSemaphore.Wait();
+        try
         {
-            this.areActivationsPending = false;
-            wereSettingsChanged = PluginFactory.RefreshToolPluginActivations(this.trustService.Candidates);
-        }
-        else
-            this.areActivationsPending = true;
+            var wereSettingsChanged = false;
+            if (this.trustService.IsPreviewEnabled)
+            {
+                this.areActivationsPending = false;
+                wereSettingsChanged = PluginFactory.RefreshToolPluginActivations(this.trustService.Candidates);
+            }
+            else
+                this.areActivationsPending = true;
 
-        this.trustService.Refresh();
-        return wereSettingsChanged;
+            this.trustService.Refresh();
+            return wereSettingsChanged;
+        }
+        finally
+        {
+            this.updateSemaphore.Release();
+        }
     }
 
     #region IMessageBusReceiver

@@ -68,9 +68,11 @@ public partial class ToolPluginActivation : MSGComponentBase
         if (activationSwitch is { IsLocked: true } or { Plugin: null })
             return;
 
-        if (activationSwitch.ShowsPluginFirst)
+        //
+        // When enabling fails, e.g., because the plugin changed meanwhile, the dialog shows the plugin as
+        // it is now, and says why it cannot be enabled:
+        //
+        if (activationSwitch.ShowsPluginFirst || !await this.TrustService.EnableAsync(this.PluginId, activationSwitch.Plugin.Snapshot.Hash))
             await ToolPluginConsentDialog.ShowAsync(this.DialogService, this.TrustService, this.TextFilter, this.PluginId);
-        else
-            await this.TrustService.EnableAsync(this.PluginId, activationSwitch.Plugin.Snapshot.Hash);
     }
 }

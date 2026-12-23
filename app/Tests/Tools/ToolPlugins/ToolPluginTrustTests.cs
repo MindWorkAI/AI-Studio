@@ -219,6 +219,25 @@ public sealed class ToolPluginTrustTests
     }
 
     [Test]
+    public async Task AnotherReasonOfABlockCountsAsAChange()
+    {
+        using var first = await ToolPluginSample.LoadAsync(name: "First");
+        using var second = await ToolPluginSample.LoadAsync(OTHER_ID, "Second");
+        this.trustService.SetPlugins([new ToolPluginCandidate(first, INSTALLED_BY_USER), new ToolPluginCandidate(second, INSTALLED_BY_USER)]);
+        var statusBefore = this.TrustOf(first).Status;
+
+        this.Rules.AllowUserInstalledToolPlugins = false;
+        var hasChanged = this.trustService.Refresh();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(statusBefore, Is.EqualTo(ToolPluginTrustStatus.BLOCKED));
+            Assert.That(this.TrustOf(first).Status, Is.EqualTo(ToolPluginTrustStatus.BLOCKED));
+            Assert.That(hasChanged, Is.True, "The plugin page has to show the new reason.");
+        }
+    }
+
+    [Test]
     public void EveryReasonHasATextOfItsOwn()
     {
         var texts = Enum.GetValues<ToolPluginBlockReasonKind>().Select(kind => new ToolPluginBlockReason(kind, "the subject", "the detail").Describe()).ToList();
@@ -241,7 +260,7 @@ public sealed class ToolPluginTrustTests
         this.trustService.SetPlugins([new ToolPluginCandidate(plugin, INSTALLED_BY_USER)]);
         var statusBefore = this.TrustOf(plugin).Status;
 
-        var isTrusted = await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        var isTrusted = await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
 
         var consent = this.settingsManager.ConfigurationData.ToolPluginConsents.Single();
         using (Assert.EnterMultipleScope())
@@ -262,17 +281,52 @@ public sealed class ToolPluginTrustTests
     }
 
     [Test]
+    public async Task OnlyTheReviewRecordsAConsent()
+    {
+        using var plugin = await ToolPluginSample.LoadAsync();
+        this.trustService.SetPlugins([new ToolPluginCandidate(plugin, INSTALLED_BY_USER)]);
+
+        var isTrusted = await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isTrusted, Is.False);
+            Assert.That(this.TrustOf(plugin).Status, Is.EqualTo(ToolPluginTrustStatus.NEEDS_CONSENT));
+            Assert.That(this.settingsManager.ConfigurationData.ToolPluginConsents, Is.Empty, "Nobody read what the plugin does.");
+            Assert.That(this.settingsManager.ConfigurationData.EnabledPlugins, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task APluginOfTheOrganizationIsIntroducedBeforeItCanBeSwitchedOnDirectly()
+    {
+        using var plugin = await ToolPluginSample.LoadAsync();
+        this.trustService.SetPlugins([new ToolPluginCandidate(plugin, DEPLOYED)]);
+
+        var isEnabledWithoutReview = await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.trustService.DisableAsync(plugin.Id);
+        var isEnabledOnceIntroduced = await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isEnabledWithoutReview, Is.False);
+            Assert.That(isEnabledOnceIntroduced, Is.True);
+        }
+    }
+
+    [Test]
     public async Task SwitchingAPluginOffKeepsTheConsent()
     {
         using var plugin = await ToolPluginSample.LoadAsync();
         this.trustService.SetPlugins([new ToolPluginCandidate(plugin, INSTALLED_BY_USER)]);
         var showsPluginBefore = this.trustService.ShowsPluginBeforeEnabling(this.TrustOf(plugin));
-        await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
 
         await this.trustService.DisableAsync(plugin.Id);
         var isUsableWhileOff = this.trustService.IsUsable(plugin);
         var showsPluginAgain = this.trustService.ShowsPluginBeforeEnabling(this.TrustOf(plugin));
-        await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
 
         using (Assert.EnterMultipleScope())
         {
@@ -290,8 +344,8 @@ public sealed class ToolPluginTrustTests
         using var plugin = await ToolPluginSample.LoadAsync();
         this.trustService.SetPlugins([new ToolPluginCandidate(plugin, DEPLOYED)]);
 
-        await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
-        await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
 
         using (Assert.EnterMultipleScope())
         {
@@ -307,7 +361,7 @@ public sealed class ToolPluginTrustTests
         using var newVersion = await ToolPluginSample.LoadAsync(changes: "-- A new version.");
         this.trustService.SetPlugins([new ToolPluginCandidate(plugin, DEPLOYED)]);
         var showsPluginBefore = this.trustService.ShowsPluginBeforeEnabling(this.TrustOf(plugin));
-        await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
         var showsPluginAgain = this.trustService.ShowsPluginBeforeEnabling(this.TrustOf(plugin));
 
         this.trustService.SetPlugins([new ToolPluginCandidate(newVersion, DEPLOYED)]);
@@ -351,11 +405,11 @@ public sealed class ToolPluginTrustTests
         using var plugin = await ToolPluginSample.LoadAsync();
         using var changedPlugin = await ToolPluginSample.LoadAsync(changes: "TOOLS.look_up.DescriptionForLLM = 'Finds every term.'");
         this.trustService.SetPlugins([new ToolPluginCandidate(plugin, INSTALLED_BY_USER)]);
-        await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
 
         this.trustService.SetPlugins([new ToolPluginCandidate(changedPlugin, INSTALLED_BY_USER)]);
         var trustOfTheChange = this.TrustOf(changedPlugin);
-        await this.trustService.EnableAsync(changedPlugin.Id, changedPlugin.Snapshot.Hash);
+        await this.trustService.EnableAfterReviewAsync(changedPlugin.Id, changedPlugin.Snapshot.Hash);
 
         using (Assert.EnterMultipleScope())
         {
@@ -402,7 +456,7 @@ public sealed class ToolPluginTrustTests
         using var runningPlugin = await ToolPluginSample.LoadAsync(changes: "-- Changed while the user was reading.");
         this.trustService.SetPlugins([new ToolPluginCandidate(runningPlugin, INSTALLED_BY_USER)]);
 
-        var isTrusted = await this.trustService.EnableAsync(seenPlugin.Id, seenPlugin.Snapshot.Hash);
+        var isTrusted = await this.trustService.EnableAfterReviewAsync(seenPlugin.Id, seenPlugin.Snapshot.Hash);
 
         using (Assert.EnterMultipleScope())
         {
@@ -419,7 +473,7 @@ public sealed class ToolPluginTrustTests
         using var plugin = await ToolPluginSample.LoadAsync(permissions: READ_PERMISSION);
         this.trustService.SetPlugins([new ToolPluginCandidate(plugin, INSTALLED_BY_USER)]);
 
-        var isTrusted = await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        var isTrusted = await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
 
         using (Assert.EnterMultipleScope())
         {
@@ -435,7 +489,7 @@ public sealed class ToolPluginTrustTests
         using var plugin = await ToolPluginSample.LoadAsync();
         this.trustService.SetPlugins([new ToolPluginCandidate(plugin, DEPLOYED)]);
 
-        var isTrusted = await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        var isTrusted = await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
 
         using (Assert.EnterMultipleScope())
         {
@@ -495,7 +549,7 @@ public sealed class ToolPluginTrustTests
     {
         using var plugin = await ToolPluginSample.LoadAsync();
         this.trustService.SetPlugins([new ToolPluginCandidate(plugin, INSTALLED_BY_USER)]);
-        await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
         var isUsableWithPreview = this.trustService.IsUsable(plugin);
 
         this.settingsManager.ConfigurationData.App.EnabledPreviewFeatures.Clear();
@@ -521,7 +575,7 @@ public sealed class ToolPluginTrustTests
         this.settingsManager.ConfigurationData.App.EnabledPreviewFeatures.Clear();
         this.trustService.SetPlugins([new ToolPluginCandidate(plugin, INSTALLED_BY_USER)]);
 
-        var isTrusted = await this.trustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        var isTrusted = await this.trustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
 
         using (Assert.EnterMultipleScope())
         {

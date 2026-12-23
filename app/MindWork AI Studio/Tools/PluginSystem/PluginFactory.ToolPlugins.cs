@@ -48,6 +48,12 @@ public static partial class PluginFactory
         var activations = PluginActivations.Apply(activationCandidates, data.ToolPlugins.ApprovedToolPlugins, data.AppliedEnterpriseToolPluginActivations, data.EnabledPlugins, "tool plugin");
         ENFORCED_TOOL_PLUGIN_ACTIVATIONS = activations.Enforced;
         DEFAULT_TOOL_PLUGIN_ACTIVATIONS = activations.Defaults;
+        if (activations.WereSettingsChanged)
+        {
+            data.AppliedEnterpriseToolPluginActivations = activations.AppliedActivations;
+            data.EnabledPlugins = activations.EnabledPlugins;
+        }
+
         return activations.WereSettingsChanged;
     }
 

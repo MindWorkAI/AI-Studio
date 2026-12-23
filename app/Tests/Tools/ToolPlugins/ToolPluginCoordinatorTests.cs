@@ -135,7 +135,7 @@ public sealed class ToolPluginCoordinatorTests
         this.settingsManager.ConfigurationData.ToolPlugins.ApprovedToolPlugins.Add(new() { PluginHash = plugin.Snapshot.Hash, Activate = true, AllowUserOverride = true });
         await this.coordinator.PluginsStartedAsync([new ToolPluginCandidate(plugin, DEPLOYED)]);
         var wereSettingsChanged = this.coordinator.OrganizationRulesSettled();
-        var enabledWithoutPreview = this.settingsManager.ConfigurationData.EnabledPlugins.ToList();
+        var enabledWithoutPreview = this.settingsManager.ConfigurationData.EnabledPlugins;
 
         this.SwitchPreviewOn();
         await this.coordinator.FollowSettingsAsync();
@@ -143,7 +143,7 @@ public sealed class ToolPluginCoordinatorTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(wereSettingsChanged, Is.False);
-            Assert.That(enabledWithoutPreview, Is.Empty);
+            Assert.That(enabledWithoutPreview, Is.Empty, "The list is replaced as a whole, never changed, since others read it meanwhile.");
             Assert.That(this.settingsManager.ConfigurationData.EnabledPlugins, Is.EqualTo(new[] { plugin.Id }));
             Assert.That(this.trustService.IsUsable(plugin), Is.True);
         }

@@ -45,7 +45,7 @@ public sealed class ToolPluginReviewTests : PluginToolTestBase
         using var plugin = await ToolPluginSample.LoadAsync();
         using var changedPlugin = await ToolPluginSample.LoadAsync(changes: "-- Changed.");
         await this.CreateRegistryAsync(new ToolPluginCandidate(plugin, INSTALLED_BY_USER));
-        await this.TrustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.TrustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
         var switchBefore = this.SwitchOf(plugin);
 
         await this.CreateRegistryAsync(new ToolPluginCandidate(changedPlugin, INSTALLED_BY_USER));
@@ -61,7 +61,7 @@ public sealed class ToolPluginReviewTests : PluginToolTestBase
         await this.CreateRegistryAsync(new ToolPluginCandidate(plugin, DEPLOYED));
         var switchBefore = this.SwitchOf(plugin);
 
-        await this.TrustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.TrustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
         await this.TrustService.DisableAsync(plugin.Id);
 
         AssertSwitch(switchBefore, isOn: false, isLocked: false, showsPluginFirst: true, "Enable plugin");
@@ -103,7 +103,7 @@ public sealed class ToolPluginReviewTests : PluginToolTestBase
         await this.CreateRegistryAsync(new ToolPluginCandidate(plugin, INSTALLED_BY_USER));
         var review = this.ReviewOf(plugin);
 
-        await this.TrustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.TrustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
         var reviewAfterConsent = review.Update(this.TrustService);
 
         using (Assert.EnterMultipleScope())
@@ -122,7 +122,7 @@ public sealed class ToolPluginReviewTests : PluginToolTestBase
         using var plugin = await ToolPluginSample.LoadAsync();
         using var changedPlugin = await ToolPluginSample.LoadAsync(changes: "COLLECTIONS.glossary.DataSecurity = 'ALLOW_ANY'");
         await this.CreateRegistryAsync(new ToolPluginCandidate(plugin, INSTALLED_BY_USER));
-        await this.TrustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.TrustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
         await this.CreateRegistryAsync(new ToolPluginCandidate(changedPlugin, INSTALLED_BY_USER));
 
         var review = this.ReviewOf(changedPlugin);
@@ -141,7 +141,7 @@ public sealed class ToolPluginReviewTests : PluginToolTestBase
         using var plugin = await ToolPluginSample.LoadAsync();
         using var newVersion = await ToolPluginSample.LoadAsync(changes: "-- A new version.");
         await this.CreateRegistryAsync(new ToolPluginCandidate(plugin, INSTALLED_BY_USER));
-        await this.TrustService.EnableAsync(plugin.Id, plugin.Snapshot.Hash);
+        await this.TrustService.EnableAfterReviewAsync(plugin.Id, plugin.Snapshot.Hash);
 
         // The department hands out the plugin from now on, and the user switched it off before:
         await this.TrustService.DisableAsync(plugin.Id);

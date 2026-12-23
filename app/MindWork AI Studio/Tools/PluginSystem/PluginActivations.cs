@@ -15,16 +15,20 @@ internal static class PluginActivations
     /// <remarks>
     /// Approving a plugin only states that it is safe. Whether it is enabled is a second decision, and
     /// an organization expresses it with the Activate field of an approval. Without that field nothing
-    /// changes: the plugin is approved, and the user switches it on.
+    /// changes: the plugin is approved, and the user switches it on.<br/><br/>
+    /// The lists of the settings are never changed here, only copied: the plugin page and every request
+    /// read them meanwhile, from other threads. The caller assigns the new lists, see PluginActivationResult.
     /// </remarks>
     /// <param name="plugins">The running plugins of one type.</param>
     /// <param name="approvals">The approvals for plugins of this type, one per hash.</param>
-    /// <param name="appliedActivations">The hashes whose default was applied already. This method keeps the list up to date.</param>
-    /// <param name="enabledPlugins">The plugins the user enabled. This method adds those which a default enables.</param>
+    /// <param name="currentAppliedActivations">The hashes whose default was applied already.</param>
+    /// <param name="currentEnabledPlugins">The plugins the user enabled.</param>
     /// <param name="pluginKind">The type of the plugins, for the log, such as 'assistant plugin'.</param>
-    /// <returns>Which plugins the organization enabled.</returns>
-    public static PluginActivationResult Apply(IEnumerable<PluginActivationCandidate> plugins, IEnumerable<IPluginApproval> approvals, List<string> appliedActivations, List<Guid> enabledPlugins, string pluginKind)
+    /// <returns>Which plugins the organization enabled, and the new lists.</returns>
+    public static PluginActivationResult Apply(IEnumerable<PluginActivationCandidate> plugins, IEnumerable<IPluginApproval> approvals, IReadOnlyList<string> currentAppliedActivations, IReadOnlyList<Guid> currentEnabledPlugins, string pluginKind)
     {
+        var appliedActivations = currentAppliedActivations.ToList();
+        var enabledPlugins = currentEnabledPlugins.ToList();
         var approvalsByHash = new Dictionary<string, IPluginApproval>(StringComparer.Ordinal);
         foreach (var approval in approvals)
             approvalsByHash[PluginApprovals.NormalizeHash(approval.PluginHash)] = approval;
@@ -91,7 +95,7 @@ internal static class PluginActivations
         if (leftOverActivations.Count > 0)
             LOG.LogInformation($"Forgot {leftOverActivations.Count} applied organization default(s) for activations of the kind '{pluginKind}', because your organization does not ask for them anymore.");
 
-        return new PluginActivationResult(enforcedActivations, defaultActivations, wereSettingsChanged);
+        return new PluginActivationResult(enforcedActivations, defaultActivations, wereSettingsChanged, appliedActivations, enabledPlugins);
     }
 
     private static bool IsDefaultActivation(Dictionary<string, IPluginApproval> approvalsByHash, string pluginHash)

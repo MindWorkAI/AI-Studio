@@ -67,6 +67,12 @@ public static partial class PluginFactory
         var activations = PluginActivations.Apply(candidates, data.AssistantPluginAudit.EnterpriseApprovedPlugins, data.AppliedEnterpriseAssistantActivations, data.EnabledPlugins, "assistant plugin");
         ENFORCED_ASSISTANT_ACTIVATIONS = activations.Enforced;
         DEFAULT_ASSISTANT_ACTIVATIONS = activations.Defaults;
+        if (activations.WereSettingsChanged)
+        {
+            data.AppliedEnterpriseAssistantActivations = activations.AppliedActivations;
+            data.EnabledPlugins = activations.EnabledPlugins;
+        }
+
         return activations.WereSettingsChanged;
     }
 

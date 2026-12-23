@@ -101,7 +101,7 @@ public partial class ToolPluginConsentDialog : MSGComponentBase
         this.hasFailed = false;
         try
         {
-            if (await this.TrustService.EnableAsync(this.review.Plugin.Id, this.review.Plugin.Snapshot.Hash))
+            if (await this.TrustService.EnableAfterReviewAsync(this.review.Plugin.Id, this.review.Plugin.Snapshot.Hash))
             {
                 this.MudDialog.Close(DialogResult.Ok(true));
                 return;
