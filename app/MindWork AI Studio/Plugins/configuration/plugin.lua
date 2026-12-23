@@ -954,8 +954,8 @@ CONFIG["SETTINGS"] = {}
 --
 -- Configure the Word template (.docx, .dotx) the result files are written into, when their
 -- format is MICROSOFT_WORD. The result files then keep the styles, the page layout, the headers
--- and footers, and the logos of the template, and AI Studio writes them without Pandoc. Leave it
--- empty for no template. Requires AI Studio v26.12.1 or newer; older versions ignore it.
+-- and footers, and the logos of the template, and AI Studio needs Pandoc only for their
+-- formulas. Leave it empty for no template. Requires AI Studio v26.12.1 or newer; older versions ignore it.
 --
 -- Users choose the template from the Word templates among their document templates, see
 -- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
