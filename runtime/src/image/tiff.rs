@@ -63,11 +63,18 @@ pub(super) fn decode_large_image<R: Read + Seek>(source: &mut FileSource<R>, lon
     let mut buffered_bytes = band_bytes.saturating_add(row_bytes_of_image).saturating_add(stored_chunk_row_bytes);
 
     //
-    // Only a chunk which is compressed as JPEG is decoded as a whole before the decoder hands it out:
+    // Only a chunk which is compressed as JPEG is decoded as a whole before the decoder hands it out. A
+    // tile always has all of its rows, but a strip ends with the image: to put all rows into one strip,
+    // many programs claim more than four billion rows for it:
     //
     let compression = decoder.find_tag_unsigned::<u16>(Tag::Compression).map_err(decoding_failure)?;
     if compression == Some(CompressionMethod::ModernJPEG.to_u16()) {
-        let chunk_bytes = stored_chunk_row_bytes.saturating_mul(u64::from(chunk_height));
+        let stored_rows = match decoder.get_chunk_type() {
+            ChunkType::Strip => chunk_height.min(height),
+            ChunkType::Tile => chunk_height,
+        };
+
+        let chunk_bytes = stored_chunk_row_bytes.saturating_mul(u64::from(stored_rows));
         let data_bytes = largest_chunk_data(&mut decoder).map_err(decoding_failure)?;
         buffered_bytes = buffered_bytes.saturating_add(chunk_bytes).saturating_add(data_bytes.saturating_mul(JPEG_DATA_COPIES));
     }
@@ -181,12 +188,20 @@ pub(super) mod tests {
 
     /// Chunks which are much smaller than the image, which do not fill it evenly, and which hold all
     /// of it at once.
-    const EVERY_LAYOUT: [Layout; 6] = [Layout::Strips(1), Layout::Strips(10), Layout::Strips(HEIGHT), Layout::Tiles(16, 16), Layout::Tiles(64, 32), Layout::Tiles(320, 96)];
+    const EVERY_LAYOUT: [Layout; 7] = [
+        Layout::Strips(1),
+        Layout::Strips(10),
+        Layout::Strips(HEIGHT),
+        Layout::Strips(u32::MAX),
+        Layout::Tiles(16, 16),
+        Layout::Tiles(64, 32),
+        Layout::Tiles(320, 96),
+    ];
 
     /// How the rows are spread over the chunks of a file.
     #[derive(Debug, Clone, Copy)]
     pub(in crate::image) enum Layout {
-        /// Strips with this many rows. The last one may have fewer.
+        /// Strips with this many rows. The last one, which may be the only one, may have fewer.
         Strips(u32),
 
         /// Tiles with this width and height. All of them have the same size.
@@ -417,10 +432,10 @@ pub(super) mod tests {
         //
         // JPEG is the only compression whose chunks are decoded as a whole. Each one is an image:
         //
-        for layout in [Layout::Strips(HEIGHT), Layout::Tiles(64, 32)] {
+        for layout in [Layout::Strips(HEIGHT), Layout::Strips(u32::MAX), Layout::Tiles(64, 32)] {
             let image = jpeg_image(layout);
             let (width, height) = match layout {
-                Layout::Strips(rows) => (WIDTH, rows),
+                Layout::Strips(rows) => (WIDTH, rows.min(HEIGHT)),
                 Layout::Tiles(width, height) => (width, height),
             };
 
