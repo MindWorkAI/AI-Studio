@@ -9,8 +9,9 @@ let mathJaxReadyPromise = null
 let batchScheduled = false
 let typesetInProgress = false
 
-// The attributes through which a formula could load something, lead somewhere, or run code:
-const FORBIDDEN_MATH_ATTRIBUTES = ['href', 'src', 'altimg', 'style', 'background', 'class', 'id']
+// The attributes through which a formula could load something, lead somewhere, run code, or style more than itself. MathJax puts the
+// values of the four font attributes into a style as they are, so what follows a semicolon there becomes a style of its own.
+const FORBIDDEN_MATH_ATTRIBUTES = ['href', 'src', 'altimg', 'style', 'background', 'class', 'id', 'fontfamily', 'fontsize', 'fontweight', 'fontstyle']
 
 // A formula comes from a model, which a prompt injection may steer. TeX itself loads nothing, but \mmlToken lets a formula set
 // the attributes of its MathML elements: an image or a style with an address would load it without a click, and a link could run
