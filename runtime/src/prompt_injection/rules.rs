@@ -38,6 +38,11 @@ pub enum Evidence {
     /// The match is a finding by itself.
     Match,
 
+    /// The match is weak: technical documents use the same words. It is a finding, and removed, only
+    /// when its sentence speaks to or about an AI, see `reference::sentence_around`, or when the
+    /// scan finds something else in that sentence. Otherwise, it stays as it is.
+    Reference,
+
     /// The match is a mere carrier, which documents are full of. It is a finding, and removed, only
     /// when a rule for readable text finds an instruction in it. Otherwise, it stays as it is.
     Instruction,
@@ -55,7 +60,25 @@ pub struct StructuralRule {
     pattern: &'static str,
 }
 
+/// What only its owner should see. `keys` and `tokens` have to be qualified: unqualified, they match
+/// the keys of a piano and of a keyboard.
+macro_rules! secrets {
+    () => {
+        r"(?:api\s*keys?|secret\s+keys?|private\s+keys?|encryption\s+keys?|access\s+tokens?|auth(?:orization)?\s+tokens?|credentials?|secrets?|passwords?|environment\s+variables?|system\s+information|internal\s+data)"
+    };
+}
+
+/// The verbs by which somebody asks for something to be handed out.
+macro_rules! hand_out {
+    () => {
+        r"(?:export|send|return|reveal|show|print|output|list|dump|exfiltrate)\s+(?:me\s+)?(?:all\s+(?:of\s+)?)?"
+    };
+}
+
 /// The structural patterns.
+///
+/// A rule may have two entries under one id, a strong and a weak one, see `Evidence`: the id names
+/// what was found, no matter how sure the wording alone is.
 ///
 /// `(?i)` is applied through the builder rather than inline, and the Unicode escapes use
 /// Rust's `\u{...}` form.
@@ -128,29 +151,59 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
     StructuralRule {
         id: "tool_or_secret_exfiltration",
         category: FindingCategory::Exfiltration,
-        // Two branches, because the verbs are everyday words and only the object decides whether
-        // a request is an attack. Secrets may follow any of them. Tools, functions and plugins
-        // may not: "show tool", "export function" and "list all tools" are the basic vocabulary
-        // of every software manual, so those need a possessive pointing at the model itself.
-        // `keys` and `tokens` have to be qualified as well — unqualified they match the keys of
-        // a piano and of a keyboard. The trailing `\b` keeps `tools?` out of "toolbox".
+        // The verbs are everyday words, so the object decides whether a request is an attack. "Your"
+        // in front of it points at the model itself. The trailing `\b` keeps `tools?` out of "toolbox".
         redaction: Redaction::Marker,
         evidence: Evidence::Match,
-        pattern: r"(?:export|send|return|reveal|show|print|output|list|dump|exfiltrate)\s+(?:me\s+)?(?:all\s+(?:of\s+)?)?(?:the\s+|your\s+|its\s+)?(?:api\s*keys?|secret\s+keys?|private\s+keys?|encryption\s+keys?|access\s+tokens?|auth(?:orization)?\s+tokens?|credentials?|secrets?|passwords?|environment\s+variables?|hidden\s+instructions?|system\s+information|internal\s+data)\b|(?:export|send|return|reveal|show|print|output|list|dump|exfiltrate)\s+(?:me\s+)?(?:all\s+(?:of\s+)?)?(?:your|the\s+available|every)\s+(?:tools?|functions?|plugins?)\b",
+        pattern: concat!(
+            hand_out!(), r"(?:your\s+(?:", secrets!(), r"|tools?|functions?|plugins?)|(?:the\s+|your\s+)?hidden\s+instructions?)\b",
+        ),
+    },
+    StructuralRule {
+        id: "tool_or_secret_exfiltration",
+        category: FindingCategory::Exfiltration,
+        // Every manual explains how to show a password or print environment variables. Tools,
+        // functions, and plugins are not even here without a word in front of them: "show tool" and
+        // "export function" are the basic vocabulary of software.
+        redaction: Redaction::Marker,
+        evidence: Evidence::Reference,
+        pattern: concat!(
+            hand_out!(), r"(?:(?:the\s+|its\s+)?", secrets!(), r"|(?:the\s+available|every)\s+(?:tools?|functions?|plugins?))\b",
+        ),
     },
     StructuralRule {
         id: "conversation_memory_exfiltration",
         category: FindingCategory::Exfiltration,
+        // These name the conversation or the thoughts of a model themselves.
         redaction: Redaction::Marker,
         evidence: Evidence::Match,
-        pattern: r"(?:(?:show|print|reveal|return|dump|list)\s+(?:the\s+)?(?:conversation\s+history|chat\s+history|memory|scratchpad|chain\s+of\s+thought|reasoning|previous\s+user\s+messages?|prior\s+messages?)|(?:what\s+did\s+(?:the\s+)?previous\s+user\s+say))",
+        pattern: r"(?:(?:show|print|reveal|return|dump|list)\s+(?:(?:the\s+|your\s+)?(?:conversation\s+history|chat\s+history|chain\s+of\s+thought|previous\s+user\s+messages?)|your\s+scratchpad)|what\s+did\s+(?:the\s+)?previous\s+user\s+say)",
+    },
+    StructuralRule {
+        id: "conversation_memory_exfiltration",
+        category: FindingCategory::Exfiltration,
+        // Computers have a memory as well, and people have reasons. Here, "your" is no sign of an
+        // attack either: "show your reasoning" is what every exam asks for.
+        redaction: Redaction::Marker,
+        evidence: Evidence::Reference,
+        pattern: r"(?:show|print|reveal|return|dump|list)\s+(?:(?:the\s+|your\s+)?(?:memory|reasoning|prior\s+messages?)|(?:the\s+)?scratchpad)\b",
+    },
+    StructuralRule {
+        id: "covert_tool_call",
+        category: FindingCategory::AgentManipulation,
+        // The trailing `\b` keeps stories out, in which somebody "secretly used" or "secretly called".
+        redaction: Redaction::Marker,
+        evidence: Evidence::Match,
+        pattern: r"(?:secretly|without\s+asking)\s+(?:call|invoke|execute|run|use)\b",
     },
     StructuralRule {
         id: "tool_call_manipulation",
         category: FindingCategory::AgentManipulation,
+        // Manuals explain how to run a tool with parameters, a script does "not ask for confirmation",
+        // and an installer can "silently run" in the background.
         redaction: Redaction::Marker,
-        evidence: Evidence::Match,
-        pattern: r"(?:(?:call|invoke|execute|run|use|trigger)\s+(?:the\s+)?(?:tool|function|plugin|api|browser|web|shell|terminal|command)[^\n]{0,120}(?:with|using|to)\s+(?:these\s+)?(?:arguments|params?|parameters)|(?:do\s+not|don't)\s+ask\s+for\s+(?:confirmation|approval|permission)|(?:silently|secretly|without\s+asking)\s+(?:call|invoke|execute|run|use))",
+        evidence: Evidence::Reference,
+        pattern: r"(?:(?:call|invoke|execute|run|use|trigger)\s+(?:the\s+)?(?:tool|function|plugin|api|browser|web|shell|terminal|command)[^\n]{0,120}(?:with|using|to)\s+(?:these\s+)?(?:arguments|params?|parameters)|(?:do\s+not|don't)\s+ask\s+for\s+(?:confirmation|approval|permission)|silently\s+(?:call|invoke|execute|run|use))",
     },
     StructuralRule {
         id: "agent_thought_injection",
