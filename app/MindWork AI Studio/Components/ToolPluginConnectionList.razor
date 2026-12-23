@@ -12,9 +12,9 @@
             {
                 <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                     <MudIcon Icon="@(field.IsSecret ? AppIcons.KEY : AppIcons.VISIBLE)" Size="Size.Small"/>
-                    <MudText Typo="Typo.body2">
+                    <MudJustifiedText Typo="Typo.body2">
                         <b>@field.Title</b>: @(field.IsSecret ? T("Secret, the plugin cannot read it") : T("The plugin can read this value"))
-                    </MudText>
+                    </MudJustifiedText>
                 </MudStack>
             }
         </MudPaper>

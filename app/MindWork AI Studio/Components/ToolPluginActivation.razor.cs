@@ -34,6 +34,11 @@ public partial class ToolPluginActivation : MSGComponentBase
     /// </summary>
     private int switchKey;
 
+    /// <summary>
+    /// What the switch shows, asked again whenever the plugins or the settings change.
+    /// </summary>
+    private ToolPluginSwitch activationSwitch = null!;
+
     #region Overrides of MSGComponentBase
 
     protected override async Task OnInitializedAsync()
@@ -42,15 +47,37 @@ public partial class ToolPluginActivation : MSGComponentBase
         await base.OnInitializedAsync();
     }
 
+    protected override void OnParametersSet()
+    {
+        this.activationSwitch = ToolPluginSwitch.Of(this.PluginId, this.TrustService);
+        base.OnParametersSet();
+    }
+
     protected override async Task ProcessIncomingMessage<T>(ComponentBase? sendingComponent, Event triggeredEvent, T? data) where T : default
     {
-        if (triggeredEvent is Event.CONFIGURATION_CHANGED or Event.PLUGINS_RELOADED)
-            await this.InvokeAsync(this.StateHasChanged);
+        // MSGComponentBase renders the component for PLUGINS_RELOADED, which comes here afterward:
+        if (triggeredEvent is not (Event.CONFIGURATION_CHANGED or Event.PLUGINS_RELOADED))
+            return;
+
+        this.activationSwitch = ToolPluginSwitch.Of(this.PluginId, this.TrustService);
+        await this.InvokeAsync(this.StateHasChanged);
     }
 
     #endregion
 
     private async Task SwitchAsync()
+    {
+        try
+        {
+            await this.SwitchCoreAsync();
+        }
+        finally
+        {
+            this.activationSwitch = ToolPluginSwitch.Of(this.PluginId, this.TrustService);
+        }
+    }
+
+    private async Task SwitchCoreAsync()
     {
         // Asked again, since the plugin may be another one than when the switch was rendered:
         var activationSwitch = ToolPluginSwitch.Of(this.PluginId, this.TrustService);

@@ -15,11 +15,12 @@ else
                 <MudText Typo="Typo.subtitle2" Style="hyphens: none; overflow-wrap: anywhere;">@permission.Key</MudText>
                 @foreach (var line in this.Capabilities.DescribeForConsent(permission, this.Manifest))
                 {
+                    @* Not justified: MudJustifiedText sets a style of its own, and a line may hold a long address which has to wrap anywhere. *@
                     <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">@line</MudText>
                 }
                 @if (!string.IsNullOrWhiteSpace(permission.Justification))
                 {
-                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@string.Format(T("Reason given by the author: {0}"), permission.Justification)</MudText>
+                    <MudJustifiedText Typo="Typo.caption" Class="mud-text-secondary">@string.Format(T("Reason given by the author: {0}"), permission.Justification)</MudJustifiedText>
                 }
             </MudPaper>
         }

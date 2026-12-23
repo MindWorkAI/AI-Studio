@@ -108,7 +108,7 @@ public partial class ToolSelection : MSGComponentBase
         : provider.UsedLLMProvider.GetConfidence(this.SettingsManager).Level));
 
     /// <summary>
-    /// Whether every model may get data which is meant for self-hosted providers only.
+    /// Whether every model may get data which is meant for self-hosted providers only, i.e., is self-hosted or trusted by the organization.
     /// </summary>
     private bool AreProvidersTrusted => this.AllProviders.All(provider => provider.IsTrustedForDataSourceSecurityChecks(this.SettingsManager));
 
@@ -272,8 +272,8 @@ public partial class ToolSelection : MSGComponentBase
 
         if (!ToolSelectionRules.IsDataSecurityAllowed(this.AreProvidersTrusted, item))
             warnings.Add(this.AdditionalProviders.Count == 0
-                ? this.T("Only self-hosted providers may get what this tool returns, and the selected provider is not self-hosted.")
-                : this.T("Only self-hosted providers may get what this tool returns, and not all selected providers are self-hosted."));
+                ? TA("Only self-hosted providers, or providers your organization trusts, may get what this tool returns. The selected provider is neither.")
+                : TA("Only self-hosted providers, or providers your organization trusts, may get what this tool returns. Not all selected providers are."));
 
         if (this.IsBlockedByOutboundDataRestriction(item))
             warnings.Add(this.RequiredOutboundDataRestriction.GetToolBlockedMessage(this.SettingsManager.ConfigurationData));

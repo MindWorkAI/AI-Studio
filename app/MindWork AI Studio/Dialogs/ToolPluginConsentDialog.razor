@@ -7,20 +7,26 @@
             @if (this.review.IsOutdated)
             {
                 <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
-                    @TA("This version of the plugin is not in use anymore, e.g., because the plugin changed meanwhile. Please close this window and open it again to see the current version.")
+                    <MudJustifiedText Typo="Typo.body2">
+                        @TA("This version of the plugin is not in use anymore, e.g., because the plugin changed meanwhile. Please close this window and open it again to see the current version.")
+                    </MudJustifiedText>
                 </MudAlert>
             }
             else
             {
                 <MudAlert Severity="@this.review.Trust.Status.Severity" Variant="Variant.Outlined">
-                    @this.review.Trust.Describe()
+                    <MudJustifiedText Typo="Typo.body2">
+                        @this.review.Trust.Describe()
+                    </MudJustifiedText>
                 </MudAlert>
             }
 
             @if (this.hasFailed)
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
-                    @T("AI Studio could not enable the plugin.")
+                    <MudJustifiedText Typo="Typo.body2">
+                        @T("AI Studio could not enable the plugin.")
+                    </MudJustifiedText>
                 </MudAlert>
             }
 

@@ -95,7 +95,7 @@ public partial class ManagedToolsWarning : MSGComponentBase
     }
 
     /// <summary>
-    /// The tools of this run whose results only self-hosted providers may get, while the selected one is none.
+    /// The tools of this run whose results only self-hosted providers, or those the organization trusts, may get, while the selected one is neither.
     /// </summary>
     /// <remarks>
     /// Tools switched off in the settings are not counted, as above.

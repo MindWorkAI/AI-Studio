@@ -6,7 +6,7 @@
     {
         <MudPaper Outlined="@true" Class="pa-3">
             <MudText Typo="Typo.subtitle1"><b>@collection.Name</b></MudText>
-            <MudText Typo="Typo.body2" Class="mb-2">@collection.Description</MudText>
+            <MudJustifiedText Typo="Typo.body2" Class="mb-2">@collection.Description</MudJustifiedText>
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
                 <MudIcon Icon="@AppIcons.PROVIDER_CONFIDENCE" Size="Size.Small"/>
                 <MudText Typo="Typo.body2">@this.GetConfidenceText(collection)</MudText>
@@ -25,11 +25,16 @@
                         @tool.Effect.Name
                     </MudChip>
                 </MudStack>
-                <MudText Typo="Typo.body2">@tool.Description</MudText>
-                <MudText Typo="Typo.body2">@this.GetOutboundData(tool).Name</MudText>
+                <MudJustifiedText Typo="Typo.body2">@tool.Description</MudJustifiedText>
+                <MudJustifiedText Typo="Typo.body2">@this.GetOutboundData(tool).Name</MudJustifiedText>
                 @if (tool.Effect is ToolEffect.WRITE)
                 {
-                    <MudText Typo="Typo.body2" Color="Color.Warning">@T("AI Studio does not run tools of plugins which change data yet.")</MudText>
+                    <MudJustifiedText Typo="Typo.body2" Color="Color.Warning">@T("AI Studio does not run tools of plugins which change data yet.")</MudJustifiedText>
+                }
+                <MudJustifiedText Typo="Typo.body2" Class="mt-2">@TA("When AI Studio asks you to confirm a call, it describes the call like this, with the values the AI passes:")</MudJustifiedText>
+                @foreach (var sentence in tool.Confirmation)
+                {
+                    <MudText Typo="Typo.body2" Class="ml-4" Style="overflow-wrap: anywhere;"><i>@sentence.Text</i></MudText>
                 }
             }
         </MudPaper>

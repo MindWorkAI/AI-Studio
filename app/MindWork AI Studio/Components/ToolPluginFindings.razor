@@ -3,20 +3,26 @@
 @foreach (var reason in this.Trust.BlockReasons)
 {
     <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="@true">
-        @reason.Describe()
+        <MudJustifiedText Typo="Typo.body2">
+            @reason.Describe()
+        </MudJustifiedText>
     </MudAlert>
 }
 
 @if (this.Texts is { HasFindings: true })
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="@true">
-        @string.Format(T("AI Studio removed suspicious passages from what this plugin tells the AI. They concern: {0}"), string.Join(", ", this.Texts.ChangedNames))
+        <MudJustifiedText Typo="Typo.body2">
+            @string.Format(T("AI Studio removed suspicious passages from what this plugin tells the AI. They concern: {0}"), string.Join(", ", this.Texts.ChangedNames))
+        </MudJustifiedText>
     </MudAlert>
 }
 
 @if (this.Texts is { WasChecked: false })
 {
     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="@true">
-        @T("AI Studio could not check what this plugin tells the AI for suspicious passages, so the AI cannot use its tools for now. AI Studio tries again as soon as the plugins load or a setting changes.")
+        <MudJustifiedText Typo="Typo.body2">
+            @T("AI Studio could not check what this plugin tells the AI for suspicious passages, so the AI cannot use its tools for now. AI Studio tries again as soon as the plugins load or a setting changes.")
+        </MudJustifiedText>
     </MudAlert>
 }

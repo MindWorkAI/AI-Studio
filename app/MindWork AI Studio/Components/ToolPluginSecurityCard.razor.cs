@@ -50,7 +50,8 @@ public partial class ToolPluginSecurityCard : MSGComponentBase
 
     protected override async Task ProcessIncomingMessage<T>(ComponentBase? sendingComponent, Event triggeredEvent, T? data) where T : default
     {
-        if (triggeredEvent is Event.CONFIGURATION_CHANGED or Event.PLUGINS_RELOADED)
+        // PLUGINS_RELOADED renders the component in MSGComponentBase already:
+        if (triggeredEvent is Event.CONFIGURATION_CHANGED)
             await this.InvokeAsync(this.StateHasChanged);
     }
 

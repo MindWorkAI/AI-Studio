@@ -30,6 +30,6 @@ public partial class ToolPluginCollectionList : MSGComponentBase
         : this.T("The plugin asks for no minimum confidence level of the provider");
 
     private string GetDataSecurityText(ToolPluginCollection collection) => collection.DataSecurity is DataSourceSecurity.SELF_HOSTED
-        ? this.T("Only self-hosted providers may get what the tools return")
+        ? this.TA("Only self-hosted providers, or providers your organization trusts, may get what the tools return")
         : this.T("Cloud providers may get what the tools return as well");
 }
