@@ -28,6 +28,11 @@ Key modules:
 - `pandoc.rs` - Integration with Pandoc for document conversion
 - `log.rs` - Logging infrastructure using `flexi_logger`
 
+`image-scaling/`, next to `src/`, is a package of its own: it scales images down row by row. Cargo optimizes
+only packages in a development build, never the code of the runtime itself, so CPU-heavy code of ours belongs
+into such a package, with an entry below `[profile.dev.package]` in `Cargo.toml`. Run the tests and Clippy with
+`--workspace`; otherwise, Cargo leaves out the tests of these packages.
+
 **Every runtime API route requires the API token.** `require_api_token` in `runtime_api.rs` checks it
 for all routes at once, so handlers take no `APIToken` argument. Register a new route in
 `create_router`, before that call: `route_layer` protects only the routes registered before it, and
@@ -176,8 +181,9 @@ sessions, and, since MindWorkAI/Flatpak#41, the Flatpak as well, which installs 
 the extension `org.freedesktop.Sdk.Extension.rust-stable` of Flathub, which lagged behind by several
 versions. Therefore:
 
-- `rust-version` in `Cargo.toml` names the minor version of line 6, such as `1.100`. Clippy refuses every
-  API of the standard library which is newer (`incompatible_msrv`).
+- `rust-version` below `[workspace.package]` in `Cargo.toml` names the minor version of line 6, such as
+  `1.100`, for all packages of the workspace. Clippy refuses every API of the standard library which is newer
+  (`incompatible_msrv`).
 - Raise both together when you upgrade Rust. The build script writes line 6 from the local `rustc` but
   leaves `rust-version` alone. Never raise `rust-version` above line 6: Cargo then refuses the toolchain
   of line 6, and the pipeline and the Flatpak fail.

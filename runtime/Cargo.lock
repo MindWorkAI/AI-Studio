@@ -3541,6 +3541,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "image-scaling"
+version = "0.0.0"
+dependencies = [
+ "image",
+]
+
+[[package]]
 name = "image-webp"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
