@@ -68,9 +68,27 @@ public sealed partial class MarkdownRenderingTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(WebUtility.HtmlDecode(Tags().Replace(html, string.Empty)).Trim(), Is.EqualTo(expected));
+            Assert.That(TextOf(html), Is.EqualTo(expected));
             Assert.That(html, Does.Not.Contain("<script"));
         }
+    }
+
+    [TestCase("- [ ] Open\n- [x] Done\n- [X] Done, too", "☐ Open☑ Done☑ Done, too")]
+    [TestCase("1. [x] **Done**\n   - [ ] Open", "☑ Done☐ Open")]
+    [TestCase("- [ ]", "☐")]
+    public async Task ATaskShowsItsBox(string markdown, string expected)
+    {
+        Assert.That(TextOf(await this.RenderAsync(markdown)), Is.EqualTo(expected));
+    }
+
+    [TestCase("- Set a[x] = 1 and b[X] = 2", "Set a[x] = 1 and b[X] = 2")]
+    [TestCase("- **[x]** marks a hit", "[x] marks a hit")]
+    [TestCase("- [x](https://example.org) is a link", "x is a link")]
+    [TestCase("- Item\n\n  [x] in its second paragraph", "Item[x] in its second paragraph")]
+    [TestCase("[x] outside of a list", "[x] outside of a list")]
+    public async Task ABracketWhichIsNoBoxStaysInTheText(string markdown, string expected)
+    {
+        Assert.That(TextOf(await this.RenderAsync(markdown)), Is.EqualTo(expected));
     }
 
     [Test]
@@ -82,7 +100,7 @@ public sealed partial class MarkdownRenderingTests
         {
             Assert.That(Sources().Matches(html).Select(match => WebUtility.HtmlDecode(match.Groups[1].Value)), Is.EqualTo(new[] { PIXEL }));
             Assert.That(html, Does.Contain("href=\"https://example.org/a.png\""));
-            Assert.That(WebUtility.HtmlDecode(Tags().Replace(html, string.Empty)).Trim(), Is.EqualTo("web (example.org) local"));
+            Assert.That(TextOf(html), Is.EqualTo("web (example.org) local"));
         }
     }
 
@@ -155,6 +173,11 @@ public sealed partial class MarkdownRenderingTests
     {
         Assert.That(MathJaxFormulasOf(await this.RenderAsync(@"Water is $\ce{H2O}$.", Markdown.SAFE_MARKDOWN_PIPELINE)), Is.Empty);
     }
+
+    /// <summary>
+    /// Returns what a reader sees of a rendered text, without anything between its elements.
+    /// </summary>
+    private static string TextOf(string html) => WebUtility.HtmlDecode(Tags().Replace(html, string.Empty)).Trim();
 
     private static IEnumerable<string> MathJaxFormulasOf(string html) => MathJaxFormulas().Matches(html).Select(match => WebUtility.HtmlDecode(match.Groups[1].Value));
 

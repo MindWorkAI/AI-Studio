@@ -1,4 +1,5 @@
 using Markdig;
+using Markdig.Extensions.TaskLists;
 using Markdig.Renderers;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -38,6 +39,7 @@ public sealed class MarkdownDisplayExtension : IMarkdownExtension
         // Setting up the same builder twice must not apply the rules twice:
         pipeline.DocumentProcessed -= ApplyRules;
         pipeline.DocumentProcessed += ApplyRules;
+        pipeline.InlineParsers.Replace<TaskListInlineParser>(new TaskBoxParser());
     }
 
     /// <inheritdoc />
@@ -51,6 +53,10 @@ public sealed class MarkdownDisplayExtension : IMarkdownExtension
         // character written as an entity, such as "&amp;", so it becomes the character itself:
         foreach (var entity in document.Descendants<HtmlEntityInline>().ToList())
             entity.ReplaceBy(new LiteralInline(entity.Transcoded));
+
+        // It leaves out the box of a task as well, so the box becomes a character, the same one as in a Word document:
+        foreach (var task in document.Descendants<TaskList>().ToList())
+            task.ReplaceBy(new LiteralInline(task.Checked ? "☑" : "☐"));
 
         foreach (var autolink in document.Descendants<AutolinkInline>().ToList())
             ReplaceByLink(autolink);
