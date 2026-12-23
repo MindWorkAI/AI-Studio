@@ -19,6 +19,7 @@ public sealed partial class ChatMathScriptTests
 {
     private const string MATH_JAX_FOLDER = "mathjax";
     private const string MATH_JAX_FONT_FOLDER = $"{MATH_JAX_FOLDER}/output/chtml/fonts/woff-v2";
+    private const string MATH_JAX_EXTENSION_FOLDER = $"{MATH_JAX_FOLDER}/input/tex/extensions";
 
     [GeneratedRegex(@"^const (?<name>[A-Z_]+) = \[(?<values>[^\]]*)\]", RegexOptions.Multiline)]
     private static partial Regex Lists();
@@ -31,6 +32,9 @@ public sealed partial class ChatMathScriptTests
 
     [GeneratedRegex(@"%%URL%%/(?<file>MathJax_[A-Za-z0-9-]+\.woff)")]
     private static partial Regex MathJaxFonts();
+
+    [GeneratedRegex(@"""3\.\d+\.\d+""")]
+    private static partial Regex MathJaxVersion();
 
     private static Task<string> ReadScriptAsync() => new WebRootFiles().ReadTextAsync("chat-math.js");
 
@@ -81,6 +85,50 @@ public sealed partial class ChatMathScriptTests
             Assert.That(fonts, Is.Not.Empty, "The test no longer finds the names of the fonts in MathJax.");
             Assert.That(fonts.Where(font => !files.GetFileInfo($"{MATH_JAX_FONT_FOLDER}/{font}").Exists), Is.Empty, "The formulas would miss the signs of these fonts.");
         }
+    }
+
+    /// <summary>
+    /// Checks the files of the extensions, since one missing file keeps MathJax from starting.
+    /// </summary>
+    /// <remarks>
+    /// Every file of MathJax names the version it belongs to, which MathJax compares while loading.
+    /// </remarks>
+    [Test]
+    public async Task TheReleaseServesEveryExtensionInTheVersionOfMathJax()
+    {
+        var version = MathJaxVersion().Match(await ReadMathJaxAsync()).Value;
+        var extensions = await ReadListAsync("MATH_JAX_EXTENSIONS");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(version, Is.Not.Empty, "The test no longer finds the version in MathJax.");
+            Assert.That(extensions, Does.Contain("mhchem"), "The test no longer finds the extensions in the script.");
+
+            foreach (var extension in extensions)
+                Assert.That(await new WebRootFiles().ReadTextAsync($"{MATH_JAX_EXTENSION_FOLDER}/{extension}.js"), Does.Contain(version), $"The release would not serve '{extension}' in the version of MathJax, so no chat would show a formula.");
+        }
+    }
+
+    [TestCase("html", Description = "Its commands set addresses, styles, classes, and IDs.")]
+    [TestCase("action", Description = "Its formulas react to clicks.")]
+    [TestCase("autoload", Description = "It loads any other extension on demand.")]
+    [TestCase("require", Description = "It loads any other extension on demand.")]
+    public async Task AnExtensionWhichReachesBeyondAFormulaStaysOut(string extension)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await ReadListAsync("MATH_JAX_EXTENSIONS"), Does.Not.Contain(extension));
+            Assert.That(new WebRootFiles().FileProvider.GetFileInfo($"{MATH_JAX_EXTENSION_FOLDER}/{extension}.js").Exists, Is.False);
+        }
+    }
+
+    /// <summary>
+    /// Both packages are part of MathJax itself, so leaving out their files is not enough.
+    /// </summary>
+    [Test]
+    public async Task MathJaxLoadsNoExtensionOnDemand()
+    {
+        Assert.That(await ReadScriptAsync(), Does.Contain("'[-]': ['autoload', 'require']"));
     }
 
     [Test]

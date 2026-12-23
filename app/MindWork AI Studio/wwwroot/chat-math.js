@@ -30,12 +30,18 @@ function removeForbiddenAttributes({ data }) {
     })
 }
 
+// The extensions of MathJax which come with AI Studio, such as mhchem for chemical formulas. MathJax loads all of them with its
+// start and shows no formula at all when the file of one is missing. Never add html, whose \href, \style, \class, and \cssId let a
+// formula reach beyond itself, nor action, whose formulas react to clicks.
+const MATH_JAX_EXTENSIONS = ['amscd', 'boldsymbol', 'braket', 'cancel', 'color', 'enclose', 'extpfeil', 'gensymb', 'mathtools', 'mhchem', 'unicode']
+
 // MathJax takes over this object when it loads, so it has to be in place before anything loads the script. The packages autoload
 // and require fetch extensions which do not come with AI Studio: one such command would fail its formula and the ones next to it.
 // Without them, MathJax shows only the unknown command in red.
 window.MathJax = {
     options: { enableMenu: false },
-    tex: { packages: { '[-]': ['autoload', 'require'] } },
+    loader: { load: MATH_JAX_EXTENSIONS.map(name => `[tex]/${name}`) },
+    tex: { packages: { '[+]': MATH_JAX_EXTENSIONS, '[-]': ['autoload', 'require'] } },
     startup: {
         typeset: false,
         ready: () => {
