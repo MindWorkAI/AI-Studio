@@ -107,6 +107,38 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task TheProgressOfARunningToolShowsInTheAnswerUntilTheCallEnds()
+    {
+        var answer = new ContentText();
+        var progressWhileRunning = string.Empty;
+        var tool = new TestTool(Definition(), execute: context =>
+        {
+            context.ReportProgress(new ToolProgress("Preparing audio"));
+            progressWhileRunning = answer.ToolRuntimeStatus.Progress;
+            return new ToolExecutionResult { TextContent = "Done." };
+        });
+
+        List<string> progressAfterwards = [];
+        answer.StreamingEvent = () =>
+        {
+            if (answer.ToolInvocations.Count > 0)
+                progressAfterwards.Add(answer.ToolRuntimeStatus.Progress);
+
+            return Task.CompletedTask;
+        };
+
+        await foreach (var _ in new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(new OneToolCallAdapter(), this.LoopContext(tool, new ChatThread(), answer)))
+        {
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(progressWhileRunning, Is.EqualTo("Preparing audio"));
+            Assert.That(progressAfterwards, Is.Not.Empty.And.All.Empty, "A finished call has no progress anymore.");
+        }
+    }
+
+    [Test]
     public async Task ABlockedCallDemandsNothing()
     {
         var tool = new TestTool(Definition(), execute: _ => throw new ToolExecutionBlockedException("The data source is not available to this provider."));

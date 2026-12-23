@@ -268,16 +268,23 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // would take the result for the answer to the arguments it sent:
                     //
                     var changedArgumentsJson = approval.ChangedArgumentsJson;
-                    var outcome = await context.ToolExecutor.ExecuteAsync(
-                        call.CallId,
-                        call.ToolName,
-                        changedArgumentsJson ?? call.ArgumentsJson,
-                        context.RunnableTools,
-                        context.Provider,
-                        context.ChatThread,
-                        toolCallCount,
-                        context.ProviderSettings,
-                        token);
+
+                    // The progress ends with the call, before the answer shows the call as finished:
+                    ToolCallOutcome outcome;
+                    using (var progress = new ToolProgressReporter(context.CurrentAssistantContent, TimeProvider.System))
+                    {
+                        outcome = await context.ToolExecutor.ExecuteAsync(
+                            call.CallId,
+                            call.ToolName,
+                            changedArgumentsJson ?? call.ArgumentsJson,
+                            context.RunnableTools,
+                            context.Provider,
+                            context.ChatThread,
+                            toolCallCount,
+                            context.ProviderSettings,
+                            progress.Report,
+                            token);
+                    }
 
                     // The answer keeps saying that the user allowed what the tool sent:
                     outcome.Trace.Approval = approval.Decision;
