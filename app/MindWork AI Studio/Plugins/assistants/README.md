@@ -287,7 +287,7 @@ Launchers with an own icon or extra Lua code keep the plugin code editor and the
 - `IMAGE`: embeds a static illustration; `Props` must include `Src` plus optionally `Alt` and `Caption`. `Src` can be an HTTP/HTTPS URL, a `data:` URI, or a plugin-relative path (`plugin://assets/your-image.png`). The runtime will convert plugin-relative paths into `data:` URLs (base64). A picture from the web appears once AI Studio has loaded it; see below.
 - `HEADING`, `TEXT`, `LIST`: descriptive helpers.
 
-Images referenced via the `plugin://` scheme must exist in the plugin directory (e.g., `assets/example.png`). Drop the file there and point `Src` at it. The component will read the file at runtime, encode it as Base64, and render it inside the assistant UI.
+Images referenced via the `plugin://` scheme must exist in the plugin directory (e.g., `assets/example.png`). Drop the file there and point `Src` at it. A path which leads out of the plugin directory, by `..` or through a symbolic link, shows nothing. The component will read the file at runtime, encode it as Base64, and render it inside the assistant UI.
 
 The window of AI Studio loads no pictures from the web. For an HTTP/HTTPS URL in `Src`, AI Studio therefore loads the picture itself when the assistant opens, and embeds it. This works for files up to 10 MB which the server sends as an image, i.e., with a `Content-Type` such as `image/png`. When the picture is not available, the assistant shows nothing in its place, and the log tells why. A picture which comes with the plugin always works, also without a connection to the internet. A web address in a `Style`, such as `background-image: url(https://...)`, shows nothing.
 

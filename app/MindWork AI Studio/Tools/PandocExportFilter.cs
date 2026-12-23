@@ -13,6 +13,9 @@ namespace AIStudio.Tools;
 /// server, as in a document which is written into a Word template: the sources of an answer name local documents. And the
 /// name of a server stays as written, e.g., with its umlauts, because Lua cannot turn it into its ASCII form.
 ///
+/// Only a web page takes over HTML; Pandoc drops the tags for any other document. The one for a line break would take the
+/// line break with it, so that the words around it stick together. So it becomes a real one, see LineBreakTagExtension.
+///
 /// A LaTeX document takes over a formula as the model wrote it, and TeX reads files and runs code also from within one:
 /// \input would put a local file into the PDF of whoever typesets the document. Such a formula becomes text. The rules of
 /// PandocFormulaRules, which prepare all other formulas for the document, run after the rules here.
@@ -131,6 +134,14 @@ public sealed class PandocExportFilter : IDisposable
           return false
         end
 
+        local function is_line_break_tag(inline)
+          return inline.t == 'RawInline' and inline.text:match('^</?[Bb][Rr][ \t\r\n/>]') ~= nil
+        end
+
+        local function is_white_space(inline)
+          return inline ~= nil and (inline.t == 'Space' or inline.t == 'SoftBreak')
+        end
+
         local function is_formatting(html)
           local tag = html:match('^%s*</?(%a+)%s*/?>%s*$')
           return tag ~= nil and FORMATTING_TAGS[tag:lower()] == true
@@ -207,6 +218,29 @@ public sealed class PandocExportFilter : IDisposable
               if not is_formatting(raw.text) then
                 return pandoc.Para { pandoc.Str(raw.text) }
               end
+            end
+          })
+        else
+          table.insert(rules, {
+            Inlines = function(inlines)
+              local result = pandoc.Inlines {}
+              local follows_tag = false
+              for _, inline in ipairs(inlines) do
+                if is_line_break_tag(inline) then
+                  -- The white space around the tag would start the next line:
+                  while is_white_space(result[#result]) do
+                    result:remove()
+                  end
+
+                  result:insert(pandoc.LineBreak())
+                  follows_tag = true
+                elseif not (follows_tag and is_white_space(inline)) then
+                  result:insert(inline)
+                  follows_tag = false
+                end
+              end
+
+              return result
             end
           })
         end

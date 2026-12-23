@@ -943,6 +943,21 @@ public sealed class WordDocumentWriterTests
     }
 
     [Test]
+    public void ALineBreakInACellStaysOne()
+    {
+        using var stream = Write("| Planet | Moons |\n|---|---|\n| Mars<br>größe 日本 | Phobos <br> Deimos |");
+        using var document = WordprocessingDocument.Open(stream, false);
+        var cells = document.MainDocumentPart!.Document!.Body!.Descendants<W.TableCell>().Skip(2).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cells.Select(cell => cell.Descendants<W.Break>().Count()), Is.EqualTo(new[] { 1, 1 }));
+            Assert.That(cells.Select(cell => string.Join('|', cell.Descendants<W.Text>().Select(text => text.Text))), Is.EqualTo(new[] { "Mars|größe 日本", "Phobos|Deimos" }));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void TwoTablesInARowStayApart()
     {
         using var file = Write("| Planet |\n|---|\n| Mars |\n\n| Moon |\n|---|\n| Phobos |");

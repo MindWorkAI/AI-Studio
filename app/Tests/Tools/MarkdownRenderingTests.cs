@@ -180,6 +180,41 @@ public sealed partial class MarkdownRenderingTests
         }
     }
 
+    [TestCase("| A | B |\n|---|---|\n| größe<br>日本 | 3 |\n| 4 | 5 |", "ABgröße日本345", 1, TestName = "{m}(in a cell)")]
+    [TestCase("| A<br/>B | C |\n|---|---|\n| **one<BR />two** | [three<br>four](https://example.org) |", "ABConetwothreefour", 3, TestName = "{m}(inside other notations)")]
+    [TestCase("A | B\n---|---\n1 | 2<br>\n3 | 4", "AB1234", 1, TestName = "{m}(at the end of a row)")]
+    [TestCase("one <br> two<br><br>three", "onetwothree", 3, TestName = "{m}(in a paragraph)")]
+    [TestCase("one<br>\ntwo", "onetwo", 1, TestName = "{m}(at the end of a line)")]
+    [TestCase("- one<br>two\n- three", "onetwothree", 1, TestName = "{m}(in a list)")]
+    [TestCase("Text.\n\n[^1]: one<br>two", "Text.[^1]: onetwo", 1, TestName = "{m}(in a footnote nobody refers to)")]
+    public async Task TheTagOfALineBreakIsALineBreak(string markdown, string expected, int expectedLineBreaks)
+    {
+        foreach (var pipeline in new[] { Markdown.CHAT_MARKDOWN_PIPELINE, Markdown.SAFE_MARKDOWN_PIPELINE, Markdown.CONTENT_MARKDOWN_PIPELINE })
+        {
+            var html = await this.RenderAsync(markdown, pipeline);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(TextOf(html).ReplaceLineEndings(string.Empty), Is.EqualTo(expected));
+                Assert.That(LineBreaks().Count(html), Is.EqualTo(expectedLineBreaks));
+            }
+        }
+    }
+
+    [TestCase("Write `<br>` here.", "Write <br> here.")]
+    [TestCase("a <br onclick=\"alert(1)\"> b <brand> c", "a <br onclick=\"alert(1)\"> b <brand> c")]
+    [TestCase(@"a \<br> b", "a <br> b")]
+    public async Task AnyOtherTagStaysText(string markdown, string expected)
+    {
+        var html = await this.RenderAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(html), Is.EqualTo(expected));
+            Assert.That(LineBreaks().Count(html), Is.Zero);
+        }
+    }
+
     [TestCase("Set {name=value} here.", TestName = "{m}(a value in braces)")]
     [TestCase("The sets {a, b} and {x}.", TestName = "{m}(a set)")]
     [TestCase("Call f(x){#id .class} here.", TestName = "{m}(attributes)")]
@@ -321,6 +356,9 @@ public sealed partial class MarkdownRenderingTests
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhiteSpace();
+
+    [GeneratedRegex(@"<br\b")]
+    private static partial Regex LineBreaks();
 
     [GeneratedRegex("\\ssrc=\"([^\"]*)\"")]
     private static partial Regex Sources();
