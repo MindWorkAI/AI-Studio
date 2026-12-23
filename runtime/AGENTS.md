@@ -112,12 +112,15 @@ was doing. Therefore:
   `updateInstallationHttp` does for `install_update`, which downloads the update.
 - Work which has to go on after the app stopped waiting runs in `tokio::spawn`.
 
-**Images are read piece by piece,** and only through `decode_oriented` in `image.rs`. A photo or a scan
+**Images are read piece by piece,** and only through `decode_image` in `image.rs`. A photo or a scan
 may be larger than the memory of a small computer. Therefore:
 
 - Never decode a JPEG image with the `image` crate: its decoder loads the whole file into memory before
   any limit applies. `image/jpeg.rs` uses `zune-jpeg` directly and scales a large image down while reading
-  it. Take the dimensions of the source from `OrientedImage`, since it may hold fewer pixels than the file.
+  it. Take the dimensions of the source from `DecodedImage`, since it may hold fewer pixels than the file.
+- A `DecodedImage` holds the pixels as the file does, and `orientation` says how to turn them upright. Scale
+  first and turn afterward, as `resize_to_max_edge` does: turning by 90 degrees takes up a second copy of
+  the pixels, which no limit counts.
 - Refuse an image before its memory is reserved. Everything a decoder holds counts against the limit in
   `ensure_decoding_memory`, not only the pixels: a progressive JPEG image, e.g., needs twice as much and
   more. The decoder for WebP cannot read a lossy image piece by piece, so there the file counts twice.

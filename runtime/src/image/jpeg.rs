@@ -20,7 +20,7 @@ use zune_jpeg::zune_core::options::DecoderOptions;
 use zune_jpeg::{ImageInfo, JpegDecoder, JpegScale, PlaneInfo};
 
 use super::file_source::FileSource;
-use super::{ImageErrorCode, ImageFailure, OrientedImage, ensure_decoding_memory};
+use super::{ImageErrorCode, ImageFailure, DecodedImage, ensure_decoding_memory};
 
 /// The longest edge a JPEG image can have. `zune-jpeg` refuses far smaller images by default.
 const MAX_JPEG_EDGE_PIXELS: usize = 65_535;
@@ -32,12 +32,12 @@ const SCALES: [JpegScale; 3] = [JpegScale::Eighth, JpegScale::Quarter, JpegScale
 /// The decoder reading from a file of ours.
 type FileDecoder<'source, R> = JpegDecoder<&'source mut FileSource<R>>;
 
-/// Decodes the JPEG image in the source and turns it upright according to its EXIF orientation.
+/// Decodes the JPEG image in the source.
 ///
 /// The image is scaled down while it is read, as far as its longest edge keeps the given number of
 /// pixels. Grayscale images stay grayscale, and all others become RGB, CMYK images included. The
 /// caller has to check the source for a failure afterward.
-pub(super) fn decode_oriented<R: Read + Seek>(source: &mut FileSource<R>, needed_edge_pixels: u32) -> Result<OrientedImage, ImageFailure> {
+pub(super) fn decode_image<R: Read + Seek>(source: &mut FileSource<R>, needed_edge_pixels: u32) -> Result<DecodedImage, ImageFailure> {
     let mut decoder = new_decoder(source);
     let info = read_header(&mut decoder)?;
     let colors = match decoder.input_colorspace() {
@@ -64,14 +64,8 @@ pub(super) fn decode_oriented<R: Read + Seek>(source: &mut FileSource<R>, needed
         return Err(ImageFailure::new(ImageErrorCode::NotDecodable, "The JPEG decoder returned fewer pixels than the image has."));
     };
 
-    //
-    // The decoder keeps its buffers for another call. Turning the image may need a second copy of
-    // the pixels, so the buffers have to go first:
-    //
-    drop(decoder);
-
     let orientation = info.exif_data.as_deref().and_then(Orientation::from_exif_chunk).unwrap_or(Orientation::NoTransforms);
-    Ok(OrientedImage::new(image, u32::from(info.width), u32::from(info.height), orientation))
+    Ok(DecodedImage::new(image, u32::from(info.width), u32::from(info.height), orientation))
 }
 
 /// Prepares a decoder with the settings of the `image` crate.
@@ -303,9 +297,9 @@ mod tests {
         decode_scaled(jpeg, u32::MAX).map(|decoded| decoded.image)
     }
 
-    fn decode_scaled(jpeg: Vec<u8>, needed_edge_pixels: u32) -> Result<OrientedImage, ImageFailure> {
+    fn decode_scaled(jpeg: Vec<u8>, needed_edge_pixels: u32) -> Result<DecodedImage, ImageFailure> {
         let mut source = FileSource::new(CountingFile::new(jpeg)).unwrap();
-        let image = decode_oriented(&mut source, needed_edge_pixels);
+        let image = decode_image(&mut source, needed_edge_pixels);
         assert!(source.into_failure().is_none());
         image
     }
@@ -403,7 +397,7 @@ mod tests {
             let file = CountingFile::new(jpeg);
             let counter = file.counter();
             let mut source = FileSource::new(file).unwrap();
-            assert!(decode_oriented(&mut source, u32::MAX).is_ok(), "{kind}");
+            assert!(decode_image(&mut source, u32::MAX).is_ok(), "{kind}");
             assert!(counter.bytes.get() < 1024 * 1024, "{kind}: {} bytes were read.", counter.bytes.get());
         }
     }
@@ -417,7 +411,7 @@ mod tests {
         let file = CountingFile::new(jpeg);
         let counter = file.counter();
         let mut source = FileSource::new(file).unwrap();
-        decode_oriented(&mut source, u32::MAX).unwrap();
+        decode_image(&mut source, u32::MAX).unwrap();
 
         assert!(counter.largest_read.get() <= 64 * 1024, "One read asked for {} bytes.", counter.largest_read.get());
         assert!(
