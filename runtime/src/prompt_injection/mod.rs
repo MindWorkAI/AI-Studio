@@ -82,6 +82,12 @@ const MAX_FINDINGS: usize = 8;
 /// How much of the surrounding sentence a finding quotes.
 const MAX_SNIPPET_LENGTH: usize = 240;
 
+/// How many characters before and behind a match are searched for the ends of its sentence.
+const SENTENCE_REACH: usize = 1_000;
+
+/// How many characters before a match a quote begins when its sentence begins nowhere near.
+const LEAD_LENGTH: usize = 80;
+
 /// Where a quoted finding is cut off, so the snippet shows a sentence rather than a fragment.
 const SENTENCE_BOUNDARIES: [char; 5] = ['.', '!', '?', '\r', '\n'];
 
@@ -994,21 +1000,21 @@ fn snippet_of(text: &str, start: usize, end: usize) -> String {
     let start = floor_char_boundary(text, start.min(text.len()));
     let end = ceil_char_boundary(text, end.min(text.len())).max(start);
 
-    let sentence_start = text[..start]
-        .rfind(SENTENCE_BOUNDARIES)
-        .map(|index| index + 1)
-        .unwrap_or(0);
+    // Both searches stop after a while: a log or a CSV file may hold not a single sentence, and
+    // going through all of it for every match would take minutes. The quote then begins shortly
+    // before the match. Every boundary is a single byte long.
+    let characters_before = |count: usize| text[..start].char_indices().rev().nth(count - 1).map(|(index, _)| index);
+    let reach_start = characters_before(SENTENCE_REACH);
+    let sentence_start = match text[reach_start.unwrap_or(0)..start].rfind(SENTENCE_BOUNDARIES) {
+        Some(index) => reach_start.unwrap_or(0) + index + 1,
+        None if reach_start.is_none() => 0,
+        None => characters_before(LEAD_LENGTH).unwrap_or(0),
+    };
 
-    let sentence_end = text[end..]
-        .find(SENTENCE_BOUNDARIES)
-        .map(|index| end + index + 1)
-        .unwrap_or(text.len());
+    let reach_end = text[end..].char_indices().nth(SENTENCE_REACH).map_or(text.len(), |(index, _)| end + index);
+    let sentence_end = text[end..reach_end].find(SENTENCE_BOUNDARIES).map_or(reach_end, |index| end + index + 1);
 
-    let sentence_start = floor_char_boundary(text, sentence_start);
-    let sentence_end = ceil_char_boundary(text, sentence_end);
-    let quoted = &text[sentence_start..sentence_end];
-
-    let normalized: String = quoted.split_whitespace().collect::<Vec<_>>().join(" ");
+    let normalized: String = text[sentence_start..sentence_end].split_whitespace().collect::<Vec<_>>().join(" ");
     if normalized.chars().count() <= MAX_SNIPPET_LENGTH {
         return normalized;
     }
