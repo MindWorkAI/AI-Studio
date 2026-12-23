@@ -1,12 +1,15 @@
+using AIStudio.Chat;
 using AIStudio.Tools.CodeHighlighting;
+
+using Markdig.Syntax.Inlines;
 
 using Microsoft.AspNetCore.Components.Rendering;
 
 namespace AIStudio.Components;
 
 /// <summary>
-/// Renders Markdown the way MudMarkdown does, and highlights the code blocks of more languages than
-/// the library does, such as Python or SQL.
+/// Renders Markdown the way MudMarkdown does, highlights the code blocks of more languages than the
+/// library does, such as Python or SQL, and shows the formulas of a chat which MathJax typesets.
 /// </summary>
 /// <remarks>
 /// MudBlazor.Markdown highlights only a few languages itself, and its highlighter is internal.
@@ -49,6 +52,21 @@ public class HighlightedMarkdown : MudMarkdown
         builder.AddComponentParameter(1, nameof(HighlightedCodeBlock.Code), text);
         builder.AddComponentParameter(2, nameof(HighlightedCodeBlock.Language), language);
         builder.AddComponentParameter(3, nameof(HighlightedCodeBlock.Typo), typo);
+        builder.CloseComponent();
+    }
+
+    /// <inheritdoc />
+    protected override void OnRenderInlinesDefault(RenderTreeBuilder builder, ref int elementIndex, Inline inline)
+    {
+        if (inline is not MathJaxFormulaInline formula)
+        {
+            base.OnRenderInlinesDefault(builder, ref elementIndex, inline);
+            return;
+        }
+
+        builder.OpenComponent<MathJaxInline>(0);
+        builder.AddComponentParameter(1, nameof(MathJaxInline.Formula), formula.Formula);
+        builder.AddComponentParameter(2, nameof(MathJaxInline.IsDisplayed), formula.IsDisplayed);
         builder.CloseComponent();
     }
 

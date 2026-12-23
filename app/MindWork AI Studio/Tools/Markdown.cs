@@ -1,3 +1,4 @@
+using AIStudio.Chat;
 using Markdig;
 using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
@@ -21,13 +22,15 @@ public static class Markdown
         .Build();
 
     /// <summary>
-    /// The pipeline for the messages of a chat: the safe pipeline, but each line break of the text stays one.
+    /// The pipeline for the messages of a chat: the safe pipeline, but each line break of the text stays one, and
+    /// MathJax typesets the formulas which MudMarkdown cannot show.
     /// </summary>
     public static readonly MarkdownPipeline CHAT_MARKDOWN_PIPELINE = new MarkdownPipelineBuilder()
         .UseAdvancedExtensions()
         .UseSoftlineBreakAsHardlineBreak()
         .DisableHtml()
         .Use<MarkdownDisplayExtension>()
+        .Use<MathJaxFormulaExtension>()
         .Build();
 
     /// <summary>

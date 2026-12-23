@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text.RegularExpressions;
 
-using AIStudio.Tools;
+using AIStudio.Chat;
+using AIStudio.Components;
+
+using Markdig;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -12,14 +15,16 @@ using Microsoft.JSInterop;
 using MudBlazor;
 using MudBlazor.Services;
 
+using Markdown = AIStudio.Tools.Markdown;
+
 namespace AIStudio.Tests.Tools;
 
 /// <summary>
-/// Checks what MudMarkdown makes of a text: which parts of it reach the reader, and what the window would load.
+/// Checks what the window shows of a text: which parts of it reach the reader, and what the window would load.
 /// </summary>
 /// <remarks>
 /// MarkdownPipelineTests look at the parsed document. These tests render it, because MudMarkdown silently leaves out what
-/// it does not know. No browser takes part, so formulas and diagrams stay out of reach here.
+/// it does not know. No browser takes part, so what the script makes of a formula stays out of reach here.
 /// </remarks>
 [TestFixture]
 public sealed partial class MarkdownRenderingTests
@@ -81,12 +86,84 @@ public sealed partial class MarkdownRenderingTests
         }
     }
 
-    private Task<string> RenderAsync(string markdown) => this.renderer.Dispatcher.InvokeAsync(async () =>
+    /// <summary>
+    /// Checks the lists of InlineFormula: a command which MudMarkdown no longer knows would turn red in the chat.
+    /// </summary>
+    [Test]
+    public async Task MudMarkdownKnowsEveryCommandWhichStaysWithIt()
     {
-        var output = await this.renderer.RenderComponentAsync<MudMarkdown>(ParameterView.FromDictionary(new Dictionary<string, object?>
+        var unknown = new List<string>();
+        foreach (var command in InlineFormula.COMMANDS.Concat(InlineFormula.TEXT_COMMANDS))
         {
-            [nameof(MudMarkdown.Value)] = markdown,
-            [nameof(MudMarkdown.MarkdownPipeline)] = Markdown.CHAT_MARKDOWN_PIPELINE,
+            // Two groups are enough for every command which takes some, and the two sides of a fence belong together:
+            var formula = command is "left" or "right" ? @"\left(x\right)" : $@"\{command}{{x}}{{y}}";
+            var html = await this.RenderAsync($"The formula ${formula}$ stands here.");
+            if (!html.Contains("mud-math", StringComparison.Ordinal) || html.Contains("mud-math-error", StringComparison.Ordinal))
+                unknown.Add(command);
+        }
+
+        Assert.That(unknown, Is.Empty, "MudMarkdown shows these commands in red. Take them off the lists, so that MathJax typesets them.");
+    }
+
+    [TestCase(@"Water is $\ce{H2O}$.", @"\(\ce{H2O}\)", TestName = "{m}(in a sentence)")]
+    [TestCase(@"Water is $$\ce{H2O}$$.", @"\[\ce{H2O}\]", TestName = "{m}(between two dollar signs)")]
+    [TestCase(@"# About $\hslash$", @"\(\hslash\)", TestName = "{m}(in a heading)")]
+    [TestCase("| Water |\n|---|\n| $\\ce{H2O}$ |", @"\(\ce{H2O}\)", TestName = "{m}(in a table)")]
+    [TestCase(@"- $\ce{H2O}$", @"\(\ce{H2O}\)", TestName = "{m}(in a list)")]
+    [TestCase(@"> **$\ce{H2O}$**", @"\(\ce{H2O}\)", TestName = "{m}(in a quote)")]
+    public async Task AFormulaWhichOnlyMathJaxCanShowReachesTheScript(string markdown, string expected)
+    {
+        Assert.That(MathJaxFormulasOf(await this.RenderAsync(markdown)), Is.EqualTo(new[] { expected }));
+    }
+
+    [Test]
+    public async Task TheSameFormulaMayStandInATextTwice()
+    {
+        var html = await this.RenderAsync(@"From $\ket{0}$ to $\ket{0}$.");
+        Assert.That(MathJaxFormulasOf(html), Is.EqualTo(new[] { @"\(\ket{0}\)", @"\(\ket{0}\)" }));
+    }
+
+    [Test]
+    public async Task AFormulaBringsNoElementsOfItsOwn()
+    {
+        var html = await this.RenderAsync(@"$\ce{<img src=x onerror=alert(1)>}$");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MathJaxFormulasOf(html), Is.EqualTo(new[] { @"\(\ce{<img src=x onerror=alert(1)>}\)" }));
+            Assert.That(html, Does.Not.Contain("<img"));
+        }
+    }
+
+    [Test]
+    public async Task MudMarkdownSetsAnyOtherFormulaItself()
+    {
+        var html = await this.RenderAsync("Energy is $E = mc^2$.");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MathJaxFormulasOf(html), Is.Empty);
+            Assert.That(html, Does.Contain("mud-math"));
+        }
+    }
+
+    /// <summary>
+    /// Only the chat runs the script for formulas, so the source of a formula would stay on the page anywhere else.
+    /// </summary>
+    [Test]
+    public async Task OnlyTheChatHandsAFormulaToTheScript()
+    {
+        Assert.That(MathJaxFormulasOf(await this.RenderAsync(@"Water is $\ce{H2O}$.", Markdown.SAFE_MARKDOWN_PIPELINE)), Is.Empty);
+    }
+
+    private static IEnumerable<string> MathJaxFormulasOf(string html) => MathJaxFormulas().Matches(html).Select(match => WebUtility.HtmlDecode(match.Groups[1].Value));
+
+    private Task<string> RenderAsync(string markdown, MarkdownPipeline? pipeline = null) => this.renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var output = await this.renderer.RenderComponentAsync<HighlightedMarkdown>(ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(HighlightedMarkdown.Value)] = markdown,
+            [nameof(HighlightedMarkdown.MarkdownPipeline)] = pipeline ?? Markdown.CHAT_MARKDOWN_PIPELINE,
         }));
 
         return output.ToHtmlString();
@@ -97,6 +174,9 @@ public sealed partial class MarkdownRenderingTests
 
     [GeneratedRegex("\\ssrc=\"([^\"]*)\"")]
     private static partial Regex Sources();
+
+    [GeneratedRegex("<span class=\"chat-mathjax-inline\">([^<]*)</span>")]
+    private static partial Regex MathJaxFormulas();
 
     /// <summary>
     /// Stands in for the address bar of the browser, which nothing changes here.

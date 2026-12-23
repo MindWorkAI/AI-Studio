@@ -662,6 +662,13 @@ public partial class ContentBlockComponent : MSGComponentBase
         return !string.IsNullOrEmpty(mathRenderSignature);
     }
 
+    /// <summary>
+    /// Describes the parts of a text which may hold a formula for MathJax, so that the script runs again once one of them changes.
+    /// </summary>
+    /// <remarks>
+    /// A part of Markdown counts as soon as it has the marker of a formula, a dollar sign. That may be a price as well: the
+    /// script finds no formula then and does nothing, which costs less than parsing the text a second time here.
+    /// </remarks>
     private static string CreateMathRenderSignature(MarkdownRenderPlan renderPlan)
     {
         var hash = new HashCode();
@@ -669,13 +676,14 @@ public partial class ContentBlockComponent : MSGComponentBase
 
         foreach (var segment in renderPlan.Segments)
         {
-            if (segment.Type is not MarkdownRenderSegmentType.MATH_BLOCK)
+            var content = segment.GetContent(renderPlan.Source);
+            if (segment.Type is not MarkdownRenderSegmentType.MATH_BLOCK && !content.Contains('$'))
                 continue;
 
             mathSegmentCount++;
             hash.Add(segment.Start);
             hash.Add(segment.Length);
-            hash.Add(segment.GetContent(renderPlan.Source).GetHashCode(StringComparison.Ordinal));
+            hash.Add(content.GetHashCode(StringComparison.Ordinal));
         }
 
         return mathSegmentCount == 0

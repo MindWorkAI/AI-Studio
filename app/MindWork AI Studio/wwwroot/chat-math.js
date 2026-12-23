@@ -2,8 +2,18 @@ const MATH_JAX_SCRIPT_ID = 'chat-mathjax'
 
 // MathJax finds its fonts next to this script, so the folder keeps the layout in which MathJax is published.
 const MATH_JAX_SCRIPT_SRC = 'mathjax/tex-mml-chtml.js'
+
+// A formula of its own, see MathJaxBlock.razor, and one within a text, see MathJaxInline.razor:
+const BLOCK_SELECTOR = '.chat-mathjax-block'
+const INLINE_SELECTOR = '.chat-mathjax-inline'
+
 const INTERSECTION_ROOT_MARGIN = '240px 0px 240px 0px'
-const MAX_TYPES_PER_BATCH = 4
+
+// A batch has to fit into a frame of the window. It takes four formulas of their own, or six times as many of the small ones within
+// a text, which take about as long.
+const MAX_COST_PER_BATCH = 24
+const COST_PER_BLOCK = 6
+
 const containerStates = new Map()
 const pendingMathElements = new Set()
 
@@ -170,12 +180,13 @@ async function flushPendingTypeset() {
 
     typesetInProgress = true
     const elementsToTypeset = []
+    let cost = 0
 
     try {
         await ensureMathJaxLoaded()
 
         for (const element of pendingMathElements) {
-            if (elementsToTypeset.length >= MAX_TYPES_PER_BATCH)
+            if (cost >= MAX_COST_PER_BATCH)
                 break
 
             if (!element.isConnected) {
@@ -191,6 +202,7 @@ async function flushPendingTypeset() {
             }
 
             elementsToTypeset.push(element)
+            cost += element.matches(BLOCK_SELECTOR) ? COST_PER_BLOCK : 1
         }
 
         if (elementsToTypeset.length === 0)
@@ -255,7 +267,13 @@ function createIntersectionObserver(state, signature) {
 }
 
 function getMathElements(container) {
-    return Array.from(container.querySelectorAll('.chat-mathjax-block'))
+    return Array.from(container.querySelectorAll(`${BLOCK_SELECTOR}, ${INLINE_SELECTOR}`))
+}
+
+// Blazor gives another formula a new element, so an element with a formula of MathJax in it is done. MathJax would find the formula
+// in it once more, in the hidden copy it makes for screen readers, and typeset it there.
+function isTypeset(element) {
+    return element.querySelector('mjx-container') !== null
 }
 
 window.chatMath = {
@@ -275,7 +293,7 @@ window.chatMath = {
         disconnectContainerState(state)
         state.signature = signature
 
-        const mathElements = getMathElements(container)
+        const mathElements = getMathElements(container).filter(element => !isTypeset(element))
         if (mathElements.length === 0)
             return
 
