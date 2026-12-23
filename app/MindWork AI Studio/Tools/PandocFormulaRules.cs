@@ -415,8 +415,33 @@ internal static class PandocFormulaRules
               return pandoc.write(document, 'html', { html_math_method = 'mathml' }):find('<math', 1, true) ~= nil
             end
 
+            -- Chrome and Edge draw neither the line through a crossed-out term, which would then look like any other term,
+            -- nor the box around a formula. Firefox and Safari draw both themselves, so the style leaves them out.
+            local ENCLOSED_STYLE = [[
+        <style>
+          @supports (not (-moz-appearance: none)) and (not (font: -apple-system-body)) {
+            menclose[notation$="diagonalstrike"] {
+              --line: transparent calc(50% - 0.04em), currentColor calc(50% - 0.04em) calc(50% + 0.04em), transparent calc(50% + 0.04em);
+              --up: linear-gradient(to bottom right, var(--line));
+              --down: linear-gradient(to top right, var(--line));
+              padding: 0.1em 0.2em;
+            }
+            menclose[notation="updiagonalstrike"] { background: var(--up); }
+            menclose[notation="downdiagonalstrike"] { background: var(--down); }
+            menclose[notation="updiagonalstrike downdiagonalstrike"] { background: var(--up), var(--down); }
+            menclose[notation="box"] { border: 1px solid; padding: 0.2em; }
+          }
+        </style>]]
+
+            local ENCLOSING_COMMANDS = { cancel = true, bcancel = true, xcancel = true, boxed = true }
+            local holds_enclosed_term = false
+
             table.insert(rules, {
               Math = function(math)
+                for command in math.text:gmatch('\\(%a+)') do
+                  holds_enclosed_term = holds_enclosed_term or ENCLOSING_COMMANDS[command] == true
+                end
+
                 local formula = math.text:gsub('\\\\', '\0')
                 formula = with_translated_chemistry(with_units_and_characters(formula))
                 formula = with_plain_colors(with_bra_ket(with_arrows(with_bases(with_symbols(formula)))))
@@ -425,6 +450,15 @@ internal static class PandocFormulaRules
                 if formula ~= math.text and is_understood(formula) then
                   math.text = formula
                   return math
+                end
+              end
+            })
+
+            table.insert(rules, {
+              Pandoc = function(document)
+                if holds_enclosed_term and FORMAT:match('html') then
+                  document.meta['header-includes'] = pandoc.MetaBlocks { pandoc.RawBlock('html', ENCLOSED_STYLE) }
+                  return document
                 end
               end
             })

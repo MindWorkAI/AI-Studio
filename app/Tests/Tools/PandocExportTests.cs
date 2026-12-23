@@ -159,6 +159,35 @@ public sealed partial class PandocExportTests
         }
     }
 
+    [TestCase(@"$\cancel{x}$", "updiagonalstrike")]
+    [TestCase(@"$\bcancel{x}$", "downdiagonalstrike")]
+    [TestCase(@"$\xcancel{x}$", "updiagonalstrike downdiagonalstrike")]
+    [TestCase(@"$\boxed{x}$", "box")]
+    public async Task AWebPageDrawsWhatEnclosesATerm(string markdown, string notation)
+    {
+        // Pandoc names the notation, and the style of the page has a rule for the very same one:
+        var page = await this.ReadPageAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page, Does.Contain($"<menclose notation=\"{notation}\">"));
+            Assert.That(page.Split("</head>")[0], Does.Contain($"menclose[notation=\"{notation}\"]"));
+        }
+    }
+
+    [TestCase("$x + 1$")]
+    [TestCase("---\nheader-includes: '<style>body { display: none; }</style>'\n---\n\n$x$")]
+    public async Task AWebPageGetsNoFurtherStyle(string markdown)
+    {
+        var page = await this.ReadPageAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page, Does.Not.Contain("menclose"));
+            Assert.That(page, Does.Not.Contain("display: none"));
+        }
+    }
+
     [TestCase(@"$\text{<img src=x onerror=alert(1)>}$")]
     [TestCase(@"$\text{</math><script>alert(1)</script>}$")]
     [TestCase(@"$\text{</annotation></semantics></math><img src=https://attacker.example/a>}$")]
