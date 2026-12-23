@@ -157,7 +157,7 @@ through the IDE for the same reason they build there:
 mcp__rider__execute_terminal_command  command: "cd app/Tests && dotnet test"
 ```
 
-The Rust tests run with `cargo test` in `runtime/`, through the `rustrover` MCP server.
+The Rust tests run with `cargo test --workspace` in `runtime/`, through the `rustrover` MCP server.
 
 ## Cloud sessions
 
@@ -174,7 +174,8 @@ again yourself when `metadata.txt` changes during the session, e.g., after a mer
 
 - The quality gate, the same as in the pipeline: `cd app/Build && dotnet run -- verify`. It compiles both
   the .NET app and the Rust runtime on its way. Narrower checks: `dotnet build "app/MindWork AI Studio.slnx"`,
-  `dotnet test` in `app/Tests`, and `cargo test` or `cargo clippy --all-targets -- -D warnings` in `runtime/`.
+  `dotnet test` in `app/Tests`, and `cargo test --workspace` or
+  `cargo clippy --workspace --all-targets -- -D warnings` in `runtime/`.
 - A cold build of the Rust runtime takes several minutes: run the gate and cargo in the background, or
   give them the longest timeout available.
 - Skip `dotnet run -- build`: it needs the Tauri CLI, which is not installed, and the app it produces

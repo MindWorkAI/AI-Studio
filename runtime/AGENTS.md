@@ -28,6 +28,11 @@ Key modules:
 - `pandoc.rs` - Integration with Pandoc for document conversion
 - `log.rs` - Logging infrastructure using `flexi_logger`
 
+`image-scaling/`, next to `src/`, is a package of its own: it scales images row by row. Cargo optimizes
+only packages in a development build, never the code of the runtime itself, so CPU-heavy code of ours belongs
+into such a package, with an entry below `[profile.dev.package]` in `Cargo.toml`. Run the tests and Clippy with
+`--workspace`; otherwise, Cargo leaves out the tests of these packages.
+
 **Every runtime API route requires the API token.** `require_api_token` in `runtime_api.rs` checks it
 for all routes at once, so handlers take no `APIToken` argument. Register a new route in
 `create_router`, before that call: `route_layer` protects only the routes registered before it, and
@@ -107,15 +112,25 @@ was doing. Therefore:
   `updateInstallationHttp` does for `install_update`, which downloads the update.
 - Work which has to go on after the app stopped waiting runs in `tokio::spawn`.
 
-**Images are read piece by piece,** and only through `decode_oriented` in `image.rs`. A photo or a scan
+**Images are read piece by piece,** and only through `decode_image` in `image.rs`. A photo or a scan
 may be larger than the memory of a small computer. Therefore:
 
 - Never decode a JPEG image with the `image` crate: its decoder loads the whole file into memory before
   any limit applies. `image/jpeg.rs` uses `zune-jpeg` directly and scales a large image down while reading
-  it. Take the dimensions of the source from `OrientedImage`, since it may hold fewer pixels than the file.
+  it. Take the dimensions of the source from `DecodedImage`, since it may hold fewer pixels than the file.
+- A `DecodedImage` holds the pixels as the file does, and `orientation` says how to turn them upright. Scale
+  first and turn afterward, as `resize_to_max_edge` does: turning by 90 degrees takes up a second copy of
+  the pixels, which no limit counts.
 - Refuse an image before its memory is reserved. Everything a decoder holds counts against the limit in
   `ensure_decoding_memory`, not only the pixels: a progressive JPEG image, e.g., needs twice as much and
   more. The decoder for WebP cannot read a lossy image piece by piece, so there the file counts twice.
+- Every route which decodes images waits for `preparation_slot` first, so that no more than two of them are
+  in memory at once, no matter what for.
+- Scale an image only through `image-scaling`, never with `resize`, `resize_exact`, or `imageops` of the
+  `image` crate: they hold a copy of 16 bytes per pixel, as wide as the source and as high as the target,
+  which no limit counts, about 500 MB for an image of 12,000 × 12,000 pixels. `image_scaling::scale`
+  returns the same pixels, faster and with about 1 MB. For an extremely wide image, it needs far more than
+  the pixels do, so count `working_bytes` against the limit as well.
 - Hand a decoder the file as a `FileSource`, and ask `into_failure` afterward: `zune-jpeg` takes a failed read
   for the end of the file, and a photo on a lost network drive would end in gray without any error.
 
@@ -176,8 +191,9 @@ sessions, and, since MindWorkAI/Flatpak#41, the Flatpak as well, which installs 
 the extension `org.freedesktop.Sdk.Extension.rust-stable` of Flathub, which lagged behind by several
 versions. Therefore:
 
-- `rust-version` in `Cargo.toml` names the minor version of line 6, such as `1.100`. Clippy refuses every
-  API of the standard library which is newer (`incompatible_msrv`).
+- `rust-version` below `[workspace.package]` in `Cargo.toml` names the minor version of line 6, such as
+  `1.100`, for all packages of the workspace. Clippy refuses every API of the standard library which is newer
+  (`incompatible_msrv`).
 - Raise both together when you upgrade Rust. The build script writes line 6 from the local `rustc` but
   leaves `rust-version` alone. Never raise `rust-version` above line 6: Cargo then refuses the toolchain
   of line 6, and the pipeline and the Flatpak fail.
