@@ -389,7 +389,7 @@ public sealed class MediaTranscriptionService(
     private async Task<MediaTranscriptionResult> TranscribeImportAsync(string mediaPath, ImportTarget target, CancellationToken token = default)
     {
         this.ThrowIfDisposed();
-        var operation = this.CreateOperation(target, token);
+        var operation = this.CreateOperation(token);
         lock (this.stateLock)
         {
             if (!this.currentImports.TryAdd(target.Owner, operation))
@@ -404,7 +404,7 @@ public sealed class MediaTranscriptionService(
             operation.HasQueueLease = true;
             
             this.UpdateImportState(target, Path.GetFileName(mediaPath), MediaTranscriptionPhase.PROBING, 0.0, MediaImportStatus.RUNNING);
-            return await this.TranscribeCoreAsync(mediaPath, operation, updateImportState: true);
+            return await this.TranscribeCoreAsync(mediaPath, operation, (phase, progress) => this.UpdateImportState(target, Path.GetFileName(mediaPath), phase, progress, MediaImportStatus.RUNNING));
         }
         catch (OperationCanceledException)
         {
@@ -430,7 +430,7 @@ public sealed class MediaTranscriptionService(
     /// <param name="mediaPath">Audio or video file path.</param>
     /// <param name="token">Caller cancellation token.</param>
     /// <returns>A typed terminal result.</returns>
-    public Task<MediaTranscriptionResult> TranscribeAsync(string mediaPath, CancellationToken token = default) => this.TranscribeWithoutImportAsync(mediaPath, null, token);
+    public Task<MediaTranscriptionResult> TranscribeAsync(string mediaPath, CancellationToken token = default) => this.TranscribeWithoutImportAsync(mediaPath, null, null, token);
 
     /// <summary>
     /// Transcribes an audio or video file with exactly the given provider, without starting a visible import operation.
@@ -445,16 +445,31 @@ public sealed class MediaTranscriptionService(
     /// <param name="provider">The transcription provider the caller checked.</param>
     /// <param name="token">Caller cancellation token.</param>
     /// <returns>A typed terminal result.</returns>
-    public Task<MediaTranscriptionResult> TranscribeAsync(string mediaPath, TranscriptionProvider provider, CancellationToken token = default) => this.TranscribeWithoutImportAsync(mediaPath, provider, token);
+    public Task<MediaTranscriptionResult> TranscribeAsync(string mediaPath, TranscriptionProvider provider, CancellationToken token = default) => this.TranscribeWithoutImportAsync(mediaPath, provider, null, token);
 
-    private async Task<MediaTranscriptionResult> TranscribeWithoutImportAsync(string mediaPath, TranscriptionProvider? provider, CancellationToken token)
+    /// <summary>
+    /// Transcribes an audio or video file with exactly the given provider, and tells the caller how far it has got.
+    /// </summary>
+    /// <remarks>
+    /// For callers which show the progress at a place of their own, such as the tool which transcribes a file for the AI. The
+    /// runtime reports the share of the audio it prepared several times a second, while a provider only answers once it is
+    /// done, so the transcription itself has no share.
+    /// </remarks>
+    /// <param name="mediaPath">Audio or video file path.</param>
+    /// <param name="provider">The transcription provider the caller checked.</param>
+    /// <param name="reportProgress">Receives the current phase and, where it is known, the share of the phase which is done, from 0 to 1.</param>
+    /// <param name="token">Caller cancellation token.</param>
+    /// <returns>A typed terminal result.</returns>
+    public Task<MediaTranscriptionResult> TranscribeAsync(string mediaPath, TranscriptionProvider provider, Action<MediaTranscriptionPhase, double?> reportProgress, CancellationToken token) => this.TranscribeWithoutImportAsync(mediaPath, provider, reportProgress, token);
+
+    private async Task<MediaTranscriptionResult> TranscribeWithoutImportAsync(string mediaPath, TranscriptionProvider? provider, Action<MediaTranscriptionPhase, double?>? reportProgress, CancellationToken token)
     {
         this.ThrowIfDisposed();
-        var operation = this.CreateOperation(null, token);
+        var operation = this.CreateOperation(token);
 
         try
         {
-            return await this.TranscribeCoreAsync(mediaPath, operation, updateImportState: false, provider);
+            return await this.TranscribeCoreAsync(mediaPath, operation, reportProgress, provider);
         }
         finally
         {
@@ -493,10 +508,10 @@ public sealed class MediaTranscriptionService(
     /// <summary>Runs normalization, provider resolution, and upload for one owned operation.</summary>
     /// <param name="mediaPath">Source media path.</param>
     /// <param name="operation">Operation-specific cancellation and Rust-job state.</param>
-    /// <param name="updateImportState">Whether progress belongs to the visible import lane.</param>
+    /// <param name="reportProgress">Receives the phase and the share of it which is done, or null when nobody shows it.</param>
     /// <param name="checkedProvider">The provider a caller checked itself, or null for the configured one.</param>
     /// <returns>A typed terminal result.</returns>
-    private async Task<MediaTranscriptionResult> TranscribeCoreAsync(string mediaPath, MediaOperation operation, bool updateImportState, TranscriptionProvider? checkedProvider = null)
+    private async Task<MediaTranscriptionResult> TranscribeCoreAsync(string mediaPath, MediaOperation operation, Action<MediaTranscriptionPhase, double?>? reportProgress, TranscriptionProvider? checkedProvider = null)
     {
         // Hours of a recording take hundreds of megabytes, see TemporaryFiles:
         var normalizedPath = TemporaryFiles.GetFilePath(".webm");
@@ -508,7 +523,7 @@ public sealed class MediaTranscriptionService(
 
         try
         {
-            var normalized = await this.NormalizeAsync(mediaPath, normalizedPath, operation, updateImportState);
+            var normalized = await this.NormalizeAsync(mediaPath, normalizedPath, operation, reportProgress);
             if (normalized.Result is null)
                 return normalized.Error is null
                     ? MediaTranscriptionResult.Failed(TB("The media pipeline ended without an output file."))
@@ -538,9 +553,7 @@ public sealed class MediaTranscriptionService(
             if (providerSettings is null)
                 return MediaTranscriptionResult.Failed(TB("No usable transcription provider is configured."));
 
-            if (updateImportState)
-                this.UpdateImportState(operation.Target!.Value, Path.GetFileName(mediaPath), MediaTranscriptionPhase.UPLOADING, null, MediaImportStatus.RUNNING);
-
+            reportProgress?.Invoke(MediaTranscriptionPhase.UPLOADING, null);
             var provider = providerSettings.CreateProvider();
             if (provider.Provider is LLMProviders.NONE)
                 return MediaTranscriptionResult.Failed(TB("The configured transcription provider could not be created."));
@@ -679,13 +692,13 @@ public sealed class MediaTranscriptionService(
     /// <param name="mediaPath">Source media path.</param>
     /// <param name="normalizedPath">Owned temporary output path.</param>
     /// <param name="operation">Operation-specific state.</param>
-    /// <param name="updateImportState">Whether progress belongs to the import lane.</param>
+    /// <param name="reportProgress">Receives the phase and the share of it which is done, or null when nobody shows it.</param>
     /// <returns>The terminal runtime result or error.</returns>
     private async Task<(MediaJobResult? Result, MediaJobError? Error)> NormalizeAsync(
         string mediaPath,
         string normalizedPath,
         MediaOperation operation,
-        bool updateImportState)
+        Action<MediaTranscriptionPhase, double?>? reportProgress)
     {
         // The bitrate governs re-encoding, not every upload: the runtime hands a file through
         // unchanged when it already is a single mono 48 kHz Opus track in a WebM container and small
@@ -711,13 +724,8 @@ public sealed class MediaTranscriptionService(
             operation.Cancellation.Token.ThrowIfCancellationRequested();
             await foreach (var mediaEvent in rustService.StreamMediaJobEventsAsync(jobId, operation.Cancellation.Token))
             {
-                if (updateImportState && mediaEvent.Phase is MediaJobPhase.PROBING or MediaJobPhase.TRANSCODING)
-                {
-                    var phase = mediaEvent.Phase is MediaJobPhase.PROBING
-                        ? MediaTranscriptionPhase.PROBING
-                        : MediaTranscriptionPhase.TRANSCODING;
-                    this.UpdateImportState(operation.Target!.Value, Path.GetFileName(mediaPath), phase, mediaEvent.Progress, MediaImportStatus.RUNNING);
-                }
+                if (mediaEvent.Phase is MediaJobPhase.PROBING or MediaJobPhase.TRANSCODING)
+                    reportProgress?.Invoke(mediaEvent.Phase is MediaJobPhase.PROBING ? MediaTranscriptionPhase.PROBING : MediaTranscriptionPhase.TRANSCODING, mediaEvent.Progress);
 
                 switch (mediaEvent.Phase)
                 {
@@ -795,13 +803,29 @@ public sealed class MediaTranscriptionService(
             : null;
     }
 
+    /// <summary>
+    /// The configured provider, when it may also hear a recording which a chat with the given restrictions works with.
+    /// </summary>
+    /// <remarks>
+    /// The provider learns what is in the recording, not what is in the chat. Still, somebody whose chat only continues with
+    /// a provider of a certain confidence expects that of everybody who gets a file from it.
+    /// </remarks>
+    /// <param name="restrictions">What the chat and the recording demand.</param>
+    /// <returns>The provider, or null when none is configured or it falls short of the global minimum or of the restrictions.</returns>
+    public TranscriptionProvider? GetUsableProvider(ChatRestrictions restrictions)
+    {
+        var provider = this.GetUsableProvider();
+        return provider is not null && restrictions.IsLLMProviderAllowed(provider)
+            ? provider
+            : null;
+    }
+
     /// <summary>Creates and registers operation-owned cancellation state.</summary>
-    /// <param name="target">Optional visible media import target.</param>
     /// <param name="token">Caller token linked to the operation.</param>
     /// <returns>The registered operation.</returns>
-    private MediaOperation CreateOperation(ImportTarget? target, CancellationToken token)
+    private MediaOperation CreateOperation(CancellationToken token)
     {
-        var operation = new MediaOperation(target, token);
+        var operation = new MediaOperation(token);
         lock (this.stateLock)
             this.operations.Add(operation);
         
@@ -983,25 +1007,14 @@ public sealed class MediaTranscriptionService(
     }
 
     /// <summary>Cancellation and runtime-job ownership for exactly one media operation.</summary>
-    private sealed class MediaOperation : IDisposable
+    /// <param name="token">Caller cancellation token, to which the operation is linked.</param>
+    private sealed class MediaOperation(CancellationToken token) : IDisposable
     {
-        /// <summary>Creates operation state linked to a caller token.</summary>
-        /// <param name="target">Optional visible media import target.</param>
-        /// <param name="token">Caller cancellation token.</param>
-        public MediaOperation(ImportTarget? target, CancellationToken token)
-        {
-            this.Target = target;
-            this.Cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
-        }
-
-        /// <summary>Gets the optional visible import target; voice operations have none.</summary>
-        public ImportTarget? Target { get; }
-
         /// <summary>Gets the unique temporary-path identifier.</summary>
         public Guid Id { get; } = Guid.NewGuid();
 
         /// <summary>Gets the operation-owned cancellation source.</summary>
-        public CancellationTokenSource Cancellation { get; }
+        public CancellationTokenSource Cancellation { get; } = CancellationTokenSource.CreateLinkedTokenSource(token);
 
         /// <summary>Gets or sets the Rust job after its POST response establishes ownership.</summary>
         public string? JobId { get; set; }

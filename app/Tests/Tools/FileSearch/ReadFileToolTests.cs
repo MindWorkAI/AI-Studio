@@ -70,7 +70,7 @@ public sealed class ReadFileToolTests
 
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         this.contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
-        this.tool = new ReadFileTool(null!, this.rustService, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
+        this.tool = new ReadFileTool(null!, this.rustService, null!, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
     }
 
     [TearDown]
@@ -422,7 +422,7 @@ public sealed class ReadFileToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(description!.Sentences.Select(sentence => sentence.Template), Is.EqualTo(new[] { "The AI wants to read the file '{1}' from line {0} on.", "The AI received the first {0} characters of this part already, so it reads on behind them." }));
+            Assert.That(description!.Sentences.Select(sentence => sentence.Template), Is.EqualTo(new[] { "The AI wants to read the file '{1}' from line {0} on.", "It starts behind the first {0} characters of this part." }));
             Assert.That(description.Sentences[1].Values[0].Items, Is.EqualTo(new[] { 1500.ToString("N0", AIStudio.Tools.PluginSystem.I18N.I.Culture) }));
         }
     }

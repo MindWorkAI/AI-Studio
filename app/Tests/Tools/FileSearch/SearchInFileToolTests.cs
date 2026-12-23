@@ -189,6 +189,24 @@ public sealed class SearchInFileToolTests
         }
     }
 
+    /// <remarks>
+    /// Many transcripts and JSON files are a single line. A hit which only named line 1 would lead read_file to the start
+    /// of the file.
+    /// </remarks>
+    [Test]
+    public void AHitFarInsideALongLineNamesTheCharactersInFrontOfIt()
+    {
+        var facts = new FileFacts("text", FileReadUnit.LINE, null, []);
+        const int NEAR = SearchInFileTool.FAR_INSIDE_UNIT_CHARACTERS;
+        var hits = new[] { new SearchInFileHit(1, null, NEAR, NEAR + 9, "…nahe…", [0], NEAR), new SearchInFileHit(1, null, 48_213, 48_222, "…weit…", [0], 48_213) };
+
+        var json = SearchInFileTool.DescribeResult("~/Interview ä 日本.txt", facts, ["Kündigung"], [new FilePartRange(null, 1, 1)], hits, null, []);
+
+        Assert.That(json["hits"]!.ToJsonString(), Is.EqualTo(new JsonArray(
+            new JsonObject { ["line"] = 1, ["excerpt"] = "…nahe…" },
+            new JsonObject { ["line"] = 1, ["skip_characters"] = 48_213, ["excerpt"] = "…weit…" }).ToJsonString()));
+    }
+
     [Test]
     public async Task ACallWhichRanOutOfTimeGoesOnWhereTheRuntimeStopped()
     {
@@ -544,7 +562,7 @@ public sealed class SearchInFileToolTests
         CapabilityOverrides = new ProviderCapabilityOverrides { ContextWindowTokens = contextWindowTokens }
     };
 
-    private SearchInFileTool Tool() => new(null!, this.rustService, this.contextWindowRoom, this.guardService, NullLogger<SearchInFileTool>.Instance);
+    private SearchInFileTool Tool() => new(null!, this.rustService, null!, this.contextWindowRoom, this.guardService, NullLogger<SearchInFileTool>.Instance);
 
     private async Task<string> WriteFileAsync(string name, string content)
     {

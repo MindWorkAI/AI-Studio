@@ -393,9 +393,9 @@ public sealed class ReadImageToolTests
         this.settingsManager.ConfigurationData.App.ImageInputMode = mode;
 
         var context = this.Context(CHAT_FOLDERS_ONLY, offeredTools: isOffered ? [this.tool.GetDefinition()] : []);
-        var readFile = new ReadFileTool(null!, this.rustService, this.contextWindowRoom, null!, NullLogger<ReadFileTool>.Instance);
-        var fileOutline = new GetFileOutlineTool(null!, this.rustService, this.contextWindowRoom, null!, NullLogger<GetFileOutlineTool>.Instance);
-        var searchInFile = new SearchInFileTool(null!, this.rustService, this.contextWindowRoom, null!, NullLogger<SearchInFileTool>.Instance);
+        var readFile = new ReadFileTool(null!, this.rustService, null!, this.contextWindowRoom, null!, NullLogger<ReadFileTool>.Instance);
+        var fileOutline = new GetFileOutlineTool(null!, this.rustService, null!, this.contextWindowRoom, null!, NullLogger<GetFileOutlineTool>.Instance);
+        var searchInFile = new SearchInFileTool(null!, this.rustService, null!, this.contextWindowRoom, null!, NullLogger<SearchInFileTool>.Instance);
 
         var ofReadFile = await RefusalOfAsync(readFile, PATH_ONLY, context);
         var ofFileOutline = await RefusalOfAsync(fileOutline, PATH_ONLY, context);

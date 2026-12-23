@@ -38,16 +38,9 @@ public partial class MediaTranscriptionStatus
             if (snapshot is null)
                 return string.Empty;
 
-            return snapshot.Phase switch
-            {
-                MediaTranscriptionPhase.QUEUED => $"{this.T("Waiting to prepare media")}: {snapshot.CurrentFileName}",
-                MediaTranscriptionPhase.PROBING => $"{this.T("Inspecting media")}: {snapshot.CurrentFileName}",
-                MediaTranscriptionPhase.TRANSCODING => $"{this.T("Preparing audio")}: {snapshot.CurrentFileName}",
-                MediaTranscriptionPhase.UPLOADING => $"{this.T("Transcribing")}: {snapshot.CurrentFileName}",
-                MediaTranscriptionPhase.CANCELING => $"{this.T("Stopping media transcription")}: {snapshot.CurrentFileName}",
-
-                _ => snapshot.CurrentFileName,
-            };
+            return snapshot.Phase.Name is { Length: > 0 } phase
+                ? $"{phase}: {snapshot.CurrentFileName}"
+                : snapshot.CurrentFileName;
         }
     }
 

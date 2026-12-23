@@ -86,7 +86,7 @@ public partial class DataFolders : MSGComponentBase
         DataBackupEntryKind.MODEL_COMPARISONS => TA("Your presets, results, and comparison series with their chats in the Model Comparison assistant."),
         DataBackupEntryKind.DATA_SOURCE_INDEX => TA("The index of your local data sources: which files AI Studio embedded, and their text."),
         DataBackupEntryKind.VECTOR_STORES => TA("The embeddings of your local data sources."),
-        DataBackupEntryKind.MEDIA_TRANSCRIPTS => TA("The transcripts of the audio and video files in your local data sources."),
+        DataBackupEntryKind.MEDIA_TRANSCRIPTS => TA("The transcripts of the audio and video files in your local data sources, and of the recordings which the AI had transcribed in your folders. AI Studio removes the transcript of such a recording when nobody used it for 30 days, but never the recording itself."),
         DataBackupEntryKind.IMAGE_DESCRIPTIONS => TA("What an AI model wrote about the images you attached and about those which the AI read in your folders. AI Studio removes a description which nobody used for 30 days."),
         DataBackupEntryKind.DOCUMENT_TEMPLATE_ANALYSES => TA("What an AI model found out about the fields and parts of your document templates. AI Studio removes an analysis which no export used for 90 days."),
 

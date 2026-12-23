@@ -296,6 +296,10 @@
                         {
                             <MudAlert Dense="@true" Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-4">
                                 @textContent.ToolRuntimeStatus.Message
+                                @if (!string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Progress))
+                                {
+                                    <div>@textContent.ToolRuntimeStatus.Progress</div>
+                                }
                             </MudAlert>
                         }
                     }

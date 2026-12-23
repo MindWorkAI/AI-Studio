@@ -500,6 +500,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.IsThinking);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
+                hash.Add(text.ToolRuntimeStatus.Progress);
                 hash.Add(text.RuntimeImageDescriber);
 
                 // The instance, not only whether there is one: a call may wait right after the one before.

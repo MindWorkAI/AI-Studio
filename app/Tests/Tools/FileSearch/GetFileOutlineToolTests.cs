@@ -66,7 +66,7 @@ public sealed class GetFileOutlineToolTests
 
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         var contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
-        this.tool = new GetFileOutlineTool(null!, this.rustService, contextWindowRoom, guardService, NullLogger<GetFileOutlineTool>.Instance);
+        this.tool = new GetFileOutlineTool(null!, this.rustService, null!, contextWindowRoom, guardService, NullLogger<GetFileOutlineTool>.Instance);
     }
 
     [TearDown]

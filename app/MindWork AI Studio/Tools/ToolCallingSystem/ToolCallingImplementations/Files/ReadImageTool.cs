@@ -1,8 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using AIStudio.Chat;
-using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileSearch;
@@ -105,7 +103,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
         if (!this.AreImagesAllowed)
             return null;
 
-        var restrictions = RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, DataSourceRequirements.NONE);
+        var restrictions = FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, DataSourceRequirements.NONE);
         if (!imageDescriptionService.PreviewProvider(context.Provider.Id, restrictions).HasProvider)
             return null;
 
@@ -161,7 +159,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     {
         var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
         var request = ReadRequest(arguments, roots.Roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
-        var restrictions = RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, FilesToolReading.RequirementsOf(settingsManager, request.File));
+        var restrictions = FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, FilesToolReading.RequirementsOf(settingsManager, request.File));
         var choice = imageDescriptionService.PreviewProvider(context.Provider.ConfiguredProviderId, restrictions);
 
         List<ToolCallSentence> sentences = [new(TB("The AI wants to read the image '{0}'."), [ToolCallValue.OfPath(request.File.FullPath)])];
@@ -192,7 +190,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
         await using (var reportingScope = guardService.BeginAction())
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
-            outcome = await imageDescriptionService.DescribeAsync(request.File.FullPath, request.Question, context.Provider.ConfiguredProviderId, RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, dataSources), reportingScope, token);
+            outcome = await imageDescriptionService.DescribeAsync(request.File.FullPath, request.Question, context.Provider.ConfiguredProviderId, FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, dataSources), reportingScope, token);
         }
 
         if (outcome.Image is not { } image)
@@ -246,17 +244,6 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     /// an image in the result of a tool, and nobody looked at an image which the model chose.
     /// </remarks>
     private bool AreImagesAllowed => settingsManager.ConfigurationData.App.ImageInputMode is not ImageInputMode.DISABLED;
-
-    /// <summary>
-    /// What the describing model has to meet: everything the chat demands, since the question comes from it, the minimum
-    /// of the collection, and what the data sources which hold the image demand.
-    /// </summary>
-    /// <param name="chatThread">The chat.</param>
-    /// <param name="minimumConfidence">The provider confidence the collection needs.</param>
-    /// <param name="dataSources">What the data sources which hold the image demand.</param>
-    private static ChatRestrictions RestrictionsOf(ChatThread chatThread, ConfidenceLevel minimumConfidence, DataSourceRequirements dataSources) => chatThread.CaptureRestrictions()
-        .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = minimumConfidence })
-        .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = dataSources.Confidence, DataSecurity = dataSources.Security });
 
     /// <summary>
     /// Writes the result for the model.

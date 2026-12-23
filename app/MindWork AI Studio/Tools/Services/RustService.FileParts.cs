@@ -25,9 +25,10 @@ public sealed partial class RustService
     /// <param name="request">The part to read.</param>
     /// <param name="maxCharacters">How many characters of content the part holds at most.</param>
     /// <param name="reportingScope">The action the part is read for, or null when it is read for none.</param>
+    /// <param name="reportAs">The source to name to the user when the filter removed something, e.g., the recording whose transcript is read; by default, the file itself.</param>
     /// <param name="token">Cancels reading once nobody needs the part anymore.</param>
     /// <returns>The part, or why it could not be read.</returns>
-    public async Task<FilePart> ReadFilePartAsync(string path, FilePartRequest request, int maxCharacters, PromptInjectionReportingScope? reportingScope, CancellationToken token = default)
+    public async Task<FilePart> ReadFilePartAsync(string path, FilePartRequest request, int maxCharacters, PromptInjectionReportingScope? reportingScope, PromptInjectionSource? reportAs = null, CancellationToken token = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCharacters);
         ArgumentOutOfRangeException.ThrowIfNegative(request.SkipCharacters, nameof(request));
@@ -196,7 +197,7 @@ public sealed partial class RustService
         if (promptInjectionRedactedCount > 0)
         {
             var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
-            await guardService.ReportAsync(new(PromptInjectionSource.FileContent(path), promptInjectionFindings, promptInjectionRedactedCount), reportingScope);
+            await guardService.ReportAsync(new(reportAs ?? PromptInjectionSource.FileContent(path), promptInjectionFindings, promptInjectionRedactedCount), reportingScope);
         }
 
         return new FilePart
@@ -246,9 +247,10 @@ public sealed partial class RustService
     /// <param name="skipEntries">How many entries of the outline to pass over, for the next page of a long outline.</param>
     /// <param name="maxEntries">How many entries to read at most.</param>
     /// <param name="reportingScope">The action the outline is read for, or null when it is read for none.</param>
+    /// <param name="reportAs">The source to name to the user when the filter removed something, e.g., the recording whose transcript is read; by default, the file itself.</param>
     /// <param name="token">Cancels reading once nobody needs the outline anymore.</param>
     /// <returns>The outline, or why the runtime made none.</returns>
-    public async Task<FileOutline> ReadFileOutlineAsync(string path, int skipEntries, int maxEntries, PromptInjectionReportingScope? reportingScope, CancellationToken token = default)
+    public async Task<FileOutline> ReadFileOutlineAsync(string path, int skipEntries, int maxEntries, PromptInjectionReportingScope? reportingScope, PromptInjectionSource? reportAs = null, CancellationToken token = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(skipEntries);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxEntries);
@@ -311,7 +313,7 @@ public sealed partial class RustService
         if (outline.RedactedCount > 0)
         {
             var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
-            await guardService.ReportAsync(new(PromptInjectionSource.FileContent(path), outline.Findings, outline.RedactedCount), reportingScope);
+            await guardService.ReportAsync(new(reportAs ?? PromptInjectionSource.FileContent(path), outline.Findings, outline.RedactedCount), reportingScope);
         }
 
         return new(outline, FileExtractionErrorCode.NONE, null, null);
@@ -336,9 +338,10 @@ public sealed partial class RustService
     /// <param name="maxHits">How many hits the caller keeps at most.</param>
     /// <param name="searchTime">How long the runtime searches before it answers with the hits it found so far.</param>
     /// <param name="reportingScope">The action the search runs for, or null when it runs for none.</param>
+    /// <param name="reportAs">The source to name to the user when the filter removed something, e.g., the recording whose transcript is read; by default, the file itself.</param>
     /// <param name="token">Cancels the search once nobody needs it.</param>
     /// <returns>What the search found, or why the runtime did not search the file.</returns>
-    public async Task<FileTextSearch> SearchFileAsync(string path, IReadOnlyList<string> phrases, FilePartRequest part, int maxHits, TimeSpan searchTime, PromptInjectionReportingScope? reportingScope, CancellationToken token = default)
+    public async Task<FileTextSearch> SearchFileAsync(string path, IReadOnlyList<string> phrases, FilePartRequest part, int maxHits, TimeSpan searchTime, PromptInjectionReportingScope? reportingScope, PromptInjectionSource? reportAs = null, CancellationToken token = default)
     {
         ArgumentOutOfRangeException.ThrowIfZero(phrases.Count, nameof(phrases));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxHits);
@@ -399,7 +402,7 @@ public sealed partial class RustService
         if (search.RedactedCount > 0)
         {
             var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
-            await guardService.ReportAsync(new(PromptInjectionSource.FileContent(path), search.Findings, search.RedactedCount), reportingScope);
+            await guardService.ReportAsync(new(reportAs ?? PromptInjectionSource.FileContent(path), search.Findings, search.RedactedCount), reportingScope);
         }
 
         return new(search, FileExtractionErrorCode.NONE, null);

@@ -238,6 +238,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ReadFileTool>();
         builder.Services.AddSingleton<IToolImplementation, SearchInFileTool>();
         builder.Services.AddSingleton<IToolImplementation, ReadImageTool>();
+        builder.Services.AddSingleton<IToolImplementation, TranscribeMediaTool>();
         builder.Services.AddSingleton<IToolCollection, FilesToolCollection>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
@@ -254,6 +255,7 @@ internal sealed class Program
         builder.Services.AddSingleton<VoiceRecordingAvailabilityService>();
         builder.Services.AddSingleton<GlobalShortcutService>();
         builder.Services.AddSingleton<MediaTranscriptionService>();
+        builder.Services.AddSingleton<FileTranscriptService>();
         builder.Services.AddSingleton<ConversationTokenCounter>();
         builder.Services.AddSingleton<ChatCompressionService>();
         builder.Services.AddSingleton<VisualBriefingArtifactService>();

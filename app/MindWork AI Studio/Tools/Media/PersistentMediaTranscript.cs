@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 
 using AIStudio.Settings;
@@ -29,6 +30,17 @@ internal static class PersistentMediaTranscript
     /// <param name="path">The path of the file.</param>
     /// <returns>True for audio and video files.</returns>
     public static bool IsMediaPath(string path) => FileTypes.IsAllowedPath(path, FileTypes.AUDIO, FileTypes.VIDEO);
+
+    /// <summary>
+    /// Returns where the transcript of a media file is, without ever transcribing the file.
+    /// </summary>
+    /// <param name="location">Where the transcript lives.</param>
+    /// <param name="mediaPath">The audio or video file.</param>
+    /// <param name="logger">The logger of the caller.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>Where the transcript is, or why there is none: NO_PROVIDER when the location holds none.</returns>
+    public static Task<PersistentMediaTranscriptResult> FindAsync(IMediaTranscriptLocation location, string mediaPath, ILogger logger, CancellationToken token) =>
+        ReadOrCreateAsync(location, mediaPath, null, (_, _, _) => throw new UnreachableException("Nobody transcribes a media file without a provider."), logger, token);
 
     /// <summary>
     /// Returns where the transcript of a media file is, transcribing the file only when its location holds no transcript yet.
@@ -199,33 +211,5 @@ internal static class PersistentMediaTranscript
         }
 
         return false;
-    }
-
-    /// <summary>
-    /// The size and write time of a media file, to notice a change during its transcription.
-    /// </summary>
-    private readonly record struct FileStamp(long Length, DateTime LastWriteTimeUtc)
-    {
-        public static FileStamp Read(string path)
-        {
-            var file = new FileInfo(path);
-            file.Refresh();
-            if (!file.Exists)
-                throw new FileNotFoundException("The media file does not exist.", path);
-
-            return new(file.Length, file.LastWriteTimeUtc);
-        }
-
-        public bool StillMatches(string path)
-        {
-            try
-            {
-                return Read(path) == this;
-            }
-            catch
-            {
-                return false;
-            }
-        }
     }
 }

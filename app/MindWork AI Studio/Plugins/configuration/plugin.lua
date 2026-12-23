@@ -1015,6 +1015,9 @@ CONFIG["SETTINGS"] = {}
 -- Please note: an empty string ("") locks the selection to no transcription provider, which disables
 -- dictation/transcription. This needs AI Studio v26.11.1 or newer; older versions ignore the empty
 -- string and leave the choice to the user.
+-- With AI Studio v26.12.2 or newer, the AI also uses this provider to transcribe audio and video files
+-- in the folders which the Files tools reach, once the user confirmed it. An empty string ends that as
+-- well; the AI then reads only the transcripts which AI Studio already has.
 -- CONFIG["SETTINGS"]["DataApp.UseTranscriptionProvider"] = "00000000-0000-0000-0000-000000000000"
 
 -- Configure the Opus bitrate used when normalizing uploaded audio/video for transcription.
@@ -2363,7 +2366,8 @@ CONFIG["SETTINGS"] = {}
 --                 300000. Default: 50000. When the context window of the model has less room
 --                 left, the AI reads less. A value outside of this range keeps the tools from
 --                 running.
---   Whether the AI may read images in these folders is set by DataApp.ImageInputMode.
+--   Whether the AI may read images in these folders is set by DataApp.ImageInputMode, and which
+--   provider transcribes audio and video files there by DataApp.UseTranscriptionProvider.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",

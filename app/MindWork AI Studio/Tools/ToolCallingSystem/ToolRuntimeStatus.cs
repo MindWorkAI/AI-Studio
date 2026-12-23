@@ -21,6 +21,11 @@ public sealed class ToolRuntimeStatus
     /// </remarks>
     public ToolApprovalDecision Approval { get; set; } = ToolApprovalDecision.NONE;
 
+    /// <summary>
+    /// How far the running tool has got, or an empty text when it does not say, see ToolExecutionContext.ReportProgress.
+    /// </summary>
+    public string Progress { get; set; } = string.Empty;
+
     public string Message => this.ToolNames.Count switch
     {
         0 => string.Empty,

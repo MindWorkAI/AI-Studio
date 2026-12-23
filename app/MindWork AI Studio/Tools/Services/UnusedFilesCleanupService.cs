@@ -1,5 +1,6 @@
 using AIStudio.Settings;
 using AIStudio.Tools.ImageDescriptions;
+using AIStudio.Tools.Media;
 
 namespace AIStudio.Tools.Services;
 
@@ -38,5 +39,9 @@ public sealed class UnusedFilesCleanupService(ILogger<UnusedFilesCleanupService>
         var removed = UnusedFiles.Remove(Path.Combine(dataDirectory, ImageDescriptionStore.DIRECTORY), TimeSpan.FromDays(ImageDescriptionStore.UNUSED_DAYS), DateTimeOffset.UtcNow, logger, token);
         if (removed > 0)
             logger.LogInformation("Removed {Count} descriptions of images which nobody used for {Days} days.", removed, ImageDescriptionStore.UNUSED_DAYS);
+
+        removed = UnusedFiles.Remove(FileTranscriptStore.DirectoryIn(dataDirectory), TimeSpan.FromDays(FileTranscriptStore.UNUSED_DAYS), DateTimeOffset.UtcNow, logger, token);
+        if (removed > 0)
+            logger.LogInformation("Removed {Count} transcripts of recordings which nobody used for {Days} days.", removed, FileTranscriptStore.UNUSED_DAYS);
     }
 }

@@ -1,7 +1,9 @@
 using System.Globalization;
 
 using AIStudio.Tools.FileReading;
+using AIStudio.Tools.Media;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
@@ -63,6 +65,17 @@ internal static class FilePassages
             Type = RetrievalContentType.TEXT_DOCUMENT,
             Text = text,
         };
+
+        //
+        // A recording is read by its transcript, a file which the user never sees, so its lines would point nowhere, as for
+        // the passages of a data source, see DataSourceLocalRetrievalService.LocatePassage:
+        //
+        if (PersistentMediaTranscript.IsMediaPath(fullPath))
+            return passage with
+            {
+                Category = FileTypes.IsAllowedPath(fullPath, FileTypes.VIDEO) ? RetrievalContentCategory.VIDEO : RetrievalContentCategory.AUDIO,
+                Type = RetrievalContentType.TEXT_TRANSCRIPT,
+            };
 
         if (range is null || !facts.Unit.HasUnits)
             return passage;

@@ -275,6 +275,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         ChatThread chatThread,
         int order,
         AIStudio.Settings.Provider? providerSettings = null,
+        Action<ToolProgress>? reportProgress = null,
         CancellationToken token = default)
     {
         var runnableTool = runnableTools.FirstOrDefault(x => x.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
@@ -367,6 +368,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 SettingsValues = settingsValues,
                 ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
                 MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
+                ReportProgress = reportProgress ?? (_ => { }),
             }, token);
             isToolRunning = false;
 

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
@@ -24,7 +25,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// stopped: a large file with few hits would otherwise take minutes for every page. The file is named, checked, and
 /// confirmed as for Read File, see FilesToolReading.
 /// </remarks>
-public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, RustService rustService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<SearchInFileTool> logger) : IToolImplementation
+public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<SearchInFileTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(SearchInFileTool).Namespace, nameof(SearchInFileTool));
 
@@ -79,6 +80,15 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     internal static readonly TimeSpan SEARCH_TIME = TimeSpan.FromSeconds(60);
 
     /// <summary>
+    /// How far behind the start of its line, page, slide, or row a hit may be before the result says how far.
+    /// </summary>
+    /// <remarks>
+    /// A unit can be longer than what Read File returns at once, such as a transcript or a JSON file in a single line. Its
+    /// number alone would then lead the model to the start of the unit and not to the hit.
+    /// </remarks>
+    internal const int FAR_INSIDE_UNIT_CHARACTERS = 1_000;
+
+    /// <summary>
     /// What the tool does, before the folders it reaches in a request are listed.
     /// </summary>
     private const string DESCRIPTION = "Search a file on the computer of the user for words or phrases, and show where they stand: the line, page, slide, or row of each hit, with the text around it. Finds a phrase regardless of case and of the line breaks between its words, but only within one line, page, slide, or row.";
@@ -97,7 +107,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         return $"""
                 Use `search_in_file` to find where a file on the computer of the user mentions something, e.g., a term in a long PDF file or a value in a large CSV file, before you read the parts around the hits with `read_file`.
                 - Pass up to {MAX_PHRASES} `phrases`. A hit holds one of them, regardless of case and of the spaces and line breaks between its words, but only within one line, page, slide, or row. The tool knows no word forms and no synonyms, so pass the forms you expect.
-                - Each hit names its `line`, `page`, `slide`, or `row`, together with the `sheet` of a row, which `read_file` takes as `from` and `sheet`, and shows the text around it. A hit in a file without these, such as a web page, names `skip_characters` instead, which `read_file` takes as it is.
+                - Each hit names its `line`, `page`, `slide`, or `row`, together with the `sheet` of a row, which `read_file` takes as `from` and `sheet`, and shows the text around it. A hit far inside a long line or page names `skip_characters` as well, and one in a file without lines or pages, such as a web page, names it instead. `read_file` takes it as it is.
                 - Pass `from` and `to`, or `sheet`, to search only a part of the file.
                 - A call stops after {MAX_HITS} hits or after about a minute. When `has_more` is true, the file goes on behind what the call searched, and `next` holds the arguments which search on there. Pass them unchanged, and search on only as far as the request of the user needs it.{webSearchRule}
                 """;
@@ -225,14 +235,15 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         if (part.SkipCharacters > 0)
             sentences.Add(new ToolCallSentence(TB("The AI searched the first {0} characters where the search starts already, so it goes on behind them."), [ToolCallValue.Of(part.SkipCharacters)]));
 
+        FilesToolReading.AddTranscriptNote(sentences, request.File);
+
         return new ToolCallDescription(sentences);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
-        FilesToolReading.RefuseImage(context, request.File);
-        var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
+        var readable = await FilesToolReading.OpenAsync(transcripts, context, request.File, token);
         var room = await contextWindowRoom.MeasureAsync(context, token);
         if (room.Tokens < LEAST_ROOM_TOKENS)
             throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
@@ -243,13 +254,13 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         await using (var reportingScope = guardService.BeginAction())
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
-            search = await rustService.SearchFileAsync(request.File.FullPath, request.Phrases, request.Part, MAX_HITS, SEARCH_TIME, reportingScope, token);
+            search = await rustService.SearchFileAsync(readable.TextPath, request.Phrases, request.Part, MAX_HITS, SEARCH_TIME, reportingScope, PromptInjectionSource.FileContent(request.File.FullPath), token);
         }
 
         if (!search.IsSuccess || search.Response is not { } found)
             throw FailureOf(search);
 
-        var facts = new FileFacts(found.Format, found.ParsedUnit, found.UnitCount, found.SheetNames ?? []);
+        var facts = new FileFacts(readable.FormatOf(found.Format), found.ParsedUnit, found.UnitCount, found.SheetNames ?? []);
         IReadOnlyList<SearchInFileHit> foundHits = [..found.Hits.Select(hit => new SearchInFileHit(hit.Unit, hit.Sheet, hit.Start, hit.End, hit.Excerpt, hit.PhraseIndexes, hit.ResumeSkipCharacters))];
         IReadOnlyList<FilePartRange> searched = [..found.Searched.Select(range => new FilePartRange(range.Sheet, range.From, range.To))];
 
@@ -289,8 +300,8 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
             JsonContent = description,
             Sources = SourcesOf(shownPath, request.File.FullPath, facts, hits),
             Passages = PassagesOf(shownPath, request.File.FullPath, facts, hits),
-            RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(dataSources, context),
-            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(dataSources, context)
+            RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(readable.DataSources, context),
+            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(readable.DataSources, context)
         };
     }
 
@@ -349,7 +360,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         if (found.Resume is { } resume)
             return new FilePartRequest(resume.From, asked.To, asked.Sheet ?? resume.Sheet, resume.SkipCharacters);
 
-        return asked.To is null && asked.Sheet is null ? null : ReadFileTool.FollowingPart(facts, found.MoreFollows, asked);
+        return asked.To is null && asked.Sheet is null ? null : FilePartReading.FollowingPart(facts, found.MoreFollows, asked);
     }
 
     /// <summary>
@@ -489,9 +500,11 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         if (hit.Sheet is { } sheet)
             description[SHEET_ARGUMENT] = sheet;
 
-        if (unit.HasUnits && hit.Unit is { } number)
-            description[FilesToolReading.UnitNameOf(unit)] = number;
-        else
+        var isInUnit = unit.HasUnits && hit.Unit is not null;
+        if (isInUnit)
+            description[FilesToolReading.UnitNameOf(unit)] = hit.Unit;
+
+        if (!isInUnit || hit.Start > FAR_INSIDE_UNIT_CHARACTERS)
             description[SKIP_CHARACTERS_ARGUMENT] = hit.Start;
 
         description["excerpt"] = hit.Excerpt;

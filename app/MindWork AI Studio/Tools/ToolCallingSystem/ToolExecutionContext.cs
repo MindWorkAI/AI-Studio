@@ -59,4 +59,13 @@ public sealed class ToolExecutionContext
     /// it brought content in. Otherwise, a less trusted provider would read that content later in the chat.
     /// </remarks>
     public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+
+    /// <summary>
+    /// Tells the user how far the call has got.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which may keep the user waiting for minutes, such as one which transcribes a recording. It may report as
+    /// often as it likes, from any thread, and the model never sees any of it. Where nobody sees the call, nothing happens.
+    /// </remarks>
+    public Action<ToolProgress> ReportProgress { get; init; } = _ => { };
 }

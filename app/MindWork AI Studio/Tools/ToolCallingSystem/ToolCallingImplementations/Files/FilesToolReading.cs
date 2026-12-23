@@ -2,11 +2,13 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Rust;
@@ -149,11 +151,7 @@ internal static class FilesToolReading
     /// <param name="settingsManager">The settings, which list the data sources.</param>
     /// <param name="file">The file.</param>
     /// <returns>What they demand; DataSourceRequirements.NONE when no data source holds the file.</returns>
-    public static DataSourceRequirements RequirementsOf(SettingsManager settingsManager, FileSearchFile file)
-    {
-        var configuration = settingsManager.ConfigurationData;
-        return LocalFileRequirements.Create(configuration.DataSources, configuration.DataSourceSecurity.MinimumOutboundDataRestriction).Of(file.FullPath);
-    }
+    public static DataSourceRequirements RequirementsOf(SettingsManager settingsManager, FileSearchFile file) => LocalFileRequirements.Create(settingsManager.ConfigurationData).Of(file.FullPath);
 
     /// <summary>
     /// Finds the local data sources which hold the file, and checks that the provider of the call may see what they hold.
@@ -166,13 +164,135 @@ internal static class FilesToolReading
     /// <param name="file">The file to read.</param>
     /// <returns>What the data sources which hold the file demand.</returns>
     /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the file.</exception>
-    public static DataSourceRequirements DataSourcesOf(ToolExecutionContext context, FileSearchFile file)
+    public static DataSourceRequirements DataSourcesOf(ToolExecutionContext context, FileSearchFile file) => CheckDataSources(context, file.FullPath);
+
+    private static DataSourceRequirements CheckDataSources(ToolExecutionContext context, params IReadOnlyList<string> filePaths)
     {
-        var dataSources = RequirementsOf(context.SettingsManager, file);
+        var dataSources = LocalFileRequirements.Create(context.SettingsManager.ConfigurationData).Of(filePaths);
         if (!context.ProviderConfidence.AllowsDataSourceConfidenceLevel(dataSources.Confidence))
             throw new ToolExecutionBlockedException(TB("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
 
         return dataSources;
+    }
+
+    /// <summary>
+    /// Finds what a tool which reads text reads for a file, and checks that the provider of the call may see it.
+    /// </summary>
+    /// <remarks>
+    /// The one place where the tools which read text learn what they read, so a recording and an image mean the same to
+    /// all of them. An image is refused, since another tool describes it. Of a recording, the tools read the transcript,
+    /// but they never make one: a transcription may cost money and sends the recording to a provider, which the user
+    /// confirms for itself. What a transcript holds goes through the filter of the runtime as the content of every file,
+    /// and is reported under the recording, which is the file the user knows.
+    /// </remarks>
+    /// <param name="transcripts">Finds the transcripts of recordings.</param>
+    /// <param name="context">The call.</param>
+    /// <param name="file">The file the model named.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>What to read.</returns>
+    /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the file.</exception>
+    /// <exception cref="FileUnreadableException">The file is an image, or a recording without a transcript.</exception>
+    public static async Task<ReadableFile> OpenAsync(FileTranscriptService transcripts, ToolExecutionContext context, FileSearchFile file, CancellationToken token)
+    {
+        RefuseImage(context, file);
+        var dataSources = DataSourcesOf(context, file);
+        if (!PersistentMediaTranscript.IsMediaPath(file.FullPath))
+            return new ReadableFile(file.FullPath, false, dataSources);
+
+        var transcript = await transcripts.FindAsync(file, RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues), token);
+        return ReadableTranscriptOf(context, file, transcript, token);
+    }
+
+    /// <summary>
+    /// Takes the transcript which AI Studio found or made for what the tools read of a recording, and checks that the
+    /// provider of the call may see it.
+    /// </summary>
+    /// <param name="context">The call.</param>
+    /// <param name="recording">The recording.</param>
+    /// <param name="transcript">Where its transcript is, or why there is none.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>What to read.</returns>
+    /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the transcript.</exception>
+    /// <exception cref="FileUnreadableException">There is no transcript, or it cannot be read.</exception>
+    public static ReadableFile ReadableTranscriptOf(ToolExecutionContext context, FileSearchFile recording, PersistentMediaTranscriptResult transcript, CancellationToken token)
+    {
+        if (transcript.Status is not PersistentMediaTranscriptStatus.READY)
+            throw transcript.Status switch
+            {
+                PersistentMediaTranscriptStatus.CANCELLED => new OperationCanceledException(token),
+                PersistentMediaTranscriptStatus.NO_PROVIDER => MissingTranscript(context),
+                PersistentMediaTranscriptStatus.SOURCE_UNREADABLE => FailureOf(FileExtractionErrorCode.FILE_NOT_READABLE, null),
+                PersistentMediaTranscriptStatus.TRANSCRIPT_UNREADABLE => new FileUnreadableException("The file is a recording. AI Studio found its transcript, but could not read it, e.g., for lack of permission."),
+                PersistentMediaTranscriptStatus.NO_AUDIBLE_SIGNAL => new FileUnreadableException("The recording is silent, so there is nothing to transcribe."),
+                PersistentMediaTranscriptStatus.EMPTY => new FileUnreadableException("The transcription provider returned no text for the recording, e.g., because nobody speaks in it."),
+                PersistentMediaTranscriptStatus.SOURCE_CHANGED => new FileUnreadableException("The recording changed while it was transcribed, so AI Studio did not keep the transcript."),
+                PersistentMediaTranscriptStatus.REJECTED => new FileUnreadableException("The transcription provider refused the recording. AI Studio told the user why."),
+                PersistentMediaTranscriptStatus.STORE_FAILED => new FileUnreadableException("The recording was transcribed, but AI Studio could not store the transcript. AI Studio told the user why."),
+                PersistentMediaTranscriptStatus.TRANSCRIPTION_FAILED => FailureOf(transcript.ErrorCode),
+                _ => throw new UnreachableException($"A transcript is missing, but for no known reason ({transcript.Status}).")
+            };
+
+        // A transcript next to the recording may be a data source of its own, with a stricter level than the recording has:
+        return new ReadableFile(transcript.TranscriptPath, true, CheckDataSources(context, recording.FullPath, transcript.TranscriptPath));
+    }
+
+    /// <summary>
+    /// Why a recording could not be transcribed, for the model: what the media pipeline knows about the file, or only that
+    /// it failed, since the words of the provider go to the user.
+    /// </summary>
+    /// <param name="code">Why the media pipeline failed, or null when it did not or nobody knows.</param>
+    private static FileUnreadableException FailureOf(MediaJobErrorCode? code) => new(code switch
+    {
+        MediaJobErrorCode.NO_AUDIO_TRACK => "The file holds no sound, so there is nothing to transcribe.",
+        MediaJobErrorCode.NOT_MEDIA or MediaJobErrorCode.UNSAFE_FILE => "The content of the file is neither audio nor video.",
+        MediaJobErrorCode.UNKNOWN_FORMAT or MediaJobErrorCode.DAMAGED_CONTAINER => "The recording is damaged, or its format is unknown, so it cannot be transcribed.",
+        MediaJobErrorCode.UNSUPPORTED_CONTAINER or MediaJobErrorCode.UNSUPPORTED_CODEC or MediaJobErrorCode.UNSUPPORTED_OPUS_MAPPING => "AI Studio does not support the format of the recording, so it cannot be transcribed.",
+        _ => "The recording could not be transcribed. AI Studio told the user why."
+    });
+
+    /// <summary>
+    /// Says that a recording has no transcript yet, and which tool makes one in this chat, or why none does.
+    /// </summary>
+    /// <remarks>
+    /// Without the reason, the model would tell the user that AI Studio cannot transcribe recordings at all.
+    /// </remarks>
+    /// <param name="context">The call.</param>
+    private static FileUnreadableException MissingTranscript(ToolExecutionContext context)
+    {
+        const string MISSING = "The file is a recording, which this tool reads by its transcript, and AI Studio has no transcript of it.";
+        if (context.OfferedToolDefinitions.Any(definition => definition.Id is ToolSelectionRules.TRANSCRIBE_MEDIA_TOOL_ID))
+            return new FileUnreadableException($"{MISSING} {ToolSelectionRules.TRANSCRIBE_MEDIA_TOOL_ID} makes one.");
+
+        return new FileUnreadableException(string.IsNullOrWhiteSpace(context.SettingsManager.ConfigurationData.App.UseTranscriptionProvider)
+            ? $"{MISSING} No transcription provider is chosen in the app settings, so nobody can make one."
+            : $"{MISSING} The transcription provider chosen in the app settings may not hear what this chat works with.");
+    }
+
+    /// <summary>
+    /// What a provider has to meet which gets a file for another one, such as one which describes an image or transcribes a
+    /// recording: everything the chat demands, the minimum of the collection, and what the data sources which hold the
+    /// file demand.
+    /// </summary>
+    /// <remarks>
+    /// The request may hold something of the chat, such as a question about an image. Even without that, somebody whose
+    /// chat only continues with a provider of a certain confidence expects as much of everybody who gets a file from it.
+    /// </remarks>
+    /// <param name="chatThread">The chat.</param>
+    /// <param name="minimumConfidence">The provider confidence the collection needs.</param>
+    /// <param name="dataSources">What the data sources which hold the file demand.</param>
+    public static ChatRestrictions RestrictionsOf(ChatThread chatThread, ConfidenceLevel minimumConfidence, DataSourceRequirements dataSources) => chatThread.CaptureRestrictions()
+        .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = minimumConfidence })
+        .StricterOf(ChatRestrictions.NONE with { ProviderConfidence = dataSources.Confidence, DataSecurity = dataSources.Security });
+
+    /// <summary>
+    /// Tells the user who confirms a call that the AI gets the transcript of a recording.
+    /// </summary>
+    /// <param name="sentences">The description of the call.</param>
+    /// <param name="file">The file the call reads.</param>
+    public static void AddTranscriptNote(List<ToolCallSentence> sentences, FileSearchFile file)
+    {
+        if (PersistentMediaTranscript.IsMediaPath(file.FullPath))
+            sentences.Add(new ToolCallSentence(TB("The file is a recording, so the AI gets its transcript.")));
     }
 
     /// <summary>
@@ -185,7 +305,7 @@ internal static class FilesToolReading
     /// <param name="context">The call.</param>
     /// <param name="file">The file to read.</param>
     /// <exception cref="FileUnreadableException">The file is an image.</exception>
-    public static void RefuseImage(ToolExecutionContext context, FileSearchFile file)
+    private static void RefuseImage(ToolExecutionContext context, FileSearchFile file)
     {
         if (!FileTypes.IsAllowedPath(file.FullPath, FileTypes.MODEL_IMAGE))
             return;

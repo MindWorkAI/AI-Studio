@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 
 using SettingsVersion = AIStudio.Settings.Version;
@@ -20,6 +21,11 @@ namespace AIStudio.Tools.DataBackup;
 public static class DataRestorePreparer
 {
     private const int BUFFER_SIZE = 64 * 1024;
+
+    /// <summary>
+    /// The transcripts of the Files tools, in the form of the list of the backup contents.
+    /// </summary>
+    private const string FILES_TOOLS_TRANSCRIPTS = $"{MediaTranscriptFolder.NAME}/{MediaTranscriptFolder.FILES_TOOLS}/";
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(DataRestorePreparer).Namespace, nameof(DataRestorePreparer));
 
@@ -151,7 +157,10 @@ public static class DataRestorePreparer
     /// An element the backup holds nothing for stays as it is, since nothing tells whether it was empty
     /// or whether the version of AI Studio which made the backup knew it at all. The indexes and the
     /// media transcripts are replaced only when the backup holds the indexes, cf.
-    /// DataBackupManifest.IncludesDataSourceIndexes and DataBackupEntry.ComesFromIndexCopies.
+    /// DataBackupManifest.IncludesDataSourceIndexes and DataBackupEntry.ComesFromIndexCopies. The
+    /// transcripts of the Files tools share the folder with those of the data sources, but a backup of
+    /// v26.12.1 or older knows none of them. A backup without any leaves those on the computer where
+    /// they are.
     /// </remarks>
     private static List<DataRestoreElement> DetermineElements(DataBackupManifest manifest, DataRestoreTarget target)
     {
@@ -161,20 +170,26 @@ public static class DataRestorePreparer
             if (entry.ComesFromIndexCopies && !manifest.IncludesDataSourceIndexes)
                 continue;
 
-            var entryName = DataBackupFormat.EntryName(entry.Location, entry.RelativePath);
-            if (!manifest.Entries.Any(listed => DataBackupContents.Covers(entryName, listed.Name)))
+            if (!HoldsAnyOf(entry.Location, entry.RelativePath))
                 continue;
 
             var keep = DataBackupContents.ENTRIES
                 .Where(excluded => !excluded.IsIncluded && excluded.Location == entry.Location && entry.IsFolder && DataBackupContents.Covers(entry.RelativePath, excluded.RelativePath))
                 .Select(excluded => excluded.RelativePath)
                 .Concat(entry.Kind is DataBackupEntryKind.PLUGINS ? target.OrganizationPluginFolders : [])
+                .Concat(entry.Kind is DataBackupEntryKind.MEDIA_TRANSCRIPTS && !HoldsAnyOf(entry.Location, FILES_TOOLS_TRANSCRIPTS) ? [FILES_TOOLS_TRANSCRIPTS] : [])
                 .ToList();
 
             elements.Add(new(entry.Location, entry.RelativePath, keep));
         }
 
         return elements;
+
+        bool HoldsAnyOf(DataBackupLocation location, string relativePath)
+        {
+            var entryName = DataBackupFormat.EntryName(location, relativePath);
+            return manifest.Entries.Any(listed => DataBackupContents.Covers(entryName, listed.Name));
+        }
     }
 
     /// <summary>
