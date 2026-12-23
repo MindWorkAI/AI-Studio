@@ -22872,6 +22872,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2648505909::INFORMAL"] = "AI 
 -- The document template '{0}' has more than {1} paragraphs and tables, too many for the AI to analyze it, so the content takes the place of its sample text instead. A placeholder of the content tells AI Studio where the content goes without an analysis.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T2998232453"] = "Die Dokumentvorlage „{0}“ hat mehr als {1} Absätze und Tabellen, zu viele für eine Analyse durch die KI, daher ersetzt der Inhalt ihren Beispieltext. Ein Platzhalter der Art „Inhalt“ sagt AI Studio auch ohne Analyse, wohin der Inhalt kommt."
 
+-- The formulas in the document stay LaTeX, because AI Studio needs an up-to-date Pandoc to turn them into Word formulas. You can install Pandoc on the page 'Information' and then export again.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3200573653"] = "Die Formeln im Dokument bleiben in der Schreibweise von LaTeX, da AI Studio eine aktuelle Version von Pandoc benötigt, um sie in Word-Formeln umzuwandeln. Sie können Pandoc auf der Seite „Information“ installieren und anschließend erneut exportieren."
+
+-- The formulas in the document stay LaTeX, because AI Studio needs an up-to-date Pandoc to turn them into Word formulas. You can install Pandoc on the page 'Information' and then export again.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3200573653::INFORMAL"] = "Die Formeln im Dokument bleiben in der Schreibweise von LaTeX, da AI Studio eine aktuelle Version von Pandoc benötigt, um sie in Word-Formeln umzuwandeln. Du kannst Pandoc auf der Seite „Information“ installieren und anschließend erneut exportieren."
+
 -- The AI is analyzing the document template. This happens once per template...
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3312481094"] = "Die KI analysiert die Dokumentvorlage. Das geschieht einmal je Vorlage …"
 
@@ -22901,6 +22907,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T359466619::INFORMAL"] = "Die 
 
 -- The AI is deciding what goes where in the document template...
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T3818253471"] = "Die KI entscheidet, was in der Dokumentvorlage wohin gehört …"
+
+-- The formulas in the document stay LaTeX, because Pandoc could not turn them into Word formulas. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T4117327600"] = "Die Formeln im Dokument bleiben in der Schreibweise von LaTeX, da Pandoc sie nicht in Word-Formeln umwandeln konnte. Den Grund nennt das Protokoll von AI Studio."
 
 -- The AI chose a value which AI Studio cannot write into the document template '{0}': {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTEXPORT::T448856732"] = "Die KI hat einen Wert gewählt, den AI Studio nicht in die Dokumentvorlage „{0}“ schreiben kann: {1}"
