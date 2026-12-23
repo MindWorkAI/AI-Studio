@@ -27,6 +27,8 @@ public sealed class DataBackupWriterTests
 
     private const string MEDIA_TRANSCRIPT = "mediaTranscripts/5c9e2a7b-1d3f-4b6e-8a0c-2e4f6b8d0a1c/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.md";
 
+    private const string FILE_TRANSCRIPT = "fileTranscripts/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.md";
+
     private const string IMAGE_DESCRIPTION = "imageDescriptions/fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210.json";
 
     private const string DOCUMENT_TEMPLATE_ANALYSIS = "documentTemplateAnalyses/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.json";
@@ -60,6 +62,7 @@ public sealed class DataBackupWriterTests
         this.WriteDataFile("visualBriefings/briefing/manifest.json", "{}");
         this.WriteDataFile("beyondFactsLab/preparation/project.json", "{}");
         this.WriteDataFile("modelComparisons/presets/preset.json", "{}");
+        this.WriteDataFile(FILE_TRANSCRIPT, "Transcript");
         this.WriteDataFile(IMAGE_DESCRIPTION, "{}");
         this.WriteDataFile(DOCUMENT_TEMPLATE_ANALYSIS, "{}");
         this.WriteDataFile("tmp/operation/transcript.md", "temporary");
@@ -101,6 +104,7 @@ public sealed class DataBackupWriterTests
             "data/visualBriefings/briefing/manifest.json",
             "data/beyondFactsLab/preparation/project.json",
             "data/modelComparisons/presets/preset.json",
+            $"data/{FILE_TRANSCRIPT}",
             $"data/{IMAGE_DESCRIPTION}",
             $"data/{DOCUMENT_TEMPLATE_ANALYSIS}",
             "data/databases/provenance/provenance.sqlite3",

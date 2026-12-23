@@ -23,6 +23,7 @@ public sealed record DataBackupEntry(DataBackupLocation Location, string Relativ
         or DataBackupEntryKind.DATA_SOURCE_INDEX
         or DataBackupEntryKind.VECTOR_STORES
         or DataBackupEntryKind.MEDIA_TRANSCRIPTS
+        or DataBackupEntryKind.FILE_TRANSCRIPTS
         or DataBackupEntryKind.IMAGE_DESCRIPTIONS
         or DataBackupEntryKind.DOCUMENT_TEMPLATE_ANALYSES;
 

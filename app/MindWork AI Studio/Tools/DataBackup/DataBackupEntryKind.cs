@@ -67,6 +67,12 @@ public enum DataBackupEntryKind
     MEDIA_TRANSCRIPTS,
 
     /// <summary>
+    /// The transcripts of the audio and video files which an AI had transcribed with the Files tools. Making them again
+    /// costs money.
+    /// </summary>
+    FILE_TRANSCRIPTS,
+
+    /// <summary>
     /// The descriptions of the images which users attached or which the AI read in their folders, and the answers about
     /// them. Making them again costs money.
     /// </summary>

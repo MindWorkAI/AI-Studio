@@ -200,32 +200,4 @@ internal static class PersistentMediaTranscript
 
         return false;
     }
-
-    /// <summary>
-    /// The size and write time of a media file, to notice a change during its transcription.
-    /// </summary>
-    private readonly record struct FileStamp(long Length, DateTime LastWriteTimeUtc)
-    {
-        public static FileStamp Read(string path)
-        {
-            var file = new FileInfo(path);
-            file.Refresh();
-            if (!file.Exists)
-                throw new FileNotFoundException("The media file does not exist.", path);
-
-            return new(file.Length, file.LastWriteTimeUtc);
-        }
-
-        public bool StillMatches(string path)
-        {
-            try
-            {
-                return Read(path) == this;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-    }
 }

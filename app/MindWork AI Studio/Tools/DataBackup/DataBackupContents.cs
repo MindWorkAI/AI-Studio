@@ -1,5 +1,6 @@
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.ImageDescriptions;
+using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Tools.DataBackup;
@@ -52,6 +53,7 @@ public static class DataBackupContents
         new(DataBackupLocation.DATA_DIRECTORY, "databases/sqlite/", DataBackupEntryKind.DATA_SOURCE_INDEX),
         new(DataBackupLocation.DATA_DIRECTORY, "databases/vector_database/stores/", DataBackupEntryKind.VECTOR_STORES),
         new(DataBackupLocation.DATA_DIRECTORY, "mediaTranscripts/", DataBackupEntryKind.MEDIA_TRANSCRIPTS),
+        new(DataBackupLocation.DATA_DIRECTORY, $"{FileTranscriptStore.DIRECTORY}/", DataBackupEntryKind.FILE_TRANSCRIPTS),
         new(DataBackupLocation.DATA_DIRECTORY, $"{ImageDescriptionStore.DIRECTORY}/", DataBackupEntryKind.IMAGE_DESCRIPTIONS),
         new(DataBackupLocation.DATA_DIRECTORY, $"{DocumentTemplateAnalysisStore.DIRECTORY}/", DataBackupEntryKind.DOCUMENT_TEMPLATE_ANALYSES),
 
