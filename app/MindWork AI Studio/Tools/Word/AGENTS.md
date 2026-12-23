@@ -3,33 +3,37 @@
 These instructions cover the Word tools in `app/MindWork AI Studio/Tools/Word/`, with which AI Studio
 exports an answer into a Word template of the user. They add to the `AGENTS.md` in the repository root and
 to `app/AGENTS.md`, which apply here as well. Without a template, Pandoc writes the document instead; that
-path does not run through here. Users choose the template in an export menu for documents, such as that of
-a chat answer or of a result of the BeyondFacts Lab, among the Word templates of their document templates;
-`DocumentFormatMenuItems` builds that part of every such menu. The Batch Processing Assistant writes its Word
+path does not run through here. With one, Pandoc only converts the formulas, when it is there. Users choose
+the template in an export menu for documents, such as that of a chat answer or of a result of the BeyondFacts
+Lab, among the Word templates of their document templates; `DocumentFormatMenuItems` builds that part of every
+such menu. The Batch Processing Assistant writes its Word
 result files into a template as well, which users choose in its form.
 
 ## How a document comes about
 
-1. `WordDocumentFile.CreateAsync` writes a `PackageSkeleton` of the template, which holds only its XML, lets
+1. `WordFormulaConverter.ConvertAsync` has Pandoc turn the formulas of the content (`WordContent.FormulasOf`) into
+   Word formulas, all in one call. Each caller of `WordDocumentFile.CreateAsync` does so first and passes the
+   `WordFormulas` along; without Pandoc, there are none.
+2. `WordDocumentFile.CreateAsync` writes a `PackageSkeleton` of the template, which holds only its XML, lets
    the writer edit it, and has the skeleton write the document into a `StagedDocument`, with the pictures of
    the template streamed through. `TargetFile` streams the document into the target once it is complete. All
    three live in `app/MindWork AI Studio/Tools/OpenXml/` and serve every Office document AI Studio reads or writes.
-2. `WordDocumentWriter.Write` opens the skeleton with the Open XML SDK (`DocumentFormat.OpenXml`), turns a
+3. `WordDocumentWriter.Write` opens the skeleton with the Open XML SDK (`DocumentFormat.OpenXml`), turns a
    template (.dotx) into a document, and replaces the body: everything goes but a cover page with what
    follows it up to the text, and the properties of the last section, together with whatever only the
    body used. Before, `WordTemplatePages.Prepare` reads what the pages keep and prepares a cover page
    with what follows it, and `WordSections` hands the last section the layout of the main section and
    what the document keeps of the sections before it. Afterward, `WordFooterClearance` keeps the text
    clear of the shapes of the footers, and `WordPackageCleanup` removes what only the old body used.
-3. `MarkdownWordConverter` reads the Markdown with Markdig, through `Markdown.SAFE_MARKDOWN_PIPELINE`,
+4. `MarkdownWordConverter` reads the Markdown with Markdig, through `Markdown.SAFE_MARKDOWN_PIPELINE`,
    once, and turns its blocks into paragraphs and tables: `MarkdownWordInlines` converts what a block
    holds within its lines, such as bold text and links, `MarkdownWordLists` the lists, and
    `MarkdownWordTables` the tables. `WordStyles` finds the styles they use in the template, and
    `WordNumbering` adds the numbering of the lists.
 
-Some things Markdown knows have no counterpart which a template could style: math stays in the notation
-of TeX, a picture is replaced by its description, and the footnotes follow the text as a list, with their
-numbers raised, rather than going to the foot of the page.
+Some things Markdown knows have no counterpart which a template could style: a picture is replaced by its
+description, and the footnotes follow the text as a list, with their numbers raised, rather than going to the
+foot of the page.
 
 ## Rules which are easy to break
 
@@ -65,6 +69,21 @@ numbers raised, rather than going to the foot of the page.
   text by its headings and sections, so `MarkdownWordConverter` leaves such lines out, and `WordContent` does not
   offer them to the model which fills a template. Only the footnotes keep a line above them. The export without a
   template, through Pandoc, keeps the lines.
+- **Formulas come from Pandoc, and nothing else does.** Pandoc gets only the LaTeX of the formulas, never the text,
+  the links, or the pictures of the content, and its result gives only an `m:oMath` which holds nothing but elements
+  and attributes of the namespace of math, so that no picture, link, or field gets into a document this way. Whatever
+  does not fit stays LaTeX: a formula which Pandoc does not know, or all of them when Pandoc is missing, fails, or
+  takes too long. The document is written all the same, and only when all formulas stay LaTeX does the user hear why
+  (`DocumentExport.FormulaNoticeOf`). Older versions of Pandoc break the schema of Word in two places, which
+  `WordFormulaConverter` corrects.
+- **A formula is known by its LaTeX and by whether it stands on a line of its own** (`WordFormula`), since Pandoc
+  places, e.g., the limits of a sum by it. Code which reads the text of a paragraph uses `WordFormulas.TextOf`, or
+  counts a formula as `WordLayoutEstimate` and `WordHeadingNumbers` do: the SDK does not count it as text, so a
+  paragraph with nothing but a formula looks empty otherwise.
+- **Word centers a formula which is alone in its paragraph,** whatever the alignment of the paragraph is, e.g., in a
+  cell. A space without any width behind it keeps it in the text (`MarkdownWordInlines.KeepLoneFormulaInText`). A
+  formula on a line of its own becomes an `m:oMathPara` instead, which takes the alignment the template sets for
+  formulas. Title boxes, running heads, and the values of slots take only text, so formulas stay LaTeX there.
 - **Lists take the numbering of the template.** "List Bullet", "List Number", or "List Paragraph" of a
   template often bring the bullets or numbers of the organization along. `MarkdownWordLists.LookOf`
   picks the first one whose numbering is of the kind of the list; only without one does a list get a
@@ -425,6 +444,7 @@ Rules which are easy to break:
 ## Tests
 
 The tests in `app/Tests/Tools/Word/` build their templates in code with `TestWordTemplate`, so no binary
-template is checked in. A test which writes a document also runs the `OpenXmlValidator` over it, see
-`ValidationErrorsOf`. `TestWordFormTemplate` builds a template of forms with the places an export may fill.
+template is checked in. `TestWordFormulas` stands in for the formulas which Pandoc converts; only one test of
+`WordFormulaConverterTests` needs Pandoc itself, and is skipped without it, as in the pipeline. A test which
+writes a document also runs the `OpenXmlValidator` over it, see `ValidationErrorsOf`. `TestWordFormTemplate` builds a template of forms with the places an export may fill.
 Its names and texts are made up: never take those of the template of an organization, not even in a test.

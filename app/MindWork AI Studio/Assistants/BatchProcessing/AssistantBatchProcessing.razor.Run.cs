@@ -400,38 +400,48 @@ public partial class AssistantBatchProcessing
     /// without the notice that AI generated it. The AI task which fills the template never sees that notice, so that
     /// the AI neither places it nor leaves it out; the writer puts it after the answer. When the AI task cannot fill
     /// the template, the result file takes the answer as without it, and the row of the file notes it;
-    /// so it does with the parts of the answer which the AI left out of a filled template and the values which AI Studio
-    /// cannot write into it.
+    /// so it does with the parts of the answer which the AI left out of a filled template, the values which AI Studio
+    /// cannot write into it, and formulas which stay LaTeX because Pandoc is missing.
     /// </remarks>
     /// <returns>Whether the file was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
     private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, string resultFilePath, string resultText, string aiAnswer, string disclosure, ResultTemplateFilling? templateFilling, CancellationToken token)
     {
         var headingLevels = MarkdownWordConverter.HeadingLevelsOf(aiAnswer);
+        var content = WordContent.Of(aiAnswer, disclosure);
+        List<string> notices = [];
         if (templateFilling is not null)
         {
-            var content = WordContent.Of(aiAnswer, disclosure);
             var preparation = await this.TemplateFillingService.PrepareAsync(templatePath, content, templateFilling.Source, templateFilling.PromptInjectionScope, null, token);
             if (preparation.Filling is { } filling)
             {
-                var result = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token);
+                var filledConversion = await WordFormulaConverter.ConvertAsync(this.RustService, content, filling.Plan, token);
+                var result = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token, filledConversion.Formulas);
                 if (result.Outcome is not WordFillOutcome.FILLED and not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE)
-                    fileResult.Notice = this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent);
+                    notices.Add(this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent));
 
                 // The AI may be wrong about a part of the answer it left out, and a value may not fit where the template
                 // wants it, so the row of the file names what the result file lacks:
-                var notices = DocumentExport.NoticesOf(this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), content, result).ToList();
-                if (notices.Count > 0)
-                    fileResult.Notice = string.Join(' ', notices);
-
+                notices.AddRange(DocumentExport.NoticesOf(this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), content, result));
+                NoteInTheRow(filledConversion.Outcome);
                 return result.Outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
             }
 
             this.Logger.LogWarning("The result file of '{FilePath}' does not fill the template: {Issue}", fileResult.FilePath, preparation.Issue);
-            fileResult.Notice = this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent);
+            notices.Add(this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent));
         }
 
         var placeholders = new WordPlaceholderFallbackOptions(this.SettingsManager.ConfigurationData.DocumentTemplateFilling.UnfilledFields, Tools.PluginSystem.I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
-        return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token, placeholders);
+        var conversion = await WordFormulaConverter.ConvertAsync(this.RustService, content, null, token);
+        NoteInTheRow(conversion.Outcome);
+        return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token, placeholders, conversion.Formulas);
+
+        void NoteInTheRow(WordFormulaOutcome outcome)
+        {
+            if (DocumentExport.FormulaNoticeOf(outcome) is { } formulaNotice)
+                notices.Add(formulaNotice);
+
+            fileResult.Notice = string.Join(' ', notices);
+        }
     }
 
     /// <summary>

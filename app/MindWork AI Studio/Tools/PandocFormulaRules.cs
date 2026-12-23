@@ -358,6 +358,13 @@ internal static class PandocFormulaRules
               return (formula:gsub('(\\[,:;! ]%s*)([%^_])', '%1' .. NOTHING .. '%2'):gsub('([{~]%s*)([%^_])', '%1' .. NOTHING .. '%2'))
             end
 
+            -- Pandoc drops the number of an equation without a word, so it stands behind the equation as text. Without the
+            -- star, \tag puts it into brackets.
+            local function with_equation_numbers(formula)
+              formula = formula:gsub('\\tag%s*%*%s*(%b{})', '\\qquad\\text%1')
+              return replace_command(formula, 'tag', 1, function(number) return '\\qquad\\text{(' .. number .. ')}' end)
+            end
+
             local function with_symbols(formula)
               return (formula:gsub('\\not%s*\\mid%f[%A]', '\\nmid'):gsub('\\(%a+)', SYMBOLS))
             end
@@ -443,7 +450,7 @@ internal static class PandocFormulaRules
                 end
 
                 local formula = math.text:gsub('\\\\', '\0')
-                formula = with_translated_chemistry(with_units_and_characters(formula))
+                formula = with_equation_numbers(with_translated_chemistry(with_units_and_characters(formula)))
                 formula = with_plain_colors(with_bra_ket(with_arrows(with_bases(with_symbols(formula)))))
                 formula = IS_OPEN_DOCUMENT and with_safe_signs(formula) or formula
                 formula = formula:gsub('\0', '\\\\')

@@ -28,8 +28,9 @@ internal static partial class WordTemplateFiller
     /// <param name="filling">What goes where, and what else filling needs.</param>
     /// <param name="headingLevels">The heading levels of the content, whose top level becomes the first heading level of the template.</param>
     /// <param name="logger">Where to report slots whose value the document lacks.</param>
+    /// <param name="formulas">The Word formulas of the content and of what the AI task wrote; null to leave all formulas LaTeX.</param>
     /// <returns>FILLED with what the document lacks of the plan, or why the template stayed as it was.</returns>
-    public static WordFillResult Fill(Stream documentFile, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger)
+    public static WordFillResult Fill(Stream documentFile, WordContent content, WordTemplateFilling filling, WordHeadingLevels headingLevels, ILogger logger, WordFormulas? formulas = null)
     {
         using var document = WordprocessingDocument.Open(documentFile, true);
         var mainPart = document.MainDocumentPart ?? throw new InvalidDataException("The file contains no Word document.");
@@ -54,7 +55,7 @@ internal static partial class WordTemplateFiller
 
         var numbering = new WordNumbering(mainPart);
         var styles = WordStyles.Of(mainPart);
-        var converter = new MarkdownWordConverter(mainPart, styles, numbering, headingLevels.HeadingsCarryNumbers);
+        var converter = new MarkdownWordConverter(mainPart, styles, numbering, formulas ?? WordFormulas.NONE, headingLevels.HeadingsCarryNumbers);
 
         // What ends the content, the notice that AI generated it and its footnotes, follows the text of the last region
         // which takes blocks, or else of the last slot which does, or else the last aligned columns, whose cells may

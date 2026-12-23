@@ -2,12 +2,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
-using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
 namespace AIStudio.Tests.Tools;
@@ -25,7 +23,7 @@ public sealed partial class PandocExportTests
 {
     private const string PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-    private readonly RustService rustService = new(new RuntimeOfTheTest());
+    private readonly RustService rustService = new(new PandocTestRuntime());
     private string folder = string.Empty;
 
     [SetUp]
@@ -343,6 +341,7 @@ public sealed partial class PandocExportTests
     [TestCase(@"$\ce{A ->[\pu{80 °C}] B}$", @"\(\ce{A ->[{\mathrm{80\,{}^{\circ}C}}] B}\)")]
     [TestCase(@"$\pu{8.314 J mol-1 K-1}$", @"\({\mathrm{8.314\,J\,mol^{-1}\,K^{-1}}}\)")]
     [TestCase(@"$\pu{1.2e-3 kJ//mol}$", @"\({\mathrm{1.2\cdot 10^{-3}\,kJ/mol}}\)")]
+    [TestCase(@"$$a \tag{1}$$", @"\[a \tag{1}\]", Description = "LaTeX numbers equations itself.")]
     [TestCase(@"$a \\pu{b}$", @"\(a \\pu{b}\)", Description = "Behind a line break, the letters are no command.")]
     public async Task ALatexDocumentGetsWhatLatexCanTypeset(string markdown, string expected) => Assert.That(await this.ReadLatexAsync(markdown), Does.Contain(expected));
 
@@ -371,6 +370,9 @@ public sealed partial class PandocExportTests
     [TestCase("{}^{14}_{6}C", "{\\text{\u200B}}^{14}_{6}C")]
     [TestCase("x^2_1", "x^2_1")]
     [TestCase(@"a \not\mid b", @"a \nmid b")]
+    [TestCase(@"E = mc^2 \tag{1}", @"E = mc^2 \qquad\text{(1)}", Description = "Pandoc would drop the number.")]
+    [TestCase(@"E = mc^2 \tag*{A–日本}", @"E = mc^2 \qquad\text{A–日本}")]
+    [TestCase(@"\begin{align} a &= b \tag{1a} \\ c &= d \tag 2 \end{align}", @"\begin{align} a &= b \qquad\text{(1a)} \\ c &= d \qquad\text{(2)} \end{align}")]
     [TestCase(@"\begin{matrix} \ket{a} \\\ket{b} \end{matrix}", @"\begin{matrix} {\left|a\right\rangle} \\{\left|b\right\rangle} \end{matrix}")]
     [TestCase(@"\frac{1}{2}", @"\frac{1}{2}", Description = "Pandoc understands it as it is.")]
     [TestCase(@"\ce{2H2 + O2 -> 2H2O}", @"{2\,\mathrm{H}_{2} + \mathrm{O}_{2} \longrightarrow 2\,\mathrm{H}_{2}\mathrm{O}}")]
@@ -506,17 +508,4 @@ public sealed partial class PandocExportTests
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Whitespace();
-
-    /// <summary>
-    /// Answers what the export asks the runtime, with a data directory which holds no Pandoc.
-    /// </summary>
-    private sealed class RuntimeOfTheTest : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(request.RequestUri!.AbsolutePath switch
-        {
-            "/system/directories/data" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(TestHost.DATA_DIRECTORY) },
-            "/system/runtime/info" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new RuntimeInfoResponse(string.Empty, string.Empty, default, default, null), RustService.JSON_OPTIONS)) },
-            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
-        });
-    }
 }

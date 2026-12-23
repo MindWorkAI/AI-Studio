@@ -48,7 +48,7 @@ internal static class MarkdownRenderPlanner
 
     /// <summary>
     /// Cuts a text into Markdown and the formulas between it, without changing the text beforehand. An
-    /// export finds its formulas this way, so that it knows the same ones as the chat, see PandocMarkdown.
+    /// export finds its formulas this way, so that it knows the same ones as the chat, see MarkdownFormulaBlocks.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <returns>The plan. Its parts cover the whole text, except for the markers around the formulas.</returns>

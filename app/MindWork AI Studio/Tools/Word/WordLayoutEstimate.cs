@@ -1,6 +1,7 @@
 using DocumentFormat.OpenXml;
 
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
+using M = DocumentFormat.OpenXml.Math;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tools.Word;
@@ -12,7 +13,8 @@ namespace AIStudio.Tools.Word;
 /// Only Word knows where it breaks a page, once it has laid the text out with the fonts at hand.
 /// The file states nothing of it. The estimate counts the lines of each paragraph from the number
 /// of its characters, with the width of a character in a common font, and from the font size, line
-/// spacing, and spacing its styles state; a picture in a line adds its height. It serves to find
+/// spacing, and spacing its styles state; a picture in a line adds its height, and a formula the rows
+/// it stacks, e.g., those of a fraction. It serves to find
 /// where the paragraphs of a template start, so it aims at the room they take up. A page filled by
 /// the estimate keeps some room to spare, see FILL, for fonts with wider characters.
 /// </remarks>
@@ -134,9 +136,9 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
     };
 
     /// <summary>
-    /// Determines whether a block is a paragraph without any text, which takes up the height of an empty line.
+    /// Determines whether a block is a paragraph without any text or formula, which takes up the height of an empty line.
     /// </summary>
-    public static bool IsEmptyParagraph(OpenXmlElement block) => block is W.Paragraph paragraph && !paragraph.OwnDescendants<W.Text>().Any();
+    public static bool IsEmptyParagraph(OpenXmlElement block) => block is W.Paragraph paragraph && !paragraph.OwnDescendants<W.Text>().Any() && !paragraph.OwnDescendants<M.OfficeMath>().Any();
 
     /// <summary>
     /// Determines whether a block keeps with the next one on its page, as a heading does.
@@ -149,6 +151,8 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
         var textWidth = Math.Max(width - look.Left - look.Right, width / LEAST_TEXT_WIDTH_SHARE);
         var characterWidth = look.FontSize * TWIPS_PER_HALF_POINT * CHARACTER_WIDTH;
         var lines = LineLengthsOf(paragraph).Sum(length => Math.Max(1, (int)Math.Ceiling(length * characterWidth / textWidth)));
+
+        lines += paragraph.OwnDescendants<M.OfficeMath>().Sum(formula => RowsOf(formula) - 1);
 
         var singleLine = look.FontSize * TWIPS_PER_HALF_POINT * LINE_HEIGHT;
         var lineHeight = look.LineRule switch
@@ -174,6 +178,16 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
     }
 
     /// <summary>
+    /// Returns how many rows a part of a formula stacks, e.g., two for a fraction.
+    /// </summary>
+    private static int RowsOf(OpenXmlElement part) => part switch
+    {
+        M.Fraction or M.Matrix or M.EquationArray => Math.Max(1, part.ChildElements.Where(child => child is M.Numerator or M.Denominator or M.MatrixRow or M.Base).Sum(RowsOf)),
+
+        _ => part.ChildElements.Select(RowsOf).DefaultIfEmpty(1).Max(),
+    };
+
+    /// <summary>
     /// Returns the number of characters of each line which the paragraph breaks itself, e.g., code.
     /// The text of text boxes, which float elsewhere, does not count.
     /// </summary>
@@ -184,6 +198,10 @@ internal sealed class WordLayoutEstimate(W.Styles? styles, WordNumbering numberi
             switch (element)
             {
                 case W.Text text:
+                    lengths[^1] += text.Text.Length;
+                    break;
+
+                case M.Text text:
                     lengths[^1] += text.Text.Length;
                     break;
 

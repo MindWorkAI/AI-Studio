@@ -52,6 +52,8 @@ public sealed class WordHeadingNumbersTests
     [TestCase("# Report\n\n## 1. Mars\n\n## 2. Venus", true, Description = "A title without a number does not matter.")]
     [TestCase("## I. Mars\n\n## II. Venus", true)]
     [TestCase("## **1.** Mars\n\n## **2.** Venus", true, Description = "The number may be bold.")]
+    [TestCase("## 1. $x$\n\n## 2. $y$", true, Description = "Nothing but a formula follows the number.")]
+    [TestCase("## $1.$ Mars\n\n## $2.$ Venus", false, Description = "A number within a formula is part of the formula.")]
     [TestCase("## Mars\n\n## Venus", false)]
     [TestCase("## 10. June\n\nThe kickoff.", false, Description = "A heading which starts with a date, when no heading starts with the first number.")]
     [TestCase("## Mars\n\n## Venus\n\n## 1. Earth", false, Description = "Most headings carry no number.")]

@@ -45,6 +45,6 @@ internal sealed record WordRunningHeads(int ChapterLevel, string? Chapter, strin
         if (styles.FindHeading(level) is not { } styleId)
             return null;
 
-        return paragraphs.Where(paragraph => paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value == styleId).Select(paragraph => paragraph.InnerText.Trim()).FirstOrDefault(text => text.Length > 0);
+        return paragraphs.Where(paragraph => paragraph.ParagraphProperties?.ParagraphStyleId?.Val?.Value == styleId).Select(paragraph => WordFormulas.TextOf(paragraph).Trim()).FirstOrDefault(text => text.Length > 0);
     }
 }

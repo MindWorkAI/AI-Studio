@@ -38,7 +38,8 @@ internal static class WordDocumentWriter
     /// <param name="markdown">The Markdown text to write.</param>
     /// <param name="headingLevels">The heading levels of the Markdown which become the first heading
     /// level of the template, see MarkdownWordConverter.HeadingLevelsOf.</param>
-    public static void Write(Stream documentFile, string markdown, WordHeadingLevels headingLevels)
+    /// <param name="formulas">The Word formulas of the Markdown; null to leave all of its formulas LaTeX.</param>
+    public static void Write(Stream documentFile, string markdown, WordHeadingLevels headingLevels, WordFormulas? formulas = null)
     {
         using var document = WordprocessingDocument.Open(documentFile, true);
 
@@ -58,7 +59,7 @@ internal static class WordDocumentWriter
 
         // A title box of the template takes the heading the answer starts with:
         var answer = MarkdownWordConverter.Parse(markdown);
-        var converter = new MarkdownWordConverter(mainPart, styles, numbering, headingLevels.HeadingsCarryNumbers);
+        var converter = new MarkdownWordConverter(mainPart, styles, numbering, formulas ?? WordFormulas.NONE, headingLevels.HeadingsCarryNumbers);
         var titleBox = WordShapes.TitleBoxOf(pages.FirstPageShapes, styles);
         var title = titleBox is null ? null : converter.TitleOf(answer);
         if (titleBox is not null && title is not null)
@@ -119,7 +120,7 @@ internal static class WordDocumentWriter
         var styles = WordStyles.Of(mainPart);
         var pages = WordTemplatePages.Prepare((W.Body)body.CloneNode(true), styles, new WordLayoutEstimate(mainPart.StyleDefinitionsPart?.Styles, numbering));
         var answer = MarkdownWordConverter.Parse(markdown);
-        var converter = new MarkdownWordConverter(mainPart, styles, numbering, headingLevels.HeadingsCarryNumbers);
+        var converter = new MarkdownWordConverter(mainPart, styles, numbering, WordFormulas.NONE, headingLevels.HeadingsCarryNumbers);
         var takesTitle = WordShapes.TitleBoxOf(pages.FirstPageShapes, styles) is not null && converter.TitleOf(answer) is not null;
         return converter.RunningHeadsOf(answer, headingLevels, TopLevelOf(headingLevels, takesTitle), takesTitle);
     }
