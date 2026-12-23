@@ -3,10 +3,10 @@ using AIStudio.Tools;
 namespace AIStudio.Tests.Tools;
 
 /// <summary>
-/// Checks how the formulas on lines of their own reach Pandoc.
+/// Checks how the formulas on lines of their own reach Pandoc, and Markdig for a Word template.
 /// </summary>
 [TestFixture]
-public sealed class PandocMarkdownTests
+public sealed class MarkdownFormulaBlocksTests
 {
     [TestCase("$$", "$$")]
     [TestCase(@"\[", @"\]")]
@@ -16,7 +16,7 @@ public sealed class PandocMarkdownTests
     [TestCase("~~~latex", "~~~")]
     public void AFormulaBecomesACodeBlockOfMath(string openingMarker, string closingMarker)
     {
-        var prepared = PandocMarkdown.Prepare($"The energy:\n{openingMarker}\nE = mc^2\n{closingMarker}\nfor every body.");
+        var prepared = MarkdownFormulaBlocks.ForPandoc($"The energy:\n{openingMarker}\nE = mc^2\n{closingMarker}\nfor every body.");
 
         Assert.That(prepared, Is.EqualTo("The energy:\n```math\nE = mc^2\n```\nfor every body."));
     }
@@ -24,7 +24,7 @@ public sealed class PandocMarkdownTests
     [Test]
     public void EveryLineOfAFormulaStays()
     {
-        var prepared = PandocMarkdown.Prepare("$$\n\\begin{aligned}\n  a &= b \\\\\n\n+ c\n- d\n\\end{aligned}\n$$");
+        var prepared = MarkdownFormulaBlocks.ForPandoc("$$\n\\begin{aligned}\n  a &= b \\\\\n\n+ c\n- d\n\\end{aligned}\n$$");
 
         Assert.That(prepared, Is.EqualTo("```math\n\\begin{aligned}\n  a &= b \\\\\n+ c\n- d\n\\end{aligned}\n```\n"), "Only the empty line goes, since it would stop LaTeX.");
     }
@@ -32,13 +32,26 @@ public sealed class PandocMarkdownTests
     [Test]
     public void ALineBreakOfWindowsEndsALineAsWell()
     {
-        Assert.That(PandocMarkdown.Prepare("Größe 日本:\r\n\\[\r\na\r\n= b\r\n\\]\r\nText\r\n"), Is.EqualTo("Größe 日本:\r\n```math\na\n= b\n```\nText\r\n"));
+        Assert.That(MarkdownFormulaBlocks.ForPandoc("Größe 日本:\r\n\\[\r\na\r\n= b\r\n\\]\r\nText\r\n"), Is.EqualTo("Größe 日本:\r\n```math\na\n= b\n```\nText\r\n"));
     }
 
     [Test]
     public void BackticksWithinAFormulaDoNotEndIt()
     {
-        Assert.That(PandocMarkdown.Prepare("$$\n\\text{```} x\n$$"), Is.EqualTo("````math\n\\text{```} x\n````\n"));
+        Assert.That(MarkdownFormulaBlocks.ForPandoc("$$\n\\text{```} x\n$$"), Is.EqualTo("````math\n\\text{```} x\n````\n"));
+    }
+
+    [TestCase("$$", "$$")]
+    [TestCase(@"\[", @"\]")]
+    public void ForMarkdigAFormulaStandsBetweenDollars(string openingMarker, string closingMarker)
+    {
+        var prepared = MarkdownFormulaBlocks.ForMarkdig($"1. The energy:\n   {openingMarker}\n   E = mc^2\n\n   + 0\n   {closingMarker}\n2. Größe 日本");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(prepared, Is.EqualTo("1. The energy:\n   $$\n   E = mc^2\n   + 0\n   $$\n2. Größe 日本"));
+            Assert.That(MarkdownFormulaBlocks.ForMarkdig(prepared), Is.EqualTo(prepared), "A prepared text may be prepared once more.");
+        }
     }
 
     [TestCase("1. First:\n   $$\n   x\n   $$\n2. Second", 3)]
@@ -60,7 +73,7 @@ public sealed class PandocMarkdownTests
         var after = markdown[(markdown.LastIndexOf("$$", StringComparison.Ordinal) + 3)..];
         var spaces = new string(' ', indentation);
 
-        Assert.That(PandocMarkdown.Prepare(markdown), Is.EqualTo($"{before}\n{spaces}```math\n{spaces}x\n{spaces}```\n{after}"));
+        Assert.That(MarkdownFormulaBlocks.ForPandoc(markdown), Is.EqualTo($"{before}\n{spaces}```math\n{spaces}x\n{spaces}```\n{after}"));
     }
 
     [TestCase("Hello, **world** with $x$ and $$y$$.\r\n\r\n\tcode\n")]
@@ -69,5 +82,5 @@ public sealed class PandocMarkdownTests
     [TestCase("The answer ends early:\n$$\nx", Description = "The formula never ends.")]
     [TestCase("The text \\[1\\] is a note.")]
     [TestCase("")]
-    public void AnyOtherTextStaysAsItIs(string markdown) => Assert.That(PandocMarkdown.Prepare(markdown), Is.EqualTo(markdown));
+    public void AnyOtherTextStaysAsItIs(string markdown) => Assert.That(MarkdownFormulaBlocks.ForPandoc(markdown), Is.EqualTo(markdown));
 }

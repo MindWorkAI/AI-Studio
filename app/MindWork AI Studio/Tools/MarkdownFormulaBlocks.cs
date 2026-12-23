@@ -5,14 +5,13 @@ using AIStudio.Chat;
 namespace AIStudio.Tools;
 
 /// <summary>
-/// Writes the formulas on lines of their own in a way which Pandoc reads as formulas.
+/// Writes the formulas on lines of their own in a way which the reader of an export takes for formulas.
 /// </summary>
 /// <remarks>
-/// Pandoc reads \[ as a plain bracket and a block of latex as code, and it takes a line of a formula between $$ which
-/// starts with + or - for a list. A code block of math holds a formula for Pandoc, whatever its lines look like. Which
-/// blocks are formulas decides MarkdownRenderPlanner, so an export knows the same ones as the chat.
+/// Pandoc and Markdig both read \[ as a plain bracket and a block of latex as code. Which blocks are formulas decides
+/// MarkdownRenderPlanner, so an export knows the same ones as the chat.
 /// </remarks>
-internal static class PandocMarkdown
+internal static class MarkdownFormulaBlocks
 {
     private const string MATH_LANGUAGE = "math";
     private const int TAB_WIDTH = 4;
@@ -22,12 +21,31 @@ internal static class PandocMarkdown
     /// </summary>
     private const int CODE_INDENTATION = 4;
 
+    private static readonly FormulaFence DOLLAR_FENCE = new("$$", "$$");
+
     /// <summary>
     /// Prepares a text for Pandoc.
     /// </summary>
+    /// <remarks>
+    /// Pandoc takes a line of a formula between $$ which starts with + or - for a list. A code block of math holds a
+    /// formula for it, whatever the lines look like.
+    /// </remarks>
     /// <param name="markdown">The text.</param>
     /// <returns>The text with each formula block as a code block of math. Everything else stays as it is.</returns>
-    public static string Prepare(string markdown)
+    public static string ForPandoc(string markdown) => Rewrite(markdown, static formula =>
+    {
+        var fence = MarkdownFence.Around([formula]);
+        return new(fence + MATH_LANGUAGE, fence);
+    });
+
+    /// <summary>
+    /// Prepares a text for Markdig, which reads the text of an export into a Word template.
+    /// </summary>
+    /// <param name="markdown">The text.</param>
+    /// <returns>The text with each formula block between $$. Everything else stays as it is.</returns>
+    public static string ForMarkdig(string markdown) => Rewrite(markdown, static _ => DOLLAR_FENCE);
+
+    private static string Rewrite(string markdown, Func<string, FormulaFence> fenceOf)
     {
         var plan = MarkdownRenderPlanner.Cut(markdown);
         if (plan.Segments.All(segment => segment.Type is not MarkdownRenderSegmentType.MATH_BLOCK))
@@ -40,7 +58,7 @@ internal static class PandocMarkdown
             var content = segment.GetContent(plan.Source);
             if (segment.Type is MarkdownRenderSegmentType.MATH_BLOCK)
             {
-                AppendFormula(prepared, content, IndentationOf(plan.Source.AsSpan(segment.FileStart)), lists);
+                AppendFormula(prepared, content, fenceOf(content), IndentationOf(plan.Source.AsSpan(segment.FileStart)), lists);
                 continue;
             }
 
@@ -54,22 +72,21 @@ internal static class PandocMarkdown
     }
 
     /// <summary>
-    /// Writes a formula as a code block of math.
+    /// Writes a formula between the given markers.
     /// </summary>
     /// <remarks>
     /// The block starts where the text of its list item does, so that it stays in the item and the numbers go on after
     /// it. An empty line within the formula would stop LaTeX, so it goes.
     /// </remarks>
-    private static void AppendFormula(StringBuilder prepared, string formula, int indentation, OpenLists lists)
+    private static void AppendFormula(StringBuilder prepared, string formula, FormulaFence fence, int indentation, OpenLists lists)
     {
-        var fence = MarkdownFence.Around([formula]);
         var blockIndentation = lists.ContentColumnAt(indentation);
-        prepared.Append(' ', blockIndentation).Append(fence).AppendLineLF(MATH_LANGUAGE);
+        prepared.Append(' ', blockIndentation).AppendLineLF(fence.Opening);
         foreach (var line in formula.AsSpan().EnumerateLines())
             if (!line.IsWhiteSpace())
                 prepared.Append(' ', blockIndentation + Math.Max(0, IndentationOf(line) - indentation)).Append(line.Trim()).AppendLineLF();
 
-        prepared.Append(' ', blockIndentation).AppendLineLF(fence);
+        prepared.Append(' ', blockIndentation).AppendLineLF(fence.Closing);
     }
 
     /// <summary>
@@ -88,6 +105,11 @@ internal static class PandocMarkdown
 
         return column;
     }
+
+    /// <summary>
+    /// The lines around a formula which mark it as one.
+    /// </summary>
+    private sealed record FormulaFence(string Opening, string Closing);
 
     /// <summary>
     /// Follows a text line by line and knows the list items which are open at its end.

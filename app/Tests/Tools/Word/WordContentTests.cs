@@ -1,6 +1,7 @@
 using AIStudio.Tools.Word;
 
 using Markdig.Extensions.Footnotes;
+using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -30,6 +31,19 @@ public sealed class WordContentTests
     public void AHeadingUnderlinedWithDashesStaysABlock()
     {
         Assert.That(WordContent.Of("Mars\n----\n\nClose to Earth.").Texts, Is.EqualTo(new[] { "Mars\n----", "Close to Earth." }));
+    }
+
+    [Test]
+    public void AFormulaBetweenBracketsIsABlock()
+    {
+        var content = WordContent.Of("The energy:\n\\[\nE = mc^2\n+ 0\n\\]\nof Größe 日本.\n\n```latex\nx\n```");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(content.Texts, Is.EqualTo(new[] { "The energy:", "$$\nE = mc^2\n+ 0\n$$", "of Größe 日本.", "$$\nx\n$$" }), "Each text is that of its block, also behind a formula.");
+            Assert.That(content.Blocks.OfType<MathBlock>().Count(), Is.EqualTo(2));
+            Assert.That(content.ParseWritten("\\[\nx\n\\]").Single(), Is.TypeOf<MathBlock>(), "The model may write a formula in the same way.");
+        }
     }
 
     [Test]

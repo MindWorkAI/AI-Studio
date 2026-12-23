@@ -84,7 +84,12 @@ public sealed class WordContent
     /// <param name="markdown">The Markdown text, without the notice that AI generated it.</param>
     /// <param name="disclosure">The notice that AI generated the text, see AIGeneratedContentDisclosureService.DisclosureOf; empty for none.</param>
     /// <returns>The content.</returns>
-    public static WordContent Of(string markdown, string disclosure = "") => new(markdown, MarkdownWordConverter.Parse(markdown), disclosure);
+    public static WordContent Of(string markdown, string disclosure = "")
+    {
+        // The model reads the formulas the way they are read here, so its blocks have to come from the same text:
+        var prepared = MarkdownFormulaBlocks.ForMarkdig(markdown);
+        return new(prepared, MarkdownWordConverter.ParsePrepared(prepared), disclosure);
+    }
 
     /// <summary>
     /// Reads Markdown which a model wrote for the template, e.g., a cell of aligned columns, so that its footnotes and

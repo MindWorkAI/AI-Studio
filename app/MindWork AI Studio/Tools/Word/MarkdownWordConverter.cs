@@ -65,11 +65,19 @@ internal sealed class MarkdownWordConverter(MainDocumentPart mainPart, WordStyle
     public int? TextWidth { get; private set; }
 
     /// <summary>
-    /// Reads a Markdown text with the pipeline AI Studio uses everywhere else.
+    /// Reads a Markdown text with the pipeline AI Studio uses everywhere else, with all the formulas the chat shows,
+    /// see MarkdownFormulaBlocks.
     /// </summary>
     /// <param name="markdown">The Markdown text.</param>
-    /// <returns>The blocks of the text.</returns>
-    public static MarkdownDocument Parse(string markdown) => Markdig.Markdown.Parse(markdown, Markdown.READING_MARKDOWN_PIPELINE);
+    /// <returns>The blocks of the text. Their positions refer to the prepared text; see ParsePrepared for a caller which needs them.</returns>
+    public static MarkdownDocument Parse(string markdown) => ParsePrepared(MarkdownFormulaBlocks.ForMarkdig(markdown));
+
+    /// <summary>
+    /// Reads a Markdown text whose formulas MarkdownFormulaBlocks prepared already.
+    /// </summary>
+    /// <param name="markdown">The prepared Markdown text.</param>
+    /// <returns>The blocks of the text, with their positions in it.</returns>
+    public static MarkdownDocument ParsePrepared(string markdown) => Markdig.Markdown.Parse(markdown, Markdown.READING_MARKDOWN_PIPELINE);
 
     /// <summary>
     /// Returns the levels of the headings in a Markdown text which become the first heading level of a template.

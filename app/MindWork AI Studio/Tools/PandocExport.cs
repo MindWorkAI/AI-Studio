@@ -15,7 +15,7 @@ public static class PandocExport
     /// This says nothing to the user: it reports what happened and lets the caller decide. A batch
     /// run over hundreds of documents would otherwise bury the user under notifications. Pandoc
     /// must be available, which PandocAvailabilityService.EnsureAvailabilityAsync takes care of.
-    /// The text is converted as it is, except for how its formulas are written, see PandocMarkdown:
+    /// The text is converted as it is, except for how its formulas are written, see MarkdownFormulaBlocks:
     /// whether it ends with the notice that AI generated it is up to the caller, which knows what the
     /// text is.
     /// </remarks>
@@ -50,7 +50,7 @@ public static class PandocExport
             try
             {
                 await using var input = process.StandardInput;
-                await input.WriteAsync(PandocMarkdown.Prepare(markdownText).AsMemory(), token);
+                await input.WriteAsync(MarkdownFormulaBlocks.ForPandoc(markdownText).AsMemory(), token);
             }
             catch (IOException)
             {
