@@ -10,7 +10,9 @@ namespace AIStudio.Tools;
 /// <remarks>
 /// The chat shows formulas with MathJax, whose extensions know commands which neither Pandoc nor plain LaTeX knows, such as
 /// \ce for chemistry. Pandoc copies a formula into a LaTeX document as it is, so the document has to load the packages with
-/// these commands; without them, LaTeX stops at the first one.
+/// these commands; without them, LaTeX stops at the first one. For every other format, Pandoc reads the formula and leaves
+/// one it does not understand as LaTeX in the text. So the rules rewrite such a formula with commands which Pandoc knows,
+/// and keep the result only when Pandoc understands it: otherwise, the reader gets what the model wrote.
 ///
 /// PandocExportFilter runs these rules after its own. So they see only formulas which reach nothing beyond the document, and
 /// whatever they write into the preamble comes from here, never from an answer. A rule must not turn text of a formula into
@@ -239,6 +241,95 @@ internal static class PandocFormulaRules
                 end
 
                 return document
+              end
+            })
+          else
+            -- What Pandoc knows no command for:
+            local SYMBOLS = {
+              degree = '{{}^{\\circ}}', celsius = '{{}^{\\circ}\\mathrm{C}}', ohm = '{\\Omega}', micro = '{\\mu}', perthousand = '\\text{‰}'
+            }
+
+            -- An argument stands in braces, or it is a single command or character, as in \ket\psi.
+            local ARGUMENTS = { '^%s*(%b{})()', '^%s*(\\%a+)()', '^%s*([^%s{}\\\0][\x80-\xBF]*)()' }
+
+            local function read_argument(formula, position)
+              for _, pattern in ipairs(ARGUMENTS) do
+                local argument, next_position = formula:match(pattern, position)
+                if argument then
+                  return argument:match('^{(.*)}$') or argument, next_position
+                end
+              end
+            end
+
+            -- Replaces a command and its arguments. A command without all of them stays.
+            local function replace_command(formula, command, count, translate)
+              local position = 1
+              while true do
+                local first, last = formula:find('\\' .. command .. '%f[%A]', position)
+                if not first then
+                  return formula
+                end
+
+                local arguments = {}
+                local rest = last + 1
+                while rest and #arguments < count do
+                  arguments[#arguments + 1], rest = read_argument(formula, rest)
+                end
+
+                if rest then
+                  formula = formula:sub(1, first - 1) .. translate(table.unpack(arguments)) .. formula:sub(rest)
+                  position = first
+                else
+                  position = last + 1
+                end
+              end
+            end
+
+            -- Replaces the bars of a formula, but none within braces.
+            local function with_bars(formula, bar, limit)
+              local groups = pandoc.List {}
+              formula = formula:gsub('\\|', '\\Vert '):gsub('%b{}', function(group)
+                groups:insert(group)
+                return '{}'
+              end)
+
+              return (formula:gsub('|', bar, limit):gsub('{}', function() return groups:remove(1) end))
+            end
+
+            -- LibreOffice reads a bar without \left, \middle, or \right as the logical or, and |a⟩ as an error.
+            local function with_bra_ket(formula)
+              formula = replace_command(formula, '[bB]ra', 1, function(state) return '{\\left\\langle ' .. state .. '\\right|}' end)
+              formula = replace_command(formula, '[kK]et', 1, function(state) return '{\\left|' .. state .. '\\right\\rangle}' end)
+              formula = replace_command(formula, '[kK]etbra', 2, function(ket, bra) return '{\\left|' .. ket .. '\\right\\rangle\\left\\langle ' .. bra .. '\\right|}' end)
+              formula = replace_command(formula, '[bB]raket', 1, function(states) return '{\\left\\langle ' .. with_bars(states, '\\middle|') .. '\\right\\rangle}' end)
+              return replace_command(formula, '[sS]et', 1, function(elements) return '{\\left\\{' .. with_bars(elements, '\\,\\middle|\\,', 1) .. '\\right\\}}' end)
+            end
+
+            -- Pandoc leaves out the color of a formula, but it reads a formula only when it reads the color as well.
+            local function with_plain_colors(formula)
+              formula = formula:gsub('\\(t?e?x?t?color)%s*%b[]', '\\%1')
+              formula = replace_command(formula, 'definecolor', 3, function() return '' end)
+              formula = replace_command(formula, 'textcolor', 2, function(color, content) return '{\\color{' .. color .. '} {' .. content .. '}}' end)
+              formula = replace_command(formula, 'colorbox', 2, function(_, content) return '\\text{' .. content .. '}' end)
+              formula = replace_command(formula, 'fcolorbox', 3, function(_, _, content) return '\\text{' .. content .. '}' end)
+              return (formula:gsub('\\color%s*(%b{})', function(color) return color:find('^{%s*%a+%s*}$') and '\\color' .. color or '' end))
+            end
+
+            -- Pandoc writes MathML only for a formula which it understands, no matter the format.
+            local function is_understood(formula)
+              local document = pandoc.Pandoc { pandoc.Plain { pandoc.Math('InlineMath', formula) } }
+              return pandoc.write(document, 'html', { html_math_method = 'mathml' }):find('<math', 1, true) ~= nil
+            end
+
+            table.insert(rules, {
+              Math = function(math)
+                local formula = math.text:gsub('\\\\', '\0')
+                formula = with_plain_colors(with_bra_ket(formula:gsub('\\(%a+)', SYMBOLS)))
+                formula = formula:gsub('\0', '\\\\')
+                if formula ~= math.text and is_understood(formula) then
+                  math.text = formula
+                  return math
+                end
               end
             })
           end

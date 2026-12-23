@@ -325,6 +325,57 @@ public sealed partial class PandocExportTests
     [TestCase("\\[\n\\input{/etc/passwd}\n\\]", @"\texttt{\textbackslash{}input\{/etc/passwd\}}", Description = "The formula goes through the same checks as any other.")]
     public async Task AFormulaOnLinesOfItsOwnIsAFormula(string markdown, string expected) => Assert.That(await this.ReadLatexAsync(markdown), Does.Contain(expected));
 
+    [TestCase(@"\ket{\psi} + \ket\phi + \ket 0", @"{\left|\psi\right\rangle} + {\left|\phi\right\rangle} + {\left|0\right\rangle}")]
+    [TestCase(@"\bra{\phi}\hat{H}\ket{\psi}", @"{\left\langle \phi\right|}\hat{H}{\left|\psi\right\rangle}")]
+    [TestCase(@"\braket{\phi|\psi}", @"{\left\langle \phi\middle|\psi\right\rangle}")]
+    [TestCase(@"\Braket{a|\frac{|b|}{2}|c}", @"{\left\langle a\middle|\frac{|b|}{2}\middle|c\right\rangle}")]
+    [TestCase(@"\ketbra{a}{b}", @"{\left|a\right\rangle\left\langle b\right|}")]
+    [TestCase(@"\Set{x | |x| < 1}", @"{\left\{x \,\middle|\, |x| < 1\right\}}")]
+    [TestCase(@"\textcolor{red}{x}", @"{\color{red} {x}}")]
+    [TestCase(@"\textcolor{#ff0000}{x} + \color[HTML]{FF0000} y", "{ {x}} + y")]
+    [TestCase(@"20\,\degree", @"20\,{{}^{\circ}}")]
+    [TestCase(@"\begin{matrix} \ket{a} \\\ket{b} \end{matrix}", @"\begin{matrix} {\left|a\right\rangle} \\{\left|b\right\rangle} \end{matrix}")]
+    [TestCase(@"\frac{1}{2}", @"\frac{1}{2}", Description = "Pandoc understands it as it is.")]
+    public async Task AFormulaBecomesOneWhichPandocUnderstands(string formula, string expected)
+    {
+        // Next to the formula, MathML holds the LaTeX which Pandoc read:
+        var page = WebUtility.HtmlDecode(await this.ReadPageAsync($"${formula}$"));
+        Assert.That(Whitespace().Replace(page, " "), Does.Contain($"""<annotation encoding="application/x-tex">{expected}</annotation>"""));
+    }
+
+    [TestCase(@"\ket{\unknown{x}} + \textcolor{red}{y}")]
+    [TestCase(@"\ket")]
+    public async Task AFormulaWhichPandocDoesNotUnderstandStaysAsItWas(string formula)
+    {
+        var page = WebUtility.HtmlDecode(await this.ReadPageAsync($"${formula}$"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page, Does.Contain(formula));
+            Assert.That(page, Does.Not.Contain("<math"));
+        }
+    }
+
+    [TestCase(FileExportFormat.MICROSOFT_WORD, "word/document.xml", "<m:oMath>")]
+    [TestCase(FileExportFormat.OPEN_DOCUMENT_TEXT, "Formula-0/content.xml", "<math")]
+    public async Task AnOfficeDocumentHoldsRealFormulas(FileExportFormat format, string part, string expected)
+    {
+        await using var archive = await ZipFile.OpenReadAsync(await this.ExportAsync(format, """
+            \[
+            \ket{\psi} = \textcolor{red}{\alpha}\ket{0} + \beta\ket{1}
+            \]
+            """));
+
+        using var reader = new StreamReader(await archive.GetEntry(part)!.OpenAsync());
+        var content = await reader.ReadToEndAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(content, Does.Contain(expected));
+            Assert.That(content, Does.Contain("⟩"));
+            Assert.That(content, Does.Not.Contain(@"\ket"));
+        }
+    }
+
     /// <summary>
     /// Exports an answer as a LaTeX document, with every line break and indentation of its text read as one space.
     /// </summary>
