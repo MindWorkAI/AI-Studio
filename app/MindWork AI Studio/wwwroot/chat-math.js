@@ -1,5 +1,7 @@
-const MATH_JAX_SCRIPT_ID = 'mudblazor-markdown-mathjax'
-const MATH_JAX_SCRIPT_SRC = '_content/MudBlazor.Markdown/MudBlazor.Markdown.MathJax.min.js'
+const MATH_JAX_SCRIPT_ID = 'chat-mathjax'
+
+// MathJax finds its fonts next to this script, so the folder keeps the layout in which MathJax is published.
+const MATH_JAX_SCRIPT_SRC = 'mathjax/tex-mml-chtml.js'
 const INTERSECTION_ROOT_MARGIN = '240px 0px 240px 0px'
 const MAX_TYPES_PER_BATCH = 4
 const containerStates = new Map()

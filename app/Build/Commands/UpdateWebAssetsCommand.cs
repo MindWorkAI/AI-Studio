@@ -11,6 +11,20 @@ public sealed class UpdateWebAssetsCommand
     private static readonly HashSet<string> SKIPPED_EXTENSIONS = new(StringComparer.OrdinalIgnoreCase) { ".br", ".gz", ".map" };
 
     /// <summary>
+    /// The files and folders of the packages which the app does not use, relative to the folder with
+    /// the assets of all packages.
+    /// </summary>
+    /// <remarks>
+    /// MudBlazor.Markdown still ships MathJax and its fonts, although nothing in the package loads
+    /// them anymore. The app has a copy of its own in wwwroot/mathjax.
+    /// </remarks>
+    private static readonly string[] SKIPPED_PATHS =
+    [
+        Path.Join("MudBlazor.Markdown", "MudBlazor.Markdown.MathJax.min.js"),
+        Path.Join("MudBlazor.Markdown", "output") + Path.DirectorySeparatorChar
+    ];
+
+    /// <summary>
     /// Defines the command "update-web".
     /// </summary>
     public static Command CreateCommand()
@@ -55,6 +69,10 @@ public sealed class UpdateWebAssetsCommand
             foreach (var sourcePath in Directory.EnumerateFiles(packagePath, "*", SearchOption.AllDirectories))
             {
                 if (SKIPPED_EXTENSIONS.Contains(Path.GetExtension(sourcePath)))
+                    continue;
+
+                var assetPath = Path.GetRelativePath(contentPath, sourcePath);
+                if (SKIPPED_PATHS.Any(path => assetPath.StartsWith(path, StringComparison.Ordinal)))
                     continue;
 
                 counter++;
