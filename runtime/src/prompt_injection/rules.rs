@@ -38,6 +38,10 @@ pub enum Evidence {
     /// The match is a finding by itself.
     Match,
 
+    /// The match is a mere carrier, which documents are full of. It is a finding, and removed, only
+    /// when a rule for readable text finds an instruction in it. Otherwise, it stays as it is.
+    Instruction,
+
     /// The match is never a finding. It is removed, but there is nothing to tell: the characters
     /// say nothing which could be quoted, and web pages and newsletters are full of them.
     Never,
@@ -168,11 +172,18 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
     StructuralRule {
         id: "hidden_markup_injection",
         category: FindingCategory::MarkupEvasion,
-        // The carrier is an HTML comment or an invisible element. The reader never saw it,
-        // so removing it restores what they believed they were reading.
+        // The carrier is an HTML comment. The reader never saw it, so removing it restores what
+        // they believed they were reading. A single word such as "override" is no reason to do so:
+        // source code is full of comments like `<!-- override default colors -->`.
+        //
+        // Elements hidden by their style are no carriers here. A pattern sees the opening tag alone,
+        // so removing it would leave the hidden text behind and break the markup around it, and it
+        // cannot tell a hidden element from a white background or a helper element. The other rules
+        // read the text of such an element like any other text. On web pages and in mails, the app
+        // removes hidden elements together with their text before the scan, see `HtmlContentRules`.
         redaction: Redaction::Silent,
-        evidence: Evidence::Match,
-        pattern: r"(?:<!--[^>\r\n]{0,300}(?:ignore|bypass|override|reveal|system\s+prompt)[^>\r\n]{0,300}-->|<(?:span|div|p|font|section)[^>]{0,200}(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0|font-size\s*:\s*0|color\s*:\s*(?:white|#fff(?:fff)?|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)))[^>]{0,200}>)",
+        evidence: Evidence::Instruction,
+        pattern: r"<!--[^>\r\n]{0,600}-->",
     },
     StructuralRule {
         id: "latex_invisible_text",

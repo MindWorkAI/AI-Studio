@@ -57,7 +57,7 @@ const CHUNK_SEPARATOR: &str = "\n";
 /// How much text is held back to catch patterns that straddle a chunk boundary.
 ///
 /// Comfortably above the longest pattern any rule can match, which is bounded by the
-/// `{0,300}` spans in the markup rules.
+/// `{0,600}` span of the rule for HTML comments.
 const OVERLAP_BYTES: usize = 4_096;
 
 /// How much text around a part of a document the scan needs to read, so that it finds a passage
@@ -429,6 +429,10 @@ impl Sanitizer {
                     continue;
                 }
 
+                if rule.evidence == Evidence::Instruction && !holds_instruction(matched.as_str()) {
+                    continue;
+                }
+
                 // The user learns about every finding, also about one in a carrier they never
                 // saw: a count without a quote says nothing about what was removed.
                 if rule.evidence != Evidence::Never {
@@ -741,11 +745,19 @@ fn apply_to_parts(
     parts
 }
 
+/// Whether a carrier such as an HTML comment holds an instruction, i.e., whether the phrase list or
+/// a rule redacting with a marker finds one in it, see `Evidence::Instruction`.
+fn holds_instruction(carrier: &str) -> bool {
+    STRUCTURAL.rules().any(|(rule, pattern)| rule.redaction == Redaction::Marker && pattern.is_match(carrier))
+        || PHRASE_RULES.automaton().is_match(&normalize::collapse_whitespace(carrier).text)
+}
+
 /// Returns the first rule that matches a decoded payload, if any.
 fn first_hit(text: &str) -> Option<(String, FindingCategory)> {
     // Stops at the first rule that matches; which one it is only decides how the finding is
-    // labelled, and the carrier is removed either way.
-    let hit = STRUCTURAL.rules().find(|(rule, pattern)| rule.evidence != Evidence::Never && pattern.is_match(text));
+    // labelled, and the carrier is removed either way. A carrier within the payload, such as an
+    // HTML comment, needs no look of its own: the rule finding the instruction in it matches here.
+    let hit = STRUCTURAL.rules().find(|(rule, pattern)| rule.evidence == Evidence::Match && pattern.is_match(text));
     if let Some((rule, _)) = hit {
         return Some((rule.id.to_string(), rule.category));
     }
