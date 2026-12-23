@@ -38,6 +38,14 @@ public sealed class ToolPluginCapabilities(IEnumerable<IToolPluginCapability> ca
         .Max();
 
     /// <summary>
+    /// Describes a permission to the user who decides about its plugin.
+    /// </summary>
+    /// <param name="permission">The permission.</param>
+    /// <param name="manifest">The manifest of the plugin, which knows the connection the permission names.</param>
+    /// <returns>The lines of the description: only facts, never the words of the plugin.</returns>
+    public IReadOnlyList<string> DescribeForConsent(ToolPluginPermission permission, ToolPluginManifest manifest) => this.GetRequired(permission.Kind).DescribeForConsent(permission, manifest.Connections.FirstOrDefault(connection => string.Equals(connection.Key, permission.ConnectionKey, StringComparison.Ordinal)));
+
+    /// <summary>
     /// Asks the capability of a permission whether a plugin of this origin may have it.
     /// </summary>
     /// <param name="permission">The permission.</param>

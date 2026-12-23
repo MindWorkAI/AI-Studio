@@ -5,8 +5,9 @@ namespace AIStudio.Tools.PluginSystem.ToolPlugins;
 /// </summary>
 /// <remarks>
 /// The hash alone decides whether the consent holds. The rest describes the version the user agreed
-/// to, so that AI Studio can show what is different once the plugin changed: its permissions, its
-/// files, and the texts the model reads. The texts themselves are not kept, only their hashes.
+/// to, so that AI Studio can show what is different once the plugin changed, see ToolPluginChange: its
+/// permissions, its connections, its collections, its tools, and its files. Except for the
+/// permissions, only their hashes are kept.
 /// </remarks>
 public sealed class ToolPluginConsent
 {
@@ -36,14 +37,19 @@ public sealed class ToolPluginConsent
     public Dictionary<string, string> FileHashes { get; set; } = [];
 
     /// <summary>
-    /// The hash of what the model reads about each tool, by the key of the tool, see ToolPluginTextHashes.
+    /// The hash of each connection, by its key, see ToolPluginPartHashes.
     /// </summary>
-    public Dictionary<string, string> ToolTextHashes { get; set; } = [];
+    public Dictionary<string, string> ConnectionHashes { get; set; } = [];
 
     /// <summary>
-    /// The hash of what the model reads about each collection, by the key of the collection, see ToolPluginTextHashes.
+    /// The hash of each collection, by its key, see ToolPluginPartHashes.
     /// </summary>
-    public Dictionary<string, string> CollectionTextHashes { get; set; } = [];
+    public Dictionary<string, string> CollectionHashes { get; set; } = [];
+
+    /// <summary>
+    /// The hash of each tool, by its key, see ToolPluginPartHashes.
+    /// </summary>
+    public Dictionary<string, string> ToolHashes { get; set; } = [];
 
     /// <summary>
     /// When the user consented.
@@ -62,8 +68,9 @@ public sealed class ToolPluginConsent
         Namespace = plugin.Manifest.Namespace,
         PermissionsJson = plugin.Manifest.PermissionsJson,
         FileHashes = new Dictionary<string, string>(plugin.Snapshot.FileHashes, StringComparer.Ordinal),
-        ToolTextHashes = plugin.Manifest.Tools.ToDictionary(tool => tool.Key, ToolPluginTextHashes.Of, StringComparer.Ordinal),
-        CollectionTextHashes = plugin.Manifest.Collections.ToDictionary(collection => collection.Key, ToolPluginTextHashes.Of, StringComparer.Ordinal),
+        ConnectionHashes = plugin.Manifest.Connections.ToDictionary(connection => connection.Key, ToolPluginPartHashes.Of, StringComparer.Ordinal),
+        CollectionHashes = plugin.Manifest.Collections.ToDictionary(collection => collection.Key, ToolPluginPartHashes.Of, StringComparer.Ordinal),
+        ToolHashes = plugin.Manifest.Tools.ToDictionary(tool => tool.Key, ToolPluginPartHashes.Of, StringComparer.Ordinal),
         ConsentedAtUtc = consentedAt.ToUniversalTime(),
     };
 

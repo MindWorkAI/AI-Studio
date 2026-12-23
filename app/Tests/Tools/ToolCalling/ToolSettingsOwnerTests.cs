@@ -78,14 +78,38 @@ public sealed class ToolSettingsOwnerTests : ToolRegistryTestBase
         rustService.SetLogger(NullLogger<RustService>.Instance);
         var service = new ToolSettingsService(this.SettingsManager, rustService, NullLogger<ToolSettingsService>.Instance);
         this.SettingsManager.ConfigurationData.Tools.Settings[OWNER_ID] = new() { [ADDRESS] = "https://hr.example.org", [USER] = "svc-reader" };
-        var exportDefinition = Definition("acme_hr_export") with { SettingsOwnerId = OWNER_ID, SettingsSchema = ToolSettingsSchemaBuilder.Create().RequiredSecret(PASSWORD).Build() };
 
-        var values = await service.GetSettingsAsync([SearchDefinition(), ReadDefinition(), exportDefinition]);
+        var values = await service.GetSettingsAsync([SearchDefinition(), ReadDefinition(), ExportDefinition()]);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(runtime.RequestedSecrets, Is.EqualTo(new[] { $"tool::{OWNER_ID}::{PASSWORD}" }), "A password manager asks once for the password both tools declare, not once per tool.");
             Assert.That(values, Is.EquivalentTo(new Dictionary<string, string> { [ADDRESS] = "https://hr.example.org", [USER] = "svc-reader" }), "A field only a later tool declares is read as well.");
+        }
+    }
+
+    [Test]
+    public async Task ListingAndOfferingToolsAsksTheKeyringOncePerOwner()
+    {
+        using var runtime = new FakeRuntime("unused");
+        using var rustService = new RustService(runtime);
+        rustService.SetLogger(NullLogger<RustService>.Instance);
+        var service = new ToolSettingsService(this.SettingsManager, rustService, NullLogger<ToolSettingsService>.Instance);
+        this.SettingsManager.ConfigurationData.Tools.Settings[OWNER_ID] = new() { [ADDRESS] = "https://hr.example.org" };
+        ToolDefinition[] definitions = [SearchDefinition(), ReadDefinition(), ExportDefinition()];
+        var registry = new ToolRegistry([new CodeToolSource(definitions.Select(definition => new TestTool(definition)), [])], this.SettingsManager, service, NullLogger<ToolRegistry>.Instance);
+
+        var catalog = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
+        var secretsForTheCatalog = runtime.RequestedSecrets;
+        var runnableTools = await registry.GetRunnableToolsAsync(this.ContextFor(ToolCapableProvider()), definitions.Select(definition => definition.Id), mayRunTools: true);
+        var secretsForTheRequest = runtime.RequestedSecrets.Skip(secretsForTheCatalog.Count);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(secretsForTheCatalog, Is.EqualTo(new[] { $"tool::{OWNER_ID}::{PASSWORD}" }));
+            Assert.That(secretsForTheRequest, Is.EqualTo(new[] { $"tool::{OWNER_ID}::{PASSWORD}" }), "Each request asks again, since the user may have entered the password meanwhile.");
+            Assert.That(catalog.Where(item => item.ConfigurationState.IsConfigured).Select(item => item.Id), Is.EqualTo(new[] { SearchDefinition().Id }), "Only the search works without the password.");
+            Assert.That(runnableTools.Select(tool => tool.Definition.Id), Is.EqualTo(new[] { SearchDefinition().Id }));
         }
     }
 
@@ -175,5 +199,14 @@ public sealed class ToolSettingsOwnerTests : ToolRegistryTestBase
     {
         SettingsOwnerId = OWNER_ID,
         SettingsSchema = ToolSettingsSchemaBuilder.Create().Required(ADDRESS).Optional(USER).RequiredSecret(PASSWORD).Build(),
+    };
+
+    /// <summary>
+    /// A tool of the connection which exports entries: it knows only the password.
+    /// </summary>
+    private static ToolDefinition ExportDefinition() => Definition("acme_hr_export") with
+    {
+        SettingsOwnerId = OWNER_ID,
+        SettingsSchema = ToolSettingsSchemaBuilder.Create().RequiredSecret(PASSWORD).Build(),
     };
 }

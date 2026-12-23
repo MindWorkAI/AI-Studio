@@ -13,4 +13,10 @@ public sealed record ToolPluginFilteredTexts(ToolPluginManifest Manifest, bool W
     /// Whether the filter changed any text of the plugin.
     /// </summary>
     public bool HasFindings => this.ChangedToolKeys.Count > 0 || this.ChangedCollectionKeys.Count > 0;
+
+    /// <summary>
+    /// The names of the collections and the titles of the tools with a text the filter changed, for the user.
+    /// </summary>
+    public IEnumerable<string> ChangedNames => this.Manifest.Collections.Where(collection => this.ChangedCollectionKeys.Contains(collection.Key)).Select(collection => collection.Name)
+        .Concat(this.Manifest.Tools.Where(tool => this.ChangedToolKeys.Contains(tool.Key)).Select(tool => tool.Title));
 }

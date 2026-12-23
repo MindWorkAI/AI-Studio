@@ -1,4 +1,5 @@
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -88,6 +89,29 @@ public partial class ManagedToolsWarning : MSGComponentBase
             return this.availableTools
                 .Where(x => collectionIds.Contains(x.Id) && x.IsActive)
                 .Where(x => !ToolSelectionRules.IsProviderConfidenceAllowed(providerConfidence, x.MinimumProviderConfidence))
+                .Select(x => x.DisplayName)
+                .ToList();
+        }
+    }
+
+    /// <summary>
+    /// The tools of this run whose results only self-hosted providers may get, while the selected one is none.
+    /// </summary>
+    /// <remarks>
+    /// Tools switched off in the settings are not counted, as above.
+    /// </remarks>
+    private IReadOnlyList<string> ToolsForSelfHostedProviders
+    {
+        get
+        {
+            if (this.ToolIds.Count is 0 || !this.SettingsManager.AreToolsEnabled())
+                return [];
+
+            var isTrustedProvider = this.ProviderSettings.IsTrustedForDataSourceSecurityChecks(this.SettingsManager);
+            var collectionIds = this.ToolRegistry.NormalizeSelection(this.ToolIds);
+            return this.availableTools
+                .Where(x => collectionIds.Contains(x.Id) && x.IsActive)
+                .Where(x => !ToolSelectionRules.IsDataSecurityAllowed(isTrustedProvider, x))
                 .Select(x => x.DisplayName)
                 .ToList();
         }

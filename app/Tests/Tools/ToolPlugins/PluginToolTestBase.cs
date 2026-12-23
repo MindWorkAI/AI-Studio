@@ -35,10 +35,11 @@ public abstract class PluginToolTestBase : ToolRegistryTestBase
 
     private FakeRuntime filterRuntime = null!;
     private RustService filterService = null!;
-    private ToolPluginTextFilter textFilter = null!;
     private PluginToolSource toolSource = null!;
 
     protected ToolPluginTrustService TrustService { get; private set; } = null!;
+
+    protected ToolPluginTextFilter TextFilter { get; private set; } = null!;
 
     [SetUp]
     public void CreateToolSource()
@@ -49,8 +50,8 @@ public abstract class PluginToolTestBase : ToolRegistryTestBase
 
         var capabilities = new ToolPluginCapabilities([]);
         this.TrustService = new ToolPluginTrustService(this.SettingsManager, capabilities, NullLogger<ToolPluginTrustService>.Instance);
-        this.textFilter = new ToolPluginTextFilter(new PromptInjectionGuardService(this.filterService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance));
-        this.toolSource = new PluginToolSource(this.TrustService, this.textFilter, capabilities, new ToolPluginRuntime(capabilities, NullLogger<ToolPluginRuntime>.Instance));
+        this.TextFilter = new ToolPluginTextFilter(new PromptInjectionGuardService(this.filterService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance));
+        this.toolSource = new PluginToolSource(this.TrustService, this.TextFilter, capabilities, new ToolPluginRuntime(capabilities, NullLogger<ToolPluginRuntime>.Instance));
     }
 
     [TearDown]
@@ -77,7 +78,7 @@ public abstract class PluginToolTestBase : ToolRegistryTestBase
     {
         this.TrustService.SetPlugins(candidates);
         if (this.TrustService.IsPreviewEnabled)
-            await this.textFilter.FilterAsync(candidates.Select(candidate => candidate.Plugin).ToList(), retryUnchecked: true);
+            await this.TextFilter.FilterAsync(candidates.Select(candidate => candidate.Plugin).ToList(), retryUnchecked: true);
 
         return this.CreateRegistry([this.toolSource]);
     }

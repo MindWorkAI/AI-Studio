@@ -1,0 +1,84 @@
+@using AIStudio.Tools.PluginSystem.ToolPlugins
+@inherits MSGComponentBase
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="4">
+            @if (this.review.IsOutdated)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
+                    @TA("This version of the plugin is not in use anymore, e.g., because the plugin changed meanwhile. Please close this window and open it again to see the current version.")
+                </MudAlert>
+            }
+            else
+            {
+                <MudAlert Severity="@this.review.Trust.Status.Severity" Variant="Variant.Outlined">
+                    @this.review.Trust.Describe()
+                </MudAlert>
+            }
+
+            @if (this.hasFailed)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                    @T("AI Studio could not enable the plugin.")
+                </MudAlert>
+            }
+
+            <ToolPluginFindings Trust="@this.review.Trust" Texts="@this.review.Texts"/>
+
+            <MudJustifiedText Typo="Typo.body1">
+                @TA("A tool plugin gives the AI new tools, whose code runs on your computer without access to anything but the permissions listed here. The names, the descriptions, the authors, and the version come from the plugin, and AI Studio cannot verify them.")
+            </MudJustifiedText>
+
+            <ToolPluginFactsTable Plugin="@this.review.Plugin" Trust="@this.review.Trust"/>
+
+            @if (this.review.Changes.Count > 0)
+            {
+                <MudStack Spacing="1">
+                    <MudText Typo="Typo.h6">@T("What changed")</MudText>
+                    <MudJustifiedText Typo="Typo.body2">
+                        @TA("These parts differ from the version you allowed. What follows below describes the new version.")
+                    </MudJustifiedText>
+                    <ToolPluginChangeList Changes="@this.review.Changes"/>
+                </MudStack>
+            }
+
+            <MudStack Spacing="1">
+                <MudText Typo="Typo.h6">@T("Permissions")</MudText>
+                <ToolPluginPermissionList Manifest="@this.review.Plugin.Manifest"/>
+            </MudStack>
+
+            @if (this.review.Plugin.Manifest.Connections.Count > 0)
+            {
+                <MudStack Spacing="1">
+                    <MudText Typo="Typo.h6">@T("Credentials and other values")</MudText>
+                    <ToolPluginConnectionList Connections="@this.review.Plugin.Manifest.Connections"/>
+                </MudStack>
+            }
+
+            <MudStack Spacing="1">
+                <MudText Typo="Typo.h6">@T("Tools")</MudText>
+                <ToolPluginCollectionList Manifest="@this.review.Texts.Manifest"/>
+            </MudStack>
+
+            <MudStack Spacing="1">
+                <MudText Typo="Typo.h6">@T("What the plugin tells the AI")</MudText>
+                <MudJustifiedText Typo="Typo.body2">
+                    @T("The AI reads exactly these texts when it may use the tools.")
+                </MudJustifiedText>
+                <ToolPluginModelInstructions Texts="@this.review.Texts"/>
+            </MudStack>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@this.Close" Variant="Variant.Filled">
+            @(this.review.Action is ToolPluginReviewAction.NONE ? T("Close") : T("Cancel"))
+        </MudButton>
+        @if (this.review.Action is not ToolPluginReviewAction.NONE)
+        {
+            <MudButton OnClick="@this.EnableAsync" Variant="Variant.Filled" Color="Color.Primary" Disabled="@this.isEnabling">
+                @(this.review.Action is ToolPluginReviewAction.CONSENT ? T("Allow and enable") : T("Enable plugin"))
+            </MudButton>
+        }
+    </DialogActions>
+</MudDialog>

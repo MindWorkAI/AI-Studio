@@ -1,0 +1,37 @@
+@using AIStudio.Tools.ToolCallingSystem
+@inherits MSGComponentBase
+
+<MudStack Spacing="2">
+    @foreach (var collection in this.Manifest.Collections)
+    {
+        <MudPaper Outlined="@true" Class="pa-3">
+            <MudText Typo="Typo.subtitle1"><b>@collection.Name</b></MudText>
+            <MudText Typo="Typo.body2" Class="mb-2">@collection.Description</MudText>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@AppIcons.PROVIDER_CONFIDENCE" Size="Size.Small"/>
+                <MudText Typo="Typo.body2">@this.GetConfidenceText(collection)</MudText>
+            </MudStack>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+                <MudIcon Icon="@AppIcons.ORGANIZATION" Size="Size.Small"/>
+                <MudText Typo="Typo.body2">@this.GetDataSecurityText(collection)</MudText>
+            </MudStack>
+            @foreach (var tool in this.GetTools(collection))
+            {
+                <MudDivider Class="my-2"/>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="flex-wrap">
+                    <MudText Typo="Typo.body2"><b>@tool.Title</b></MudText>
+                    <code style="font-size: 0.8rem; overflow-wrap: anywhere;">@tool.Id</code>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(tool.Effect is ToolEffect.READ ? Color.Success : Color.Warning)">
+                        @tool.Effect.Name
+                    </MudChip>
+                </MudStack>
+                <MudText Typo="Typo.body2">@tool.Description</MudText>
+                <MudText Typo="Typo.body2">@this.GetOutboundData(tool).Name</MudText>
+                @if (tool.Effect is ToolEffect.WRITE)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Warning">@T("AI Studio does not run tools of plugins which change data yet.")</MudText>
+                }
+            }
+        </MudPaper>
+    }
+</MudStack>

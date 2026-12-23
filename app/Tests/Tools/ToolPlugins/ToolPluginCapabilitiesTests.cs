@@ -131,6 +131,18 @@ public sealed class ToolPluginCapabilitiesTests
 
     #endregion
 
+    #region Asking the user
+
+    [Test]
+    public async Task TheCapabilityDescribesItsPermissionWithTheConnection()
+    {
+        using var plugin = await LoadAsync($"{READ_PERMISSION}, news = {{ Kind = 'WEB', Justification = 'Reads the news.' }}", "'hr_read', 'news'");
+
+        Assert.That(plugin.Manifest.Permissions.SelectMany(permission => this.capabilities.DescribeForConsent(permission, plugin.Manifest)), Is.EqualTo(new[] { "DATABASE through HR database", "WEB without a connection" }));
+    }
+
+    #endregion
+
     #region Running tools
 
     [Test]
@@ -284,7 +296,7 @@ public sealed class ToolPluginCapabilitiesTests
 
         public ToolOutboundData GetOutboundData(ToolPluginPermission permission) => outboundData;
 
-        public IReadOnlyList<string> DescribeForConsent(ToolPluginPermission permission, ToolPluginConnection? connection) => [];
+        public IReadOnlyList<string> DescribeForConsent(ToolPluginPermission permission, ToolPluginConnection? connection) => [connection is null ? $"{kind} without a connection" : $"{kind} through {connection.Name}"];
 
         public string? CheckPolicy(ToolPluginPermission permission, ToolPluginTrustSource source, SettingsManager settings) => null;
 

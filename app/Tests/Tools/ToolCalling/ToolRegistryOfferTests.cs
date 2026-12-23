@@ -1,4 +1,5 @@
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -107,6 +108,21 @@ public sealed class ToolRegistryOfferTests : ToolRegistryTestBase
         this.SettingsManager.SetMinimumProviderConfidence([TOOL_ID], ConfidenceLevel.HIGH, ConfidenceLevel.NONE);
 
         await this.AssertBothAgree(this.CreateRegistry(new TestTool(Definition())), LessTrustedProvider(), ToolOfferBlockReason.PROVIDER_CONFIDENCE_TOO_LOW, "The tool asks for nothing itself, but its requirement was raised in the settings.");
+    }
+
+    [Test]
+    public async Task AProviderWhichMayNotGetTheData()
+    {
+        await this.AssertBothAgree(this.CreateRegistry(new TestTool(Definition()) { ResultDataSecurity = DataSourceSecurity.SELF_HOSTED }), LessTrustedProvider(), ToolOfferBlockReason.PROVIDER_NOT_SELF_HOSTED, "The tool returns data for self-hosted providers only, and this one runs in the cloud.");
+    }
+
+    [Test]
+    public async Task AProviderTheOrganizationTrustsWithTheData()
+    {
+        var provider = LessTrustedProvider();
+        this.SettingsManager.ConfigurationData.DataSourceSecurity.TrustedProviderIds.Add(provider.Id);
+
+        await this.AssertBothAgree(this.CreateRegistry(new TestTool(Definition()) { ResultDataSecurity = DataSourceSecurity.SELF_HOSTED }), provider, ToolOfferBlockReason.NONE, "The provider counts like a self-hosted one, as for data sources.");
     }
 
     private async Task AssertBothAgree(ToolRegistry registry, AIStudio.Settings.Provider provider, ToolOfferBlockReason expected, string situation)

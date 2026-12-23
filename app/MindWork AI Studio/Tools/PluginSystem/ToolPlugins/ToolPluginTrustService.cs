@@ -104,36 +104,78 @@ public sealed class ToolPluginTrustService(SettingsManager settingsManager, Tool
         && settingsManager.IsPluginEnabled(plugin);
 
     /// <summary>
-    /// Records that the user consents to a plugin.
+    /// Whether the user has to see what a plugin does before they switch it on.
     /// </summary>
     /// <remarks>
-    /// The caller names the version the user saw. When the plugin changed while they were reading, the
-    /// consent does not count, since nobody read what is running now. The consent replaces the one to an
-    /// earlier version. It does not switch the plugin on.
+    /// A plugin nobody vouches for needs their consent to exactly this version. One of the organization
+    /// is only introduced to them, and only the first time.
+    /// </remarks>
+    /// <param name="trust">What was decided about the plugin.</param>
+    public bool ShowsPluginBeforeEnabling(ToolPluginTrust trust) => trust switch
+    {
+        { Status: ToolPluginTrustStatus.NEEDS_CONSENT } => true,
+        { Status: ToolPluginTrustStatus.TRUSTED, Source: not ToolPluginTrustSource.USER_INSTALLED } => !settingsManager.ConfigurationData.IntroducedToolPlugins.Contains(trust.PluginId),
+        _ => false,
+    };
+
+    /// <summary>
+    /// Switches a plugin on for the user, and records their consent when the plugin needs it.
+    /// </summary>
+    /// <remarks>
+    /// The caller names the version the user saw. When the plugin changed while they were reading,
+    /// nothing happens, since nobody read what is running now. A consent replaces the one to an earlier
+    /// version. Whoever calls this for a plugin which ShowsPluginBeforeEnabling names has shown it.
     /// </remarks>
     /// <param name="pluginId">The ID of the plugin.</param>
     /// <param name="pluginHash">The hash of the version the user saw.</param>
-    /// <returns>True when the plugin is trusted now. False when the preview is off, the plugin changed or is gone, or it is blocked.</returns>
-    public async Task<bool> ConsentAsync(Guid pluginId, string pluginHash)
+    /// <returns>True when the plugin works now. False when the preview is off, the plugin changed or is gone, or it is blocked.</returns>
+    public async Task<bool> EnableAsync(Guid pluginId, string pluginHash)
     {
         if (!this.IsPreviewEnabled)
             return false;
 
-        var candidate = this.Candidates.FirstOrDefault(candidate => candidate.Plugin.Id == pluginId && string.Equals(candidate.Plugin.Snapshot.Hash, pluginHash, StringComparison.Ordinal));
-        if (candidate is null || !this.TryGetTrust(candidate.Plugin, out var trust) || trust.Status is ToolPluginTrustStatus.BLOCKED)
+        var plugin = this.Candidates.FirstOrDefault(candidate => candidate.Plugin.Id == pluginId && string.Equals(candidate.Plugin.Snapshot.Hash, pluginHash, StringComparison.Ordinal))?.Plugin;
+        if (plugin is null || !this.TryGetTrust(plugin, out var trust) || trust.Status is ToolPluginTrustStatus.BLOCKED)
             return false;
 
-        if (trust.Status is ToolPluginTrustStatus.TRUSTED)
-            return true;
-
-        // The list is replaced instead of changed, since the settings may be written at the same time:
+        // The lists are replaced instead of changed, since the settings may be written at the same time:
         var data = settingsManager.ConfigurationData;
-        data.ToolPluginConsents = [..data.ToolPluginConsents.Where(consent => consent.PluginId != pluginId), ToolPluginConsent.To(candidate.Plugin, DateTimeOffset.UtcNow)];
-        await settingsManager.StoreSettings();
+        if (trust.Status is ToolPluginTrustStatus.NEEDS_CONSENT)
+        {
+            data.ToolPluginConsents = [..data.ToolPluginConsents.Where(consent => consent.PluginId != pluginId), ToolPluginConsent.To(plugin, DateTimeOffset.UtcNow)];
+            logger.LogInformation("The user consented to the tool plugin '{PluginName}' (id '{PluginId}') with the hash '{PluginHash}'.", plugin.Name, pluginId, pluginHash);
+        }
+        else if (this.ShowsPluginBeforeEnabling(trust))
+            data.IntroducedToolPlugins = [..data.IntroducedToolPlugins, pluginId];
 
+        if (!data.EnabledPlugins.Contains(pluginId))
+            data.EnabledPlugins = [..data.EnabledPlugins, pluginId];
+
+        await this.StoreAndAnnounceAsync();
+        return this.IsUsable(plugin);
+    }
+
+    /// <summary>
+    /// Switches a plugin off for the user. Their consent stays, so switching it on again asks nothing.
+    /// </summary>
+    /// <remarks>
+    /// Changes nothing for a plugin which the organization requires to stay enabled.
+    /// </remarks>
+    /// <param name="pluginId">The ID of the plugin.</param>
+    public async Task DisableAsync(Guid pluginId)
+    {
+        var data = settingsManager.ConfigurationData;
+        if (PluginFactory.IsToolPluginActivationEnforced(pluginId) || !data.EnabledPlugins.Contains(pluginId))
+            return;
+
+        data.EnabledPlugins = data.EnabledPlugins.Where(id => id != pluginId).ToList();
+        await this.StoreAndAnnounceAsync();
+    }
+
+    private async Task StoreAndAnnounceAsync()
+    {
+        await settingsManager.StoreSettings();
         this.Refresh();
-        logger.LogInformation("The user consented to the tool plugin '{PluginName}' (id '{PluginId}') with the hash '{PluginHash}'.", candidate.Plugin.Name, pluginId, pluginHash);
         await MessageBus.INSTANCE.SendMessage<bool>(null, Event.CONFIGURATION_CHANGED);
-        return this.TryGetTrust(candidate.Plugin, out var newTrust) && newTrust.Status is ToolPluginTrustStatus.TRUSTED;
     }
 }

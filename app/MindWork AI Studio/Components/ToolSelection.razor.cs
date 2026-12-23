@@ -1,5 +1,6 @@
 using AIStudio.Dialogs.Settings;
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -106,6 +107,11 @@ public partial class ToolSelection : MSGComponentBase
         ? ConfidenceLevel.NONE
         : provider.UsedLLMProvider.GetConfidence(this.SettingsManager).Level));
 
+    /// <summary>
+    /// Whether every model may get data which is meant for self-hosted providers only.
+    /// </summary>
+    private bool AreProvidersTrusted => this.AllProviders.All(provider => provider.IsTrustedForDataSourceSecurityChecks(this.SettingsManager));
+
     private async Task ToggleSelection()
     {
         this.showSelection = !this.showSelection;
@@ -187,7 +193,7 @@ public partial class ToolSelection : MSGComponentBase
         && string.Equals(item.Id, ToolSelectionRules.FIND_FILES_TOOL_ID, StringComparison.Ordinal)
         && this.SelectedToolIds.Contains(item.Id);
 
-    private bool IsSelectable(ToolCatalogItem item) => ToolSelectionRules.IsSelectable(item, this.ProviderConfidence, this.RequiredOutboundDataRestriction.Restriction);
+    private bool IsSelectable(ToolCatalogItem item) => ToolSelectionRules.IsSelectable(item, this.ProviderConfidence, this.AreProvidersTrusted, this.RequiredOutboundDataRestriction.Restriction);
 
     /// <summary>
     /// Switches a tool when the user clicks anywhere in its row.
@@ -253,7 +259,7 @@ public partial class ToolSelection : MSGComponentBase
     /// </remarks>
     private string GetWarningText(ToolCatalogItem item)
     {
-        var warnings = new List<string>(4);
+        var warnings = new List<string>(5);
         if (!item.ConfigurationState.IsConfigured)
             warnings.Add(string.IsNullOrWhiteSpace(item.ConfigurationState.Message) ? TA("Required settings are missing. Configure this tool before enabling it.") : item.ConfigurationState.Message);
 
@@ -263,6 +269,11 @@ public partial class ToolSelection : MSGComponentBase
         var providerConfidenceHint = this.GetProviderConfidenceHint(item);
         if (!string.IsNullOrWhiteSpace(providerConfidenceHint))
             warnings.Add(providerConfidenceHint);
+
+        if (!ToolSelectionRules.IsDataSecurityAllowed(this.AreProvidersTrusted, item))
+            warnings.Add(this.AdditionalProviders.Count == 0
+                ? this.T("Only self-hosted providers may get what this tool returns, and the selected provider is not self-hosted.")
+                : this.T("Only self-hosted providers may get what this tool returns, and not all selected providers are self-hosted."));
 
         if (this.IsBlockedByOutboundDataRestriction(item))
             warnings.Add(this.RequiredOutboundDataRestriction.GetToolBlockedMessage(this.SettingsManager.ConfigurationData));

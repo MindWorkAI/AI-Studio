@@ -63,6 +63,9 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
     public ToolOutboundData OutboundData { get; } = capabilities.GetOutboundData(plugin.Manifest.GetUsedPermissions(tool));
 
     /// <inheritdoc />
+    public DataSourceSecurity ResultDataSecurity => collection.DataSecurity ?? DataSourceSecurity.NOT_SPECIFIED;
+
+    /// <inheritdoc />
     /// <remarks>
     /// Only when the organization vouches for the plugin. The code of any other plugin could write what the
     /// chat holds into an address, which a chat with internal content would then be allowed to open.
@@ -121,11 +124,11 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
             throw new ToolExecutionBlockedException(TB("This tool requires a provider with a higher confidence, so AI Studio did not run it."));
 
         //
-        // The chat keeps the data security of a result only from then on, and by that time, the provider
-        // of this call would have read it. So a provider which may not get the data must not get this far:
+        // The registry offers the tool to no provider which may not get its data. This is the last moment to
+        // notice that this has changed: the chat keeps the data security of a result only from then on, and
+        // by that time, the provider of this call would have read it:
         //
-        var dataSecurity = collection.DataSecurity ?? DataSourceSecurity.NOT_SPECIFIED;
-        if (dataSecurity is DataSourceSecurity.SELF_HOSTED && !context.Provider.AllowsDataSourceSecurity(dataSecurity, context.SettingsManager))
+        if (!ToolSelectionRules.IsDataSecurityAllowed(context.Provider.IsTrustedForDataSourceSecurityChecks(context.SettingsManager), this))
             throw new ToolExecutionBlockedException(TB("This tool returns data which only self-hosted providers may get, so AI Studio did not run it."));
 
         var language = I18N.I.Culture.Name is { Length: > 0 } activeLanguage ? activeLanguage : FALLBACK_LANGUAGE;
@@ -139,7 +142,7 @@ public sealed class PluginToolImplementation(PluginTools plugin, ToolPluginTool 
             JsonContent = result.JsonContent,
             Sources = result.Sources,
             RequiredProviderConfidence = context.MinimumProviderConfidence,
-            RequiredDataSecurity = dataSecurity,
+            RequiredDataSecurity = this.ResultDataSecurity,
         };
     }
 

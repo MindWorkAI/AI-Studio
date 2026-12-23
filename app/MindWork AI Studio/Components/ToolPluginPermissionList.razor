@@ -1,0 +1,27 @@
+@inherits MSGComponentBase
+
+@if (this.Manifest.Permissions.Count is 0)
+{
+    <MudJustifiedText Typo="Typo.body2">
+        @T("The plugin asks for no permissions. It has no access to files, the network, or other programs, and works only with what the AI passes to it.")
+    </MudJustifiedText>
+}
+else
+{
+    <MudStack Spacing="2">
+        @foreach (var permission in this.Manifest.Permissions)
+        {
+            <MudPaper Outlined="@true" Class="pa-3">
+                <MudText Typo="Typo.subtitle2" Style="hyphens: none; overflow-wrap: anywhere;">@permission.Key</MudText>
+                @foreach (var line in this.Capabilities.DescribeForConsent(permission, this.Manifest))
+                {
+                    <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">@line</MudText>
+                }
+                @if (!string.IsNullOrWhiteSpace(permission.Justification))
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@string.Format(T("Reason given by the author: {0}"), permission.Justification)</MudText>
+                }
+            </MudPaper>
+        }
+    </MudStack>
+}

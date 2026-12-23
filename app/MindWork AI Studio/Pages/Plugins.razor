@@ -105,8 +105,13 @@
                             <AssistantPluginSecurityCard Plugin="@assistantPlugin" Compact="@true"/>
                         }
                         
+                        @if (context.Type is PluginType.TOOL)
+                        {
+                            <ToolPluginActivation PluginId="@context.Id"/>
+                        }
+
                         @* A model plugin runs like a configuration plugin, without anybody switching it on. A tool
-                           plugin gets its switch together with the consent, which it needs before its tools run: *@
+                           plugin brings a switch of its own, which asks for the consent the plugin may need: *@
                         @if (context is { IsInternal: false, Type: not (PluginType.CONFIGURATION or PluginType.MODEL or PluginType.TOOL) })
                         {
                             var isEnabled = this.IsPluginWorking(context);

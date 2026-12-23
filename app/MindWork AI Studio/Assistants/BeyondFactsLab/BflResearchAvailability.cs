@@ -53,6 +53,7 @@ public sealed record BflResearchAvailability(ToolOfferBlockReason WebSearch, Too
         ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER => TA("You switched the tool 'Web Search' off in the tool settings. Therefore, the lab cannot research the event on the web. To let the lab research, switch the tool on again there."),
         ToolOfferBlockReason.NOT_CONFIGURED => TA("The tool 'Web Search' is not set up yet. Therefore, the lab cannot research the event on the web. To let the lab research, set the tool up in the tool settings."),
         ToolOfferBlockReason.PROVIDER_CONFIDENCE_TOO_LOW => TB("The selected provider is not trusted enough for the tool 'Web Search'. Therefore, the lab cannot research the event on the web."),
+        ToolOfferBlockReason.PROVIDER_NOT_SELF_HOSTED => TB("Only self-hosted providers may use the tool 'Web Search', and the selected provider is not self-hosted. Therefore, the lab cannot research the event on the web."),
         ToolOfferBlockReason.OUTBOUND_DATA_RESTRICTED => TB("The tool 'Web Search' may not send data from here. Therefore, the lab cannot research the event on the web."),
 
         // A reason this version does not know:

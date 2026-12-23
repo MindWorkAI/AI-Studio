@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -143,6 +144,17 @@ public interface IToolImplementation
     /// and refuse what goes too far.
     /// </remarks>
     public bool EnforcesOutboundDataRestriction => false;
+
+    /// <summary>
+    /// Which providers may get what this tool returns, as far as it is known before the tool runs.
+    /// </summary>
+    /// <remarks>
+    /// A tool which returns data for self-hosted providers only is offered to no other provider, see
+    /// ToolSelectionRules.IsDataSecurityAllowed, and the tool selection says why. A tool which learns only
+    /// while it runs what its data demands, such as Semantic Search, says nothing here. Either way, it raises
+    /// ToolExecutionResult.RequiredDataSecurity, which keeps the rest of the chat with such providers.
+    /// </remarks>
+    public DataSourceSecurity ResultDataSecurity => DataSourceSecurity.NOT_SPECIFIED;
 
     /// <summary>
     /// Whether this single call runs without confirmation, although the tool requires confirmation.

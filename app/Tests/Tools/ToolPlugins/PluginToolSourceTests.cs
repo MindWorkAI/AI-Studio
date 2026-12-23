@@ -232,9 +232,9 @@ public sealed class PluginToolSourceTests : PluginToolTestBase
         }
     }
 
-    [TestCase("SELF_HOSTED", ToolInvocationTraceStatus.BLOCKED)]
-    [TestCase("ALLOW_ANY", ToolInvocationTraceStatus.SUCCESS)]
-    public async Task DataForSelfHostedProvidersNeverReachesAnotherOne(string dataSecurity, ToolInvocationTraceStatus expectedStatus)
+    [TestCase("SELF_HOSTED", ToolOfferBlockReason.PROVIDER_NOT_SELF_HOSTED)]
+    [TestCase("ALLOW_ANY", ToolOfferBlockReason.NONE)]
+    public async Task DataForSelfHostedProvidersIsNotOfferedToAnotherOne(string dataSecurity, ToolOfferBlockReason expectedReason)
     {
         using var plugin = await ToolPluginSample.LoadAsync(changes: $$"""
             COLLECTIONS.glossary.MinimumConfidence = "LOW"
@@ -242,12 +242,33 @@ public sealed class PluginToolSourceTests : PluginToolTestBase
             """);
         var registry = await this.CreateRegistryWithAsync(plugin);
 
-        var outcome = await this.RunLookUpAsync(registry, providerSettings: LessTrustedProvider());
+        var reason = await registry.GetOfferBlockReasonAsync(LOOK_UP_TOOL_ID, LessTrustedProvider(), AIStudio.Tools.Components.CHAT);
+        var offeredToolIds = registry.FilterToolIdsForProvider(LessTrustedProvider(), [GLOSSARY_COLLECTION_ID], OutboundDataRestriction.UNRESTRICTED);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(outcome.Trace.Status, Is.EqualTo(expectedStatus));
-            Assert.That(outcome.Content.Contains("Found", StringComparison.Ordinal), Is.EqualTo(expectedStatus is ToolInvocationTraceStatus.SUCCESS), "The chat keeps the restriction only once the result is there, which would be too late.");
+            Assert.That(reason, Is.EqualTo(expectedReason));
+            Assert.That(offeredToolIds.Contains(LOOK_UP_TOOL_ID), Is.EqualTo(expectedReason is ToolOfferBlockReason.NONE));
+        }
+    }
+
+    [Test]
+    public async Task AProviderWhichLosesItsTrustAfterTheOfferGetsNoData()
+    {
+        using var plugin = await ToolPluginSample.LoadAsync(changes: "COLLECTIONS.glossary.MinimumConfidence = 'LOW'");
+        var registry = await this.CreateRegistryWithAsync(plugin);
+        var provider = LessTrustedProvider();
+        var trustedProviderIds = this.SettingsManager.ConfigurationData.DataSourceSecurity.TrustedProviderIds;
+        trustedProviderIds.Add(provider.Id);
+
+        var outcomeWithTrust = await this.RunLookUpAsync(registry, providerSettings: provider);
+        var outcomeWithoutTrust = await this.RunLookUpAsync(registry, providerSettings: provider, beforeRun: () => trustedProviderIds.Remove(provider.Id));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomeWithTrust.Content, Is.EqualTo("Found"));
+            Assert.That(outcomeWithoutTrust.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.BLOCKED));
+            Assert.That(outcomeWithoutTrust.Content, Does.Not.Contain("Found"), "The chat keeps the restriction only once the result is there, which would be too late.");
         }
     }
 

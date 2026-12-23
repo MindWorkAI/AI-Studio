@@ -145,15 +145,6 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
         return values;
     }
 
-    public async Task<ToolConfigurationState> GetConfigurationStateAsync(
-        ToolDefinition definition,
-        IToolImplementation? implementation = null,
-        CancellationToken token = default)
-    {
-        var values = await this.GetSettingsAsync(definition);
-        return await this.ValidateSettingsAsync(definition, values, implementation, token);
-    }
-
     public async Task<ToolConfigurationState> ValidateSettingsAsync(
         ToolDefinition definition,
         IReadOnlyDictionary<string, string> values,

@@ -137,6 +137,16 @@ public sealed class Data
     public List<ToolPluginConsent> ToolPluginConsents { get; set; } = [];
 
     /// <summary>
+    /// The tool plugins of the organization which the user saw before switching them on for the first time.
+    /// </summary>
+    /// <remarks>
+    /// Such a plugin needs no consent, but AI Studio shows once what it does, and only once: a new
+    /// version of it does not ask again, since the organization vouches for that one as well. Never read
+    /// as a consent.
+    /// </remarks>
+    public List<Guid> IntroducedToolPlugins { get; set; } = [];
+
+    /// <summary>
     /// The tool plugin hashes whose organization default for the activation was already applied.
     /// </summary>
     /// <remarks>

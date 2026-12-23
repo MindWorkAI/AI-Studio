@@ -1,0 +1,52 @@
+@using AIStudio.Tools.PluginSystem.ToolPlugins
+@inherits MSGComponentBase
+
+<MudSimpleTable Dense="@true" Hover="@true" Bordered="@true" Striped="@true" Style="overflow-x: auto;">
+    <tbody>
+        <InfoTableRow Icon="@this.Trust.Source.Icon" Label="@T("Origin")">
+            <MudText Typo="Typo.body2">@this.Trust.Source.Name</MudText>
+        </InfoTableRow>
+        @if (this.Trust.Approval is { } approval)
+        {
+            <InfoTableRow Icon="@AppIcons.VERIFIED_SOURCE" Label="@T("Approval")">
+                @if (!string.IsNullOrWhiteSpace(approval.DisplayName))
+                {
+                    <MudText Typo="Typo.body2">@approval.DisplayName</MudText>
+                }
+                @if (!string.IsNullOrWhiteSpace(approval.ApprovedBy))
+                {
+                    <MudText Typo="Typo.body2">@string.Format(T("Approved by {0}"), approval.ApprovedBy)</MudText>
+                }
+                @if (approval.ApprovedAtUtc is { } approvedAt)
+                {
+                    <MudText Typo="Typo.body2">@string.Format(T("Approved at {0}"), FormatTime(approvedAt))</MudText>
+                }
+                @if (!string.IsNullOrWhiteSpace(approval.Comment))
+                {
+                    <MudText Typo="Typo.body2">@approval.Comment</MudText>
+                }
+            </InfoTableRow>
+        }
+        @if (this.Trust is { Source: ToolPluginTrustSource.USER_INSTALLED, Consent: { } consent })
+        {
+            <InfoTableRow Icon="@AppIcons.TIME" Label="@(this.Trust.IsChangedSinceConsent ? T("Consent to an earlier version") : T("Consent"))">
+                <MudText Typo="Typo.body2">@FormatTime(consent.ConsentedAtUtc)</MudText>
+            </InfoTableRow>
+        }
+        <InfoTableRow Icon="@AppIcons.PEOPLE" Label="@T("Authors")">
+            <MudText Typo="Typo.body2">@this.AuthorsText</MudText>
+        </InfoTableRow>
+        <InfoTableRow Icon="@AppIcons.VERSION" Label="@T("Version")">
+            <MudText Typo="Typo.body2">@this.Plugin.Version</MudText>
+        </InfoTableRow>
+        <InfoTableRow Icon="@AppIcons.TOOL" Label="@T("Namespace")">
+            <MudText Typo="Typo.body2" Style="hyphens: none; overflow-wrap: anywhere;">@this.Plugin.Manifest.Namespace</MudText>
+        </InfoTableRow>
+        <InfoTableRow Icon="@AppIcons.IDENTIFIER" Label="@T("Hash of all files")">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <code style="font-size: 0.8rem;">@this.ShortHash</code>
+                <MudCopyClipboardButton StringContent="@this.Trust.PluginHash" TooltipMessage="@T("Copies the whole hash to the clipboard")"/>
+            </MudStack>
+        </InfoTableRow>
+    </tbody>
+</MudSimpleTable>

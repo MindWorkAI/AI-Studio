@@ -59,7 +59,7 @@ public sealed class ToolPluginTextFilterTests
             }));
             Assert.That(TextsOf(textFilter, plugin).WasChecked, Is.True);
             Assert.That(TextsOf(textFilter, plugin).HasFindings, Is.False);
-            Assert.That(ToolPluginTextHashes.Of(ToolOf(textFilter, plugin)), Is.EqualTo(ToolPluginTextHashes.Of(plugin.Manifest.Tools.Single())), "Without findings, the texts stay as they are.");
+            Assert.That(ToolPluginPartHashes.Of(ToolOf(textFilter, plugin)), Is.EqualTo(ToolPluginPartHashes.Of(plugin.Manifest.Tools.Single())), "Without findings, the texts stay as they are.");
         }
     }
 
