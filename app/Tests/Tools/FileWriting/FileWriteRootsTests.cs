@@ -101,17 +101,56 @@ public sealed class FileWriteRootsTests
     }
 
     [Test]
-    public void TheDefaultWriteFolderLiesInTheDocumentsButAFlatpakHasNone()
+    public void TheDefaultWriteFolderLiesInTheDocuments()
     {
-        var defaultPath = WriteFolder.DefaultPath(LinuxPackageType.NOT_APPLICABLE);
+        var defaultPath = WriteFolder.FindDefault(LinuxPackageType.NOT_APPLICABLE).FullPath;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(defaultPath, Does.EndWith("AI Studio"));
-            Assert.That(WriteFolder.DefaultPath(LinuxPackageType.FLATPAK), Is.Null, "The home folder is read-only there.");
+            Assert.That(WriteFolder.FindDefault(LinuxPackageType.APP_IMAGE, Path.Combine(this.homeFolder, "Dokumente")).FullPath, Is.EqualTo(Path.Combine(this.homeFolder, "Dokumente", "AI Studio")), "The first file creates the folder.");
+            Assert.That(WriteFolder.FindDefault(LinuxPackageType.APP_IMAGE, string.Empty).FullPath, Is.Null, "The system names no documents folder.");
             Assert.That(WriteFolder.Resolve("~/Berichte", defaultPath, this.homeFolder)?.FullPath, Is.EqualTo(Path.Combine(this.homeFolder, "Berichte")));
             Assert.That(WriteFolder.Resolve(" ", defaultPath, this.homeFolder)?.FullPath, Is.EqualTo(defaultPath));
             Assert.That(WriteFolder.Resolve(null, null, this.homeFolder), Is.Null);
+        }
+    }
+
+    [Test]
+    public void AFlatpakHasADefaultWriteFolderWhenItMayWriteThere()
+    {
+        var documents = this.CreateFolder("home", "Dokumente ä 日本");
+        var withoutFolder = WriteFolder.FindDefault(LinuxPackageType.FLATPAK, documents);
+
+        var writeFolder = this.CreateFolder("home", "Dokumente ä 日本", "AI Studio");
+        var withFolder = WriteFolder.FindDefault(LinuxPackageType.FLATPAK, documents);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(withoutFolder, Is.EqualTo(new DefaultWriteFolder(null, LinuxPackageType.FLATPAK)), "Flatpak creates the folder along with the right to write there, and the documents folder may be a stand-in.");
+            Assert.That(withFolder, Is.EqualTo(new DefaultWriteFolder(writeFolder, LinuxPackageType.FLATPAK)));
+            Assert.That(Directory.GetFileSystemEntries(writeFolder), Is.Empty, "Trying it out leaves nothing behind.");
+        }
+    }
+
+    [Test]
+    public void AFlatpakHasNoDefaultWriteFolderWithoutTheRightToWriteThere()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName is "root")
+        {
+            Assert.Ignore("Only the rights of a folder on macOS and Linux keep AI Studio from writing, and never the administrator.");
+            return;
+        }
+
+        var writeFolder = this.CreateFolder("home", "Dokumente", "AI Studio");
+        File.SetUnixFileMode(writeFolder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            Assert.That(WriteFolder.FindDefault(LinuxPackageType.FLATPAK, Path.Combine(this.homeFolder, "Dokumente")).FullPath, Is.Null);
+        }
+        finally
+        {
+            File.SetUnixFileMode(writeFolder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
 

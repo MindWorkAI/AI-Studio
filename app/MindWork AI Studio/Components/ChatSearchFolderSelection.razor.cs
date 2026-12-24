@@ -60,7 +60,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     private RustService RustService { get; init; } = null!;
 
     [Inject]
-    private RuntimeInfoResponse RuntimeInfo { get; init; }
+    private DefaultWriteFolder DefaultWriteFolder { get; init; } = null!;
 
     private FilesToolSettings settings = FilesToolSettings.Read(new Dictionary<string, string>());
     private FileWritingSettings writingSettings = FileWritingSettings.Read(new Dictionary<string, string>());
@@ -154,7 +154,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
             if (this.Folders.Count > 0)
                 return T("The AI writes files only into the folders below.");
 
-            return this.RuntimeInfo.LinuxPackageType is LinuxPackageType.FLATPAK
+            return this.DefaultWriteFolder.LinuxPackageType is LinuxPackageType.FLATPAK
                 ? TA("The AI cannot write files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Add a folder for the files.")
                 : TA("The AI cannot write files yet, because there is no folder for new files. Add a folder for them.");
         }
@@ -167,7 +167,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     {
         var homeFolder = FolderList.HomeFolder;
         this.roots = FilesRoots.Resolve(this.settings, this.Folders, homeFolder);
-        this.writeFolderPath = FileWritingAccess.ResolveRoots(this.writingSettings, this.Folders, homeFolder, WriteFolder.DefaultPath(this.RuntimeInfo.LinuxPackageType)).WriteFolder?.FolderPath;
+        this.writeFolderPath = FileWritingAccess.ResolveRoots(this.writingSettings, this.Folders, homeFolder, this.DefaultWriteFolder.FullPath).WriteFolder?.FolderPath;
     }
 
     /// <summary>

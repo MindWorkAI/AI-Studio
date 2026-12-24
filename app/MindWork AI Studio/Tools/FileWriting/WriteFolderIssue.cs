@@ -11,7 +11,7 @@ internal enum WriteFolderIssue
     NONE,
 
     /// <summary>
-    /// The settings name no write folder, and AI Studio has none to suggest, as in a Flatpak.
+    /// The settings name no write folder, and AI Studio has none to suggest, e.g., in a Flatpak without the right to write there.
     /// </summary>
     NOT_SET,
 

@@ -17,7 +17,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// <param name="settings">The settings of the tools.</param>
 /// <param name="chatThread">The chat, for its folders, for the files the AI wrote in it, and for the limits of the work behind it.</param>
 /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
-/// <param name="defaultWriteFolder">The write folder which counts while the settings name none, see WriteFolder.DefaultPath; null when there is none.</param>
+/// <param name="defaultWriteFolder">The write folder which counts while the settings name none, see DefaultWriteFolder; null when there is none.</param>
 /// <param name="linuxPackageType">How AI Studio was packaged, for telling why it cannot write somewhere.</param>
 /// <param name="chatFolders">The full paths of the folders which count instead of those of the chat; null for those of the chat.</param>
 internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<string>? chatFolders = null)

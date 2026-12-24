@@ -2396,12 +2396,13 @@ CONFIG["SETTINGS"] = {}
 --                 fixedFolders. AI Studio creates the folder with the first file, as long as the
 --                 folder around it exists. The default, also for an empty string, is the folder
 --                 "AI Studio" inside the documents folder of the user, wherever the system keeps
---                 that, e.g., in OneDrive. A Flatpak has no default: there, AI Studio may write only
---                 into folders the user chose through the folder dialog. A folder of another system
---                 or a variable which is not set leaves only the folders of the chat; the settings of
---                 the tools warn about it. The same goes for a folder which exclusions names. More
---                 than one folder, or an entry which is neither a full path nor starts with a
---                 placeholder, keeps the tools from running.
+--                 that, e.g., in OneDrive. A Flatpak may write only into this default folder and into
+--                 folders the user chose through the folder dialog, so another folder you name here
+--                 needs a permission of its own there, e.g., through flatpak override. A folder of
+--                 another system or a variable which is not set leaves only the folders of the chat;
+--                 the settings of the tools warn about it. The same goes for a folder which exclusions
+--                 names. More than one folder, or an entry which is neither a full path nor starts with
+--                 a placeholder, keeps the tools from running.
 --   maxFileMegabytes
 --                 How large a file may become which the AI writes, in megabytes, from 1 to 1000.
 --                 Default: 50. A value outside of this range keeps the tools from running.

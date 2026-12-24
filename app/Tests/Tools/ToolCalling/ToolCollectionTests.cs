@@ -239,7 +239,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     public void TheToolsWhichWriteFilesFormACollectionOfTheirOwn()
     {
         var definition = new FileWritingToolCollection().GetDefinition();
-        var writeFile = new WriteFileTool(null!, default, NullLogger<WriteFileTool>.Instance);
+        var writeFile = new WriteFileTool(null!, null!, NullLogger<WriteFileTool>.Instance);
 
         using (Assert.EnterMultipleScope())
         {

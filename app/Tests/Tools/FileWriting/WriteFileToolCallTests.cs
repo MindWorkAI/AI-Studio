@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Tests.Tools.ToolCalling;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
@@ -101,13 +102,17 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
     public async Task WithoutAnyFolderTheModelNeverLearnsAboutTheTool()
     {
         this.SettingsManager.ConfigurationData.Tools.Settings[FilesToolSettingsFields.OWNER_ID] = new(StringComparer.Ordinal) { ["searchScope"] = nameof(FileSearchScope.CHAT_FOLDERS_ONLY) };
-        var flatpak = this.CreateTool(LinuxPackageType.FLATPAK);
+        var flatpak = this.CreateTool(new DefaultWriteFolder(null, LinuxPackageType.FLATPAK));
+        var flatpakWithFolder = this.CreateTool(new DefaultWriteFolder(this.writeFolder, LinuxPackageType.FLATPAK));
 
         var withoutFolder = await flatpak.ResolveFunctionAsync(flatpak.GetDefinition(), this.ContextFor(ToolCapableProvider()));
+        var withFolder = await flatpakWithFolder.ResolveFunctionAsync(flatpakWithFolder.GetDefinition(), this.ContextFor(ToolCapableProvider()));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(withoutFolder, Is.Null);
+            Assert.That(withFolder?.DescriptionForLLM, Does.Contain("- Ablage ("), "The default folder counts while the settings name none.");
+            Assert.That(flatpakWithFolder.GetSettingsWarnings(new Dictionary<string, string>()), Is.Empty);
             Assert.That(flatpak.GetSettingsWarnings(new Dictionary<string, string>()).Single(), Does.Contain("as a Flatpak, AI Studio may write only into folders you choose through the folder dialog"));
             Assert.That(flatpak.GetSettingsWarnings(new Dictionary<string, string> { [FileWritingSettings.WRITE_FOLDER_SETTING] = this.writeFolder }), Is.Empty);
         }
@@ -144,7 +149,7 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
     [Test]
     public void AnUnsetLimitIsTheDefault() => Assert.That(FileWritingSettings.Read(new Dictionary<string, string>()).MaxFileBytes, Is.EqualTo(50L * 1024 * 1024));
 
-    private WriteFileTool CreateTool(LinuxPackageType packageType = LinuxPackageType.NOT_APPLICABLE) => new(this.CreateToolSettingsService(), new RuntimeInfoResponse { LinuxPackageType = packageType }, NullLogger<WriteFileTool>.Instance);
+    private WriteFileTool CreateTool(DefaultWriteFolder? defaultWriteFolder = null) => new(this.CreateToolSettingsService(), defaultWriteFolder ?? new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), NullLogger<WriteFileTool>.Instance);
 
     private Task<ToolCallOutcome> CallAsync(JsonObject arguments, ToolApprovalRequirement confirmed)
     {

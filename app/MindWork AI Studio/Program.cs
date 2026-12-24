@@ -23,6 +23,7 @@ using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
@@ -241,6 +242,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ReadImageTool>();
         builder.Services.AddSingleton<IToolImplementation, TranscribeMediaTool>();
         builder.Services.AddSingleton<IToolCollection, FilesToolCollection>();
+        builder.Services.AddSingleton(_ => WriteFolder.FindDefault(runtimeInfo.LinuxPackageType));
         builder.Services.AddSingleton<IToolImplementation, WriteFileTool>();
         builder.Services.AddSingleton<IToolCollection, FileWritingToolCollection>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();

@@ -47,7 +47,7 @@ internal static class FileWritingSettingsFields
     internal static string? GetDescription(string fieldName) => fieldName switch
     {
         WRITE_FOLDER_SETTING => OperatingSystem.IsLinux()
-            ? $"{TA("(Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file.")} {TA("When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog.")}"
+            ? $"{TA("(Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file.")} {TA("When you use AI Studio as a Flatpak, it may write into another folder only after you chose it through the folder dialog.")}"
             : TA("(Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file."),
 
         MAX_FILE_MEGABYTES_SETTING => string.Format(TB("(Optional) How large a file may become which the AI writes, from {0} to {1} megabytes."), 1.ToString("N0", I18N.I.Culture), HIGHEST_MAX_FILE_MEGABYTES.ToString("N0", I18N.I.Culture)),
@@ -58,10 +58,10 @@ internal static class FileWritingSettingsFields
     /// The value which applies while a field is empty, or null for a field of the tool's own.
     /// </summary>
     /// <param name="fieldName">The name of the field.</param>
-    /// <param name="linuxPackageType">How AI Studio was packaged, which decides whether there is a default folder.</param>
-    internal static string? GetDefaultValue(string fieldName, LinuxPackageType linuxPackageType) => fieldName switch
+    /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
+    internal static string? GetDefaultValue(string fieldName, DefaultWriteFolder defaultWriteFolder) => fieldName switch
     {
-        WRITE_FOLDER_SETTING => WriteFolder.DefaultPath(linuxPackageType),
+        WRITE_FOLDER_SETTING => defaultWriteFolder.FullPath,
         MAX_FILE_MEGABYTES_SETTING => DEFAULT_MAX_FILE_MEGABYTES.ToString(CultureInfo.InvariantCulture),
         _ => FilesToolSettingsFields.GetDefaultValue(fieldName)
     };
@@ -74,15 +74,15 @@ internal static class FileWritingSettingsFields
     /// know that the AI then writes only into the folders of a chat.
     /// </remarks>
     /// <param name="settingsValues">The values of the settings, by field name.</param>
-    /// <param name="linuxPackageType">How AI Studio was packaged.</param>
-    internal static IReadOnlyList<string> GetWarnings(IReadOnlyDictionary<string, string> settingsValues, LinuxPackageType linuxPackageType)
+    /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
+    internal static IReadOnlyList<string> GetWarnings(IReadOnlyDictionary<string, string> settingsValues, DefaultWriteFolder defaultWriteFolder)
     {
         var homeFolder = FolderList.HomeFolder;
-        var folder = WriteFolder.Resolve(settingsValues.GetValueOrDefault(WRITE_FOLDER_SETTING), WriteFolder.DefaultPath(linuxPackageType), homeFolder);
+        var folder = WriteFolder.Resolve(settingsValues.GetValueOrDefault(WRITE_FOLDER_SETTING), defaultWriteFolder.FullPath, homeFolder);
         var issue = FileWriteRoots.Resolve(homeFolder, [], [], folder, FilesToolSettings.ReadExclusions(settingsValues)).WriteFolderIssue;
         return issue switch
         {
-            WriteFolderIssue.NOT_SET when linuxPackageType is LinuxPackageType.FLATPAK => [TA("There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat.")],
+            WriteFolderIssue.NOT_SET when defaultWriteFolder.LinuxPackageType is LinuxPackageType.FLATPAK => [TA("There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat.")],
             WriteFolderIssue.NOT_SET => [TA("There is no folder for new files yet, because your system names no documents folder. Choose one, so that the AI can write files in every chat.")],
             WriteFolderIssue.NOT_ON_THIS_COMPUTER => [string.Format(TB("The folder for new files '{0}' is out of reach for the AI. {1}"), folder!.Text, FolderList.DescribeIssue(folder, folderExists: false))],
             WriteFolderIssue.MISSING => [string.Format(TB("The folder for new files '{0}' cannot be created right now, because the folder it lies in does not exist."), folder!.Text)],

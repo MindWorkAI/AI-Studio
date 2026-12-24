@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
@@ -212,7 +213,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             new SearchInFileTool(toolSettingsService, null!, null!, null!, null!, NullLogger<SearchInFileTool>.Instance),
             new ReadImageTool(toolSettingsService, this.SettingsManager, null!, null!, null!, NullLogger<ReadImageTool>.Instance),
             new TranscribeMediaTool(toolSettingsService, this.SettingsManager, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance),
-            new WriteFileTool(toolSettingsService, new RuntimeInfoResponse { LinuxPackageType = LinuxPackageType.FLATPAK }, NullLogger<WriteFileTool>.Instance),
+            new WriteFileTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), NullLogger<WriteFileTool>.Instance),
         ];
     }
 

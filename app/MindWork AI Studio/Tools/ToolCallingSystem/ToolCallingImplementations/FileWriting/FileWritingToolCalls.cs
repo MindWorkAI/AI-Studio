@@ -5,7 +5,6 @@ using AIStudio.Chat;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
-using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
@@ -31,9 +30,9 @@ internal static class FileWritingToolCalls
     /// </summary>
     /// <param name="toolSettingsService">Reads the settings of the tools.</param>
     /// <param name="chatThread">The chat.</param>
-    /// <param name="linuxPackageType">How AI Studio was packaged.</param>
-    public static async Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ChatThread chatThread, LinuxPackageType linuxPackageType) =>
-        new(await FileWritingSettings.LoadAsync(toolSettingsService), chatThread, FolderList.HomeFolder, WriteFolder.DefaultPath(linuxPackageType), linuxPackageType);
+    /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
+    public static async Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ChatThread chatThread, DefaultWriteFolder defaultWriteFolder) =>
+        new(await FileWritingSettings.LoadAsync(toolSettingsService), chatThread, FolderList.HomeFolder, defaultWriteFolder.FullPath, defaultWriteFolder.LinuxPackageType);
 
     /// <summary>
     /// Lists the folders the model may write into in the description of a function, by their labels.

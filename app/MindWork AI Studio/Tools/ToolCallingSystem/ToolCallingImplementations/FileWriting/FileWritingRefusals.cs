@@ -59,7 +59,7 @@ internal static class FileWritingRefusals
     /// <param name="linuxPackageType">How AI Studio was packaged: a Flatpak writes only where the user let it.</param>
     public static ToolExecutionBlockedException NotWritable(FileWriteTarget target, LinuxPackageType linuxPackageType) => new(
         string.Format(linuxPackageType is LinuxPackageType.FLATPAK
-            ? TB("AI Studio could not write the file '{0}'. As a Flatpak, it may write only into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file.")
+            ? TB("AI Studio could not write the file '{0}'. As a Flatpak, it may write only into the default folder for new files and into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file.")
             : TB("AI Studio could not write the file '{0}'. The file or its folder may be write-protected, the disk may be full, or another program may use the file."), target.DisplayPath),
         FileWritingErrorCodes.NOT_WRITABLE);
 

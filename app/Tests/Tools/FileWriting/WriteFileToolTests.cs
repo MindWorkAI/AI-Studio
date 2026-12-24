@@ -454,7 +454,7 @@ public sealed class WriteFileToolTests
     }
 
     [TestCase(LinuxPackageType.NOT_APPLICABLE, "may be write-protected")]
-    [TestCase(LinuxPackageType.FLATPAK, "As a Flatpak, it may write only into folders which were chosen through the folder dialog.")]
+    [TestCase(LinuxPackageType.FLATPAK, "As a Flatpak, it may write only into the default folder for new files and into folders which were chosen through the folder dialog.")]
     public async Task AFolderTheSystemProtectsIsNamedByItsLabel(LinuxPackageType packageType, string expectedReason)
     {
         if (OperatingSystem.IsWindows() || Environment.UserName is "root")
@@ -517,7 +517,7 @@ public sealed class WriteFileToolTests
     [Test]
     public void TheModelReadsWhichFoldersItMayWriteInto()
     {
-        var function = new WriteFileTool(null!, default, NullLogger<WriteFileTool>.Instance).GetDefinition().Function;
+        var function = new WriteFileTool(null!, null!, NullLogger<WriteFileTool>.Instance).GetDefinition().Function;
 
         var offered = FileWritingToolCalls.DescribeFolders(function, this.Access().Roots);
         this.chat.SearchFolders.Clear();

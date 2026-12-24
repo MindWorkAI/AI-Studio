@@ -4,7 +4,6 @@ using System.Text.Json;
 
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
-using AIStudio.Tools.Rust;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
@@ -17,7 +16,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// GetCallApprovalRequirementAsync. The model names a file by the label of its folder, as the Files tools do, and learns
 /// back only that path, never a full one. How the text becomes a file is decided by its name, see TextFileFormat.
 /// </remarks>
-public sealed class WriteFileTool(ToolSettingsService toolSettingsService, RuntimeInfoResponse runtimeInfo, ILogger<WriteFileTool> logger) : IToolImplementation
+public sealed class WriteFileTool(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, ILogger<WriteFileTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(WriteFileTool).Namespace, nameof(WriteFileTool));
 
@@ -72,7 +71,7 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Runti
     /// </summary>
     public async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
     {
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, runtimeInfo.LinuxPackageType);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
         return FileWritingToolCalls.DescribeFolders(definition.Function, access.Roots);
     }
 
@@ -100,21 +99,21 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Runti
 
     public string GetSettingsFieldDescription(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetDescription(fieldName) ?? TB(fieldDefinition.Description);
 
-    public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetDefaultValue(fieldName, runtimeInfo.LinuxPackageType);
+    public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetDefaultValue(fieldName, defaultWriteFolder);
 
     /// <inheritdoc />
     /// <remarks>
     /// The warnings concern the settings of all tools of the collection, which the settings dialog shows once, so this
     /// tool reports them for the others as well.
     /// </remarks>
-    public IReadOnlyList<string> GetSettingsWarnings(IReadOnlyDictionary<string, string> settingsValues) => FileWritingSettingsFields.GetWarnings(settingsValues, runtimeInfo.LinuxPackageType);
+    public IReadOnlyList<string> GetSettingsWarnings(IReadOnlyDictionary<string, string> settingsValues) => FileWritingSettingsFields.GetWarnings(settingsValues, defaultWriteFolder);
 
     public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default) => Task.FromResult(FileWritingSettingsFields.Validate(settingsValues));
 
     /// <inheritdoc />
     public async ValueTask<ToolApprovalRequirement> GetCallApprovalRequirementAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, runtimeInfo.LinuxPackageType);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
         return Plan(ReadRequest(arguments), access).Requirement;
     }
 
@@ -124,7 +123,7 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Runti
     /// </remarks>
     public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, runtimeInfo.LinuxPackageType);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
         return DescribeRequest(ReadRequest(arguments), access);
     }
 
@@ -137,14 +136,14 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Runti
         if (BinaryFiles.IsBinary(request.Path))
             return null;
 
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, runtimeInfo.LinuxPackageType);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
         return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, access);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, runtimeInfo.LinuxPackageType);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
         var outcome = await WriteAsync(request, access, context.ConfirmedRequirement, logger, token);
 
         logger.LogInformation("Wrote a file for the AI. ToolCallId={ToolCallId}, Action={Action}, Bytes={Bytes}", context.ToolCallId, outcome.Plan.Action, outcome.File.SizeBytes);
