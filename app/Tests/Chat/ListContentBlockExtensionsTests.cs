@@ -203,6 +203,30 @@ public sealed class ListContentBlockExtensionsTests
         }
     }
 
+    /// <summary>
+    /// What is filtered for a request goes below the answer it writes, and never below an earlier one.
+    /// </summary>
+    [Test]
+    public void OnlyAnAnswerInProgressCountsAsBeingWritten()
+    {
+        var question = new ContentBlock { Role = ChatRole.USER, ContentType = ContentType.TEXT, Content = new ContentText { Text = "What are the travel rules?", IsStreaming = true } };
+        var finishedAnswer = new ContentText { Text = "The page describes the travel rules." };
+        var waitingAnswer = new ContentText { InitialRemoteWait = true };
+        var streamingAnswer = new ContentText { Text = "Let me read", IsStreaming = true };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new List<ContentBlock>().AnswerBeingWritten, Is.Null);
+            Assert.That(new List<ContentBlock> { question }.AnswerBeingWritten, Is.Null);
+            Assert.That(new List<ContentBlock> { question, Answer(finishedAnswer) }.AnswerBeingWritten, Is.Null, "The estimate of the tokens would add to an answer which ended long ago.");
+            Assert.That(new List<ContentBlock> { question, Answer(streamingAnswer), question }.AnswerBeingWritten, Is.Null);
+            Assert.That(new List<ContentBlock> { question, Answer(finishedAnswer), question, Answer(waitingAnswer) }.AnswerBeingWritten, Is.SameAs(waitingAnswer));
+            Assert.That(new List<ContentBlock> { question, Answer(streamingAnswer) }.AnswerBeingWritten, Is.SameAs(streamingAnswer));
+        }
+
+        ContentBlock Answer(ContentText text) => new() { Role = ChatRole.AI, ContentType = ContentType.TEXT, Content = text };
+    }
+
     [Test]
     public async Task ANoteTheModelWroteItselfIsRemoved()
     {

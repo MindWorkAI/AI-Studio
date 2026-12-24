@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.RAG;
 
@@ -28,7 +29,8 @@ public interface IAugmentationProcess
     /// <param name="lastUserPrompt">The last user prompt that was issued by the user.</param>
     /// <param name="chatThread">The chat thread.</param>
     /// <param name="retrievalContextsByDataSource">The retrieval contexts that were issued by the retrieval process, per data source, each in the order of their rank.</param>
+    /// <param name="reportingScope">The action the answer belongs to, which reports what the filter removes and keeps it for the answer.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The altered chat thread, together with the retrieval contexts handed to the AI.</returns>
-    public Task<AugmentationResult> ProcessAsync(IProvider provider, Model chatModel, IContent lastUserPrompt, ChatThread chatThread, IReadOnlyList<IReadOnlyList<IRetrievalContext>> retrievalContextsByDataSource, CancellationToken token = default);
+    public Task<AugmentationResult> ProcessAsync(IProvider provider, Model chatModel, IContent lastUserPrompt, ChatThread chatThread, IReadOnlyList<IReadOnlyList<IRetrievalContext>> retrievalContextsByDataSource, PromptInjectionReportingScope reportingScope, CancellationToken token = default);
 }

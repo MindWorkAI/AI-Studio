@@ -14,6 +14,16 @@ public static class ListContentBlockExtensions
     extension(List<ContentBlock> blocks)
     {
         /// <summary>
+        /// The answer which the request in progress writes, or null when no request is in progress.
+        /// </summary>
+        /// <remarks>
+        /// Always the last block: the answer is added before its request starts. A finished answer is
+        /// none, so that whoever looks at the chat between two requests, such as the estimate of the
+        /// tokens, adds nothing to it.
+        /// </remarks>
+        public ContentText? AnswerBeingWritten => blocks.LastOrDefault() is { Role: ChatRole.AI, Content: ContentText answer } && (answer.InitialRemoteWait || answer.IsStreaming) ? answer : null;
+
+        /// <summary>
         /// Processes a list of content blocks by transforming them into a collection of message results asynchronously.
         /// </summary>
         /// <param name="roleTransformer">A function that transforms each content block into a message result asynchronously.</param>
@@ -44,10 +54,10 @@ public static class ListContentBlockExtensions
             // One report for the whole request: every message of the conversation reads its attached
             // documents anew, all at the same time. Twenty documents must produce one dialog listing
             // all of them, not twenty dialogs in a row. A request without documents has nothing to
-            // report, and needs no scope.
+            // report, and needs no scope. The answer lists what was removed as well.
             //
             await using var reportingScope = blocks.Any(block => block.Content is ContentText text && text.FileAttachments.MayContainDocuments())
-                ? Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>().BeginAction()
+                ? Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>().BeginAction(recordInto: blocks.AnswerBeingWritten)
                 : null;
 
             var messageTaskList = new List<Task<IMessageBase>>(blocks.Count);

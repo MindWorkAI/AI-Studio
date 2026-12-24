@@ -200,7 +200,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// </remarks>
     /// <param name="thread">The chat which the request sends.</param>
     /// <param name="provider">The provider which answers.</param>
-    /// <param name="answer">The answer the request is for, which names the describing model while it works; null when nobody sees it.</param>
+    /// <param name="answer">The answer the request is for, which names the describing model while it works and lists what the filter removed; null when nobody sees it.</param>
     /// <param name="within">The action the request belongs to, which reports what the filter removed; null when it is one of its own.</param>
     /// <param name="keepsTexts">Whether the chat keeps the texts about its images, like those of its documents. An assistant makes its messages anew with every run, so it keeps none, see ChatThread.StoreAttachedDocumentsAsync.</param>
     /// <param name="hidesModelIdentity">Whether nobody may learn which model answers, see IProvider.HidesIdentity. Often, the same model describes the images, so nothing names that one either.</param>
@@ -224,7 +224,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         var describer = check.Delivery is ImageDelivery.DESCRIBED ? check.DescribingProvider : null;
         if (describer is not null || check.KeptTextsReachTheAI && blocks.SelectMany(block => TextOf(block).AttachedImages).Any(image => image.ProvenanceId is not null))
         {
-            await using var reportingScope = guardService.BeginAction(within);
+            await using var reportingScope = guardService.BeginAction(within, recordInto: answer);
             using var slots = new SemaphoreSlim(MAX_IMAGES_AT_ONCE);
             var storedTexts = await this.ReadStoredTextsAsync(blocks, reportingScope);
             var run = new DescribingRun(thread, hidesModelIdentity ? null : answer, provider.Id, describer, this.RestrictionsForDescribing(provider.GetConfidenceLevel(settingsManager), restrictions, thread.RuntimeComponent), keepsTexts, storedTexts, reportingScope, slots, hidesModelIdentity);
