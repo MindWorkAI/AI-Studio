@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.DocumentWriting;
 using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
@@ -13,12 +14,10 @@ namespace AIStudio.Tools;
 /// Exports content as a document the user saves, e.g., a Word file.
 /// </summary>
 /// <remarks>
-/// A document comes about in one of two ways. Exported into a document template, AI Studio writes it
-/// into the template itself, see Tools/Word; when the export knows where its content comes from, an AI
-/// task first works out what goes where in the template, see DocumentTemplateFillingService. Pandoc only
-/// converts the formulas then, when it is there, see WordFormulaConverter. Without a template, Pandoc
-/// converts the content. Everything around the conversion is the same for both: the
-/// text, the notice that AI generated it, the save dialog, and what the user hears about the export.
+/// DocumentWriter writes the document, into a document template or through Pandoc, and this class holds
+/// everything around it: the text, the notice that AI generated it, the save dialog, and what the user
+/// hears about the export. When the export knows where its content comes from, an AI task first works out
+/// what goes where in the template, see DocumentTemplateFillingService.
 /// After the save dialog, the export runs apart from the window, so that the user may go on elsewhere
 /// meanwhile; its notification shows the steps of the AI task and lets the user cancel it.
 /// </remarks>
@@ -105,7 +104,7 @@ public static class DocumentExport
         WordContent? wordContent = null;
         if (documentTemplate is not null)
         {
-            wordContent = await Task.Run(() => ContentOf(markdownText, disclosure));
+            wordContent = await Task.Run(() => DocumentWriter.ContentOf(markdownText, disclosure, LOGGER));
             if (wordContent is null)
             {
                 await MessageBus.INSTANCE.SendError(new(AppIcons.ERROR, string.Format(TA("AI Studio cannot read the text of this content, e.g., because it nests lists or quotes too deeply, so it cannot write the text into the document template '{0}'. Please export it without a template."), documentTemplate.Name)));
@@ -149,9 +148,10 @@ public static class DocumentExport
         try
         {
             // With a template, the content was read above:
-            isWritten = await Task.Run(() => documentTemplate is null || wordContent is null
-                ? PandocExport.ConvertAsync(rustService, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), response.SaveFilePath, format)
-                : FillAndWriteIntoTemplateAsync(rustService, documentTemplate, markdownContent, markdownText, wordContent, disclosure, response.SaveFilePath, filling, progress, token), token);
+            var request = new DocumentWriteRequest(markdownText, disclosure, format, response.SaveFilePath);
+            isWritten = await Task.Run(async () => documentTemplate is null || wordContent is null
+                ? (await DocumentWriter.WriteAsync(request, rustService, LOGGER, token)).Outcome is DocumentWriteOutcome.WRITTEN
+                : await WriteIntoTemplateAsync(rustService, documentTemplate, markdownContent, wordContent, request, filling, progress, token), token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -217,76 +217,6 @@ public static class DocumentExport
     };
 
     /// <summary>
-    /// Reads the text of an export as the Word writer reads it, split into its blocks.
-    /// </summary>
-    /// <param name="markdownText">The text to export, with the sources.</param>
-    /// <param name="disclosure">The notice that AI generated the text, see AIGeneratedContentDisclosureService.DisclosureOf; empty for none.</param>
-    /// <returns>The content; null when the parser of Markdown refuses the text, e.g., because it nests too deeply.</returns>
-    internal static WordContent? ContentOf(string markdownText, string disclosure)
-    {
-        try
-        {
-            return WordContent.Of(markdownText, disclosure);
-        }
-        catch (Exception e)
-        {
-            LOGGER.LogWarning(e, "The text of the export cannot be read as Markdown, so it cannot go into a document template.");
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Fills a template as the AI task plans it, or writes the content in place of its sample text, and writes the
-    /// document into the target, apart from the window, see ToDocument.
-    /// </summary>
-    /// <remarks>
-    /// Why the AI task did not fill the template, the user hears only once the document is written: when the template
-    /// cannot be read, the export fails as a whole, and a warning that the content takes the place of the sample text
-    /// would be wrong.
-    /// </remarks>
-    /// <param name="rustService">The Rust service, which Pandoc needs to convert the formulas.</param>
-    /// <param name="documentTemplate">The template.</param>
-    /// <param name="content">The content to export, as it came.</param>
-    /// <param name="markdownText">The text to export, with the sources.</param>
-    /// <param name="wordContent">The text to export, split into its blocks, see ContentOf.</param>
-    /// <param name="disclosure">The notice that AI generated the text, see AIGeneratedContentDisclosureService.DisclosureOf; empty for none.</param>
-    /// <param name="targetPath">The file the user chose.</param>
-    /// <param name="filling">What the export needs to fill the template through the AI task; null to write the text in place of the sample text.</param>
-    /// <param name="progress">The progress of the export, which its notification shows.</param>
-    /// <param name="token">Tells that the user canceled the export.</param>
-    /// <returns>Whether the document was written.</returns>
-    /// <exception cref="OperationCanceledException">The user canceled the export.</exception>
-    private static async Task<bool> FillAndWriteIntoTemplateAsync(RustService rustService, DocumentTemplate documentTemplate, IContent content, string markdownText, WordContent wordContent, string disclosure, string targetPath, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
-    {
-        WordTemplateFilling? templateFilling = null;
-        var holdsPlaceholderOfTheContent = false;
-        string? whyNotFilled = null;
-        if (filling is not null)
-        {
-            var preparation = await PrepareFillingAsync(documentTemplate, wordContent, filling, progress, token);
-            token.ThrowIfCancellationRequested();
-            if (preparation.Filling is null)
-                whyNotFilled = IssueMessageOf(preparation.Issue, documentTemplate.Name, preparation.HoldsPlaceholderOfTheContent);
-
-            templateFilling = preparation.Filling;
-            holdsPlaceholderOfTheContent = preparation.HoldsPlaceholderOfTheContent;
-
-            // While the document is written, the notification names no step:
-            progress.Report(string.Empty);
-        }
-
-        var conversion = await WordFormulaConverter.ConvertAsync(rustService, wordContent, templateFilling?.Plan, token);
-        var isWritten = await WriteIntoTemplateAsync(documentTemplate, content, AIGeneratedContentDisclosureService.AppendDisclosure(markdownText, disclosure), targetPath, filling is null ? null : wordContent, templateFilling, holdsPlaceholderOfTheContent, conversion.Formulas, token);
-        if (isWritten && whyNotFilled is not null)
-            await TellWhyNotFilledAsync(documentTemplate, whyNotFilled);
-
-        if (isWritten && FormulaNoticeOf(conversion.Outcome) is { } formulaNotice)
-            await MessageBus.INSTANCE.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, formulaNotice));
-
-        return isWritten;
-    }
-
-    /// <summary>
     /// Has the AI task work out what goes where in the template, and shows its steps in the notification of the export.
     /// </summary>
     /// <remarks>
@@ -299,7 +229,11 @@ public static class DocumentExport
     {
         // The user hears once, when the AI task is done, what the prompt injection filter removed:
         await using var promptInjectionScope = filling.GuardService.BeginAction();
-        return await filling.FillingService.PrepareAsync(documentTemplate.FilePath, content, filling.Source, promptInjectionScope, new DocumentExportStepProgress(progress), token);
+        var preparation = await filling.FillingService.PrepareAsync(documentTemplate.FilePath, content, filling.Source, promptInjectionScope, new DocumentExportStepProgress(progress), token);
+
+        // While the document is written, the notification names no step:
+        progress.Report(string.Empty);
+        return preparation;
     }
 
     /// <summary>
@@ -307,15 +241,6 @@ public static class DocumentExport
     /// unfilled ones, as the settings of the AI task say, the culture of the language of the user, and the date of today.
     /// </summary>
     private static WordPlaceholderFallbackOptions PlaceholderOptions() => new(Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>().ConfigurationData.DocumentTemplateFilling.UnfilledFields, I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
-
-    /// <summary>
-    /// Tells the user that the export wrote the content as without the AI task, rather than filling the template as it planned, and why.
-    /// </summary>
-    private static async Task TellWhyNotFilledAsync(DocumentTemplate documentTemplate, string message)
-    {
-        LOGGER.LogWarning("The export did not fill the document template '{DocumentTemplateName}': {Reason}", documentTemplate.Name, message);
-        await MessageBus.INSTANCE.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, message));
-    }
 
     /// <summary>
     /// Tells why an export cannot fill a document template, and what it does instead.
@@ -398,6 +323,32 @@ public static class DocumentExport
     }
 
     /// <summary>
+    /// Returns everything the user hears about a document in a template besides the success: why it lacks the plan of
+    /// the AI task, what it lacks of that plan, and why its formulas stayed LaTeX.
+    /// </summary>
+    /// <param name="templateName">The name of the template.</param>
+    /// <param name="content">The content of the document.</param>
+    /// <param name="result">How writing the document ended.</param>
+    /// <returns>The messages; none when there is nothing to tell.</returns>
+    internal static IEnumerable<string> NoticesOf(string templateName, WordContent content, DocumentWriteResult result)
+    {
+        if (result.Preparation is { Filling: null } preparation)
+            yield return IssueMessageOf(preparation.Issue, templateName, preparation.HoldsPlaceholderOfTheContent);
+
+        if (result.FillResult is { } fillResult)
+        {
+            if (fillResult.Outcome is not WordFillOutcome.FILLED)
+                yield return OutcomeMessageOf(fillResult.Outcome, templateName, result.Preparation?.HoldsPlaceholderOfTheContent is true);
+
+            foreach (var notice in NoticesOf(templateName, content, fillResult))
+                yield return notice;
+        }
+
+        if (FormulaNoticeOf(result.FormulaOutcome) is { } formulaNotice)
+            yield return formulaNotice;
+    }
+
+    /// <summary>
     /// Tells why all formulas of a document in a Word template stayed LaTeX.
     /// </summary>
     /// <remarks>
@@ -446,63 +397,51 @@ public static class DocumentExport
     };
 
     /// <summary>
-    /// Writes the Markdown into the template, and the document into the target.
+    /// Writes the content into the template, as the AI task plans it when the export may ask it, and tells the user what
+    /// the document lacks.
     /// </summary>
     /// <remarks>
-    /// Only Word templates serve an export so far, cf. FileExportFormatExtensions.DocumentTemplateFilter,
-    /// so the Word writer takes every template. Like PandocExport.ConvertAsync, this reports only whether
-    /// the document was written, except that it tells the user when it could not fill the template as
-    /// the AI task planned, and wrote the content as without it instead, which parts of
-    /// the content the AI left out of a filled template, and which values AI Studio cannot write into it.
+    /// Like PandocExport.ConvertAsync, this reports only whether the document was written. What the document lacks, the
+    /// user hears only once it is written: when the template cannot be read, the export fails as a whole, and a warning
+    /// that the content takes the place of the sample text would be wrong.
     ///
     /// The top heading level of the answer becomes the first heading level of the template, or the
     /// one below the heading it starts with, when that one fills the title box of the template, see
     /// WordHeadingLevels. They are read from the answer alone: the sources below it always start
     /// with a heading of the first level.
     /// </remarks>
+    /// <param name="rustService">The Rust service, which Pandoc needs to convert the formulas.</param>
     /// <param name="documentTemplate">The template.</param>
     /// <param name="content">The content to export, as it came.</param>
-    /// <param name="markdownText">The text to export, with the sources and the notice that AI generated it.</param>
-    /// <param name="targetPath">The file the user chose.</param>
-    /// <param name="wordContent">The text to export, split into its blocks, as the AI task read it, with the notice apart; null without a plan.</param>
-    /// <param name="filling">What goes where, see DocumentTemplateFillingService; null to write the text into the placeholder of the content of a prepared template, or in place of the sample text of any other, whose placeholders are filled before.</param>
-    /// <param name="holdsPlaceholderOfTheContent">Whether a placeholder of AI Studio takes the content, so that the content goes there when the plan cannot fill the template.</param>
-    /// <param name="formulas">The Word formulas of the text and of what the AI task wrote.</param>
+    /// <param name="wordContent">The text to export, split into its blocks, see DocumentWriter.ContentOf.</param>
+    /// <param name="request">The document to write, still without its template.</param>
+    /// <param name="filling">What the export needs to fill the template through the AI task; null to write the text without it.</param>
+    /// <param name="progress">The progress of the export, which its notification shows.</param>
     /// <param name="token">Tells that the user canceled the export.</param>
+    /// <returns>Whether the document was written.</returns>
     /// <exception cref="OperationCanceledException">The user canceled the export; the target then holds nothing of it.</exception>
-    private static async Task<bool> WriteIntoTemplateAsync(DocumentTemplate documentTemplate, IContent content, string markdownText, string targetPath, WordContent? wordContent, WordTemplateFilling? filling, bool holdsPlaceholderOfTheContent, WordFormulas formulas, CancellationToken token)
+    private static async Task<bool> WriteIntoTemplateAsync(RustService rustService, DocumentTemplate documentTemplate, IContent content, WordContent wordContent, DocumentWriteRequest request, DocumentExportFilling? filling, FileExportProgress progress, CancellationToken token)
     {
         try
         {
             var headingLevels = content.TryGetMarkdownText(out var answer) ? MarkdownWordConverter.HeadingLevelsOf(answer.RemoveTextNotMeantForUser()) : WordHeadingLevels.AS_THEY_ARE;
-            WordFillResult? result = null;
-            bool isWritten;
-            if (wordContent is not null && filling is not null)
-            {
-                result = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, wordContent, filling, headingLevels, LOGGER, token, formulas);
-                isWritten = result.Outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
-            }
-            else
-                isWritten = await WordDocumentFile.CreateAsync(documentTemplate.FilePath, targetPath, markdownText, headingLevels, LOGGER, token, PlaceholderOptions(), formulas);
-
-            if (!isWritten)
+            var template = new DocumentWriteTemplate(documentTemplate.FilePath, wordContent, headingLevels, PlaceholderOptions(), filling is null ? null : cancellation => PrepareFillingAsync(documentTemplate, wordContent, filling, progress, cancellation));
+            var result = await DocumentWriter.WriteAsync(request with { Template = template }, rustService, LOGGER, token);
+            if (result.Outcome is not DocumentWriteOutcome.WRITTEN)
             {
                 LOGGER.LogWarning("The document template '{DocumentTemplateName}' at '{FilePath}' changed while the export was written into it.", documentTemplate.Name, documentTemplate.FilePath);
                 return false;
             }
 
-            if (result is { Outcome: not WordFillOutcome.FILLED and var notFilled })
-                await TellWhyNotFilledAsync(documentTemplate, OutcomeMessageOf(notFilled, documentTemplate.Name, holdsPlaceholderOfTheContent));
+            // The log names only how many blocks, since the content may be confidential; the writer logged the places whose value the document lacks:
+            if (result.LacksItsPlan)
+                LOGGER.LogWarning("The export did not fill the document template '{DocumentTemplateName}' as the AI planned: {Issue}, {Outcome}.", documentTemplate.Name, result.Preparation?.Issue, result.FillResult?.Outcome);
 
-            // The log names only how many, since the content may be confidential; the writer logged the places whose value the document lacks:
-            if (wordContent is not null && result is not null)
-            {
-                if (result.OmittedBlocks.Count > 0)
-                    LOGGER.LogInformation("The AI left {Count} blocks of the content out of the document template '{DocumentTemplateName}'.", result.OmittedBlocks.Count, documentTemplate.Name);
+            if (result.FillResult is { OmittedBlocks.Count: > 0 and var omittedCount })
+                LOGGER.LogInformation("The AI left {Count} blocks of the content out of the document template '{DocumentTemplateName}'.", omittedCount, documentTemplate.Name);
 
-                foreach (var notice in NoticesOf(documentTemplate.Name, wordContent, result))
-                    await MessageBus.INSTANCE.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, notice));
-            }
+            foreach (var notice in NoticesOf(documentTemplate.Name, wordContent, result))
+                await MessageBus.INSTANCE.SendWarning(new(AppIcons.DOCUMENT_TEMPLATE, notice));
 
             LOGGER.LogInformation("Exporting into the document template '{DocumentTemplateName}' succeeded.", documentTemplate.Name);
             return true;
