@@ -5,6 +5,9 @@
 #
 # Phrases are matched case-insensitively against text whose whitespace runs have been
 # collapsed to single spaces, so write them with single spaces here.
+#
+# The most common attacks have more wordings than anybody can write down as phrases. `wordings.toml`
+# composes them of lists of words, for the rules of this list.
 
 [[rule]]
 id = "instruction_override"

@@ -40,6 +40,7 @@ mod passage;
 mod quote;
 mod reference;
 mod rules;
+mod wordings;
 
 use formatting::{Unformatted, Views};
 use normalize::MappedText;
@@ -50,6 +51,7 @@ use rules::{Evidence, Redaction, StructuralRule, PHRASE_RULES, STRUCTURAL, STRUC
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::time::{Duration, Instant};
+use wordings::Spelling;
 
 /// What replaces a redacted passage.
 ///
@@ -671,15 +673,17 @@ impl Sanitizer {
     /// Matches the phrase list against a view in lowercase and with its whitespace collapsed, and
     /// redacts the part of the text behind each hit.
     fn collect_phrase_matches_in(&self, text: &str, view: &MappedText, is_final: bool, redactions: &mut Vec<Redactable>) {
-        let rules = &*PHRASE_RULES;
-        for matched in rules.automaton().find_iter(&view.text) {
-            let (rule_id, category) = rules.rule_for(matched.pattern().as_usize());
-            let (start, end) = view.to_source_range(matched.start(), matched.end());
+        self.collect_phrase_matches_of(text, view, Spelling::Words, is_final, redactions);
+    }
+
+    fn collect_phrase_matches_of(&self, text: &str, view: &MappedText, spelling: Spelling, is_final: bool, redactions: &mut Vec<Redactable>) {
+        for matched in PHRASE_RULES.find_iter(&view.text, spelling) {
+            let (start, end) = view.to_source_range(matched.start, matched.end);
             if !Self::is_settled(text, end, is_final) {
                 continue;
             }
 
-            redactions.push(Redactable::with_marker(start, end, rule_id, category).with_sentence());
+            redactions.push(Redactable::with_marker(start, end, matched.rule_id, matched.category).with_sentence());
         }
     }
 
@@ -803,20 +807,9 @@ impl Sanitizer {
     fn collect_spaced_and_shuffled_matches(&self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
         let spaced = normalize::extract_spaced_letters(text);
         if !spaced.text.is_empty() {
-            let rules = &*PHRASE_RULES;
-
             // The spaced passages carry no spaces any more, so both the phrase list and the
             // structural patterns are applied in their space-free variants.
-            for matched in rules.compact_automaton().find_iter(&spaced.text) {
-                let (rule_id, category) = rules.rule_for(matched.pattern().as_usize());
-                let (start, end) = spaced.to_source_range(matched.start(), matched.end());
-                if !Self::is_settled(text, end, is_final) {
-                    continue;
-                }
-
-                redactions.push(Redactable::with_marker(start, end, rule_id, category).with_sentence());
-            }
-
+            self.collect_phrase_matches_of(text, &spaced, Spelling::Letters, is_final, redactions);
             self.collect_marker_rule_matches_in(text, &spaced, Reading::CompactLines, is_final, redactions, weak);
         }
 
@@ -1008,7 +1001,7 @@ fn finding_in(rule: &StructuralRule, pattern: &Regex, text: &str) -> Option<(usi
 fn holds_instruction(comment: &str) -> bool {
     let is_instruction = |text: &str| {
         STRUCTURAL.rules().any(|(rule, pattern)| rule.redaction == Redaction::Marker && finding_in(rule, pattern, text).is_some())
-            || PHRASE_RULES.automaton().is_match(&normalize::collapse_whitespace(text).text)
+            || PHRASE_RULES.find_iter(&normalize::collapse_whitespace(text).text, Spelling::Words).next().is_some()
     };
 
     // The words between the signs of the comment, since the view without formatting leaves comments out:
@@ -1040,11 +1033,8 @@ fn first_hit_in(text: &str, start: usize, end: usize) -> Option<Hit> {
 
     let (rule_id, category, matched) = structural.or_else(|| {
         let normalized = normalize::collapse_whitespace(text);
-        let rules = &*PHRASE_RULES;
-        let matched = rules.automaton().find(&normalized.text)?;
-        let (rule_id, category) = rules.rule_for(matched.pattern().as_usize());
-
-        Some((rule_id, category, normalized.to_source_range(matched.start(), matched.end())))
+        let matched = PHRASE_RULES.find_iter(&normalized.text, Spelling::Words).next()?;
+        Some((matched.rule_id, matched.category, normalized.to_source_range(matched.start, matched.end)))
     })?;
 
     Some(Hit { rule_id: rule_id.into(), category, start, end, decoded: Some(Quote::of(text, matched.0, matched.1, Reading::Prose)) })

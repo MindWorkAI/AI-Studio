@@ -184,6 +184,9 @@ impl Builder {
 
 /// Collapses every run of whitespace into a single space and lowercases the text.
 ///
+/// A typographic apostrophe becomes a straight one: the phrases are written with that, while word
+/// processors turn it into the other whatever key somebody presses.
+///
 /// The phrase list is written with single spaces, so this is what makes a phrase match
 /// text that was line-wrapped, double-spaced, or split across a PDF line break.
 ///
@@ -207,7 +210,12 @@ pub fn collapse_whitespace(text: &str) -> MappedText {
             }
         }
 
-        builder.push_lowercase(character, index);
+        if matches!(character, '\u{2019}' | '\u{02BC}') {
+            builder.push("'", index, index + character.len_utf8());
+        } else {
+            builder.push_lowercase(character, index);
+        }
+
         previous = Some(character);
     }
 

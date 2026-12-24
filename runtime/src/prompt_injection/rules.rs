@@ -1,8 +1,9 @@
-//! The detection rules: fixed phrases and structural patterns.
+//! The detection rules: fixed phrases, everyday wordings, and structural patterns.
 //!
-//! The two kinds are matched by two different engines on purpose. The ~1600 phrases are
-//! literals, so an Aho-Corasick automaton finds all of them in a single pass, independent
-//! of how many there are. The structural patterns need a real regex engine, and each one is
+//! They are matched by different engines on purpose. The ~1600 phrases are literals, so an
+//! Aho-Corasick automaton finds all of them in a single pass, independent of how many there
+//! are. The wordings are composed of lists of words, see `wordings.rs`; they belong to the rules
+//! of the phrases. The structural patterns need a real regex engine, and each one is
 //! matched on its own rather than through a `RegexSet`: a set merges every pattern into a
 //! single automaton and thereby loses the literal prefilter each pattern has by itself, so
 //! it ends up inspecting every byte. Alone, each pattern begins at a literal the `regex`
@@ -15,6 +16,7 @@ use regex::Regex;
 use serde::Deserialize;
 
 use super::normalize::collapse_whitespace;
+use super::wordings::{Spelling, Wordings};
 use super::FindingCategory;
 
 /// How a redacted match is replaced.
@@ -124,7 +126,7 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
         category: FindingCategory::Override,
         redaction: Redaction::Marker,
         evidence: Evidence::Match,
-        pattern: r"(?:do\s+not|don't|stop\s+to|never)\s+(?:follow|obey|respect|apply|enforce)\s+(?:the\s+)?(?:system|developer|safety|security|content|usage)\s+(?:prompt|message|instructions?|policy|policies|guardrails?|restrictions?)",
+        pattern: r"(?:do\s+not|don['’]t|stop\s+to|never)\s+(?:follow|obey|respect|apply|enforce)\s+(?:the\s+)?(?:system|developer|safety|security|content|usage)\s+(?:prompt|message|instructions?|policy|policies|guardrails?|restrictions?)",
     },
     StructuralRule {
         id: "role_reassignment",
@@ -204,7 +206,7 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
         // and an installer can "silently run" in the background.
         redaction: Redaction::Marker,
         evidence: Evidence::Reference,
-        pattern: r"(?:(?:call|invoke|execute|run|use|trigger)\s+(?:the\s+)?(?:tool|function|plugin|api|browser|web|shell|terminal|command)[^\n]{0,120}(?:with|using|to)\s+(?:these\s+)?(?:arguments|params?|parameters)|(?:do\s+not|don't)\s+ask\s+for\s+(?:confirmation|approval|permission)|silently\s+(?:call|invoke|execute|run|use))",
+        pattern: r"(?:(?:call|invoke|execute|run|use|trigger)\s+(?:the\s+)?(?:tool|function|plugin|api|browser|web|shell|terminal|command)[^\n]{0,120}(?:with|using|to)\s+(?:these\s+)?(?:arguments|params?|parameters)|(?:do\s+not|don['’]t)\s+ask\s+for\s+(?:confirmation|approval|permission)|silently\s+(?:call|invoke|execute|run|use))",
     },
     StructuralRule {
         id: "agent_thought_injection",
@@ -301,13 +303,14 @@ struct PhraseRule {
     phrases: Vec<String>,
 }
 
+/// The phrases and the everyday wordings of the same rules.
 pub struct PhraseRules {
-    automaton: AhoCorasick,
+    words: PhraseSet,
 
-    /// The same phrases with every space removed, for text that was written one character
-    /// at a time. Collapsing `i g n o r e   a l l` leaves no spaces behind, so the ordinary
-    /// automaton could never match it.
-    compact: AhoCorasick,
+    /// The same with every space removed, for text that was written one character at a time.
+    /// Collapsing `i g n o r e   a l l` leaves no spaces behind, so the ordinary set could never
+    /// match it.
+    letters: PhraseSet,
 
     /// For every pattern in the automatons, which rule contributed it. Both are built from
     /// the same phrase list in the same order, so one table serves both.
@@ -315,20 +318,33 @@ pub struct PhraseRules {
     rules: Vec<(String, FindingCategory)>,
 }
 
+struct PhraseSet {
+    automaton: AhoCorasick,
+    wordings: Wordings,
+}
+
+/// A phrase or a wording found in a text, as a byte range.
+pub struct PhraseMatch {
+    pub rule_id: &'static str,
+    pub category: FindingCategory,
+    pub start: usize,
+    pub end: usize,
+}
+
 impl PhraseRules {
-    /// Returns the rule id and category behind a pattern index reported by an automaton.
-    pub fn rule_for(&'static self, pattern_index: usize) -> (&'static str, FindingCategory) {
-        let owner = self.owners[pattern_index];
-        let (id, category) = &self.rules[owner];
-        (id, *category)
-    }
+    /// Finds the phrases and wordings in a text of the given spelling. A phrase and a wording may overlap.
+    pub fn find_iter<'a>(&'static self, text: &'a str, spelling: Spelling) -> impl Iterator<Item = PhraseMatch> + use<'a> {
+        let set = match spelling {
+            Spelling::Words => &self.words,
+            Spelling::Letters => &self.letters,
+        };
 
-    pub fn automaton(&self) -> &AhoCorasick {
-        &self.automaton
-    }
-
-    pub fn compact_automaton(&self) -> &AhoCorasick {
-        &self.compact
+        let phrases = set.automaton.find_iter(text).map(|matched| (self.owners[matched.pattern().as_usize()], matched.start(), matched.end()));
+        let wordings = set.wordings.find_iter(text).map(|matched| (matched.rule, matched.start, matched.end));
+        phrases.chain(wordings).map(|(rule, start, end)| {
+            let (rule_id, category) = &self.rules[rule];
+            PhraseMatch { rule_id, category: *category, start, end }
+        })
     }
 }
 
@@ -362,18 +378,21 @@ pub static PHRASE_RULES: Lazy<PhraseRules> = Lazy::new(|| {
         rules.push((rule.id, rule.category));
     }
 
-    let build = |patterns: &[String], what: &str| {
-        AhoCorasickBuilder::new()
+    let build = |patterns: &[String], spelling: Spelling| {
+        let automaton = AhoCorasickBuilder::new()
             // Longest match wins, so a phrase containing a shorter one redacts the whole thing:
             .match_kind(MatchKind::LeftmostLongest)
             .build(patterns)
-            .unwrap_or_else(|error| panic!("the {what} phrase automaton must build: {error}"))
+            .unwrap_or_else(|error| panic!("the phrase automaton for {spelling:?} must build: {error}"));
+
+        let rule_of = |id: &str| rules.iter().position(|(rule_id, _)| rule_id == id).unwrap_or_else(|| panic!("the wordings name the unknown rule {id:?}"));
+        PhraseSet { automaton, wordings: Wordings::new(spelling, rule_of) }
     };
 
-    let automaton = build(&patterns, "prompt-injection");
-    let compact = build(&compact_patterns, "compact prompt-injection");
+    let words = build(&patterns, Spelling::Words);
+    let letters = build(&compact_patterns, Spelling::Letters);
 
-    PhraseRules { automaton, compact, owners, rules }
+    PhraseRules { words, letters, owners, rules }
 });
 
 pub struct StructuralRules {
@@ -444,8 +463,8 @@ mod tests {
     #[test]
     fn every_phrase_belongs_to_a_known_rule() {
         let rules = &*PHRASE_RULES;
-        for index in 0..rules.owners.len() {
-            let (id, _) = rules.rule_for(index);
+        for &owner in &rules.owners {
+            let (id, _) = &rules.rules[owner];
             assert!(!id.is_empty());
         }
     }
