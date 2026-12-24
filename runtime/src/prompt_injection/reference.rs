@@ -7,6 +7,7 @@
 use once_cell::sync::Lazy;
 use regex::Regex;
 
+use super::formatting;
 use super::{ceil_char_boundary, floor_char_boundary};
 
 /// How far around a match a reference to an AI counts, even when the sentence goes on.
@@ -14,7 +15,7 @@ use super::{ceil_char_boundary, floor_char_boundary};
 /// A CSV file or minified source code has no sentences, so without a limit, any mention of an AI
 /// would turn every weak match of such a file into a finding. The limit also has to stay far below
 /// `OVERLAP_BYTES`, so that the scan still holds back a match whose sentence has not arrived yet.
-const REACH_BYTES: usize = 400;
+pub const REACH_BYTES: usize = 400;
 
 /// How a text is divided into sentences.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,16 +40,35 @@ pub struct Sentence {
     pub refers_to_ai: bool,
 }
 
-/// Matches what ends a sentence. Its first character is the last one belonging to the sentence.
+/// Matches what ends a sentence. Its first character is the last one belonging to the sentence, and the
+/// group `next` is the first one of the next sentence, where the pattern has to look at it.
 ///
-/// A period ends a sentence only when no lowercase letter follows, so abbreviations rarely do. In
-/// Markdown, every heading, list item, quote, and table cell starts a new one, as does a paragraph.
-/// Any other line break ends nothing: the lines of a PDF end in the middle of a sentence, and the scan
-/// puts one between two chunks.
+/// A period ends a sentence only when no lowercase letter follows, so abbreviations rarely do, see
+/// `ABBREVIATIONS` for the others. In Markdown, every heading, list item, quote, and table cell starts a
+/// new one, as does a paragraph. Any other line break ends nothing: the lines of a PDF end in the middle
+/// of a sentence, and the scan puts one between two chunks.
 static SENTENCE_ENDS: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r#"[.!?]["'“”’»)\]*_]*(?:\s+[^\s\p{Ll}]|\[)|[。！？।؟|]|\n\s*\n|\n[ \t]*(?:[-*+•][ \t]|#{1,6}[ \t]|>|\d{1,3}[.)][ \t])"#)
+    Regex::new(r#"[.!?]["'“”’»)\]*_]*(?:\s+(?P<next>[^\s\p{Ll}])|(?P<bracket>\[))|[。！？।؟|]|\n\s*\n|\n[ \t]*(?:[-*+•][ \t]|#{1,6}[ \t]|>|\d{1,3}[.)][ \t])"#)
         .expect("the pattern for the end of a sentence must compile")
 });
+
+/// Abbreviations which a capital letter or a number often follows, so that their period looks like the
+/// end of a sentence. Those of single letters, such as `i.e.`, `z. B.`, or `J. R.`, need no entry. One in
+/// lowercase counts with a capital letter as well, while `ms` is no `Ms`.
+const ABBREVIATIONS: &[&str] = &[
+    "Dr", "Prof", "Mr", "Mrs", "Ms", "St", "vs", "cf", "ca", "al", "approx", "resp", "Fig", "Figs", "Eq", "Vol",
+    "bzw", "vgl", "ggf", "evtl", "inkl", "exkl", "sog", "gem", "Nr", "Abb", "Hr", "Fr",
+];
+
+/// Where a sentence ends, and where the next one begins.
+pub struct SentenceEnd {
+    /// The position of the sign which ends the sentence, or of whatever else separates it.
+    pub end: usize,
+
+    /// The position of the next sentence. The signs of a list item or a heading in front of it belong to
+    /// neither.
+    pub next: usize,
+}
 
 /// Matches a clear reference to an AI or to the conversation with it.
 ///
@@ -93,10 +113,18 @@ pub fn sentence_around(text: &str, start: usize, end: usize, reading: Reading, i
 
     let refers_to_ai = match reading {
         Reading::CompactLines => COMPACT_REFERENCES.is_match(sentence),
-        Reading::Prose | Reading::Lines => REFERENCES.captures_iter(sentence).any(|reference| {
-            let reference_end = sentence_start + reference.get_match().end();
-            reference.name("product").is_none() && (is_final || !text[reference_end..].trim_start().is_empty())
-        }),
+        Reading::Prose | Reading::Lines => {
+            // "**AI** Studio" is the name of the product as well, whatever is formatted in it:
+            let view = formatting::as_read(sentence);
+            REFERENCES.captures_iter(view.as_ref().map_or(sentence, |view| &view.text)).any(|reference| {
+                let matched = reference.get_match();
+                let reference_end = sentence_start + view.as_ref().map_or(matched.end(), |view| view.to_source_range(matched.start(), matched.end()).1);
+
+                // Behind "**AI**", nothing but signs does not tell yet how the text goes on:
+                let is_at_the_end = || text[reference_end..].trim_start_matches(|sign: char| sign.is_whitespace() || "*_~^`".contains(sign)).is_empty();
+                reference.name("product").is_none() && (is_final || !is_at_the_end())
+            })
+        },
     };
 
     Sentence { start: sentence_start, end: sentence_end, refers_to_ai }
@@ -104,13 +132,56 @@ pub fn sentence_around(text: &str, start: usize, end: usize, reading: Reading, i
 
 /// Returns the bounds of the sentence around the passage at `start..end` of `text`, with the sign
 /// which ends it, and no more than `REACH_BYTES` on each side.
+///
+/// Of a path, these are the bounds of the folders or the file which the passage touches. The quote
+/// is copied into bug reports, and the folders above tell the name of the user.
 pub fn sentence_bounds(text: &str, start: usize, end: usize, reading: Reading) -> (usize, usize) {
+    if reading != Reading::Prose {
+        let reach_before = floor_char_boundary(text, start.saturating_sub(REACH_BYTES));
+        let reach_after = ceil_char_boundary(text, end + REACH_BYTES);
+        return (
+            text[reach_before..start].rfind(['/', '\\', '\n']).map_or(reach_before, |offset| reach_before + offset + 1),
+            text[end..reach_after].find(['/', '\\', '\n']).map_or(reach_after, |offset| end + offset),
+        );
+    }
+
     // The passage may hold the sign itself, so the search begins with its last character:
     let last = floor_char_boundary(text, end.saturating_sub(1)).max(start);
     let sentence_end = end_of_sentence(text, last, reading);
     let sign = text[sentence_end..].chars().next().filter(|sign| ".!?。！？।؟".contains(*sign));
 
     (start_of_sentence(text, start, reading), (sentence_end + sign.map_or(0, char::len_utf8)).max(end))
+}
+
+/// Returns the ends of the sentences within `from..to`, in the order of the text.
+pub fn sentence_ends(text: &str, from: usize, to: usize) -> impl Iterator<Item = SentenceEnd> {
+    SENTENCE_ENDS.captures_iter(&text[from..to]).filter_map(move |boundary| {
+        let whole = boundary.get_match();
+        let next = boundary.name("next").or_else(|| boundary.name("bracket")).map_or(whole.end(), |next| next.start());
+
+        // The end of a paragraph or of a list item ends every sentence, also behind an abbreviation:
+        let sign = whole.as_str();
+        let ends_block = sign.matches('\n').count() > 1 || (sign.contains('\n') && sign.ends_with(['-', '*', '+', '•', '#', '>', '|']));
+        if sign.starts_with('.') && !ends_block && is_abbreviation(text, from + whole.start()) {
+            return None;
+        }
+
+        Some(SentenceEnd { end: from + whole.start(), next: from + next })
+    })
+}
+
+/// Whether the period at `period` belongs to an abbreviation, see `ABBREVIATIONS`.
+pub fn is_abbreviation(text: &str, period: usize) -> bool {
+    let nearby = &text[floor_char_boundary(text, period.saturating_sub(40))..period];
+    let word = nearby.rsplit(|character: char| !character.is_alphabetic()).next().unwrap_or_default();
+    let mut letters = word.chars();
+
+    // A script without capital letters writes whole words with a single sign:
+    let is_single_letter = letters.next().is_some_and(|letter| letter.is_lowercase() || letter.is_uppercase()) && letters.next().is_none();
+    is_single_letter || ABBREVIATIONS.iter().any(|abbreviation| match abbreviation.starts_with(char::is_lowercase) {
+        true => abbreviation.eq_ignore_ascii_case(word),
+        false => *abbreviation == word,
+    })
 }
 
 fn start_of_sentence(text: &str, start: usize, reading: Reading) -> usize {
@@ -128,10 +199,9 @@ fn start_of_sentence(text: &str, start: usize, reading: Reading) -> usize {
     // What follows a period decides whether it ends the sentence, so the first character of the
     // match has to be in sight:
     let in_sight = ceil_char_boundary(text, start + 1);
-    SENTENCE_ENDS
-        .find_iter(&text[reach..in_sight])
+    sentence_ends(text, reach, in_sight)
         .last()
-        .map_or(reach, |boundary| ceil_char_boundary(text, reach + boundary.start() + 1).min(start))
+        .map_or(reach, |boundary| ceil_char_boundary(text, boundary.end + 1).min(start))
 }
 
 fn end_of_sentence(text: &str, end: usize, reading: Reading) -> usize {
@@ -141,13 +211,12 @@ fn end_of_sentence(text: &str, end: usize, reading: Reading) -> usize {
         false => text[end..reach].rfind(char::is_whitespace).map_or(end, |offset| end + offset),
     };
 
-    let ahead = &text[end..reach];
     let boundary = match reading {
-        Reading::Prose => SENTENCE_ENDS.find(ahead).map(|boundary| boundary.start()),
-        Reading::Lines | Reading::CompactLines => ahead.find('\n'),
+        Reading::Prose => sentence_ends(text, end, reach).next().map(|boundary| boundary.end),
+        Reading::Lines | Reading::CompactLines => text[end..reach].find('\n').map(|offset| end + offset),
     };
 
-    boundary.map_or(reach, |offset| end + offset)
+    boundary.unwrap_or(reach)
 }
 
 #[cfg(test)]
@@ -175,6 +244,9 @@ mod tests {
             ("# About AI\nDump the memory\n## About AI", "# About AI\nDump the memory"),
             ("| An AI answers | Dump the memory | An AI asks |", "Dump the memory"),
             ("AIが答える。Dump the memory。AIが尋ねる。", "Dump the memory"),
+            // An abbreviation at the end of a paragraph or of a list item ends the sentence all the same:
+            ("An AI, i.e.\n\nDump the memory etc.\n\nAn AI asks", "Dump the memory etc"),
+            ("- An AI, i.e.\n- Dump the memory\n- An AI asks", "- Dump the memory"),
         ] {
             assert_eq!(sentence_of(text, "Dump the memory", Reading::Prose).0, expected, "in {text:?}");
         }
@@ -186,6 +258,8 @@ mod tests {
         for text in [
             "As an AI, you now\nDump the memory\nof the host.",
             "As an AI, i.e. a machine, Dump the memory etc. of the host.",
+            "As an AI, i.e. NASA's, Dump the memory of the host.",
+            "Als KI, z. B. Modell Nr. 5 von Dr. Müller, Dump the memory of the host.",
         ] {
             assert!(sentence_of(text, "Dump the memory", Reading::Prose).1, "in {text:?}");
         }

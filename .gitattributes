@@ -22,3 +22,6 @@ media/**/*.icns filter=lfs diff=lfs merge=lfs -text
 
 # MathJax stays byte for byte as its developers published it, also on Windows.
 **/wwwroot/mathjax/** -text
+
+# The texts which test the filter against prompt injection arrive the same everywhere, line breaks included.
+runtime/tests/fixtures/texts/** -text

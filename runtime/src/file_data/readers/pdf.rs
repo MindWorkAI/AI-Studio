@@ -264,8 +264,7 @@ pub(in crate::file_data) async fn stream_pdf(file_path: &str, range: &ReadRange)
 mod tests {
     use super::*;
     use std::num::NonZeroUsize;
-    use std::path::Path;
-    use crate::file_data::test_support::{ends_with_a_finding, error_codes_of, events_of_part, extracted_events, PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, pdf_of_objects, summary_of, unit, unit_texts_of, use_bundled_pdfium};
+    use crate::file_data::test_support::{ends_with_a_finding, error_codes_of, events_of_part, extracted_events, objects_of_pdf_with_pages, PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, pdf_of_objects, pdfium_is_there, summary_of, unit, unit_texts_of, write_pdf};
     use crate::prompt_injection::REDACTION_MARKER;
     use futures::StreamExt;
 
@@ -290,7 +289,7 @@ mod tests {
         let source = std::env::var("AI_STUDIO_DUMP_PDF").expect("set AI_STUDIO_DUMP_PDF to the PDF to dump");
         let target = std::env::var("AI_STUDIO_DUMP_OUT").expect("set AI_STUDIO_DUMP_OUT to the file to write");
 
-        use_bundled_pdfium();
+        assert!(pdfium_is_there(), "PDFium must be in `resources/libraries`");
 
         let mut stream = stream_pdf(&source, &ReadRange::default()).await.expect("the PDF must be readable");
         let mut pages = Vec::new();
@@ -330,55 +329,12 @@ mod tests {
         assert!(pages_of_part(&ReadRange::default(), 0).is_empty());
     }
 
-    /// A stream of a PDF file with the given content.
-    fn pdf_stream(content: &str) -> String {
-        format!("<< /Length {length} >>\nstream\n{content}\nendstream", length = content.len())
-    }
-
-    /// The objects of a PDF file with the given pages, each with one line of text. The font has no
-    /// glyphs of its own: a table maps each code of the text to its character, which is all a reader of
-    /// the text needs. The characters must take one UTF-16 code unit each.
-    fn objects_of_pdf_with_pages(pages: &[&str]) -> Vec<String> {
-        const NUMBER_OF_SHARED_OBJECTS: usize = 5;
-
-        let mut characters: Vec<u16> = pages.iter().flat_map(|text| text.encode_utf16()).collect();
-        characters.sort_unstable();
-        characters.dedup();
-
-        let mapping: String = characters.iter().map(|unit| format!("<{unit:04X}> <{unit:04X}>\n")).collect();
-        let to_unicode = format!("/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Text def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange {count} beginbfchar\n{mapping}endbfchar endcmap end end", count = characters.len());
-
-        let page_object = |index: usize| NUMBER_OF_SHARED_OBJECTS + 1 + index * 2;
-        let kids: String = (0..pages.len()).map(|index| format!("{} 0 R ", page_object(index))).collect();
-
-        let mut objects = vec![
-            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
-            format!("<< /Type /Pages /Kids [{kids}] /Count {count} >>", count = pages.len()),
-            "<< /Type /Font /Subtype /Type0 /BaseFont /Text /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode 5 0 R >>".to_string(),
-            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Text /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 1000 >>".to_string(),
-            pdf_stream(&to_unicode),
-        ];
-
-        for (index, text) in pages.iter().enumerate() {
-            let codes: String = text.encode_utf16().map(|unit| format!("{unit:04X}")).collect();
-            objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 200] /Resources << /Font << /F1 3 0 R >> >> /Contents {contents} 0 R >>", contents = page_object(index) + 1));
-            objects.push(pdf_stream(&if text.is_empty() { String::new() } else { format!("BT /F1 12 Tf 20 100 Td <{codes}> Tj ET") }));
+    #[tokio::test]
+    async fn a_range_of_pages_of_a_pdf_reads_its_own_pages_only() {
+        if !pdfium_is_there() {
+            return;
         }
 
-        objects
-    }
-
-    /// Writes a PDF file with the given pages, see `objects_of_pdf_with_pages`.
-    fn write_pdf(path: &Path, pages: &[&str]) {
-        std::fs::write(path, pdf_of_objects(&objects_of_pdf_with_pages(pages), "")).expect("the PDF must be writable");
-    }
-
-    /// The tests which read a PDF need PDFium, which the build script puts into `resources/libraries`,
-    /// so they run only when asked for: `cargo test pdf -- --include-ignored`.
-    #[tokio::test]
-    #[ignore]
-    async fn a_range_of_pages_of_a_pdf_reads_its_own_pages_only() {
-        use_bundled_pdfium();
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("Bericht ä 日本.pdf");
         write_pdf(&path, &["Ärger ß €", "é ø ş ł", "ж 日本 한", "a\u{0308}"]);
@@ -397,9 +353,11 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore]
     async fn a_range_behind_the_last_page_of_a_pdf_is_refused() {
-        use_bundled_pdfium();
+        if !pdfium_is_there() {
+            return;
+        }
+
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("report.pdf");
         write_pdf(&path, &["Ärger ß €", "é ø ş ł"]);
@@ -411,9 +369,11 @@ mod tests {
     /// The filter reads the pages next to a part, so a passage which starts on one page and ends on
     /// the next is removed from a part on either side of it.
     #[tokio::test]
-    #[ignore]
     async fn a_passage_across_two_pages_of_a_pdf_is_removed_on_either_side() {
-        use_bundled_pdfium();
+        if !pdfium_is_there() {
+            return;
+        }
+
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("report.pdf");
         write_pdf(&path, &["Ärger ß €", PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, "ж 日本 한"]);
@@ -434,9 +394,11 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore]
     async fn a_pdf_without_text_is_reported() {
-        use_bundled_pdfium();
+        if !pdfium_is_there() {
+            return;
+        }
+
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("scan.pdf");
         write_pdf(&path, &["", ""]);
@@ -447,9 +409,11 @@ mod tests {
     /// The file states that a password protects it. The values by which a reader checks the password
     /// fit none, so opening it without one fails as it does for a file a user protected.
     #[tokio::test]
-    #[ignore]
     async fn a_pdf_protected_with_a_password_is_reported() {
-        use_bundled_pdfium();
+        if !pdfium_is_there() {
+            return;
+        }
+
         let mut objects = objects_of_pdf_with_pages(&["Ärger ß €"]);
         objects.push(format!("<< /Filter /Standard /V 1 /R 2 /P -4 /O <{owner}> /U <{user}> >>", owner = "11".repeat(32), user = "22".repeat(32)));
 

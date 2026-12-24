@@ -404,6 +404,10 @@ public sealed class AIJobService(SettingsManager settingsManager, AttachedImageS
                 await chatThread.StoreAttachedDocumentsAsync(settingsManager.ConfigurationData.Chat.ReadChangedAttachmentsAgain, reportingScope);
                 token.ThrowIfCancellationRequested();
 
+                // The request filters the names of the new attachments itself. Filtered here first, they are part of the same report as the documents:
+                if (chatThread.Blocks.LastOrDefault(block => block.Role is ChatRole.USER)?.Content is ContentText { FileAttachments: { Count: > 0 } newAttachments })
+                    await guardService.SanitizeNamesAsync(newAttachments.ConvertAll(attachment => attachment.DescribeForAI()), reportingScope);
+
                 // The model gets a filtered text about each attached image, and never the image, unless the settings say otherwise:
                 chatThread.RuntimeUserMessagesAreQuestions = true;
                 await attachedImageService.PrepareAsync(chatThread, request.ProviderSettings, request.AIText, reportingScope, keepsTexts: true, token: token);

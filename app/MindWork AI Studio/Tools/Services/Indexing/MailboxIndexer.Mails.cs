@@ -29,12 +29,6 @@ internal sealed partial class MailboxIndexer
     private const string HEADER_BLOCK_CONTENT_TYPE = "text/rfc822-headers";
 
     /// <summary>
-    /// How many fields of a mail pass the filter ahead of the names of its attachments: the header
-    /// block, the body and the subject.
-    /// </summary>
-    private const int FILTERED_MAIL_FIELDS = 3;
-
-    /// <summary>
     /// Links a mail the index holds already to its place in this folder, or reads and indexes it.
     /// </summary>
     private async Task SyncNewMailAsync(IndexedRunContext context, DataSourceMailbox mailbox, ImapMailboxConnector connector, string folderPath, IMessageSummary summary, DocumentRunProgress progress, ISet<string> encounteredKeys, CancellationToken token)
@@ -133,10 +127,9 @@ internal sealed partial class MailboxIndexer
     /// </summary>
     /// <remarks>
     /// Of an encrypted mail, nothing but the header block is read: its text parts and its
-    /// attachments stay on the server. The subject and the names of the attachments are filtered
-    /// on their own as well, since the index stores them apart from the text, and whatever reads
-    /// them there may hand them on to a model. A passage the filter removes from them is therefore
-    /// reported twice.
+    /// attachments stay on the server. The names of the attachments are filtered on their own as
+    /// well, since the index stores them apart from the text, and whatever reads them there may
+    /// hand them on to a model. A passage the filter removes from them therefore counts twice.
     /// </remarks>
     private async Task<(MailText Text, IReadOnlyList<MailAttachmentText> Attachments)> ReadMailAsync(IndexedRunContext context, ImapMailboxConnector connector, DataSourceMailbox mailbox, IMessageSummary summary, CancellationToken token)
     {
@@ -148,17 +141,17 @@ internal sealed partial class MailboxIndexer
 
         var source = PromptInjectionSource.MailContent(mailbox.Name);
         var filtered = await guardService.SanitizeAsync([
-            new(text.HeaderBlock, source),
             new(text.Body, source),
-            new(text.Subject, source),
-            ..attachmentParts.Select(part => new PromptInjectionText(MailTextNormalization.NormalizeHeaderValue(part.FileName), source)),
+            ..attachmentParts.Select(part => PromptInjectionText.OfName(MailTextNormalization.NormalizeHeaderValue(part.FileName), source)),
+            ..text.HeaderLines.Select(line => line.TextToFilter(source)),
         ], context.PromptInjectionScope);
 
         var attachments = new List<MailAttachmentText>(attachmentParts.Count);
         for (var index = 0; index < attachmentParts.Count; index++)
-            attachments.Add(await this.ReadAttachmentAsync(context, mailbox, connector, summary.UniqueId, attachmentParts[index], filtered[FILTERED_MAIL_FIELDS + index], token));
+            attachments.Add(await this.ReadAttachmentAsync(context, mailbox, connector, summary.UniqueId, attachmentParts[index], filtered[1 + index], token));
 
-        return (text with { HeaderBlock = filtered[0], Body = filtered[1], Subject = filtered[2] }, attachments);
+        var headerLines = text.HeaderLines.Zip(filtered.Skip(1 + attachmentParts.Count), (line, value) => line with { Value = value }).ToList();
+        return (text with { HeaderLines = headerLines, Body = filtered[0] }, attachments);
     }
 
     /// <summary>

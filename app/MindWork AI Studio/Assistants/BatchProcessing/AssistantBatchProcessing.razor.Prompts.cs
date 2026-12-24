@@ -118,11 +118,15 @@ public partial class AssistantBatchProcessing
         _ => this.freePrompt,
     });
 
-    /// <param name="fileName">The name of the document being processed.</param>
+    /// <summary>
+    /// Asks the model about one file of the run.
+    /// </summary>
+    /// <param name="fileName">The name of the document being processed, which passed the prompt injection filter.</param>
     /// <param name="input">The text or the image handed to the model, or what another model wrote about the image.</param>
+    /// <param name="aiText">Takes the answer, and already holds what the filter removed from the file.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The answer of the model, which tools it used to get there, and what the thread of the file demands afterward.</returns>
-    private async Task<BatchProcessingAnswer> CallAIAsync(string fileName, BatchInput input, CancellationToken token)
+    private async Task<BatchProcessingAnswer> CallAIAsync(string fileName, BatchInput input, ContentText aiText, CancellationToken token)
     {
         //
         // Every file of the batch gets the tools the user picked for the job. The batch builds its
@@ -172,7 +176,6 @@ public partial class AssistantBatchProcessing
             Content = userPrompt,
         });
 
-        var aiText = new ContentText();
         chatThread.Blocks.Add(new ContentBlock
         {
             Time = DateTimeOffset.Now,

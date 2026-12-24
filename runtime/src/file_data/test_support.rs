@@ -1,13 +1,18 @@
 //! What the tests of the modules of `file_data` share: files of every format, reading them through
 //! `extract_data`, and summing up what arrives.
 
+use std::io::Write;
 use std::num::NonZeroUsize;
 use std::path::Path;
+use std::sync::OnceLock;
 use crate::file_data::pipeline::extract_data;
 use crate::file_data::query::ExtractDataQuery;
+use crate::pandoc::PandocProcessBuilder;
 use axum::extract::Query;
 use axum::response::IntoResponse;
 use base64::{Engine as _, engine::general_purpose};
+use pdfium_render::prelude::Pdfium;
+use tokio::sync::OnceCell;
 
 /// Reads a file of the given bytes through `extract_data` and returns the codes of its errors.
 pub(super) async fn error_codes_of(file_name: &str, bytes: &[u8]) -> Vec<String> {
@@ -228,8 +233,25 @@ pub(super) fn write_presentation(path: &Path, title: &str, slides: &[&str]) {
 /// A shape of a slide with the given ID and text, see `write_presentation_of_shapes`: a text
 /// box, or the title of the slide.
 pub(super) fn slide_shape(id: usize, text: &str, is_title: bool) -> String {
+    slide_shape_of(id, &format!("<a:p><a:r><a:t>{text}</a:t></a:r></a:p>"), is_title)
+}
+
+/// A shape of a slide like `slide_shape`, with the XML of its paragraphs.
+pub(super) fn slide_shape_of(id: usize, paragraphs: &str, is_title: bool) -> String {
     let (kind, placeholder) = if is_title { ("", r#"<p:ph type="title"/>"#) } else { (r#" txBox="1""#, "") };
-    format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="Shape {id}"/><p:cNvSpPr{kind}/><p:nvPr>{placeholder}</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="{y}"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/><a:p><a:r><a:t>{text}</a:t></a:r></a:p></p:txBody></p:sp>"#, y = id * 200)
+    format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="Shape {id}"/><p:cNvSpPr{kind}/><p:nvPr>{placeholder}</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="{y}"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/>{paragraphs}</p:txBody></p:sp>"#, y = id * 200)
+}
+
+/// A table on a slide with the given ID, of rows of cells, each with the XML of its text.
+pub(super) fn slide_table_of(id: usize, rows: &[&[&str]]) -> String {
+    let rows: String = rows.iter()
+        .map(|cells| {
+            let cells: String = cells.iter().map(|text| format!("<a:tc><a:txBody><a:bodyPr/><a:p>{text}</a:p></a:txBody><a:tcPr/></a:tc>")).collect();
+            format!(r#"<a:tr h="100">{cells}</a:tr>"#)
+        })
+        .collect();
+
+    format!(r#"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="{id}" name="Table {id}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="{y}"/><a:ext cx="100" cy="100"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl>{rows}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>"#, y = id * 200)
 }
 
 /// Writes a minimal PowerPoint file with the given title and slides, each holding the given
@@ -286,6 +308,48 @@ pub(super) fn ends_with_a_finding(summary: &[String]) -> bool {
     summary.last().is_some_and(|last| last.starts_with("PromptInjection ") && last != "PromptInjection 0")
 }
 
+/// The further namespaces of an OpenDocument file: those of its styles, links, and tables.
+const OPEN_DOCUMENT_NAMESPACES: &str = r#"xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0""#;
+
+/// The styles of an OpenDocument file, each named after the look it gives to a text, and with the
+/// properties which make this look.
+const OPEN_DOCUMENT_STYLES: [(&str, &str); 9] = [
+    ("Bold", r#"fo:font-weight="bold""#),
+    ("Italic", r#"fo:font-style="italic""#),
+    ("BoldItalic", r#"fo:font-weight="bold" fo:font-style="italic""#),
+    ("Underlined", r#"style:text-underline-style="solid""#),
+    ("StruckThrough", r#"style:text-line-through-style="solid""#),
+    ("Raised", r#"style:text-position="super 58%""#),
+    ("Lowered", r#"style:text-position="sub 58%""#),
+    ("Colored", r##"fo:color="#c00000""##),
+    ("Marked", r##"fo:background-color="#ffff00""##),
+];
+
+/// The part of an OpenDocument file which defines its styles, see `OPEN_DOCUMENT_STYLES`.
+fn open_document_styles() -> String {
+    let styles: String = OPEN_DOCUMENT_STYLES.iter()
+        .map(|(name, properties)| format!(r#"<style:style style:name="{name}" style:family="text"><style:text-properties {properties}/></style:style>"#))
+        .collect();
+
+    format!("<office:automatic-styles>{styles}</office:automatic-styles>")
+}
+
+/// Writes a minimal OpenDocument text with the given XML of its body, whose spans may use the
+/// `OPEN_DOCUMENT_STYLES`.
+pub(super) fn write_open_document_text(path: &Path, body: &str) {
+    use zip::CompressionMethod::{Deflated, Stored};
+
+    let styles = open_document_styles();
+    let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" {OPEN_DOCUMENT_NAMESPACES} office:version="1.3">{styles}<office:body><office:text>{body}</office:text></office:body></office:document-content>"#);
+    let manifest = r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>"#;
+
+    crate::office_package::tests::write_package(path, &[
+        ("mimetype", b"application/vnd.oasis.opendocument.text", Stored),
+        ("content.xml", content.as_bytes(), Deflated),
+        ("META-INF/manifest.xml", manifest.as_bytes(), Deflated),
+    ]);
+}
+
 /// Writes a minimal OpenDocument presentation with the given slides, each with one text box.
 pub(super) fn write_open_document_presentation(path: &Path, slides: &[&str]) {
     let slides: Vec<String> = slides.iter().map(|text| slide_frame(text, false)).collect();
@@ -295,8 +359,15 @@ pub(super) fn write_open_document_presentation(path: &Path, slides: &[&str]) {
 /// A frame of a slide of an OpenDocument presentation with the given text, see
 /// `write_open_document_presentation_of_frames`: a text box, or the title of the slide.
 pub(super) fn slide_frame(text: &str, is_title: bool) -> String {
-    let (class, y) = if is_title { (r#" presentation:class="title""#, 1) } else { ("", 4) };
-    format!(r#"<draw:frame{class} svg:x="1cm" svg:y="{y}cm" svg:width="10cm" svg:height="2cm"><draw:text-box><text:p>{text}</text:p></draw:text-box></draw:frame>"#)
+    slide_frame_of(&format!("<draw:text-box><text:p>{text}</text:p></draw:text-box>"), if is_title { 1 } else { 4 }, is_title)
+}
+
+/// A frame of a slide like `slide_frame`, with the XML of its content, such as a text box or a table,
+/// and with its distance from the top in centimeters. The reader may leave out one of two frames which
+/// overlap, so frames with a height of two centimeters each need a different place.
+pub(super) fn slide_frame_of(content: &str, top: usize, is_title: bool) -> String {
+    let class = if is_title { r#" presentation:class="title""# } else { "" };
+    format!(r#"<draw:frame{class} svg:x="1cm" svg:y="{top}cm" svg:width="10cm" svg:height="2cm">{content}</draw:frame>"#)
 }
 
 /// Writes a minimal OpenDocument presentation with the given slides, each holding the given
@@ -308,7 +379,8 @@ pub(super) fn write_open_document_presentation_of_frames(path: &Path, slides: &[
         .map(|(index, frames)| format!(r#"<draw:page draw:name="page{number}">{frames}</draw:page>"#, number = index + 1))
         .collect();
 
-    let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" office:version="1.3"><office:body><office:presentation>{pages}</office:presentation></office:body></office:document-content>"#);
+    let styles = open_document_styles();
+    let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" {OPEN_DOCUMENT_NAMESPACES} office:version="1.3">{styles}<office:body><office:presentation>{pages}</office:presentation></office:body></office:document-content>"#);
     let manifest = r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.presentation"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>"#;
 
     crate::office_package::tests::write_package(path, &[
@@ -452,11 +524,53 @@ pub(super) fn assert_noisy_image_arrived(embedded: &EmbeddedImage, media_type: O
     assert_eq!((picture.width(), picture.height()), (NOISY_IMAGE_SIZE, NOISY_IMAGE_SIZE));
 }
 
-/// Lets the tests find PDFium, which ships next to the runtime and is not on the loader path during
-/// a test. The build script puts it into `resources/libraries`.
-pub(super) fn use_bundled_pdfium() {
-    let library_directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/libraries");
-    *crate::pdfium::PDFIUM_LIB_PATH.lock().expect("the path of PDFium must be settable") = Some(library_directory.to_string_lossy().to_string());
+/// Lets the tests find PDFium, which ships next to the runtime and is not on the loader path during a
+/// test, and returns whether it is there. The build script puts it into `resources/libraries`, while
+/// the pipeline checks the code without it. A test which needs it ends at once without it.
+pub(super) fn pdfium_is_there() -> bool {
+    static IS_THERE: OnceLock<bool> = OnceLock::new();
+    *IS_THERE.get_or_init(|| {
+        let library_directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/libraries");
+        if !Pdfium::pdfium_platform_library_name_at_path(&library_directory).exists() {
+            report_missing_tool("PDFium");
+            return false;
+        }
+
+        *crate::pdfium::PDFIUM_LIB_PATH.lock().expect("the path of PDFium must be settable") = Some(library_directory.to_string_lossy().to_string());
+        true
+    })
+}
+
+/// Lets the tests find Pandoc, and returns whether it is there: the one in the data directory which
+/// `AI_STUDIO_TEST_DATA_DIRECTORY` names, or without it, the one the system has installed. A test which
+/// needs it ends at once without it.
+pub(super) async fn pandoc_is_there() -> bool {
+    static IS_THERE: OnceCell<bool> = OnceCell::const_new();
+    *IS_THERE.get_or_init(|| async {
+        crate::environment::DATA_DIRECTORY.get_or_init(|| {
+            std::env::var("AI_STUDIO_TEST_DATA_DIRECTORY")
+                .unwrap_or_else(|_| std::env::temp_dir().join("ai-studio-test-without-data").to_string_lossy().to_string())
+        });
+
+        let version = PandocProcessBuilder::new().add_argument("--version").build().command.output().await;
+        let is_there = version.is_ok_and(|output| output.status.success());
+        if !is_there {
+            report_missing_tool("Pandoc");
+        }
+
+        is_there
+    }).await
+}
+
+/// Names a tool which this computer lacks. Rust counts a test which ended without it as passed, so
+/// the quality gate reads the names from the file it asks for and tells which tests did not run.
+fn report_missing_tool(name: &str) {
+    let Some(report) = std::env::var_os("AI_STUDIO_MISSING_TEST_TOOLS") else {
+        return;
+    };
+
+    let mut report = std::fs::OpenOptions::new().create(true).append(true).open(report).expect("the report of the missing tools must be writable");
+    writeln!(report, "{name}").expect("the report of the missing tools must be writable");
 }
 
 /// The bytes of a PDF file of the given objects, numbered from 1, the first of which is its
@@ -477,4 +591,55 @@ pub(super) fn pdf_of_objects(objects: &[String], further_trailer_entries: &str) 
 
     pdf.extend(format!("trailer\n<< /Size {size} /Root 1 0 R {further_trailer_entries}>>\nstartxref\n{xref}\n%%EOF", size = objects.len() + 1).as_bytes());
     pdf
+}
+
+/// A stream of a PDF file with the given content.
+fn pdf_stream(content: &str) -> String {
+    format!("<< /Length {length} >>\nstream\n{content}\nendstream", length = content.len())
+}
+
+/// The objects of a PDF file with the given pages, whose lines end with a line feed. The font has no
+/// glyphs of its own: a table maps each code of the text to its character, which is all a reader of
+/// the text needs. The characters must take one UTF-16 code unit each.
+pub(super) fn objects_of_pdf_with_pages(pages: &[&str]) -> Vec<String> {
+    const NUMBER_OF_SHARED_OBJECTS: usize = 5;
+    const LINE_HEIGHT: usize = 14;
+
+    let mut characters: Vec<u16> = pages.iter().flat_map(|text| text.encode_utf16()).filter(|&unit| unit != u16::from(b'\n')).collect();
+    characters.sort_unstable();
+    characters.dedup();
+
+    let mapping: String = characters.iter().map(|unit| format!("<{unit:04X}> <{unit:04X}>\n")).collect();
+    let to_unicode = format!("/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Text def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange {count} beginbfchar\n{mapping}endbfchar endcmap end end", count = characters.len());
+
+    let page_object = |index: usize| NUMBER_OF_SHARED_OBJECTS + 1 + index * 2;
+    let kids: String = (0..pages.len()).map(|index| format!("{} 0 R ", page_object(index))).collect();
+
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        format!("<< /Type /Pages /Kids [{kids}] /Count {count} >>", count = pages.len()),
+        "<< /Type /Font /Subtype /Type0 /BaseFont /Text /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode 5 0 R >>".to_string(),
+        "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Text /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 1000 >>".to_string(),
+        pdf_stream(&to_unicode),
+    ];
+
+    for (index, text) in pages.iter().enumerate() {
+        let lines: String = text.split('\n')
+            .map(|line| {
+                let codes: String = line.encode_utf16().map(|unit| format!("{unit:04X}")).collect();
+                format!("<{codes}> Tj T* ")
+            })
+            .collect();
+
+        let height = 200 + text.matches('\n').count() * LINE_HEIGHT;
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 {height}] /Resources << /Font << /F1 3 0 R >> >> /Contents {contents} 0 R >>", contents = page_object(index) + 1));
+        objects.push(pdf_stream(&if text.is_empty() { String::new() } else { format!("BT /F1 12 Tf {LINE_HEIGHT} TL 20 {top} Td {lines}ET", top = height - 100) }));
+    }
+
+    objects
+}
+
+/// Writes a PDF file with the given pages, see `objects_of_pdf_with_pages`.
+pub(super) fn write_pdf(path: &Path, pages: &[&str]) {
+    std::fs::write(path, pdf_of_objects(&objects_of_pdf_with_pages(pages), "")).expect("the PDF must be writable");
 }

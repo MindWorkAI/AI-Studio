@@ -1,5 +1,7 @@
 using System.Text;
 
+using AIStudio.Tools.Security;
+
 namespace AIStudio.Chat;
 
 /// <summary>
@@ -20,9 +22,15 @@ public static class ChatTranscript
     /// <summary>
     /// Writes the transcript of a chat.
     /// </summary>
+    /// <remarks>
+    /// Only the names of the attached files pass the prompt injection filter here, since it reads names differently from
+    /// the texts around them. Whoever hands the transcript to a model filters all of it as well.
+    /// </remarks>
     /// <param name="thread">The chat.</param>
+    /// <param name="guardService">The prompt injection filter.</param>
+    /// <param name="reportingScope">The action the transcript is written for, which reports once what the filter removed.</param>
     /// <returns>The messages in their order, each below a line naming who wrote it.</returns>
-    public static string Of(ChatThread thread)
+    public static async Task<string> OfAsync(ChatThread thread, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope)
     {
         var transcript = new StringBuilder();
         foreach (var block in thread.Blocks)
@@ -30,7 +38,8 @@ public static class ChatTranscript
             if (block is not { HideFromUser: false, Content: ContentText content })
                 continue;
 
-            var message = Message(block.Role, content);
+            var attachedFiles = await guardService.SanitizeNamesAsync(content.FileAttachments.ConvertAll(attachment => attachment.NameForAI()), reportingScope);
+            var message = Message(block.Role, content, attachedFiles);
             if (message.Length == 0)
                 continue;
 
@@ -48,7 +57,7 @@ public static class ChatTranscript
     /// Writes one message: the calls of tools first, since the model made them before it answered, then the text, then
     /// the names of attached files.
     /// </summary>
-    private static string Message(ChatRole role, ContentText content)
+    private static string Message(ChatRole role, ContentText content, IReadOnlyList<string> attachedFiles)
     {
         var lines = new List<string>();
         if (role is ChatRole.AI)
@@ -58,8 +67,8 @@ public static class ChatTranscript
         if (text.Length > 0)
             lines.Add(text);
 
-        if (content.FileAttachments.Count > 0)
-            lines.Add($"[Attached files: {string.Join(", ", content.FileAttachments.Select(attachment => attachment.FileName))}]");
+        if (attachedFiles.Count > 0)
+            lines.Add($"[Attached files: {string.Join(", ", attachedFiles)}]");
 
         return string.Join('\n', lines);
     }

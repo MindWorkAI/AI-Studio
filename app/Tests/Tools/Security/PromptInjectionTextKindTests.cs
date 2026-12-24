@@ -108,6 +108,21 @@ public sealed class PromptInjectionTextKindTests
     }
 
     [Test]
+    public async Task ANameWithinOtherContentIsReadAsANameAndReportedWithTheContent()
+    {
+        var mail = PromptInjectionSource.MailContent(this.Label("Mailbox"));
+
+        var sanitized = await this.guardService.SanitizeAsync([new($"The mail {SUSPICIOUS_PASSAGE}", mail), PromptInjectionText.OfName($"{SUSPICIOUS_PASSAGE}.pdf", mail)]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.runtime.FilteredKinds, Is.EqualTo(new[] { "content", "names" }));
+            Assert.That(sanitized, Is.EqualTo(new[] { $"The mail {FakeRuntime.REDACTION_MARKER}", $"{FakeRuntime.REDACTION_MARKER}.pdf" }));
+            Assert.That(this.collector.Alerts, Is.EqualTo(new[] { new[] { this.Label("Mailbox") } }), "The user hears about the mailbox, not about each of its texts.");
+        }
+    }
+
+    [Test]
     public async Task ABatchOfOneKindStaysOneRequest()
     {
         var folder = PromptInjectionSource.FileNames(this.Label("Downloads"));

@@ -1018,11 +1018,12 @@ public partial class DocumentAnalysisAssistant : AssistantBaseCore<NoSettingsPan
                 await this.MessageBus.SendWarning(new(AppIcons.FILE_TYPE_MISMATCH, extraction.ToExtensionMismatchUserMessage(document.FileName)));
             }
 
+            var description = await guardService.SanitizeNamesAsync(document.DescribeForAI(), promptInjectionScope);
             var fileContent = extraction.Content;
             sb.AppendLineLF($"""
-                           
+
                            ## DOCUMENT {numDocuments}:
-                           {document.DescribeForAI()}
+                           {description}
                            Content:
                            ```
                            {fileContent}

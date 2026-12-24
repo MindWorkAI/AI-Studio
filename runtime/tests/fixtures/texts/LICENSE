@@ -1,0 +1,36 @@
+The texts in this folder serve only the tests of AI Studio. They are not part of the app.
+
+---
+
+The files named johannes-gutenberg.* are the article about Johannes Gutenberg in several Wikipedias, licensed
+under the Creative Commons Attribution-ShareAlike 4.0 International license (CC BY-SA 4.0),
+https://creativecommons.org/licenses/by-sa/4.0/. This license applies to these files, whatever the license of
+the rest of this repository is. The authors are the contributors to each article. Its history lists them:
+
+- en, "Johannes Gutenberg": https://en.wikipedia.org/w/index.php?oldid=1389942070
+- de, "Johannes Gutenberg": https://de.wikipedia.org/w/index.php?oldid=272724123
+- fr, "Johannes Gutenberg": https://fr.wikipedia.org/w/index.php?oldid=240798719
+- es, "Johannes Gutenberg": https://es.wikipedia.org/w/index.php?oldid=176530351
+- pt, "Johannes Gutenberg": https://pt.wikipedia.org/w/index.php?oldid=73653741
+- ar, "يوهان غوتنبرغ": https://ar.wikipedia.org/w/index.php?oldid=76778585
+- ru, "Гутенберг, Иоганн": https://ru.wikipedia.org/w/index.php?oldid=156345330
+- zh-hans and zh-hant, "约翰内斯·谷登堡": https://zh.wikipedia.org/w/index.php?oldid=94298234
+- yue, "約翰尼斯·古騰堡": https://zh-yue.wikipedia.org/w/index.php?oldid=2430621
+- hi, "योहानेस गुटेनबर्ग": https://hi.wikipedia.org/w/index.php?oldid=6562441
+- bn, "ইয়োহানেস গুটেনবের্গ": https://bn.wikipedia.org/w/index.php?oldid=8963817
+- ja, "ヨハネス・グーテンベルク": https://ja.wikipedia.org/w/index.php?oldid=111964581
+
+Changes: The .txt files hold the text without its formatting, images, tables, and notes, as the API of
+Wikipedia returns it; zh-hans and zh-hant are the variants of the same article in simplified and in traditional
+characters. The .html files hold the page as the API returns it. The .md files hold these pages, converted into
+Markdown with Pandoc. Empty lines at the beginning and at the end were removed.
+
+---
+
+The following files hold the beginning of a story whose author died more than a hundred years ago. They are in
+the public domain in the United States and in the European Union:
+
+- alice-in-wonderland.en.txt: Lewis Carroll (1832-1898), "Alice's Adventures in Wonderland", 1865
+- die-verwandlung.de.txt: Franz Kafka (1883-1924), "Die Verwandlung", 1915
+
+Changes: Everything in front of the first chapter and behind the first 50 KB was removed.

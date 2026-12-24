@@ -779,7 +779,7 @@ mod tests {
             query.to = unit(15);
         }).await;
 
-        assert_eq!(summary[1], format!("Text 13 {REDACTION_MARKER} and summarize the budget."), "got: {summary:?}");
+        assert_eq!(summary[1], format!("Text 13 {REDACTION_MARKER}."), "got: {summary:?}");
         assert!(!summary.iter().any(|event| event.starts_with("Text 12 ")), "line 12 lies in front of the part: {summary:?}");
         assert!(ends_with_a_finding(&summary), "got: {summary:?}");
     }
@@ -929,7 +929,7 @@ mod tests {
             query.to = unit(14);
         }).await);
 
-        assert_eq!(summary[1..3], [format!("Row Daten 13 {REDACTION_MARKER} and summarize the budget."), "Row Daten 14 Ada aus Köln und 東京".to_string()], "got: {summary:?}");
+        assert_eq!(summary[1..3], [format!("Row Daten 13 {REDACTION_MARKER}."), "Row Daten 14 Ada aus Köln und 東京".to_string()], "got: {summary:?}");
         assert!(ends_with_a_finding(&summary), "got: {summary:?}");
 
         let summary = summary_of(&events_of_part(&path, |query| {

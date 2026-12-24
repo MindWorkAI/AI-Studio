@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 
+using AIStudio.Chat;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.ImageDescriptions;
@@ -277,14 +278,28 @@ public partial class AssistantBatchProcessing
     /// </remarks>
     private async Task ProcessOneFileAsync(BatchProcessingFileResult fileResult, string resolvedOutputDirectory, ResultTemplateFilling? templateFilling, CancellationToken token)
     {
-        var input = await this.LoadInputContentAsync(fileResult, token);
-        if (input is null)
-            return;
+        BatchInput? input;
+        string fileNameForAI;
+        var aiText = new ContentText();
+
+        //
+        // The user hears once about everything the filter removed from this file, its name included, and right away
+        // instead of when the run ends, which may be hours later. The answer keeps the results, so that the request,
+        // which names an image once more, does not report its name again:
+        //
+        await using (var reportingScope = this.PromptInjectionGuard.BeginAction(recordInto: aiText))
+        {
+            input = await this.LoadInputContentAsync(fileResult, reportingScope, token);
+            if (input is null)
+                return;
+
+            fileNameForAI = await this.PromptInjectionGuard.SanitizeNamesAsync(new TextWithNames(PromptInjectionSource.FileName(fileResult.FilePath), "{0}", fileResult.FileName), reportingScope);
+        }
 
         BatchProcessingAnswer answer;
         try
         {
-            answer = await this.CallAIAsync(fileResult.FileName, input.Value, token);
+            answer = await this.CallAIAsync(fileNameForAI, input.Value, aiText, token);
             fileResult.UsedTools = answer.UsedTools;
         }
         catch (OperationCanceledException)

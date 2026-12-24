@@ -62,7 +62,7 @@ public sealed class ChatCompressionPromptsTests
     [Test]
     public void TheSystemPromptTreatsTheConversationAsMaterial()
     {
-        var lastAnswer = ConversationSummaryInput.Render(new ContentBlock { Time = DateTimeOffset.UnixEpoch, Role = ChatRole.AI, ContentType = ContentType.TEXT, Content = new ContentText() }, 1, "The answer", KeptMessage.LAST_ANSWER);
+        var lastAnswer = ConversationSummaryInput.Render(new ContentBlock { Time = DateTimeOffset.UnixEpoch, Role = ChatRole.AI, ContentType = ContentType.TEXT, Content = new ContentText() }, 1, "The answer", [], KeptMessage.LAST_ANSWER);
 
         using (Assert.EnterMultipleScope())
         {

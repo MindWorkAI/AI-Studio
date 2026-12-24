@@ -105,8 +105,8 @@ public sealed class ClassicRagPassagesTests
             Assert.That(augmentation.UsedContexts.Select(context => context.Context), Is.EqualTo(new IRetrievalContext[] { handbook, manual }), "Without the check, the AI receives every context, in the order it was retrieved.");
             Assert.That(augmentation.ChatThread.AugmentedData, Does.Contain("# Retrieval context 1 of 2\n"));
             Assert.That(augmentation.ChatThread.AugmentedData, Does.Contain("# Retrieval context 2 of 2\n"));
-            Assert.That(this.runtime.FilteredBatches, Has.Count.EqualTo(1), "All contexts are filtered together, in one request.");
-            Assert.That(this.runtime.FilteredTexts, Has.Count.EqualTo(4), "Each description and each matched text is filtered once, and nothing a second time on its own.");
+            Assert.That(this.runtime.FilteredKinds, Is.EqualTo(new[] { "names", "content" }), "All contexts are filtered together, in one request for their names and one for their texts.");
+            Assert.That(this.runtime.FilteredTexts.Where(text => text == handbook.MatchedText || text == manual.MatchedText).ToList(), Has.Count.EqualTo(2), "Each matched text is filtered once, and nothing a second time on its own.");
         }
     }
 

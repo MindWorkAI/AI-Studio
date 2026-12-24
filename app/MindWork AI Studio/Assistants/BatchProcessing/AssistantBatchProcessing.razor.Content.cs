@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Assistants.BatchProcessing;
 
@@ -27,15 +28,18 @@ public partial class AssistantBatchProcessing
     /// Loads a document through the Rust content stream, resolves a persistent
     /// transcript for an audio or video file, or gets an image described or prepared for the model.
     /// </summary>
+    /// <param name="fileResult">The file.</param>
+    /// <param name="reportingScope">The action of this file, which reports once what the prompt injection filter removed.</param>
+    /// <param name="token">The cancellation token.</param>
     /// <returns>The input for the model, or <c>null</c> when the file already got its final status.</returns>
-    private async Task<BatchInput?> LoadInputContentAsync(BatchProcessingFileResult fileResult, CancellationToken token)
+    private async Task<BatchInput?> LoadInputContentAsync(BatchProcessingFileResult fileResult, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         if (IsImage(fileResult.FilePath))
-            return await this.LoadImageAsync(fileResult, token);
+            return await this.LoadImageAsync(fileResult, reportingScope, token);
 
         var text = IsTranscribableMedia(fileResult.FilePath)
-            ? await this.LoadMediaTranscriptAsync(fileResult, token)
-            : await this.LoadDocumentContentAsync(fileResult, token);
+            ? await this.LoadMediaTranscriptAsync(fileResult, reportingScope, token)
+            : await this.LoadDocumentContentAsync(fileResult, reportingScope, token);
 
         return text is null ? null : BatchInput.OfText(text);
     }
@@ -53,7 +57,7 @@ public partial class AssistantBatchProcessing
     /// fail as a file instead, with the reason, e.g., an image format AI Studio cannot decode. A failed
     /// image is processed again when the run is continued, e.g., with another model.
     /// </remarks>
-    private async Task<BatchInput?> LoadImageAsync(BatchProcessingFileResult fileResult, CancellationToken token)
+    private async Task<BatchInput?> LoadImageAsync(BatchProcessingFileResult fileResult, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         var check = this.CheckImages();
         if (!check.ReachesTheAI)
@@ -67,7 +71,7 @@ public partial class AssistantBatchProcessing
         {
             var image = new FileAttachmentImage(fileResult.FileName, fileResult.FilePath, new FileInfo(fileResult.FilePath).Length);
             return isDescribed
-                ? await this.DescribeImageAsync(fileResult, image, check.DescribingProvider, token)
+                ? await this.DescribeImageAsync(fileResult, image, check.DescribingProvider, reportingScope, token)
                 : await this.PrepareImageAsync(fileResult, image, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -87,13 +91,11 @@ public partial class AssistantBatchProcessing
     /// </summary>
     /// <remarks>
     /// Both texts are kept for a while, see ImageDescriptionStore, so continuing a run asks no model again about an image
-    /// whose answer failed later on. Like the documents of a run, a filtered text is reported right away instead of when the
-    /// run ends, which may be hours later. A missing answer lets no file fail: the description holds what the image shows,
-    /// its text word by word included.
+    /// whose answer failed later on. A missing answer lets no file fail: the description holds what the image shows, its
+    /// text word by word included.
     /// </remarks>
-    private async Task<BatchInput?> DescribeImageAsync(BatchProcessingFileResult fileResult, FileAttachmentImage image, AIStudio.Settings.Provider describer, CancellationToken token)
+    private async Task<BatchInput?> DescribeImageAsync(BatchProcessingFileResult fileResult, FileAttachmentImage image, AIStudio.Settings.Provider describer, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
-        await using var reportingScope = this.PromptInjectionGuard.BeginAction();
         var outcome = await this.AttachedImageService.DescribeSingleAsync(image.FilePath, this.BuildImageQuestion(), this.ProviderSettings, this.RestrictionsOfForm, this.Component, reportingScope, token);
         token.ThrowIfCancellationRequested();
         if (outcome.TextForModel is { } text)
@@ -134,12 +136,12 @@ public partial class AssistantBatchProcessing
         return null;
     }
 
-    private async Task<string?> LoadDocumentContentAsync(BatchProcessingFileResult fileResult, CancellationToken token)
+    private async Task<string?> LoadDocumentContentAsync(BatchProcessingFileResult fileResult, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         FileExtractionResult extraction;
         try
         {
-            extraction = await this.RustService.ReadArbitraryFileData(fileResult.FilePath, int.MaxValue, token: token);
+            extraction = await this.RustService.ReadArbitraryFileData(fileResult.FilePath, int.MaxValue, reportingScope: reportingScope, token: token);
         }
         catch (Exception e)
         {
@@ -191,7 +193,7 @@ public partial class AssistantBatchProcessing
         return null;
     }
 
-    private async Task<string?> LoadMediaTranscriptAsync(BatchProcessingFileResult fileResult, CancellationToken token)
+    private async Task<string?> LoadMediaTranscriptAsync(BatchProcessingFileResult fileResult, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         var provider = this.MediaTranscriptionService.GetUsableProvider();
         var transcript = await PersistentMediaTranscript.ReadOrCreateAsync(MediaSidecarTranscripts.INSTANCE, fileResult.FilePath, provider, this.MediaTranscriptionService.TranscribeAsync, this.Logger, token);
@@ -209,13 +211,12 @@ public partial class AssistantBatchProcessing
 
         //
         // Through the runtime like every document, so its filter for prompt injections checks the
-        // transcript as well. Like the documents of a run, a filtered transcript is reported right
-        // away instead of when the run ends, which may be hours later:
+        // transcript as well:
         //
         FileExtractionResult extraction;
         try
         {
-            extraction = await PersistentMediaTranscript.ReadTranscriptAsync(this.RustService, transcript, fileResult.FilePath, reportingScope: null, token);
+            extraction = await PersistentMediaTranscript.ReadTranscriptAsync(this.RustService, transcript, fileResult.FilePath, reportingScope, token);
         }
         catch (Exception e)
         {

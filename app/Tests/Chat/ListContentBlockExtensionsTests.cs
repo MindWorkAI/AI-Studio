@@ -1,8 +1,10 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
+using AIStudio.Settings;
 using AIStudio.Tests.Tools;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -47,6 +49,8 @@ public sealed class ListContentBlockExtensionsTests
         this.serviceProvider = new ServiceCollection()
             .AddSingleton(this.rustService)
             .AddSingleton<ModelImageService>()
+            .AddSingleton<SettingsManager>()
+            .AddSingleton<PromptInjectionGuardService>()
             .AddLogging()
             .BuildServiceProvider();
 

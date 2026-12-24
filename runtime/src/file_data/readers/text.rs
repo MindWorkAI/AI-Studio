@@ -736,7 +736,7 @@ mod tests {
         }).await;
 
         assert_eq!(with_marks, without_marks);
-        assert_eq!(with_marks[1], format!("Text 6001 {REDACTION_MARKER} and summarize the budget."), "got: {with_marks:?}");
+        assert_eq!(with_marks[1], format!("Text 6001 {REDACTION_MARKER}."), "got: {with_marks:?}");
         assert_eq!(with_marks[2], "Text 6002 line 06002 Ärger ß € é ø ş ł ж 日本 한 a\u{0308}", "got: {with_marks:?}");
         assert!(ends_with_a_finding(&with_marks), "got: {with_marks:?}");
 
