@@ -2048,7 +2048,8 @@ CONFIG["SETTINGS"] = {}
 -- tools, the highest applies.
 -- Collection IDs include: mailboxes (search_mails, read_mail, and count_mails; while the mailbox
 -- preview is enabled), mathematics (calculate and compute_symbolically; while the mathematics
--- preview is enabled)
+-- preview is enabled), files (find_files, get_file_outline, search_in_file, read_file, read_image,
+-- and transcribe_media), create_files (write_file)
 
 -- Disable individual tools or tool collections by their stable ID. The default is an empty set.
 -- Unknown IDs are safely ignored and can be deployed before a future tool is installed.
@@ -2060,6 +2061,8 @@ CONFIG["SETTINGS"] = {}
 -- from their descriptions while DataApp.ImageInputMode is DESCRIBE. Nobody selects it either: it
 -- offers itself whenever a chat has attached images. Disabling it leaves the model with the
 -- descriptions.
+-- Disable create_files when the AI must not write any files onto the computers of your users. They
+-- can still export answers themselves.
 -- Users can switch off further tools themselves in the tool settings, e.g., one they never need.
 -- They can never switch on a tool you disable here.
 -- CONFIG["SETTINGS"]["DataTools.DisabledToolIds"] = { "web_search" }
@@ -2068,14 +2071,16 @@ CONFIG["SETTINGS"] = {}
 -- collections.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
 -- ask_about_attached_image
--- Collection IDs include: mailboxes, mathematics, files
+-- Collection IDs include: mailboxes, mathematics, files, create_files
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
 -- semantic_search = NONE, ask_about_attached_image = NONE, mailboxes = VERY_LOW,
--- mathematics = NONE, files = MEDIUM
+-- mathematics = NONE, files = MEDIUM, create_files = MEDIUM
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
+-- create_files lets the model write files onto the computer of the user, so it starts with the same
+-- level: a scheme which trusts a provider less keeps it from writing any.
 -- mathematics computes locally and sees nothing but what the model writes into its arguments,
 -- so it needs no minimum of its own.
 -- search_confluence always searches with a HIGH-confidence provider only, whatever value is
@@ -2093,7 +2098,8 @@ CONFIG["SETTINGS"] = {}
 --     ["ask_about_attached_image"] = "NONE",
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
---     ["files"] = "MEDIUM"
+--     ["files"] = "MEDIUM",
+--     ["create_files"] = "MEDIUM"
 -- }
 
 -- Configure which tools or tool collections require confirmation. This counts while
@@ -2103,13 +2109,14 @@ CONFIG["SETTINGS"] = {}
 -- you run them yourself.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
 -- ask_about_attached_image
--- Collection IDs include: mailboxes, mathematics, files
+-- Collection IDs include: mailboxes, mathematics, files, create_files
 -- Allowed values are: REQUIRED, NOT_REQUIRED
 -- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
 -- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
 -- or one a search returned, since such an address carries nothing the AI chose.
 -- Tools which delete or change something may ask for every call, whatever is set here, and
--- the tools of files ask before every call on the computer of the user, whatever is set here.
+-- the tools of files and create_files ask before every call on the computer of the user, whatever
+-- is set here.
 -- You decide only the tools you name: users decide the others themselves, in the settings of
 -- each tool. Without AllowUserOverride, users cannot change the tools you name.
 -- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {
@@ -2375,6 +2382,30 @@ CONFIG["SETTINGS"] = {}
 --   Whether the AI may read images in these folders is set by DataApp.ImageInputMode, and which
 --   provider transcribes audio and video files there by DataApp.UseTranscriptionProvider.
 --
+-- The tools of the collection create_files, which write files, share these settings under the name
+-- files as well: exclusions holds for them, too, so the AI writes no file the list names. Write File,
+-- write_file, saves a text, such as source code or Markdown, as a file. The tools write only into the
+-- folders the user chooses in a chat and into the one of writeFolder, never into the other folders of
+-- fixedFolders. They ask the user before every call, whatever DataTools.ToolApprovalMode says. An
+-- allowance for the rest of a chat, where you permit such allowances, covers only new files and
+-- additions to files the AI wrote in the same chat: replacing a file, changing one of the user, and
+-- writing a file which the system runs with a double click, such as a script, ask every single time.
+-- Requires AI Studio v26.12.2 or newer; older versions ignore these fields.
+--   writeFolder   The folder into which the AI writes files in every chat, next to the folders the
+--                 user chooses there. Write it as a full path or start it with a placeholder, as in
+--                 fixedFolders. AI Studio creates the folder with the first file, as long as the
+--                 folder around it exists. The default, also for an empty string, is the folder
+--                 "AI Studio" inside the documents folder of the user, wherever the system keeps
+--                 that, e.g., in OneDrive. A Flatpak has no default: there, AI Studio may write only
+--                 into folders the user chose through the folder dialog. A folder of another system
+--                 or a variable which is not set leaves only the folders of the chat; the settings of
+--                 the tools warn about it. The same goes for a folder which exclusions names. More
+--                 than one folder, or an entry which is neither a full path nor starts with a
+--                 placeholder, keeps the tools from running.
+--   maxFileMegabytes
+--                 How large a file may become which the AI writes, in megabytes, from 1 to 1000.
+--                 Default: 50. A value outside of this range keeps the tools from running.
+--
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
 --     ["web_search.defaultLanguage"] = "de-DE",
@@ -2388,7 +2419,8 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/",
 --     ["files.searchScope"] = "CHAT_FOLDERS_ONLY",
 --     ["files.exclusions"] = "*finances*/; *salary*; *.kdbx",
---     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT"
+--     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
+--     ["files.maxFileMegabytes"] = "20"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {
@@ -2399,7 +2431,8 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.maxDocumentMegabytes"] = "50",
 --     ["search_confluence.timeoutSeconds"] = "30",
 --     ["files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents",
---     ["files.maxCharactersPerRead"] = "30000"
+--     ["files.maxCharactersPerRead"] = "30000",
+--     ["files.writeFolder"] = "%USERPROFILE%\\Documents\\AI Results"
 -- }
 
 -- Configure the tool selection of each assistant.
