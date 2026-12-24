@@ -1205,6 +1205,9 @@ fn take_apart(text: &str, passages: &[Redactable]) -> Vec<FilteredPart> {
 mod formatting_tests;
 
 #[cfg(test)]
+mod wording_tests;
+
+#[cfg(test)]
 pub(crate) mod ordinary_texts;
 
 #[cfg(test)]

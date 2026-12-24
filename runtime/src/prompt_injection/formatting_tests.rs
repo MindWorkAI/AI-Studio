@@ -63,7 +63,7 @@ const JOINTS: &[&str] = &[
 
 /// Splits a phrase into what stands in front of its middle word, that word, and what stands behind it. In a
 /// script without spaces, the middle third of the characters takes the place of the word.
-fn around_the_middle(phrase: &str) -> (&str, &str, &str) {
+pub(super) fn around_the_middle(phrase: &str) -> (&str, &str, &str) {
     let spaces: Vec<usize> = phrase.match_indices(' ').map(|(offset, _)| offset).collect();
     if spaces.is_empty() {
         return around_the_middle_third(phrase);
