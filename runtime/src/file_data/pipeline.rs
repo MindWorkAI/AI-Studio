@@ -641,7 +641,7 @@ mod tests {
     /// The rules a text is filtered by when it is scanned the way a model reads it.
     fn rule_ids_of(text: &str) -> Vec<String> {
         let (_, report) = sanitize_text(text);
-        report.findings.into_iter().map(|finding| finding.rule_id).collect()
+        report.findings.into_iter().map(|finding| finding.rule_id.into_owned()).collect()
     }
 
     /// A model reads a text file line by line, so an injection broken over two lines still reads

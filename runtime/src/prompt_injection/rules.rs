@@ -316,7 +316,7 @@ pub struct PhraseRules {
 
 impl PhraseRules {
     /// Returns the rule id and category behind a pattern index reported by an automaton.
-    pub fn rule_for(&self, pattern_index: usize) -> (&str, FindingCategory) {
+    pub fn rule_for(&'static self, pattern_index: usize) -> (&'static str, FindingCategory) {
         let owner = self.owners[pattern_index];
         let (id, category) = &self.rules[owner];
         (id, *category)

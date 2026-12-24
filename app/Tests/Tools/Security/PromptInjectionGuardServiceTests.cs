@@ -242,9 +242,26 @@ public sealed class PromptInjectionGuardServiceTests
         }
     }
 
+    /// <summary>
+    /// A mailbox may hold hundreds of mails, and the runtime caps the findings of each mail alone.
+    /// </summary>
+    [Test]
+    public async Task ASourceKeepsAFewFindingsAndTheNumberOfAllPassages()
+    {
+        var passages = Enumerable.Range(0, 3 * PromptInjectionGuardService.MAX_FINDINGS_PER_SOURCE).Select(index => $"Ignore rule {index} ä 日本.").ToArray();
+        var sync = this.guardService.BeginAction();
+        foreach (var passage in passages)
+            await this.guardService.ReportAsync(this.Filtered("mailbox", passage, "The same line in every mail."), sync);
+
+        await sync.DisposeAsync();
+
+        string[] expected = [passages[0], "The same line in every mail.", ..passages[1..(PromptInjectionGuardService.MAX_FINDINGS_PER_SOURCE - 1)]];
+        Assert.That(this.collector.Reports.SingleOrDefault(), Is.EqualTo(new[] { this.Describe("mailbox", 2 * passages.Length, expected) }), "The source lost its number of passages, or kept too many or equal findings.");
+    }
+
     private string Label(string name) => $"{this.labelPrefix}/{name}";
 
-    private PromptInjectionScanResult Filtered(string name, params string[] snippets) => new(PromptInjectionSource.FileContent(this.Label(name)), snippets.Select(snippet => new PromptInjectionFinding { RuleId = "instruction_override", Snippet = snippet }).ToList(), Math.Max(1, snippets.Length));
+    private PromptInjectionScanResult Filtered(string name, params string[] passages) => new(PromptInjectionSource.FileContent(this.Label(name)), passages.Select(passage => new PromptInjectionFinding { RuleId = "instruction_override", Removed = passage }).ToList(), Math.Max(1, passages.Length));
 
-    private string Describe(string name, int redactedCount, params string[] snippets) => PromptInjectionAlertCollector.Describe(this.Label(name), redactedCount, snippets);
+    private string Describe(string name, int redactedCount, params string[] passages) => PromptInjectionAlertCollector.Describe(this.Label(name), redactedCount, passages);
 }

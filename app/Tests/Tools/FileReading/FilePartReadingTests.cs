@@ -330,7 +330,7 @@ public sealed class FilePartReadingTests
              "searched":[{"sheet":"Q1 ä","from":3,"to":7}],
              "resume":{"from":7,"sheet":"Q1 ä","skip_characters":12},
              "ran_out_of_time":true,"more_follows":false,"failed_pages":[],
-             "findings":[{"rule_id":"instruction_override","category":"override","snippet":"{{SUSPICIOUS_PASSAGE}}"}],"redacted_count":1}
+             "findings":[{"rule_id":"instruction_override","category":"override","before":"ä ","removed":"{{SUSPICIOUS_PASSAGE}}","after":"."}],"redacted_count":1}
             """);
 
         var search = await this.rustService.SearchFileAsync(path, ["Kündigung", "a,b; \"c\""], new(From: 3, Sheet: "Q1 ä", SkipCharacters: 5), 20, TimeSpan.FromSeconds(60), null);

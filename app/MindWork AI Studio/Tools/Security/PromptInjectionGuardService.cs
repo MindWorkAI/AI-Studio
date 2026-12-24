@@ -25,6 +25,15 @@ public sealed class PromptInjectionGuardService(
 {
     public const string WIKI_URL = "https://en.wikipedia.org/wiki/Prompt_engineering#Prompt_injection";
 
+    /// <summary>
+    /// The most findings kept for one source, however many passages were removed from it.
+    /// </summary>
+    /// <remarks>
+    /// The same number as MAX_FINDINGS of the runtime, which caps the findings of one text. A source
+    /// may consist of many texts, such as the mails of a mailbox.
+    /// </remarks>
+    public const int MAX_FINDINGS_PER_SOURCE = 12;
+
     private const string DETECTION_LOG_CATEGORY = "PromptInjectionProtection";
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(PromptInjectionGuardService).Namespace, nameof(PromptInjectionGuardService));
@@ -284,16 +293,14 @@ public sealed class PromptInjectionGuardService(
     /// passages of one file with exactly the same findings count as one as well. That mostly happens
     /// where two neighboring chunks overlap, which is the same passage indeed.<br/><br/>
     /// Other results of one source, such as two passages of one file or the mails of one mailbox,
-    /// become a single result with all their findings and the sum of the removed passages. The report
-    /// counts sources, and one file is one source, however many of its passages were filtered.
+    /// become a single result with their findings, up to MAX_FINDINGS_PER_SOURCE, and the sum of the
+    /// removed passages. The report counts sources, and one file is one source, however many of its
+    /// passages were filtered.
     /// </remarks>
     /// <param name="results">The results of one report.</param>
     /// <returns>One result per source.</returns>
     private static IReadOnlyList<PromptInjectionScanResult> CombineBySource(IReadOnlyList<PromptInjectionScanResult> results)
     {
-        if (results.Count < 2)
-            return results;
-
         return results.GroupBy(result => result.Source).Select(CombineOneSource).ToList();
 
         static PromptInjectionScanResult CombineOneSource(IGrouping<PromptInjectionSource, PromptInjectionScanResult> resultsOfSource)
@@ -305,9 +312,7 @@ public sealed class PromptInjectionGuardService(
                     distinctResults.Add(result);
             }
 
-            return distinctResults.Count is 1
-                ? distinctResults[0]
-                : new(resultsOfSource.Key, distinctResults.SelectMany(result => result.Findings).ToList(), distinctResults.Sum(result => result.RedactedCount));
+            return new(resultsOfSource.Key, distinctResults.SelectMany(result => result.Findings).Distinct().Take(MAX_FINDINGS_PER_SOURCE).ToList(), distinctResults.Sum(result => result.RedactedCount));
         }
     }
 

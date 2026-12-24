@@ -516,7 +516,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private FilteredText Filter(string text)
     {
         var occurrences = text.Split(suspiciousPassage).Length - 1;
-        var findings = Enumerable.Repeat<object>(new { rule_id = "instruction_override", category = "override", snippet = suspiciousPassage }, occurrences).ToArray();
+        var findings = Enumerable.Repeat<object>(new { rule_id = "instruction_override", category = "override", before = "", removed = suspiciousPassage, after = "" }, occurrences).ToArray();
         return new(text.Replace(suspiciousPassage, REDACTION_MARKER, StringComparison.Ordinal), findings);
     }
 

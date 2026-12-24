@@ -23,9 +23,9 @@ internal sealed class PromptInjectionAlertCollector(string labelPrefix) : IMessa
     /// <summary>
     /// Each alert as what it tells the user per source, in the order the alerts arrived.
     /// </summary>
-    public IReadOnlyList<IReadOnlyList<string>> Reports => this.alerts.Select(results => results.Select(result => Describe(result.Source.Label, result.RedactedCount, result.Findings.Select(finding => finding.Snippet))).ToList()).ToList();
+    public IReadOnlyList<IReadOnlyList<string>> Reports => this.alerts.Select(results => results.Select(result => Describe(result.Source.Label, result.RedactedCount, result.Findings.Select(finding => finding.Removed))).ToList()).ToList();
 
-    public static string Describe(string label, int redactedCount, IEnumerable<string> snippets) => $"{label}: {redactedCount} passage(s), {string.Join(" | ", snippets)}";
+    public static string Describe(string label, int redactedCount, IEnumerable<string> removedPassages) => $"{label}: {redactedCount} passage(s), {string.Join(" | ", removedPassages)}";
 
     /// <summary>
     /// Starts collecting the alerts which the message bus delivers.

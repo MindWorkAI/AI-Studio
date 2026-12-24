@@ -102,6 +102,17 @@ pub fn sentence_around(text: &str, start: usize, end: usize, reading: Reading, i
     Sentence { start: sentence_start, end: sentence_end, refers_to_ai }
 }
 
+/// Returns the bounds of the sentence around the passage at `start..end` of `text`, with the sign
+/// which ends it, and no more than `REACH_BYTES` on each side.
+pub fn sentence_bounds(text: &str, start: usize, end: usize, reading: Reading) -> (usize, usize) {
+    // The passage may hold the sign itself, so the search begins with its last character:
+    let last = floor_char_boundary(text, end.saturating_sub(1)).max(start);
+    let sentence_end = end_of_sentence(text, last, reading);
+    let sign = text[sentence_end..].chars().next().filter(|sign| ".!?。！？।؟".contains(*sign));
+
+    (start_of_sentence(text, start, reading), (sentence_end + sign.map_or(0, char::len_utf8)).max(end))
+}
+
 fn start_of_sentence(text: &str, start: usize, reading: Reading) -> usize {
     // Within reach, and at the start of a word: "AI" is no word of its own in "MAI".
     let reach = floor_char_boundary(text, start.saturating_sub(REACH_BYTES));
