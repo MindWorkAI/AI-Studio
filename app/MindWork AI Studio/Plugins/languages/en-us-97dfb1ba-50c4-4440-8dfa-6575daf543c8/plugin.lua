@@ -8934,8 +8934,8 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T143112277"] = "Drop fil
 -- The media file could not be transcribed.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1543974632"] = "The media file could not be transcribed."
 
--- Drop files here to attach them, or folders for the Files tools.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1707474501"] = "Drop files here to attach them, or folders for the Files tools."
+-- Drop files here to attach them, or folders in which the AI may work with files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1629876193"] = "Drop files here to attach them, or folders in which the AI may work with files."
 
 -- Click here to attach files.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ATTACHDOCUMENTS::T1875575968"] = "Click here to attach files."
@@ -9018,6 +9018,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1284276020"] = "Compressi
 -- Stop generation
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1317408357"] = "Stop generation"
 
+-- To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1380025135"] = "To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again."
+
+-- To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1380025135::INFORMAL"] = "To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again."
+
 -- Save chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1516264254"] = "Save chat"
 
@@ -9096,6 +9102,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2957125464"] = "Bulleted 
 -- Delete this chat & start a new one.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2991985411"] = "Delete this chat & start a new one."
 
+-- To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3002643940"] = "To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again."
+
+-- To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3002643940::INFORMAL"] = "To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again."
+
 -- Move Chat to Workspace
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3045856778"] = "Move Chat to Workspace"
 
@@ -9138,12 +9150,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3928697643"] = "Start new
 -- {0} of {1} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3996190985"] = "{0} of {1} tokens"
 
--- To let the AI find and read files in them, select the Files tools in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4064540323"] = "To let the AI find and read files in them, select the Files tools in the tool selection, then drop them again."
-
--- To let the AI find and read files in them, select the Files tools in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4064540323::INFORMAL"] = "To let the AI find and read files in them, select the Files tools in the tool selection, then drop them again."
-
 -- There is nothing to summarize yet before your last message and the last answer of the AI.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T4072384721"] = "There is nothing to summarize yet before your last message and the last answer of the AI."
 
@@ -9177,6 +9183,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T636393754"] = "Move the c
 -- Move the chat to a workspace, or to another if it is already in one.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T636393754::INFORMAL"] = "Move the chat to a workspace, or to another if it is already in one."
 
+-- To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T66705978"] = "To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again."
+
+-- To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T66705978::INFORMAL"] = "To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again."
+
 -- Show your workspaces
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T733672375"] = "Show your workspaces"
 
@@ -9192,17 +9204,11 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T831965343::INFORMAL"] = "
 -- approx. {0} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T857715435"] = "approx. {0} tokens"
 
--- The AI may find and read files in the folder '{0}' in this chat. Click here to see or change the folders.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1108492214"] = "The AI may find and read files in the folder '{0}' in this chat. Click here to see or change the folders."
+-- The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1291761356"] = "The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders."
 
--- The AI may find and read files in the folder '{0}' in this chat. Click here to see or change the folders.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1108492214::INFORMAL"] = "The AI may find and read files in the folder '{0}' in this chat. Click here to see or change the folders."
-
--- The AI may find and read files in {0} folders in this chat. Click here to see or change them.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T2054062400"] = "The AI may find and read files in {0} folders in this chat. Click here to see or change them."
-
--- The AI may find and read files in {0} folders in this chat. Click here to see or change them.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T2054062400::INFORMAL"] = "The AI may find and read files in {0} folders in this chat. Click here to see or change them."
+-- The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1291761356::INFORMAL"] = "The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders."
 
 -- Folders of this chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T2306626165"] = "Folders of this chat"
@@ -9210,29 +9216,71 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T2306626165"] = 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T3448155331"] = "Close"
 
+-- The AI may work with the files in {0} folders in this chat. Click here to see or change them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T3471819954"] = "The AI may work with the files in {0} folders in this chat. Click here to see or change them."
+
+-- The AI may work with the files in {0} folders in this chat. Click here to see or change them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T3471819954::INFORMAL"] = "The AI may work with the files in {0} folders in this chat. Click here to see or change them."
+
 -- The AI finds and reads files in your home folder and the folders below.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1059526938"] = "The AI finds and reads files in your home folder and the folders below."
 
 -- The AI finds and reads files in your home folder and the folders below.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1059526938::INFORMAL"] = "The AI finds and reads files in your home folder and the folders below."
 
--- The AI finds and reads files in the folders below and in the fixed folders from the settings of the Files tools: {0}.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1577038563"] = "The AI finds and reads files in the folders below and in the fixed folders from the settings of the Files tools: {0}."
+-- Select a folder in which the AI may find, read, and write files
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1618558682"] = "Select a folder in which the AI may find, read, and write files"
 
 -- Select a folder whose files the AI may find and read
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2255807099"] = "Select a folder whose files the AI may find and read"
 
+-- The AI writes files into the folders below and into the folder '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2399030304"] = "The AI writes files into the folders below and into the folder '{0}'."
+
 -- The AI finds and reads files only in the folders below.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2690500763"] = "The AI finds and reads files only in the folders below."
+
+-- Select a folder into which the AI may write files
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2742785713"] = "Select a folder into which the AI may write files"
+
+-- The AI cannot write files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Add a folder for the files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3074043127"] = "The AI cannot write files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Add a folder for the files."
+
+-- The AI cannot write files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Add a folder for the files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3074043127::INFORMAL"] = "The AI cannot write files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Add a folder for the files."
+
+-- The AI writes files only into the folders below.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3124168352"] = "The AI writes files only into the folders below."
 
 -- Not available right now
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3146699123"] = "Not available right now"
 
--- The AI finds and reads files in the fixed folders from the settings of the Files tools: {0}. Add a folder to reach another one as well.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T362211305"] = "The AI finds and reads files in the fixed folders from the settings of the Files tools: {0}. Add a folder to reach another one as well."
+-- The AI writes files into the folder '{0}'. Add a folder to let it write there as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3179049136"] = "The AI writes files into the folder '{0}'. Add a folder to let it write there as well."
 
--- The AI finds and reads files in the fixed folders from the settings of the Files tools: {0}. Add a folder to reach another one as well.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T362211305::INFORMAL"] = "The AI finds and reads files in the fixed folders from the settings of the Files tools: {0}. Add a folder to reach another one as well."
+-- The AI writes files into the folder '{0}'. Add a folder to let it write there as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3179049136::INFORMAL"] = "The AI writes files into the folder '{0}'. Add a folder to let it write there as well."
+
+-- The AI finds and reads files in the fixed folders from the settings of 'Find & Read Files': {0}. Add a folder to reach another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3224528684"] = "The AI finds and reads files in the fixed folders from the settings of 'Find & Read Files': {0}. Add a folder to reach another one as well."
+
+-- The AI finds and reads files in the fixed folders from the settings of 'Find & Read Files': {0}. Add a folder to reach another one as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3224528684::INFORMAL"] = "The AI finds and reads files in the fixed folders from the settings of 'Find & Read Files': {0}. Add a folder to reach another one as well."
+
+-- The settings of 'Find & Read Files' allow only the folders you choose here. Add a folder so that the AI can find and read files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3521840980"] = "The settings of 'Find & Read Files' allow only the folders you choose here. Add a folder so that the AI can find and read files."
+
+-- The settings of 'Find & Read Files' allow only the folders you choose here. Add a folder so that the AI can find and read files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3521840980::INFORMAL"] = "The settings of 'Find & Read Files' allow only the folders you choose here. Add a folder so that the AI can find and read files."
+
+-- The AI cannot write files yet, because there is no folder for new files. Add a folder for them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3593290003"] = "The AI cannot write files yet, because there is no folder for new files. Add a folder for them."
+
+-- The AI cannot write files yet, because there is no folder for new files. Add a folder for them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3593290003::INFORMAL"] = "The AI cannot write files yet, because there is no folder for new files. Add a folder for them."
+
+-- The AI finds and reads files in the folders below and in the fixed folders from the settings of 'Find & Read Files': {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3617750572"] = "The AI finds and reads files in the folders below and in the fixed folders from the settings of 'Find & Read Files': {0}."
 
 -- The AI finds and reads files in your home folder. Add a folder to reach beyond it as well, such as another drive.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3623178550"] = "The AI finds and reads files in your home folder. Add a folder to reach beyond it as well, such as another drive."
@@ -9245,12 +9293,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3690206578"] 
 
 -- Add folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3732126600"] = "Add folder"
-
--- The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can find and read files.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3805943761"] = "The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can find and read files."
-
--- The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can find and read files.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3805943761::INFORMAL"] = "The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can find and read files."
 
 -- Remove folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4233159539"] = "Remove folder"
@@ -10715,6 +10757,30 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNHELP::T967949655"] = "Include 
 
 -- Pattern help and examples
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEPATTERNSELECTION::T1369669520"] = "Pattern help and examples"
+
+-- Folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDEREDITOR::T104168189"] = "Folder"
+
+-- Select a folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDEREDITOR::T1258911254"] = "Select a folder"
+
+-- Choose folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDEREDITOR::T3011620804"] = "Choose folder"
+
+-- This is the default.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDEREDITOR::T3253359525"] = "This is the default."
+
+-- AI Studio cannot use the folder '{0}', because its path contains a semicolon or a line break.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDEREDITOR::T361994111"] = "AI Studio cannot use the folder '{0}', because its path contains a semicolon or a line break."
+
+-- No folder is chosen.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDEREDITOR::T3830341038"] = "No folder is chosen."
+
+-- Remove folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDEREDITOR::T4233159539"] = "Remove folder"
+
+-- Restore default
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDEREDITOR::T913168756"] = "Restore default"
 
 -- Select a folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FOLDERLISTEDITOR::T1258911254"] = "Select a folder"
@@ -12624,6 +12690,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3135774387"] = "Change
 -- This tool always asks before it runs, regardless of the settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T3360556519"] = "This tool always asks before it runs, regardless of the settings."
 
+-- AI Studio asks you about this every time, even when you allowed the tool for this chat.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T477385756"] = "AI Studio asks you about this every time, even when you allowed the tool for this chat."
+
+-- AI Studio asks you about this every time, even when you allowed the tool for this chat.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T477385756::INFORMAL"] = "AI Studio asks you about this every time, even when you allowed the tool for this chat."
+
 -- Do you want to allow this request?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLDESCRIPTIONVIEW::T1736328519"] = "Do you want to allow this request?"
 
@@ -13079,6 +13151,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T474393241::INFORMAL"] = "Ple
 
 -- Delete Workspace
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WORKSPACES::T701874671"] = "Delete Workspace"
+
+-- Files the AI wrote
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::WRITTENFILESLIST::T1104587610"] = "Files the AI wrote"
 
 -- Edit
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::ASSISTANTDRAFTDIALOG::T3267849393"] = "Edit"
@@ -22089,12 +22164,6 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::MAILBOXTRANSPORTSECURITYEXTENSIO
 -- Unknown encryption
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::MAILBOXTRANSPORTSECURITYEXTENSIONS::T685301366"] = "Unknown encryption"
 
--- This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of the Files tools was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T1096316719"] = "This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of the Files tools was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
-
--- This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of the Files tools was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T1096316719::INFORMAL"] = "This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of the Files tools was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
-
 -- This chat holds content from your Confluence wiki, found while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T1689639786"] = "This chat holds content from your Confluence wiki, found while the setting 'Where a chat may send data after reading internal pages' of the tool 'Read Web Page' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
 
@@ -22121,6 +22190,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSION
 
 -- This chat holds internal content, read while a chat was restricted to '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T348053469"] = "This chat holds internal content, read while a chat was restricted to '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
+
+-- This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of 'Find & Read Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3711043506"] = "This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of 'Find & Read Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
+
+-- This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of 'Find & Read Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again.
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATAREQUIREMENTEXTENSIONS::T3711043506::INFORMAL"] = "This chat holds the names or the content of files on your computer, found or read while the setting 'Where a chat may send data after the AI found or read files' of 'Find & Read Files' was '{0}'. This tool would send data beyond that, so it is not available in this chat. A new chat without this content can use it again."
 
 -- Unknown restriction
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::OUTBOUNDDATARESTRICTIONEXTENSIONS::T1376332431"] = "Unknown restriction"
@@ -23439,23 +23514,26 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILENAMEPATTERNS::T495100949"] = "Please use o
 -- Please use only single asterisks as wildcards, e.g., *.txt or report-*.md.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILENAMEPATTERNS::T495100949::INFORMAL"] = "Please use only single asterisks as wildcards, e.g., *.txt or report-*.md."
 
+-- The exclusion list in the settings of the tools leaves out the folder '{0}', so the AI cannot reach it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T1062889731"] = "The exclusion list in the settings of the tools leaves out the folder '{0}', so the AI cannot reach it."
+
 -- The folder '{0}' could not be found.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T1394828415"] = "The folder '{0}' could not be found."
 
--- The AI may now find and read files in the folder '{0}' in this chat.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2806927785"] = "The AI may now find and read files in the folder '{0}' in this chat."
+-- The exclusion list in the settings of the tools leaves out these folders, so the AI cannot reach them: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T1421021325"] = "The exclusion list in the settings of the tools leaves out these folders, so the AI cannot reach them: {0}"
 
--- The exclusion list in the settings of the Files tools leaves out the folder '{0}', so the AI cannot reach it.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2930674424"] = "The exclusion list in the settings of the Files tools leaves out the folder '{0}', so the AI cannot reach it."
+-- The AI may now work with the files in these folders in this chat: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T2787386870"] = "The AI may now work with the files in these folders in this chat: {0}"
 
--- The exclusion list in the settings of the Files tools leaves out these folders, so the AI cannot reach them: {0}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T3748882964"] = "The exclusion list in the settings of the Files tools leaves out these folders, so the AI cannot reach them: {0}"
-
--- The AI may now find and read files in these folders in this chat: {0}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T491826208"] = "The AI may now find and read files in these folders in this chat: {0}"
+-- The AI may now work with the files in the folder '{0}' in this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T53891251"] = "The AI may now work with the files in the folder '{0}' in this chat."
 
 -- These folders could not be found: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILESEARCH::CHATSEARCHFOLDERNOTICES::T676640470"] = "These folders could not be found: {0}"
+
+-- It holds several folders, but may hold only one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T1476663460"] = "It holds several folders, but may hold only one."
 
 -- AI Studio cannot use this entry, because the system names no home folder.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FOLDERLIST::T2609049027"] = "AI Studio cannot use this entry, because the system names no home folder."
@@ -27498,14 +27576,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Searching your company's wiki requires a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T882060522::INFORMAL"] = "Searching your company's wiki requires a High-confidence provider."
 
+-- Find & Read Files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T1144217507"] = "Find & Read Files"
+
 -- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, learn what your images show, and transcribe your audio and video files. You confirm every call.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T3572575859"] = "Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, learn what your images show, and transcribe your audio and video files. You confirm every call."
 
 -- Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, learn what your images show, and transcribe your audio and video files. You confirm every call.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T3572575859::INFORMAL"] = "Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, learn what your images show, and transcribe your audio and video files. You confirm every call."
-
--- Files
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T3877444400"] = "Files"
 
 -- The context window of the current AI model is nearly full, so AI Studio did not read the file. A new chat has room for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLREADING::T1601208258"] = "The context window of the current AI model is nearly full, so AI Studio did not read the file. A new chat has room for it."
@@ -27591,11 +27669,11 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T68683294::INFORMAL"] = "The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."
 
--- (Optional) Files and folders the AI never finds nor reads, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T703756193"] = "(Optional) Files and folders the AI never finds nor reads, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well."
+-- (Optional) Files and folders the AI never finds, reads, or writes, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T87887535"] = "(Optional) Files and folders the AI never finds, reads, or writes, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well."
 
--- (Optional) Files and folders the AI never finds nor reads, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T703756193::INFORMAL"] = "(Optional) Files and folders the AI never finds nor reads, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well."
+-- (Optional) Files and folders the AI never finds, reads, or writes, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T87887535::INFORMAL"] = "(Optional) Files and folders the AI never finds, reads, or writes, also not in a folder you choose in the chat. For example, *finances* leaves out every file whose name contains 'finances', and *finances*/ every such folder with everything inside it. Hidden files and folders stay out of reach as well."
 
 -- The AI wants to search the folder '{0}' for files named {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T1788977239"] = "The AI wants to search the folder '{0}' for files named {1}."
@@ -27836,6 +27914,114 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Lets the AI learn what is said in the audio and video files on your computer. The transcription provider from the app settings transcribes them. You confirm every call.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T614556150::INFORMAL"] = "Lets the AI learn what is said in the audio and video files on your computer. The transcription provider from the app settings transcribes them. You confirm every call."
+
+-- AI Studio could not write the file '{0}'. The file or its folder may be write-protected, the disk may be full, or another program may use the file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1392412137"] = "AI Studio could not write the file '{0}'. The file or its folder may be write-protected, the disk may be full, or another program may use the file."
+
+-- None of the folders into which the AI may write can be reached right now, so AI Studio wrote no file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1483154409"] = "None of the folders into which the AI may write can be reached right now, so AI Studio wrote no file."
+
+-- AI Studio could not write the file '{0}'. As a Flatpak, it may write only into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3004861755"] = "AI Studio could not write the file '{0}'. As a Flatpak, it may write only into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file."
+
+-- The setting '{0}' must be less than or equal to {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."
+
+-- The folder for new files '{0}' is out of reach for the AI, because the excluded files and folders in these settings leave it out.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T1566304071"] = "The folder for new files '{0}' is out of reach for the AI, because the excluded files and folders in these settings leave it out."
+
+-- Folder for New Files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2311373407"] = "Folder for New Files"
+
+-- There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2667262776"] = "There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat."
+
+-- There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2667262776::INFORMAL"] = "There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat."
+
+-- (Optional) How large a file may become which the AI writes, from {0} to {1} megabytes.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2913078165"] = "(Optional) How large a file may become which the AI writes, from {0} to {1} megabytes."
+
+-- The folder for new files '{0}' is out of reach for the AI. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3226431493"] = "The folder for new files '{0}' is out of reach for the AI. {1}"
+
+-- (Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3496231191"] = "(Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file."
+
+-- (Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3496231191::INFORMAL"] = "(Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file."
+
+-- Maximum Size of a File in Megabytes
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3860599556"] = "Maximum Size of a File in Megabytes"
+
+-- There is no folder for new files yet, because your system names no documents folder. Choose one, so that the AI can write files in every chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3889992602"] = "There is no folder for new files yet, because your system names no documents folder. Choose one, so that the AI can write files in every chat."
+
+-- There is no folder for new files yet, because your system names no documents folder. Choose one, so that the AI can write files in every chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3889992602::INFORMAL"] = "There is no folder for new files yet, because your system names no documents folder. Choose one, so that the AI can write files in every chat."
+
+-- The setting '{0}' must be a positive integer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T4199432074"] = "The setting '{0}' must be a positive integer."
+
+-- The folder for new files '{0}' cannot be created right now, because the folder it lies in does not exist.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T820267373"] = "The folder for new files '{0}' cannot be created right now, because the folder it lies in does not exist."
+
+-- When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T862302640"] = "When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog."
+
+-- When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T862302640::INFORMAL"] = "When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog."
+
+-- The AI wants to add {0} to the end of the file '{1}', which exists already and takes {2}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T1454809369"] = "The AI wants to add {0} to the end of the file '{1}', which exists already and takes {2}."
+
+-- The AI wants to add {0} to the end of the file '{1}', which it wrote in this chat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T1536250169"] = "The AI wants to add {0} to the end of the file '{1}', which it wrote in this chat."
+
+-- The system does not show a file of this type but runs it, as soon as somebody opens it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T1626840783"] = "The system does not show a file of this type but runs it, as soon as somebody opens it."
+
+-- The AI wants to create the file '{0}' with a size of {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T1862979475"] = "The AI wants to create the file '{0}' with a size of {1}."
+
+-- The AI wants to overwrite the file '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T2753513958"] = "The AI wants to overwrite the file '{0}'."
+
+-- The folder '{0}' does not exist yet, so it will be created.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T3126238995"] = "The folder '{0}' does not exist yet, so it will be created."
+
+-- Its previous content cannot be restored.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T3144159283"] = "Its previous content cannot be restored."
+
+-- The path leads through a link, so the file really lies at '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T3315245426"] = "The path leads through a link, so the file really lies at '{0}'."
+
+-- The file '{0}' exists already and the AI did not ask to overwrite it, so the tool will refuse the call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T3856477160"] = "The file '{0}' exists already and the AI did not ask to overwrite it, so the tool will refuse the call."
+
+-- The file takes {0} now and will take {1} afterwards.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T433401152"] = "The file takes {0} now and will take {1} afterwards."
+
+-- The AI cannot write this file into the folder '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T451097889"] = "The AI cannot write this file into the folder '{0}'."
+
+-- Lets the AI save its results as files on your computer, in the folders you choose for a chat or in the folder for new files. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCOLLECTION::T3007641942"] = "Lets the AI save its results as files on your computer, in the folders you choose for a chat or in the folder for new files. You confirm every new file and, each time, every change to an existing one."
+
+-- Lets the AI save its results as files on your computer, in the folders you choose for a chat or in the folder for new files. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCOLLECTION::T3007641942::INFORMAL"] = "Lets the AI save its results as files on your computer, in the folders you choose for a chat or in the folder for new files. You confirm every new file and, each time, every change to an existing one."
+
+-- Create & Export Files
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCOLLECTION::T3755352104"] = "Create & Export Files"
+
+-- Lets the AI save a text as a file on your computer, e.g., source code, Markdown, or LaTeX. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::WRITEFILETOOL::T2097229166"] = "Lets the AI save a text as a file on your computer, e.g., source code, Markdown, or LaTeX. You confirm every new file and, each time, every change to an existing one."
+
+-- Lets the AI save a text as a file on your computer, e.g., source code, Markdown, or LaTeX. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::WRITEFILETOOL::T2097229166::INFORMAL"] = "Lets the AI save a text as a file on your computer, e.g., source code, Markdown, or LaTeX. You confirm every new file and, each time, every change to an existing one."
+
+-- Write File
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::WRITEFILETOOL::T3452951298"] = "Write File"
 
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "No mailbox can be counted in this chat right now."
@@ -28536,6 +28722,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1881266042"]
 -- The AI wants to call the tool without any details.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T2717826817"] = "The AI wants to call the tool without any details."
 
+-- The tool does not allow what the AI wants to do here, so it will refuse the call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T2778181519"] = "The tool does not allow what the AI wants to do here, so it will refuse the call."
+
+-- Length in characters: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T3217868012"] = "Length in characters: {0}"
+
 -- This tool is no longer available, so AI Studio did not run it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T494528326"] = "This tool is no longer available, so AI Studio did not run it."
 
@@ -28643,6 +28835,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 
 -- Whether the tool requires confirmation is unknown.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T167396352"] = "Whether the tool requires confirmation is unknown."
+
+-- The setting '{0}' names no valid folder. {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T1844045934"] = "The setting '{0}' names no valid folder. {1}"
 
 -- The tool's minimum provider confidence level is invalid.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSSERVICE::T2093219126"] = "The tool's minimum provider confidence level is invalid."
