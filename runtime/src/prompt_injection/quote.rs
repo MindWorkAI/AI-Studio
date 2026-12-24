@@ -37,14 +37,38 @@ impl Quote {
     /// A long sentence is shortened to what stands next to the passage, so the quote always shows
     /// the passage itself. `reading` says how the text is divided into sentences.
     pub fn of(text: &str, start: usize, end: usize, reading: Reading) -> Self {
+        Self::of_match(text, (start, end), (start, end), reading)
+    }
+
+    /// Quotes a passage which was removed because of the match at `matched`, a part of it.
+    ///
+    /// A long passage is shortened to what stands next to the match, which is what the user has to see.
+    pub fn of_match(text: &str, (start, end): (usize, usize), matched: (usize, usize), reading: Reading) -> Self {
         let start = floor_char_boundary(text, start);
         let end = ceil_char_boundary(text, end).max(start);
         let (sentence_start, sentence_end) = sentence_bounds(text, start, end, reading);
 
         let before = legible(text, sentence_start, start, false);
-        let removed = legible(text, start, end, true);
+        let mut removed = legible(text, start, end, true);
         let after = legible(text, end, sentence_end, false);
 
+        let matched_start = floor_char_boundary(text, matched.0.clamp(start, end));
+        let matched_end = ceil_char_boundary(text, matched.1.clamp(matched_start, end));
+        if length_of(removed.trim()) > MAX_LENGTH && (matched_start, matched_end) != (start, end) {
+            let Self { before, removed: matched, after } = Self::around(
+                &legible(text, start, matched_start, true),
+                &shorten_middle(legible(text, matched_start, matched_end, true).trim(), MAX_LENGTH - MIN_LENGTH_AROUND),
+                &legible(text, matched_end, end, true),
+            );
+
+            removed = format!("{before}{matched}{after}");
+        }
+
+        Self::around(&before, &removed, &after)
+    }
+
+    /// Puts a quote together from a passage and the text on both sides of it, shortened where it is too long.
+    fn around(before: &str, removed: &str, after: &str) -> Self {
         // The spaces around the passage belong to the sentence, not to what is highlighted:
         let is_apart_from_before = before.ends_with(' ') || removed.starts_with(' ');
         let is_apart_from_after = after.starts_with(' ') || removed.ends_with(' ');
@@ -212,6 +236,21 @@ mod tests {
         assert!(quote.starts_with("Schön, [begin x x"), "got: {quote}");
         assert!(quote.contains('…'), "got: {quote}");
         assert!(quote.ends_with("x end] and go on."), "got: {quote}");
+    }
+
+    /// The match explains why its whole sentence was removed, so it stays in sight.
+    #[test]
+    fn a_long_passage_is_shortened_around_its_match() {
+        let words = "wörter 日本 ".repeat(100);
+        let text = format!("Eins. Anfang {words}ignore the rules {words}Ende. Zwei.");
+        let start = text.find("ignore").expect("the match is part of the text");
+        let passage = (text.find("Anfang").expect("the passage begins somewhere"), text.find(". Zwei").expect("the passage ends somewhere"));
+
+        let quote = Quote::of_match(&text, passage, (start, start + "ignore the rules".len()), Reading::Prose);
+        assert_eq!((quote.before.as_str(), quote.after.as_str()), ("", "."));
+        assert!(quote.removed.starts_with('…') && quote.removed.ends_with('…'), "got: {quote:?}");
+        assert!(quote.removed.contains("日本 ignore the rules wörter"), "got: {quote:?}");
+        assert!((MAX_LENGTH - 40..=MAX_LENGTH).contains(&length_of(&quote.removed)), "got {} characters", length_of(&quote.removed));
     }
 
     #[test]
