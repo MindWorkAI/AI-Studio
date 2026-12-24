@@ -20,7 +20,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// worth protecting depends on where it runs. A tool may exempt a single call which cannot carry
 /// anything out, see IToolImplementation.IsCallExemptFromApproval, as Read Web Page does for an
 /// address the model was given. A tool which must ask whatever the settings say states so in
-/// IToolImplementation.ApprovalRequirement, which comes before everything else.<br/><br/>
+/// IToolImplementation.ApprovalRequirement, which comes before everything else, and may raise a
+/// single call beyond that, see IToolImplementation.GetCallApprovalRequirementAsync.<br/><br/>
 /// The loop asks the user, see ToolCallingLoopContext.ApproveToolCallAsync. Where nobody could
 /// answer, such as in a request an assistant runs out of sight, a call runs only when the user
 /// allowed its collection beforehand, see ChatThread.ApprovedToolCollectionIds. An allowance for
@@ -52,6 +53,14 @@ public static class ToolApprovalRules
     /// What the model reads instead of a result when nobody could confirm a call.
     /// </summary>
     public const string NOBODY_TO_CONFIRM = "This tool call needs the confirmation of the user, but the user cannot confirm calls in this context, so it did not run. Do not call this tool again, since it cannot run here. If parts of the user request are still open, continue with them now, with the other tools where they help. Only when nothing is left, answer, and tell the user what is missing because of this.";
+
+    /// <summary>
+    /// What the model reads instead of a result when nobody could confirm a call which its tool raised, see IToolImplementation.GetCallApprovalRequirementAsync.
+    /// </summary>
+    /// <remarks>
+    /// Unlike after NOBODY_TO_CONFIRM, the tool itself may run: the user allowed it, only not for a call such as this one.
+    /// </remarks>
+    public const string NOBODY_TO_CONFIRM_THIS_CALL = "This tool call needs the confirmation of the user every time, as calls do which would change something that already exists, but the user cannot confirm calls in this context, so it did not run. Do not send this call again. The tool still runs here for calls which need no confirmation of their own, such as creating something new. If parts of the user request are still open, continue with them now. Only when nothing is left, answer, and tell the user what is missing because of this.";
 
     /// <summary>
     /// Puts ARGUMENTS_CHANGED_BY_USER before the result of a call which the user changed before it ran.
@@ -126,7 +135,23 @@ public static class ToolApprovalRules
     /// <param name="policy">What the settings say about confirming tool calls.</param>
     /// <param name="implementation">The tool.</param>
     /// <returns>True when an allowance for the whole chat counts for this tool.</returns>
-    public static bool MayApproveForWholeChat(ToolApprovalPolicy policy, IToolImplementation implementation) => policy.MayApproveForWholeChat && implementation.ApprovalRequirement is not ToolApprovalRequirement.EVERY_CALL;
+    public static bool MayApproveForWholeChat(ToolApprovalPolicy policy, IToolImplementation implementation) => MayApproveForWholeChat(policy, implementation.ApprovalRequirement);
+
+    /// <summary>
+    /// Whether an allowance for the rest of the chat counts for a call with this requirement, see ToolExecutor.GetCallApprovalRequirementAsync.
+    /// </summary>
+    /// <param name="policy">What the settings say about confirming tool calls.</param>
+    /// <param name="requirement">The requirement of the call.</param>
+    /// <returns>True when an allowance for the whole chat counts for this call.</returns>
+    public static bool MayApproveForWholeChat(ToolApprovalPolicy policy, ToolApprovalRequirement requirement) => policy.MayApproveForWholeChat && requirement is not ToolApprovalRequirement.EVERY_CALL;
+
+    /// <summary>
+    /// The stricter one of two requirements, so that a single call can raise the requirement of its tool but never lower it.
+    /// </summary>
+    /// <param name="first">One requirement.</param>
+    /// <param name="second">The other requirement.</param>
+    /// <returns>The stricter requirement.</returns>
+    public static ToolApprovalRequirement StricterOf(ToolApprovalRequirement first, ToolApprovalRequirement second) => first > second ? first : second;
 
     /// <summary>
     /// Whether the tool asks whatever the user and the organization chose, see IToolImplementation.ApprovalRequirement.

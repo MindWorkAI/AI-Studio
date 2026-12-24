@@ -203,7 +203,50 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     }
 
     /// <summary>
-    /// What a tool needs to describe a call, or to say what the user may change about it.
+    /// Finds out how firmly a call insists on being confirmed, see IToolImplementation.GetCallApprovalRequirementAsync.
+    /// </summary>
+    /// <remarks>
+    /// Never less than the requirement of the tool, and that one alone unless the tool asks in every mode anyway. A call
+    /// whose arguments the tool cannot read stays with it as well, since the run refuses the call. When the tool fails to
+    /// answer for any other reason, the call counts as one which has to be confirmed by itself. Throws only when the
+    /// request is stopped.
+    /// </remarks>
+    /// <param name="definition">The definition of the tool.</param>
+    /// <param name="implementation">The implementation of the tool.</param>
+    /// <param name="argumentsJson">The arguments of the call.</param>
+    /// <param name="chatThread">The chat the call was made in.</param>
+    /// <param name="provider">The provider the call came from.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    /// <returns>The requirement of the call.</returns>
+    public async Task<ToolApprovalRequirement> GetCallApprovalRequirementAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ChatThread chatThread, IProvider provider, CancellationToken token)
+    {
+        var requirement = implementation.ApprovalRequirement;
+        if (requirement is not ToolApprovalRequirement.ALWAYS)
+            return requirement;
+
+        try
+        {
+            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
+            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider);
+            return ToolApprovalRules.StricterOf(requirement, await implementation.GetCallApprovalRequirementAsync(document.RootElement, context, token));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is JsonException or ArgumentException)
+        {
+            return requirement;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Could not find out whether a tool call has to be confirmed by itself, so the user is asked about it. ToolName={ToolName}", definition.Function.Name);
+            return ToolApprovalRequirement.EVERY_CALL;
+        }
+    }
+
+    /// <summary>
+    /// What a tool needs to describe a call, to say what the user may change about it, or whether it has to be confirmed by itself.
     /// </summary>
     private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider)
     {
@@ -277,6 +320,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         AIStudio.Settings.Provider? providerSettings = null,
         Action<ToolProgress>? reportProgress = null,
         IPromptInjectionRecorder? recordInto = null,
+        ToolApprovalRequirement confirmedRequirement = ToolApprovalRequirement.BY_MODE,
         CancellationToken token = default)
     {
         var runnableTool = runnableTools.FirstOrDefault(x => x.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
@@ -372,6 +416,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 SettingsValues = settingsValues,
                 ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
                 MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
+                ConfirmedRequirement = confirmedRequirement,
                 ReportProgress = reportProgress ?? (_ => { }),
                 PromptInjectionScope = reportingScope,
             }, token);

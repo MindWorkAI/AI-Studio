@@ -284,6 +284,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                             context.ProviderSettings,
                             progress.Report,
                             context.CurrentAssistantContent,
+                            approval.ConfirmedRequirement,
                             token);
                     }
 

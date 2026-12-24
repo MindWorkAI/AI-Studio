@@ -218,6 +218,14 @@ public abstract class ToolRegistryTestBase
         public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
             ValueTask.FromResult(this.Adjust?.Invoke(arguments, context));
 
+        /// <summary>
+        /// How firmly the tool insists that a single call is confirmed; when left out, as for the tool itself.
+        /// </summary>
+        public Func<JsonElement, ToolCallDescriptionContext, ToolApprovalRequirement>? RequireForCall { get; init; }
+
+        public ValueTask<ToolApprovalRequirement> GetCallApprovalRequirementAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+            ValueTask.FromResult(this.RequireForCall?.Invoke(arguments, context) ?? this.ApprovalRequirement);
+
         public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
         {
             if (this.ExecuteSlowly is not null)
