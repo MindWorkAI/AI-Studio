@@ -262,6 +262,9 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: show prompt-injection alert dialogs?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.ShowPromptInjectionAlert, this.Id, settingsTable, dryRun);
 
+        // Config: list possible prompt injections below answers?
+        ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.ShowPromptInjectionsBelowAnswers, this.Id, settingsTable, dryRun);
+
         // Config: how does the AI get images?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.ImageInputMode, this.Id, settingsTable, dryRun);
 

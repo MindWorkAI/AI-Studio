@@ -280,6 +280,11 @@
                                 {
                                     <SourcesList @ref="this.sourcesList" Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
                                 }
+
+                                @if (textContent.PromptInjections.Count > 0 && this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers)
+                                {
+                                    <PromptInjectionsSection Records="@textContent.PromptInjections"/>
+                                }
                             </div>
                         }
 

@@ -4152,6 +4152,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1641536835"] = "D
 -- The document declares the encoding '{0}', but new text can only be written in UTF-8. Please save the document in UTF-8 and change its declared encoding first, e.g., the charset of a web page or the inputenc option in LaTeX.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1641536835::INFORMAL"] = "Das Dokument gibt die Kodierung „{0}“ an, neuer Text kann aber nur in UTF-8 geschrieben werden. Bitte speichere das Dokument zuerst in UTF-8 und ändere die darin angegebene Kodierung, z. B. den Zeichensatz (charset) einer Webseite oder die inputenc-Option in LaTeX."
 
+-- [AI Studio removed suspicious content here]
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1655909133"] = "[AI Studio hat hier verdächtige Inhalte entfernt]"
+
 -- Please choose a file other than the original document, which stays unchanged.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1908151195"] = "Bitte wählen Sie eine andere Datei als das Originaldokument aus, denn dieses bleibt unverändert."
 
@@ -10510,10 +10513,13 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130"] 
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130::INFORMAL"] = "Verwalte deine Vorlagen"
 
 -- Sections left unchanged because the AI model gave no usable answer for them: {0}
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T1474806928"] = "Abschnitte, die unverändert blieben, weil das KI-Modell dafür keine verwertbare Antwort geliefert hat: {0}"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T1474806928"] = "Abschnitte, die unverändert blieben, weil das KI-Modell dafür keine brauchbare Antwort geliefert hat: {0}"
 
--- Sections left unchanged because the prompt injection check found suspicious content in them: {0}
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T4269976588"] = "Abschnitte, die unverändert blieben, weil die Prüfung auf Prompt-Injections darin verdächtige Inhalte gefunden hat: {0}"
+-- No new document
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T1997416353"] = "Kein neues Dokument"
+
+-- Sections in which a notice replaces suspicious content: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T910719993"] = "Abschnitte, in denen ein Hinweis verdächtige Inhalte ersetzt: {0}"
 
 -- This conversation fills the context window of the model. Choose a provider whose model reads more at once.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EMBEDDEDCHAT::T103248473"] = "Dieses Gespräch füllt das Kontextfenster des Modells. Wählen Sie einen Anbieter, dessen Modell mehr auf einmal verarbeitet."
@@ -11003,6 +11009,27 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROFILESELECTION::T918741365"] = "Hier k�
 
 -- You can switch between your profiles here
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROFILESELECTION::T918741365::INFORMAL"] = "Hier kannst du zwischen deinen Profilen wechseln."
+
+-- Show the removed passages
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONSSECTION::T2839137372"] = "Entfernte Textstellen anzeigen"
+
+-- Possible prompt injections ({0})
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONSSECTION::T3386179263"] = "Mögliche Prompt-Injections ({0})"
+
+-- AI Studio removed these passages before the AI read them, because they look like instructions to the AI which somebody hid in the content. This is a suspicion: AI Studio may also take a harmless sentence for an attack.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONSSECTION::T3521819083"] = "AI Studio hat diese Textstellen entfernt, bevor die KI sie gelesen hat, weil sie wie Anweisungen an die KI aussehen, die jemand im Inhalt versteckt hat. Das ist nur ein Verdacht: AI Studio kann auch einen harmlosen Satz für einen Angriff halten."
+
+-- Hide the removed passages
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONSSECTION::T4090144487"] = "Entfernte Textstellen ausblenden"
+
+-- Suspected attack
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONTABLE::T2107104709"] = "Mutmaßlicher Angriff"
+
+-- Removed passage
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONTABLE::T2998354727"] = "Entfernte Textstelle"
+
+-- Copies the table as Markdown, e.g., to report a false alarm. The passages may contain confidential content.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONTABLE::T3177888288"] = "Kopiert die Tabelle als Markdown, z. B. um einen Fehlalarm zu melden. Die Textstellen können vertrauliche Inhalte enthalten."
 
 -- No LLM providers are configured yet. Add a provider in the app settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROVIDERSELECTION::T1166628228"] = "Bisher wurden keine LLM-Anbieter konfiguriert. Bitte fügen Sie einen Anbieter in den App-Einstellungen hinzu."
@@ -11550,6 +11577,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1140234771::
 -- AI Studio cannot check for updates when running as a Flatpak. Updates are managed outside the app.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1190632518"] = "AI Studio kann bei Ausführung als Flatpak nicht nach Updates suchen. Updates werden außerhalb der App verwaltet."
 
+-- Answers do not mention what was removed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1255885073"] = "Antworten erwähnen nicht, was entfernt wurde"
+
 -- Voice recording shortcut
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1278320412"] = "Tastaturkurzbefehl für Sprachaufnahme"
 
@@ -11658,6 +11688,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1916306954"]
 -- Somebody may hide instructions to the AI in an image, e.g., in a screenshot or a photo (prompt injection). AI Studio finds such instructions in texts, but not in images. By default, a model which accepts images therefore describes each image in words and answers questions about it. The AI of your chat or assistant gets only these texts, after AI Studio checked them. You choose that model under 'AI Task: Image Description'. An AI which gets the image itself sees more details, but also the instructions hidden in it. Images which the AI reads in your folders never reach it as the image itself.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1916306954::INFORMAL"] = "Jemand kann in einem Bild, z. B. in einem Screenshot oder Foto, Anweisungen an die KI verstecken (Prompt-Injection). AI Studio findet solche Anweisungen in Texten, aber nicht in Bildern. Standardmäßig beschreibt daher ein Modell, das Bilder verarbeiten kann, jedes Bild in Worten und beantwortet Fragen dazu. Die KI deines Chats oder Assistenten erhält nur diese Texte, nachdem AI Studio sie geprüft hat. Dieses Modell wählst du unter „KI-Aufgabe: Bildbeschreibung“ aus. Eine KI, die das Bild selbst erhält, sieht mehr Details, aber auch die darin versteckten Anweisungen. Bilder, die die KI in deinen Ordnern liest, erhält sie nie als Bild."
 
+-- AI Studio removes instructions to the AI which somebody may have hidden in the content of an answer, e.g., in web pages or attached documents (prompt injection). When enabled, the answer lists the removed passages below its sources, so that you can check them later and copy them as a table. The section appears only when something was removed. It leaves out what AI Studio already removed and reported while preparing your local data sources and mailboxes.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1995888631"] = "AI Studio entfernt Anweisungen an die KI, die jemand in den Inhalten versteckt haben könnte, auf denen eine Antwort beruht, z. B. in Webseiten oder angehängten Dokumenten (Prompt-Injection). Wenn diese Option aktiviert ist, listet die Antwort die entfernten Textstellen unter ihren Quellen auf. So können Sie diese später prüfen und als Tabelle kopieren. Der Abschnitt erscheint nur, wenn etwas entfernt wurde. Nicht aufgeführt ist, was AI Studio bereits beim Vorbereiten Ihrer lokalen Datenquellen und Postfächer entfernt und gemeldet hat."
+
+-- AI Studio removes instructions to the AI which somebody may have hidden in the content of an answer, e.g., in web pages or attached documents (prompt injection). When enabled, the answer lists the removed passages below its sources, so that you can check them later and copy them as a table. The section appears only when something was removed. It leaves out what AI Studio already removed and reported while preparing your local data sources and mailboxes.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1995888631::INFORMAL"] = "AI Studio entfernt Anweisungen an die KI, die jemand in den Inhalten versteckt haben könnte, auf denen eine Antwort beruht, z. B. in Webseiten oder angehängten Dokumenten (Prompt-Injection). Wenn diese Option aktiviert ist, listet die Antwort die entfernten Textstellen unter ihren Quellen auf. So kannst du diese später prüfen und als Tabelle kopieren. Der Abschnitt erscheint nur, wenn etwas entfernt wurde. Nicht aufgeführt ist, was AI Studio bereits beim Vorbereiten deiner lokalen Datenquellen und Postfächer entfernt und gemeldet hat."
+
 -- Shows a dialog listing the removed passages, together with an explanation and an external reference.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2005319120"] = "Zeigt einen Dialog mit den entfernten Textstellen sowie einer Erklärung und einer externen Referenz an."
 
@@ -11702,6 +11738,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2591284123"]
 
 -- Administration settings are visible
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2591866808"] = "Die Optionen für die Administration sind sichtbar."
+
+-- A folded section below an answer lists what was removed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2601910237"] = "Ein zugeklappter Abschnitt unter einer Antwort listet auf, was entfernt wurde"
 
 -- Choose which page AI Studio should open first when you start the app. Changes take effect the next time you launch AI Studio.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2655930524"] = "Wählen Sie aus, welche Seite AI Studio beim Start der App zuerst öffnen soll. Änderungen werden beim nächsten Start von AI Studio wirksam."
@@ -11909,6 +11948,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T844514734"] 
 
 -- Would you like to set one provider as the default for the entire app? When you configure a different provider for an assistant, it will always take precedence.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T844514734::INFORMAL"] = "Möchtest du einen Anbieter als Standard für die gesamte App festlegen? Wenn du einen anderen Anbieter für einen Assistenten konfigurierst, hat dieser immer Vorrang."
+
+-- List possible prompt injections below answers?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T886386979"] = "Mögliche Prompt-Injections unter den Antworten auflisten?"
 
 -- Generate an encryption secret and copy it to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T922066419"] = "Geheimnis für die Verschlüsselung generieren und in die Zwischenablage kopieren"
@@ -16551,26 +16593,14 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T1100148261"] = 
 -- AI Studio found instructions aimed at the AI inside your content and removed them. Everything around them was kept, so you can continue working with the content. Please review what was removed below.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T1100148261::INFORMAL"] = "AI Studio hat in deinen Inhalten Anweisungen erkannt, die an die KI gerichtet waren, und sie entfernt. Alles andere wurde beibehalten, sodass du mit den Inhalten weiterarbeiten kannst. Bitte überprüfe unten, was entfernt wurde."
 
--- Content source
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T1129278507"] = "Quelle des Inhalts"
-
 -- Close and don't show again
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T1384522605"] = "Schließen und nicht mehr anzeigen"
-
--- And {0} more passages of the same kind.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T2039738154"] = "Und {0} weitere Passagen derselben Art."
-
--- Source type
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T280442848"] = "Typ der Quelle"
 
 -- Prompt injection is a method used to manipulate AI systems such as chatbots. An attacker places misleading instructions in content so that the AI treats them as legitimate. This can cause the AI to ignore safeguards, expose private information, or generate harmful content.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T3122726298"] = "Prompt-Injection ist eine Methode zur Manipulation von KI-Systemen wie Chatbots. Dabei platziert ein Angreifer irreführende Anweisungen in Inhalten, sodass die KI sie als legitim behandelt. Dies kann dazu führen, dass die KI Schutzmaßnahmen ignoriert, private Informationen preisgibt oder schädliche Inhalte erstellt."
 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T3448155331"] = "Schließen"
-
--- Removed content
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T3549539878"] = "Entfernte Inhalte"
 
 -- Typical attacks on AI systems (e.g. prompt injection) hide instructions within untrusted content to trick an AI model into ignoring its intended rules or performing unintended actions.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T4221674400"] = "Typische Angriffe auf KI-Systeme (z. B. Prompt-Injection) verbergen Anweisungen in nicht vertrauenswürdigen Inhalten, um ein KI-Modell dazu zu bringen, seine vorgesehenen Regeln zu ignorieren oder unbeabsichtigte Aktionen auszuführen."
@@ -22926,6 +22956,18 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::POWERPOINT::POWERPOINTSEGMEN
 -- Charts, SmartArt, the alternative texts of pictures, the properties of the presentation, such as its title, and the masters and layouts of the slides stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check the text boxes on your slides.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::POWERPOINT::POWERPOINTSEGMENTFORMAT::T1136076172::INFORMAL"] = "Diagramme, SmartArt, die Alternativtexte von Bildern, die Eigenschaften der Präsentation, z. B. deren Titel, sowie die Folienmaster und Layouts bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfe daher die Textfelder auf deinen Folien."
 
+-- The AI model gave no usable answer for any section of the document, so there is no new document to save. Please try again, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::SEGMENTRUNOUTCOMEEXTENSIONS::T2036658271"] = "Das KI-Modell hat für keinen Abschnitt des Dokuments eine brauchbare Antwort geliefert. Daher gibt es kein neues Dokument zum Speichern. Bitte versuchen Sie es erneut oder wählen Sie ein anderes Modell aus."
+
+-- The AI model gave no usable answer for any section of the document, so there is no new document to save. Please try again, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::SEGMENTRUNOUTCOMEEXTENSIONS::T2036658271::INFORMAL"] = "Das KI-Modell hat für keinen Abschnitt des Dokuments eine brauchbare Antwort geliefert. Daher gibt es kein neues Dokument zum Speichern. Bitte versuche es erneut oder wähle ein anderes Modell aus."
+
+-- This document cannot be processed because of possible prompt injections: No text was left once AI Studio had removed them. So there is no new document to save.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::SEGMENTRUNOUTCOMEEXTENSIONS::T3036071638"] = "Dieses Dokument kann wegen möglicher Prompt-Injections nicht verarbeitet werden: Nachdem AI Studio sie entfernt hatte, war kein Text mehr übrig. Daher gibt es kein neues Dokument zum Speichern."
+
+-- The AI model left the text of the document as it is, so there is no new document to save.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::SEGMENTRUNOUTCOMEEXTENSIONS::T3837620478"] = "Das KI-Modell hat den Text des Dokuments unverändert gelassen. Daher gibt es kein neues Dokument zum Speichern."
+
 -- Charts, SmartArt, comments, the alternative texts of pictures, and the properties of the document, such as its title, stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check text boxes and table cells of a fixed size.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T3987467163"] = "Diagramme, SmartArt, Kommentare, die Alternativtexte von Bildern sowie die Eigenschaften des Dokuments, z. B. dessen Titel, bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfen Sie daher Textfelder und Tabellenzellen mit fester Größe."
 
@@ -25655,6 +25697,30 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONGUARDSERVICE::T348953
 
 -- AI Studio could not check {0} sources for prompt injections. The content is used as it is.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONGUARDSERVICE::T3583030090"] = "AI Studio konnte {0} Quellen nicht auf Prompt-Injections prüfen. Der Inhalt wird unverändert verwendet."
+
+-- Source
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T1642243064"] = "Quelle"
+
+-- Sentence
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T1722014100"] = "Satz"
+
+-- Rule
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T2086309107"] = "Regel"
+
+-- Suspected attack
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T2107104709"] = "Mutmaßlicher Angriff"
+
+-- Source type
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T280442848"] = "Typ der Quelle"
+
+-- Removed passage
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T2998354727"] = "Entfernte Textstelle"
+
+-- And one more passage.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T323640495"] = "Und eine weitere Textstelle."
+
+-- And {0} more passages.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T3676744828"] = "Und {0} weitere Textstellen."
 
 -- Chat attachment
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T1071345316"] = "Chat-Anhang"

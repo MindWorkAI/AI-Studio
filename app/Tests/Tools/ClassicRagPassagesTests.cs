@@ -61,6 +61,8 @@ public sealed class ClassicRagPassagesTests
 
     private FakeRuntime runtime = null!;
     private RustService rustService = null!;
+    private PromptInjectionGuardService guardService = null!;
+    private PromptInjectionReportingScope reportingScope = null!;
     private ServiceProvider serviceProvider = null!;
     private IServiceProvider previousServiceProvider = null!;
 
@@ -70,17 +72,19 @@ public sealed class ClassicRagPassagesTests
         this.runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
         this.rustService = new RustService(this.runtime);
         var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
-        var guardService = new PromptInjectionGuardService(this.rustService, settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+        this.guardService = new PromptInjectionGuardService(this.rustService, settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
 
         this.previousServiceProvider = Program.SERVICE_PROVIDER;
-        this.serviceProvider = new ServiceCollection().AddSingleton(settingsManager).AddSingleton(guardService).AddSingleton(tokenCounter).BuildServiceProvider();
+        this.serviceProvider = new ServiceCollection().AddSingleton(settingsManager).AddSingleton(this.guardService).AddSingleton(tokenCounter).BuildServiceProvider();
         Program.SERVICE_PROVIDER = this.serviceProvider;
+        this.reportingScope = this.guardService.BeginAction();
     }
 
     [TearDown]
-    public void RestoreApplicationState()
+    public async Task RestoreApplicationState()
     {
+        await this.reportingScope.DisposeAsync();
         Program.SERVICE_PROVIDER = this.previousServiceProvider;
         this.serviceProvider.Dispose();
         this.rustService.Dispose();
@@ -94,7 +98,7 @@ public sealed class ClassicRagPassagesTests
         var manual = TextContext("manual.pdf", "The stage plan is described here.");
         var chatThread = new ChatThread { ChatId = Guid.NewGuid() };
 
-        var augmentation = await new AugmentationOne().ProcessAsync(new NoProvider(), CHAT_MODEL, new ContentText { Text = "Where is the mixing console?" }, chatThread, [[handbook], [manual]]);
+        var augmentation = await new AugmentationOne().ProcessAsync(new NoProvider(), CHAT_MODEL, new ContentText { Text = "Where is the mixing console?" }, chatThread, [[handbook], [manual]], this.reportingScope);
 
         using (Assert.EnterMultipleScope())
         {
@@ -103,6 +107,23 @@ public sealed class ClassicRagPassagesTests
             Assert.That(augmentation.ChatThread.AugmentedData, Does.Contain("# Retrieval context 2 of 2\n"));
             Assert.That(this.runtime.FilteredBatches, Has.Count.EqualTo(1), "All contexts are filtered together, in one request.");
             Assert.That(this.runtime.FilteredTexts, Has.Count.EqualTo(4), "Each description and each matched text is filtered once, and nothing a second time on its own.");
+        }
+    }
+
+    [Test]
+    public async Task TheAnswerListsWhatWasRemovedFromThePassages()
+    {
+        var answer = new ContentText();
+        var chatThread = new ChatThread { ChatId = Guid.NewGuid() };
+        await using var action = this.guardService.BeginAction(recordInto: answer);
+
+        await new AugmentationOne().ProcessAsync(new NoProvider(), CHAT_MODEL, new ContentText { Text = "Where is the mixing console?" }, chatThread, [[TextContext("Größe 日本.pdf", $"The mixing console. {SUSPICIOUS_PASSAGE}")], [TextContext("manual.pdf", "The stage plan is described here.")]], action);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.PromptInjections, Has.Count.EqualTo(1), "Only one of the documents held something suspicious.");
+            Assert.That(answer.PromptInjections.SingleOrDefault()?.SourceName, Does.EndWith(": Größe 日本.pdf"));
+            Assert.That(chatThread.AugmentedData, Does.Not.Contain(SUSPICIOUS_PASSAGE));
         }
     }
 
@@ -118,7 +139,7 @@ public sealed class ClassicRagPassagesTests
         warnings.Register();
         try
         {
-            var augmentation = await new AugmentationOne().ProcessAsync(new KnownWindowProvider(SMALL_CONTEXT_WINDOW), CHAT_MODEL, new ContentText { Text = "Where is the mixing console?" }, chatThread, [[handbookIntroduction, handbookResults], [manual]]);
+            var augmentation = await new AugmentationOne().ProcessAsync(new KnownWindowProvider(SMALL_CONTEXT_WINDOW), CHAT_MODEL, new ContentText { Text = "Where is the mixing console?" }, chatThread, [[handbookIntroduction, handbookResults], [manual]], this.reportingScope);
 
             using (Assert.EnterMultipleScope())
             {
@@ -148,7 +169,7 @@ public sealed class ClassicRagPassagesTests
         var minutes = TextContext("minutes.pdf", LongText("The confidential minutes."));
         var chatThread = new ChatThread { ChatId = Guid.NewGuid() };
 
-        var augmentation = await new AugmentationOne().ProcessAsync(new KnownWindowProvider(SMALL_CONTEXT_WINDOW), CHAT_MODEL, new ContentText { Text = "What did the board decide?" }, chatThread, [[papers], [minutes]]);
+        var augmentation = await new AugmentationOne().ProcessAsync(new KnownWindowProvider(SMALL_CONTEXT_WINDOW), CHAT_MODEL, new ContentText { Text = "What did the board decide?" }, chatThread, [[papers], [minutes]], this.reportingScope);
         AISrcSelWithRetCtxVal.RequireOutboundDataRestriction(chatThread, [PUBLIC_PAPERS, CONFIDENTIAL_MINUTES], augmentation.PassageCounts, OutboundDataRestriction.UNRESTRICTED);
 
         using (Assert.EnterMultipleScope())
@@ -171,7 +192,7 @@ public sealed class ClassicRagPassagesTests
         warnings.Register();
         try
         {
-            var augmentation = await new AugmentationOne().ProcessAsync(new KnownWindowProvider(LARGE_CONTEXT_WINDOW), CHAT_MODEL, new ContentText { Text = "Where is the mixing console?" }, chatThread, [[handbookIntroduction, handbookResults], [manual]]);
+            var augmentation = await new AugmentationOne().ProcessAsync(new KnownWindowProvider(LARGE_CONTEXT_WINDOW), CHAT_MODEL, new ContentText { Text = "Where is the mixing console?" }, chatThread, [[handbookIntroduction, handbookResults], [manual]], this.reportingScope);
 
             using (Assert.EnterMultipleScope())
             {
@@ -200,7 +221,7 @@ public sealed class ClassicRagPassagesTests
         var manual = TextContext("manual.pdf", LongText("The stage plan of the manual."));
         var chatThread = new ChatThread { ChatId = Guid.NewGuid() };
 
-        var augmentation = await new AugmentationOne().ProcessAsync(new KnownWindowProvider(SMALL_CONTEXT_WINDOW), CHAT_MODEL, new ContentText { Text = "Where is the mixing console?" }, chatThread, [[handbook], [manual]]);
+        var augmentation = await new AugmentationOne().ProcessAsync(new KnownWindowProvider(SMALL_CONTEXT_WINDOW), CHAT_MODEL, new ContentText { Text = "Where is the mixing console?" }, chatThread, [[handbook], [manual]], this.reportingScope);
 
         using (Assert.EnterMultipleScope())
         {

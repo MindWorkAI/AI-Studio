@@ -37,7 +37,9 @@ operation which selects data sources lives in `DataSourceChoice/`.
   `ChatThread.RuntimeImagesAreNative`, and nothing else may, see "Attached Images" in `documentation/Tools.md`.
   So an operation gets images only when its task is to turn them into text, and its caller lets the prompt
   injection filter read that text before another model does, as `ImageDescriptionService` does.
-- **`AIOperationContext`** - what a call runs with apart from its request, the provider above all.
+- **`AIOperationContext`** - what a call runs with apart from its request, the provider above all. An operation
+  which filters content by itself, such as the descriptions of data sources, does so within its `ReportingScope`, so
+  that the answer of the chat lists what was removed.
 - **`GetProviderSettings(SettingsManager)`** - every operation declares this public static method, which
   reads its preferred provider and its minimum confidence fresh on every call. It is static, so that a service
   learns which provider would run without an instance. `AIOperationsAreStatelessTests` checks that it exists.

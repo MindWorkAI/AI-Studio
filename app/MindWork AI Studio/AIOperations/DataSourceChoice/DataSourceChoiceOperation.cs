@@ -132,7 +132,7 @@ public sealed class DataSourceChoiceOperation(ILogger<DataSourceChoiceOperation>
         availableDataSources.AppendLineLF("The following data sources are available for selection:");
         foreach (var dataSource in request.DataSources)
         {
-            var description = await descriptionService.GetDescriptionAsync(dataSource, token);
+            var description = await descriptionService.GetDescriptionAsync(dataSource, context.ReportingScope, token);
             var descriptionPart = string.IsNullOrWhiteSpace(description) ? string.Empty : $", description='{description}'";
             switch (dataSource)
             {

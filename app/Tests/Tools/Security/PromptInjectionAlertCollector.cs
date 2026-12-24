@@ -13,7 +13,7 @@ namespace AIStudio.Tests.Tools.Security;
 /// <param name="labelPrefix">How the labels of the sources of the test begin.</param>
 internal sealed class PromptInjectionAlertCollector(string labelPrefix) : IMessageBusReceiver
 {
-    private readonly ConcurrentQueue<IReadOnlyList<PromptInjectionScanResult>> alerts = new();
+    private readonly ConcurrentQueue<IReadOnlyList<PromptInjectionRecord>> alerts = new();
 
     /// <summary>
     /// The labels of the sources in each alert, in the order the alerts arrived.
@@ -23,9 +23,9 @@ internal sealed class PromptInjectionAlertCollector(string labelPrefix) : IMessa
     /// <summary>
     /// Each alert as what it tells the user per source, in the order the alerts arrived.
     /// </summary>
-    public IReadOnlyList<IReadOnlyList<string>> Reports => this.alerts.Select(results => results.Select(result => Describe(result.Source.Label, result.RedactedCount, result.Findings.Select(finding => finding.Snippet))).ToList()).ToList();
+    public IReadOnlyList<IReadOnlyList<string>> Reports => this.alerts.Select(results => results.Select(result => Describe(result.Source.Label, result.RedactedCount, result.Findings.Select(finding => finding.Removed))).ToList()).ToList();
 
-    public static string Describe(string label, int redactedCount, IEnumerable<string> snippets) => $"{label}: {redactedCount} passage(s), {string.Join(" | ", snippets)}";
+    public static string Describe(string label, int redactedCount, IEnumerable<string> removedPassages) => $"{label}: {redactedCount} passage(s), {string.Join(" | ", removedPassages)}";
 
     /// <summary>
     /// Starts collecting the alerts which the message bus delivers.

@@ -40,5 +40,5 @@ internal sealed class WordSegmentFormat : OpenXmlSegmentFormat<WordprocessingDoc
     protected override DocumentSegment SegmentOf(WordParagraph paragraph) => paragraph.Segment;
 
     /// <inheritdoc />
-    protected override bool Write(WordParagraph paragraph, string newText, string languageTag) => WordParagraphWriter.Write(paragraph, newText, languageTag);
+    protected override bool Write(WordParagraph paragraph, SegmentReplacement replacement, string languageTag) => WordParagraphWriter.Write(paragraph, replacement, languageTag);
 }

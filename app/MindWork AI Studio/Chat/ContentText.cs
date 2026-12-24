@@ -21,7 +21,7 @@ namespace AIStudio.Chat;
 /// <summary>
 /// Text content in the chat.
 /// </summary>
-public sealed class ContentText : IContent
+public sealed class ContentText : IContent, IPromptInjectionRecorder
 {
     private static readonly ILogger<ContentText> LOGGER = Program.LOGGER_FACTORY.CreateLogger<ContentText>();
     
@@ -177,6 +177,38 @@ public sealed class ContentText : IContent
         // The passages first, so that every source the user interface finds has its passages:
         this.SourcePassages = mergedPassages;
         this.Sources = mergedSources;
+    }
+
+    /// <summary>
+    /// The possible prompt injections removed from the content this answer rests on, with one record per source.
+    /// </summary>
+    /// <remarks>
+    /// Stored with the answer, so the user can still read them after the chat was reloaded. Meant for
+    /// the user alone: the quotes are what the filter kept away from the AI, so they go into no
+    /// request. Replaced as a whole rather than changed, since the user interface may read the list
+    /// meanwhile.
+    /// </remarks>
+    public List<PromptInjectionRecord> PromptInjections { get; set; } = [];
+
+    private readonly Lock promptInjectionsLock = new();
+
+    /// <summary>
+    /// The results noted for this answer so far, to tell apart one which comes in twice.
+    /// </summary>
+    /// <remarks>
+    /// Every round of a request with tools reads the attached documents anew, and a tool may read one
+    /// page twice. Read and written under the lock only.
+    /// </remarks>
+    private readonly HashSet<PromptInjectionScanResult> recordedPromptInjections = [];
+
+    /// <inheritdoc />
+    public void RecordPromptInjections(PromptInjectionScanResult result)
+    {
+        lock (this.promptInjectionsLock)
+        {
+            if (this.recordedPromptInjections.Add(result))
+                this.PromptInjections = this.PromptInjections.Including(result);
+        }
     }
 
     /// <summary>
@@ -756,6 +788,7 @@ public sealed class ContentText : IContent
         EndedWithoutAnswer = this.EndedWithoutAnswer,
         Sources = [..this.Sources],
         SourcePassages = [..this.SourcePassages],
+        PromptInjections = [..this.PromptInjections],
         FileAttachments = [..this.FileAttachments],
         RuntimeImageQuestion = this.RuntimeImageQuestion,
         WebAddressesFromTools = new HashSet<string>(this.WebAddressesFromTools, StringComparer.Ordinal),

@@ -283,6 +283,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                             toolCallCount,
                             context.ProviderSettings,
                             progress.Report,
+                            context.CurrentAssistantContent,
                             token);
                     }
 

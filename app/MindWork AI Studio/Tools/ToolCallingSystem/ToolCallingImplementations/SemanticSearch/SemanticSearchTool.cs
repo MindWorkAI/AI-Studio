@@ -198,9 +198,14 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
         if (!offered.IsSearchable)
             return null;
 
-        var descriptions = await Task.WhenAll(offered.Searchable.Select(dataSource => descriptionService.GetDescriptionAsync(dataSource, token)));
+        // The server of a data source writes its description, and the answer rests on it even when the model searches nothing:
+        await using var reportingScope = guardService.BeginAction(recordInto: context.ChatThread.Blocks.AnswerBeingWritten);
+        var descriptions = await this.GetDescriptionsAsync(offered.Searchable, reportingScope, token);
         return DescribeDataSources(definition.Function, offered.Searchable.Zip(descriptions).ToList(), offered.Unreachable);
     }
+
+    private Task<string[]> GetDescriptionsAsync(IReadOnlyList<IDataSource> dataSources, PromptInjectionReportingScope reportingScope, CancellationToken token) =>
+        Task.WhenAll(dataSources.Select(dataSource => descriptionService.GetDescriptionAsync(dataSource, reportingScope, token)));
 
     /// <summary>
     /// The data sources of the chat which the provider may search, in the order they are offered.
@@ -416,7 +421,7 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
             thread = thread with { Blocks = thread.Blocks[..^1] };
 
         SemanticSearchResult result;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
             result = await SearchAsync(request, (dataSource, page) => this.RetrievePageAsync(dataSource, request.Query, page, thread, token), guardService, reportingScope, token);
 
         var dataSourceResults = new JsonArray();

@@ -8,11 +8,6 @@ namespace AIStudio.Assistants;
 
 public abstract partial class DocumentAssistantBase<TSettings>
 {
-    /// <summary>
-    /// How many texts go through the prompt injection filter in one request to the runtime.
-    /// </summary>
-    private const int FILTER_CHUNK_SIZE = 200;
-
     [Inject]
     private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
@@ -21,7 +16,7 @@ public abstract partial class DocumentAssistantBase<TSettings>
     private bool isSavingDocument;
 
     /// <summary>
-    /// Whether the run which just ended worked on a document, which the user gets to save right away.
+    /// Whether the run which just ended changed a document, which the user gets to save right away.
     /// </summary>
     private bool offerSavingDocument;
 
@@ -104,41 +99,42 @@ public abstract partial class DocumentAssistantBase<TSettings>
         }
 
         // The texts of the document are content of a file, which the user hears about once, when the whole run is over:
-        await using var promptInjectionScope = this.PromptInjectionGuard.BeginAction();
-        var filteredKeys = await this.FindFilteredSegmentsAsync(segmentsWithWords, sourcePath, promptInjectionScope);
+        var removedPassages = new PromptInjectionResults();
+        await using var promptInjectionScope = this.PromptInjectionGuard.BeginAction(recordInto: removedPassages);
+        var filteredSegments = await FilteredSegments.FilterAsync(segmentsWithWords, PromptInjectionSource.FileContent(sourcePath), this.TB("[AI Studio removed suspicious content here]"), request.ChangesLanguage, this.PromptInjectionGuard, promptInjectionScope);
 
-        var batches = SegmentBatchPlanner.Plan(segmentsWithWords.Where(segment => !filteredKeys.Contains(segment.Key)));
+        var batches = SegmentBatchPlanner.Plan(filteredSegments.ForModel);
         var transformer = new SegmentTransformer(request.Instructions, (batchRequest, requestToken) => this.AskInPrivateThreadAsync(request.SystemPrompt, batchRequest, requestToken), this.Logger);
-        var outcomes = new Dictionary<string, SegmentOutcome>(await transformer.TransformAsync(batches, progress => this.PublishDocumentProgressAsync(progress), token), StringComparer.Ordinal);
-        foreach (var key in filteredKeys)
-            outcomes[key] = SegmentOutcome.FILTERED;
+        var results = filteredSegments.ResultsOf(await transformer.TransformAsync(batches, progress => this.PublishDocumentProgressAsync(progress), token));
+        this.Logger.LogInformation("The assistant '{AssistantTitle}' worked on {TransformedCount} sections of '{DocumentPath}' in {BatchCount} batches; {FilteredCount} had nothing left after the prompt injection filter, {FailedCount} failed, and {NoticeCount} got a notice in place of a suspicious passage.", this.Title, results.CountOf(SegmentStatus.TRANSFORMED), sourcePath, batches.Count, results.CountOf(SegmentStatus.FILTERED), results.CountOf(SegmentStatus.FAILED), results.CountWithNotices());
 
-        var results = new SegmentResults(outcomes);
-        this.Logger.LogInformation("The assistant '{AssistantTitle}' worked on {TransformedCount} sections of '{DocumentPath}' in {BatchCount} batches; {FilteredCount} were filtered, and {FailedCount} failed.", this.Title, results.CountOf(SegmentStatus.TRANSFORMED), sourcePath, batches.Count, results.CountOf(SegmentStatus.FILTERED), results.CountOf(SegmentStatus.FAILED));
-
-        this.editedDocument = new(sourcePath, results, request.LanguageTag, request.Label);
-        this.offerSavingDocument = true;
+        this.editedDocument = new(sourcePath, results, request.LanguageTag, request.Label, removedPassages.ToRecords());
+        await this.OfferSavingOrExplainAsync(results.Outcome);
     }
 
     /// <summary>
-    /// Passes the texts of the document through the prompt injection filter.
+    /// Has the new document saved once the run is over, or tells the user why there is none.
     /// </summary>
-    /// <returns>The texts the filter changed, which stay as they are and never reach the model.</returns>
-    private async Task<HashSet<string>> FindFilteredSegmentsAsync(IReadOnlyList<DocumentSegment> segments, string sourcePath, PromptInjectionReportingScope scope)
+    /// <remarks>
+    /// The summary below the submit button keeps showing the reason.
+    /// </remarks>
+    /// <param name="outcome">Whether the model changed the document.</param>
+    private async Task OfferSavingOrExplainAsync(SegmentRunOutcome outcome)
     {
-        var filteredKeys = new HashSet<string>(StringComparer.Ordinal);
-        var source = PromptInjectionSource.FileContent(sourcePath);
-        foreach (var chunk in segments.Chunk(FILTER_CHUNK_SIZE))
+        switch (outcome)
         {
-            var sanitizedTexts = await this.PromptInjectionGuard.SanitizeAsync(chunk.Select(segment => new PromptInjectionText(segment.Key, source)).ToList(), scope);
-            for (var index = 0; index < chunk.Length; index++)
-            {
-                if (!string.Equals(sanitizedTexts[index], chunk[index].Key, StringComparison.Ordinal))
-                    filteredKeys.Add(chunk[index].Key);
-            }
-        }
+            case SegmentRunOutcome.CHANGED:
+                this.offerSavingDocument = true;
+                break;
 
-        return filteredKeys;
+            case SegmentRunOutcome.NOTHING_CHANGED:
+                await this.MessageBus.SendInfo(new(AppIcons.DOCUMENT, outcome.NoNewDocumentReason));
+                break;
+
+            default:
+                await this.MessageBus.SendWarning(new(AppIcons.DOCUMENT, outcome.NoNewDocumentReason));
+                break;
+        }
     }
 
     private async Task PublishDocumentProgressAsync(SegmentProgress? progress)

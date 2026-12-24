@@ -1,10 +1,18 @@
 namespace AIStudio.Tools.Security;
 
+/// <summary>
+/// Where filtered content came from.
+/// </summary>
+/// <param name="Kind">What kind of source it is.</param>
+/// <param name="Label">The whole name of the source, such as the path of a file.</param>
 public readonly record struct PromptInjectionSource(PromptInjectionSourceKind Kind, string Label)
 {
-    public string NotificationLabel => this.Kind is PromptInjectionSourceKind.FILE_CONTENT or PromptInjectionSourceKind.CHAT_ATTACHMENT
-        ? Path.GetFileName(this.Label)
-        : this.Label;
+    /// <summary>
+    /// The short name of the source, which tells the user what it was without giving away where they keep it.
+    /// </summary>
+    public string NotificationLabel { get; init; } = Kind is PromptInjectionSourceKind.FILE_CONTENT or PromptInjectionSourceKind.CHAT_ATTACHMENT
+        ? Path.GetFileName(Label)
+        : Label;
 
     public static PromptInjectionSource WebContent(string url) => new(PromptInjectionSourceKind.WEB_CONTENT, url);
 
@@ -12,7 +20,15 @@ public readonly record struct PromptInjectionSource(PromptInjectionSourceKind Ki
 
     public static PromptInjectionSource ChatAttachment(string filePath) => new(PromptInjectionSourceKind.CHAT_ATTACHMENT, filePath);
 
-    public static PromptInjectionSource RetrievalContext(string dataSourceName, string path) => new(PromptInjectionSourceKind.RETRIEVAL_CONTEXT, $"{dataSourceName}: {path}");
+    /// <summary>
+    /// A passage found in a data source.
+    /// </summary>
+    /// <param name="dataSourceName">The name of the data source.</param>
+    /// <param name="path">Where the passage is, such as the path of a file, the address of a page, or whatever an ERI server names.</param>
+    public static PromptInjectionSource RetrievalContext(string dataSourceName, string path) => new(PromptInjectionSourceKind.RETRIEVAL_CONTEXT, $"{dataSourceName}: {path}")
+    {
+        NotificationLabel = LastPartOf(path) is { Length: > 0 } name ? $"{dataSourceName}: {name}" : dataSourceName,
+    };
 
     public static PromptInjectionSource DataSourceDescription(string dataSourceName) => new(PromptInjectionSourceKind.DATA_SOURCE_DESCRIPTION, dataSourceName);
 
@@ -67,4 +83,13 @@ public readonly record struct PromptInjectionSource(PromptInjectionSourceKind Ki
     /// </remarks>
     /// <param name="folderName">The name of the folder, as the user knows it.</param>
     public static PromptInjectionSource FileNames(string folderName) => new(PromptInjectionSourceKind.FILE_NAMES, folderName);
+
+    /// <summary>
+    /// The last part of a path, whichever system wrote it: an ERI server may run on another one.
+    /// </summary>
+    private static string LastPartOf(string path)
+    {
+        var trimmedPath = path.TrimEnd('/', '\\');
+        return trimmedPath[(trimmedPath.LastIndexOfAny(['/', '\\']) + 1)..];
+    }
 }

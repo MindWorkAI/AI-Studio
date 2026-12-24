@@ -32,6 +32,6 @@ internal sealed class MailTexts
     }
 
     /// <param name="guardService">The prompt injection filter.</param>
-    /// <param name="reportingScope">The action the texts belong to, when it filters more than once; without one, the user hears right away what was filtered.</param>
-    public async Task SanitizeAsync(PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope = null) => this.sanitizedTexts = await guardService.SanitizeAsync(this.texts, reportingScope);
+    /// <param name="reportingScope">The action the texts belong to, usually the call of the tool; without one, the user hears right away what was filtered.</param>
+    public async Task SanitizeAsync(PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope) => this.sanitizedTexts = await guardService.SanitizeAsync(this.texts, reportingScope);
 }

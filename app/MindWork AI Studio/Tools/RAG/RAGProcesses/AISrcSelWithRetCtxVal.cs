@@ -7,6 +7,7 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG.AugmentationProcesses;
 using AIStudio.Tools.RAG.DataSourceSelectionProcesses;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -104,6 +105,13 @@ public sealed class AISrcSelWithRetCtxVal : IRagProcess
             // this block before we call some parts of the RAG process:
             //
             var chatThreadWithoutWaitingAIBlock = chatThread with { Blocks = chatThread.Blocks[..^1] };
+
+            //
+            // One report for everything the filter removes while the data sources are searched. The
+            // answer keeps it as well, since it rests on that content:
+            //
+            var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
+            await using var reportingScope = guardService.BeginAction(recordInto: chatThread.Blocks[^1].Content as ContentText);
             
             //
             // When the user wants to bind data sources to the chat, we
@@ -121,7 +129,7 @@ public sealed class AISrcSelWithRetCtxVal : IRagProcess
             if (chatThread.DataSourceOptions.AutomaticDataSourceSelection)
             {
                 var dataSourceSelectionProcess = new AISrcSelWithDynHeur();
-                var result = await dataSourceSelectionProcess.SelectDataSourcesAsync(provider, lastUserPrompt, chatThread, dataSources, token);
+                var result = await dataSourceSelectionProcess.SelectDataSourcesAsync(provider, lastUserPrompt, chatThread, dataSources, reportingScope, token);
                 proceedWithRAG = result.ProceedWithRAG;
                 selectedDataSources = result.SelectedDataSources;
             }
@@ -225,7 +233,7 @@ public sealed class AISrcSelWithRetCtxVal : IRagProcess
             if (proceedWithRAG)
             {
                 var augmentationProcess = new AugmentationOne();
-                var augmentation = await augmentationProcess.ProcessAsync(provider, chatModel, lastUserPrompt, chatThread, dataContexts, token);
+                var augmentation = await augmentationProcess.ProcessAsync(provider, chatModel, lastUserPrompt, chatThread, dataContexts, reportingScope, token);
                 chatThread = augmentation.ChatThread;
                 usedContexts = augmentation.UsedContexts;
 

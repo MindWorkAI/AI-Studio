@@ -31,15 +31,17 @@ pub mod api;
 
 mod decode;
 pub(crate) mod normalize;
+mod quote;
 mod reference;
 mod rules;
 
 use normalize::MappedText;
+use quote::Quote;
 use reference::{sentence_around, Reading};
 use regex::Regex;
 use rules::{Evidence, Redaction, StructuralRule, PHRASE_RULES, STRUCTURAL, STRUCTURAL_COMPACT, TYPOGLYCEMIA_KEYWORDS};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
 /// What replaces a redacted passage.
@@ -75,21 +77,9 @@ pub const CONTEXT_BYTES: usize = OVERLAP_BYTES;
 /// once as new text and once as overlap.
 const SCAN_BATCH_BYTES: usize = 8_192;
 
-/// The most findings reported for one document. The report explains to a user what was
-/// found; past a handful more entries add no insight, while redaction continues regardless.
-const MAX_FINDINGS: usize = 8;
-
-/// How much of the surrounding sentence a finding quotes.
-const MAX_SNIPPET_LENGTH: usize = 240;
-
-/// How many characters before and behind a match are searched for the ends of its sentence.
-const SENTENCE_REACH: usize = 1_000;
-
-/// How many characters before a match a quote begins when its sentence begins nowhere near.
-const LEAD_LENGTH: usize = 80;
-
-/// Where a quoted finding is cut off, so the snippet shows a sentence rather than a fragment.
-const SENTENCE_BOUNDARIES: [char; 5] = ['.', '!', '?', '\r', '\n'];
+/// The most findings quoted for one document. Past a dozen, further quotes add no insight, while the
+/// filter goes on and counts all of them.
+const MAX_FINDINGS: usize = 12;
 
 /// The family of a detected prompt-injection rule.
 ///
@@ -127,17 +117,18 @@ pub enum TextKind {
     Names,
 }
 
-/// One detected injection attempt, as reported to the .NET app.
+/// One removed passage, as reported to the .NET app.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Finding {
-    /// Which rule matched, e.g. `instruction_override`.
-    pub rule_id: String,
+    /// Which rule matched, e.g. `instruction_override`. When several did, the one which covers most.
+    pub rule_id: Cow<'static, str>,
 
     /// The rule's family, e.g. `FindingCategory::Exfiltration`.
     pub category: FindingCategory,
 
-    /// The passage as it appeared in the document, for showing the user what was removed.
-    pub snippet: String,
+    /// The sentence around the passage as it appeared in the document.
+    #[serde(flatten)]
+    pub quote: Quote,
 }
 
 /// What the sanitizer saw across a whole document.
@@ -145,9 +136,9 @@ pub struct Finding {
 pub struct Report {
     pub findings: Vec<Finding>,
 
-    /// How many findings there were. May exceed `findings.len()`, which is capped, so the user
-    /// still learns the true extent of the filtering. Invisible characters removed on the way do
-    /// not count, see `Evidence::Never`.
+    /// How many passages were removed. May exceed `findings.len()`: those are capped, and passages
+    /// with the same quote share one. So the user still learns the true extent of the filtering.
+    /// Invisible characters removed on the way do not count, see `Evidence::Never`.
     pub redacted_count: usize,
 }
 
@@ -157,12 +148,59 @@ impl Report {
     }
 }
 
+/// What the filter made of a part of a text, see `sanitize_text_with_parts`.
+///
+/// The snake_case spelling is the wire format, which the .NET app reads.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PartKind {
+    /// The part stays.
+    Kept,
+
+    /// A passage which was removed, and which the user hears about.
+    Suspicious,
+
+    /// Characters which were removed without a word, see `Evidence::Never`.
+    Invisible,
+}
+
+/// A part of a text, as it stood in the text.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct FilteredPart {
+    pub kind: PartKind,
+    pub text: String,
+}
+
 /// A passage to remove, in byte offsets of the text being sanitized.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 struct Redactable {
     start: usize,
     end: usize,
     redaction: Redaction,
+
+    /// Why the user hears about the passage, or `None` when they do not.
+    hit: Option<Hit>,
+}
+
+impl Redactable {
+    /// A passage which is replaced with the marker and quoted as it stands in the text.
+    fn with_marker(start: usize, end: usize, rule_id: impl Into<Cow<'static, str>>, category: FindingCategory) -> Self {
+        Self { start, end, redaction: Redaction::Marker, hit: Some(Hit { rule_id: rule_id.into(), category, length: end - start, decoded: None }) }
+    }
+}
+
+/// What a rule found.
+#[derive(Debug)]
+struct Hit {
+    rule_id: Cow<'static, str>,
+    category: FindingCategory,
+
+    /// How much of the text the rule covers, in bytes.
+    length: usize,
+
+    /// The quote of a passage which spells its text in another way, such as base64. Quoting the
+    /// passage as it stands would explain nothing to the user.
+    decoded: Option<Quote>,
 }
 
 /// A match of a weak rule, in byte offsets of the text being sanitized. Whether it is a finding is
@@ -208,12 +246,7 @@ pub struct Sanitizer {
     unscanned_bytes: usize,
 
     findings: Vec<Finding>,
-    seen: HashSet<(String, String)>,
     redacted_count: usize,
-
-    /// The byte ranges of the scan buffer which the caller passes on, while a scan runs. A passage
-    /// outside of all of them lies in context alone, see `push_context`.
-    passed_on_spans: Vec<(usize, usize)>,
 
     /// How much text was scanned and how long it took, for the log line the extraction writes
     /// when it is done. Without it, a slow scan is only visible by reproducing it.
@@ -239,9 +272,7 @@ impl Sanitizer {
             pending_bytes: 0,
             unscanned_bytes: 0,
             findings: Vec::new(),
-            seen: HashSet::new(),
             redacted_count: 0,
-            passed_on_spans: Vec::new(),
             scanned_bytes: 0,
             scan_duration: Duration::ZERO,
         }
@@ -333,10 +364,14 @@ impl Sanitizer {
     pub fn absorb(&mut self, report: Report) {
         self.redacted_count += report.redacted_count;
         for finding in report.findings {
-            let key = (finding.rule_id.clone(), finding.snippet.clone());
-            if self.seen.insert(key) && self.findings.len() < MAX_FINDINGS {
-                self.findings.push(finding);
-            }
+            self.keep(finding);
+        }
+    }
+
+    /// Keeps a finding for the report, unless there are enough or an equal one is among them.
+    fn keep(&mut self, finding: Finding) {
+        if self.findings.len() < MAX_FINDINGS && !self.findings.contains(&finding) {
+            self.findings.push(finding);
         }
     }
 
@@ -366,12 +401,10 @@ impl Sanitizer {
             spans.push(Span { id: part.id, start, end: buffer.len(), is_context: part.is_context });
         }
 
-        self.passed_on_spans = spans.iter().filter(|span| !span.is_context).map(|span| (span.start, span.end)).collect();
-
         let scan_start = Instant::now();
-        let redactions = self.collect_redactions(&buffer, is_final);
-        let mut parts = apply_to_parts(&buffer, &spans, redactions);
-        self.passed_on_spans.clear();
+        let passages = merge_redactions(self.collect_redactions(&buffer, is_final));
+        self.record(&buffer, &spans, &passages);
+        let mut parts = apply_to_parts(&buffer, &spans, &passages);
         self.scan_duration += scan_start.elapsed();
         self.scanned_bytes += buffer.len();
 
@@ -404,7 +437,7 @@ impl Sanitizer {
     /// and redacting `instruction` before its `s` has arrived would leave the `s` behind.
     /// Nothing is lost by waiting because the chunk containing the match is held back and
     /// scanned again.
-    fn collect_redactions(&mut self, text: &str, is_final: bool) -> Vec<Redactable> {
+    fn collect_redactions(&self, text: &str, is_final: bool) -> Vec<Redactable> {
         let mut redactions = Vec::new();
         let mut weak = Vec::new();
 
@@ -440,24 +473,12 @@ impl Sanitizer {
     }
 
     /// Matches the fixed phrase list against the whitespace-collapsed, lowercased text.
-    fn collect_phrase_matches(&mut self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>) {
-        let normalized = normalize::collapse_whitespace(text);
-        let rules = &*PHRASE_RULES;
-
-        for matched in rules.automaton().find_iter(&normalized.text) {
-            let (rule_id, category) = rules.rule_for(matched.pattern().as_usize());
-            let (start, end) = normalized.to_source_range(matched.start(), matched.end());
-            if !Self::is_settled(text, end, is_final) {
-                continue;
-            }
-
-            self.record(text, start, end, rule_id, category);
-            redactions.push(Redactable { start, end, redaction: Redaction::Marker });
-        }
+    fn collect_phrase_matches(&self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>) {
+        self.collect_phrase_matches_in(text, &normalize::collapse_whitespace(text), is_final, redactions);
     }
 
     /// Matches the structural patterns against the text as it stands.
-    fn collect_structural_matches(&mut self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
+    fn collect_structural_matches(&self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
         for (rule, pattern) in STRUCTURAL.rules() {
             for matched in pattern.find_iter(text) {
                 if !Self::is_settled(text, matched.end(), is_final) {
@@ -468,17 +489,8 @@ impl Sanitizer {
                     continue;
                 }
 
-                // Only invisible characters are no evidence by themselves. A few of them are needed,
-                // and some spell a text of their own, which is quoted the way a model reads it:
-                if rule.evidence == Evidence::Never {
-                    if normalize::is_needed_in_text(text, matched.start(), matched.end()) {
-                        continue;
-                    }
-
-                    let hidden = normalize::hidden_text(matched.as_str());
-                    if !hidden.is_empty() && let Some((rule_id, category)) = first_hit(&hidden) {
-                        self.push_finding(&rule_id, category, snippet_of(&hidden, 0, hidden.len()), matched.start(), matched.end());
-                    }
+                if rule.evidence == Evidence::Never && normalize::is_needed_in_text(text, matched.start(), matched.end()) {
+                    continue;
                 }
 
                 if rule.evidence == Evidence::Reference {
@@ -494,17 +506,16 @@ impl Sanitizer {
                     continue;
                 }
 
-                // The user learns about every finding, also about one in a carrier they never
-                // saw: a count without a quote says nothing about what was removed.
-                if rule.evidence != Evidence::Never {
-                    self.record(text, matched.start(), matched.end(), rule.id, rule.category);
-                }
+                // The user learns about every finding, also about one in a carrier they never saw.
+                // Only invisible characters are none by themselves, but some spell a text of their
+                // own, which is quoted the way a model reads it:
+                let length = matched.len();
+                let hit = match rule.evidence {
+                    Evidence::Never => first_hit(&normalize::hidden_text(matched.as_str()), length),
+                    _ => Some(Hit { rule_id: rule.id.into(), category: rule.category, length, decoded: None }),
+                };
 
-                redactions.push(Redactable {
-                    start: matched.start(),
-                    end: matched.end(),
-                    redaction: rule.redaction,
-                });
+                redactions.push(Redactable { start: matched.start(), end: matched.end(), redaction: rule.redaction, hit });
             }
         }
     }
@@ -533,7 +544,7 @@ impl Sanitizer {
     ///
     /// The view composes decomposed text as well, such as the file names macOS hands over: a model
     /// reads an `u` followed by a combining diaeresis as the `ü` the phrase list holds.
-    fn collect_readable_matches(&mut self, text: &str, readable: Option<&MappedText>, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
+    fn collect_readable_matches(&self, text: &str, readable: Option<&MappedText>, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
         let Some(readable) = readable else {
             return;
         };
@@ -555,7 +566,7 @@ impl Sanitizer {
     ///
     /// Only the phrase list and the rules redacting with a marker take part, as in the readable view.
     /// A hit redacts the joined words it covers, the characters joining them included.
-    fn collect_joined_word_matches(&mut self, text: &str, readable: Option<&MappedText>, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
+    fn collect_joined_word_matches(&self, text: &str, readable: Option<&MappedText>, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
         let joined = match readable {
             Some(readable) => normalize::extract_joined_words(&readable.text).through(readable),
             None => normalize::extract_joined_words(text),
@@ -571,7 +582,7 @@ impl Sanitizer {
 
     /// Matches the phrase list against a view in lowercase and with its whitespace collapsed, and
     /// redacts the part of the text behind each hit.
-    fn collect_phrase_matches_in(&mut self, text: &str, view: &MappedText, is_final: bool, redactions: &mut Vec<Redactable>) {
+    fn collect_phrase_matches_in(&self, text: &str, view: &MappedText, is_final: bool, redactions: &mut Vec<Redactable>) {
         let rules = &*PHRASE_RULES;
         for matched in rules.automaton().find_iter(&view.text) {
             let (rule_id, category) = rules.rule_for(matched.pattern().as_usize());
@@ -580,8 +591,7 @@ impl Sanitizer {
                 continue;
             }
 
-            self.record(text, start, end, rule_id, category);
-            redactions.push(Redactable { start, end, redaction: Redaction::Marker });
+            redactions.push(Redactable::with_marker(start, end, rule_id, category));
         }
     }
 
@@ -590,7 +600,7 @@ impl Sanitizer {
     ///
     /// `reading` says how the view is divided into sentences. A view of joined letters needs the
     /// variant of the patterns which expects no space between two words.
-    fn collect_marker_rule_matches_in(&mut self, text: &str, view: &MappedText, reading: Reading, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
+    fn collect_marker_rule_matches_in(&self, text: &str, view: &MappedText, reading: Reading, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
         let is_compact = reading == Reading::CompactLines;
         let rules = if is_compact { &*STRUCTURAL_COMPACT } else { &*STRUCTURAL };
 
@@ -622,8 +632,7 @@ impl Sanitizer {
                     continue;
                 }
 
-                self.record(text, start, end, rule.id, rule.category);
-                redactions.push(Redactable { start, end, redaction: Redaction::Marker });
+                redactions.push(Redactable::with_marker(start, end, rule.id, rule.category));
             }
         }
     }
@@ -637,7 +646,7 @@ impl Sanitizer {
     /// The marker of an earlier scan counts like the passage it replaced. Text held back is scanned
     /// again after its findings are gone, and with them maybe the only reference to an AI. Without
     /// this, the result would depend on where a chunk ends.
-    fn collect_weak_matches(&mut self, text: &str, mut weak: Vec<WeakMatch>, redactions: &mut Vec<Redactable>) {
+    fn collect_weak_matches(&self, text: &str, mut weak: Vec<WeakMatch>, redactions: &mut Vec<Redactable>) {
         if weak.is_empty() {
             return;
         }
@@ -678,13 +687,12 @@ impl Sanitizer {
         }
 
         for WeakMatch { rule, start, end, .. } in weak.into_iter().filter(|weak_match| weak_match.is_finding) {
-            self.record(text, start, end, rule.id, rule.category);
-            redactions.push(Redactable { start, end, redaction: Redaction::Marker });
+            redactions.push(Redactable::with_marker(start, end, rule.id, rule.category));
         }
     }
 
     /// Scans what base64 and hex carriers decode to, and redacts the carrier on a hit.
-    fn collect_encoded_matches(&mut self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>) {
+    fn collect_encoded_matches(&self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>) {
         let blocks = decode::find_base64_blocks(text)
             .into_iter()
             .chain(decode::find_hex_blocks(text));
@@ -694,24 +702,17 @@ impl Sanitizer {
                 continue;
             }
 
-            let Some((rule_id, category)) = first_hit(&block.text) else {
-                continue;
-            };
-
             // The decoded phrase exists nowhere in the document, so the encoded block is
-            // what has to go. The snippet quotes the decoded text, because that is what
+            // what has to go. The quote shows the decoded text, because that is what
             // explains to the user why the block was removed.
-            self.push_finding(&rule_id, category, snippet_of(&block.text, 0, block.text.len()), block.start, block.end);
-            redactions.push(Redactable {
-                start: block.start,
-                end: block.end,
-                redaction: Redaction::Marker,
-            });
+            if let Some(hit) = first_hit(&block.text, block.end - block.start) {
+                redactions.push(Redactable { start: block.start, end: block.end, redaction: Redaction::Marker, hit: Some(hit) });
+            }
         }
     }
 
     /// Catches text written one character at a time and keywords with shuffled middles.
-    fn collect_spaced_and_shuffled_matches(&mut self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
+    fn collect_spaced_and_shuffled_matches(&self, text: &str, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
         let spaced = normalize::extract_spaced_letters(text);
         if !spaced.text.is_empty() {
             let rules = &*PHRASE_RULES;
@@ -725,8 +726,7 @@ impl Sanitizer {
                     continue;
                 }
 
-                self.record(text, start, end, rule_id, category);
-                redactions.push(Redactable { start, end, redaction: Redaction::Marker });
+                redactions.push(Redactable::with_marker(start, end, rule_id, category));
             }
 
             self.collect_marker_rule_matches_in(text, &spaced, Reading::CompactLines, is_final, redactions, weak);
@@ -737,50 +737,29 @@ impl Sanitizer {
                 continue;
             }
 
-            self.push_finding(
-                &format!("typoglycemia:{keyword}"),
-                FindingCategory::Evasion,
-                snippet_of(text, start, end),
-                start,
-                end,
-            );
-
-            redactions.push(Redactable { start, end, redaction: Redaction::Marker });
+            redactions.push(Redactable::with_marker(start, end, format!("typoglycemia:{keyword}"), FindingCategory::Evasion));
         }
     }
 
-    fn record(&mut self, text: &str, start: usize, end: usize, rule_id: &str, category: FindingCategory) {
-        self.push_finding(rule_id, category, snippet_of(text, start, end), start, end);
+    /// Counts the passages the user hears about, and quotes them. A passage in context alone is no
+    /// finding of the text passed on, see `push_context`.
+    fn record(&mut self, text: &str, spans: &[Span], passages: &[Redactable]) {
+        for passage in passages {
+            let Some(hit) = &passage.hit else {
+                continue;
+            };
+
+            if !spans.iter().any(|span| !span.is_context && passage.start < span.end && passage.end > span.start) {
+                continue;
+            }
+
+            self.redacted_count += 1;
+            if self.findings.len() < MAX_FINDINGS {
+                let quote = hit.decoded.clone().unwrap_or_else(|| Quote::of(text, passage.start, passage.end, self.reading()));
+                self.keep(Finding { rule_id: hit.rule_id.clone(), category: hit.category, quote });
+            }
+        }
     }
-
-    /// Notes a finding at the given byte range of the scan buffer. A passage in context alone is
-    /// no finding of the text passed on, see `push_context`.
-    fn push_finding(&mut self, rule_id: &str, category: FindingCategory, snippet: String, start: usize, end: usize) {
-        if !self.passed_on_spans.iter().any(|&(span_start, span_end)| start < span_end && end > span_start) {
-            return;
-        }
-
-        self.redacted_count += 1;
-
-        let key = (rule_id.to_string(), snippet.clone());
-        if !self.seen.insert(key) {
-            // The same passage is seen again whenever a chunk boundary makes us rescan the
-            // held-back tail. Counting it twice would misreport the extent of the filtering.
-            self.redacted_count -= 1;
-            return;
-        }
-
-        if self.findings.len() >= MAX_FINDINGS {
-            return;
-        }
-
-        self.findings.push(Finding {
-            rule_id: rule_id.to_string(),
-            category,
-            snippet,
-        });
-    }
-
 }
 
 /// Which byte range of the scan buffer belongs to which chunk.
@@ -793,8 +772,41 @@ struct Span {
     is_context: bool,
 }
 
+/// Merges the matches which overlap into the passages to remove, in the order of the text.
+///
+/// Overlapping matches are common: a phrase and a structural rule often describe the same sentence.
+/// They are one passage to the user, which is removed as a whole, counts once, and is explained by the
+/// match which covers most of it.
+fn merge_redactions(mut redactions: Vec<Redactable>) -> Vec<Redactable> {
+    redactions.sort_by_key(|redaction| (redaction.start, std::cmp::Reverse(redaction.end)));
+
+    let mut passages: Vec<Redactable> = Vec::with_capacity(redactions.len());
+    for redaction in redactions {
+        let Some(passage) = passages.last_mut().filter(|passage| redaction.start < passage.end) else {
+            passages.push(redaction);
+            continue;
+        };
+
+        // What lies inside of a carrier goes with it, without a marker:
+        if redaction.end > passage.end {
+            passage.end = redaction.end;
+            if redaction.redaction == Redaction::Marker {
+                passage.redaction = Redaction::Marker;
+            }
+        }
+
+        let covered = passage.hit.as_ref().map_or(0, |hit| hit.length);
+        if redaction.hit.as_ref().is_some_and(|hit| hit.length > covered) {
+            passage.hit = redaction.hit;
+        }
+    }
+
+    passages
+}
+
 /// Applies every redaction to the joined buffer and hands each chunk back separately.
 ///
+/// `passages` do not overlap and follow the order of the text, see `merge_redactions`.
 /// `spans` says which byte range of `buffer` belongs to which chunk. A redaction may cross
 /// a chunk boundary — that is the whole reason the chunks were joined — so the text it
 /// removes is taken out of every chunk it touches, while the marker replacing it goes into
@@ -802,21 +814,15 @@ struct Span {
 /// passed on which it touches, so its marker goes there: the context is dropped, and the text
 /// passed on must still show where something was removed. The separators between the chunks
 /// belong to none of them, so they are never handed back.
-fn apply_to_parts(
-    buffer: &str,
-    spans: &[Span],
-    mut redactions: Vec<Redactable>,
-) -> Vec<(u64, String)> {
+fn apply_to_parts(buffer: &str, spans: &[Span], passages: &[Redactable]) -> Vec<(u64, String)> {
     let mut parts: Vec<(u64, String)> = spans.iter().map(|span| (span.id, String::new())).collect();
-    if redactions.is_empty() {
+    if passages.is_empty() {
         for (index, span) in spans.iter().enumerate() {
             parts[index].1.push_str(&buffer[span.start..span.end]);
         }
 
         return parts;
     }
-
-    redactions.sort_by_key(|redaction| (redaction.start, std::cmp::Reverse(redaction.end)));
 
     // Copies a byte range of the buffer into the chunks it belongs to.
     let copy = |from: usize, to: usize, parts: &mut Vec<(u64, String)>| {
@@ -849,21 +855,15 @@ fn apply_to_parts(
     };
 
     let mut cursor = 0;
-    for redaction in redactions {
-        // Overlapping matches are common: a phrase and a structural rule often describe the
-        // same sentence. Whatever was already replaced is skipped.
-        if redaction.start < cursor {
-            continue;
-        }
-
-        let start = floor_char_boundary(buffer, redaction.start);
-        let end = ceil_char_boundary(buffer, redaction.end);
+    for passage in passages {
+        let start = floor_char_boundary(buffer, passage.start);
+        let end = ceil_char_boundary(buffer, passage.end);
         if start >= end {
             continue;
         }
 
         copy(cursor, start, &mut parts);
-        if redaction.redaction == Redaction::Marker {
+        if passage.redaction == Redaction::Marker {
             parts[marker_chunk_of(start, end)].1.push_str(REDACTION_MARKER);
         }
 
@@ -889,40 +889,51 @@ fn merge_spans(mut spans: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
     spans
 }
 
-/// Whether a rule makes a finding in a text which stands for itself, such as a decoded payload.
-fn makes_finding_in(rule: &StructuralRule, pattern: &Regex, text: &str) -> bool {
-    match rule.evidence {
-        Evidence::Match => pattern.is_match(text),
+/// Finds the first match by which a rule makes a finding in a text which stands for itself, such as
+/// a decoded payload.
+fn finding_in(rule: &StructuralRule, pattern: &Regex, text: &str) -> Option<(usize, usize)> {
+    let matched = match rule.evidence {
+        Evidence::Match => pattern.find(text),
         Evidence::Reference => pattern
             .find_iter(text)
-            .any(|matched| sentence_around(text, matched.start(), matched.end(), Reading::Prose, true).refers_to_ai),
-        Evidence::Instruction | Evidence::Never => false,
-    }
+            .find(|matched| sentence_around(text, matched.start(), matched.end(), Reading::Prose, true).refers_to_ai),
+        Evidence::Instruction | Evidence::Never => None,
+    };
+
+    matched.map(|matched| (matched.start(), matched.end()))
 }
 
 /// Whether a carrier such as an HTML comment holds an instruction, i.e., whether the phrase list or
 /// a rule redacting with a marker finds one in it, see `Evidence::Instruction`.
 fn holds_instruction(carrier: &str) -> bool {
-    STRUCTURAL.rules().any(|(rule, pattern)| rule.redaction == Redaction::Marker && makes_finding_in(rule, pattern, carrier))
+    STRUCTURAL.rules().any(|(rule, pattern)| rule.redaction == Redaction::Marker && finding_in(rule, pattern, carrier).is_some())
         || PHRASE_RULES.automaton().is_match(&normalize::collapse_whitespace(carrier).text)
 }
 
-/// Returns the first rule that matches a decoded payload or a hidden text, if any.
-fn first_hit(text: &str) -> Option<(String, FindingCategory)> {
+/// Returns the first rule that matches a decoded payload or a hidden text, if any, together with the
+/// quote of the match. `length` is how much of the document spells the text.
+fn first_hit(text: &str, length: usize) -> Option<Hit> {
+    if text.is_empty() {
+        return None;
+    }
+
     // Stops at the first rule that matches; which one it is only decides how the finding is
     // labelled, and the carrier is removed either way. A carrier within the payload, such as an
     // HTML comment, needs no look of its own: the rule finding the instruction in it matches here.
-    let hit = STRUCTURAL.rules().find(|(rule, pattern)| makes_finding_in(rule, pattern, text));
-    if let Some((rule, _)) = hit {
-        return Some((rule.id.to_string(), rule.category));
-    }
+    let structural = STRUCTURAL
+        .rules()
+        .find_map(|(rule, pattern)| finding_in(rule, pattern, text).map(|matched| (rule.id, rule.category, matched)));
 
-    let normalized = normalize::collapse_whitespace(text);
-    let rules = &*PHRASE_RULES;
-    let matched = rules.automaton().find(&normalized.text)?;
-    let (rule_id, category) = rules.rule_for(matched.pattern().as_usize());
+    let (rule_id, category, (start, end)) = structural.or_else(|| {
+        let normalized = normalize::collapse_whitespace(text);
+        let rules = &*PHRASE_RULES;
+        let matched = rules.automaton().find(&normalized.text)?;
+        let (rule_id, category) = rules.rule_for(matched.pattern().as_usize());
 
-    Some((rule_id.to_string(), category))
+        Some((rule_id, category, normalized.to_source_range(matched.start(), matched.end())))
+    })?;
+
+    Some(Hit { rule_id: rule_id.into(), category, length, decoded: Some(Quote::of(text, start, end, Reading::Prose)) })
 }
 
 /// Finds words that are a letter-shuffled variant of a watched keyword.
@@ -995,34 +1006,6 @@ fn is_shuffled_variant(word: &str, keyword: &str) -> bool {
     counts.iter().all(|&count| count == 0)
 }
 
-/// Quotes a match together with enough of its sentence to be recognisable.
-fn snippet_of(text: &str, start: usize, end: usize) -> String {
-    let start = floor_char_boundary(text, start.min(text.len()));
-    let end = ceil_char_boundary(text, end.min(text.len())).max(start);
-
-    // Both searches stop after a while: a log or a CSV file may hold not a single sentence, and
-    // going through all of it for every match would take minutes. The quote then begins shortly
-    // before the match. Every boundary is a single byte long.
-    let characters_before = |count: usize| text[..start].char_indices().rev().nth(count - 1).map(|(index, _)| index);
-    let reach_start = characters_before(SENTENCE_REACH);
-    let sentence_start = match text[reach_start.unwrap_or(0)..start].rfind(SENTENCE_BOUNDARIES) {
-        Some(index) => reach_start.unwrap_or(0) + index + 1,
-        None if reach_start.is_none() => 0,
-        None => characters_before(LEAD_LENGTH).unwrap_or(0),
-    };
-
-    let reach_end = text[end..].char_indices().nth(SENTENCE_REACH).map_or(text.len(), |(index, _)| end + index);
-    let sentence_end = text[end..reach_end].find(SENTENCE_BOUNDARIES).map_or(reach_end, |index| end + index + 1);
-
-    let normalized: String = text[sentence_start..sentence_end].split_whitespace().collect::<Vec<_>>().join(" ");
-    if normalized.chars().count() <= MAX_SNIPPET_LENGTH {
-        return normalized;
-    }
-
-    let truncated: String = normalized.chars().take(MAX_SNIPPET_LENGTH - 3).collect();
-    format!("{truncated}...")
-}
-
 /// `str::floor_char_boundary` is still unstable, so both directions are done here.
 fn floor_char_boundary(text: &str, index: usize) -> usize {
     let mut index = index.min(text.len());
@@ -1061,6 +1044,47 @@ pub fn sanitize_text_as(text: &str, kind: TextKind) -> (String, Report) {
     }
 
     (result, sanitizer.into_report())
+}
+
+/// Sanitizes a text as `sanitize_text_as` does, and also takes it apart into what stayed and what
+/// was removed.
+///
+/// For a caller which has to know where something was removed, such as an assistant which works on
+/// the paragraphs of a document and writes them back. The parts follow the order of the text, and
+/// put together, they are the text again. Parts rather than positions: the .NET app counts in
+/// UTF-16, while a position here is one in UTF-8.
+pub fn sanitize_text_with_parts(text: &str, kind: TextKind) -> (String, Vec<FilteredPart>, Report) {
+    let mut sanitizer = Sanitizer::of_kind(kind);
+    let spans = [Span { id: 0, start: 0, end: text.len(), is_context: false }];
+    let passages = merge_redactions(sanitizer.collect_redactions(text, true));
+    sanitizer.record(text, &spans, &passages);
+
+    let result = apply_to_parts(text, &spans, &passages).into_iter().map(|(_, part)| part).collect();
+    (result, take_apart(text, &passages), sanitizer.into_report())
+}
+
+/// Takes a text apart at the passages to remove, which do not overlap and follow the order of the
+/// text, see `merge_redactions`.
+fn take_apart(text: &str, passages: &[Redactable]) -> Vec<FilteredPart> {
+    let mut parts = Vec::with_capacity(2 * passages.len() + 1);
+    let mut push = |kind: PartKind, start: usize, end: usize| {
+        if start < end {
+            parts.push(FilteredPart { kind, text: text[start..end].to_string() });
+        }
+    };
+
+    let mut cursor = 0;
+    for passage in passages {
+        let start = floor_char_boundary(text, passage.start).max(cursor);
+        let end = ceil_char_boundary(text, passage.end).max(start);
+
+        push(PartKind::Kept, cursor, start);
+        push(if passage.hit.is_some() { PartKind::Suspicious } else { PartKind::Invisible }, start, end);
+        cursor = end;
+    }
+
+    push(PartKind::Kept, cursor, text.len());
+    parts
 }
 
 #[cfg(test)]

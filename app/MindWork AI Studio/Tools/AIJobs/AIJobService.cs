@@ -397,8 +397,8 @@ public sealed class AIJobService(SettingsManager settingsManager, AttachedImageS
 
             token.ThrowIfCancellationRequested();
 
-            // The user hears once about everything the filter removes from the attachments of this request:
-            await using (var reportingScope = guardService.BeginAction())
+            // The user hears once about everything the filter removes from the attachments of this request, and finds it below the answer:
+            await using (var reportingScope = guardService.BeginAction(recordInto: request.AIText))
             {
                 // Read each attached document once, before the request sends it, see ChatThread.StoreAttachedDocumentsAsync:
                 await chatThread.StoreAttachedDocumentsAsync(settingsManager.ConfigurationData.Chat.ReadChangedAttachmentsAgain, reportingScope);

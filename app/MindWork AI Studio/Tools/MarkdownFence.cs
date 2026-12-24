@@ -1,7 +1,7 @@
 namespace AIStudio.Tools;
 
 /// <summary>
-/// Finds the fence for a code block which holds texts nobody checked.
+/// Finds the fence for code which holds texts nobody checked.
 /// </summary>
 public static class MarkdownFence
 {
@@ -13,6 +13,13 @@ public static class MarkdownFence
     /// <param name="contents">The texts of the block.</param>
     /// <returns>The fence, which opens and closes the block.</returns>
     public static string Around(IEnumerable<string> contents) => new('`', Math.Max(LEAST_LENGTH, contents.Select(LongestBacktickRun).DefaultIfEmpty(0).Max() + 1));
+
+    /// <summary>
+    /// The fence for code within a line, which may be shorter than the one for a block.
+    /// </summary>
+    /// <param name="content">The code.</param>
+    /// <returns>The fence, which opens and closes the code.</returns>
+    public static string AroundInline(string content) => new('`', LongestBacktickRun(content) + 1);
 
     private static int LongestBacktickRun(string text)
     {

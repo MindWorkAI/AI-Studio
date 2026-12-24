@@ -305,9 +305,6 @@ public static class AppIcons
     /// <summary>Reports that content was shortened to fit, such as a material or retrieved passages.</summary>
     public const string CONTENT_SHORTENED = LucideIcons.SCISSORS;
 
-    /// <summary>Marks the kind of source that content came from, such as in a prompt injection alert.</summary>
-    public const string CONTENT_SOURCE = LucideIcons.FILE_INPUT;
-
     /// <summary>Sets the context window of a model in tokens.</summary>
     public const string CONTEXT_WINDOW = LucideIcons.RULER;
 

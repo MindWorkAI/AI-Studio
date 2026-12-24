@@ -151,8 +151,9 @@ public sealed partial class AttachedImageServiceTests
         this.questionOperation.Answers($"It says {SUSPICIOUS_PASSAGE}");
         var thread = Chat(this.Message(QUESTION, "note.png"));
 
+        var answer = new ContentText();
         await using var action = this.guardService.BeginAction();
-        await this.service.PrepareAsync(thread, this.localProvider, within: action);
+        await this.service.PrepareAsync(thread, this.localProvider, answer, within: action);
         var text = await this.TextForTheModelAsync(thread);
         var reported = action.PendingResults.Select(result => result.Source).ToList();
         action.PendingResults.Clear();
@@ -162,6 +163,7 @@ public sealed partial class AttachedImageServiceTests
             Assert.That(text, Does.Not.Contain(SUSPICIOUS_PASSAGE));
             Assert.That(text, Does.Contain($"It says {FakeRuntime.REDACTION_MARKER}"));
             Assert.That(reported, Is.EqualTo(new[] { PromptInjectionSource.FileContent(ImagePathsOf(thread).Single()) }), "The user learns which image held it.");
+            Assert.That(answer.PromptInjections.Select(record => record.Source), Is.EqualTo(reported), "The answer rests on the image, so it lists what was removed.");
         }
     }
 

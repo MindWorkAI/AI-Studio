@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -59,6 +60,17 @@ public sealed class ToolExecutionContext
     /// it brought content in. Otherwise, a less trusted provider would read that content later in the chat.
     /// </remarks>
     public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+
+    /// <summary>
+    /// The action of this call, which reports what the filter removes and lists it below the answer.
+    /// </summary>
+    /// <remarks>
+    /// A tool which filters its result itself does so within this action: it hands the scope to
+    /// PromptInjectionGuardService.SanitizeAsync, or begins its own action within it when it filters in
+    /// several steps. What it filters without the scope is reported, but missing below the answer. Null
+    /// when the tool does not run for an answer, such as in a test.
+    /// </remarks>
+    public PromptInjectionReportingScope? PromptInjectionScope { get; init; }
 
     /// <summary>
     /// Tells the user how far the call has got.

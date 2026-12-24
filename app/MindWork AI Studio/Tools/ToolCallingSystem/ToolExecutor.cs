@@ -276,6 +276,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         int order,
         AIStudio.Settings.Provider? providerSettings = null,
         Action<ToolProgress>? reportProgress = null,
+        IPromptInjectionRecorder? recordInto = null,
         CancellationToken token = default)
     {
         var runnableTool = runnableTools.FirstOrDefault(x => x.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
@@ -326,10 +327,13 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         var implementation = runnableTool.Implementation;
 
         //
-        // What the executor filters for a tool is reported once the call ends, see ToolResultFiltering.BY_HOST.
-        // Only an error the tool itself threw is filtered: the messages of the executor are its own.
+        // One action for the whole call, whoever filters its result: what was removed is reported once the
+        // call ends, and the answer lists it. The executor filters for a tool which cannot do so itself, see
+        // ToolResultFiltering.BY_HOST. Then, only an error the tool itself threw is filtered: the messages of
+        // the executor are its own.
         //
-        await using var reportingScope = implementation.ResultFiltering is ToolResultFiltering.BY_HOST ? promptInjectionGuardService.BeginAction() : null;
+        await using var reportingScope = promptInjectionGuardService.BeginAction(recordInto: recordInto);
+        var isFilteredByHost = implementation.ResultFiltering is ToolResultFiltering.BY_HOST;
         var isToolRunning = false;
         try
         {
@@ -369,11 +373,12 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
                 MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
                 ReportProgress = reportProgress ?? (_ => { }),
+                PromptInjectionScope = reportingScope,
             }, token);
             isToolRunning = false;
 
             // Outside the time limit of the tool, which covers the tool alone:
-            if (reportingScope is not null)
+            if (isFilteredByHost)
             {
                 this.DiscardAttachments(result, toolName, toolCallId);
                 result = await ToolResultHostFilter.FilterAsync(result, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope);
@@ -418,7 +423,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         {
             logger.LogWarning("Tool execution was blocked. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.BLOCKED, exception.Message);
 
-            var message = isToolRunning && reportingScope is not null
+            var message = isToolRunning && isFilteredByHost
                 ? await ToolResultHostFilter.FilterMessageAsync(exception.Message, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope)
                 : exception.Message;
 
@@ -445,7 +450,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             else
                 logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
 
-            var message = isToolRunning && reportingScope is not null
+            var message = isToolRunning && isFilteredByHost
                 ? await ToolResultHostFilter.FilterMessageAsync(exception.Message, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope)
                 : exception.Message;
 

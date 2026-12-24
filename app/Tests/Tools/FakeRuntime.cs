@@ -112,6 +112,11 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public IReadOnlyList<string> FilteredKinds => [..this.filteredKinds];
 
     /// <summary>
+    /// Whether the first part of a text gets lost when the filter takes it apart, as a broken runtime would send it.
+    /// </summary>
+    public bool LosesFirstPart { get; set; }
+
+    /// <summary>
     /// How long reading a file takes before its text arrives, for a test of a timeout.
     /// </summary>
     public TimeSpan ReadDelay { get; set; } = TimeSpan.Zero;
@@ -188,7 +193,8 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                     foreach (var text in texts)
                         this.filteredTexts.Enqueue(text);
 
-                    return Answer(JsonSerializer.Serialize(new { results = texts.Select(text => ToResponse(this.Filter(text))) }), "application/json");
+                    var withParts = body.RootElement.GetProperty("with_parts").GetBoolean();
+                    return Answer(JsonSerializer.Serialize(new { results = texts.Select(text => withParts ? this.ToResponseWithParts(text) : ToResponse(this.Filter(text))) }), "application/json");
                 }
 
             case "/secrets/get":
@@ -516,7 +522,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private FilteredText Filter(string text)
     {
         var occurrences = text.Split(suspiciousPassage).Length - 1;
-        var findings = Enumerable.Repeat<object>(new { rule_id = "instruction_override", category = "override", snippet = suspiciousPassage }, occurrences).ToArray();
+        var findings = Enumerable.Repeat<object>(new { rule_id = "instruction_override", category = "override", before = "", removed = suspiciousPassage, after = "" }, occurrences).ToArray();
         return new(text.Replace(suspiciousPassage, REDACTION_MARKER, StringComparison.Ordinal), findings);
     }
 
@@ -527,12 +533,40 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
 
     private static object ToResponse(FilteredText filtered) => new { sanitized_text = filtered.Text, findings = filtered.Findings, redacted_count = filtered.Findings.Length };
 
+    /// <summary>
+    /// Answers with the text in parts as well, as the runtime takes it apart at each removed passage.
+    /// </summary>
+    private object ToResponseWithParts(string text)
+    {
+        var filtered = this.Filter(text);
+        var parts = new List<FilteredPart>();
+        foreach (var words in text.Split(suspiciousPassage))
+        {
+            if (parts.Count > 0)
+                parts.Add(new("suspicious", suspiciousPassage));
+
+            parts.Add(new("kept", words));
+        }
+
+        var sentParts = parts
+            .Where(part => part.Text.Length > 0)
+            .Skip(this.LosesFirstPart ? 1 : 0)
+            .Select(part => new { kind = part.Kind, text = part.Text });
+
+        return new { sanitized_text = filtered.Text, findings = filtered.Findings, redacted_count = filtered.Findings.Length, parts = sentParts };
+    }
+
     private static HttpResponseMessage Answer(string body, string mediaType) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
 
     /// <summary>
     /// A text after the filter, with one finding per removed passage in the wire format of the runtime.
     /// </summary>
     private sealed record FilteredText(string Text, object[] Findings);
+
+    /// <summary>
+    /// A part of a text the filter took apart, with its kind as the runtime spells it.
+    /// </summary>
+    private sealed record FilteredPart(string Kind, string Text);
 
     /// <summary>
     /// A sheet of a workbook written as text, see SheetHeading.

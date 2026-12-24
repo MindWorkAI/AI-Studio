@@ -7,10 +7,11 @@ namespace AIStudio.Tools.Security;
 /// Reads the finding category in the snake_case spelling the Rust runtime sends.
 /// </summary>
 /// <remarks>
-/// The converter sits on the enum itself because neither path that reads a finding passes
-/// JsonSerializerOptions: the sanitize response is read by RustService.SanitizePromptInjections
-/// and the content stream by RustService.ReadFileContent. The shared RustEnumConverter therefore
-/// never applies here, and without a converter on the type only numbers would be accepted.
+/// The converter sits on the enum itself because the options which read a finding of the runtime hold
+/// no converter for enums: RustService.PROMPT_INJECTION_JSON_OPTIONS for the filter and
+/// RustService.CONTENT_STREAM_JSON_OPTIONS for the content of a file. Without a converter on the type,
+/// only numbers would be accepted. A converter in the options comes first, though: a chat file spells
+/// the category like any other enum.
 ///
 /// An unrecognized category falls back to UNKNOWN instead of throwing. Throwing would cost more
 /// than the label: it fails the whole response, and the guard service then passes the content

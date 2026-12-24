@@ -91,11 +91,7 @@ internal sealed partial record SlideDeckSpec
 
             case PlaceholderRole.TABLE when index == 0 && slide.Table is { Headers.Count: > 0 } table:
                 outline.Append('\n');
-                AppendTableRow(outline, table.Headers);
-                AppendTableRow(outline, table.Headers.Select(_ => "---").ToList());
-                foreach (var row in table.Rows)
-                    AppendTableRow(outline, row);
-
+                MarkdownTable.Append(outline, EscapeCells(table.Headers), table.Rows.Select(EscapeCells));
                 return true;
         }
 
@@ -130,12 +126,5 @@ internal sealed partial record SlideDeckSpec
         }
     }
 
-    private static void AppendTableRow(StringBuilder outline, IReadOnlyList<string> cells)
-    {
-        outline.Append('|');
-        foreach (var cell in cells)
-            outline.Append(' ').Append(cell.ReplaceLineEndings(" ").Replace("|", "\\|")).Append(" |");
-
-        outline.Append('\n');
-    }
+    private static IReadOnlyList<string> EscapeCells(IReadOnlyList<string> cells) => cells.Select(MarkdownTable.EscapeCell).ToList();
 }
