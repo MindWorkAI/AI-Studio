@@ -399,6 +399,30 @@ mod tests {
         assert_eq!(unit_texts_of(&part), texts[1..9]);
     }
 
+    /// Only the same page counts: a part of the file does not know the other ones, and must read the same text.
+    #[tokio::test]
+    async fn a_divided_word_of_a_pdf_is_spelled_like_elsewhere_on_its_page() {
+        if !pdfium_is_there() {
+            return;
+        }
+
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("Handbuch ä 日本.pdf");
+        write_pdf(&path, &["Die Apple-software und Apple-\nsoftware", "Die MASCHINE und MA-\nSCHINE", "Nur Apple-\nsoftware und MA-\nSCHINE"]);
+
+        let texts = unit_texts_of(&events_of_part(&path, |_| {}).await);
+        assert_eq!(texts, vec!["Die Apple-software und Apple-software", "Die MASCHINE und MASCHINE", "Nur Applesoftware und MA-SCHINE"]);
+
+        for page in 1..=3 {
+            let part = events_of_part(&path, |query| {
+                query.from = unit(page);
+                query.to = unit(page);
+            }).await;
+
+            assert_eq!(unit_texts_of(&part), texts[page - 1..page], "page {page}");
+        }
+    }
+
     #[tokio::test]
     async fn a_range_behind_the_last_page_of_a_pdf_is_refused() {
         if !pdfium_is_there() {
