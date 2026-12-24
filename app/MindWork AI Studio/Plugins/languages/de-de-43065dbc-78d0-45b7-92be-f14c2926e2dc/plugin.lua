@@ -11004,6 +11004,27 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROFILESELECTION::T918741365"] = "Hier k�
 -- You can switch between your profiles here
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROFILESELECTION::T918741365::INFORMAL"] = "Hier kannst du zwischen deinen Profilen wechseln."
 
+-- Show the removed passages
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONSSECTION::T2839137372"] = "Entfernte Passagen anzeigen"
+
+-- Possible prompt injections ({0})
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONSSECTION::T3386179263"] = "Mögliche Prompt-Injections ({0})"
+
+-- AI Studio removed these passages before the AI read them, because they look like instructions to the AI which somebody hid in the content. This is a suspicion: AI Studio may also take a harmless sentence for an attack.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONSSECTION::T3521819083"] = "AI Studio hat diese Textstellen entfernt, bevor die KI sie gelesen hat, weil sie wie Anweisungen an die KI aussehen, die jemand im Inhalt versteckt hat. Das ist ein Verdacht: AI Studio könnte auch einen harmlosen Satz als Angriff einstufen."
+
+-- Hide the removed passages
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONSSECTION::T4090144487"] = "Entfernte Passagen ausblenden"
+
+-- Suspected attack
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONTABLE::T2107104709"] = "Mutmaßlicher Angriff"
+
+-- Removed passage
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONTABLE::T2998354727"] = "Entfernter Abschnitt"
+
+-- Copies the table as Markdown, e.g., to report a false alarm. The passages may contain confidential content.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROMPTINJECTIONTABLE::T3177888288"] = "Kopiert die Tabelle als Markdown, z. B. um einen Fehlalarm zu melden. Die Textpassagen können vertrauliche Inhalte enthalten."
+
 -- No LLM providers are configured yet. Add a provider in the app settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::PROVIDERSELECTION::T1166628228"] = "Bisher wurden keine LLM-Anbieter konfiguriert. Bitte fügen Sie einen Anbieter in den App-Einstellungen hinzu."
 
@@ -11550,6 +11571,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1140234771::
 -- AI Studio cannot check for updates when running as a Flatpak. Updates are managed outside the app.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1190632518"] = "AI Studio kann bei Ausführung als Flatpak nicht nach Updates suchen. Updates werden außerhalb der App verwaltet."
 
+-- Answers do not mention what was removed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1255885073"] = "In den Antworten wird nicht erwähnt, was entfernt wurde."
+
 -- Voice recording shortcut
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1278320412"] = "Tastaturkurzbefehl für Sprachaufnahme"
 
@@ -11658,6 +11682,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1916306954"]
 -- Somebody may hide instructions to the AI in an image, e.g., in a screenshot or a photo (prompt injection). AI Studio finds such instructions in texts, but not in images. By default, a model which accepts images therefore describes each image in words and answers questions about it. The AI of your chat or assistant gets only these texts, after AI Studio checked them. You choose that model under 'AI Task: Image Description'. An AI which gets the image itself sees more details, but also the instructions hidden in it. Images which the AI reads in your folders never reach it as the image itself.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1916306954::INFORMAL"] = "Jemand kann in einem Bild, z. B. in einem Screenshot oder Foto, Anweisungen an die KI verstecken (Prompt-Injection). AI Studio findet solche Anweisungen in Texten, aber nicht in Bildern. Standardmäßig beschreibt daher ein Modell, das Bilder verarbeiten kann, jedes Bild in Worten und beantwortet Fragen dazu. Die KI deines Chats oder Assistenten erhält nur diese Texte, nachdem AI Studio sie geprüft hat. Dieses Modell wählst du unter „KI-Aufgabe: Bildbeschreibung“ aus. Eine KI, die das Bild selbst erhält, sieht mehr Details, aber auch die darin versteckten Anweisungen. Bilder, die die KI in deinen Ordnern liest, erhält sie nie als Bild."
 
+-- AI Studio removes instructions to the AI which somebody may have hidden in the content of an answer, e.g., in web pages or attached documents (prompt injection). When enabled, the answer lists the removed passages below its sources, so that you can check them later and copy them as a table. The section appears only when something was removed. It leaves out what AI Studio already removed and reported while preparing your local data sources and mailboxes.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1995888631"] = "AI Studio entfernt Anweisungen an die KI, die jemand möglicherweise im Inhalt einer Antwort versteckt hat, zum Beispiel auf Webseiten oder in angehängten Dokumenten (Prompt-Injection). Wenn diese Option aktiviert ist, werden die entfernten Passagen in der Antwort unterhalb der Quellen aufgelistet. So können Sie sie später überprüfen und als Tabelle kopieren. Dieser Abschnitt wird nur angezeigt, wenn etwas entfernt wurde. Nicht aufgeführt werden Inhalte, die AI Studio bereits bei der Vorbereitung Ihrer lokalen Datenquellen und Postfächer entfernt und gemeldet hat."
+
+-- AI Studio removes instructions to the AI which somebody may have hidden in the content of an answer, e.g., in web pages or attached documents (prompt injection). When enabled, the answer lists the removed passages below its sources, so that you can check them later and copy them as a table. The section appears only when something was removed. It leaves out what AI Studio already removed and reported while preparing your local data sources and mailboxes.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T1995888631::INFORMAL"] = "AI Studio entfernt Anweisungen an die KI, die jemand möglicherweise im Inhalt einer Antwort versteckt hat, zum Beispiel auf Webseiten oder in angehängten Dokumenten (Prompt-Injection). Wenn diese Option aktiviert ist, werden die entfernten Passagen in der Antwort unterhalb der Quellen aufgelistet. So kannst du sie später überprüfen und als Tabelle kopieren. Dieser Abschnitt wird nur angezeigt, wenn etwas entfernt wurde. Nicht aufgeführt werden Inhalte, die AI Studio bereits bei der Vorbereitung deiner lokalen Datenquellen und Postfächer entfernt und gemeldet hat."
+
 -- Shows a dialog listing the removed passages, together with an explanation and an external reference.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2005319120"] = "Zeigt einen Dialog mit den entfernten Textstellen sowie einer Erklärung und einer externen Referenz an."
 
@@ -11702,6 +11732,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2591284123"]
 
 -- Administration settings are visible
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2591866808"] = "Die Optionen für die Administration sind sichtbar."
+
+-- A folded section below an answer lists what was removed
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2601910237"] = "Ein zugeklappter Abschnitt unter einer Antwort listet auf, was entfernt wurde."
 
 -- Choose which page AI Studio should open first when you start the app. Changes take effect the next time you launch AI Studio.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T2655930524"] = "Wählen Sie aus, welche Seite AI Studio beim Start der App zuerst öffnen soll. Änderungen werden beim nächsten Start von AI Studio wirksam."
@@ -11909,6 +11942,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T844514734"] 
 
 -- Would you like to set one provider as the default for the entire app? When you configure a different provider for an assistant, it will always take precedence.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T844514734::INFORMAL"] = "Möchtest du einen Anbieter als Standard für die gesamte App festlegen? Wenn du einen anderen Anbieter für einen Assistenten konfigurierst, hat dieser immer Vorrang."
+
+-- List possible prompt injections below answers?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T886386979"] = "Mögliche Prompt-Injections unter den Antworten auflisten?"
 
 -- Generate an encryption secret and copy it to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELAPP::T922066419"] = "Geheimnis für die Verschlüsselung generieren und in die Zwischenablage kopieren"
@@ -16551,26 +16587,14 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T1100148261"] = 
 -- AI Studio found instructions aimed at the AI inside your content and removed them. Everything around them was kept, so you can continue working with the content. Please review what was removed below.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T1100148261::INFORMAL"] = "AI Studio hat in deinen Inhalten Anweisungen erkannt, die an die KI gerichtet waren, und sie entfernt. Alles andere wurde beibehalten, sodass du mit den Inhalten weiterarbeiten kannst. Bitte überprüfe unten, was entfernt wurde."
 
--- Content source
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T1129278507"] = "Quelle des Inhalts"
-
 -- Close and don't show again
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T1384522605"] = "Schließen und nicht mehr anzeigen"
-
--- And {0} more passages of the same kind.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T2039738154"] = "Und {0} weitere Passagen derselben Art."
-
--- Source type
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T280442848"] = "Typ der Quelle"
 
 -- Prompt injection is a method used to manipulate AI systems such as chatbots. An attacker places misleading instructions in content so that the AI treats them as legitimate. This can cause the AI to ignore safeguards, expose private information, or generate harmful content.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T3122726298"] = "Prompt-Injection ist eine Methode zur Manipulation von KI-Systemen wie Chatbots. Dabei platziert ein Angreifer irreführende Anweisungen in Inhalten, sodass die KI sie als legitim behandelt. Dies kann dazu führen, dass die KI Schutzmaßnahmen ignoriert, private Informationen preisgibt oder schädliche Inhalte erstellt."
 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T3448155331"] = "Schließen"
-
--- Removed content
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T3549539878"] = "Entfernte Inhalte"
 
 -- Typical attacks on AI systems (e.g. prompt injection) hide instructions within untrusted content to trick an AI model into ignoring its intended rules or performing unintended actions.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROMPTINJECTIONALERTDIALOG::T4221674400"] = "Typische Angriffe auf KI-Systeme (z. B. Prompt-Injection) verbergen Anweisungen in nicht vertrauenswürdigen Inhalten, um ein KI-Modell dazu zu bringen, seine vorgesehenen Regeln zu ignorieren oder unbeabsichtigte Aktionen auszuführen."
@@ -25655,6 +25679,30 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONGUARDSERVICE::T348953
 
 -- AI Studio could not check {0} sources for prompt injections. The content is used as it is.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONGUARDSERVICE::T3583030090"] = "AI Studio konnte {0} Quellen nicht auf Prompt-Injections prüfen. Der Inhalt wird unverändert verwendet."
+
+-- Source
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T1642243064"] = "Quelle"
+
+-- Sentence
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T1722014100"] = "Satz"
+
+-- Rule
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T2086309107"] = "Regel"
+
+-- Suspected attack
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T2107104709"] = "Mutmaßlicher Angriff"
+
+-- Source type
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T280442848"] = "Quellentyp"
+
+-- Removed passage
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T2998354727"] = "Entfernter Abschnitt"
+
+-- And one more passage.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T323640495"] = "Und noch ein Abschnitt."
+
+-- And {0} more passages.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONRECORDEXTENSIONS::T3676744828"] = "Und {0} weitere Passagen."
 
 -- Chat attachment
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SECURITY::PROMPTINJECTIONSOURCEKINDEXTENSIONS::T1071345316"] = "Chat-Anhang"
