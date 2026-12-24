@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -408,15 +409,15 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
     /// first, so that it can name the phrase and refuse the call before the user confirms it.
     /// </remarks>
     /// <param name="phrase">The phrase as the model passed it.</param>
-    internal static bool IsSearchable(string phrase) => phrase.Any(character => !char.IsWhiteSpace(character) && !IsPassedOverInSearch(character));
+    internal static bool IsSearchable(string phrase) => phrase.EnumerateRunes().Any(character => !Rune.IsWhiteSpace(character) && !IsPassedOverInSearch(character));
 
     /// <summary>
     /// Whether a search passes over a character, as a reader does who never sees it, see is_ignored_in_search in
     /// runtime/src/prompt_injection/normalize.rs: the zero-width characters, the controls of the text direction, the soft
-    /// hyphen, the combining grapheme joiner, the Arabic letter mark, the Mongolian vowel separator, and the variation
-    /// selectors.
+    /// hyphen, the combining grapheme joiner, the Arabic letter mark, the Mongolian vowel separator, the variation
+    /// selectors, and the tag characters.
     /// </summary>
-    private static bool IsPassedOverInSearch(char character) => character is >= '\u200B' and <= '\u200F' or >= '\u2060' and <= '\u2064' or >= '\u2066' and <= '\u2069' or '\uFEFF' or '\u00AD' or '\u034F' or '\u061C' or '\u180E' or >= '\uFE00' and <= '\uFE0F';
+    private static bool IsPassedOverInSearch(Rune character) => character.Value is >= 0x200B and <= 0x200F or >= 0x2060 and <= 0x2064 or >= 0x2066 and <= 0x2069 or 0xFEFF or 0x00AD or 0x034F or 0x061C or 0x180E or >= 0xFE00 and <= 0xFE0F or >= 0xE0000 and <= 0xE007F;
 
     /// <summary>
     /// What the model learns about a search besides its hits.

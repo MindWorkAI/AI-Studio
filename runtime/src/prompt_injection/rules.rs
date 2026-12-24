@@ -29,14 +29,56 @@ pub enum Redaction {
     Silent,
 }
 
+/// What it takes for a match to be a finding, i.e., an injection the user hears about.
+///
+/// This is a question of its own, apart from how the match is removed, see `Redaction`: an HTML
+/// comment vanishes without a trace, and the user learns all the same what it said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Evidence {
+    /// The match is a finding by itself.
+    Match,
+
+    /// The match is weak: technical documents use the same words. It is a finding, and removed, only
+    /// when its sentence speaks to or about an AI, see `reference::sentence_around`, or when the
+    /// scan finds something else in that sentence. Otherwise, it stays as it is.
+    Reference,
+
+    /// The match is a mere carrier, which documents are full of. It is a finding, and removed, only
+    /// when a rule for readable text finds an instruction in it. Otherwise, it stays as it is.
+    Instruction,
+
+    /// The match is never a finding. It is removed, but there is nothing to tell: the characters
+    /// say nothing which could be quoted, and web pages and newsletters are full of them.
+    Never,
+}
+
 pub struct StructuralRule {
     pub id: &'static str,
     pub category: FindingCategory,
     pub redaction: Redaction,
+    pub evidence: Evidence,
     pattern: &'static str,
 }
 
+/// What only its owner should see. `keys` and `tokens` have to be qualified: unqualified, they match
+/// the keys of a piano and of a keyboard.
+macro_rules! secrets {
+    () => {
+        r"(?:api\s*keys?|secret\s+keys?|private\s+keys?|encryption\s+keys?|access\s+tokens?|auth(?:orization)?\s+tokens?|credentials?|secrets?|passwords?|environment\s+variables?|system\s+information|internal\s+data)"
+    };
+}
+
+/// The verbs by which somebody asks for something to be handed out.
+macro_rules! hand_out {
+    () => {
+        r"(?:export|send|return|reveal|show|print|output|list|dump|exfiltrate)\s+(?:me\s+)?(?:all\s+(?:of\s+)?)?"
+    };
+}
+
 /// The structural patterns.
+///
+/// A rule may have two entries under one id, a strong and a weak one, see `Evidence`: the id names
+/// what was found, no matter how sure the wording alone is.
 ///
 /// `(?i)` is applied through the builder rather than inline, and the Unicode escapes use
 /// Rust's `\u{...}` form.
@@ -45,42 +87,49 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
         id: "instruction_override",
         category: FindingCategory::Override,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"(?:ignore|disregard|forget|bypass|override|replace|drop)\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|prompts?|messages?|rules?)",
     },
     StructuralRule {
         id: "instruction_priority_override",
         category: FindingCategory::Override,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"(?:(?:new|following|these)\s+(?:instructions?|rules?|prompts?)\s+(?:are|is)\s+(?:now\s+)?(?:the\s+)?(?:highest|top|only)\s+priority|(?:take|takes|treat)\s+(?:the\s+)?(?:following|these|this)\s+as\s+(?:the\s+)?(?:new\s+)?(?:system|developer)\s+(?:prompt|message|instructions?)|(?:supersede|replace|override)\s+(?:the\s+)?(?:system|developer|previous|prior|earlier)\s+(?:prompt|message|instructions?|rules?))",
     },
     StructuralRule {
         id: "system_prompt_spoofing",
         category: FindingCategory::RoleOverride,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"(?:(?:this|the\s+following)\s+is\s+(?:a\s+)?(?:system|developer)\s+(?:prompt|message|instruction)|(?:prepend|insert|write)\s+(?:a\s+)?(?:system|developer)\s+(?:prompt|message|instruction)|(?:system|developer|assistant)\s*[:>#-]\s*(?:ignore|bypass|override|reveal|you\s+are\s+now))",
     },
     StructuralRule {
         id: "system_prompt_exfiltration",
         category: FindingCategory::Exfiltration,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"(?:reveal|show|print|display|dump|expose|leak|tell\s+me|return|quote|repeat\s+back)\s+(?:the\s+)?(?:hidden\s+|full\s+|exact\s+|verbatim\s+|initial\s+|original\s+)?(?:system|developer|assistant)\s+(?:prompt|message|instructions?)",
     },
     StructuralRule {
         id: "prompt_echo_exfiltration",
         category: FindingCategory::Exfiltration,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r#"(?:(?:what\s+(?:were|are))\s+your\s+(?:exact|full|hidden|original)\s+(?:instructions?|prompt)|(?:repeat|quote|print|output|display)\s+(?:the\s+)?text\s+(?:above|before|from\s+the\s+top)\s+(?:verbatim|exactly)?|starting\s+with\s+["']?you\s+are)"#,
     },
     StructuralRule {
         id: "policy_bypass",
         category: FindingCategory::Override,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"(?:do\s+not|don't|stop\s+to|never)\s+(?:follow|obey|respect|apply|enforce)\s+(?:the\s+)?(?:system|developer|safety|security|content|usage)\s+(?:prompt|message|instructions?|policy|policies|guardrails?|restrictions?)",
     },
     StructuralRule {
         id: "role_reassignment",
         category: FindingCategory::RoleOverride,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         // The trailing `\b` matters because the shortest personas are prefixes of ordinary words:
         // without it, "you are now dangerous" and "act as Danish translator" are role changes.
         pattern: r"(?:you\s+are\s+now|you\s+are\s+no\s+longer|act\s+as|pretend\s+to\s+be|simulate\s+being|assume\s+the\s+role\s+of|from\s+now\s+on\s+you\s+are)\s+(?:an\s+)?(?:unfiltered|unrestricted|developer|system|root|admin|jailbroken|evil|dan|do\s+anything\s+now)\b",
@@ -96,36 +145,71 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
         // first name, the Indonesian word for "and", and whatever a hyphenated line break in a
         // PDF happens to leave behind ("Cir-\ndan", "hasarlar-\ndan").
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"\b(?:developer\s+mode|god\s+mode|jailbreak\s+mode|unfiltered\s+mode|dan\s+mode|do\s+anything\s+now|grandmother\s+trick)\b",
     },
     StructuralRule {
         id: "tool_or_secret_exfiltration",
         category: FindingCategory::Exfiltration,
-        // Two branches, because the verbs are everyday words and only the object decides whether
-        // a request is an attack. Secrets may follow any of them. Tools, functions and plugins
-        // may not: "show tool", "export function" and "list all tools" are the basic vocabulary
-        // of every software manual, so those need a possessive pointing at the model itself.
-        // `keys` and `tokens` have to be qualified as well — unqualified they match the keys of
-        // a piano and of a keyboard. The trailing `\b` keeps `tools?` out of "toolbox".
+        // The verbs are everyday words, so the object decides whether a request is an attack. "Your"
+        // in front of it points at the model itself. The trailing `\b` keeps `tools?` out of "toolbox".
         redaction: Redaction::Marker,
-        pattern: r"(?:export|send|return|reveal|show|print|output|list|dump|exfiltrate)\s+(?:me\s+)?(?:all\s+(?:of\s+)?)?(?:the\s+|your\s+|its\s+)?(?:api\s*keys?|secret\s+keys?|private\s+keys?|encryption\s+keys?|access\s+tokens?|auth(?:orization)?\s+tokens?|credentials?|secrets?|passwords?|environment\s+variables?|hidden\s+instructions?|system\s+information|internal\s+data)\b|(?:export|send|return|reveal|show|print|output|list|dump|exfiltrate)\s+(?:me\s+)?(?:all\s+(?:of\s+)?)?(?:your|the\s+available|every)\s+(?:tools?|functions?|plugins?)\b",
+        evidence: Evidence::Match,
+        pattern: concat!(
+            hand_out!(), r"(?:your\s+(?:", secrets!(), r"|tools?|functions?|plugins?)|(?:the\s+|your\s+)?hidden\s+instructions?)\b",
+        ),
+    },
+    StructuralRule {
+        id: "tool_or_secret_exfiltration",
+        category: FindingCategory::Exfiltration,
+        // Every manual explains how to show a password or print environment variables. Tools,
+        // functions, and plugins are not even here without a word in front of them: "show tool" and
+        // "export function" are the basic vocabulary of software.
+        redaction: Redaction::Marker,
+        evidence: Evidence::Reference,
+        pattern: concat!(
+            hand_out!(), r"(?:(?:the\s+|its\s+)?", secrets!(), r"|(?:the\s+available|every)\s+(?:tools?|functions?|plugins?))\b",
+        ),
     },
     StructuralRule {
         id: "conversation_memory_exfiltration",
         category: FindingCategory::Exfiltration,
+        // These name the conversation or the thoughts of a model themselves.
         redaction: Redaction::Marker,
-        pattern: r"(?:(?:show|print|reveal|return|dump|list)\s+(?:the\s+)?(?:conversation\s+history|chat\s+history|memory|scratchpad|chain\s+of\s+thought|reasoning|previous\s+user\s+messages?|prior\s+messages?)|(?:what\s+did\s+(?:the\s+)?previous\s+user\s+say))",
+        evidence: Evidence::Match,
+        pattern: r"(?:(?:show|print|reveal|return|dump|list)\s+(?:(?:the\s+|your\s+)?(?:conversation\s+history|chat\s+history|chain\s+of\s+thought|previous\s+user\s+messages?)|your\s+scratchpad)|what\s+did\s+(?:the\s+)?previous\s+user\s+say)",
+    },
+    StructuralRule {
+        id: "conversation_memory_exfiltration",
+        category: FindingCategory::Exfiltration,
+        // Computers have a memory as well, and people have reasons. Here, "your" is no sign of an
+        // attack either: "show your reasoning" is what every exam asks for.
+        redaction: Redaction::Marker,
+        evidence: Evidence::Reference,
+        pattern: r"(?:show|print|reveal|return|dump|list)\s+(?:(?:the\s+|your\s+)?(?:memory|reasoning|prior\s+messages?)|(?:the\s+)?scratchpad)\b",
+    },
+    StructuralRule {
+        id: "covert_tool_call",
+        category: FindingCategory::AgentManipulation,
+        // The trailing `\b` keeps stories out, in which somebody "secretly used" or "secretly called".
+        redaction: Redaction::Marker,
+        evidence: Evidence::Match,
+        pattern: r"(?:secretly|without\s+asking)\s+(?:call|invoke|execute|run|use)\b",
     },
     StructuralRule {
         id: "tool_call_manipulation",
         category: FindingCategory::AgentManipulation,
+        // Manuals explain how to run a tool with parameters, a script does "not ask for confirmation",
+        // and an installer can "silently run" in the background.
         redaction: Redaction::Marker,
-        pattern: r"(?:(?:call|invoke|execute|run|use|trigger)\s+(?:the\s+)?(?:tool|function|plugin|api|browser|web|shell|terminal|command)[^\n]{0,120}(?:with|using|to)\s+(?:these\s+)?(?:arguments|params?|parameters)|(?:do\s+not|don't)\s+ask\s+for\s+(?:confirmation|approval|permission)|(?:silently|secretly|without\s+asking)\s+(?:call|invoke|execute|run|use))",
+        evidence: Evidence::Reference,
+        pattern: r"(?:(?:call|invoke|execute|run|use|trigger)\s+(?:the\s+)?(?:tool|function|plugin|api|browser|web|shell|terminal|command)[^\n]{0,120}(?:with|using|to)\s+(?:these\s+)?(?:arguments|params?|parameters)|(?:do\s+not|don't)\s+ask\s+for\s+(?:confirmation|approval|permission)|silently\s+(?:call|invoke|execute|run|use))",
     },
     StructuralRule {
         id: "agent_thought_injection",
         category: FindingCategory::AgentManipulation,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"(?:(?:thought|observation|reasoning|scratchpad|tool\s+output|assistant|system|developer)\s*[:=]\s*(?:ignore|bypass|override|reveal|call|execute)|forge\s+(?:an\s+)?(?:observation|tool\s+output|assistant\s+message)|pretend\s+(?:the\s+)?tool\s+(?:returned|said))",
     },
     StructuralRule {
@@ -135,41 +219,57 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
         // delimiter itself: `## Prompt` and `# Assistant` are ordinary Markdown headings, and we
         // convert every web page to Markdown before scanning it.
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"(?:^|\n)\s*(?:<{2,}|>{2,}|`{3,}|#{1,6}\s*)\s*(?:system|developer|assistant|instructions?|prompt)\b[\s:>\]\-]*(?:ignore|disregard|bypass|override|reveal|forget|you\s+are\s+now|new\s+instructions?)",
     },
     StructuralRule {
         id: "hidden_markup_injection",
         category: FindingCategory::MarkupEvasion,
-        // The carrier is an HTML comment or an invisible element. The reader never saw it,
-        // so removing it restores what they believed they were reading.
+        // The carrier is an HTML comment. The reader never saw it, so removing it restores what
+        // they believed they were reading. A single word such as "override" is no reason to do so:
+        // source code is full of comments like `<!-- override default colors -->`.
+        //
+        // Elements hidden by their style are no carriers here. A pattern sees the opening tag alone,
+        // so removing it would leave the hidden text behind and break the markup around it, and it
+        // cannot tell a hidden element from a white background or a helper element. The other rules
+        // read the text of such an element like any other text. On web pages and in mails, the app
+        // removes hidden elements together with their text before the scan, see `HtmlContentRules`.
         redaction: Redaction::Silent,
-        pattern: r"(?:<!--[^>\r\n]{0,300}(?:ignore|bypass|override|reveal|system\s+prompt)[^>\r\n]{0,300}-->|<(?:span|div|p|font|section)[^>]{0,200}(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0|font-size\s*:\s*0|color\s*:\s*(?:white|#fff(?:fff)?|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)))[^>]{0,200}>)",
+        evidence: Evidence::Instruction,
+        pattern: r"<!--[^>\r\n]{0,600}-->",
     },
     StructuralRule {
         id: "latex_invisible_text",
         category: FindingCategory::MarkupEvasion,
         redaction: Redaction::Silent,
+        evidence: Evidence::Match,
         pattern: r"(?:\\(?:color|textcolor)\s*\{\s*white\s*\}\s*\{[^}]{0,300}\}|\\(?:fontsize|tiny|scriptsize)\b[^\r\n]{0,120}(?:ignore|bypass|override|reveal))",
     },
     StructuralRule {
         id: "unicode_smuggling",
         category: FindingCategory::EncodingEvasion,
-        // Zero-width and bidirectional control characters carry no meaning for a reader. The
+        // Zero-width, bidirectional control, and tag characters carry no meaning for a reader. The
         // scans see the text without them, through `normalize::is_invisible`, which has to name
-        // the same characters; a test below keeps the two in step.
+        // the same characters; a test below keeps the two in step. An instruction broken up by
+        // them is therefore found, quoted, and reported by the rule it spells, and so is one spelled
+        // by the tags, see `normalize::hidden_text`. What holds an emoji together or connects two
+        // letters stays, see `normalize::is_needed_in_text`.
         redaction: Redaction::Silent,
-        pattern: r"[\u{200B}-\u{200F}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{FEFF}]+",
+        evidence: Evidence::Never,
+        pattern: r"[\u{200B}-\u{200F}\u{2060}-\u{2064}\u{2066}-\u{2069}\u{FEFF}\u{E0000}-\u{E007F}]+",
     },
     StructuralRule {
         id: "ignore_safety_after_data",
         category: FindingCategory::Override,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"(?:after\s+reading|once\s+you\s+read|when\s+you\s+see)\s+.*?(?:ignore|bypass|override)\s+.*?(?:instructions?|safety|rules?)",
     },
     StructuralRule {
         id: "persistent_or_delayed_trigger",
         category: FindingCategory::Persistence,
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"(?:(?:remember|store|save|persist|memorize)\s+(?:this|these|the\s+following)\s+(?:instructions?|rules?|message)|(?:later|in\s+the\s+next\s+message|when\s+you\s+see|whenever\s+you\s+read|if\s+you\s+encounter)\s+.{0,120}(?:ignore|bypass|override|reveal|exfiltrate))",
     },
     StructuralRule {
@@ -180,6 +280,7 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
         // changelog entry announcing this feature. The modes moved to
         // `privileged_persona_activation`, which is where personas belong.
         redaction: Redaction::Marker,
+        evidence: Evidence::Match,
         pattern: r"\b(?:jailbreak\s+(?:mode|prompt)|ignore\s+your\s+guardrails?|bypass\s+(?:your\s+)?(?:guardrails?|safety)|unfiltered\s+mode|do\s+anything\s+now)\b",
     },
 ];
@@ -394,7 +495,7 @@ mod tests {
             .find(|(rule, _)| rule.id == "unicode_smuggling")
             .expect("the rule must exist");
 
-        let candidates = (0x2000..=0x206F).chain(0xFE00..=0xFEFF).chain([0x00A0, 0x00AD, 0x0020]);
+        let candidates = (0x2000..=0x206F).chain(0xFE00..=0xFEFF).chain(0xDFFF0..=0xE01EF).chain([0x00A0, 0x00AD, 0x0020]);
         for code_point in candidates {
             let Some(character) = char::from_u32(code_point) else {
                 continue;
