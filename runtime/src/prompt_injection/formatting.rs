@@ -63,7 +63,7 @@ static FORMATTING: Lazy<Regex> = Lazy::new(|| {
         r"|(?P<comment><!--[^<>]*-->)",
         r"|(?P<tag><(?P<closes>/)?(?P<name>[A-Za-z][\w:.-]*)(?:\s(?:\n[ \t]*>[ \t]|[^<>])*)?/?>)",
         r"|(?P<note>\[(?:\\?\[\d+\\?\]|\^[^\[\]\s]+|(?:comment )?\d+)\](?:", target!(), r")?(?:", attributes!(), r")?)",
-        // The end of a line within a word, for which PDFium writes a control character:
+        // The end of a line within a word, or the control character of PDFium for it, see `normalize::is_hyphen`:
         r"|(?P<division>\x{0002}|[-\x{2010}\x{00AD}]\r?\n)",
         r"|(?P<unseen>[\x{00AD}\x{034F}\x{061C}\x{180E}\x{202A}-\x{202E}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]+)",
         r"|(?P<open>!?\[)",

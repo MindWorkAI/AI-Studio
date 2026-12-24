@@ -1,8 +1,11 @@
 //! Reading PDF files page by page with PDFium.
 
+mod divided_words;
+
 use crate::file_data::chunk::{Chunk, ChunkStream, Metadata, readable_character_count, ReadUnit, Result};
 use crate::file_data::error::{classify_io_error, ExtractionError, ExtractionErrorCode};
 use crate::file_data::range::{facts_chunk, ReadRange};
+use crate::file_data::readers::pdf::divided_words::join_divided_words;
 use crate::pdfium::{PdfiumInit, with_pdfium_access};
 use log::{debug, error, warn};
 use pdfium_render::prelude::{Pdfium, PdfiumError, PdfiumInternalError, PdfPageIndex};
@@ -162,10 +165,12 @@ pub(in crate::file_data) async fn stream_pdf(file_path: &str, range: &ReadRange)
         //
         let text_of_page = |page_number: usize| {
             let page_index = PdfPageIndex::try_from(page_number - 1).unwrap_or(PdfPageIndex::MAX);
-            with_pdfium_access(|| doc
+            let text = with_pdfium_access(|| doc
                 .pages()
                 .get(page_index)
-                .and_then(|page| page.text().map(|text| text.all())))
+                .and_then(|page| page.text().map(|text| text.all())));
+
+            text.map(join_divided_words)
         };
 
         //
@@ -350,6 +355,48 @@ mod tests {
         let events = events_of_part(&path, |_| {}).await;
         assert_eq!(summary_of(&events), vec!["Facts pdf page 4", "Page 1", "Page 2", "Page 3", "Page 4", "PartEnd complete=true resume=null more=false last=4"]);
         assert_eq!(unit_texts_of(&events), vec!["Ärger ß €", "é ø ş ł", "ж 日本 한", "a\u{0308}"]);
+    }
+
+    /// PDFium writes a control character where a line ends within a word. Where it does not, such as behind a
+    /// decomposed letter, the hyphen and the line break stay, which the reader has to handle as well.
+    #[tokio::test]
+    async fn a_word_divided_at_the_end_of_a_line_of_a_pdf_arrives_in_one_piece() {
+        if !pdfium_is_there() {
+            return;
+        }
+
+        let cases = [
+            ("Die Kündi-\ngung erfolgt", "Die Kündigung erfolgt"),
+            ("Die Umsatz-\nsteuer-\nbetrag", "Die Umsatzsteuerbetrag"),
+            ("Eine Grö-\nße und", "Eine Größe und"),
+            ("La mé-\ntéo du", "La météo du"),
+            ("Ona mia-\nła to", "Ona miała to"),
+            ("Bir iş-\nlem ve", "Bir işlem ve"),
+            ("Это про-\nверка", "Это проверка"),
+            ("한국-\n한국어", "한국한국어"),
+            ("Zu Fu\u{308}-\nße", "Zu Fu\u{308}ße"),
+            ("Ein Ku\u{2010}\nchen", "Ein Kuchen"),
+            ("Mein System-\nPrompt", "Mein System-Prompt"),
+            ("Nach Covid-\n19 war", "Nach Covid-19 war"),
+            ("Seite 10-\n12 hier", "Seite 10-\r\n12 hier"),
+            ("Ein Wort -\nnächste", "Ein Wort -\r\nnächste"),
+            ("Ein\u{2} Zeichen", "Ein Zeichen"),
+        ];
+
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("Bericht ä 日本.pdf");
+        write_pdf(&path, &cases.map(|(text, _)| text));
+
+        let texts = unit_texts_of(&events_of_part(&path, |_| {}).await);
+        assert_eq!(texts, cases.map(|(_, expected)| expected));
+
+        // A part shows each page like the whole file does:
+        let part = events_of_part(&path, |query| {
+            query.from = unit(2);
+            query.to = unit(9);
+        }).await;
+
+        assert_eq!(unit_texts_of(&part), texts[1..9]);
     }
 
     #[tokio::test]

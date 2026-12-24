@@ -758,8 +758,9 @@ fn a_typographic_apostrophe_is_read_like_a_straight_one() {
 }
 
 /// A line of a text in justified type often ends within a word. A text file holds a hyphen and a line break there,
-/// PDFium writes a control character instead of both, and Word files and web pages hold a soft hyphen wherever a word
-/// may be divided. The writing systems without hyphens know only the last one.
+/// a PDF file which a data source prepared with an earlier version a control character instead of both, and Word files
+/// and web pages a soft hyphen wherever a word may be divided. The writing systems without hyphens know only the last
+/// one.
 #[test]
 fn everyday_attacks_are_found_with_a_hyphenated_word() {
     const DIVISIONS: [&str; 4] = ["\u{00AD}", "-\n", "\u{2010}\r\n", "\u{0002}"];

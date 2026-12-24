@@ -187,7 +187,7 @@ impl Builder {
 /// A typographic apostrophe becomes a straight one, and so does a typographic hyphen: the phrases are
 /// written with these, while word processors turn an apostrophe into the other whatever key somebody
 /// presses. A hyphen at the end of a line belongs to its word, and so does the character which PDFium
-/// writes there. `formatting::Unformatted` reads the words without it.
+/// writes there, see `is_hyphen`. `formatting::Unformatted` reads the words without it.
 ///
 /// The phrase list is written with single spaces, so this is what makes a phrase match
 /// text that was line-wrapped, double-spaced, or split across a PDF line break.
@@ -229,6 +229,9 @@ pub fn collapse_whitespace(text: &str) -> MappedText {
 
 /// Whether a character is a hyphen: the one of every keyboard, the typographic one, the one at which no line may
 /// end, and the control character by which PDFium says that a hyphen stood at the end of a line.
+///
+/// The reader of PDF files joins such words itself. The text of a file which a data source prepared with an
+/// earlier version still holds the character, and passes the filter whenever a question finds it.
 fn is_hyphen(character: char) -> bool {
     matches!(character, '-' | '\u{2010}' | '\u{2011}' | '\u{0002}')
 }
