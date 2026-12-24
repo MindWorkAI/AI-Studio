@@ -242,6 +242,18 @@ pub(super) fn slide_shape_of(id: usize, paragraphs: &str, is_title: bool) -> Str
     format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{id}" name="Shape {id}"/><p:cNvSpPr{kind}/><p:nvPr>{placeholder}</p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="{y}"/><a:ext cx="100" cy="100"/></a:xfrm></p:spPr><p:txBody><a:bodyPr/>{paragraphs}</p:txBody></p:sp>"#, y = id * 200)
 }
 
+/// A table on a slide with the given ID, of rows of cells, each with the XML of its text.
+pub(super) fn slide_table_of(id: usize, rows: &[&[&str]]) -> String {
+    let rows: String = rows.iter()
+        .map(|cells| {
+            let cells: String = cells.iter().map(|text| format!("<a:tc><a:txBody><a:bodyPr/><a:p>{text}</a:p></a:txBody><a:tcPr/></a:tc>")).collect();
+            format!(r#"<a:tr h="100">{cells}</a:tr>"#)
+        })
+        .collect();
+
+    format!(r#"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="{id}" name="Table {id}"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="{y}"/><a:ext cx="100" cy="100"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl>{rows}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>"#, y = id * 200)
+}
+
 /// Writes a minimal PowerPoint file with the given title and slides, each holding the given
 /// shapes, see `slide_shape`.
 pub(super) fn write_presentation_of_shapes(path: &Path, title: &str, slides: &[String]) {
@@ -296,11 +308,39 @@ pub(super) fn ends_with_a_finding(summary: &[String]) -> bool {
     summary.last().is_some_and(|last| last.starts_with("PromptInjection ") && last != "PromptInjection 0")
 }
 
-/// Writes a minimal OpenDocument text with the given XML of its body.
+/// The further namespaces of an OpenDocument file: those of its styles, links, and tables.
+const OPEN_DOCUMENT_NAMESPACES: &str = r#"xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0""#;
+
+/// The styles of an OpenDocument file, each named after the look it gives to a text, and with the
+/// properties which make this look.
+const OPEN_DOCUMENT_STYLES: [(&str, &str); 9] = [
+    ("Bold", r#"fo:font-weight="bold""#),
+    ("Italic", r#"fo:font-style="italic""#),
+    ("BoldItalic", r#"fo:font-weight="bold" fo:font-style="italic""#),
+    ("Underlined", r#"style:text-underline-style="solid""#),
+    ("StruckThrough", r#"style:text-line-through-style="solid""#),
+    ("Raised", r#"style:text-position="super 58%""#),
+    ("Lowered", r#"style:text-position="sub 58%""#),
+    ("Colored", r##"fo:color="#c00000""##),
+    ("Marked", r##"fo:background-color="#ffff00""##),
+];
+
+/// The part of an OpenDocument file which defines its styles, see `OPEN_DOCUMENT_STYLES`.
+fn open_document_styles() -> String {
+    let styles: String = OPEN_DOCUMENT_STYLES.iter()
+        .map(|(name, properties)| format!(r#"<style:style style:name="{name}" style:family="text"><style:text-properties {properties}/></style:style>"#))
+        .collect();
+
+    format!("<office:automatic-styles>{styles}</office:automatic-styles>")
+}
+
+/// Writes a minimal OpenDocument text with the given XML of its body, whose spans may use the
+/// `OPEN_DOCUMENT_STYLES`.
 pub(super) fn write_open_document_text(path: &Path, body: &str) {
     use zip::CompressionMethod::{Deflated, Stored};
 
-    let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3"><office:body><office:text>{body}</office:text></office:body></office:document-content>"#);
+    let styles = open_document_styles();
+    let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" {OPEN_DOCUMENT_NAMESPACES} office:version="1.3">{styles}<office:body><office:text>{body}</office:text></office:body></office:document-content>"#);
     let manifest = r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>"#;
 
     crate::office_package::tests::write_package(path, &[
@@ -319,13 +359,15 @@ pub(super) fn write_open_document_presentation(path: &Path, slides: &[&str]) {
 /// A frame of a slide of an OpenDocument presentation with the given text, see
 /// `write_open_document_presentation_of_frames`: a text box, or the title of the slide.
 pub(super) fn slide_frame(text: &str, is_title: bool) -> String {
-    slide_frame_of(&format!("<text:p>{text}</text:p>"), is_title)
+    slide_frame_of(&format!("<draw:text-box><text:p>{text}</text:p></draw:text-box>"), if is_title { 1 } else { 4 }, is_title)
 }
 
-/// A frame of a slide like `slide_frame`, with the XML of its paragraphs.
-pub(super) fn slide_frame_of(paragraphs: &str, is_title: bool) -> String {
-    let (class, y) = if is_title { (r#" presentation:class="title""#, 1) } else { ("", 4) };
-    format!(r#"<draw:frame{class} svg:x="1cm" svg:y="{y}cm" svg:width="10cm" svg:height="2cm"><draw:text-box>{paragraphs}</draw:text-box></draw:frame>"#)
+/// A frame of a slide like `slide_frame`, with the XML of its content, such as a text box or a table,
+/// and with its distance from the top in centimeters. The reader may leave out one of two frames which
+/// overlap, so frames with a height of two centimeters each need a different place.
+pub(super) fn slide_frame_of(content: &str, top: usize, is_title: bool) -> String {
+    let class = if is_title { r#" presentation:class="title""# } else { "" };
+    format!(r#"<draw:frame{class} svg:x="1cm" svg:y="{top}cm" svg:width="10cm" svg:height="2cm">{content}</draw:frame>"#)
 }
 
 /// Writes a minimal OpenDocument presentation with the given slides, each holding the given
@@ -337,7 +379,8 @@ pub(super) fn write_open_document_presentation_of_frames(path: &Path, slides: &[
         .map(|(index, frames)| format!(r#"<draw:page draw:name="page{number}">{frames}</draw:page>"#, number = index + 1))
         .collect();
 
-    let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" office:version="1.3"><office:body><office:presentation>{pages}</office:presentation></office:body></office:document-content>"#);
+    let styles = open_document_styles();
+    let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" {OPEN_DOCUMENT_NAMESPACES} office:version="1.3">{styles}<office:body><office:presentation>{pages}</office:presentation></office:body></office:document-content>"#);
     let manifest = r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.presentation"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>"#;
 
     crate::office_package::tests::write_package(path, &[

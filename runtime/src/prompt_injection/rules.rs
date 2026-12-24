@@ -331,6 +331,13 @@ impl PhraseRules {
     }
 }
 
+/// Every phrase of the list, as it stands there.
+#[cfg(test)]
+pub fn every_phrase() -> Vec<String> {
+    let parsed: PhraseFile = toml::from_str(PHRASES_TOML).expect("the phrase list must be valid TOML");
+    parsed.rule.into_iter().flat_map(|rule| rule.phrases).collect()
+}
+
 pub static PHRASE_RULES: Lazy<PhraseRules> = Lazy::new(|| {
     let parsed: PhraseFile = toml::from_str(PHRASES_TOML)
         .expect("the embedded prompt-injection phrase list must be valid TOML");
