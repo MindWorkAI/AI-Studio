@@ -1,4 +1,5 @@
 using AIStudio.Assistants;
+using AIStudio.Tools.DocumentSegments;
 
 using Microsoft.AspNetCore.Components;
 
@@ -9,8 +10,8 @@ namespace AIStudio.Components;
 /// </summary>
 /// <remarks>
 /// It counts the sections which lost a suspicious passage or stayed as they were, and names what the format of the
-/// document leaves alone.
-/// The texts which name what the assistant did come from the assistant.
+/// document leaves alone. When the model changed nothing, it says why there is no new document instead, and offers
+/// none to save. The texts which name what the assistant did come from the assistant.
 /// </remarks>
 public partial class EditedDocumentSummary : MSGComponentBase
 {
@@ -55,6 +56,8 @@ public partial class EditedDocumentSummary : MSGComponentBase
     /// </summary>
     [Parameter]
     public EventCallback OnSave { get; set; }
+
+    private bool HasNewDocument => this.Document.Results.Outcome is SegmentRunOutcome.CHANGED;
 
     private async Task Save() => await this.OnSave.InvokeAsync();
 }

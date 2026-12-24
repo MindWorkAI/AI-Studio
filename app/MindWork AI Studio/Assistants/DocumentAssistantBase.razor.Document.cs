@@ -16,7 +16,7 @@ public abstract partial class DocumentAssistantBase<TSettings>
     private bool isSavingDocument;
 
     /// <summary>
-    /// Whether the run which just ended worked on a document, which the user gets to save right away.
+    /// Whether the run which just ended changed a document, which the user gets to save right away.
     /// </summary>
     private bool offerSavingDocument;
 
@@ -108,7 +108,32 @@ public abstract partial class DocumentAssistantBase<TSettings>
         this.Logger.LogInformation("The assistant '{AssistantTitle}' worked on {TransformedCount} sections of '{DocumentPath}' in {BatchCount} batches; {FilteredCount} had nothing left after the prompt injection filter, {FailedCount} failed, and {NoticeCount} got a notice in place of a suspicious passage.", this.Title, results.CountOf(SegmentStatus.TRANSFORMED), sourcePath, batches.Count, results.CountOf(SegmentStatus.FILTERED), results.CountOf(SegmentStatus.FAILED), results.CountWithNotices());
 
         this.editedDocument = new(sourcePath, results, request.LanguageTag, request.Label);
-        this.offerSavingDocument = true;
+        await this.OfferSavingOrExplainAsync(results.Outcome);
+    }
+
+    /// <summary>
+    /// Has the new document saved once the run is over, or tells the user why there is none.
+    /// </summary>
+    /// <remarks>
+    /// The summary below the submit button keeps showing the reason.
+    /// </remarks>
+    /// <param name="outcome">Whether the model changed the document.</param>
+    private async Task OfferSavingOrExplainAsync(SegmentRunOutcome outcome)
+    {
+        switch (outcome)
+        {
+            case SegmentRunOutcome.CHANGED:
+                this.offerSavingDocument = true;
+                break;
+
+            case SegmentRunOutcome.NOTHING_CHANGED:
+                await this.MessageBus.SendInfo(new(AppIcons.DOCUMENT, outcome.NoNewDocumentReason));
+                break;
+
+            default:
+                await this.MessageBus.SendWarning(new(AppIcons.DOCUMENT, outcome.NoNewDocumentReason));
+                break;
+        }
     }
 
     private async Task PublishDocumentProgressAsync(SegmentProgress? progress)

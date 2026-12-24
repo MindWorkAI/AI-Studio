@@ -229,7 +229,8 @@ everything but the text stays as it was. The formats and the work with the model
 
 An assistant which works on a document as well as on a text derives from `DocumentAssistantBase` in
 `app/MindWork AI Studio/Assistants/`, as the Translation assistant does. The base asks at the start what to work
-on, switches between both, runs the document through the segments, and offers to save the new document. The
+on, switches between both, runs the document through the segments, and offers to save the new document. When the
+model changed nothing, it offers none and tells the user why instead (`SegmentResults.Outcome`). The
 assistant brings only its prompts, the texts which name what it does, and its fields for a text.
 
 - **Overrides call the base.** `ResetForm`, `CaptureCustomAssistantSessionState`, and

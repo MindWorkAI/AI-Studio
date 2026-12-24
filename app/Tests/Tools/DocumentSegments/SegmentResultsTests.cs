@@ -60,5 +60,33 @@ public sealed class SegmentResultsTests
         Assert.That(results.CountChanged(), Is.EqualTo(1));
     }
 
+    [TestCase(SegmentRunOutcome.CHANGED, "changed", "same", "failed", "filtered")]
+    [TestCase(SegmentRunOutcome.NOTHING_CHANGED, "same")]
+    [TestCase(SegmentRunOutcome.NOTHING_CHANGED, "same", "failed", "filtered")]
+    [TestCase(SegmentRunOutcome.NOTHING_CHANGED, "same with notice", TestName = "A notice alone is no new document")]
+    [TestCase(SegmentRunOutcome.NO_USABLE_ANSWER, "failed")]
+    [TestCase(SegmentRunOutcome.NO_USABLE_ANSWER, "failed with notice", "filtered")]
+    [TestCase(SegmentRunOutcome.ONLY_SUSPICIOUS_CONTENT, "filtered")]
+    [TestCase(SegmentRunOutcome.NOTHING_CHANGED, "left out", TestName = "Nothing suspicious is claimed without a passage")]
+    public void OnlyNewWordsOfTheModelMakeANewDocument(SegmentRunOutcome expected, params string[] segments)
+    {
+        var results = new SegmentResults(segments.ToDictionary(segment => segment, segment => segment switch
+        {
+            "changed" => SegmentOutcome.Transformed("New words"),
+            "same" => SegmentOutcome.Transformed("same"),
+            "same with notice" => SegmentOutcome.Transformed("same [Notice]") with { WithNotices = Words("same [Notice]") },
+            "failed" => SegmentOutcome.FAILED,
+            "failed with notice" => SegmentOutcome.FAILED with { WithNotices = Words("failed [Notice]") },
+            "filtered" => new(SegmentStatus.FILTERED, null, Words("[Notice]")),
+            _ => new SegmentOutcome(SegmentStatus.FILTERED, null),
+        }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results.Outcome, Is.EqualTo(expected));
+            Assert.That(results.Outcome.NoNewDocumentReason, expected is SegmentRunOutcome.CHANGED ? Is.Empty : Is.Not.Empty, "The user has to learn why there is no document to save.");
+        }
+    }
+
     private static TaggedText Words(string words) => new TaggedTextBuilder().Words(words).Build();
 }

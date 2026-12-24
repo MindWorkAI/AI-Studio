@@ -42,6 +42,29 @@ public sealed class SegmentResults
     public int CountWithNotices() => this.outcomes.Values.Count(outcome => outcome.WithNotices is not null);
 
     /// <summary>
+    /// Whether a model changed the text of the document, and if not, why there is no new document to save.
+    /// </summary>
+    /// <remarks>
+    /// A document in which nothing but notices is new counts as unchanged: the user asked for the work of a model.
+    /// </remarks>
+    public SegmentRunOutcome Outcome
+    {
+        get
+        {
+            if (this.CountChanged() > 0)
+                return SegmentRunOutcome.CHANGED;
+
+            if (this.CountOf(SegmentStatus.TRANSFORMED) > 0)
+                return SegmentRunOutcome.NOTHING_CHANGED;
+
+            if (this.CountOf(SegmentStatus.FAILED) > 0)
+                return SegmentRunOutcome.NO_USABLE_ANSWER;
+
+            return this.CountWithNotices() > 0 ? SegmentRunOutcome.ONLY_SUSPICIOUS_CONTENT : SegmentRunOutcome.NOTHING_CHANGED;
+        }
+    }
+
+    /// <summary>
     /// Whether these results know what became of a segment.
     /// </summary>
     /// <remarks>
