@@ -77,5 +77,25 @@ public sealed class ToolParameterSchemaBuilderTests
         }
     }
 
+    [Test]
+    public void AListOfObjectsDescribesTheirPropertiesAtEveryDepth()
+    {
+        var entry = NamedArgumentValue.EntrySchema("The name.", "The value.");
+        var schema = Built(ToolParameterSchemaBuilder.Create()
+            .RequiredObjectArray("placeholders", "The placeholders.", entry)
+            .OptionalObjectArray("rows", "The rows.", NamedArgumentValue.GroupSchema("The placeholders of a row.", entry)));
+
+        const string ENTRY = """{"type":"object","properties":{"name":{"type":"string","description":"The name."},"value":{"type":"string","description":"The value."}},"required":["name","value"],"additionalProperties":false}""";
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(schema["properties"]!["placeholders"]!.ToJsonString(), Is.EqualTo($$$"""{"type":"array","description":"The placeholders.","items":{{{ENTRY}}}}"""));
+            Assert.That(schema["properties"]!["rows"]!.ToJsonString(), Is.EqualTo($$$"""{"type":"array","description":"The rows.","items":{"type":"object","properties":{"values":{"type":"array","description":"The placeholders of a row.","items":{{{ENTRY}}}}},"required":["values"],"additionalProperties":false}}"""));
+            Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "placeholders" }));
+        }
+    }
+
+    [Test]
+    public void AnEntryOfAListLeavesNoPropertyOut() => Assert.That(() => ToolParameterSchemaBuilder.Create().OptionalObjectArray("rows", "The rows.", ToolParameterSchemaBuilder.Create().OptionalString("note", "A note.")), Throws.ArgumentException, "The strict mode of OpenAI refuses an optional property within an entry.");
+
     private static JsonNode Built(ToolParameterSchemaBuilder builder) => JsonNode.Parse(builder.Build().GetRawText())!;
 }

@@ -83,6 +83,30 @@ public sealed class ToolParameterSchemaBuilder
     }
 
     /// <summary>
+    /// An argument the model may leave out or pass as a list of objects, such as the placeholders of a document with their values.
+    /// </summary>
+    /// <remarks>
+    /// How many entries the list holds, and whether they fit together, is for the tool to check, like everything else a
+    /// model passes.
+    /// </remarks>
+    /// <param name="name">The argument.</param>
+    /// <param name="description">What the model is told about it.</param>
+    /// <param name="entry">The properties of every entry, all of them required, see AddObjectArray.</param>
+    public ToolParameterSchemaBuilder OptionalObjectArray(string name, string description, ToolParameterSchemaBuilder entry) => this.AddObjectArray(name, description, isRequired: false, entry);
+
+    /// <summary>
+    /// An argument the model always has to pass, as a list of objects.
+    /// </summary>
+    /// <remarks>
+    /// How many entries the list holds, and whether they fit together, is for the tool to check, like everything else a
+    /// model passes.
+    /// </remarks>
+    /// <param name="name">The argument.</param>
+    /// <param name="description">What the model is told about it.</param>
+    /// <param name="entry">The properties of every entry, all of them required, see AddObjectArray.</param>
+    public ToolParameterSchemaBuilder RequiredObjectArray(string name, string description, ToolParameterSchemaBuilder entry) => this.AddObjectArray(name, description, isRequired: true, entry);
+
+    /// <summary>
     /// Produces the finished schema.
     /// </summary>
     /// <remarks>
@@ -91,16 +115,38 @@ public sealed class ToolParameterSchemaBuilder
     /// </remarks>
     public JsonElement Build()
     {
-        var schema = new JsonObject
+        using var document = JsonDocument.Parse(this.ToObjectSchema().ToJsonString());
+        return document.RootElement.Clone();
+    }
+
+    private JsonObject ToObjectSchema() => new()
+    {
+        ["type"] = "object",
+        ["properties"] = this.properties.DeepClone(),
+        ["required"] = new JsonArray([..this.requiredNames.Select(name => JsonValue.Create(name))]),
+        ["additionalProperties"] = false,
+    };
+
+    /// <remarks>
+    /// The strict mode of OpenAI refuses an optional property at any depth, while OpenAIStrictToolSchema translates only
+    /// the arguments themselves. So an entry says that something is missing with an empty text, or its tool reads two lists.
+    /// </remarks>
+    private ToolParameterSchemaBuilder AddObjectArray(string name, string description, bool isRequired, ToolParameterSchemaBuilder entry)
+    {
+        if (entry.requiredNames.Count != entry.properties.Count)
+            throw new ArgumentException("Every property of an entry has to be required.", nameof(entry));
+
+        this.properties[name] = new JsonObject
         {
-            ["type"] = "object",
-            ["properties"] = this.properties.DeepClone(),
-            ["required"] = new JsonArray([..this.requiredNames.Select(name => JsonValue.Create(name))]),
-            ["additionalProperties"] = false,
+            ["type"] = "array",
+            ["description"] = description,
+            ["items"] = entry.ToObjectSchema(),
         };
 
-        using var document = JsonDocument.Parse(schema.ToJsonString());
-        return document.RootElement.Clone();
+        if (isRequired)
+            this.requiredNames.Add(name);
+
+        return this;
     }
 
     private ToolParameterSchemaBuilder Add(string name, string jsonType, string description, bool isRequired, IReadOnlyList<string>? allowedValues = null)

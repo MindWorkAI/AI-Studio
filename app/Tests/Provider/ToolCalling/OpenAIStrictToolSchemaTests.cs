@@ -96,6 +96,21 @@ public sealed class OpenAIStrictToolSchemaTests
     }
 
     [Test]
+    public void AnOptionalListOfObjectsMayBeNullWhileItsEntriesStayAsTheyAre()
+    {
+        var entry = NamedArgumentValue.EntrySchema("The name.", "The value.");
+        var builder = ToolParameterSchemaBuilder.Create().OptionalObjectArray("rows", "The rows.", NamedArgumentValue.GroupSchema("The values of a row.", entry));
+        var unchanged = JsonNode.Parse(builder.Build().GetRawText())!["properties"]!["rows"]!["items"];
+        var rows = Converted(builder)["properties"]!["rows"]!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rows["type"]!.AsArray().Select(type => type!.GetValue<string>()), Is.EqualTo(new[] { "array", "null" }));
+            Assert.That(JsonNode.DeepEquals(rows["items"], unchanged), Is.True, "Strict mode takes them, since every property is required and no other is allowed.");
+        }
+    }
+
+    [Test]
     public void ASchemaWithoutOptionalArgumentsIsLeftUntouched()
     {
         var parameters = ToolParameterSchemaBuilder.Create()

@@ -258,7 +258,7 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
         await File.WriteAllTextAsync(Path.Combine(this.writeFolder, fileName), "alt");
     }
 
-    private CreateDocumentTool CreateTool(RustService? rustService = null) => new(this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), new AIGeneratedContentDisclosureService(this.SettingsManager), rustService ?? this.pandocService, NullLogger<CreateDocumentTool>.Instance);
+    private CreateDocumentTool CreateTool(RustService? rustService = null) => new(this.SettingsManager, this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), new AIGeneratedContentDisclosureService(this.SettingsManager), rustService ?? this.pandocService, NullLogger<CreateDocumentTool>.Instance);
 
     private async Task<string> DescribeAsync(string path, string? ifExists = null) => DescribedToolCall.Show(await this.CreateTool().DescribeCallAsync(DescribedToolCall.Arguments(ArgumentsOf(path, MARKDOWN, ifExists)), DescribedToolCall.Context(chatThread: this.chat)));
 

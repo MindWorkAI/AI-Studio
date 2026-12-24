@@ -402,6 +402,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         {
             Assert.That(ToolExecutor.DescribeChangedArguments(ARGUMENTS, writingTool), Is.EqualTo($$"""{"path":"Ablage/Größe.md","content":"15 characters {{ToolCallHistoryNote.LEFT_OUT_MARK}}"}"""));
             Assert.That(ToolExecutor.DescribeChangedArguments(ARGUMENTS, new TestTool(Definition())), Is.EqualTo(ARGUMENTS));
+            Assert.That(ToolExecutor.DescribeChangedArguments("""{"content":[{"name":"Größe"}]}""", writingTool), Is.EqualTo($$"""{"content":"18 characters {{ToolCallHistoryNote.LEFT_OUT_MARK}}"}"""), "Structured content counts as it was written.");
         }
     }
 
