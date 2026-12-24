@@ -39,3 +39,10 @@
         </MudButton>
     }
 </MudPaper>
+
+@if (this.Document.PromptInjections.Count > 0 && this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers)
+{
+    <div class="mb-3">
+        <PromptInjectionsSection Records="@this.Document.PromptInjections"/>
+    </div>
+}

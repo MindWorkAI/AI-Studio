@@ -99,7 +99,8 @@ public abstract partial class DocumentAssistantBase<TSettings>
         }
 
         // The texts of the document are content of a file, which the user hears about once, when the whole run is over:
-        await using var promptInjectionScope = this.PromptInjectionGuard.BeginAction();
+        var removedPassages = new PromptInjectionResults();
+        await using var promptInjectionScope = this.PromptInjectionGuard.BeginAction(recordInto: removedPassages);
         var filteredSegments = await FilteredSegments.FilterAsync(segmentsWithWords, PromptInjectionSource.FileContent(sourcePath), this.TB("[AI Studio removed suspicious content here]"), request.ChangesLanguage, this.PromptInjectionGuard, promptInjectionScope);
 
         var batches = SegmentBatchPlanner.Plan(filteredSegments.ForModel);
@@ -107,7 +108,7 @@ public abstract partial class DocumentAssistantBase<TSettings>
         var results = filteredSegments.ResultsOf(await transformer.TransformAsync(batches, progress => this.PublishDocumentProgressAsync(progress), token));
         this.Logger.LogInformation("The assistant '{AssistantTitle}' worked on {TransformedCount} sections of '{DocumentPath}' in {BatchCount} batches; {FilteredCount} had nothing left after the prompt injection filter, {FailedCount} failed, and {NoticeCount} got a notice in place of a suspicious passage.", this.Title, results.CountOf(SegmentStatus.TRANSFORMED), sourcePath, batches.Count, results.CountOf(SegmentStatus.FILTERED), results.CountOf(SegmentStatus.FAILED), results.CountWithNotices());
 
-        this.editedDocument = new(sourcePath, results, request.LanguageTag, request.Label);
+        this.editedDocument = new(sourcePath, results, request.LanguageTag, request.Label, removedPassages.ToRecords());
         await this.OfferSavingOrExplainAsync(results.Outcome);
     }
 

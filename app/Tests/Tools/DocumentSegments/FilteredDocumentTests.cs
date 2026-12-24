@@ -238,6 +238,25 @@ public sealed class FilteredDocumentTests
         Assert.That(segments.ForModel, Has.Count.EqualTo(expectedSegments));
     }
 
+    [Test]
+    public async Task ALongDocumentIsListedAsOneSource()
+    {
+        const int PARAGRAPH_COUNT = 450;
+        var source = this.PathOf("source.md");
+        await File.WriteAllTextAsync(source, string.Join("\n\n", Enumerable.Range(1, PARAGRAPH_COUNT).Select(number => $"Paragraph {number}: {PASSAGE}.")));
+
+        var removedPassages = new PromptInjectionResults();
+        var segments = await this.FilterAsync(new MarkdownSegmentFormat(), source, transformsNotice: false, removedPassages);
+
+        var record = removedPassages.ToRecords().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(segments.ForModel.Select(segment => segment.Key), Is.EqualTo(Enumerable.Range(1, PARAGRAPH_COUNT).Select(number => $"Paragraph {number}: <1/>.")), "A paragraph got lost or mixed up.");
+            Assert.That(record.SourceName, Is.EqualTo("source.md"));
+            Assert.That(record.RedactedCount, Is.EqualTo(PARAGRAPH_COUNT));
+        }
+    }
+
     /// <summary>
     /// Writes a text document with the notice and the words of the model.
     /// </summary>
@@ -261,10 +280,10 @@ public sealed class FilteredDocumentTests
         return await format.WriteAsync(source, target, segments.ResultsOf(outcomes), "de-DE", NullLogger.Instance, CancellationToken.None);
     }
 
-    private async Task<FilteredSegments> FilterAsync(IDocumentSegmentFormat format, string source, bool transformsNotice)
+    private async Task<FilteredSegments> FilterAsync(IDocumentSegmentFormat format, string source, bool transformsNotice, PromptInjectionResults? recordInto = null)
     {
         var segments = (await format.ReadAsync(source, NullLogger.Instance, CancellationToken.None)).Where(segment => segment.HasWords).DistinctBy(segment => segment.Key).ToList();
-        await using var scope = this.guardService.BeginAction();
+        await using var scope = this.guardService.BeginAction(recordInto: recordInto);
         return await FilteredSegments.FilterAsync(segments, PromptInjectionSource.FileContent(source), NOTICE, transformsNotice, this.guardService, scope);
     }
 

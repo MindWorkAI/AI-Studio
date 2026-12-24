@@ -11,7 +11,8 @@ namespace AIStudio.Components;
 /// <remarks>
 /// It counts the sections which lost a suspicious passage or stayed as they were, and names what the format of the
 /// document leaves alone. When the model changed nothing, it says why there is no new document instead, and offers
-/// none to save. The texts which name what the assistant did come from the assistant.
+/// none to save. Below, it lists what the prompt injection filter removed, as an answer does, unless the settings
+/// hide that. The texts which name what the assistant did come from the assistant.
 /// </remarks>
 public partial class EditedDocumentSummary : MSGComponentBase
 {

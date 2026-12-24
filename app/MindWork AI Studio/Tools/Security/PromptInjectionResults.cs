@@ -3,11 +3,12 @@ using System.Collections.Concurrent;
 namespace AIStudio.Tools.Security;
 
 /// <summary>
-/// Collects what was filtered out of a content which AI Studio keeps, so that every answer resting on it can list that.
+/// Collects what was filtered out of a content, so that whoever rests on it can list that.
 /// </summary>
 /// <remarks>
-/// Filtered once and used many times, such a content is reported once. Without this, only the answer
-/// which happened to cause the filtering would list it, or none at all.
+/// Made for a content which AI Studio keeps: filtered once and used many times, it is reported once. Without
+/// this, only the answer which happened to cause the filtering would list it, or none at all. It serves as well
+/// for work which ends in no answer, such as a whole document.
 /// </remarks>
 public sealed class PromptInjectionResults : IPromptInjectionRecorder
 {
@@ -27,5 +28,17 @@ public sealed class PromptInjectionResults : IPromptInjectionRecorder
 
         foreach (var result in this.results)
             recorder.RecordPromptInjections(result);
+    }
+
+    /// <summary>
+    /// Returns everything collected so far, with one record per source.
+    /// </summary>
+    public IReadOnlyList<PromptInjectionRecord> ToRecords()
+    {
+        IReadOnlyList<PromptInjectionRecord> records = [];
+        foreach (var result in this.results)
+            records = records.Including(result);
+
+        return records;
     }
 }
