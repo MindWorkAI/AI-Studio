@@ -22,6 +22,7 @@ var rootCommand = new Command("build-script", "Build, check, and release MindWor
     UpdateWebAssetsCommand.CreateCommand(),
     CollectI18NKeysCommand.CreateCommand(),
     AssistantPluginHashCommand.CreateCommand(),
+    ToolPluginHashCommand.CreateCommand(),
     VerifyModelsCommand.CreateCommand(),
     VerifyCommand.CreateCommand(),
     FlatpakCommand.CreateCommand(),

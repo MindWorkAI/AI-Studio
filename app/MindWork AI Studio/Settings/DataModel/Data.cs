@@ -1,4 +1,5 @@
 using AIStudio.Tools.PluginSystem.Assistants;
+using AIStudio.Tools.PluginSystem.ToolPlugins;
 
 namespace AIStudio.Settings.DataModel;
 
@@ -123,6 +124,35 @@ public sealed class Data
     /// not listed here: those are decided live and never touch the list of enabled plugins.
     /// </remarks>
     public List<string> AppliedEnterpriseAssistantActivations { get; set; } = [];
+
+    /// <summary>
+    /// The tool plugins the user consented to, at most one version of each.
+    /// </summary>
+    /// <remarks>
+    /// Unmanaged, because a consent records what the user decided. An organization decides about tool
+    /// plugins through DataToolPlugins instead. A consent stays when its plugin is gone or changed, or
+    /// when the preview of tool plugins is switched off: the plugin may come back, and a changed one
+    /// shows the user what is different.
+    /// </remarks>
+    public List<ToolPluginConsent> ToolPluginConsents { get; set; } = [];
+
+    /// <summary>
+    /// The tool plugins of the organization which the user saw before switching them on for the first time.
+    /// </summary>
+    /// <remarks>
+    /// Such a plugin needs no consent, but AI Studio shows once what it does, and only once: a new
+    /// version of it does not ask again, since the organization vouches for that one as well. Never read
+    /// as a consent.
+    /// </remarks>
+    public List<Guid> IntroducedToolPlugins { get; set; } = [];
+
+    /// <summary>
+    /// The tool plugin hashes whose organization default for the activation was already applied.
+    /// </summary>
+    /// <remarks>
+    /// Works like AppliedEnterpriseAssistantActivations, for the approvals in DataToolPlugins.
+    /// </remarks>
+    public List<string> AppliedEnterpriseToolPluginActivations { get; set; } = [];
 
     /// <summary>
     /// Whether AI Studio already stored the chats and the settings once more, so that every path below
@@ -279,4 +309,6 @@ public sealed class Data
     public DataI18N I18N { get; set; } = new(x => x.I18N);
 
     public DataTools Tools { get; set; } = new(x => x.Tools);
+
+    public DataToolPlugins ToolPlugins { get; set; } = new(x => x.ToolPlugins);
 }

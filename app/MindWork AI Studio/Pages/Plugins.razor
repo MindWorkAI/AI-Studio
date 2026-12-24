@@ -30,7 +30,7 @@
     
     <InnerScrolling>
         
-        <MudTable Items="@PluginFactory.AvailablePlugins" Hover="@true" GroupBy="@this.groupConfig" Class="@PluginTableClass(isDropTarget)">
+        <MudTable Items="@PluginFactory.AvailablePlugins" Filter="@this.IsShownOnThisPage" Hover="@true" GroupBy="@this.groupConfig" Class="@PluginTableClass(isDropTarget)">
             <ColGroup>
                 <col style="width: 2em;" />
                 <col style="width: 2.1em; "/>
@@ -105,8 +105,14 @@
                             <AssistantPluginSecurityCard Plugin="@assistantPlugin" Compact="@true"/>
                         }
                         
-                        @* A model plugin runs like a configuration plugin, without anybody switching it on: *@
-                        @if (context is { IsInternal: false, Type: not (PluginType.CONFIGURATION or PluginType.MODEL) })
+                        @if (context.Type is PluginType.TOOL)
+                        {
+                            <ToolPluginActivation PluginId="@context.Id"/>
+                        }
+
+                        @* A model plugin runs like a configuration plugin, without anybody switching it on. A tool
+                           plugin brings a switch of its own, which asks for the consent the plugin may need: *@
+                        @if (context is { IsInternal: false, Type: not (PluginType.CONFIGURATION or PluginType.MODEL or PluginType.TOOL) })
                         {
                             var isEnabled = this.IsPluginWorking(context);
                             var activationSwitchDisabled = this.IsActivationSwitchDisabled(context, isEnabled);

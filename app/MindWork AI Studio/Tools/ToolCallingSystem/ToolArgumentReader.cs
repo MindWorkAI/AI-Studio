@@ -366,9 +366,20 @@ internal static class ToolArgumentReader
     private static ArgumentException InvalidListValue(string propertyName, JsonElement item, string expectation, string? whenLeftOut) =>
         Refusal($"Every value of argument '{propertyName}' must be {expectation}, but one was {Echo(item)}.", whenLeftOut);
 
-    private static ArgumentException Refusal(string message, string? whenLeftOut) => new(whenLeftOut is null ? message : $"{message} Leave it out {whenLeftOut}.");
+    /// <summary>
+    /// Builds the refusal of an argument, with the way out for an optional one.
+    /// </summary>
+    /// <remarks>
+    /// Internal, so that ToolArgumentSchemaValidator refuses in the same words.
+    /// </remarks>
+    /// <param name="message">What is wrong with the argument.</param>
+    /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...", or null for a required one.</param>
+    internal static ArgumentException Refusal(string message, string? whenLeftOut) => new(whenLeftOut is null ? message : $"{message} Leave it out {whenLeftOut}.");
 
-    private static string Echo(JsonElement value)
+    /// <summary>
+    /// Repeats a wrongly passed value back to the model, shortened.
+    /// </summary>
+    internal static string Echo(JsonElement value)
     {
         var receivedValue = value.GetRawText();
         return receivedValue.Length > MAX_ARGUMENT_ECHO_LENGTH ? $"{receivedValue[..MAX_ARGUMENT_ECHO_LENGTH]}..." : receivedValue;

@@ -1,0 +1,22 @@
+@inherits MSGComponentBase
+
+<MudStack Spacing="2">
+    <MudJustifiedText Typo="Typo.body2">
+        @TA("The plugin asks you for the following values. The code of the plugin never sees your passwords and other secrets: AI Studio keeps them in the keyring of your system.")
+    </MudJustifiedText>
+    @foreach (var connection in this.Connections)
+    {
+        <MudPaper Outlined="@true" Class="pa-3">
+            <MudText Typo="Typo.subtitle2">@connection.Name</MudText>
+            @foreach (var field in connection.Fields)
+            {
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudIcon Icon="@(field.IsSecret ? AppIcons.KEY : AppIcons.VISIBLE)" Size="Size.Small"/>
+                    <MudJustifiedText Typo="Typo.body2">
+                        <b>@field.Title</b>: @(field.IsSecret ? T("Secret, the plugin cannot read it") : T("The plugin can read this value"))
+                    </MudJustifiedText>
+                </MudStack>
+            }
+        </MudPaper>
+    }
+</MudStack>

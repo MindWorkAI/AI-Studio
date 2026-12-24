@@ -393,9 +393,10 @@ CONFIG["SETTINGS"] = {}
 -- that setting. That is intentional: replacing is the only way a department can take
 -- something back that the base configuration has set.
 --
--- The affected settings below carry a note. Two settings are the exception and add up
--- across configurations instead: DataApp.EnabledPreviewFeatures and
--- DataAssistantPluginAudit.EnterpriseApprovedPlugins.
+-- The affected settings below carry a note. Three settings are the exception and add up
+-- across configurations instead: DataApp.EnabledPreviewFeatures,
+-- DataAssistantPluginAudit.EnterpriseApprovedPlugins, and
+-- DataToolPlugins.ApprovedToolPlugins.
 -- ------
 
 -- ------
@@ -2394,6 +2395,82 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence.timeoutSeconds"] = "30",
 --     ["files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents",
 --     ["files.maxCharactersPerRead"] = "30000"
+-- }
+
+-- Tool plugins:
+-- A tool plugin adds tools of its own, written in Lua, which the AI can call in chats and
+-- assistants. Tool plugins are a prototype: they work only when DataApp.PreviewVisibility shows
+-- prototypes and the preview feature PRE_TOOL_PLUGINS_2026 is enabled, and their format may still
+-- change. Without the preview, none of the settings below has an effect.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- You roll a tool plugin out like any other plugin, i.e., by your configuration server. AI Studio
+-- trusts it then, and your colleagues switch it on themselves, after they have read once what it
+-- does. AI Studio decides by where the plugin is stored, not by anything the plugin says about
+-- itself.
+--
+-- Everything else about tools applies to them as well: their IDs are the namespace of the plugin,
+-- two underscores, and the key of the tool or collection, such as acme_glossary__glossary. Use the
+-- ID of a collection, e.g., in DataTools.DisabledToolIds, DataTools.ToolApprovalByToolId, or
+-- DataTools.MinimumProviderConfidenceByToolId. The settings of a tool plugin are the exception:
+-- they belong to the whole plugin, so their keys in DataTools.LockedToolSettings and
+-- DataTools.DefaultToolSettings are "<namespace>.<connection>.<field>".
+
+-- Configure whether your colleagues may use tool plugins they installed themselves. The default is
+-- true: AI Studio then shows what such a plugin does and asks for their consent, again after
+-- every change of the plugin. Set this to false to allow only tool plugins which you rolled out or
+-- approved. Consents given before stay stored, but no longer count.
+-- CONFIG["SETTINGS"]["DataToolPlugins.AllowUserInstalledToolPlugins"] = false
+
+-- Configure which kinds of permissions a tool plugin may have which your colleagues installed
+-- themselves. This lists what is allowed: AI Studio blocks such a plugin when it has a permission
+-- of any other kind. The default is an empty set, so a kind which a later version of AI Studio adds
+-- is not allowed until you add it here. This version offers no kind of permission yet: tool plugins
+-- only compute, and reach no network, no file, and no database. Plugins which you rolled out or
+-- approved may have every kind. Your colleagues can never change this setting.
+-- CONFIG["SETTINGS"]["DataToolPlugins.AllowedPermissionKindsForUserInstalled"] = { }
+
+-- Configure approvals for tool plugins.
+-- An approval names one version of a tool plugin by the SHA-256 hash over all files in its folder,
+-- not only the Lua files. AI Studio trusts a plugin with this hash wherever it is stored, so a
+-- department can hand a plugin out without a configuration server. A changed plugin needs a new
+-- approval.
+-- You can generate the exact hash with the build-script command:
+--   dotnet run --project app/Build -- tool-plugin-hash "<plugin-dir>" --lua-snippet
+-- The hash covers the bytes of the files: compute it from the same files you hand out, since Git
+-- may write other line endings on another computer.
+--
+-- Only works in configurations your configuration server deploys. AI Studio ignores the approvals
+-- of a configuration plugin that a user placed locally and writes a warning to the log.
+--
+-- Adds up, does not replace: approvals of all your configurations are combined, so a department
+-- configuration can approve additional tool plugins without repeating the approvals of the base
+-- configuration. Removing a configuration withdraws only the approvals it had granted.
+--
+-- An approval only says that a plugin is trusted. Whether it is enabled is a second decision, and
+-- without the optional Activate field it stays with your colleagues:
+--
+--     Activate  AllowUserOverride  Result
+--     ------------------------------------------------------------------------
+--     absent    any                approved, everybody enables it themselves
+--     true      true               enabled for everybody, may be switched off
+--     true      absent             enabled for everybody, cannot be switched off
+--
+-- Activating works only for a tool plugin your organization actually rolled out, i.e., one below
+-- .config or .config-tests. A copy with the same hash which a user placed themselves is approved,
+-- but AI Studio does not enable it. When two of your configurations approve the same hash, any
+-- Activate wins, while the freedom to switch the plugin off survives only if every configuration
+-- asking for the activation grants it.
+-- CONFIG["SETTINGS"]["DataToolPlugins.ApprovedToolPlugins"] = {
+--     {
+--         ["PluginHash"] = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+--         ["DisplayName"] = "Name of Plugin",
+--         ["Comment"] = "Optional comment",
+--         ["ApprovedBy"] = "Optional Approver",
+--         ["ApprovedAtUtc"] = "2026-12-22T09:30:00Z",
+--         ["Activate"] = true,
+--         ["AllowUserOverride"] = true,
+--     }
 -- }
 
 -- Configure the tool selection of each assistant.

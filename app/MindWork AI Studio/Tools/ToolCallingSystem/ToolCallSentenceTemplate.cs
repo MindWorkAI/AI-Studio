@@ -11,7 +11,9 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// quotation marks and a made-up sentence of its own inside, cannot pass itself off as words of the app. That is
 /// why this returns pieces instead of one text, and why it never lets a value go missing: a translation which lost
 /// a placeholder still shows the value, at the end of its sentence, since a confirmation must never hide what a
-/// call sends. A placeholder without a value, or with a format, stays as it is written.
+/// call sends. A placeholder without a value, or with a format, stays as it is written.<br/><br/>
+/// The sentences of tool plugins reach this as well: ToolPluginConfirmationReader turns their named placeholders
+/// into numbered ones. Whoever changes what a template may hold changes that reader too.
 /// </remarks>
 public static class ToolCallSentenceTemplate
 {

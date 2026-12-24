@@ -1,0 +1,86 @@
+@using AIStudio.Tools.PluginSystem.ToolPlugins
+@inherits MSGComponentBase
+
+@if (this.TrustService.TryGetTrust(this.Plugin, out var trust))
+{
+    <div class="d-flex">
+        <MudTooltip Text="@trust.Describe()" Placement="Placement.Top">
+            <MudIconButton Icon="@trust.Status.Icon" Color="@trust.Status.Color" Size="Size.Small" OnClick="@this.ToggleSecurityCard"/>
+        </MudTooltip>
+
+        <MudPopover Open="@this.showSecurityCard"
+                    AnchorOrigin="Origin.BottomRight"
+                    TransformOrigin="Origin.BottomLeft"
+                    OverflowBehavior="OverflowBehavior.FlipAlways"
+                    DropShadow="@true"
+                    Class="border-solid border-4 rounded-lg"
+                    Style="@($"border-color: {trust.Status.BorderColor};")">
+            <MudCard Elevation="2" Outlined="@true" Style="max-width: min(42rem, 90vw);">
+                <MudCardHeader>
+                    <CardHeaderAvatar>
+                        <MudAvatar Color="@trust.Status.Color" Variant="Variant.Filled" Size="Size.Large">
+                            <MudIcon Icon="@trust.Status.Icon" Size="Size.Medium"/>
+                        </MudAvatar>
+                    </CardHeaderAvatar>
+                    <CardHeaderContent>
+                        <div class="d-flex align-center gap-2 flex-wrap">
+                            <MudText Typo="Typo.h6">@T("Tool Plugin Security")</MudText>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="@trust.Status.Color">
+                                @trust.Status.Name
+                            </MudChip>
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" Icon="@trust.Source.Icon">
+                                @trust.Source.Name
+                            </MudChip>
+                        </div>
+                        <MudJustifiedText Typo="Typo.body2" Class="mud-text-secondary">
+                            @trust.Describe()
+                        </MudJustifiedText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+
+                <MudCardContent Class="pt-0">
+                    <MudStack Spacing="3">
+                        <ToolPluginFindings Trust="@trust" Texts="@this.Texts"/>
+
+                        @if (this.Texts is { } texts)
+                        {
+                            <div class="d-flex align-center gap-2 flex-wrap">
+                                @foreach (var collection in texts.Manifest.Collections)
+                                {
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@AppIcons.TOOL">
+                                        @this.GetCollectionLabel(collection)
+                                    </MudChip>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <MudJustifiedText Typo="Typo.body2">
+                                @T("AI Studio has not checked yet what this plugin tells the AI, so it does not show the tools of the plugin yet.")
+                            </MudJustifiedText>
+                        }
+
+                        <MudPaper Outlined="@true" Class="pa-2">
+                            <div class="d-flex align-center justify-space-between gap-2">
+                                <MudText Typo="Typo.subtitle2">@T("Technical Details")</MudText>
+                                <MudIconButton Icon="@(this.showMetadata ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)" Size="Size.Small" OnClick="@this.ToggleMetadata"/>
+                            </div>
+                            <MudCollapse Expanded="@this.showMetadata">
+                                <ToolPluginFactsTable Plugin="@this.Plugin" Trust="@trust"/>
+                            </MudCollapse>
+                        </MudPaper>
+                    </MudStack>
+                </MudCardContent>
+
+                <MudCardActions>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@this.OpenDialogAsync">
+                        @(trust.Status is ToolPluginTrustStatus.NEEDS_CONSENT ? T("Review and allow") : T("Show what the plugin does"))
+                    </MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="@this.HideSecurityCard">
+                        @T("Close")
+                    </MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudPopover>
+    </div>
+}

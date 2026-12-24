@@ -53,6 +53,11 @@ public enum ToolOfferBlockReason
     PROVIDER_CONFIDENCE_TOO_LOW,
 
     /// <summary>
+    /// The tool returns data which only self-hosted providers may get, and the provider is none.
+    /// </summary>
+    PROVIDER_NOT_SELF_HOSTED,
+
+    /// <summary>
     /// The chat holds internal content, such as mails or passages of a data source, and the tool
     /// would send data further than their source allows. A new chat can use the tool again.
     /// </summary>

@@ -1,0 +1,21 @@
+@inherits MSGComponentBase
+
+<MudExpansionPanels MultiExpansion="@true">
+    @foreach (var collection in this.Texts.Manifest.Collections)
+    {
+        <MudExpansionPanel Text="@string.Format(T("Collection: {0}"), collection.Name)" Expanded="@this.Texts.ChangedCollectionKeys.Contains(collection.Key)">
+            <ToolPluginModelText Label="@T("Description for the AI")" Text="@collection.DescriptionForLLM"/>
+            @if (!string.IsNullOrWhiteSpace(collection.SystemPrompt))
+            {
+                <ToolPluginModelText Label="@T("Instructions for the AI")" Text="@collection.SystemPrompt"/>
+            }
+        </MudExpansionPanel>
+    }
+    @foreach (var tool in this.Texts.Manifest.Tools)
+    {
+        <MudExpansionPanel Text="@string.Format(T("Tool: {0}"), tool.Title)" Expanded="@this.Texts.ChangedToolKeys.Contains(tool.Key)">
+            <ToolPluginModelText Label="@T("Description for the AI")" Text="@tool.DescriptionForLLM"/>
+            <ToolPluginModelText Label="@T("What the AI passes to the tool")" Text="@tool.Parameters.ToReadableJson()"/>
+        </MudExpansionPanel>
+    }
+</MudExpansionPanels>

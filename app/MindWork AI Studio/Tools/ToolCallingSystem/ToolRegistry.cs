@@ -799,7 +799,7 @@ public sealed class ToolRegistry
     /// <param name="provider">The provider the request goes to.</param>
     /// <param name="selectedToolIds">The tools or collections the user selected.</param>
     /// <param name="outboundDataRestriction">Where the chat may still send data, see ChatThread.RequiredOutboundDataRestriction.</param>
-    /// <returns>The IDs of the selected tools that are enabled, active, available, allowed by the provider's confidence, and allowed by the outbound data restriction.</returns>
+    /// <returns>The IDs of the selected tools that are enabled, active, available, allowed by the provider's confidence and the data security of their results, and allowed by the outbound data restriction.</returns>
     public HashSet<string> FilterToolIdsForProvider(AIStudio.Settings.Provider provider, IEnumerable<string> selectedToolIds, OutboundDataRestriction outboundDataRestriction)
     {
         if (!this.settingsManager.AreToolsEnabled())
@@ -810,6 +810,7 @@ public sealed class ToolRegistry
 
         var snapshot = this.currentSnapshot;
         var providerConfidence = provider.UsedLLMProvider.GetConfidence(this.settingsManager).Level;
+        var isTrustedProvider = provider.IsTrustedForDataSourceSecurityChecks(this.settingsManager);
         var filtered = ExpandSelection(snapshot, selectedToolIds);
         foreach (var toolId in filtered.ToList())
         {
@@ -828,7 +829,7 @@ public sealed class ToolRegistry
             if (snapshot.GetDefinition(toolId) is not { } definition || snapshot.GetImplementation(definition) is not { } implementation)
                 continue;
 
-            if (!implementation.IsAvailable || !ToolSelectionRules.IsOutboundDataAllowed(outboundDataRestriction, implementation))
+            if (!implementation.IsAvailable || !ToolSelectionRules.IsDataSecurityAllowed(isTrustedProvider, implementation) || !ToolSelectionRules.IsOutboundDataAllowed(outboundDataRestriction, implementation))
                 filtered.Remove(toolId);
         }
 
@@ -909,6 +910,7 @@ public sealed class ToolRegistry
     private async Task<IReadOnlyList<ToolCatalogItem>> GetCatalogAsync(ToolRegistrySnapshot snapshot, IEnumerable<ToolDefinition> definitions)
     {
         var toolsByCollectionId = new Dictionary<string, List<ToolCatalogTool>>(StringComparer.Ordinal);
+        var configurationReader = new ToolConfigurationReader(this.toolSettingsService);
         foreach (var definition in definitions)
         {
             if (snapshot.GetImplementation(definition) is not { IsAvailable: true } implementation)
@@ -921,7 +923,7 @@ public sealed class ToolRegistry
                 toolsByCollectionId[collectionId] = tools;
             }
 
-            tools.Add(new(definition, implementation, await this.toolSettingsService.GetConfigurationStateAsync(definition, implementation)));
+            tools.Add(new(definition, implementation, await configurationReader.GetStateAsync(definition, implementation)));
         }
 
         var approvalPolicy = this.GetApprovalPolicy(snapshot);
@@ -1019,10 +1021,12 @@ public sealed class ToolRegistry
             .ToList();
 
         var outboundDataRestriction = context.ChatThread.RequiredOutboundDataRestriction.Restriction;
+        var isTrustedProvider = provider.IsTrustedForDataSourceSecurityChecks(this.settingsManager);
+        var configurationReader = new ToolConfigurationReader(this.toolSettingsService);
         var candidates = new List<(ToolDefinition Definition, IToolImplementation Implementation)>(definitions.Count);
         foreach (var definition in definitions)
         {
-            var check = await this.CheckToolAsync(snapshot, definition, providerConfidence, outboundDataRestriction);
+            var check = await this.CheckToolAsync(snapshot, definition, providerConfidence, isTrustedProvider, outboundDataRestriction, configurationReader);
             if (check.MinimumConfidence is { } minimumConfidence)
                 this.logger.LogDebug("Tool '{ToolId}' uses minimum provider confidence '{ConfidenceLevel}' from {Source}.", definition.Id, minimumConfidence.ConfidenceLevel, minimumConfidence.Source);
 
@@ -1046,6 +1050,10 @@ public sealed class ToolRegistry
 
                 case { BlockReason: ToolOfferBlockReason.PROVIDER_CONFIDENCE_TOO_LOW }:
                     this.logger.LogInformation("Skipping tool '{ToolId}' because provider confidence '{ProviderConfidence}' is below the required minimum '{MinimumConfidence}'.", definition.Id, providerConfidence, check.MinimumConfidence?.ConfidenceLevel);
+                    break;
+
+                case { BlockReason: ToolOfferBlockReason.PROVIDER_NOT_SELF_HOSTED }:
+                    this.logger.LogInformation("Skipping tool '{ToolId}' because it returns data for self-hosted providers only, and the provider is none.", definition.Id);
                     break;
 
                 case { BlockReason: ToolOfferBlockReason.OUTBOUND_DATA_RESTRICTED }:
@@ -1112,7 +1120,8 @@ public sealed class ToolRegistry
             return ToolOfferBlockReason.NOT_AVAILABLE_HERE;
 
         var providerConfidence = provider.UsedLLMProvider.GetConfidence(this.settingsManager).Level;
-        return (await this.CheckToolAsync(snapshot, definition, providerConfidence, OutboundDataRestriction.UNRESTRICTED)).BlockReason;
+        var isTrustedProvider = provider.IsTrustedForDataSourceSecurityChecks(this.settingsManager);
+        return (await this.CheckToolAsync(snapshot, definition, providerConfidence, isTrustedProvider, OutboundDataRestriction.UNRESTRICTED, new ToolConfigurationReader(this.toolSettingsService))).BlockReason;
     }
 
     /// <summary>
@@ -1149,7 +1158,7 @@ public sealed class ToolRegistry
     /// drift apart. It reports rather than logs: the preparation of a request writes down why a
     /// tool was left out, while a question asked by the user interface on every render must not.
     /// </remarks>
-    private async Task<ToolCheck> CheckToolAsync(ToolRegistrySnapshot snapshot, ToolDefinition definition, ConfidenceLevel providerConfidence, OutboundDataRestriction outboundDataRestriction)
+    private async Task<ToolCheck> CheckToolAsync(ToolRegistrySnapshot snapshot, ToolDefinition definition, ConfidenceLevel providerConfidence, bool isTrustedProvider, OutboundDataRestriction outboundDataRestriction, ToolConfigurationReader configurationReader)
     {
         var switchOffReason = this.GetSwitchOffReason(snapshot, definition.Id);
         if (switchOffReason is not ToolOfferBlockReason.NONE)
@@ -1158,13 +1167,16 @@ public sealed class ToolRegistry
         if (snapshot.GetImplementation(definition) is not { IsAvailable: true } implementation)
             return new(ToolOfferBlockReason.NOT_AVAILABLE_HERE, null, null);
 
-        var configurationState = await this.toolSettingsService.GetConfigurationStateAsync(definition, implementation);
+        var configurationState = await configurationReader.GetStateAsync(definition, implementation);
         if (!configurationState.IsConfigured)
             return new(ToolOfferBlockReason.NOT_CONFIGURED, implementation, null);
 
         var minimumConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, definition.Id);
         if (!ToolSelectionRules.IsProviderConfidenceAllowed(providerConfidence, minimumConfidence.ConfidenceLevel))
             return new(ToolOfferBlockReason.PROVIDER_CONFIDENCE_TOO_LOW, implementation, minimumConfidence);
+
+        if (!ToolSelectionRules.IsDataSecurityAllowed(isTrustedProvider, implementation))
+            return new(ToolOfferBlockReason.PROVIDER_NOT_SELF_HOSTED, implementation, minimumConfidence);
 
         if (!ToolSelectionRules.IsOutboundDataAllowed(outboundDataRestriction, implementation))
             return new(ToolOfferBlockReason.OUTBOUND_DATA_RESTRICTED, implementation, minimumConfidence);

@@ -4,6 +4,7 @@ using System.Text;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem.Assistants;
+using AIStudio.Tools.PluginSystem.ToolPlugins;
 using Lua;
 using Lua.Platforms;
 using Lua.Standard;
@@ -132,9 +133,21 @@ public static partial class PluginFactory
                 
                         case { IsValid: false }:
                             LOG.LogError($"Was not able to load plugin '{pluginMainFile}', because the Lua code is not a valid AI Studio plugin. There are {plugin.Issues.Count()} issues to fix. First issue is: {plugin.Issues.FirstOrDefault()}");
+
+                            //
+                            // The log is the only place where the author of a tool plugin learns what to correct,
+                            // and each issue names its place in the code. All issues go into one entry, since a
+                            // faulty manifest may have dozens of them. Other types keep the details for
+                            // development builds:
+                            //
+                            if (plugin.Type is PluginType.TOOL)
+                                LOG.LogError($"The issues of the tool plugin '{pluginMainFile}':\n- {string.Join("\n- ", plugin.Issues)}");
 #if DEBUG
-                            foreach (var pluginIssue in plugin.Issues)
-                                LOG.LogError($"Plugin issue: {pluginIssue}");
+                            else
+                            {
+                                foreach (var pluginIssue in plugin.Issues)
+                                    LOG.LogError($"Plugin issue: {pluginIssue}");
+                            }
 #endif
                             continue;
 
@@ -345,8 +358,15 @@ public static partial class PluginFactory
         // withdrawing them would demand a new security audit for assistant plugins the
         // organization has approved:
         //
-        if(unloadedEnterpriseConfigPluginIds.Count == 0 && notStartedConfigPluginIds.Count == 0 && PluginConfiguration.RefreshEnterpriseApprovedAssistantPlugins())
-            wasConfigurationChanged = true;
+        if(unloadedEnterpriseConfigPluginIds.Count == 0 && notStartedConfigPluginIds.Count == 0)
+        {
+            if(PluginConfiguration.RefreshEnterpriseApprovedAssistantPlugins())
+                wasConfigurationChanged = true;
+
+            // The same holds for the approvals of tool plugins, which would need a new consent of the user:
+            if(PluginConfiguration.RefreshApprovedToolPlugins())
+                wasConfigurationChanged = true;
+        }
 
         //
         // Now that the approvals are final, we know which assistant plugins your organization wants
@@ -354,6 +374,10 @@ public static partial class PluginFactory
         // when a configuration plugin could not be loaded:
         //
         if(RefreshEnterpriseAssistantActivations())
+            wasConfigurationChanged = true;
+
+        // Tool plugins follow the same way, and which of them may be used follows from their approvals as well:
+        if(ToolPluginCoordinatorAccess.OrganizationRulesSettled())
             wasConfigurationChanged = true;
 
         // Compatibility shim, see documentation/compatibility-shims/2026-08-orphaned-config-locks.md (remove after 2027-08-06):
@@ -458,12 +482,24 @@ public static partial class PluginFactory
     /// <param name="pluginPath">The directory the plugin is located in, or null when the code has no directory yet.</param>
     /// <param name="allowedBaseDirectory">The directory the plugin path must be nested in, see Load.</param>
     /// <returns>The runtime for a single plugin.</returns>
-    internal static LuaState CreateLuaState(string? pluginPath, string? allowedBaseDirectory = null)
+    internal static LuaState CreateLuaState(string? pluginPath, string? allowedBaseDirectory = null) => CreateLuaStateWith(string.IsNullOrWhiteSpace(pluginPath)
+        ? new NoModuleLoader()
+        : new PluginLoader(pluginPath, allowedBaseDirectory));
+
+    /// <summary>
+    /// Creates the Lua runtime a plugin runs in, with its libraries opened and no code run yet, and with
+    /// the given module loader instead of one which reads the plugin's directory.
+    /// </summary>
+    /// <remarks>
+    /// A tool plugin runs from the snapshot of its code, see SnapshotModuleLoader. Everything else is the
+    /// same as for every plugin, see CreateLuaState.
+    /// </remarks>
+    /// <param name="moduleLoader">Loads the modules the plugin asks for with require.</param>
+    /// <returns>The runtime for a single plugin.</returns>
+    internal static LuaState CreateLuaStateWith(ILuaModuleLoader moduleLoader)
     {
         var state = LuaState.Create(PLUGIN_PLATFORM);
-        state.ModuleLoader = string.IsNullOrWhiteSpace(pluginPath)
-            ? new NoModuleLoader()
-            : new PluginLoader(pluginPath, allowedBaseDirectory);
+        state.ModuleLoader = moduleLoader;
 
         // Add some useful libraries:
         state.OpenBasicLibrary();
@@ -548,6 +584,9 @@ public static partial class PluginFactory
                 var modelPlugin = new PluginModels(isInternal, state, type);
                 modelPlugin.TryLoad();
                 return modelPlugin;
+
+            case PluginType.TOOL:
+                return await PluginTools.LoadAsync(isInternal, state, type, pluginPath, code, ToolPluginCapabilitiesAccess, cancellationToken);
 
             default:
                 return new NoPlugin("This plugin type is not supported yet. Please try again with a future version of AI Studio.");

@@ -28,6 +28,29 @@ through `PluginAssistants.BuildSecureSystemPrompt` and into the security audit o
 field which reaches a model as a prompt needs both, and its documentation in `Plugins/assistants/README.md` and in
 the template `Plugins/assistants/plugin.lua`: the Assistant Builder reads both files as its source of truth.
 
+## Tool plugins
+
+Tool plugins live in `ToolPlugins/`, behind the preview `PRE_TOOL_PLUGINS_2026`. "Tool Plugins" in
+`documentation/Tools.md` describes their way from the files to an answer. What a change has to keep:
+
+- **What runs is what was approved.** A tool plugin runs from its `PluginCodeSnapshot`, never from its files,
+  and the hash covers the same bytes. Load no code of a tool plugin through `PluginLoader`, except in the first
+  run while loading, whose code is compared with the snapshot.
+- **Lua never sees a secret.** A capability uses the secrets of `ToolPluginCallScope` itself and hands Lua the
+  result only. Whatever leaves a call, also an error or a log line, goes through the `SecretRedactor` of the call.
+- **Every call gets a Lua runtime of its own**, through `ToolPluginRuntime`. A shared one would carry globals
+  from one chat into another.
+- **The path decides about the origin.** Only `ToolPluginTrustRules` says who vouches for a plugin, by its
+  place and its hash. Never read `DEPLOYED_USING_CONFIG_SERVER` for it: the plugin writes that itself.
+- **Ask `ToolPluginTrustService.IsUsable`** whether the tools of a plugin may be used. It knows the preview, the
+  trust, and the switch; no single one of them is enough.
+- **Show the model and the user the filtered texts** of `ToolPluginTextFilter`, never those of the manifest. A
+  new field which reaches either of them goes through that filter, and into `ToolPluginPartHashes`, so that the
+  user learns about a change before they consent again.
+- **Without the preview, delete nothing**: consents, settings, and secrets wait until it is switched on again.
+- A new way out of Lua is an `IToolPluginCapability`, registered in `Program.cs`.
+- A change of the contract goes into `Plugins/tools/plugin.lua` and `Plugins/tools/README.md` as well.
+
 ## Configuration plugins
 
 Plugins can configure:

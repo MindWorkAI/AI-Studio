@@ -3,6 +3,7 @@ using System.Text.Json;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -105,7 +106,7 @@ public abstract class ToolRegistryTestBase
     };
 
     // Self-hosted, so highly trusted, and able to call functions no matter what the rules say:
-    protected static AIStudio.Settings.Provider ToolCapableProvider() => new(0, "self-hosted", "Self-hosted", LLMProviders.SELF_HOSTED, new Model("llama3.3:70b", null))
+    protected static AIStudio.Settings.Provider ToolCapableProvider() => new(0, "self-hosted", "Self-hosted", LLMProviders.SELF_HOSTED, new Model("llama3.3:70b", null), IsSelfHosted: true)
     {
         CapabilityOverrides = new() { FunctionCalling = true },
     };
@@ -132,6 +133,11 @@ public abstract class ToolRegistryTestBase
         public ToolOutboundData OutboundData { get; init; } = ToolOutboundData.MODEL_CHOSEN_ADDRESSES;
 
         public bool EnforcesOutboundDataRestriction { get; init; }
+
+        /// <summary>
+        /// Which providers may get what the tool returns; when left out, it says nothing about it, as most tools.
+        /// </summary>
+        public DataSourceSecurity ResultDataSecurity { get; init; } = DataSourceSecurity.NOT_SPECIFIED;
 
         /// <summary>
         /// Who filters what the tool returns; when left out, nobody, as for every tool which says nothing.

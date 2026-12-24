@@ -4,6 +4,7 @@ using AIStudio.Dialogs;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem.Assistants;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.PluginSystem.ToolPlugins;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 using Microsoft.AspNetCore.Components;
@@ -37,6 +38,9 @@ public partial class Plugins : MSGComponentBase
 
     [Inject]
     private PluginInstallService PluginInstallService { get; init; } = null!;
+
+    [Inject]
+    private ToolPluginTrustService ToolPluginTrustService { get; init; } = null!;
 
     private static readonly ILogger LOG = Program.LOGGER_FACTORY.CreateLogger(nameof(Plugins));
     
@@ -185,9 +189,22 @@ public partial class Plugins : MSGComponentBase
     /// </summary>
     /// <remarks>
     /// The switch shows this instead of the stored activation. The activation stays stored, so the plugin
-    /// works again as soon as your organization enables one of its categories again.
+    /// works again as soon as your organization enables one of its categories again. A tool plugin works
+    /// only while it is trusted as well, so one which changed moves to the disabled plugins.
     /// </remarks>
-    private bool IsPluginWorking(IPluginMetadata pluginMeta) => this.SettingsManager.IsPluginEnabled(pluginMeta) && !this.IsDisabledByItsCategories(pluginMeta);
+    private bool IsPluginWorking(IPluginMetadata pluginMeta) => pluginMeta.Type is PluginType.TOOL
+        ? ToolPluginSwitch.Of(pluginMeta.Id, this.ToolPluginTrustService).IsOn
+        : this.SettingsManager.IsPluginEnabled(pluginMeta) && !this.IsDisabledByItsCategories(pluginMeta);
+
+    /// <summary>
+    /// Whether this page lists a plugin, cf. PluginTypeExtensions.IsShownOnPluginPage.
+    /// </summary>
+    /// <remarks>
+    /// The table filters instead of getting a filtered list, so that it keeps the list it has and,
+    /// with it, which of its groups are open. The page renders again when the preview features
+    /// change, since they arrive with CONFIGURATION_CHANGED.
+    /// </remarks>
+    private bool IsShownOnThisPage(IPluginMetadata pluginMeta) => pluginMeta.Type.IsShownOnPluginPage(this.SettingsManager);
 
     private bool IsActivationSwitchDisabled(IPluginMetadata pluginMeta, bool isEnabled)
     {

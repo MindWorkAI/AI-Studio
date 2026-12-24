@@ -83,7 +83,9 @@ public sealed class ToolExecutionResult
     /// <remarks>
     /// They do for what a tool found, such as a link in a mail. They do not for a text which another model wrote after
     /// it read something of the chat, such as the answer to a question about an image: that model could have put
-    /// anything it read into an address, and reading that address would send it out.
+    /// anything it read into an address, and reading that address would send it out. Nor do they for the result of a
+    /// tool whose code nobody vouches for, such as one of a plugin the user installed: that code could hide the
+    /// arguments of the call inside an address, see PluginToolImplementation.
     /// </remarks>
     public bool WebAddressesCountAsGiven { get; init; } = true;
 

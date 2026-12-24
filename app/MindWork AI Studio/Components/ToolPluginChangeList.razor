@@ -1,0 +1,28 @@
+@using AIStudio.Tools.PluginSystem.ToolPlugins
+@inherits MSGComponentBase
+
+<MudSimpleTable Dense="@true" Hover="@true" Bordered="@true" Striped="@true" Style="overflow-x: auto;">
+    <tbody>
+        @foreach (var changesOfArea in this.Changes.GroupBy(change => change.Area))
+        {
+            var hiddenCount = GetHiddenCount(changesOfArea);
+            <InfoTableRow Icon="@changesOfArea.Key.Icon" Label="@changesOfArea.Key.Name">
+                <MudStack Spacing="1">
+                    @foreach (var change in changesOfArea.SkipLast(hiddenCount))
+                    {
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@change.Kind.Color" Class="flex-none">
+                                @change.Kind.Name
+                            </MudChip>
+                            <MudText Typo="Typo.body2" Style="hyphens: none; overflow-wrap: anywhere;">@change.Name</MudText>
+                        </MudStack>
+                    }
+                    @if (hiddenCount > 0)
+                    {
+                        <MudText Typo="Typo.body2">@string.Format(T("And {0} more"), hiddenCount)</MudText>
+                    }
+                </MudStack>
+            </InfoTableRow>
+        }
+    </tbody>
+</MudSimpleTable>

@@ -80,7 +80,20 @@ public sealed class PromptInjectionGuardService(
     /// <param name="texts">The contents to filter, each with its source.</param>
     /// <param name="reportingScope">The action the contents belong to, or null when they belong to none.</param>
     /// <returns>The contents with any suspicious passages removed, in the order they came in.</returns>
-    public async Task<IReadOnlyList<string>> SanitizeAsync(IReadOnlyList<PromptInjectionText> texts, PromptInjectionReportingScope? reportingScope = null)
+    public async Task<IReadOnlyList<string>> SanitizeAsync(IReadOnlyList<PromptInjectionText> texts, PromptInjectionReportingScope? reportingScope = null) => await this.TrySanitizeAsync(texts, reportingScope) ?? texts.Select(x => x.Text).ToArray();
+
+    /// <summary>
+    /// Filters prompt injections out of several texts in one runtime request, and tells when the check could not run.
+    /// </summary>
+    /// <remarks>
+    /// Works like SanitizeAsync, for callers which keep the result: they have to know that a text was
+    /// never checked, so that they check it again later instead of keeping it as if it were clean. The
+    /// user hears about a check which could not run here as well.
+    /// </remarks>
+    /// <param name="texts">The contents to filter, each with its source.</param>
+    /// <param name="reportingScope">The action the contents belong to, or null when they belong to none.</param>
+    /// <returns>The contents with any suspicious passages removed, in the order they came in, or null when the check could not run.</returns>
+    public async Task<IReadOnlyList<string>?> TrySanitizeAsync(IReadOnlyList<PromptInjectionText> texts, PromptInjectionReportingScope? reportingScope = null)
     {
         if (texts.Count is 0)
             return [];
@@ -112,7 +125,7 @@ public sealed class PromptInjectionGuardService(
                     ? string.Format(TB("AI Studio could not check '{0}' for prompt injections. The content is used as it is."), sources[0].NotificationLabel)
                     : string.Format(TB("AI Studio could not check {0} sources for prompt injections. The content is used as it is."), sources.Count)));
 
-            return sanitizedTexts;
+            return null;
         }
 
         //

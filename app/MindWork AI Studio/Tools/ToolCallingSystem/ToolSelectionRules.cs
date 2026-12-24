@@ -124,6 +124,22 @@ public static class ToolSelectionRules
         minimumToolConfidence is ConfidenceLevel.NONE || providerConfidence >= minimumToolConfidence;
 
     /// <summary>
+    /// Whether a provider may get what a tool returns.
+    /// </summary>
+    /// <param name="isTrustedProvider">Whether the provider may get data which is meant for self-hosted providers only, see DataSourceSecurityTrustExtensions.IsTrustedForDataSourceSecurityChecks.</param>
+    /// <param name="implementation">The tool.</param>
+    /// <returns>True when the tool may be offered to the provider.</returns>
+    public static bool IsDataSecurityAllowed(bool isTrustedProvider, IToolImplementation implementation) => isTrustedProvider || implementation.ResultDataSecurity is not DataSourceSecurity.SELF_HOSTED;
+
+    /// <summary>
+    /// Whether an entry of the catalog has a tool left whose results a provider may get.
+    /// </summary>
+    /// <param name="isTrustedProvider">Whether the provider may get data which is meant for self-hosted providers only.</param>
+    /// <param name="item">The entry of the catalog.</param>
+    /// <returns>True when at least one tool of the entry may be offered to the provider.</returns>
+    public static bool IsDataSecurityAllowed(bool isTrustedProvider, ToolCatalogItem item) => item.Tools.Any(tool => IsDataSecurityAllowed(isTrustedProvider, tool.Implementation));
+
+    /// <summary>
     /// Whether a tool may run in a chat with this outbound data restriction.
     /// </summary>
     /// <remarks>
@@ -161,17 +177,20 @@ public static class ToolSelectionRules
     /// <remarks>
     /// The tool selection shows the entries this denies apart from the others, together with the
     /// reason, so the answer has to cover everything that lies with the entry itself: it must not be
-    /// switched off, its settings must be complete, the provider must have the confidence it needs,
-    /// and the outbound data restriction of the chat must leave one of its tools. What applies to all
-    /// entries alike, such as a running response or a model without tools, stays with the caller.
+    /// switched off, its settings must be complete, the provider must have the confidence it needs and
+    /// be allowed to get what one of its tools returns, and the outbound data restriction of the chat
+    /// must leave one of its tools. What applies to all entries alike, such as a running response or a
+    /// model without tools, stays with the caller.
     /// </remarks>
     /// <param name="item">The entry of the catalog.</param>
     /// <param name="providerConfidence">The confidence of the selected provider.</param>
+    /// <param name="isTrustedProvider">Whether the provider may get data which is meant for self-hosted providers only.</param>
     /// <param name="restriction">Where the chat may still send data.</param>
     /// <returns>True when the entry can be selected.</returns>
-    public static bool IsSelectable(ToolCatalogItem item, ConfidenceLevel providerConfidence, OutboundDataRestriction restriction) =>
+    public static bool IsSelectable(ToolCatalogItem item, ConfidenceLevel providerConfidence, bool isTrustedProvider, OutboundDataRestriction restriction) =>
         item.IsActive &&
         item.ConfigurationState.IsConfigured &&
         IsProviderConfidenceAllowed(providerConfidence, item.MinimumProviderConfidence) &&
+        IsDataSecurityAllowed(isTrustedProvider, item) &&
         IsOutboundDataAllowed(restriction, item);
 }

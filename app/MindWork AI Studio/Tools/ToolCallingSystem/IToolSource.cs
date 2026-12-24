@@ -5,7 +5,7 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// </summary>
 /// <remarks>
 /// Where a tool comes from and what a tool is are two different questions. AI Studio's own tools
-/// are written in C#, plugin authors will describe theirs in Lua, and the assistants are to be
+/// are written in C#, plugin authors describe theirs in Lua, and the assistants are to be
 /// offered as tools as well — each arrives differently, yet the registry validates and serves
 /// them all the same way.<br/><br/>
 /// A source is asked whenever the registry is built, see ToolRegistry.Rebuild, and has to answer

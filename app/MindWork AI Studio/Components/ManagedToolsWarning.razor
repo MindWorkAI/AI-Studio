@@ -24,6 +24,15 @@ else
         </MudAlert>
     }
 
+    @if (this.ToolsForSelfHostedProviders.Count > 0)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="@true" Class="@this.Class">
+            <MudJustifiedText Typo="Typo.body2">
+                @(string.Format(TA("Some tools selected for this run return data which only self-hosted providers, or providers your organization trusts, may get. So they stay unused: {0}. Please choose such a provider to use them."), string.Join(", ", this.ToolsForSelfHostedProviders)))
+            </MudJustifiedText>
+        </MudAlert>
+    }
+
     @if (this.ToolsSwitchedOffByUser.Count > 0)
     {
         <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="@true" Class="@this.Class">

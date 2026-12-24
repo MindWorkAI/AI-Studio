@@ -38,6 +38,7 @@ namespace AIStudio.Settings;
 [JsonSerializable(typeof(ISet<PluginCategory>))]
 [JsonSerializable(typeof(IList<string>))]
 [JsonSerializable(typeof(IList<DataAssistantPluginEnterpriseApproval>))]
+[JsonSerializable(typeof(IList<DataToolPluginApproval>))]
 [JsonSerializable(typeof(IDictionary<string, string>))]
 [JsonSerializable(typeof(ProviderV4), TypeInfoPropertyName = "ProviderV4")]
 [JsonSerializable(typeof(List<ProviderV4>), TypeInfoPropertyName = "ListProviderV4")]

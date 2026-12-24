@@ -25,7 +25,7 @@ public sealed class ToolSelectableTests : ToolRegistryTestBase
     {
         var item = await this.GetItemAsync(new TestTool(Definition()));
 
-        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, OutboundDataRestriction.UNRESTRICTED), Is.True);
+        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: true, OutboundDataRestriction.UNRESTRICTED), Is.True);
     }
 
     [Test]
@@ -34,7 +34,7 @@ public sealed class ToolSelectableTests : ToolRegistryTestBase
         this.SettingsManager.ConfigurationData.Tools.EnableTools = false;
         var item = await this.GetItemAsync(new TestTool(Definition()));
 
-        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, OutboundDataRestriction.UNRESTRICTED), Is.False, "The organization turned all tools off.");
+        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: true, OutboundDataRestriction.UNRESTRICTED), Is.False, "The organization turned all tools off.");
     }
 
     [Test]
@@ -43,7 +43,7 @@ public sealed class ToolSelectableTests : ToolRegistryTestBase
         this.SettingsManager.ConfigurationData.Tools.DisabledToolIds.Add(TOOL_ID);
         var item = await this.GetItemAsync(new TestTool(Definition()));
 
-        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, OutboundDataRestriction.UNRESTRICTED), Is.False);
+        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: true, OutboundDataRestriction.UNRESTRICTED), Is.False);
     }
 
     [Test]
@@ -52,7 +52,7 @@ public sealed class ToolSelectableTests : ToolRegistryTestBase
         this.SettingsManager.ConfigurationData.Tools.UserDisabledToolIds.Add(TOOL_ID);
         var item = await this.GetItemAsync(new TestTool(Definition()));
 
-        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, OutboundDataRestriction.UNRESTRICTED), Is.False, "The selection never lists such a tool, but the answer must not depend on that.");
+        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: true, OutboundDataRestriction.UNRESTRICTED), Is.False, "The selection never lists such a tool, but the answer must not depend on that.");
     }
 
     [Test]
@@ -60,7 +60,7 @@ public sealed class ToolSelectableTests : ToolRegistryTestBase
     {
         var item = await this.GetItemAsync(new TestTool(Definition(requiresSetting: true)));
 
-        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, OutboundDataRestriction.UNRESTRICTED), Is.False, "The tool cannot work without a setting nobody filled in.");
+        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: true, OutboundDataRestriction.UNRESTRICTED), Is.False, "The tool cannot work without a setting nobody filled in.");
     }
 
     [TestCase(ConfidenceLevel.UNKNOWN, false)]
@@ -70,7 +70,21 @@ public sealed class ToolSelectableTests : ToolRegistryTestBase
     {
         var item = await this.GetItemAsync(new TestTool(Definition(minimumConfidence: ConfidenceLevel.HIGH)));
 
-        Assert.That(ToolSelectionRules.IsSelectable(item, providerConfidence, OutboundDataRestriction.UNRESTRICTED), Is.EqualTo(expected), "The tool asks for high confidence.");
+        Assert.That(ToolSelectionRules.IsSelectable(item, providerConfidence, isTrustedProvider: true, OutboundDataRestriction.UNRESTRICTED), Is.EqualTo(expected), "The tool asks for high confidence.");
+    }
+
+    [TestCase(DataSourceSecurity.NOT_SPECIFIED, true)]
+    [TestCase(DataSourceSecurity.ALLOW_ANY, true)]
+    [TestCase(DataSourceSecurity.SELF_HOSTED, false)]
+    public async Task ACloudProviderGetsNoDataMeantForSelfHostedOnes(DataSourceSecurity dataSecurity, bool expected)
+    {
+        var item = await this.GetItemAsync(new TestTool(Definition()) { ResultDataSecurity = dataSecurity });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: false, OutboundDataRestriction.UNRESTRICTED), Is.EqualTo(expected));
+            Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: true, OutboundDataRestriction.UNRESTRICTED), Is.True, "A self-hosted provider may get everything.");
+        }
     }
 
     [Test]
@@ -78,7 +92,7 @@ public sealed class ToolSelectableTests : ToolRegistryTestBase
     {
         var item = await this.GetCollectionItemAsync(readToolOutboundData: ToolOutboundData.CONFIGURED_SERVICE);
 
-        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), Is.True, "The reader still runs, and the request leaves out the search on its own.");
+        Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: true, OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), Is.True, "The reader still runs, and the request leaves out the search on its own.");
     }
 
     [Test]
@@ -88,8 +102,8 @@ public sealed class ToolSelectableTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), Is.False, "Nothing of the collection is left to run.");
-            Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, OutboundDataRestriction.UNRESTRICTED), Is.True, "Without a restriction, both tools run.");
+            Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: true, OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), Is.False, "Nothing of the collection is left to run.");
+            Assert.That(ToolSelectionRules.IsSelectable(item, ConfidenceLevel.HIGH, isTrustedProvider: true, OutboundDataRestriction.UNRESTRICTED), Is.True, "Without a restriction, both tools run.");
         }
     }
 

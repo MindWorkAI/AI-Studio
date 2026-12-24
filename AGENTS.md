@@ -88,7 +88,7 @@ MindWork AI Studio is a cross-platform desktop application for interacting with 
 - **App:** .NET 10 Blazor Server application providing the UI and core functionality
 - **Communication:** The Rust runtime and .NET app communicate via HTTPS with TLS certificates generated at startup
 - **Providers:** Multi-provider architecture supporting OpenAI, Anthropic, Google, Mistral, Perplexity, self-hosted models, and others
-- **Plugin System:** Lua-based plugin system for language packs, configuration, assistants, and model knowledge
+- **Plugin System:** Lua-based plugin system for language packs, configuration, assistants, model knowledge, and tools (a prototype)
 
 ## Building
 

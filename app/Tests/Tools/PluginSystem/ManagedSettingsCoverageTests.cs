@@ -72,6 +72,7 @@ public sealed class ManagedSettingsCoverageTests
     private static readonly IReadOnlyDictionary<string, string> EXEMPT_SETTINGS = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["DataAssistantPluginAudit.EnterpriseApprovedPlugins"] = "PluginConfiguration reads the approvals with a parser of its own, and only from a configuration plugin of an organization. Whether a plugin is one depends on the directory it lives in, which only the plugin factory sets up.",
+        ["DataToolPlugins.ApprovedToolPlugins"] = "Read by the same parser as the approvals of assistant plugins, see above, and only from a configuration plugin of an organization as well.",
     };
 
     private RustService rustService = null!;

@@ -80,6 +80,7 @@ public static class BflToolStatus
         ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER => "Die Person hat das Werkzeug in den Einstellungen der Werkzeuge abgeschaltet und kann es dort wieder einschalten.",
         ToolOfferBlockReason.NOT_CONFIGURED => "Das Werkzeug ist noch nicht eingerichtet; die Person kann es in den Einstellungen der Werkzeuge einrichten.",
         ToolOfferBlockReason.PROVIDER_CONFIDENCE_TOO_LOW => "Dem gewählten Anbieter wird für dieses Werkzeug nicht genug vertraut.",
+        ToolOfferBlockReason.PROVIDER_NOT_SELF_HOSTED => "Nur selbst gehostete Anbieter dürfen das Werkzeug nutzen, und der gewählte Anbieter ist keiner.",
         ToolOfferBlockReason.OUTBOUND_DATA_RESTRICTED => "Das Werkzeug darf von hier aus keine Daten senden.",
 
         // A reason this version does not know:

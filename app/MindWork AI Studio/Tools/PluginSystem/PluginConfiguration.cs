@@ -1,5 +1,3 @@
-using System.Globalization;
-
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
@@ -14,6 +12,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(PluginConfiguration).Namespace, nameof(PluginConfiguration));
     private static readonly ILogger LOG = Program.LOGGER_FACTORY.CreateLogger(nameof(PluginConfiguration));
+
 
     private List<PluginConfigurationObject> configObjects = [];
     private List<DataMandatoryInfo> mandatoryInfos = [];
@@ -494,7 +493,12 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 
         // Config: enterprise-managed approvals for assistant plugins
         this.TryProcessEnterpriseApprovedAssistantPlugins(settingsTable, dryRun);
-        
+
+        // Config: which tool plugins users may use besides those the organization deployed
+        ManagedConfiguration.TryProcessConfiguration(x => x.ToolPlugins, x => x.AllowUserInstalledToolPlugins, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.ToolPlugins, x => x.AllowedPermissionKindsForUserInstalled, this.Id, settingsTable, dryRun);
+        this.TryProcessApprovedToolPlugins(settingsTable, dryRun);
+
         // Handle configured objects such as LLM providers, chat templates, or data sources:
         foreach (var descriptor in PluginConfigurationObjectDescriptors.ALL)
             descriptor.TryParse(mainTable, this.Id, this.configObjects, dryRun, this.PluginPath);
@@ -983,309 +987,31 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 
     private void TryProcessEnterpriseApprovedAssistantPlugins(LuaTable settingsTable, bool dryRun)
     {
-        if (!ManagedConfiguration.TryGet(x => x.AssistantPluginAudit, x => x.EnterpriseApprovedPlugins, out ConfigMeta<DataAssistantPluginAudit, IList<DataAssistantPluginEnterpriseApproval>> configMeta))
-            return;
+        if (ManagedConfiguration.TryGet(x => x.AssistantPluginAudit, x => x.EnterpriseApprovedPlugins, out ConfigMeta<DataAssistantPluginAudit, IList<DataAssistantPluginEnterpriseApproval>> configMeta))
+            PluginApprovals.Process(configMeta, settingsTable, this.Id, this.PluginPath, PluginApprovals.ASSISTANT_PLUGIN_KIND, dryRun);
+    }
 
-        var settingName = SettingsManager.ToSettingName<DataAssistantPluginAudit, IList<DataAssistantPluginEnterpriseApproval>>(x => x.EnterpriseApprovedPlugins);
-        var successful = false;
-        IList<DataAssistantPluginEnterpriseApproval> configuredApprovals = [];
-
-        if (settingsTable.TryGetValue(settingName, out var configuredLuaValue)
-            && configuredLuaValue.Type is LuaValueType.Table
-            && configuredLuaValue.TryRead<LuaTable>(out var approvalsTable))
-        {
-            var approvals = new List<DataAssistantPluginEnterpriseApproval>(approvalsTable.ArrayLength);
-            for (var index = 1; index <= approvalsTable.ArrayLength; index++)
-            {
-                var entryValue = approvalsTable[index];
-                if (entryValue.TryRead<string>(out var hashText))
-                {
-                    var normalizedHash = NormalizeApprovalHash(hashText);
-                    if (!string.IsNullOrWhiteSpace(normalizedHash))
-                        approvals.Add(new() { PluginHash = normalizedHash });
-                    else
-                        LOG.LogWarning("The enterprise assistant approval entry at index {Index} contains an empty hash (config plugin id: {ConfigPluginId}).", index, this.Id);
-
-                    continue;
-                }
-
-                if (!entryValue.TryRead<LuaTable>(out var entryTable))
-                {
-                    LOG.LogWarning("The enterprise assistant approval entry at index {Index} is neither a string nor a table (config plugin id: {ConfigPluginId}).", index, this.Id);
-                    continue;
-                }
-
-                if (!TryParseEnterpriseApprovedAssistantPlugin(index, entryTable, this.Id, out var approval))
-                    continue;
-
-                approvals.Add(approval);
-            }
-
-            // A configuration may list the same hash more than once, e.g. once to describe the
-            // plugin and once to activate it. Combine those before anything else sees them:
-            configuredApprovals = CombineApprovals(approvals);
-            successful = true;
-        }
-
-        if (dryRun)
-            return;
-
-        //
-        // Only a configuration which speaks for an organization may approve assistant plugins: one
-        // deployed by a configuration server, or one staged in the test directory. An approval marks
-        // a plugin as safe without any security audit, and the user interface states that the
-        // organization approved it. No local configuration plugin may make that claim: it would
-        // disable the security audit for arbitrary assistant plugins while telling the user that
-        // their organization vouched for them.
-        //
-        // We decide by the plugin path. The self-declared DEPLOYED_USING_CONFIG_SERVER field would
-        // not do, because any plugin can set it to true.
-        //
-        if (!PluginFactory.IsOrganizationConfigurationPath(this.PluginPath))
-        {
-            if (successful)
-                LOG.LogWarning("The configuration plugin '{ConfigPluginId}' at '{PluginPath}' declares enterprise approvals for assistant plugins, but your organization's IT did not deploy it. Ignoring these approvals: only configuration plugins from a configuration server or from the test directory may approve assistant plugins.", this.Id, this.PluginPath);
-
-            return;
-        }
-
-        if (PluginFactory.IsEnterpriseTestConfigurationPath(this.PluginPath))
-            LOG.LogWarning("The test configuration plugin '{ConfigPluginId}' at '{PluginPath}' approves assistant plugins. These approvals are valid for this session only: AI Studio empties the test directory on every start.", this.Id, this.PluginPath);
-
-        switch (successful)
-        {
-            case true:
-                //
-                // Approvals of several configuration plugins add up. An approval list is a pure
-                // allowlist over hashes: not listing a plugin already means "not approved", so
-                // replacing the list would only ever withdraw the approvals of another
-                // configuration without expressing anything new.
-                //
-                configMeta.SetPluginContribution(configuredApprovals, this.Id);
-
-                // Merge into the stored list right away, so the approvals of this plugin take
-                // effect immediately. PluginFactory.LoadAll recomputes the authoritative list once
-                // every configuration plugin has contributed:
-                configMeta.SetValue(CombineApprovals(configMeta.GetValue().Concat(configuredApprovals)));
-                configMeta.LockConfiguration(this.Id);
-                break;
-
-            case false when configMeta.IsLocked && configMeta.LockedByConfigPluginId == this.Id:
-                configMeta.RemovePluginContribution(this.Id);
-                configMeta.ResetLockedConfiguration();
-                break;
-
-            case false:
-                configMeta.RemovePluginContribution(this.Id);
-                break;
-        }
+    private void TryProcessApprovedToolPlugins(LuaTable settingsTable, bool dryRun)
+    {
+        if (ManagedConfiguration.TryGet(x => x.ToolPlugins, x => x.ApprovedToolPlugins, out ConfigMeta<DataToolPlugins, IList<DataToolPluginApproval>> configMeta))
+            PluginApprovals.Process(configMeta, settingsTable, this.Id, this.PluginPath, PluginApprovals.TOOL_PLUGIN_KIND, dryRun);
     }
 
     /// <summary>
-    /// Recomputes the effective enterprise approvals from the contributions of all configuration plugins.
+    /// Recomputes the effective enterprise approvals of assistant plugins, see PluginApprovals.Refresh.
     /// </summary>
-    /// <remarks>
-    /// Every configuration plugin merges its own approvals into the stored list while it starts, but
-    /// nothing there can withdraw the approvals of a plugin which was removed in the meantime. This
-    /// method rebuilds the list from the remaining contributions and is therefore called once all
-    /// configuration plugins have been started.
-    /// </remarks>
     /// <returns>True when the effective approvals changed, otherwise false.</returns>
-    public static bool RefreshEnterpriseApprovedAssistantPlugins()
-    {
-        if (!ManagedConfiguration.TryGet(x => x.AssistantPluginAudit, x => x.EnterpriseApprovedPlugins, out ConfigMeta<DataAssistantPluginAudit, IList<DataAssistantPluginEnterpriseApproval>> configMeta))
-            return false;
-
-        var effectiveApprovals = CombineApprovals(configMeta.PluginContributions.Values.SelectMany(contribution => contribution));
-
-        // Compare by what an approval decides, so a different order alone does not rewrite the
-        // settings on every start, while a changed activation does reach the user:
-        var currentApprovals = configMeta.GetValue();
-        if (HaveApprovalsSameEffect(currentApprovals, effectiveApprovals))
-            return false;
-
-        LOG.LogInformation($"The enterprise approvals for assistant plugins changed from {currentApprovals.Count} to {effectiveApprovals.Count} entries, contributed by {configMeta.PluginContributions.Count} configuration plugin(s).");
-        configMeta.SetValue(effectiveApprovals);
-        return true;
-    }
+    public static bool RefreshEnterpriseApprovedAssistantPlugins() =>
+        ManagedConfiguration.TryGet(x => x.AssistantPluginAudit, x => x.EnterpriseApprovedPlugins, out ConfigMeta<DataAssistantPluginAudit, IList<DataAssistantPluginEnterpriseApproval>> configMeta)
+        && PluginApprovals.Refresh(configMeta, PluginApprovals.ASSISTANT_PLUGIN_KIND);
 
     /// <summary>
-    /// Reduces approvals of several configuration plugins to one entry per assistant plugin hash.
+    /// Recomputes the effective approvals of tool plugins, see PluginApprovals.Refresh.
     /// </summary>
-    /// <remarks>
-    /// Approving the same plugin twice is normal: a base configuration approves it for the whole
-    /// organization, and a department configuration lists it again to activate it. Keeping only the
-    /// entry seen first would silently drop what the other one asked for, and the contributions
-    /// carry no guaranteed order, so which one that is could differ from start to start.
-    /// </remarks>
-    /// <param name="approvals">The approvals of all configuration plugins, in any order.</param>
-    /// <returns>One approval per hash, in the order the hashes were first seen.</returns>
-    private static List<DataAssistantPluginEnterpriseApproval> CombineApprovals(IEnumerable<DataAssistantPluginEnterpriseApproval> approvals)
-    {
-        var combined = new List<DataAssistantPluginEnterpriseApproval>();
-        var positionByHash = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var approval in approvals)
-        {
-            if (positionByHash.TryGetValue(approval.PluginHash, out var position))
-            {
-                combined[position] = MergeApprovals(combined[position], approval);
-                continue;
-            }
-
-            positionByHash[approval.PluginHash] = combined.Count;
-            combined.Add(approval);
-        }
-
-        return combined;
-    }
-
-    /// <summary>
-    /// Combines two approvals of the same assistant plugin hash into a single one.
-    /// </summary>
-    /// <remarks>
-    /// The two activation fields are combined in opposite directions on purpose. One configuration
-    /// asking for the activation is enough to activate, because not asking for it says nothing
-    /// against it. The freedom to switch the assistant off again, however, only survives when every
-    /// configuration which does ask for the activation grants it: otherwise a department could take
-    /// back a lock the organization deliberately set. An approval which does not ask for the
-    /// activation at all expresses nothing about that freedom and is therefore not counted.<br/><br/>
-    /// The result of these two fields does not depend on the order the approvals arrive in. For the
-    /// descriptive fields, the first value which says anything wins, and the approval date is the
-    /// earliest one given: the plugin has been approved since then.
-    /// </remarks>
-    /// <param name="first">The approval seen first.</param>
-    /// <param name="second">The approval to combine it with.</param>
-    /// <returns>The combined approval.</returns>
-    private static DataAssistantPluginEnterpriseApproval MergeApprovals(DataAssistantPluginEnterpriseApproval first, DataAssistantPluginEnterpriseApproval second) => new()
-    {
-        PluginHash = first.PluginHash,
-        DisplayName = string.IsNullOrWhiteSpace(first.DisplayName) ? second.DisplayName : first.DisplayName,
-        Comment = string.IsNullOrWhiteSpace(first.Comment) ? second.Comment : first.Comment,
-        ApprovedBy = string.IsNullOrWhiteSpace(first.ApprovedBy) ? second.ApprovedBy : first.ApprovedBy,
-        ApprovedAtUtc = EarliestApprovalTime(first.ApprovedAtUtc, second.ApprovedAtUtc),
-
-        Activate = first.Activate || second.Activate,
-        AllowUserOverride = (first.Activate, second.Activate) switch
-        {
-            (true, true) => first.AllowUserOverride && second.AllowUserOverride,
-            (true, false) => first.AllowUserOverride,
-            (false, true) => second.AllowUserOverride,
-            _ => false,
-        },
-    };
-
-    private static DateTimeOffset? EarliestApprovalTime(DateTimeOffset? first, DateTimeOffset? second) => (first, second) switch
-    {
-        (null, _) => second,
-        (_, null) => first,
-        _ => first <= second ? first : second,
-    };
-
-    /// <summary>
-    /// Checks whether two approval lists decide the same thing for every assistant plugin.
-    /// </summary>
-    /// <remarks>
-    /// This is what tells a rewrite of the settings apart from a mere reordering of the same
-    /// approvals. Only the hash and the two activation fields are compared: the descriptive fields
-    /// change nothing about what an approval does, and rewriting the settings because a comment was
-    /// reworded would store the file on every start.
-    /// </remarks>
-    /// <param name="currentApprovals">The approvals currently stored in the settings.</param>
-    /// <param name="effectiveApprovals">The approvals recomputed from the contributions.</param>
-    /// <returns>True when both lists have the same effect, otherwise false.</returns>
-    private static bool HaveApprovalsSameEffect(IList<DataAssistantPluginEnterpriseApproval> currentApprovals, IList<DataAssistantPluginEnterpriseApproval> effectiveApprovals)
-    {
-        if (currentApprovals.Count != effectiveApprovals.Count)
-            return false;
-
-        var currentByHash = new Dictionary<string, DataAssistantPluginEnterpriseApproval>(StringComparer.Ordinal);
-        foreach (var approval in currentApprovals)
-            currentByHash[approval.PluginHash] = approval;
-
-        foreach (var effectiveApproval in effectiveApprovals)
-        {
-            if (!currentByHash.TryGetValue(effectiveApproval.PluginHash, out var currentApproval))
-                return false;
-
-            if (currentApproval.Activate != effectiveApproval.Activate || currentApproval.AllowUserOverride != effectiveApproval.AllowUserOverride)
-                return false;
-        }
-
-        return true;
-    }
-
-    private static bool TryParseEnterpriseApprovedAssistantPlugin(int index, LuaTable table, Guid configPluginId, out DataAssistantPluginEnterpriseApproval approval)
-    {
-        approval = new();
-
-        if (!table.TryGetValue("PluginHash", out var pluginHashValue) || !pluginHashValue.TryRead<string>(out var pluginHash))
-        {
-            LOG.LogWarning("The enterprise assistant approval entry at index {Index} is missing a valid PluginHash (config plugin id: {ConfigPluginId}).", index, configPluginId);
-            return false;
-        }
-
-        var normalizedHash = NormalizeApprovalHash(pluginHash);
-        if (string.IsNullOrWhiteSpace(normalizedHash))
-        {
-            LOG.LogWarning("The enterprise assistant approval entry at index {Index} contains an empty PluginHash (config plugin id: {ConfigPluginId}).", index, configPluginId);
-            return false;
-        }
-
-        var displayName = TryReadOptionalString(table, "DisplayName");
-        var comment = TryReadOptionalString(table, "Comment");
-        var approvedBy = TryReadOptionalString(table, "ApprovedBy");
-        var approvedAtUtc = TryReadOptionalDateTimeOffset(table, "ApprovedAtUtc", index, configPluginId);
-        var activate = TryReadOptionalBool(table, "Activate", index, configPluginId);
-        var allowUserOverride = TryReadOptionalBool(table, "AllowUserOverride", index, configPluginId);
-
-        if (allowUserOverride && !activate)
-            LOG.LogWarning("The enterprise assistant approval entry at index {Index} allows the user to override an activation it never asks for. 'AllowUserOverride' has no effect without 'Activate' (config plugin id: {ConfigPluginId}).", index, configPluginId);
-
-        approval = new()
-        {
-            PluginHash = normalizedHash,
-            DisplayName = displayName,
-            Comment = comment,
-            ApprovedBy = approvedBy,
-            ApprovedAtUtc = approvedAtUtc,
-            Activate = activate,
-            AllowUserOverride = allowUserOverride,
-        };
-        return true;
-    }
-
-    private static string TryReadOptionalString(LuaTable table, string key)
-    {
-        return table.TryGetValue(key, out var value) && value.TryRead<string>(out var text)
-            ? text
-            : string.Empty;
-    }
-
-    private static bool TryReadOptionalBool(LuaTable table, string key, int index, Guid configPluginId)
-    {
-        if (!table.TryGetValue(key, out var value))
-            return false;
-
-        if (value.TryRead<bool>(out var flag))
-            return flag;
-
-        LOG.LogWarning("The enterprise assistant approval entry at index {Index} contains an invalid {Key} value. Expected a boolean (config plugin id: {ConfigPluginId}).", index, key, configPluginId);
-        return false;
-    }
-
-    private static DateTimeOffset? TryReadOptionalDateTimeOffset(LuaTable table, string key, int index, Guid configPluginId)
-    {
-        if (!table.TryGetValue(key, out var value))
-            return null;
-
-        if (value.TryRead<string>(out var text) && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed))
-            return parsed.ToUniversalTime();
-
-        LOG.LogWarning("The enterprise assistant approval entry at index {Index} contains an invalid {Key} value (config plugin id: {ConfigPluginId}).", index, key, configPluginId);
-        return null;
-    }
-
-    private static string NormalizeApprovalHash(string hash) => string.IsNullOrWhiteSpace(hash) ? string.Empty : hash.Trim().ToUpperInvariant();
+    /// <returns>True when the effective approvals changed, otherwise false.</returns>
+    public static bool RefreshApprovedToolPlugins() =>
+        ManagedConfiguration.TryGet(x => x.ToolPlugins, x => x.ApprovedToolPlugins, out ConfigMeta<DataToolPlugins, IList<DataToolPluginApproval>> configMeta)
+        && PluginApprovals.Refresh(configMeta, PluginApprovals.TOOL_PLUGIN_KIND);
 
     private void TryReadMandatoryInfos(LuaTable mainTable)
     {

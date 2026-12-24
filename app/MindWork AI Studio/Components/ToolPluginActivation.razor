@@ -1,0 +1,11 @@
+@using AIStudio.Tools.PluginSystem.ToolPlugins
+@inherits MSGComponentBase
+
+@if (this.activationSwitch.Plugin is { } plugin)
+{
+    <ToolPluginSecurityCard Plugin="@plugin"/>
+}
+
+<MudTooltip Text="@this.activationSwitch.Tooltip">
+    <MudSwitch @key="@this.switchKey" T="bool" Value="@this.activationSwitch.IsOn" ValueChanged="@(_ => this.SwitchAsync())" Disabled="@this.activationSwitch.IsLocked"/>
+</MudTooltip>
