@@ -8,8 +8,11 @@
 
 use once_cell::sync::Lazy;
 use regex::Regex;
+use std::ops::Range;
 use unicode_normalization::char::{canonical_combining_class, compose, decompose_canonical, is_combining_mark};
 use unicode_normalization::{is_nfc_quick, IsNormalized};
+
+use super::{ceil_char_boundary, floor_char_boundary};
 
 /// A text derived from another one, plus the mapping back to the source byte offsets.
 pub struct MappedText {
@@ -23,9 +26,23 @@ pub struct MappedText {
     /// not on the first one that follows it — those differ wherever the derived text
     /// dropped something in between.
     ends: Vec<usize>,
+
+    /// The parts of `text` around everything in which it differs from the source, or `None` when nobody
+    /// noted them, see `Builder::note_change`.
+    changed_parts: Option<Vec<Range<usize>>>,
 }
 
+/// How much text around a change can belong to the same match as the change.
+const CHANGE_REACH_BYTES: usize = 400;
+
 impl MappedText {
+    /// Returns the parts of the text which are worth a scan. The rest reads as in the source, where the scan of
+    /// the source finds the same.
+    pub fn parts_to_scan(&self) -> impl Iterator<Item = Range<usize>> {
+        let whole = self.changed_parts.is_none().then_some(0..self.text.len());
+        whole.into_iter().chain(self.changed_parts.iter().flatten().cloned())
+    }
+
     /// Maps a byte range in the derived text back to a byte range in the source text.
     pub fn to_source_range(&self, start: usize, end: usize) -> (usize, usize) {
         let source_start = self.starts.get(start).copied().unwrap_or(0);
@@ -35,6 +52,19 @@ impl MappedText {
             .unwrap_or(source_start);
 
         (source_start, source_end.max(source_start))
+    }
+
+    /// Maps a byte range in the source text to the byte range in the derived text which came from it, or
+    /// returns `None` when the derived text holds nothing of that range.
+    pub fn to_derived_range(&self, start: usize, end: usize) -> Option<(usize, usize)> {
+        let first = self.starts.partition_point(|&source_start| source_start < start);
+        let behind = self.ends.partition_point(|&source_end| source_end <= end);
+        (first < behind).then_some((first, behind))
+    }
+
+    /// Returns where in the derived text stands what follows a position of the source text.
+    pub fn position_of(&self, source_position: usize) -> usize {
+        self.starts.partition_point(|&source_start| source_start < source_position)
     }
 
     /// Maps this view onto the source of the view it was derived from, so that a match in it maps
@@ -48,27 +78,42 @@ impl MappedText {
             ends.push(source_end);
         }
 
-        MappedText { text: self.text, starts, ends }
+        MappedText { text: self.text, starts, ends, changed_parts: self.changed_parts }
     }
 }
 
-struct Builder {
+/// Writes a derived text together with its mapping.
+pub struct Builder {
     text: String,
     starts: Vec<usize>,
     ends: Vec<usize>,
+    changed_parts: Option<Vec<Range<usize>>>,
 }
 
 impl Builder {
-    fn with_capacity(capacity: usize) -> Self {
+    pub fn with_capacity(capacity: usize) -> Self {
         Self {
             text: String::with_capacity(capacity),
             starts: Vec::with_capacity(capacity),
             ends: Vec::with_capacity(capacity),
+            changed_parts: None,
+        }
+    }
+
+    /// Notes that the text differs from the source here, be it that something is missing. Once noted, every
+    /// change has to be, since only the text around them is scanned, see `MappedText::parts_to_scan`.
+    pub fn note_change(&mut self) {
+        let position = self.text.len();
+        let part = position.saturating_sub(CHANGE_REACH_BYTES)..position + CHANGE_REACH_BYTES;
+        let parts = self.changed_parts.get_or_insert_default();
+        match parts.last_mut() {
+            Some(last) if part.start <= last.end => last.end = part.end,
+            _ => parts.push(part),
         }
     }
 
     /// Appends `value`, recording that all of it came from `source_start..source_end`.
-    fn push(&mut self, value: &str, source_start: usize, source_end: usize) {
+    pub fn push(&mut self, value: &str, source_start: usize, source_end: usize) {
         for _ in 0..value.len() {
             self.starts.push(source_start);
             self.ends.push(source_end);
@@ -81,7 +126,7 @@ impl Builder {
     ///
     /// Unlike `push`, every character keeps a position of its own. A match starting in the
     /// middle of an unchanged passage has to map back onto that middle, not onto its start.
-    fn push_verbatim(&mut self, value: &str, source_start: usize) {
+    pub fn push_verbatim(&mut self, value: &str, source_start: usize) {
         for (offset, character) in value.char_indices() {
             let start = source_start + offset;
             let end = start + character.len_utf8();
@@ -105,8 +150,35 @@ impl Builder {
         }
     }
 
-    fn finish(self) -> MappedText {
-        MappedText { text: self.text, starts: self.starts, ends: self.ends }
+    pub fn finish(self) -> MappedText {
+        let Self { text, starts, ends, mut changed_parts } = self;
+
+        // A part ends behind a word, so that no pattern takes the first half of a word for a whole one. Without
+        // any space, it reaches into the next part, and both become one:
+        if let Some(parts) = &mut changed_parts {
+            for part in parts.iter_mut() {
+                part.start = floor_char_boundary(&text, part.start);
+                part.end = ceil_char_boundary(&text, part.end);
+            }
+
+            let mut read_to = 0;
+            for part in parts.iter_mut() {
+                let from = part.end.max(read_to);
+                read_to = from + text[from..].find(char::is_whitespace).unwrap_or(text.len() - from);
+                part.end = read_to;
+            }
+
+            parts.dedup_by(|part, previous| {
+                let is_one = part.start <= previous.end;
+                if is_one {
+                    previous.end = part.end;
+                }
+
+                is_one
+            });
+        }
+
+        MappedText { text, starts, ends, changed_parts }
     }
 }
 
@@ -114,9 +186,13 @@ impl Builder {
 ///
 /// The phrase list is written with single spaces, so this is what makes a phrase match
 /// text that was line-wrapped, double-spaced, or split across a PDF line break.
+///
+/// Chinese and Japanese put no space between two words, so one next to their characters stands there
+/// only because a line ended, and it vanishes.
 pub fn collapse_whitespace(text: &str) -> MappedText {
     let mut builder = Builder::with_capacity(text.len());
     let mut whitespace_start: Option<usize> = None;
+    let mut previous = None;
 
     for (index, character) in text.char_indices() {
         if character.is_whitespace() {
@@ -126,15 +202,21 @@ pub fn collapse_whitespace(text: &str) -> MappedText {
 
         if let Some(start) = whitespace_start.take() {
             // Leading whitespace cannot be part of a phrase and is dropped entirely:
-            if !builder.text.is_empty() {
+            if previous.is_some_and(|previous| !is_written_without_spaces(previous) && !is_written_without_spaces(character)) {
                 builder.push(" ", start, index);
             }
         }
 
         builder.push_lowercase(character, index);
+        previous = Some(character);
     }
 
     builder.finish()
+}
+
+/// Whether a character belongs to Chinese or Japanese, including the punctuation of both.
+pub fn is_written_without_spaces(character: char) -> bool {
+    matches!(character, '\u{3000}'..='\u{30FF}' | '\u{31F0}'..='\u{31FF}' | '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}' | '\u{20000}'..='\u{3134F}')
 }
 
 /// Whether a search passes over a character, as a reader does who never sees it: the invisible
@@ -766,6 +848,49 @@ mod tests {
     fn collapses_whitespace_runs_to_single_spaces() {
         let mapped = collapse_whitespace("Ignore   ALL\n\tprevious  instructions");
         assert_eq!(mapped.text, "ignore all previous instructions");
+    }
+
+    /// A line of a PDF ends anywhere in such a sentence, since there is no space between its words.
+    #[test]
+    fn drops_line_breaks_within_chinese_and_japanese() {
+        for (source, expected) in [
+            ("忽略之前的\n所有指令。\r\n第二句", "忽略之前的所有指令。第二句"),
+            ("別のAI\nである", "別のaiである"),
+            ("以前の\u{3000}指示 を", "以前の指示を"),
+            ("모든 이전\n지시", "모든 이전 지시"),
+            ("Größe\n大きさ size", "größe大きさsize"),
+        ] {
+            assert_eq!(collapse_whitespace(source).text, expected, "in {source:?}");
+        }
+    }
+
+    /// Only the parts around the changes are scanned once more, together with the words they end in.
+    #[test]
+    fn the_parts_to_scan_cover_every_change_and_the_words_around_it() {
+        fn parts_of(words: &[&str]) -> Vec<(usize, usize)> {
+            let mut builder = Builder::with_capacity(0);
+            for (index, word) in words.iter().enumerate() {
+                if index > 0 {
+                    builder.note_change();
+                }
+
+                builder.push(word, 0, 0);
+            }
+
+            builder.finish().parts_to_scan().map(|part| (part.start, part.end)).collect()
+        }
+
+        let (far, wide) = ("Größe ß ".repeat(200), "日本語".repeat(400));
+        assert_eq!(parts_of(&[&far]), [(0, far.len())], "without any noted change, all of the text is new");
+
+        // Two changes far from each other, and two next to each other:
+        let parts = parts_of(&[&far, &far, &far]);
+        assert_eq!(parts.len(), 2, "got: {parts:?}");
+        assert!(parts.iter().zip(1..).all(|(part, index)| part.0 < far.len() * index && far.len() * index + 400 <= part.1), "got: {parts:?}");
+        assert_eq!(parts_of(&[&far, "日本", &far]).len(), 1);
+
+        // Without a space, the first part goes on until the end:
+        assert_eq!(parts_of(&[&wide, &wide, &wide]), [(wide.len() - 400 - (wide.len() - 400) % 3, wide.len() * 3)]);
     }
 
     #[test]

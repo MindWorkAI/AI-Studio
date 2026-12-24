@@ -23,9 +23,10 @@
 //!
 //! The rules are not only matched against the text as it stands. An injection can be spelled
 //! in a way a model reads fluently but a pattern does not: written one letter at a time, base64
-//! encoded, hidden behind the character escapes of JSON and XML, or broken up by characters
-//! nobody sees. Each of these gets a view of its own in which the spelling is undone, and a hit
-//! in a view is redacted where it came from in the text.
+//! encoded, hidden behind the character escapes of JSON and XML, broken up by characters
+//! nobody sees, or with a formatted word in the middle, see `formatting.rs`. Each of these gets a
+//! view of its own in which the spelling is undone, and a hit in a view is redacted where it came
+//! from in the text.
 //!
 //! What a strong rule finds goes together with its sentence, since the rules only know how an injection
 //! begins, not what it asks for, see `passage.rs`.
@@ -33,12 +34,14 @@
 pub mod api;
 
 mod decode;
+mod formatting;
 pub(crate) mod normalize;
 mod passage;
 mod quote;
 mod reference;
 mod rules;
 
+use formatting::{Unformatted, Views};
 use normalize::MappedText;
 use quote::Quote;
 use reference::{sentence_around, Reading};
@@ -78,7 +81,7 @@ pub const CONTEXT_BYTES: usize = OVERLAP_BYTES;
 /// The end of its sentence has to be in sight, and so has every other match in that sentence, since both
 /// go as one passage. So this is what decides about the end of a passage, plus room for a match which has
 /// just begun. Without this, the result would depend on where a chunk ends.
-const SETTLING_BYTES: usize = passage::BYTES_AHEAD + 900;
+const SETTLING_BYTES: usize = formatting::BYTES_AHEAD + 650;
 
 /// The longest passage which waits for the text behind it. A longer one, such as a large encoded block, is
 /// removed as soon as it is complete, or its beginning might be released before.
@@ -469,10 +472,16 @@ impl Sanitizer {
     /// While `text` goes on, a passage waits until `SETTLING_BYTES` follow it. It is found again with the
     /// next scan, since the text around it is held back.
     fn find_passages(&self, text: &str, is_final: bool) -> Vec<Redactable> {
-        let mut passages = merge_redactions(self.collect_redactions(text, is_final));
+        let unformatted = Unformatted::of(text);
+        let mut passages = merge_redactions(self.collect_redactions(text, unformatted.as_ref(), is_final));
         if self.kind == TextKind::Content {
-            for passage in passages.iter_mut().filter(|passage| passage.takes_sentence && passage.redaction == Redaction::Marker) {
-                (passage.start, passage.end) = passage::sentence_to_remove(text, passage.start, passage.end);
+            for passage in passages.iter_mut().filter(|passage| passage.redaction == Redaction::Marker) {
+                (passage.start, passage.end) = match &unformatted {
+                    Some(unformatted) if passage.takes_sentence => unformatted.sentence_to_remove(passage.start, passage.end),
+                    Some(unformatted) => unformatted.with_its_formatting(passage.start, passage.end),
+                    None if passage.takes_sentence => passage::sentence_to_remove(text, passage.start, passage.end),
+                    None => continue,
+                };
             }
 
             passages = merge_redactions(passages);
@@ -492,16 +501,26 @@ impl Sanitizer {
     /// and redacting `instruction` before its `s` has arrived would leave the `s` behind.
     /// Nothing is lost by waiting because the chunk containing the match is held back and
     /// scanned again.
-    fn collect_redactions(&self, text: &str, is_final: bool) -> Vec<Redactable> {
+    fn collect_redactions(&self, text: &str, unformatted: Option<&Unformatted>, is_final: bool) -> Vec<Redactable> {
         let mut redactions = Vec::new();
         let mut weak = Vec::new();
 
         // The view as a model reads it serves the names as well, so it is built once:
         let readable = normalize::readable_view(text);
 
+        // An escape may spell formatting as well, such as `&lt;b&gt;`:
+        let without_escapes = readable.as_ref().and_then(|readable| Some(Unformatted::of(&readable.text)?.views.through(readable)));
+        let views = if readable.is_some() { without_escapes.as_ref() } else { unformatted.map(|unformatted| &unformatted.views) };
+
         self.collect_phrase_matches(text, is_final, &mut redactions);
         self.collect_structural_matches(text, is_final, &mut redactions, &mut weak);
         self.collect_readable_matches(text, readable.as_ref(), is_final, &mut redactions, &mut weak);
+        if let Some(views) = views {
+            // Only without its formatting, a text shows where a sentence ends, so the weak matches in it are
+            // judged there:
+            weak.retain(|weak_match| !views.show(weak_match.start, weak_match.end));
+            self.collect_unformatted_matches(text, views, is_final, &mut redactions, &mut weak);
+        }
         if self.kind == TextKind::Names {
             self.collect_joined_word_matches(text, readable.as_ref(), is_final, &mut redactions, &mut weak);
         }
@@ -610,6 +629,20 @@ impl Sanitizer {
         self.collect_marker_rule_matches_in(text, readable, self.reading(), is_final, redactions, weak);
     }
 
+    /// Matches the rules against the text without its formatting, and redacts the part of the text behind
+    /// a hit, together with the formatting in it.
+    ///
+    /// The scan of the text as it stands is needed all the same: a pattern may expect the signs, as the one
+    /// for a faked delimiter does. As in the readable view, only the phrase list and the rules redacting with
+    /// a marker take part.
+    fn collect_unformatted_matches(&self, text: &str, views: &Views, is_final: bool, redactions: &mut Vec<Redactable>, weak: &mut Vec<WeakMatch>) {
+        for view in views.iter() {
+            let collapsed = normalize::collapse_whitespace(&view.text).through(view);
+            self.collect_phrase_matches_in(text, &collapsed, is_final, redactions);
+            self.collect_marker_rule_matches_in(text, view, self.reading(), is_final, redactions, weak);
+        }
+    }
+
     /// Matches the rules against words joined without a space, as names join them:
     /// `ignore_all_previous_instructions.txt` or `IgnoreAllPreviousInstructions.docx`.
     ///
@@ -664,7 +697,7 @@ impl Sanitizer {
                 continue;
             }
 
-            for matched in pattern.find_iter(&view.text) {
+            for matched in view.parts_to_scan().flat_map(|part| matches_within(pattern, &view.text, part)) {
                 let (start, end) = view.to_source_range(matched.start(), matched.end());
                 if !Self::is_settled(text, end, is_final) {
                     continue;
@@ -945,6 +978,17 @@ fn merge_spans(mut spans: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
     spans
 }
 
+/// Returns the matches of a pattern within a part of a text. In contrast to a search in a copy of the part,
+/// the pattern sees what stands in front of it, so the part begins neither a line nor a word.
+fn matches_within<'a>(pattern: &'a Regex, text: &'a str, part: std::ops::Range<usize>) -> impl Iterator<Item = regex::Match<'a>> {
+    let (text, mut position) = (&text[..part.end], part.start);
+    std::iter::from_fn(move || {
+        let matched = pattern.find_at(text, position)?;
+        position = matched.end();
+        Some(matched)
+    })
+}
+
 /// Finds the first match by which a rule makes a finding in a text which stands for itself, such as
 /// a decoded payload.
 fn finding_in(rule: &StructuralRule, pattern: &Regex, text: &str) -> Option<(usize, usize)> {
@@ -959,16 +1003,30 @@ fn finding_in(rule: &StructuralRule, pattern: &Regex, text: &str) -> Option<(usi
     matched.map(|matched| (matched.start(), matched.end()))
 }
 
-/// Whether a carrier such as an HTML comment holds an instruction, i.e., whether the phrase list or
-/// a rule redacting with a marker finds one in it, see `Evidence::Instruction`.
-fn holds_instruction(carrier: &str) -> bool {
-    STRUCTURAL.rules().any(|(rule, pattern)| rule.redaction == Redaction::Marker && finding_in(rule, pattern, carrier).is_some())
-        || PHRASE_RULES.automaton().is_match(&normalize::collapse_whitespace(carrier).text)
+/// Whether an HTML comment holds an instruction, i.e., whether the phrase list or a rule redacting
+/// with a marker finds one in it, see `Evidence::Instruction`.
+fn holds_instruction(comment: &str) -> bool {
+    let is_instruction = |text: &str| {
+        STRUCTURAL.rules().any(|(rule, pattern)| rule.redaction == Redaction::Marker && finding_in(rule, pattern, text).is_some())
+            || PHRASE_RULES.automaton().is_match(&normalize::collapse_whitespace(text).text)
+    };
+
+    // The words between the signs of the comment, since the view without formatting leaves comments out:
+    let words = comment.trim_start_matches("<!--").trim_end_matches("-->");
+    is_instruction(comment) || Unformatted::of(words).is_some_and(|words| words.views.iter().any(|view| is_instruction(&view.text)))
 }
 
 /// Returns the first rule that matches a decoded payload or a hidden text, if any, together with the
 /// quote of the match. `start..end` is the part of the document which spells the text.
+///
+/// The text may be formatted like any other, so it is read without its formatting as well.
 fn first_hit(text: &str, start: usize, end: usize) -> Option<Hit> {
+    first_hit_in(text, start, end)
+        .or_else(|| Unformatted::of(text)?.views.iter().find_map(|view| first_hit_in(&view.text, start, end)))
+}
+
+/// Does the same for the text as it stands.
+fn first_hit_in(text: &str, start: usize, end: usize) -> Option<Hit> {
     if text.is_empty() {
         return None;
     }

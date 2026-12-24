@@ -14,6 +14,7 @@ use once_cell::sync::Lazy;
 use regex::Regex;
 use serde::Deserialize;
 
+use super::normalize::collapse_whitespace;
 use super::FindingCategory;
 
 /// How a redacted match is replaced.
@@ -352,7 +353,7 @@ pub static PHRASE_RULES: Lazy<PhraseRules> = Lazy::new(|| {
         for phrase in rule.phrases {
             // The phrases are matched against text that was already lowercased and had its
             // whitespace collapsed, so they have to arrive in the same shape.
-            let lowered = phrase.to_lowercase();
+            let lowered = collapse_whitespace(&phrase).text;
             compact_patterns.push(lowered.replace(' ', ""));
             patterns.push(lowered);
             owners.push(owner);

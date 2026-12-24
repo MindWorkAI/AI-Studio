@@ -7,6 +7,7 @@
 use once_cell::sync::Lazy;
 use regex::Regex;
 
+use super::formatting;
 use super::{ceil_char_boundary, floor_char_boundary};
 
 /// How far around a match a reference to an AI counts, even when the sentence goes on.
@@ -112,10 +113,18 @@ pub fn sentence_around(text: &str, start: usize, end: usize, reading: Reading, i
 
     let refers_to_ai = match reading {
         Reading::CompactLines => COMPACT_REFERENCES.is_match(sentence),
-        Reading::Prose | Reading::Lines => REFERENCES.captures_iter(sentence).any(|reference| {
-            let reference_end = sentence_start + reference.get_match().end();
-            reference.name("product").is_none() && (is_final || !text[reference_end..].trim_start().is_empty())
-        }),
+        Reading::Prose | Reading::Lines => {
+            // "**AI** Studio" is the name of the product as well, whatever is formatted in it:
+            let view = formatting::as_read(sentence);
+            REFERENCES.captures_iter(view.as_ref().map_or(sentence, |view| &view.text)).any(|reference| {
+                let matched = reference.get_match();
+                let reference_end = sentence_start + view.as_ref().map_or(matched.end(), |view| view.to_source_range(matched.start(), matched.end()).1);
+
+                // Behind "**AI**", nothing but signs does not tell yet how the text goes on:
+                let is_at_the_end = || text[reference_end..].trim_start_matches(|sign: char| sign.is_whitespace() || "*_~^`".contains(sign)).is_empty();
+                reference.name("product").is_none() && (is_final || !is_at_the_end())
+            })
+        },
     };
 
     Sentence { start: sentence_start, end: sentence_end, refers_to_ai }

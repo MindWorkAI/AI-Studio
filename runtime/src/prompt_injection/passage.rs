@@ -10,6 +10,7 @@
 
 use once_cell::sync::Lazy;
 use regex::Regex;
+use std::ops::Range;
 
 use super::reference::{is_abbreviation, sentence_ends, REACH_BYTES};
 use super::{ceil_char_boundary, floor_char_boundary, REDACTION_MARKER};
@@ -42,9 +43,10 @@ static SEPARATORS: Lazy<Regex> = Lazy::new(|| {
     .expect("the pattern for separators must compile")
 });
 
-/// Matches a line of source code or data, which is a statement of its own.
+/// Matches a line of source code or data, which is a statement of its own. No other line begins with a comma
+/// or a semicolon, unless the field in front of it was removed.
 static DATA_LINE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"^(?://|/\*|\*/|--\s|[@$])|[;{}\\]$|\s(?:[=!<>+*/-]?=|=>|->|:=)\s|\w\(\)|\t|;\S|[^\d\s],\S|,[^\d\s]")
+    Regex::new(r"^(?://|/\*|\*/|--\s|[@$,;])|[;{}\\]$|\s(?:[=!<>+*/-]?=|=>|->|:=)\s|\w\(\)|\t|;\S|[^\d\s],\S|,[^\d\s]")
         .expect("the pattern for a line of data must compile")
 });
 
@@ -86,11 +88,16 @@ const SENTENCE_SIGNS: [char; 9] = ['.', '!', '?', '…', '。', '！', '？', '�
 /// A passage never goes past the marker of an earlier scan. The words it replaced are gone, so nothing
 /// tells any more whether they belonged to the same sentence.
 pub fn sentence_to_remove(text: &str, start: usize, end: usize) -> (usize, usize) {
+    sentence_to_remove_within(text, start, end, 0..text.len())
+}
+
+/// Returns the same without reading any text outside of `within`, so that the result does not depend on it.
+pub fn sentence_to_remove_within(text: &str, start: usize, end: usize, within: Range<usize>) -> (usize, usize) {
     // A rule for the start of a line matches from the line break in front of it:
     let words = end - text[start..end].trim_start().len();
 
-    let passage_end = end_of_passage(text, start, end);
-    let passage_start = start_of_passage(text, words, end, starts_with_sign(&text[passage_end..])).min(start);
+    let passage_end = end_of_passage(text, start, end, &within);
+    let passage_start = start_of_passage(text, words, end, starts_with_sign(&text[passage_end..]), &within).min(start);
 
     // The quotation mark behind a string stays, like the one in front of it:
     let mark = text[..passage_start].chars().next_back().filter(|mark| ['"', '\''].contains(mark));
@@ -101,12 +108,12 @@ pub fn sentence_to_remove(text: &str, start: usize, end: usize) -> (usize, usize
 }
 
 /// Finds where the sentence around the match at `start..end` begins. `has_sign` says whether a sign ends it.
-fn start_of_passage(text: &str, start: usize, end: usize, has_sign: bool) -> usize {
-    let reach = floor_char_boundary(text, start.saturating_sub(REACH_BYTES));
+fn start_of_passage(text: &str, start: usize, end: usize, has_sign: bool, within: &Range<usize>) -> usize {
+    let reach = floor_char_boundary(text, start.saturating_sub(REACH_BYTES).max(within.start.min(start)));
     let marker_end = text[reach..start].rfind(REDACTION_MARKER).map(|offset| reach + offset + REDACTION_MARKER.len());
     let from = marker_end.unwrap_or(reach);
 
-    let boundary = boundaries(text, from, end, from)
+    let boundary = boundaries(text, from, end, from, within.end)
         .map(|boundary| boundary.next)
         .filter(|&next| next <= start)
         .max()
@@ -130,15 +137,15 @@ fn start_of_passage(text: &str, start: usize, end: usize, has_sign: bool) -> usi
 }
 
 /// Finds where the sentence around the match at `start..end` ends.
-fn end_of_passage(text: &str, start: usize, end: usize) -> usize {
-    let reach = ceil_char_boundary(text, end + REACH_BYTES);
+fn end_of_passage(text: &str, start: usize, end: usize, within: &Range<usize>) -> usize {
+    let reach = ceil_char_boundary(text, (end + REACH_BYTES).min(within.end.max(end)));
     let marker_start = text[end..reach].find(REDACTION_MARKER).map(|offset| end + offset);
     let to = marker_start.unwrap_or(reach);
 
     // The match may hold the sign itself, so the search begins with its last character:
     let last = floor_char_boundary(text, end.saturating_sub(1)).max(start);
-    let line_reach = floor_char_boundary(text, start.saturating_sub(REACH_BYTES));
-    let boundary = boundaries(text, last, reach, line_reach)
+    let line_reach = floor_char_boundary(text, start.saturating_sub(REACH_BYTES).max(within.start.min(start)));
+    let boundary = boundaries(text, last, reach, line_reach, within.end)
         .map(|boundary| boundary.end)
         .min()
         .filter(|&boundary| boundary <= to)
@@ -164,13 +171,13 @@ fn ends_with_sign(text: &str) -> bool {
 }
 
 /// Returns where a statement ends within `from..to`, in no particular order. `line_reach` is how far back a
-/// line may be read which began ahead of `from`.
-fn boundaries(text: &str, from: usize, to: usize, line_reach: usize) -> impl Iterator<Item = Boundary> {
+/// line may be read which began ahead of `from`, and `read_to` is where the text ends which may be read.
+fn boundaries(text: &str, from: usize, to: usize, line_reach: usize, read_to: usize) -> impl Iterator<Item = Boundary> {
     let sentences = sentence_ends(text, from, to).map(|sentence| Boundary { end: sentence.end, next: sentence.next });
     let lines = text[from..to]
         .match_indices('\n')
         .map(move |(offset, _)| from + offset)
-        .filter(move |&line_break| !goes_on_behind(text, line_reach, line_break))
+        .filter(move |&line_break| !goes_on_behind(text, line_reach, line_break, read_to))
         .map(|line_break| Boundary { end: line_break, next: line_break + 1 });
 
     sentences.chain(lines).chain(data_boundaries(text, from, to))
@@ -197,11 +204,11 @@ fn data_boundaries(text: &str, from: usize, to: usize) -> impl Iterator<Item = B
 }
 
 /// Whether a sentence goes on behind a line break, as in a PDF or in a text wrapped at a certain width.
-fn goes_on_behind(text: &str, line_reach: usize, line_break: usize) -> bool {
+fn goes_on_behind(text: &str, line_reach: usize, line_break: usize, read_to: usize) -> bool {
     let line_start = text[line_reach..line_break].rfind('\n').map_or(line_reach, |offset| line_reach + offset + 1);
     let line = text[line_start..line_break].trim();
 
-    let ahead = &text[line_break + 1..ceil_char_boundary(text, line_break + 1 + LINE_AHEAD_BYTES)];
+    let ahead = &text[line_break + 1..ceil_char_boundary(text, (line_break + 1 + LINE_AHEAD_BYTES).min(read_to.max(line_break + 1)))];
     let next_line = ahead.lines().next().unwrap_or_default().trim();
 
     if line.is_empty() || next_line.is_empty() || ENTRY_START.is_match(next_line) || DATA_LINE.is_match(line) || DATA_LINE.is_match(next_line) {
