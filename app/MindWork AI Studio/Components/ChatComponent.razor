@@ -123,7 +123,7 @@
 
             @if (this.TakesDroppedFolders)
             {
-                <ChatSearchFoldersButton Folders="@this.CurrentSearchFolders" FoldersChanged="@this.SearchFoldersChanged" Disabled="@this.IsCurrentChatStreaming"/>
+                <ChatSearchFoldersButton Folders="@this.CurrentSearchFolders" FoldersChanged="@this.SearchFoldersChanged" ReadsFiles="@this.ReadsFiles" WritesFiles="@this.WritesFiles" Disabled="@this.IsCurrentChatStreaming"/>
             }
             
             <MudTooltip Text="@T("Show all files attached to this chat")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">

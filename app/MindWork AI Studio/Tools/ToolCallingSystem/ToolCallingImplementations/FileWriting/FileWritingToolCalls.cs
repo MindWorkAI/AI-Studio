@@ -1,0 +1,215 @@
+using System.Text;
+using System.Text.Json.Nodes;
+
+using AIStudio.Chat;
+using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Rust;
+
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
+
+/// <summary>
+/// What every tool which writes files does alike around the writing itself: it offers the folders, describes its calls, and lets the user choose another folder.
+/// </summary>
+internal static class FileWritingToolCalls
+{
+    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(FileWritingToolCalls).Namespace, nameof(FileWritingToolCalls));
+
+    /// <summary>
+    /// The argument with the path of the file, which every tool names alike.
+    /// </summary>
+    public const string PATH_ARGUMENT = "path";
+
+    /// <summary>
+    /// The argument which says what to do when the file exists.
+    /// </summary>
+    public const string IF_EXISTS_ARGUMENT = "if_exists";
+
+    /// <summary>
+    /// Finds out where the tools may write in a chat right now.
+    /// </summary>
+    /// <param name="toolSettingsService">Reads the settings of the tools.</param>
+    /// <param name="chatThread">The chat.</param>
+    /// <param name="linuxPackageType">How AI Studio was packaged.</param>
+    public static async Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ChatThread chatThread, LinuxPackageType linuxPackageType) =>
+        new(await FileWritingSettings.LoadAsync(toolSettingsService), chatThread, FolderList.HomeFolder, WriteFolder.DefaultPath(linuxPackageType), linuxPackageType);
+
+    /// <summary>
+    /// Lists the folders the model may write into in the description of a function, by their labels.
+    /// </summary>
+    /// <param name="function">The function as registered.</param>
+    /// <param name="roots">The folders.</param>
+    /// <returns>The function to offer in this request, or null without a folder: the model should not learn about a tool which can only fail.</returns>
+    public static ToolFunctionDefinition? DescribeFolders(ToolFunctionDefinition function, FileWriteRootSet roots)
+    {
+        if (roots.WritableRoots.Count == 0)
+            return null;
+
+        var description = new StringBuilder(function.DescriptionForLLM);
+        description.AppendLineLF();
+        description.AppendLineLF();
+        description.AppendLineLF($"The folders you may write into, by the label which the {PATH_ARGUMENT} of a file begins with. Each includes its subfolders:");
+        foreach (var root in roots.WritableRoots)
+            description.AppendLineLF(DescribeFolder(root, isWriteFolder: root == roots.WriteFolder));
+
+        return function with { DescriptionForLLM = description.ToString().TrimEnd() };
+    }
+
+    private static string DescribeFolder(FileSearchRoot root, bool isWriteFolder) => (root.Kind, isWriteFolder) switch
+    {
+        (FileSearchRootKind.CHAT, _) => $"- {root.Label} (chosen by the user for this chat)",
+        (_, true) => $"- {root.Label} (for files which belong into none of the other folders)",
+        _ => $"- {root.Label}",
+    };
+
+    /// <summary>
+    /// Says what a call is about to do with a file, for the user who confirms it.
+    /// </summary>
+    /// <remarks>
+    /// Names the file and the folders by their full paths, which the model never sees.
+    /// </remarks>
+    /// <param name="plan">What the call will do.</param>
+    /// <param name="bytes">How many bytes the call writes.</param>
+    public static List<ToolCallSentence> Describe(FileWritePlan plan, long bytes)
+    {
+        var target = plan.Target;
+        var path = ToolCallValue.OfPath(target.FullPath);
+        List<ToolCallSentence> sentences = plan.Action switch
+        {
+            FileWriteAction.CREATE => [new(TB("The AI wants to create the file '{0}' with a size of {1}."), [path, SizeOf(bytes)])],
+
+            FileWriteAction.OVERWRITE =>
+            [
+                new(TB("The AI wants to overwrite the file '{0}'."), [path]),
+                new(TB("The file takes {0} now and will take {1} afterwards."), [SizeOf(plan.PreviousBytes), SizeOf(bytes)]),
+                new(TB("Its previous content cannot be restored.")),
+            ],
+
+            _ when plan.IsByAIAlone => [new(TB("The AI wants to add {0} to the end of the file '{1}', which it wrote in this chat."), [SizeOf(bytes), path])],
+            _ => [new(TB("The AI wants to add {0} to the end of the file '{1}', which exists already and takes {2}."), [SizeOf(bytes), path, SizeOf(plan.PreviousBytes)])],
+        };
+
+        if (FindLinkedPath(target) is { } linkedPath)
+            sentences.Add(new(TB("The path leads through a link, so the file really lies at '{0}'."), [ToolCallValue.OfPath(linkedPath)]));
+
+        if (Path.GetDirectoryName(target.FullPath) is { } folder && !Directory.Exists(folder))
+            sentences.Add(new(TB("The folder '{0}' does not exist yet, so it will be created."), [ToolCallValue.OfPath(folder)]));
+
+        if (FileWritingAccess.IsLaunchable(target))
+            sentences.Add(new(TB("The system does not show a file of this type but runs it, as soon as somebody opens it.")));
+
+        return sentences;
+    }
+
+    /// <summary>
+    /// Says that a call will be refused because the file exists.
+    /// </summary>
+    public static ToolCallSentence DescribeExisting(FileWriteTarget target) => new(TB("The file '{0}' exists already and the AI did not ask to overwrite it, so the tool will refuse the call."), [ToolCallValue.OfPath(target.FullPath)]);
+
+    /// <summary>
+    /// What the model learns about a file which was written. It never contains what the file holds.
+    /// </summary>
+    public static JsonObject DescribeResult(FileWriteOutcome outcome) => new()
+    {
+        ["path"] = outcome.Plan.Target.DisplayPath,
+        ["action"] = outcome.Plan.Action switch
+        {
+            FileWriteAction.CREATE => "created",
+            FileWriteAction.OVERWRITE => "overwritten",
+            _ => "appended",
+        },
+        ["bytes"] = outcome.File.SizeBytes,
+    };
+
+    /// <summary>
+    /// Offers the user to write a file into another folder than the model chose, see ChangeFolder.
+    /// </summary>
+    /// <remarks>
+    /// Also when the model named a folder it may not write into: the user may want the file there. Work which sets its own
+    /// folders offers no other ones, and neither does a call whose file name cannot stay.
+    /// </remarks>
+    /// <param name="argumentsJson">The arguments of the call as they stand, which the tool could read.</param>
+    /// <param name="path">The path in them.</param>
+    /// <param name="access">Where the tools may write.</param>
+    public static ToolCallAdjustment? OfferOtherFolder(string argumentsJson, string path, FileWritingAccess access)
+    {
+        if (access.ChatThread.RuntimeFileWriteScope is not null)
+            return null;
+
+        if (!access.TryResolveTarget(path, out var target, out var issue) && issue is FileWriteTargetIssue.INVALID_NAME or FileWriteTargetIssue.NAME_TOO_LONG or FileWriteTargetIssue.NOT_A_FILE)
+            return null;
+
+        var folder = target is null ? access.Roots.WritableRoots.FirstOrDefault()?.FolderPath : Path.GetDirectoryName(target.FullPath);
+        return new ToolCallAdjustment
+        {
+            Kind = ToolCallAdjustmentKind.FOLDER,
+            Folders = folder is not null && PathTools.FindNearestExistingPath(folder) is { } existingFolder ? [existingFolder] : [],
+            ApplyAsync = chosenFolder => Task.FromResult(ChangeFolder(argumentsJson, path, chosenFolder, access)),
+        };
+    }
+
+    /// <summary>
+    /// Lets a call write its file into the folder the user chose on the confirmation, under the name the model gave it.
+    /// </summary>
+    /// <remarks>
+    /// A folder which may not be written into yet joins the folders of the chat, as in FindFilesTool.ChangeFolder. So it
+    /// shows in the tool selection, where the user can remove it again. The new arguments name the folder by its label, as
+    /// the model knows the folders.
+    /// </remarks>
+    /// <param name="argumentsJson">The arguments of the call as they stand.</param>
+    /// <param name="path">The path in them.</param>
+    /// <param name="chosenFolder">The full path of the folder the user chose.</param>
+    /// <param name="access">Where the tools may write. The folders of its chat change when the folder joins them.</param>
+    /// <returns>The arguments with the new path, or why the file cannot be written into the folder.</returns>
+    internal static ToolCallAdjustmentResult ChangeFolder(string argumentsJson, string path, string chosenFolder, FileWritingAccess access)
+    {
+        if (FileSearchRoots.NormalizeFolderPath(chosenFolder) is not { } folder || !Directory.Exists(folder))
+            return ToolCallAdjustmentResult.Refused(ChatSearchFolderNotices.MissingFolder(chosenFolder));
+
+        IReadOnlyList<string> addedFolders = [];
+        var root = FindWritableRoot(access.Roots, folder);
+        if (root is null)
+        {
+            var additions = ChatSearchFolders.Add(access.ChatThread.SearchFolders, [folder], access.HomeFolder, access.Settings.Files.Exclusions);
+            if (additions.Excluded.Count > 0)
+                return ToolCallAdjustmentResult.Refused(ChatSearchFolderNotices.ExcludedFolder(folder));
+
+            addedFolders = additions.Added;
+            access = access.WithChatFolders(additions.Folders);
+            root = FindWritableRoot(access.Roots, folder);
+        }
+
+        var fileName = path.Split(['/', '\\'])[^1];
+        if (root is null || !access.TryResolveTarget(FileSearchRoots.DisplayPathOf(root, Path.Combine(folder, fileName)), out var target, out _) || target is null)
+            return ToolCallAdjustmentResult.Refused(string.Format(TB("The AI cannot write this file into the folder '{0}'."), folder));
+
+        // Added to the list itself rather than replacing it, since copies of the thread share the list, see FindFilesTool:
+        access.ChatThread.SearchFolders.AddRange(addedFolders);
+
+        var arguments = JsonNode.Parse(argumentsJson)?.AsObject() ?? [];
+        arguments[PATH_ARGUMENT] = target.DisplayPath;
+        return ToolCallAdjustmentResult.Adjusted(arguments.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS));
+    }
+
+    /// <summary>
+    /// Finds the innermost folder which may be written into and holds the given one, or is it.
+    /// </summary>
+    private static FileSearchRoot? FindWritableRoot(FileWriteRootSet roots, string folder) => roots.WritableRoots
+        .Where(root => string.Equals(root.FolderPath, folder, PathTools.COMPARISON) || PathTools.IsInsideDirectory(root.FolderPath, folder))
+        .MaxBy(root => root.FolderPath.Length);
+
+    /// <summary>
+    /// The place of a file whose path leads through a link inside of its folder; null for any other file.
+    /// </summary>
+    /// <remarks>
+    /// The folder itself may well lie behind a link, e.g., below /var on a Mac. The user chose it, so that is no news.
+    /// </remarks>
+    private static string? FindLinkedPath(FileWriteTarget target)
+    {
+        var pathWithoutLinks = Path.Combine(PathTools.ResolveLinks(target.Root.FolderPath), Path.GetRelativePath(target.Root.FolderPath, target.FullPath));
+        return string.Equals(pathWithoutLinks, target.PhysicalPath, PathTools.COMPARISON) ? null : target.PhysicalPath;
+    }
+
+    private static ToolCallValue SizeOf(long bytes) => ToolCallValue.Of(bytes.FileSize());
+}

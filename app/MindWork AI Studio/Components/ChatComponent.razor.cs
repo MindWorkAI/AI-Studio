@@ -2108,7 +2108,7 @@ public partial class ChatComponent : MSGComponentBase
     }
     
     /// <summary>
-    /// The folders the Files tools reach in this chat: those of its thread, or those chosen before it has one.
+    /// The folders the user chose for this chat: those of its thread, or those chosen before it has one.
     /// </summary>
     private IReadOnlyList<string> CurrentSearchFolders => this.ChatThread?.SearchFolders ?? this.earlySearchFolders;
 
@@ -2134,23 +2134,48 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// Whether a folder dropped onto the chat goes to the Files tools: only while the user selected them and may use them.
+    /// Whether the AI finds and reads files in this chat: the user selected the tools for it and may use them.
     /// </summary>
-    private bool TakesDroppedFolders => this.SettingsManager.AreToolsEnabled()
-        && this.selectedToolIds.Contains(ToolSelectionRules.FILES_COLLECTION_ID)
-        && this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID);
+    private bool ReadsFiles => this.UsesTools(ToolSelectionRules.FILES_COLLECTION_ID);
+
+    /// <summary>
+    /// Whether the AI writes files in this chat: the user selected the tools for it and may use them.
+    /// </summary>
+    private bool WritesFiles => this.UsesTools(ToolSelectionRules.CREATE_FILES_COLLECTION_ID);
+
+    private bool UsesTools(string collectionId) => this.SettingsManager.AreToolsEnabled()
+        && this.selectedToolIds.Contains(collectionId)
+        && this.ToolRegistry.IsToolActive(collectionId);
+
+    /// <summary>
+    /// Whether a folder dropped onto the chat joins its folders: only while the AI reads or writes files there.
+    /// </summary>
+    private bool TakesDroppedFolders => this.ReadsFiles || this.WritesFiles;
 
     private EventCallback<IReadOnlyList<string>> FoldersDroppedCallback => this.TakesDroppedFolders
         ? EventCallback.Factory.Create<IReadOnlyList<string>>(this, this.AddDroppedSearchFoldersAsync)
         : default;
 
     /// <summary>
-    /// How the user can make use of a dropped folder which the chat refused: by selecting the Files tools,
-    /// unless the organization or the user switched them off.
+    /// How the user can make use of a dropped folder which the chat refused: by selecting the tools which read or
+    /// write files, unless the organization or the user switched them off.
     /// </summary>
-    private string DroppedFoldersHint => !this.TakesDroppedFolders && this.SettingsManager.AreToolsEnabled() && this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID)
-        ? TA("To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again.")
-        : string.Empty;
+    private string DroppedFoldersHint
+    {
+        get
+        {
+            if (this.TakesDroppedFolders || !this.SettingsManager.AreToolsEnabled())
+                return string.Empty;
+
+            return (this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID), this.ToolRegistry.IsToolActive(ToolSelectionRules.CREATE_FILES_COLLECTION_ID)) switch
+            {
+                (true, true) => TA("To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again."),
+                (true, false) => TA("To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again."),
+                (false, true) => TA("To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again."),
+                _ => string.Empty,
+            };
+        }
+    }
 
     private async Task AddDroppedSearchFoldersAsync(IReadOnlyList<string> droppedFolders)
     {

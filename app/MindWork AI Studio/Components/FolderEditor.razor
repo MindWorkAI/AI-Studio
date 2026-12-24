@@ -1,0 +1,56 @@
+@inherits MSGComponentBase
+
+<PathDropZone IdPrefix="folder" Frameless="@true" Class="mb-3" Disabled="@(() => this.Disabled)" OnPathsDropped="@this.PathsDroppedAsync" Context="isDropTarget">
+    <div style="@(isDropTarget ? PathDropZone.FIELD_HIGHLIGHT_STYLE : string.Empty)">
+        <MudText Typo="Typo.subtitle2" Class="mb-1">@this.EditorLabel</MudText>
+        @if (this.entry is null)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@T("No folder is chosen.")</MudText>
+        }
+        else
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudIcon Icon="@AppIcons.FOLDER" Size="Size.Small" Color="@(this.Issue is null ? Color.Info : Color.Warning)" />
+                <MudStack Spacing="0" Class="flex-grow-1" Style="min-width: 0;">
+                    <MudText Typo="Typo.body2" Style="overflow-wrap: anywhere;">@this.entry.Text</MudText>
+                    @if (this.Issue is { } issue)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Warning">@issue</MudText>
+                    }
+                    else if (this.IsDefault)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@T("This is the default.")</MudText>
+                    }
+                    else if (FolderList.HasPlaceholder(this.entry.Text))
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="overflow-wrap: anywhere;">@this.entry.FullPath</MudText>
+                    }
+                </MudStack>
+            </MudStack>
+        }
+        @if (!string.IsNullOrEmpty(this.notice))
+        {
+            <MudJustifiedText Typo="Typo.caption" Color="Color.Warning" HtmlTag="div" Class="mt-1">@this.notice</MudJustifiedText>
+        }
+        <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" Class="mt-1">
+            <MudButton StartIcon="@AppIcons.BROWSE" Size="Size.Small" Variant="Variant.Text" Disabled="@(this.Disabled || this.isDirectoryDialogOpen)" OnClick="@this.ChooseFolderAsync">
+                @T("Choose folder")
+            </MudButton>
+            @if (!this.IsDefault && this.entry is not null)
+            {
+                @if (string.IsNullOrWhiteSpace(this.DefaultFolder))
+                {
+                    <MudButton StartIcon="@AppIcons.REMOVE" Size="Size.Small" Variant="Variant.Text" Disabled="@this.Disabled" OnClick="@this.ClearAsync">
+                        @T("Remove folder")
+                    </MudButton>
+                }
+                else
+                {
+                    <MudButton StartIcon="@AppIcons.RESTORE_DEFAULT" Size="Size.Small" Variant="Variant.Text" Disabled="@this.Disabled" OnClick="@this.ClearAsync">
+                        @T("Restore default")
+                    </MudButton>
+                }
+            }
+        </MudStack>
+    </div>
+</PathDropZone>

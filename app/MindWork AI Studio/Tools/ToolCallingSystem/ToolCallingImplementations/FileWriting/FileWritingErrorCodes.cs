@@ -1,0 +1,52 @@
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
+
+/// <summary>
+/// The codes by which a model tells apart why a tool wrote no file, see ToolExecutionBlockedException.ErrorCode.
+/// </summary>
+internal static class FileWritingErrorCodes
+{
+    /// <summary>
+    /// The path names no file which may be written.
+    /// </summary>
+    public const string PATH_NOT_ALLOWED = "PATH_NOT_ALLOWED";
+
+    /// <summary>
+    /// The file exists, and the call did not say what to do then.
+    /// </summary>
+    public const string EXISTS = "EXISTS";
+
+    /// <summary>
+    /// The file would become larger than the settings allow.
+    /// </summary>
+    public const string TOO_LARGE = "TOO_LARGE";
+
+    /// <summary>
+    /// The system did not let AI Studio write the file.
+    /// </summary>
+    public const string NOT_WRITABLE = "NOT_WRITABLE";
+
+    /// <summary>
+    /// Another call writes the same file right now.
+    /// </summary>
+    public const string BUSY = "BUSY";
+
+    /// <summary>
+    /// The work the call belongs to used up what it may write, see FileWriteScope.
+    /// </summary>
+    public const string BUDGET_EXCEEDED = "BUDGET_EXCEEDED";
+
+    /// <summary>
+    /// The call would do more than the user confirmed, since the file changed after the question.
+    /// </summary>
+    public const string NOT_CONFIRMED = "NOT_CONFIRMED";
+
+    /// <summary>
+    /// The tool cannot write files of this kind.
+    /// </summary>
+    public const string UNSUPPORTED_FORMAT = "UNSUPPORTED_FORMAT";
+
+    /// <summary>
+    /// The existing file, to which the call would add, holds no text in UTF-8.
+    /// </summary>
+    public const string NOT_TEXT = "NOT_TEXT";
+}

@@ -33,6 +33,7 @@ using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -240,6 +241,8 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ReadImageTool>();
         builder.Services.AddSingleton<IToolImplementation, TranscribeMediaTool>();
         builder.Services.AddSingleton<IToolCollection, FilesToolCollection>();
+        builder.Services.AddSingleton<IToolImplementation, WriteFileTool>();
+        builder.Services.AddSingleton<IToolCollection, FileWritingToolCollection>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();

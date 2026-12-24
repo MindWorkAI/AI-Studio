@@ -3,10 +3,12 @@ using System.Text;
 
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -210,13 +212,14 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             new SearchInFileTool(toolSettingsService, null!, null!, null!, null!, NullLogger<SearchInFileTool>.Instance),
             new ReadImageTool(toolSettingsService, this.SettingsManager, null!, null!, null!, NullLogger<ReadImageTool>.Instance),
             new TranscribeMediaTool(toolSettingsService, this.SettingsManager, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance),
+            new WriteFileTool(toolSettingsService, new RuntimeInfoResponse { LinuxPackageType = LinuxPackageType.FLATPAK }, NullLogger<WriteFileTool>.Instance),
         ];
     }
 
     /// <summary>
     /// The collections of the app, as Program.cs registers them.
     /// </summary>
-    private static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection()];
+    private static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection(), new FileWritingToolCollection()];
 
     /// <summary>
     /// Builds a registry from all tools and collections of the app, as Program.cs registers them, and renders what it knows.
@@ -290,7 +293,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         text.AppendLineLF($"function parameters: {definition.Function.Parameters.GetRawText()}");
         text.AppendLineLF($"settings schema: type={definition.SettingsSchema.Type}, required=[{string.Join(", ", definition.SettingsSchema.Required.Order(StringComparer.Ordinal))}]");
         foreach (var (fieldName, field) in definition.SettingsSchema.Properties.OrderBy(entry => entry.Key, StringComparer.Ordinal))
-            text.AppendLineLF($"- {fieldName}: type={field.Type}, title={field.Title}, group={field.Group}, secret={field.Secret}, api key={field.IsAPIKey}, exclusion list={field.IsFileExclusionList}, folder list={field.IsFolderList}, option source={field.OptionSource}, enum=[{string.Join(", ", field.EnumValues)}], description={field.Description}");
+            text.AppendLineLF($"- {fieldName}: type={field.Type}, title={field.Title}, group={field.Group}, secret={field.Secret}, api key={field.IsAPIKey}, exclusion list={field.IsFileExclusionList}, folder list={field.IsFolderList}, folder={field.IsFolder}, option source={field.OptionSource}, enum=[{string.Join(", ", field.EnumValues)}], description={field.Description}");
 
         //
         // How the executor runs the tool. A time limit on a tool which streams data would end a slow

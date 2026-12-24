@@ -212,6 +212,23 @@ public sealed class ToolArgumentReaderTests
         }
     }
 
+    [Test]
+    public void ATextComesThroughExactlyAsItIs()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolArgumentReader.ReadRequiredText(Arguments("""{"content":"  Größe 日本 \ud83d\ude00\r\n\n"}"""), "content"), Is.EqualTo("  Größe 日本 😀\r\n\n"), "A file may begin with an indentation and ends with a line break.");
+            Assert.That(ToolArgumentReader.ReadRequiredText(Arguments("""{"content":""}"""), "content"), Is.Empty);
+        }
+    }
+
+    [TestCase("""{}""", "Missing required argument 'content'")]
+    [TestCase("""{"content":null}""", "Missing required argument 'content'")]
+    [TestCase("""{"content":["a"]}""", "'content' must be a string")]
+    [TestCase("""{"content":"a\u0000b"}""", "holds the character NUL")]
+    [TestCase("""{"content":"Half of an emoji: \ud83d"}""", "'content'")]
+    public void AMissingOrBrokenTextIsRefused(string json, string expectedReason) => Assert.That(Refusal(() => ToolArgumentReader.ReadRequiredText(Arguments(json), "content")), Does.Contain(expectedReason));
+
     private static JsonElement Arguments(string json) => JsonSerializer.Deserialize<JsonElement>(json);
 
     /// <summary>

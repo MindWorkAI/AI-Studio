@@ -54,6 +54,29 @@ internal static class ToolArgumentReader
     }
 
     /// <summary>
+    /// Reads a text the model always has to pass and which counts exactly as it is, such as the content of a file.
+    /// </summary>
+    /// <remarks>
+    /// Unlike the other readers, this one keeps the white space at both ends and takes an empty text: a file may begin
+    /// with an indentation, ends with a line break, and may be empty.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <returns>The text, exactly as the model passed it.</returns>
+    /// <exception cref="ArgumentException">The argument is missing, no string, or holds the character NUL, which no text contains.</exception>
+    public static string ReadRequiredText(JsonElement arguments, string propertyName)
+    {
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            throw new ArgumentException($"Missing required argument '{propertyName}'.");
+
+        var text = ReadUntrimmedString(propertyName, value, whenLeftOut: null);
+        if (text.Contains('\0'))
+            throw Refusal($"Argument '{propertyName}' must be a text, but holds the character NUL (U+0000).", whenLeftOut: null);
+
+        return text;
+    }
+
+    /// <summary>
     /// Reads a string argument the model always has to pass, and which has to be a single line of limited length.
     /// </summary>
     /// <param name="arguments">The arguments the model passed.</param>
@@ -179,8 +202,7 @@ internal static class ToolArgumentReader
         if (!TryGetArgument(arguments, propertyName, out var value))
             return null;
 
-        var text = value.ValueKind is JsonValueKind.String ? value.GetString()?.Trim() : null;
-        if (text is null || !TryParseDateTime(text, timeZone, out var pointInTime))
+        if (!TryGetText(value, out var text) || !TryParseDateTime(text.Trim(), timeZone, out var pointInTime))
             throw InvalidArgument(propertyName, value, "a date such as 2026-09-01, or a date with a time of day such as 2026-09-01T14:30", whenLeftOut);
 
         return pointInTime;
@@ -292,7 +314,7 @@ internal static class ToolArgumentReader
         var lines = new List<string>(value.GetArrayLength());
         foreach (var item in value.EnumerateArray())
         {
-            var line = item.ValueKind is JsonValueKind.String ? item.GetString()?.Trim() : null;
+            var line = TryGetText(item, out var text) ? text.Trim() : null;
             if (string.IsNullOrEmpty(line))
                 throw InvalidListValue(propertyName, item, "a non-empty string", whenLeftOut: null);
 
@@ -315,12 +337,39 @@ internal static class ToolArgumentReader
     private static bool TryGetArgument(JsonElement arguments, string propertyName, out JsonElement value) =>
         arguments.TryGetProperty(propertyName, out value) && value.ValueKind is not JsonValueKind.Null;
 
-    private static string ReadString(string propertyName, JsonElement value, string? whenLeftOut)
+    private static string ReadString(string propertyName, JsonElement value, string? whenLeftOut) => ReadUntrimmedString(propertyName, value, whenLeftOut).Trim();
+
+    private static string ReadUntrimmedString(string propertyName, JsonElement value, string? whenLeftOut)
     {
         if (value.ValueKind is not JsonValueKind.String)
             throw InvalidArgument(propertyName, value, "a string", whenLeftOut);
 
-        return value.GetString()?.Trim() ?? string.Empty;
+        return TryGetText(value, out var text) ? text : throw Refusal($"Argument '{propertyName}' must be a valid text, but holds only one half of a character, such as an emoji, which JSON escapes in two halves.", whenLeftOut);
+    }
+
+    /// <summary>
+    /// Reads the text of a JSON string.
+    /// </summary>
+    /// <remarks>
+    /// JSON may escape one half of a character beyond U+FFFF without the other one, e.g., when a model stopped in the
+    /// middle of an emoji. That is valid JSON, but no text.
+    /// </remarks>
+    /// <returns>False for any other JSON value, and for a string which is no valid text.</returns>
+    private static bool TryGetText(JsonElement value, [NotNullWhen(true)] out string? text)
+    {
+        text = null;
+        if (value.ValueKind is not JsonValueKind.String)
+            return false;
+
+        try
+        {
+            text = value.GetString();
+            return text is not null;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private static int ReadPositiveInt(string propertyName, JsonElement value, string? whenLeftOut)
@@ -342,7 +391,7 @@ internal static class ToolArgumentReader
 
     private static bool TryReadChoice(JsonElement value, IReadOnlyCollection<string> allowedValues, [NotNullWhen(true)] out string? choice)
     {
-        choice = value.ValueKind is JsonValueKind.String ? value.GetString()?.Trim() : null;
+        choice = TryGetText(value, out var text) ? text.Trim() : null;
         return choice is not null && allowedValues.Contains(choice, StringComparer.Ordinal);
     }
 

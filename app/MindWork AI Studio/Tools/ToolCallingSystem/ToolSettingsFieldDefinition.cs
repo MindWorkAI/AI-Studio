@@ -67,6 +67,19 @@ public sealed class ToolSettingsFieldDefinition
     public bool IsFolderList { get; init; }
 
     /// <summary>
+    /// Whether the field holds exactly one folder, written like an entry of a folder list, see FolderList.
+    /// </summary>
+    /// <remarks>
+    /// The settings dialog shows the folder editor for it, which works as the one for a list. Unlike there, an empty
+    /// value stands for the default of the tool, and the editor shows the default without filling it in: a tool needs its
+    /// folder, so there is nothing an empty value could mean otherwise, and the default may lie elsewhere on every
+    /// computer, e.g., in the documents folder. Find the folder with FolderList.Resolve.<br/><br/>
+    /// Settings validation checks the entry as it checks those of a list, so that a broken one, or a second one, keeps the
+    /// tool from running.
+    /// </remarks>
+    public bool IsFolder { get; init; }
+
+    /// <summary>
     /// Name of the group this field belongs to, or empty when it stands on its own.
     /// </summary>
     /// <remarks>

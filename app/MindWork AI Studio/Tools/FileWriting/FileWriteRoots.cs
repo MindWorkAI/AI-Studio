@@ -23,19 +23,17 @@ internal static class FileWriteRoots
     /// </remarks>
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
     /// <param name="fixedFolders">The fixed folders of the Files tools.</param>
-    /// <param name="chatFolderPaths">The full paths of the folders the user chose for the chat, or of those the caller sets, see FileWriteScope.</param>
+    /// <param name="chatFolderPaths">The full paths of the folders the user chose for the chat.</param>
     /// <param name="writeFolder">The write folder, see WriteFolder.Resolve; null when there is none.</param>
     /// <param name="exclusions">The parsed list of excluded files and folders.</param>
-    public static FileWriteRootSet Resolve(string? homeFolder, IReadOnlyList<FolderListEntry> fixedFolders, IReadOnlyList<string> chatFolderPaths, FolderListEntry? writeFolder, IReadOnlyList<string> exclusions)
+    /// <param name="scope">The folders the work behind the chat sets; null when it sets none. They replace the folders of the chat and the write folder, so nothing is written there.</param>
+    public static FileWriteRootSet Resolve(string? homeFolder, IReadOnlyList<FolderListEntry> fixedFolders, IReadOnlyList<string> chatFolderPaths, FolderListEntry? writeFolder, IReadOnlyList<string> exclusions, FileWriteScope? scope = null)
     {
-        var searchedRoots = FileSearchRoots.Resolve(homeFolder, fixedFolders, chatFolderPaths, exclusions).Roots;
-        var chatRoots = chatFolderPaths
-            .Select(FileSearchRoots.NormalizeFolderPath)
-            .Select(fullPath => FindRoot(searchedRoots, fullPath))
-            .OfType<FileSearchRoot>()
-            .Distinct()
-            .ToList();
+        var searchedRoots = FileSearchRoots.Resolve(homeFolder, fixedFolders, [..chatFolderPaths, ..scope?.Folders ?? []], exclusions).Roots;
+        if (scope is not null)
+            return new FileWriteRootSet(searchedRoots, FindRoots(searchedRoots, scope.Folders), null, WriteFolderIssue.NOT_SET);
 
+        var chatRoots = FindRoots(searchedRoots, chatFolderPaths);
         if (writeFolder is null)
             return new FileWriteRootSet(searchedRoots, chatRoots, null, WriteFolderIssue.NOT_SET);
 
@@ -186,6 +184,13 @@ internal static class FileWriteRoots
         issue = pathIssue is RelativePathIssue.LEADS_OUTSIDE ? FileWriteTargetIssue.LEADS_OUTSIDE : FileWriteTargetIssue.INVALID_PATH;
         return false;
     }
+
+    private static List<FileSearchRoot> FindRoots(IReadOnlyList<FileSearchRoot> roots, IReadOnlyList<string> folderPaths) => folderPaths
+        .Select(FileSearchRoots.NormalizeFolderPath)
+        .Select(fullPath => FindRoot(roots, fullPath))
+        .OfType<FileSearchRoot>()
+        .Distinct()
+        .ToList();
 
     private static FileSearchRoot? FindRoot(IReadOnlyList<FileSearchRoot> roots, string? fullPath) => fullPath is null ? null : roots.FirstOrDefault(root => string.Equals(root.FolderPath, fullPath, PathTools.COMPARISON));
 }

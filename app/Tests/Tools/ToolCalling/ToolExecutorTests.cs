@@ -173,6 +173,34 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task ABlockedCallWithACodeTellsItTheModelButNotTheUser()
+    {
+        var tool = new TestTool(Definition(), execute: _ => throw new ToolExecutionBlockedException("The file 'Größe.md' exists already.", "EXISTS"));
+
+        var outcome = await this.Execute(tool, new ChatThread());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Content, Is.EqualTo("""{"error":{"code":"EXISTS","message":"The file 'Größe.md' exists already."}}"""));
+            Assert.That(outcome.Trace.StatusMessage, Is.EqualTo("The file 'Größe.md' exists already."));
+        }
+    }
+
+    [Test]
+    public async Task ACallTheToolRefusesIsDescribedAsSuch()
+    {
+        var tool = new TestTool(Definition()) { Describe = (_, _) => throw new ToolExecutionBlockedException("Refused.") };
+
+        var description = await this.Describe(tool, """{"path":"a"}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Templates(description).First(), Is.EqualTo("The tool does not allow what the AI wants to do here, so it will refuse the call."));
+            Assert.That(description.Details, Does.ContainKey("path"));
+        }
+    }
+
+    [Test]
     public async Task AFailedCallDemandsNothing()
     {
         var tool = new TestTool(Definition(), execute: _ => throw new InvalidOperationException("The index could not be read."));
@@ -361,6 +389,19 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             Assert.That(outcome.Trace.ArgumentsJson, Does.Not.Contain("example.org").And.Not.Contain("[1,2]"), "The content stands in the file, and the chat would hold it twice.");
             Assert.That(note, Does.Contain($$"""{"content":"35 characters {{ToolCallHistoryNote.LEFT_OUT_MARK}}","path":"Projekte/Notiz.md","rows":"13 characters {{ToolCallHistoryNote.LEFT_OUT_MARK}}"}"""));
             Assert.That(ToolCallHistoryNote.SYSTEM_PROMPT_EXPLANATION, Does.Contain(ToolCallHistoryNote.LEFT_OUT_MARK), "Without the explanation, the model might pass the mark itself.");
+        }
+    }
+
+    [Test]
+    public void AModelDoesNotReadTheContentOfAFileAgainWhenTheUserChangedTheCall()
+    {
+        const string ARGUMENTS = """{"path":"Ablage/Größe.md","content":"Ein langer Text"}""";
+        var writingTool = new TestTool(Definition()) { ContentTraceArgumentNames = new HashSet<string>(StringComparer.Ordinal) { "content" } };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolExecutor.DescribeChangedArguments(ARGUMENTS, writingTool), Is.EqualTo($$"""{"path":"Ablage/Größe.md","content":"15 characters {{ToolCallHistoryNote.LEFT_OUT_MARK}}"}"""));
+            Assert.That(ToolExecutor.DescribeChangedArguments(ARGUMENTS, new TestTool(Definition())), Is.EqualTo(ARGUMENTS));
         }
     }
 

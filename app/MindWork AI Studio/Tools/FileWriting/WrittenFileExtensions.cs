@@ -1,3 +1,4 @@
+using AIStudio.Chat;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tools.FileWriting;
@@ -27,6 +28,31 @@ public static class WrittenFileExtensions
             }
 
             return files;
+        }
+    }
+
+    /// <param name="chatThread">The chat.</param>
+    extension(ChatThread chatThread)
+    {
+        /// <summary>
+        /// Whether everything in a file came from the AI in this chat, and nobody changed the file since.
+        /// </summary>
+        /// <remarks>
+        /// Adding to such a file touches nothing of the user, so it needs no confirmation of its own. The size and the
+        /// time of the last change say whether the file still is as the last call left it.
+        /// </remarks>
+        /// <param name="target">The file.</param>
+        /// <param name="file">What the file system says about it.</param>
+        internal bool WroteAlone(FileWriteTarget target, FileInfo file)
+        {
+            var lastWritten = chatThread.Blocks
+                .Select(block => block.Content)
+                .OfType<ContentText>()
+                .SelectMany(content => content.ToolInvocations.OrderBy(invocation => invocation.Order))
+                .SelectMany(invocation => invocation.WrittenFiles)
+                .LastOrDefault(written => PathTools.COMPARER.Equals(written.Path, target.FullPath));
+
+            return lastWritten is { IsByAIAlone: true } && lastWritten.SizeBytes == file.Length && lastWritten.LastWriteUtc.UtcDateTime == file.LastWriteTimeUtc;
         }
     }
 }

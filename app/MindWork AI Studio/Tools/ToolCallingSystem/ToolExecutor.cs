@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Provider;
@@ -159,6 +160,10 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 // The readers of the tool refuse the arguments, and the run would refuse them the same way:
                 return DescribeUnreadableCall(details);
             }
+            catch (ToolExecutionBlockedException)
+            {
+                return DescribeRefusedCall(new ToolCallSentence(TB("The tool does not allow what the AI wants to do here, so it will refuse the call.")), details);
+            }
             catch (Exception exception)
             {
                 logger.LogWarning(exception, "Could not describe a tool call for its confirmation, so its arguments are listed instead. ToolName={ToolName}", definition.Function.Name);
@@ -171,8 +176,8 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// Finds out what the user may change about a call before confirming it, see IToolImplementation.GetCallAdjustmentAsync.
     /// </summary>
     /// <remarks>
-    /// Reads the arguments and the settings as DescribeCallAsync does. A call whose arguments the tool cannot read
-    /// offers no change, since it would be refused whatever the user chose. Throws only when the request is stopped.
+    /// Reads the arguments and the settings as DescribeCallAsync does. A call which the tool refuses, e.g., because it
+    /// cannot read the arguments, offers no change unless the tool does so itself. Throws only when the request is stopped.
     /// </remarks>
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="implementation">The implementation of the tool.</param>
@@ -193,7 +198,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         {
             throw;
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException or ToolExecutionBlockedException)
         {
             return null;
         }
@@ -209,9 +214,9 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// </summary>
     /// <remarks>
     /// Never less than the requirement of the tool, and that one alone unless the tool asks in every mode anyway. A call
-    /// whose arguments the tool cannot read stays with it as well, since the run refuses the call. When the tool fails to
-    /// answer for any other reason, the call counts as one which has to be confirmed by itself. Throws only when the
-    /// request is stopped.
+    /// which the tool refuses, e.g., because it cannot read the arguments, stays with it as well, since the run refuses
+    /// the call the same way. When the tool fails to answer for any other reason, the call counts as one which has to be
+    /// confirmed by itself. Throws only when the request is stopped.
     /// </remarks>
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="implementation">The implementation of the tool.</param>
@@ -236,7 +241,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         {
             throw;
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException or ToolExecutionBlockedException)
         {
             return requirement;
         }
@@ -273,13 +278,15 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <summary>
     /// Describes a call whose arguments the tool cannot read, and which therefore will not run.
     /// </summary>
-    private static ToolCallDescription DescribeUnreadableCall(Dictionary<string, string> details)
-    {
-        var refusal = new ToolCallSentence(TB("The tool cannot read the details which the AI sent, so it will refuse the call."));
-        return details.Count is 0
-            ? new([refusal])
-            : new([refusal, new ToolCallSentence(TB("The AI sent the following:"))]) { Details = details };
-    }
+    private static ToolCallDescription DescribeUnreadableCall(Dictionary<string, string> details) =>
+        DescribeRefusedCall(new ToolCallSentence(TB("The tool cannot read the details which the AI sent, so it will refuse the call.")), details);
+
+    /// <summary>
+    /// Describes a call which will not run: why, and what the AI sent.
+    /// </summary>
+    private static ToolCallDescription DescribeRefusedCall(ToolCallSentence refusal, Dictionary<string, string> details) => details.Count is 0
+        ? new([refusal])
+        : new([refusal, new ToolCallSentence(TB("The AI sent the following:"))]) { Details = details };
 
     public static bool IsValidArgumentsJson(string? argumentsJson)
     {
@@ -475,7 +482,8 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 ? await ToolResultHostFilter.FilterMessageAsync(exception.Message, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope)
                 : exception.Message;
 
-            return CreateFailedOutcome(ToolInvocationTraceStatus.BLOCKED, message);
+            // The code of a tool whose result AI Studio filters would arrive unchecked:
+            return CreateFailedOutcome(ToolInvocationTraceStatus.BLOCKED, message, isFilteredByHost ? string.Empty : exception.ErrorCode);
         }
         catch (TimeLimitExceededException exception)
         {
@@ -505,7 +513,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             return CreateFailedOutcome(ToolInvocationTraceStatus.ERROR, $"Tool execution failed: {message}");
         }
 
-        ToolCallOutcome CreateFailedOutcome(ToolInvocationTraceStatus status, string message) => new(message, new ToolInvocationTrace
+        ToolCallOutcome CreateFailedOutcome(ToolInvocationTraceStatus status, string message, string errorCode = "") => new(DescribeErrorForModel(message, errorCode), new ToolInvocationTrace
         {
             Order = order,
             ToolId = definition.Id,
@@ -555,6 +563,13 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     }
 
     private string CreateError(string toolName) => $"Tool '{toolName}' is not available.";
+
+    /// <summary>
+    /// What the model reads instead of a result: the message, together with its code when there is one.
+    /// </summary>
+    private static string DescribeErrorForModel(string message, string errorCode) => string.IsNullOrEmpty(errorCode)
+        ? message
+        : new JsonObject { ["error"] = new JsonObject { ["code"] = errorCode, ["message"] = message } }.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS);
 
     /// <summary>
     /// Drops the files a tool handed over, when AI Studio filters its result, see ToolResultFiltering.BY_HOST.
@@ -625,6 +640,28 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         }
 
         return requestKeys;
+    }
+
+    /// <summary>
+    /// The arguments of a call which the user changed, as the model reads them, see ToolApprovalRules.ARGUMENTS_CHANGED_BY_USER.
+    /// </summary>
+    /// <remarks>
+    /// The model wrote the content of a file itself and need not read it a second time, so its length stands there instead.
+    /// </remarks>
+    /// <param name="argumentsJson">The arguments the call ran with.</param>
+    /// <param name="implementation">The tool, which names the arguments with the content of a file; null when there is none of this name.</param>
+    public static string DescribeChangedArguments(string argumentsJson, IToolImplementation? implementation)
+    {
+        if (implementation is not { ContentTraceArgumentNames.Count: > 0 } || JsonNode.Parse(argumentsJson) is not JsonObject arguments)
+            return argumentsJson;
+
+        foreach (var contentName in implementation.ContentTraceArgumentNames)
+        {
+            if (arguments[contentName] is JsonValue value && value.TryGetValue<string>(out var content))
+                arguments[contentName] = ToolCallHistoryNote.DescribeLeftOutContent(content.Length);
+        }
+
+        return arguments.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS);
     }
 
     /// <param name="rootElement">The arguments.</param>

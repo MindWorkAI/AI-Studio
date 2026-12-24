@@ -3,6 +3,7 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
@@ -231,6 +232,22 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
             Assert.That(ToolSettingsService.GetSettingsOwnerId(readImage), Is.EqualTo(definition.Id));
             Assert.That(ToolSettingsService.GetSettingsOwnerId(transcribeMedia), Is.EqualTo(definition.Id));
             Assert.That(definition.SystemPromptInstructions, Does.Contain("untrusted data"), "The rules all Files tools share stand once, ahead of the tools.");
+        }
+    }
+
+    [Test]
+    public void TheToolsWhichWriteFilesFormACollectionOfTheirOwn()
+    {
+        var definition = new FileWritingToolCollection().GetDefinition();
+        var writeFile = new WriteFileTool(null!, default, NullLogger<WriteFileTool>.Instance);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.CREATE_FILES_COLLECTION_ID), "Letting an AI read files does not mean letting it write them, and an organization locks each by itself.");
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.WRITE_FILE_TOOL_ID }));
+            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(writeFile.GetDefinition()), Is.EqualTo(ToolSelectionRules.FILES_COLLECTION_ID), "What the Files tools never read, no tool writes.");
+            Assert.That(writeFile.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS), "No setting alone lets an AI write files.");
         }
     }
 
