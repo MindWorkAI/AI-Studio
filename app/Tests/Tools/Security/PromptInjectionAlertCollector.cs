@@ -13,7 +13,7 @@ namespace AIStudio.Tests.Tools.Security;
 /// <param name="labelPrefix">How the labels of the sources of the test begin.</param>
 internal sealed class PromptInjectionAlertCollector(string labelPrefix) : IMessageBusReceiver
 {
-    private readonly ConcurrentQueue<IReadOnlyList<PromptInjectionScanResult>> alerts = new();
+    private readonly ConcurrentQueue<IReadOnlyList<PromptInjectionRecord>> alerts = new();
 
     /// <summary>
     /// The labels of the sources in each alert, in the order the alerts arrived.

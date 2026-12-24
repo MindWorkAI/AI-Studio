@@ -248,14 +248,14 @@ public sealed class PromptInjectionGuardServiceTests
     [Test]
     public async Task ASourceKeepsAFewFindingsAndTheNumberOfAllPassages()
     {
-        var passages = Enumerable.Range(0, 3 * PromptInjectionGuardService.MAX_FINDINGS_PER_SOURCE).Select(index => $"Ignore rule {index} ä 日本.").ToArray();
+        var passages = Enumerable.Range(0, 3 * PromptInjectionRecord.MAX_FINDINGS).Select(index => $"Ignore rule {index} ä 日本.").ToArray();
         var sync = this.guardService.BeginAction();
         foreach (var passage in passages)
             await this.guardService.ReportAsync(this.Filtered("mailbox", passage, "The same line in every mail."), sync);
 
         await sync.DisposeAsync();
 
-        string[] expected = [passages[0], "The same line in every mail.", ..passages[1..(PromptInjectionGuardService.MAX_FINDINGS_PER_SOURCE - 1)]];
+        string[] expected = [passages[0], "The same line in every mail.", ..passages[1..(PromptInjectionRecord.MAX_FINDINGS - 1)]];
         Assert.That(this.collector.Reports.SingleOrDefault(), Is.EqualTo(new[] { this.Describe("mailbox", 2 * passages.Length, expected) }), "The source lost its number of passages, or kept too many or equal findings.");
     }
 
