@@ -87,7 +87,7 @@ public partial class AssistantTranslation : DocumentAssistantBase<SettingsDialog
         // The form makes sure that a target language is chosen:
         var targetLanguage = this.selectedTargetLanguage.PromptLanguageName(this.customTargetLanguage);
         var languageName = this.selectedTargetLanguage is CommonLanguages.OTHER ? this.customTargetLanguage : this.selectedTargetLanguage.Name;
-        return new(DOCUMENT_SYSTEM_PROMPT, $"Translate each text into {targetLanguage}.", this.selectedTargetLanguage.IETFTag, languageName);
+        return new(DOCUMENT_SYSTEM_PROMPT, $"Translate each text into {targetLanguage}.", this.selectedTargetLanguage.IETFTag, languageName, ChangesLanguage: true);
     }
 
     protected override string DocumentDialogTitle => T("Select a document to translate");

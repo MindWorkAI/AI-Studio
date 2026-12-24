@@ -22,10 +22,10 @@ internal static class WordParagraphWriter
     /// Replaces the content of a paragraph with its new words.
     /// </summary>
     /// <param name="paragraph">The paragraph, as the reader read it from this document.</param>
-    /// <param name="newText">The new words with tags, as the model wrote them.</param>
+    /// <param name="replacement">The new words with tags.</param>
     /// <param name="languageTag">The IETF tag of the language of the new words; empty to leave the languages as they are.</param>
     /// <returns>Whether the paragraph kept all of its inline structure and formatting.</returns>
-    public static bool Write(WordParagraph paragraph, string newText, string languageTag)
+    public static bool Write(WordParagraph paragraph, SegmentReplacement replacement, string languageTag)
     {
         var element = paragraph.Paragraph;
         foreach (var child in element.ChildElements.Where(child => child is not W.ParagraphProperties).ToList())
@@ -36,16 +36,16 @@ internal static class WordParagraphWriter
 
         var writtenAtoms = new HashSet<WordAtom>();
         bool keepsTags;
-        if (TaggedText.TryRead(newText, out var taggedText, out _))
+        if (TaggedText.TryRead(replacement.Text, out var taggedText, out _))
         {
             var tokenWriter = new TokenWriter(paragraph, languageTag, writtenAtoms);
             tokenWriter.Write(taggedText);
-            keepsTags = taggedText.HasSameTagsAs(paragraph.Segment.Source, out _) && tokenWriter.KeptAllContainers;
+            keepsTags = taggedText.HasSameTagsAs(replacement.Source, out _) && tokenWriter.KeptAllContainers;
         }
         else
         {
             keepsTags = false;
-            AppendWords(element, TaggedText.RemoveTags(newText), paragraph.TextFormatOf(0), languageTag, paragraph);
+            AppendWords(element, TaggedText.RemoveTags(replacement.Text), paragraph.TextFormatOf(0), languageTag, paragraph);
         }
 
         // What the model dropped follows its words, so that no picture or reference gets lost:

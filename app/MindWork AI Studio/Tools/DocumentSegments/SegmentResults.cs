@@ -31,9 +31,15 @@ public sealed class SegmentResults
     /// </summary>
     /// <remarks>
     /// A model may return a text as it is, e.g., a correction which found no mistake: such a segment counts
-    /// as transformed, but not as changed.
+    /// as transformed, but not as changed. Neither does a segment in which only a notice took the place of a
+    /// suspicious passage, see CountWithNotices.
     /// </remarks>
-    public int CountChanged() => this.outcomes.Count(entry => entry.Value is { Status: SegmentStatus.TRANSFORMED, Text: { } text } && !string.Equals(text, entry.Key, StringComparison.Ordinal));
+    public int CountChanged() => this.outcomes.Count(entry => entry.Value is { Status: SegmentStatus.TRANSFORMED, Text: { } text } outcome && !string.Equals(text, outcome.WithNotices?.ToString() ?? entry.Key, StringComparison.Ordinal));
+
+    /// <summary>
+    /// In how many distinct segments a notice takes the place of a suspicious passage, whatever else became of them.
+    /// </summary>
+    public int CountWithNotices() => this.outcomes.Values.Count(outcome => outcome.WithNotices is not null);
 
     /// <summary>
     /// Whether these results know what became of a segment.
@@ -46,20 +52,22 @@ public sealed class SegmentResults
     public bool Covers(DocumentSegment segment) => !segment.HasWords || this.outcomes.ContainsKey(segment.Key);
 
     /// <summary>
-    /// Gets the new text of a segment, when a model worked on it.
+    /// Gets what a format writes in place of a segment.
     /// </summary>
     /// <param name="segment">A segment of the document.</param>
-    /// <param name="text">The new text with tags, or null when the segment stays as it is.</param>
-    /// <returns>Whether the segment has a new text.</returns>
-    public bool TryGetText(DocumentSegment segment, [NotNullWhen(true)] out string? text)
+    /// <param name="replacement">The new text, or null when the segment stays as it is.</param>
+    /// <returns>Whether the segment has a new text which differs from its own.</returns>
+    public bool TryGetReplacement(DocumentSegment segment, [NotNullWhen(true)] out SegmentReplacement? replacement)
     {
-        if (this.outcomes.TryGetValue(segment.Key, out var outcome) && outcome is { Status: SegmentStatus.TRANSFORMED, Text: { } newText })
-        {
-            text = newText;
-            return true;
-        }
+        replacement = null;
+        if (!this.outcomes.TryGetValue(segment.Key, out var outcome))
+            return false;
 
-        text = null;
-        return false;
+        var isTransformed = outcome is { Status: SegmentStatus.TRANSFORMED, Text: not null };
+        if ((isTransformed ? outcome.Text : outcome.WithNotices?.ToString()) is not { } text || string.Equals(text, segment.Key, StringComparison.Ordinal))
+            return false;
+
+        replacement = new(text, outcome.WithNotices ?? segment.Source, isTransformed);
+        return true;
     }
 }

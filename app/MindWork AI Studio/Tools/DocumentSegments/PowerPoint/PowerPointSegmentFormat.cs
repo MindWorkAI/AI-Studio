@@ -40,5 +40,5 @@ internal sealed class PowerPointSegmentFormat : OpenXmlSegmentFormat<Presentatio
     protected override DocumentSegment SegmentOf(SlideTextParagraph paragraph) => paragraph.Segment;
 
     /// <inheritdoc />
-    protected override bool Write(SlideTextParagraph paragraph, string newText, string languageTag) => SlideParagraphWriter.Write(paragraph, newText, languageTag);
+    protected override bool Write(SlideTextParagraph paragraph, SegmentReplacement replacement, string languageTag) => SlideParagraphWriter.Write(paragraph, replacement, languageTag);
 }

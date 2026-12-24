@@ -98,10 +98,10 @@ internal abstract class OpenXmlSegmentFormat<TDocument, TParagraph> : IDocumentS
     /// Replaces the words of a paragraph with its new words.
     /// </summary>
     /// <param name="paragraph">The paragraph, as ReadParagraphs returned it from the source read again.</param>
-    /// <param name="newText">The new words with tags, as the model wrote them.</param>
+    /// <param name="replacement">The new words with tags.</param>
     /// <param name="languageTag">The IETF tag of the language of the new words; empty to leave the languages as they are.</param>
     /// <returns>Whether the paragraph kept all of its inline structure and formatting.</returns>
-    protected abstract bool Write(TParagraph paragraph, string newText, string languageTag);
+    protected abstract bool Write(TParagraph paragraph, SegmentReplacement replacement, string languageTag);
 
     /// <summary>
     /// Writes the new words into the DOM of the source read again, and the new document into the given file.
@@ -126,12 +126,14 @@ internal abstract class OpenXmlSegmentFormat<TDocument, TParagraph> : IDocumentS
         foreach (var paragraph in paragraphs)
         {
             var segment = this.SegmentOf(paragraph);
-            if (!results.TryGetText(segment, out var newText) || newText == segment.Key)
+            if (!results.TryGetReplacement(segment, out var replacement))
                 continue;
 
             // Taken before the writer puts the paragraph together again:
             changedParts.Add(PartOf(this.ElementOf(paragraph)));
-            if (this.Write(paragraph, newText, languageTag))
+
+            // Words of the document around a notice stay in their own language:
+            if (this.Write(paragraph, replacement, replacement.IsTransformed ? languageTag : string.Empty))
                 exactCount++;
             else
                 simplifiedCount++;

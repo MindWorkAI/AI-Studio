@@ -8,7 +8,8 @@ namespace AIStudio.Components;
 /// Tells the user what became of a document an assistant worked on, and lets them save the new document.
 /// </summary>
 /// <remarks>
-/// It counts the sections which stayed as they were and names what the format of the document leaves alone.
+/// It counts the sections which lost a suspicious passage or stayed as they were, and names what the format of the
+/// document leaves alone.
 /// The texts which name what the assistant did come from the assistant.
 /// </remarks>
 public partial class EditedDocumentSummary : MSGComponentBase

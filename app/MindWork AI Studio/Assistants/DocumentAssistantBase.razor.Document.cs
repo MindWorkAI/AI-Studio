@@ -8,11 +8,6 @@ namespace AIStudio.Assistants;
 
 public abstract partial class DocumentAssistantBase<TSettings>
 {
-    /// <summary>
-    /// How many texts go through the prompt injection filter in one request to the runtime.
-    /// </summary>
-    private const int FILTER_CHUNK_SIZE = 200;
-
     [Inject]
     private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
@@ -105,40 +100,15 @@ public abstract partial class DocumentAssistantBase<TSettings>
 
         // The texts of the document are content of a file, which the user hears about once, when the whole run is over:
         await using var promptInjectionScope = this.PromptInjectionGuard.BeginAction();
-        var filteredKeys = await this.FindFilteredSegmentsAsync(segmentsWithWords, sourcePath, promptInjectionScope);
+        var filteredSegments = await FilteredSegments.FilterAsync(segmentsWithWords, PromptInjectionSource.FileContent(sourcePath), this.TB("[AI Studio removed suspicious content here]"), request.ChangesLanguage, this.PromptInjectionGuard, promptInjectionScope);
 
-        var batches = SegmentBatchPlanner.Plan(segmentsWithWords.Where(segment => !filteredKeys.Contains(segment.Key)));
+        var batches = SegmentBatchPlanner.Plan(filteredSegments.ForModel);
         var transformer = new SegmentTransformer(request.Instructions, (batchRequest, requestToken) => this.AskInPrivateThreadAsync(request.SystemPrompt, batchRequest, requestToken), this.Logger);
-        var outcomes = new Dictionary<string, SegmentOutcome>(await transformer.TransformAsync(batches, progress => this.PublishDocumentProgressAsync(progress), token), StringComparer.Ordinal);
-        foreach (var key in filteredKeys)
-            outcomes[key] = SegmentOutcome.FILTERED;
-
-        var results = new SegmentResults(outcomes);
-        this.Logger.LogInformation("The assistant '{AssistantTitle}' worked on {TransformedCount} sections of '{DocumentPath}' in {BatchCount} batches; {FilteredCount} were filtered, and {FailedCount} failed.", this.Title, results.CountOf(SegmentStatus.TRANSFORMED), sourcePath, batches.Count, results.CountOf(SegmentStatus.FILTERED), results.CountOf(SegmentStatus.FAILED));
+        var results = filteredSegments.ResultsOf(await transformer.TransformAsync(batches, progress => this.PublishDocumentProgressAsync(progress), token));
+        this.Logger.LogInformation("The assistant '{AssistantTitle}' worked on {TransformedCount} sections of '{DocumentPath}' in {BatchCount} batches; {FilteredCount} had nothing left after the prompt injection filter, {FailedCount} failed, and {NoticeCount} got a notice in place of a suspicious passage.", this.Title, results.CountOf(SegmentStatus.TRANSFORMED), sourcePath, batches.Count, results.CountOf(SegmentStatus.FILTERED), results.CountOf(SegmentStatus.FAILED), results.CountWithNotices());
 
         this.editedDocument = new(sourcePath, results, request.LanguageTag, request.Label);
         this.offerSavingDocument = true;
-    }
-
-    /// <summary>
-    /// Passes the texts of the document through the prompt injection filter.
-    /// </summary>
-    /// <returns>The texts the filter changed, which stay as they are and never reach the model.</returns>
-    private async Task<HashSet<string>> FindFilteredSegmentsAsync(IReadOnlyList<DocumentSegment> segments, string sourcePath, PromptInjectionReportingScope scope)
-    {
-        var filteredKeys = new HashSet<string>(StringComparer.Ordinal);
-        var source = PromptInjectionSource.FileContent(sourcePath);
-        foreach (var chunk in segments.Chunk(FILTER_CHUNK_SIZE))
-        {
-            var sanitizedTexts = await this.PromptInjectionGuard.SanitizeAsync(chunk.Select(segment => new PromptInjectionText(segment.Key, source)).ToList(), scope);
-            for (var index = 0; index < chunk.Length; index++)
-            {
-                if (!string.Equals(sanitizedTexts[index], chunk[index].Key, StringComparison.Ordinal))
-                    filteredKeys.Add(chunk[index].Key);
-            }
-        }
-
-        return filteredKeys;
     }
 
     private async Task PublishDocumentProgressAsync(SegmentProgress? progress)
