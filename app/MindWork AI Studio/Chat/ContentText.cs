@@ -808,6 +808,7 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
             StatusMessage = x.StatusMessage,
             Arguments = new Dictionary<string, string>(x.Arguments, StringComparer.Ordinal),
             ArgumentsJson = x.ArgumentsJson,
+            WrittenFiles = [..x.WrittenFiles],
             Result = x.Result,
             JsonResult = x.JsonResult?.DeepClone(),
         })],

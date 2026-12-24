@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -100,6 +101,15 @@ public sealed class ToolExecutionResult
     /// the executor drops them, see ToolResultFiltering.BY_HOST.
     /// </remarks>
     public IReadOnlyList<ManagedAttachment> Attachments { get; init; } = [];
+
+    /// <summary>
+    /// The files the call wrote onto the computer of the user, each with its state right after the call.
+    /// </summary>
+    /// <remarks>
+    /// The trace of the call keeps them, and the answer lists them, see ToolInvocationTrace.WrittenFiles. They are for
+    /// the user and for AI Studio: what the model needs to know, such as the path, the tool returns to it as well.
+    /// </remarks>
+    public IReadOnlyList<WrittenFile> WrittenFiles { get; init; } = [];
 
     public string ToModelContent()
     {

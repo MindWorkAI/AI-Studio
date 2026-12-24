@@ -93,19 +93,21 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     }
 
     /// <summary>
-    /// The arguments of a call the way the user sees them, with the sensitive ones masked.
+    /// The arguments of a call the way the user sees them, with the sensitive ones masked and the length instead of the content of a file.
     /// </summary>
     /// <param name="argumentsJson">The arguments the model passed.</param>
-    /// <param name="implementation">The tool, which names its sensitive arguments.</param>
+    /// <param name="implementation">The tool, which names these arguments.</param>
     /// <returns>The arguments by name, or none when they cannot be read.</returns>
     public static Dictionary<string, string> FormatTraceArguments(string argumentsJson, IToolImplementation implementation)
     {
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
-            return FormatArguments(document.RootElement, implementation.SensitiveTraceArgumentNames);
+            return FormatArguments(document.RootElement, implementation);
         }
-        catch (JsonException)
+
+        // The latter for a text which ends in the middle of a character, such as an emoji: it is valid JSON, but no text.
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             return [];
         }
@@ -329,11 +331,12 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
-            var sensitiveNames = runnableTool.Implementation?.SensitiveTraceArgumentNames ?? EmptySensitiveTraceArgumentNames.INSTANCE;
-            formattedArguments = FormatArguments(document.RootElement, sensitiveNames);
-            traceArgumentsJson = WriteTraceArgumentsJson(document.RootElement, sensitiveNames);
+            formattedArguments = FormatArguments(document.RootElement, runnableTool.Implementation);
+            traceArgumentsJson = WriteTraceArgumentsJson(document.RootElement, runnableTool.Implementation);
         }
-        catch (JsonException)
+
+        // The latter for a text which ends in the middle of a character, see FormatTraceArguments:
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             //
             // Only the trace loses its arguments here; the execution below parses the same JSON
@@ -441,9 +444,9 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 ToolCallId = toolCallId,
                 Status = ToolInvocationTraceStatus.SUCCESS,
                 WasExecuted = true,
-                Arguments = FormatArguments(document.RootElement,
-                    implementation.SensitiveTraceArgumentNames),
-                ArgumentsJson = WriteTraceArgumentsJson(document.RootElement, implementation.SensitiveTraceArgumentNames),
+                Arguments = formattedArguments,
+                ArgumentsJson = traceArgumentsJson,
+                WrittenFiles = [..result.WrittenFiles],
                 Result = result.TextContent ?? string.Empty,
                 JsonResult = result.JsonContent,
             };
@@ -542,11 +545,6 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         }
     }
 
-    private static class EmptySensitiveTraceArgumentNames
-    {
-        public static readonly IReadOnlySet<string> INSTANCE = new HashSet<string>(StringComparer.Ordinal);
-    }
-
     /// <summary>
     /// A tool which did not finish within its own time limit.
     /// </summary>
@@ -629,28 +627,33 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         return requestKeys;
     }
 
-    private static Dictionary<string, string> FormatArguments(JsonElement rootElement, IReadOnlySet<string> sensitiveNames)
+    /// <param name="rootElement">The arguments.</param>
+    /// <param name="implementation">The tool, which names the arguments to treat in their own way; null when there is none of this name.</param>
+    private static Dictionary<string, string> FormatArguments(JsonElement rootElement, IToolImplementation? implementation)
     {
         if (rootElement.ValueKind is not JsonValueKind.Object)
             return [];
 
+        var sensitiveNames = implementation?.SensitiveTraceArgumentNames;
+        var contentNames = implementation?.ContentTraceArgumentNames;
         var arguments = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var property in rootElement.EnumerateObject())
         {
-            arguments[property.Name] = sensitiveNames.Contains(property.Name)
-                ? MASKED_ARGUMENT
-                : property.Value.ValueKind switch
-                {
-                    JsonValueKind.String => property.Value.GetString() ?? string.Empty,
-                    _ => property.Value.ToString(),
-                };
+            if (sensitiveNames?.Contains(property.Name) is true)
+                arguments[property.Name] = MASKED_ARGUMENT;
+            else if (contentNames?.Contains(property.Name) is true)
+                arguments[property.Name] = string.Format(TB("Length in characters: {0}"), ReadArgumentText(property.Value).Length.ToString("N0", I18N.I.Culture));
+            else
+                arguments[property.Name] = ReadArgumentText(property.Value);
         }
 
         return arguments;
     }
 
+    private static string ReadArgumentText(JsonElement value) => value.ValueKind is JsonValueKind.String ? value.GetString() ?? string.Empty : value.ToString();
+
     /// <summary>
-    /// The arguments of a call as one JSON object for its trace, without the values of the sensitive ones.
+    /// The arguments of a call as one JSON object for its trace, without the values of the sensitive ones and with the length instead of the content of a file.
     /// </summary>
     /// <remarks>
     /// Each value is written as the model passed it, so that its JSON type survives, see
@@ -658,11 +661,15 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// never runs, see EXECUTION_ARGUMENT_OPTIONS, and only the calls which ran show their arguments
     /// to the model later on.
     /// </remarks>
-    private static string WriteTraceArgumentsJson(JsonElement rootElement, IReadOnlySet<string> sensitiveNames)
+    /// <param name="rootElement">The arguments.</param>
+    /// <param name="implementation">The tool, which names the arguments to treat in their own way; null when there is none of this name.</param>
+    private static string WriteTraceArgumentsJson(JsonElement rootElement, IToolImplementation? implementation)
     {
         if (rootElement.ValueKind is not JsonValueKind.Object)
             return string.Empty;
 
+        var sensitiveNames = implementation?.SensitiveTraceArgumentNames;
+        var contentNames = implementation?.ContentTraceArgumentNames;
         var writtenNames = new HashSet<string>(StringComparer.Ordinal);
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -670,7 +677,12 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             writer.WriteStartObject();
             foreach (var property in rootElement.EnumerateObject())
             {
-                if (!sensitiveNames.Contains(property.Name) && writtenNames.Add(property.Name))
+                if (sensitiveNames?.Contains(property.Name) is true || !writtenNames.Add(property.Name))
+                    continue;
+
+                if (contentNames?.Contains(property.Name) is true)
+                    writer.WriteString(property.Name, ToolCallHistoryNote.DescribeLeftOutContent(ReadArgumentText(property.Value).Length));
+                else
                     property.WriteTo(writer);
             }
 

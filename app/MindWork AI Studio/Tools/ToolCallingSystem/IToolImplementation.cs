@@ -91,6 +91,18 @@ public interface IToolImplementation
     public IReadOnlySet<string> SensitiveTraceArgumentNames { get; }
 
     /// <summary>
+    /// The arguments which hold the content of a file to write, of which the trace of a call keeps the length only.
+    /// </summary>
+    /// <remarks>
+    /// The content stands in the file, and a chat which kept it as well would hold it twice, and once more for every
+    /// version the model writes. Unlike a sensitive argument, it is no secret, so the user and the model learn how
+    /// long it was. A later message does not show the model the content either, see ToolCallHistoryNote.
+    /// </remarks>
+    public IReadOnlySet<string> ContentTraceArgumentNames => NO_ARGUMENT_NAMES;
+
+    private static readonly IReadOnlySet<string> NO_ARGUMENT_NAMES = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
     /// Who filters the result of this tool for prompt injections.
     /// </summary>
     /// <remarks>

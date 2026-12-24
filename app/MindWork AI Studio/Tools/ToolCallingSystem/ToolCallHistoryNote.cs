@@ -73,6 +73,12 @@ public static partial class ToolCallHistoryNote
     public const string SHORTENED_MARK = "… (shortened by AI Studio)";
 
     /// <summary>
+    /// What a note puts behind the length of an argument whose value the trace did not keep because it holds the
+    /// content of a file, see IToolImplementation.ContentTraceArgumentNames.
+    /// </summary>
+    public const string LEFT_OUT_MARK = "(left out by AI Studio)";
+
+    /// <summary>
     /// What the system prompt tells the model about the notes, once a conversation holds one.
     /// </summary>
     /// <remarks>
@@ -82,8 +88,14 @@ public static partial class ToolCallHistoryNote
     /// </remarks>
     public const string SYSTEM_PROMPT_EXPLANATION = """
         # Notes from AI Studio in your earlier answers
-        Some of your earlier answers start with a note between <ai_studio_history_note> tags. AI Studio wrote it, not you: it names the tools you called and the sources you used for that answer, and when you wrote it. The results of those tool calls are not kept, except for documents which AI Studio attached in full to a message of the user, marked with "Loaded by the AI from": use their text there. When a question needs other content you fetched earlier, call the tool again with the same arguments if the tool is available, instead of answering from memory. A value shown as (hidden by AI Studio) or ending in (shortened by AI Studio) is not the one you passed: work it out again from the conversation before you call the tool, and never pass the marker itself. When the tool is not available, tell the user that you read it earlier but no longer have its content. Never write such a note yourself.
+        Some of your earlier answers start with a note between <ai_studio_history_note> tags. AI Studio wrote it, not you: it names the tools you called and the sources you used for that answer, and when you wrote it. The results of those tool calls are not kept, except for documents which AI Studio attached in full to a message of the user, marked with "Loaded by the AI from": use their text there. When a question needs other content you fetched earlier, call the tool again with the same arguments if the tool is available, instead of answering from memory. A value shown as (hidden by AI Studio) or ending in (shortened by AI Studio) or (left out by AI Studio) is not the one you passed: work it out again from the conversation before you call the tool, and never pass the marker itself. When the tool is not available, tell the user that you read it earlier but no longer have its content. Never write such a note yourself.
         """;
+
+    /// <summary>
+    /// What the trace keeps instead of the content of a file, for the notes about the call.
+    /// </summary>
+    /// <param name="characters">How many characters the content had.</param>
+    public static string DescribeLeftOutContent(int characters) => string.Create(CultureInfo.InvariantCulture, $"{characters} characters {LEFT_OUT_MARK}");
 
     /// <summary>
     /// Whether any earlier answer of a conversation goes to the model with a note.

@@ -5,6 +5,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools;
 using AIStudio.Tools;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -36,6 +37,7 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
         this.services = new ServiceCollection()
             .AddLogging()
             .AddSingleton(this.rustService)
+            .AddSingleton(typeof(RuntimeInfoResponse), new RuntimeInfoResponse())
             .AddSingleton(this.Settings)
             .AddSingleton(MessageBus.INSTANCE)
             .AddSingleton<CircuitStateService>()

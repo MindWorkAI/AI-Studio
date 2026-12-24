@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
+using AIStudio.Tools.FileWriting;
+
 namespace AIStudio.Tools.ToolCallingSystem;
 
 public sealed class ToolInvocationTrace
@@ -37,7 +39,7 @@ public sealed class ToolInvocationTrace
 
     /// <summary>
     /// The arguments as the model passed them, as one JSON object, but without the values of the
-    /// arguments the tool marked as sensitive.
+    /// arguments the tool marked as sensitive, and with the length instead of the content of a file.
     /// </summary>
     /// <remarks>
     /// Arguments holds the values as text for the user to read, which loses their JSON type: a
@@ -48,6 +50,15 @@ public sealed class ToolInvocationTrace
     /// as such: the note then hides their values instead of guessing their types.
     /// </remarks>
     public string ArgumentsJson { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The files the call wrote onto the computer of the user, see ToolExecutionResult.WrittenFiles.
+    /// </summary>
+    /// <remarks>
+    /// Unlike the result, they are stored with the answer: they stay on the computer, so the user has to find them
+    /// later on, and a tool has to know which files the AI wrote in this chat.
+    /// </remarks>
+    public List<WrittenFile> WrittenFiles { get; set; } = [];
 
     [JsonIgnore]
     public string Result { get; set; } = string.Empty;

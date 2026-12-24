@@ -203,6 +203,11 @@ public abstract class ToolRegistryTestBase
         public IReadOnlySet<string> SensitiveTraceArgumentNames { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
+        /// The arguments which hold the content of a file, of which the trace keeps the length; when left out, none.
+        /// </summary>
+        public IReadOnlySet<string> ContentTraceArgumentNames { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
         /// How the tool describes a call for its confirmation; when left out, not at all, as a tool which says nothing.
         /// </summary>
         public Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? Describe { get; init; }
