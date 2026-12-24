@@ -46,4 +46,10 @@ public sealed record PromptInjectionFinding
     /// </summary>
     [JsonPropertyName("after")]
     public string After { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The whole sentence, as it was before the passage was removed.
+    /// </summary>
+    [JsonIgnore]
+    public string Sentence => $"{this.Before}{this.Removed}{this.After}";
 }

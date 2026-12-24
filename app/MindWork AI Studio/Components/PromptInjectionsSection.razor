@@ -1,0 +1,23 @@
+@inherits MSGComponentBase
+
+<div class="mt-4">
+    <MudTooltip Text="@this.ToggleTooltip" Placement="Placement.Top" ShowOnFocus="@false">
+        <MudButton Variant="Variant.Text" Color="Color.Default" Class="px-1" Style="min-width: auto; text-transform: none; text-align: start;" OnClick="@this.Toggle" aria-expanded="@(this.isExpanded ? "true" : "false")">
+            <MudStack Row="@true" AlignItems="AlignItems.Center" Spacing="2">
+                @* As large as the heading of the sources above. *@
+                <MudText Typo="Typo.h5">
+                    @this.Heading
+                </MudText>
+                <MudIcon Icon="@(this.isExpanded ? AppIcons.EXPAND_LESS : AppIcons.EXPAND_MORE)"/>
+            </MudStack>
+        </MudButton>
+    </MudTooltip>
+
+    @if (this.isExpanded)
+    {
+        <MudJustifiedText Typo="Typo.body2" Class="mt-2 mb-3">
+            @T("AI Studio removed these passages before the AI read them, because they look like instructions to the AI which somebody hid in the content. This is a suspicion: AI Studio may also take a harmless sentence for an attack.")
+        </MudJustifiedText>
+        <PromptInjectionTable Records="@this.Records"/>
+    }
+</div>

@@ -472,6 +472,11 @@ CONFIG["SETTINGS"] = {}
 -- A short notification is still shown when this setting is disabled.
 -- CONFIG["SETTINGS"]["DataApp.ShowPromptInjectionAlert"] = true
 
+-- Configure whether an answer lists below its sources which suspicious instructions AI Studio
+-- removed from the content it rests on, e.g., web pages, documents, and mails. The list starts
+-- folded and appears only when something was removed. It does not depend on the dialog above.
+-- CONFIG["SETTINGS"]["DataApp.ShowPromptInjectionsBelowAnswers"] = true
+
 -- Configure how the AI gets images, no matter whether users attach them to a chat or an assistant, or
 -- whether the tool "Read Image" reads them in the folders of the users. Somebody may hide instructions
 -- to the AI in an image (prompt injection). AI Studio finds such instructions in texts, but not in

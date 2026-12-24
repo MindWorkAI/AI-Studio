@@ -121,6 +121,15 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
     public bool ShowPromptInjectionAlert { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ShowPromptInjectionAlert, true);
 
     /// <summary>
+    /// Whether an answer lists below its sources which passages were removed as possible prompt injections.
+    /// </summary>
+    /// <remarks>
+    /// Decides only what the user sees: an answer keeps what was removed either way, so the list is complete
+    /// once the user switches it on.
+    /// </remarks>
+    public bool ShowPromptInjectionsBelowAnswers { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ShowPromptInjectionsBelowAnswers, true);
+
+    /// <summary>
     /// How the AI gets images: described by a model, not at all, or the images themselves.
     /// </summary>
     /// <remarks>
