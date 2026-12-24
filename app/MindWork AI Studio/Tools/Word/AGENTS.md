@@ -11,11 +11,12 @@ result files into a template as well, which users choose in its form.
 
 ## How a document comes about
 
-`DocumentWriter` in `app/MindWork AI Studio/Tools/DocumentWriting/` is the way in: the export of an answer and
-the Batch Processing Assistant write through it, so that the same text gives the same document
-everywhere. It asks and tells the user nothing. What came out, e.g., that the AI did not fill the template or that the
-formulas stay LaTeX, is part of its result (`DocumentWriteResult`), and whoever asked for the document tells the user;
-`DocumentExport` holds the texts. Who works out what goes where in the template is up to the caller as well
+`DocumentWriter` in `app/MindWork AI Studio/Tools/DocumentWriting/` is the way in: the export of an answer,
+the Batch Processing Assistant, and the tool `create_document` write through it, so that the same text gives the
+same document everywhere. It asks and tells the user nothing. What came out, e.g., that the AI did not fill the
+template or that the formulas stay LaTeX, is part of its result (`DocumentWriteResult`), and whoever asked for the
+document tells the user or the model; `DocumentExport` holds the texts for the user, `CreatedDocumentIssues` those
+for the model. Who works out what goes where in the template is up to the caller as well
 (`DocumentWriteTemplate.PrepareFillingAsync`).
 
 1. `WordFormulaConverter.ConvertAsync` has Pandoc turn the formulas of the content (`WordContent.FormulasOf`) into
