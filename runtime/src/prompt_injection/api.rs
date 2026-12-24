@@ -13,7 +13,7 @@ use axum::http::StatusCode;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 
-use super::{sanitize_text_as, Finding, TextKind};
+use super::{sanitize_text_as, sanitize_text_with_parts, FilteredPart, Finding, TextKind};
 
 #[derive(Deserialize)]
 pub struct SanitizeRequest {
@@ -31,6 +31,11 @@ pub struct SanitizeBatchRequest {
     /// What all the texts consist of. A batch of names and other content goes as two requests.
     #[serde(default)]
     pub kind: TextKind,
+
+    /// Whether each result also takes its text apart, see `SanitizeResponse::parts`. Most callers
+    /// only need the sanitized text, and the parts hold the whole text once more.
+    #[serde(default)]
+    pub with_parts: bool,
 }
 
 #[derive(Serialize)]
@@ -43,6 +48,11 @@ pub struct SanitizeResponse {
 
     /// How many passages were filtered. Can exceed the number of findings, which is capped.
     pub redacted_count: usize,
+
+    /// The requested text in parts, which say what stayed and what was filtered out. Put together,
+    /// they are the text as it was requested. Only there when the request asked for them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parts: Option<Vec<FilteredPart>>,
 }
 
 #[derive(Serialize)]
@@ -67,6 +77,7 @@ pub async fn sanitize(
             sanitized_text,
             findings: report.findings,
             redacted_count: report.redacted_count,
+            parts: None,
         })
     })
     .await
@@ -91,11 +102,19 @@ pub async fn sanitize_batch(
             .texts
             .iter()
             .map(|text| {
-                let (sanitized_text, report) = sanitize_text_as(text, request.kind);
+                let (sanitized_text, parts, report) = if request.with_parts {
+                    let (sanitized_text, parts, report) = sanitize_text_with_parts(text, request.kind);
+                    (sanitized_text, Some(parts), report)
+                } else {
+                    let (sanitized_text, report) = sanitize_text_as(text, request.kind);
+                    (sanitized_text, None, report)
+                };
+
                 SanitizeResponse {
                     sanitized_text,
                     findings: report.findings,
                     redacted_count: report.redacted_count,
+                    parts,
                 }
             })
             .collect();

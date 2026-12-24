@@ -82,15 +82,58 @@ public sealed class PromptInjectionGuardService(
     /// <returns>The contents with any suspicious passages removed, in the order they came in.</returns>
     public async Task<IReadOnlyList<string>> SanitizeAsync(IReadOnlyList<PromptInjectionText> texts, PromptInjectionReportingScope? reportingScope = null)
     {
-        if (texts.Count is 0)
-            return [];
+        var responses = await this.FilterAsync(texts, false, reportingScope);
+        return texts.Select((text, index) => responses[index] is { } response ? response.SanitizedText : text.Text).ToArray();
+    }
 
+    /// <summary>
+    /// Filters prompt injections out of several texts in one runtime request, and takes each text apart into
+    /// what stays and what a model must not see.
+    /// </summary>
+    /// <remarks>
+    /// For a caller which has to know where something was removed, such as an assistant which works on the
+    /// paragraphs of a document and writes them back. Everybody else wants SanitizeAsync, whose reporting
+    /// this shares.<br/><br/>
+    /// Put together, the parts of a text are that text again. When the check cannot run, every text is one
+    /// part which stays, for the reason given on SanitizeAsync. When the filter found something, but its
+    /// parts do not add up to the text, nobody knows where it stands: then, the whole text is suspicious.
+    /// </remarks>
+    /// <param name="texts">The contents to filter, each with its source.</param>
+    /// <param name="reportingScope">The action the contents belong to, or null when they belong to none.</param>
+    /// <returns>The parts of each content, in the order the contents came in.</returns>
+    public async Task<IReadOnlyList<IReadOnlyList<PromptInjectionTextPart>>> TakeApartAsync(IReadOnlyList<PromptInjectionText> texts, PromptInjectionReportingScope? reportingScope = null)
+    {
+        var responses = await this.FilterAsync(texts, true, reportingScope);
+        return texts.Select((text, index) => this.PartsOf(text, responses[index])).ToArray();
+    }
+
+    private IReadOnlyList<PromptInjectionTextPart> PartsOf(PromptInjectionText text, SanitizePromptInjectionsResponse? response)
+    {
+        if (response is not { } filtered)
+            return [new(PromptInjectionTextPartKind.KEPT, text.Text)];
+
+        if (filtered.Parts is { } parts && string.Equals(string.Concat(parts.Select(part => part.Text)), text.Text, StringComparison.Ordinal))
+            return parts;
+
+        logger.LogError("The prompt injection filter took a text of {SourceKind} '{SourceLabel}' apart into something else than the text. Passages found: {PassageCount}.", text.Source.Kind, text.Source.Label, filtered.RedactedCount);
+        return [new(filtered.RedactedCount > 0 ? PromptInjectionTextPartKind.SUSPICIOUS : PromptInjectionTextPartKind.KEPT, text.Text)];
+    }
+
+    /// <summary>
+    /// Filters several texts in one runtime request, and reports what was found.
+    /// </summary>
+    /// <param name="texts">The contents to filter, each with its source.</param>
+    /// <param name="withParts">Whether each result also takes its content apart.</param>
+    /// <param name="reportingScope">The action the contents belong to, or null when they belong to none.</param>
+    /// <returns>One result per content, in the order they came in; null for a content which was not checked, because it is empty or because the check could not run.</returns>
+    private async Task<IReadOnlyList<SanitizePromptInjectionsResponse?>> FilterAsync(IReadOnlyList<PromptInjectionText> texts, bool withParts, PromptInjectionReportingScope? reportingScope)
+    {
         //
         // Empty fields are common — many pages have no description or authors — and the runtime
         // has nothing to do with them. Only the texts with content are sent, and their positions
         // are remembered so the answer can be put back in the caller's order.
         //
-        var sanitizedTexts = texts.Select(x => x.Text).ToArray();
+        var results = new SanitizePromptInjectionsResponse?[texts.Count];
         List<int> indicesToScan = [];
         for (var index = 0; index < texts.Count; index++)
         {
@@ -99,9 +142,9 @@ public sealed class PromptInjectionGuardService(
         }
 
         if (indicesToScan.Count is 0)
-            return sanitizedTexts;
+            return results;
 
-        var responses = await this.SanitizeByTextKindAsync(texts, indicesToScan);
+        var responses = await this.SanitizeByTextKindAsync(texts, indicesToScan, withParts);
         if (responses is null)
         {
             var sources = texts.Select(x => x.Source).Distinct().ToList();
@@ -112,7 +155,7 @@ public sealed class PromptInjectionGuardService(
                     ? string.Format(TB("AI Studio could not check '{0}' for prompt injections. The content is used as it is."), sources[0].NotificationLabel)
                     : string.Format(TB("AI Studio could not check {0} sources for prompt injections. The content is used as it is."), sources.Count)));
 
-            return sanitizedTexts;
+            return results;
         }
 
         //
@@ -126,7 +169,7 @@ public sealed class PromptInjectionGuardService(
         {
             var response = responses[responseIndex];
             var textIndex = indicesToScan[responseIndex];
-            sanitizedTexts[textIndex] = response.SanitizedText;
+            results[textIndex] = response;
             if (response.RedactedCount is 0)
                 continue;
 
@@ -139,7 +182,7 @@ public sealed class PromptInjectionGuardService(
         }
 
         if (findingsBySource.Count is 0)
-            return sanitizedTexts;
+            return results;
 
         //
         // One scope around all sources, so a search across five pages reports once instead of
@@ -149,7 +192,7 @@ public sealed class PromptInjectionGuardService(
         foreach (var (source, aggregate) in findingsBySource)
             await this.ReportAsync(new(source, aggregate.Findings, aggregate.RedactedCount), batchScope);
 
-        return sanitizedTexts;
+        return results;
     }
 
     /// <summary>
@@ -161,14 +204,15 @@ public sealed class PromptInjectionGuardService(
     /// </remarks>
     /// <param name="texts">All texts of the batch.</param>
     /// <param name="indicesToScan">The positions of the texts to filter.</param>
+    /// <param name="withParts">Whether each result also takes its text apart.</param>
     /// <returns>One result for each position to filter, in that order, or null when any request failed.</returns>
-    private async Task<SanitizePromptInjectionsResponse[]?> SanitizeByTextKindAsync(IReadOnlyList<PromptInjectionText> texts, List<int> indicesToScan)
+    private async Task<SanitizePromptInjectionsResponse[]?> SanitizeByTextKindAsync(IReadOnlyList<PromptInjectionText> texts, List<int> indicesToScan, bool withParts)
     {
         var responses = new SanitizePromptInjectionsResponse[indicesToScan.Count];
         foreach (var positionsOfKind in Enumerable.Range(0, indicesToScan.Count).GroupBy(position => texts[indicesToScan[position]].Source.Kind.TextKind))
         {
             var positions = positionsOfKind.ToList();
-            var responsesOfKind = await rustService.SanitizePromptInjectionsBatch(positions.Select(position => texts[indicesToScan[position]].Text).ToList(), positionsOfKind.Key);
+            var responsesOfKind = await rustService.SanitizePromptInjectionsBatch(positions.Select(position => texts[indicesToScan[position]].Text).ToList(), positionsOfKind.Key, withParts);
             if (responsesOfKind is null)
                 return null;
 

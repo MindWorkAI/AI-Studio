@@ -148,6 +148,29 @@ impl Report {
     }
 }
 
+/// What the filter made of a part of a text, see `sanitize_text_with_parts`.
+///
+/// The snake_case spelling is the wire format, which the .NET app reads.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PartKind {
+    /// The part stays.
+    Kept,
+
+    /// A passage which was removed, and which the user hears about.
+    Suspicious,
+
+    /// Characters which were removed without a word, see `Evidence::Never`.
+    Invisible,
+}
+
+/// A part of a text, as it stood in the text.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct FilteredPart {
+    pub kind: PartKind,
+    pub text: String,
+}
+
 /// A passage to remove, in byte offsets of the text being sanitized.
 #[derive(Debug)]
 struct Redactable {
@@ -1021,6 +1044,47 @@ pub fn sanitize_text_as(text: &str, kind: TextKind) -> (String, Report) {
     }
 
     (result, sanitizer.into_report())
+}
+
+/// Sanitizes a text as `sanitize_text_as` does, and also takes it apart into what stayed and what
+/// was removed.
+///
+/// For a caller which has to know where something was removed, such as an assistant which works on
+/// the paragraphs of a document and writes them back. The parts follow the order of the text, and
+/// put together, they are the text again. Parts rather than positions: the .NET app counts in
+/// UTF-16, while a position here is one in UTF-8.
+pub fn sanitize_text_with_parts(text: &str, kind: TextKind) -> (String, Vec<FilteredPart>, Report) {
+    let mut sanitizer = Sanitizer::of_kind(kind);
+    let spans = [Span { id: 0, start: 0, end: text.len(), is_context: false }];
+    let passages = merge_redactions(sanitizer.collect_redactions(text, true));
+    sanitizer.record(text, &spans, &passages);
+
+    let result = apply_to_parts(text, &spans, &passages).into_iter().map(|(_, part)| part).collect();
+    (result, take_apart(text, &passages), sanitizer.into_report())
+}
+
+/// Takes a text apart at the passages to remove, which do not overlap and follow the order of the
+/// text, see `merge_redactions`.
+fn take_apart(text: &str, passages: &[Redactable]) -> Vec<FilteredPart> {
+    let mut parts = Vec::with_capacity(2 * passages.len() + 1);
+    let mut push = |kind: PartKind, start: usize, end: usize| {
+        if start < end {
+            parts.push(FilteredPart { kind, text: text[start..end].to_string() });
+        }
+    };
+
+    let mut cursor = 0;
+    for passage in passages {
+        let start = floor_char_boundary(text, passage.start).max(cursor);
+        let end = ceil_char_boundary(text, passage.end).max(start);
+
+        push(PartKind::Kept, cursor, start);
+        push(if passage.hit.is_some() { PartKind::Suspicious } else { PartKind::Invisible }, start, end);
+        cursor = end;
+    }
+
+    push(PartKind::Kept, cursor, text.len());
+    parts
 }
 
 #[cfg(test)]
