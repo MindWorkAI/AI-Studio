@@ -27,7 +27,9 @@ public static class ToolSelectionRules
     public const string TRANSCRIBE_MEDIA_TOOL_ID = "transcribe_media";
     public const string FILES_COLLECTION_ID = "files";
     public const string WRITE_FILE_TOOL_ID = "write_file";
+    public const string CREATE_DOCUMENT_TOOL_ID = "create_document";
     public const string CREATE_FILES_COLLECTION_ID = "create_files";
+    public const string DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID = "describe_document_template";
 
     public static string GetMaxToolCallsFinalResponseInstruction() => $"The maximum of {MAX_TOOL_CALLS} tool calls has been reached. No more tools are available. Provide the best possible final answer to the user based on the tool results already available.";
 

@@ -49,4 +49,9 @@ internal static class FileWritingErrorCodes
     /// The existing file, to which the call would add, holds no text in UTF-8.
     /// </summary>
     public const string NOT_TEXT = "NOT_TEXT";
+
+    /// <summary>
+    /// The document template does not exist, cannot be read, or does not take what the call passed for it.
+    /// </summary>
+    public const string TEMPLATE_INVALID = "TEMPLATE_INVALID";
 }

@@ -245,6 +245,7 @@ internal sealed class Program
         builder.Services.AddSingleton(_ => WriteFolder.FindDefault(runtimeInfo.LinuxPackageType));
         builder.Services.AddSingleton<IToolImplementation, WriteFileTool>();
         builder.Services.AddSingleton<IToolCollection, FileWritingToolCollection>();
+        builder.Services.AddSingleton<IToolImplementation, DescribeDocumentTemplateTool>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
