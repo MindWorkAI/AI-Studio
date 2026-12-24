@@ -4152,6 +4152,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1641536835"] = "D
 -- The document declares the encoding '{0}', but new text can only be written in UTF-8. Please save the document in UTF-8 and change its declared encoding first, e.g., the charset of a web page or the inputenc option in LaTeX.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1641536835::INFORMAL"] = "Das Dokument gibt die Kodierung „{0}“ an, neuer Text kann aber nur in UTF-8 geschrieben werden. Bitte speichere das Dokument zuerst in UTF-8 und ändere die darin angegebene Kodierung, z. B. den Zeichensatz (charset) einer Webseite oder die inputenc-Option in LaTeX."
 
+-- [AI Studio removed suspicious content here]
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1655909133"] = "[AI Studio hat hier verdächtige Inhalte entfernt]"
+
 -- Please choose a file other than the original document, which stays unchanged.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::DOCUMENTASSISTANTBASE::T1908151195"] = "Bitte wählen Sie eine andere Datei als das Originaldokument aus, denn dieses bleibt unverändert."
 
@@ -10512,8 +10515,11 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130::I
 -- Sections left unchanged because the AI model gave no usable answer for them: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T1474806928"] = "Abschnitte, die unverändert blieben, weil das KI-Modell dafür keine verwertbare Antwort geliefert hat: {0}"
 
--- Sections left unchanged because the prompt injection check found suspicious content in them: {0}
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T4269976588"] = "Abschnitte, die unverändert blieben, weil die Prüfung auf Prompt-Injections darin verdächtige Inhalte gefunden hat: {0}"
+-- No new document
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T1997416353"] = "Kein neues Dokument"
+
+-- Sections in which a notice replaces suspicious content: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T910719993"] = "Abschnitte, in denen ein Hinweis verdächtige Inhalte ersetzt: {0}"
 
 -- This conversation fills the context window of the model. Choose a provider whose model reads more at once.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EMBEDDEDCHAT::T103248473"] = "Dieses Gespräch füllt das Kontextfenster des Modells. Wählen Sie einen Anbieter, dessen Modell mehr auf einmal verarbeitet."
@@ -22949,6 +22955,18 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::POWERPOINT::POWERPOINTSEGMEN
 
 -- Charts, SmartArt, the alternative texts of pictures, the properties of the presentation, such as its title, and the masters and layouts of the slides stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check the text boxes on your slides.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::POWERPOINT::POWERPOINTSEGMENTFORMAT::T1136076172::INFORMAL"] = "Diagramme, SmartArt, die Alternativtexte von Bildern, die Eigenschaften der Präsentation, z. B. deren Titel, sowie die Folienmaster und Layouts bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfe daher die Textfelder auf deinen Folien."
+
+-- The AI model gave no usable answer for any section of the document, so there is no new document to save. Please try again, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::SEGMENTRUNOUTCOMEEXTENSIONS::T2036658271"] = "Das KI-Modell hat für keinen Abschnitt des Dokuments eine brauchbare Antwort geliefert. Daher gibt es kein neues Dokument zum Speichern. Bitte versuchen Sie es erneut oder wählen Sie ein anderes Modell."
+
+-- The AI model gave no usable answer for any section of the document, so there is no new document to save. Please try again, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::SEGMENTRUNOUTCOMEEXTENSIONS::T2036658271::INFORMAL"] = "Das KI-Modell hat für keinen Abschnitt des Dokuments eine brauchbare Antwort geliefert. Daher gibt es kein neues Dokument zum Speichern. Bitte versuche es erneut oder wähle ein anderes Modell."
+
+-- This document cannot be processed because of possible prompt injections: No text was left once AI Studio had removed them. So there is no new document to save.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::SEGMENTRUNOUTCOMEEXTENSIONS::T3036071638"] = "Dieses Dokument kann wegen möglicher Prompt-Injections nicht verarbeitet werden: Nachdem AI Studio diese entfernt hat, ist kein Text übrig geblieben. Daher gibt es kein neues Dokument zum Speichern."
+
+-- The AI model left the text of the document as it is, so there is no new document to save.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::SEGMENTRUNOUTCOMEEXTENSIONS::T3837620478"] = "Das KI-Modell hat den Text des Dokuments unverändert gelassen. Daher gibt es kein neues Dokument zu speichern."
 
 -- Charts, SmartArt, comments, the alternative texts of pictures, and the properties of the document, such as its title, stay as they are. Paragraphs keep their direction, so new text in a language written from right to left, such as Arabic or Hebrew, may need adjustments. New text often needs more room than the original, so please check text boxes and table cells of a fixed size.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::DOCUMENTSEGMENTS::WORD::WORDSEGMENTFORMAT::T3987467163"] = "Diagramme, SmartArt, Kommentare, die Alternativtexte von Bildern sowie die Eigenschaften des Dokuments, z. B. dessen Titel, bleiben unverändert. Absätze behalten ihre Textrichtung bei, sodass neuer Text in einer von rechts nach links geschriebenen Sprache, wie Arabisch oder Hebräisch, möglicherweise Anpassungen erfordert. Neuer Text benötigt oft mehr Platz als der Originaltext. Bitte überprüfen Sie daher Textfelder und Tabellenzellen mit fester Größe."
