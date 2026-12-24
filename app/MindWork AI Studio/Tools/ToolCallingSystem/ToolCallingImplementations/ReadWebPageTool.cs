@@ -754,7 +754,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
             maxContentCharacters);
 
         // A document is filtered while the runtime reads it and its fields once more below; the user hears of both together:
-        await using var reportingScope = promptInjectionGuardService.BeginAction();
+        await using var reportingScope = promptInjectionGuardService.BeginAction(within: context.PromptInjectionScope);
         RetrievedWebPage retrievedPage;
         try
         {

@@ -9,6 +9,7 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
@@ -136,6 +137,24 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             Assert.That(progressWhileRunning, Is.EqualTo("Preparing audio"));
             Assert.That(progressAfterwards, Is.Not.Empty.And.All.Empty, "A finished call has no progress anymore.");
         }
+    }
+
+    [Test]
+    public async Task AToolWhichFiltersItselfDoesSoForTheAnswerOfItsCall()
+    {
+        var answer = new ContentText();
+        PromptInjectionReportingScope? seenScope = null;
+        var tool = new TestTool(Definition(), execute: context =>
+        {
+            seenScope = context.PromptInjectionScope;
+            return new ToolExecutionResult { TextContent = "Done." };
+        }) { ResultFiltering = ToolResultFiltering.BY_TOOL };
+
+        await foreach (var _ in new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(new OneToolCallAdapter(), this.LoopContext(tool, new ChatThread(), answer)))
+        {
+        }
+
+        Assert.That(seenScope?.Recorder, Is.SameAs(answer), "What the tool removes would never show up below the answer.");
     }
 
     [Test]
@@ -592,6 +611,19 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             Assert.That(outcome.Trace.Status, Is.EqualTo(status));
             Assert.That(outcome.Content, Does.Not.Contain(SUSPICIOUS_PASSAGE).And.Contain("The service answered:").And.Contain(FakeRuntime.REDACTION_MARKER));
         }
+    }
+
+    [Test]
+    public async Task TheAnswerListsWhatTheAppRemovedFromTheResultOfATool()
+    {
+        using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        using var rustService = new RustService(runtime);
+        var answer = new ContentText();
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = $"The service answered: {SUSPICIOUS_PASSAGE}" }) { ResultFiltering = ToolResultFiltering.BY_HOST };
+
+        await this.CreateToolExecutor(rustService).ExecuteAsync("call-1", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 1, recordInto: answer);
+
+        Assert.That(answer.PromptInjections.Select(record => record.Source), Is.EqualTo(new[] { PromptInjectionSource.ToolResult(tool.GetDisplayName()) }));
     }
 
     [Test]

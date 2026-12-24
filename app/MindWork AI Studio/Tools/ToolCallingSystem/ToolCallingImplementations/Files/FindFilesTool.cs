@@ -369,7 +369,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         var result = searchResult with { Hits = hitsForProvider };
 
         IReadOnlyList<string> paths;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
             paths = await guardService.SanitizeAsync(result.Hits.Select(hit => new PromptInjectionText(hit.DisplayPath, PromptInjectionSource.FileNames(hit.Root.Label))).ToList(), reportingScope);
 
         logger.LogInformation("File search finished. ToolCallId={ToolCallId}, FolderCount={FolderCount}, Order={Order}, Page={Page}, FileCount={FileCount}, LeftOutForProviderCount={LeftOutForProviderCount}, HasMore={HasMore}, InaccessibleFolderCount={InaccessibleFolderCount}, TimeBudgetExpired={TimeBudgetExpired}", context.ToolCallId, request.Starts.Count, request.Order, request.Page, result.Hits.Count, leftOutForProviderCount, result.HasMore, result.InaccessibleFolderCount, result.TimeBudgetExpired);

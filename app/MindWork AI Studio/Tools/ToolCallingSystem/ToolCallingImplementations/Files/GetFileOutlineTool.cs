@@ -174,7 +174,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
 
         string shownPath;
         FileOutline outline;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
             outline = await rustService.ReadFileOutlineAsync(readable.TextPath, (request.Page - 1) * ENTRIES_PER_PAGE, ENTRIES_PER_PAGE, reportingScope, PromptInjectionSource.FileContent(request.File.FullPath), token);

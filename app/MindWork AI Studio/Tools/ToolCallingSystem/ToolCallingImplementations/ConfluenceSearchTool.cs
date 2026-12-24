@@ -306,7 +306,7 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
             markdown = MarkdownTruncator.Truncate(markdown, MAX_CONTENT_CHARACTERS);
 
         // The search page and the results read right away are one search, which the user hears of once:
-        await using var reportingScope = promptInjectionGuardService.BeginAction();
+        await using var reportingScope = promptInjectionGuardService.BeginAction(within: context.PromptInjectionScope);
         var modelContent = await WebPageContentSanitizer.SanitizeAsync(
             promptInjectionGuardService,
             WebPageModelContent.From(retrievedPage.ExtractedPage, markdown),

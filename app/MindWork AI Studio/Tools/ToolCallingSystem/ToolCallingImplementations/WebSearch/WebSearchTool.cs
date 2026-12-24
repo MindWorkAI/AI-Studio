@@ -585,7 +585,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             token);
 
         // Documents are filtered while the runtime reads them and once more below; the user hears of both together:
-        await using var reportingScope = promptInjectionGuardService.BeginAction();
+        await using var reportingScope = promptInjectionGuardService.BeginAction(within: context.PromptInjectionScope);
         var retrievalResult = await this.pageRetrievalService.RetrieveAsync(
             searchResponse.Candidates,
             pageTimeoutSeconds,

@@ -150,7 +150,7 @@ public sealed class AskAboutAttachedImageTool(AttachedImageService attachedImage
         ImageDescriptionOutcome outcome;
         try
         {
-            await using var reportingScope = guardService.BeginAction();
+            await using var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope);
             outcome = await attachedImageService.AskAsync(request.Image.Attachment, request.Question, context.Provider.ConfiguredProviderId, context.ProviderConfidence, context.ChatThread, reportingScope, token);
         }
         catch (ProviderRequestException exception) when (context.Provider.HidesIdentity)

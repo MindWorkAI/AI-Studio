@@ -190,7 +190,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
             throw new ArgumentException($"Argument '{PAGE_ARGUMENT}' must be at most {lastPage} for this {(request.AttachmentNumber is null ? "mail" : "attachment")}, but was {request.Page}. Leave it out to get the first page.");
 
         var timeZone = TimeZoneInfo.Local;
-        var description = await this.DescribeAsync(reading, request, GetPage(partText, request.Page, MAX_PAGE_CHARACTERS), part, lastPage, timeZone);
+        var description = await this.DescribeAsync(reading, request, GetPage(partText, request.Page, MAX_PAGE_CHARACTERS), part, lastPage, timeZone, context.PromptInjectionScope);
 
         logger.LogInformation(
             "Read a mail. ToolCallId={ToolCallId}, MailboxName='{MailboxName}', MailboxId={MailboxId}, Attachment={Attachment}, Page={Page}, LastPage={LastPage}, IncludeHeaders={IncludeHeaders}",
@@ -292,7 +292,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     /// Builds the result of a reading, with every text of the mail filtered for prompt injections in
     /// one request, and what the user reads of it under the source of the mail.
     /// </summary>
-    private async Task<MailReadingResult> DescribeAsync(MailReading reading, ReadMailRequest request, string pageText, MailPartRecord? part, int lastPage, TimeZoneInfo timeZone)
+    private async Task<MailReadingResult> DescribeAsync(MailReading reading, ReadMailRequest request, string pageText, MailPartRecord? part, int lastPage, TimeZoneInfo timeZone, PromptInjectionReportingScope? reportingScope)
     {
         var mailbox = reading.Mailbox;
         var summary = reading.Summary;
@@ -314,7 +314,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
         var attachmentNames = attachments.Select(attachment => texts.Add(attachment.Name, mailbox)).ToList();
         var text = texts.Add(pageText, mailbox);
         int? headerBlock = headers is null ? null : texts.Add(headers.Shorten(MAX_HEADER_CHARACTERS), mailbox);
-        await texts.SanitizeAsync(guardService);
+        await texts.SanitizeAsync(guardService, reportingScope);
 
         var json = new JsonObject
         {

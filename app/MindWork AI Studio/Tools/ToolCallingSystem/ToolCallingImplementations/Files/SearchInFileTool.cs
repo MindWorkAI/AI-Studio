@@ -252,7 +252,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, Ru
         var started = Stopwatch.GetTimestamp();
         string shownPath;
         FileTextSearch search;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
             search = await rustService.SearchFileAsync(readable.TextPath, request.Phrases, request.Part, MAX_HITS, SEARCH_TIME, reportingScope, PromptInjectionSource.FileContent(request.File.FullPath), token);

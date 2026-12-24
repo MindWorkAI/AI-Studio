@@ -184,7 +184,7 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
         var texts = new MailTexts();
         var groupNames = counts.Select(count => (count.Outcome.Count?.Groups ?? []).Take(MAX_GROUPS).Select(group => texts.Add(GetGroupName(group, request.Grouping), count.Mailbox)).ToList()).ToArray();
         var listedFolders = counts.Select(count => count is { FolderIsMissing: true, Coverage: { } coverage } ? MailToolResults.RegisterFolderList(coverage, count.Mailbox, texts) : null).ToArray();
-        await texts.SanitizeAsync(guardService);
+        await texts.SanitizeAsync(guardService, context.PromptInjectionScope);
 
         var mailboxResults = new JsonArray();
         for (var index = 0; index < counts.Length; index++)

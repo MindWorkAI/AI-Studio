@@ -246,7 +246,7 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
 
         // The user hears once for the whole search what was filtered:
         SearchMailsResult result;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
             result = await SearchAsync(searches, request.Page, (search, page) => this.RetrievePageAsync(search, request.Query, page, context.ProviderConfidence, token), guardService, reportingScope, timeZone);
 
         var mailboxResults = new JsonArray();

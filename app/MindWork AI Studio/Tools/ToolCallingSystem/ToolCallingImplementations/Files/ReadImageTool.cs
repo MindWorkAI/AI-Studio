@@ -187,7 +187,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
 
         string shownPath;
         ImageDescriptionOutcome outcome;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
             outcome = await imageDescriptionService.DescribeAsync(request.File.FullPath, request.Question, context.Provider.ConfiguredProviderId, FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, dataSources), reportingScope, token);

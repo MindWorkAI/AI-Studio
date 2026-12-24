@@ -421,7 +421,7 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
             thread = thread with { Blocks = thread.Blocks[..^1] };
 
         SemanticSearchResult result;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
             result = await SearchAsync(request, (dataSource, page) => this.RetrievePageAsync(dataSource, request.Query, page, thread, token), guardService, reportingScope, token);
 
         var dataSourceResults = new JsonArray();

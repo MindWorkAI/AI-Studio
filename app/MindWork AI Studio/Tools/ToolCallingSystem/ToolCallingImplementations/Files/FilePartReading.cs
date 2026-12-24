@@ -90,7 +90,7 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
         FilePart part;
         var partRequest = request;
         var firstLineDidNotFit = false;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, file, reportingScope);
             part = await rustService.ReadFilePartAsync(readable.TextPath, partRequest, maxCharacters, reportingScope, PromptInjectionSource.FileContent(file.FullPath), token);
