@@ -1,4 +1,5 @@
 using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
@@ -45,6 +46,10 @@ internal static class FileWriter
         {
             // Replacing a file by a rename needs no right to write the file itself, so nothing else would protect it:
             if (plan.Action is not FileWriteAction.CREATE && File.GetAttributes(target.PhysicalPath).HasFlag(FileAttributes.ReadOnly))
+                throw FileWritingRefusals.NotWritable(target, access.LinuxPackageType);
+
+            // The sandbox would take the file and lose it as soon as AI Studio stops:
+            if (access.LinuxPackageType is LinuxPackageType.FLATPAK && FlatpakSandbox.IsStandIn(Path.GetDirectoryName(target.PhysicalPath)!))
                 throw FileWritingRefusals.NotWritable(target, access.LinuxPackageType);
 
             CreateFolders(Path.GetDirectoryName(target.PhysicalPath), createdFolders);

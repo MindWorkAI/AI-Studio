@@ -29,9 +29,8 @@ internal static class WriteFolder
     /// <remarks>
     /// A Flatpak may only read the home folder. Its manifest asks for the right to write into this one folder, which
     /// Flatpak then creates before AI Studio starts. An older manifest does not ask for it, and users and organizations may
-    /// take the right away. So there, the folder counts only when it exists and a file can be created in it. Whether the
-    /// documents folder could be written into says nothing: inside the sandbox, it may be a stand-in which is gone once
-    /// AI Studio stops, along with the files in it.
+    /// take the right away. So there, the folder counts only when it exists, is none of the stand-ins of the sandbox, see
+    /// FlatpakSandbox, and a file can be created in it.
     /// </remarks>
     /// <param name="linuxPackageType">How AI Studio was packaged.</param>
     /// <param name="documentsFolder">The documents folder of the user; empty when the system names none.</param>
@@ -41,7 +40,10 @@ internal static class WriteFolder
             return new(null, linuxPackageType);
 
         var path = Path.Combine(documentsFolder, DEFAULT_NAME);
-        return new(linuxPackageType is LinuxPackageType.FLATPAK && !CanCreateFileIn(path) ? null : path, linuxPackageType);
+        if (linuxPackageType is LinuxPackageType.FLATPAK && (FlatpakSandbox.IsStandIn(path) || !CanCreateFileIn(path)))
+            return new(null, linuxPackageType);
+
+        return new(path, linuxPackageType);
     }
 
     /// <summary>

@@ -119,6 +119,12 @@ public sealed class FileWriteRootsTests
     [Test]
     public void AFlatpakHasADefaultWriteFolderWhenItMayWriteThere()
     {
+        if (FlatpakSandbox.IsStandIn(this.homeFolder))
+        {
+            Assert.Ignore("The temporary folder of this computer lives in memory, like the stand-ins of a sandbox.");
+            return;
+        }
+
         var documents = this.CreateFolder("home", "Dokumente ä 日本");
         var withoutFolder = WriteFolder.FindDefault(LinuxPackageType.FLATPAK, documents);
 

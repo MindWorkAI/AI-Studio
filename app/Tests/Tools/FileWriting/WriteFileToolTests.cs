@@ -481,6 +481,29 @@ public sealed class WriteFileToolTests
     }
 
     [Test]
+    public async Task AFlatpakWritesNoFileWhichWouldBeGoneOnceItStops()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Ignore("Only on Linux is there a sandbox, and a folder in memory to stand in for its stand-ins.");
+            return;
+        }
+
+        var standIn = Directory.CreateDirectory(Path.Combine("/dev/shm", $"ai-studio-write-file-{Guid.NewGuid():N}", "Ablage")).FullName;
+        this.chat.SearchFolders.Add(standIn);
+        try
+        {
+            await this.AssertRefusedAsync(Request("Ablage/Unterordner/Bericht.md", TEXT), ToolApprovalRequirement.ALWAYS, FileWritingErrorCodes.NOT_WRITABLE, LinuxPackageType.FLATPAK);
+
+            Assert.That(Directory.GetFileSystemEntries(standIn), Is.Empty);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(standIn)!, true);
+        }
+    }
+
+    [Test]
     public void TheUserReadsTheFullPathAndWhatWouldBeLost()
     {
         this.CreateFile("Alt.md", "alt");
