@@ -124,8 +124,9 @@ public sealed class DataApp(Expression<Func<Data, DataApp>>? configSelection = n
     /// Whether an answer lists below its sources which passages were removed as possible prompt injections.
     /// </summary>
     /// <remarks>
-    /// Decides only what the user sees: an answer keeps what was removed either way, so the list is complete
-    /// once the user switches it on.
+    /// Decides only what the user sees: an answer keeps what was removed either way, so its list appears once
+    /// the user switches this on. What was removed while indexing a local data source or a mailbox was reported
+    /// then, and is not part of the list: the index holds the filtered text only.
     /// </remarks>
     public bool ShowPromptInjectionsBelowAnswers { get; set; } = ManagedConfiguration.Register(configSelection, n => n.ShowPromptInjectionsBelowAnswers, true);
 

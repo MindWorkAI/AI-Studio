@@ -473,8 +473,9 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataApp.ShowPromptInjectionAlert"] = true
 
 -- Configure whether an answer lists below its sources which suspicious instructions AI Studio
--- removed from the content it rests on, e.g., web pages, documents, and mails. The list starts
--- folded and appears only when something was removed. It does not depend on the dialog above.
+-- removed from the content it rests on, e.g., web pages and attached documents. The list starts
+-- folded and appears only when something was removed. It leaves out what AI Studio already removed
+-- and reported while indexing local data sources and mailboxes. It does not depend on the dialog above.
 -- CONFIG["SETTINGS"]["DataApp.ShowPromptInjectionsBelowAnswers"] = true
 
 -- Configure how the AI gets images, no matter whether users attach them to a chat or an assistant, or
