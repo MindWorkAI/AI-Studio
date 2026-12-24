@@ -303,17 +303,19 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
 
         var texts = new MailTexts();
         var subject = texts.Add(string.IsNullOrWhiteSpace(summary.Subject) ? MailToolResults.NO_SUBJECT : summary.Subject, mailbox);
-        var senderName = texts.Add(MailToolResults.GetSenderName(sender), mailbox);
+        var senderName = texts.AddName(MailToolResults.GetSenderName(sender), mailbox);
         var addressLists = new[] { MailAddressRole.FROM, MailAddressRole.SENDER, MailAddressRole.REPLY_TO, MailAddressRole.TO, MailAddressRole.CC, MailAddressRole.BCC }
             .Select(role => (Role: role, Addresses: addresses.Where(address => address.Role == role).ToList()))
             .Where(list => list.Addresses.Count > 0)
-            .Select(list => (list.Role, Indices: list.Addresses.Take(MAX_LISTED_ADDRESSES).Select(address => texts.Add(MailToolResults.FormatAddress(address), mailbox)).ToList(), MoreCount: Math.Max(0, list.Addresses.Count - MAX_LISTED_ADDRESSES)))
+            .Select(list => (list.Role, Indices: list.Addresses.Take(MAX_LISTED_ADDRESSES).Select(address => texts.AddName(MailToolResults.FormatAddress(address), mailbox)).ToList(), MoreCount: Math.Max(0, list.Addresses.Count - MAX_LISTED_ADDRESSES)))
             .ToList();
 
-        var folders = summary.FolderPaths.Select(folder => texts.Add(folder, mailbox)).ToList();
-        var attachmentNames = attachments.Select(attachment => texts.Add(attachment.Name, mailbox)).ToList();
+        var folders = summary.FolderPaths.Select(folder => texts.AddName(folder, mailbox)).ToList();
+        var attachmentNames = attachments.Select(attachment => texts.AddName(attachment.Name, mailbox)).ToList();
         var text = texts.Add(pageText, mailbox);
-        int? headerBlock = headers is null ? null : texts.Add(headers.Shorten(MAX_HEADER_CHARACTERS), mailbox);
+
+        // Mostly addresses, and each header is a line of its own, which is how the filter reads names:
+        int? headerBlock = headers is null ? null : texts.AddName(headers.Shorten(MAX_HEADER_CHARACTERS), mailbox);
         await texts.SanitizeAsync(guardService, reportingScope);
 
         var json = new JsonObject

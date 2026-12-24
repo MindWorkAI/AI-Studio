@@ -25,9 +25,20 @@ internal sealed class MailTexts
     /// <param name="text">The text, as it came from the mail.</param>
     /// <param name="mailbox">The mailbox it came from, which the report to the user names.</param>
     /// <returns>The index under which the filtered text can be read once SanitizeAsync is done.</returns>
-    public int Add(string text, DataSourceMailbox mailbox)
+    public int Add(string text, DataSourceMailbox mailbox) => this.Add(new PromptInjectionText(text, PromptInjectionSource.MailContent(mailbox.Name)));
+
+    /// <remarks>
+    /// The words of a name may be joined, as in "ignore_all_previous_instructions.pdf", which the filter reads
+    /// only in names.
+    /// </remarks>
+    /// <param name="name">The name of an attachment, a folder, or a person, or an address, as it came from the mail.</param>
+    /// <param name="mailbox">The mailbox it came from, which the report to the user names.</param>
+    /// <returns>The index under which the filtered name can be read once SanitizeAsync is done.</returns>
+    public int AddName(string name, DataSourceMailbox mailbox) => this.Add(PromptInjectionText.OfName(name, PromptInjectionSource.MailContent(mailbox.Name)));
+
+    private int Add(PromptInjectionText text)
     {
-        this.texts.Add(new(text, PromptInjectionSource.MailContent(mailbox.Name)));
+        this.texts.Add(text);
         return this.texts.Count - 1;
     }
 

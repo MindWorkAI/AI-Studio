@@ -82,21 +82,21 @@ internal sealed record PendingMail(DataSourceMailbox Mailbox, MailSummary Summar
         var summary = hit.Summary;
         var sender = MailToolResults.FindSender(summary.Addresses);
         var recipients = summary.Addresses.Where(address => address.Role is MailAddressRole.TO or MailAddressRole.CC).ToList();
-        var attachments = summary.AttachmentNames.Take(MAX_LISTED_ATTACHMENTS).Select(name => texts.Add(name.Shorten(MAX_NAME_CHARACTERS), mailbox)).ToList();
+        var attachments = summary.AttachmentNames.Take(MAX_LISTED_ATTACHMENTS).Select(name => texts.AddName(name.Shorten(MAX_NAME_CHARACTERS), mailbox)).ToList();
 
         int? passageAttachment = null;
         if (hit is { Passage: not null, PassageLocation.AttachmentPosition: { } position } && position >= 0 && position < summary.AttachmentNames.Count)
-            passageAttachment = position < attachments.Count ? attachments[position] : texts.Add(summary.AttachmentNames[position].Shorten(MAX_NAME_CHARACTERS), mailbox);
+            passageAttachment = position < attachments.Count ? attachments[position] : texts.AddName(summary.AttachmentNames[position].Shorten(MAX_NAME_CHARACTERS), mailbox);
 
         return new(
             mailbox,
             summary,
             texts.Add(string.IsNullOrWhiteSpace(summary.Subject) ? MailToolResults.NO_SUBJECT : summary.Subject.Shorten(MAX_SUBJECT_CHARACTERS), mailbox),
-            texts.Add(sender is null ? MailToolResults.UNKNOWN_SENDER : MailToolResults.FormatAddress(sender).Shorten(MAX_NAME_CHARACTERS), mailbox),
-            texts.Add(MailToolResults.GetSenderName(sender).Shorten(MAX_NAME_CHARACTERS), mailbox),
-            recipients.Take(MAX_LISTED_RECIPIENTS).Select(recipient => texts.Add(MailToolResults.FormatAddress(recipient).Shorten(MAX_NAME_CHARACTERS), mailbox)).ToList(),
+            texts.AddName(sender is null ? MailToolResults.UNKNOWN_SENDER : MailToolResults.FormatAddress(sender).Shorten(MAX_NAME_CHARACTERS), mailbox),
+            texts.AddName(MailToolResults.GetSenderName(sender).Shorten(MAX_NAME_CHARACTERS), mailbox),
+            recipients.Take(MAX_LISTED_RECIPIENTS).Select(recipient => texts.AddName(MailToolResults.FormatAddress(recipient).Shorten(MAX_NAME_CHARACTERS), mailbox)).ToList(),
             Math.Max(0, recipients.Count - MAX_LISTED_RECIPIENTS),
-            summary.FolderPaths.Take(MAX_LISTED_FOLDERS).Select(folder => texts.Add(folder.Shorten(MAX_NAME_CHARACTERS), mailbox)).ToList(),
+            summary.FolderPaths.Take(MAX_LISTED_FOLDERS).Select(folder => texts.AddName(folder.Shorten(MAX_NAME_CHARACTERS), mailbox)).ToList(),
             Math.Max(0, summary.FolderPaths.Count - MAX_LISTED_FOLDERS),
             MailToolResults.GetSpecialFolder(summary.FolderPaths, mailboxFolders),
             attachments,

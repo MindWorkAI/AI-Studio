@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 
 using MimeKit;
 
@@ -55,9 +54,9 @@ public static class MailTextBuilder
         var subject = MailTextNormalization.NormalizeHeaderValue(source.Headers[HeaderId.Subject]);
         IReadOnlyList<string> attachmentNames = isReadable ? source.AttachmentNames : [];
 
-        var headerBlock = BuildHeaderBlock(source.Headers, subject, importance, attachmentNames, encryptionKind);
+        var headerLines = BuildHeaderLines(source.Headers, subject, importance, attachmentNames, encryptionKind);
         var (body, bodySource) = isReadable ? ReadBody(source) : (string.Empty, MailBodySource.NONE);
-        return new(headerBlock, body, subject, encryptionKind, importance, bodySource);
+        return new(headerLines, body, encryptionKind, importance, bodySource);
     }
 
     private static (string Body, MailBodySource Source) ReadBody(MailTextSource source)
@@ -76,31 +75,28 @@ public static class MailTextBuilder
         return text.Length > 0 ? (text, MailBodySource.PLAIN_TEXT) : (string.Empty, MailBodySource.NONE);
     }
 
-    private static string BuildHeaderBlock(HeaderList headers, string subject, MailImportance importance, IReadOnlyList<string> attachmentNames, MailEncryptionKind encryptionKind)
+    private static IReadOnlyList<MailHeaderLine> BuildHeaderLines(HeaderList headers, string subject, MailImportance importance, IReadOnlyList<string> attachmentNames, MailEncryptionKind encryptionKind)
     {
-        var block = new StringBuilder();
-        AppendLine(block, "From", FormatAddresses(headers, HeaderId.From));
-        AppendLine(block, "To", FormatAddresses(headers, HeaderId.To));
-        AppendLine(block, "Cc", FormatAddresses(headers, HeaderId.Cc));
-        AppendLine(block, "Subject", subject);
-        AppendLine(block, "Date", MailHeaders.ReadDate(headers)?.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture) ?? string.Empty);
-        AppendLine(block, "Importance", importance switch
-        {
-            MailImportance.HIGH => "high",
-            MailImportance.LOW => "low",
+        List<MailHeaderLine> lines =
+        [
+            new("From", FormatAddresses(headers, HeaderId.From)),
+            new("To", FormatAddresses(headers, HeaderId.To)),
+            new("Cc", FormatAddresses(headers, HeaderId.Cc)),
+            new(MailHeaderLine.SUBJECT, subject),
+            new("Date", MailHeaders.ReadDate(headers)?.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture) ?? string.Empty),
+            new("Importance", importance switch
+            {
+                MailImportance.HIGH => "high",
+                MailImportance.LOW => "low",
 
-            // Normal is what nearly every mail is, so it is not worth a line:
-            _ => string.Empty,
-        });
-        AppendLine(block, "Attachments", FormatList(attachmentNames.Select(MailTextNormalization.NormalizeHeaderValue).Where(name => name.Length > 0).ToList(), MAX_LISTED_ATTACHMENTS));
-        AppendLine(block, "Content", DescribeEncryption(encryptionKind));
-        return block.ToString().TrimEnd('\n');
-    }
+                // Normal is what nearly every mail is, so it is not worth a line:
+                _ => string.Empty,
+            }),
+            new("Attachments", FormatList(attachmentNames.Select(MailTextNormalization.NormalizeHeaderValue).Where(name => name.Length > 0).ToList(), MAX_LISTED_ATTACHMENTS)),
+            new("Content", DescribeEncryption(encryptionKind)),
+        ];
 
-    private static void AppendLine(StringBuilder block, string label, string value)
-    {
-        if (value.Length > 0)
-            block.Append(label).Append(": ").Append(value).Append('\n');
+        return lines.Where(line => line.Value.Length > 0).ToList();
     }
 
     /// <summary>

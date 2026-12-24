@@ -240,7 +240,7 @@ public sealed class PromptInjectionGuardService(
     /// </summary>
     /// <remarks>
     /// The runtime reads names differently from other content, see PromptInjectionSourceKind.TextKind,
-    /// and one request carries texts of one kind. Almost every batch holds one kind only.
+    /// and one request carries texts of one kind.
     /// </remarks>
     /// <param name="texts">All texts of the batch.</param>
     /// <param name="indicesToScan">The positions of the texts to filter.</param>
@@ -249,7 +249,7 @@ public sealed class PromptInjectionGuardService(
     private async Task<SanitizePromptInjectionsResponse[]?> SanitizeByTextKindAsync(IReadOnlyList<PromptInjectionText> texts, List<int> indicesToScan, bool withParts)
     {
         var responses = new SanitizePromptInjectionsResponse[indicesToScan.Count];
-        foreach (var positionsOfKind in Enumerable.Range(0, indicesToScan.Count).GroupBy(position => texts[indicesToScan[position]].Source.Kind.TextKind))
+        foreach (var positionsOfKind in Enumerable.Range(0, indicesToScan.Count).GroupBy(position => texts[indicesToScan[position]].TextKind))
         {
             var positions = positionsOfKind.ToList();
             var responsesOfKind = await rustService.SanitizePromptInjectionsBatch(positions.Select(position => texts[indicesToScan[position]].Text).ToList(), positionsOfKind.Key, withParts);

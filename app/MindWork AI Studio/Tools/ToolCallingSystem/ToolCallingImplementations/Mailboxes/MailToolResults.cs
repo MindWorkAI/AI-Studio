@@ -163,7 +163,7 @@ internal static class MailToolResults
     /// </summary>
     /// <returns>The indices of the folder paths in the texts, at most MAX_LISTED_FOLDERS of them.</returns>
     public static IReadOnlyList<int> RegisterFolderList(MailboxCoverage coverage, DataSourceMailbox mailbox, MailTexts texts) =>
-        coverage.Folders.Take(MAX_LISTED_FOLDERS).Select(folder => texts.Add(folder.Path, mailbox)).ToList();
+        coverage.Folders.Take(MAX_LISTED_FOLDERS).Select(folder => texts.AddName(folder.Path, mailbox)).ToList();
 
     /// <summary>
     /// Lists the folders of a mailbox which has no folder of those the model named, so the model can pick one.
