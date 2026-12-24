@@ -2,13 +2,20 @@
 @inherits MSGComponentBase
 
 @*
-    The folders belong to the Files tools, so they sit right below their row and share one frame: it
-    shows what the tools reach in this chat, the home folder included. The frame takes dropped folders
-    as well, and marks itself while a path hovers over it.
+    The folders belong to the tools which read or write files, so they sit right below the row of these
+    tools and share one frame: it shows what the tools reach in this chat, the folders of the settings
+    included. The frame takes dropped folders as well, and marks itself while a path hovers over it.
 *@
 <PathDropZone IdPrefix="chat-search-folders" Frameless="@true" Disabled="@this.CannotAddFolders" OnPathsDropped="@this.PathsDroppedAsync" Context="isDropTarget">
     <div class="border-dashed border rounded-lg pa-2 @this.Class" style="@(isDropTarget ? PathDropZone.FIELD_HIGHLIGHT_STYLE : string.Empty)">
-        <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Class="mb-1">@this.Explanation</MudJustifiedText>
+        @if (this.ShowsReading)
+        {
+            <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Class="mb-1">@this.ReadingExplanation</MudJustifiedText>
+        }
+        @if (this.WritesFiles)
+        {
+            <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Class="mb-1">@this.WritingExplanation</MudJustifiedText>
+        }
         @foreach (var folder in this.Folders)
         {
             <MudStack @key="folder" Row="true" AlignItems="AlignItems.Center" Spacing="1">

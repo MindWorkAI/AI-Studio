@@ -1,4 +1,5 @@
 @using AIStudio.Tools
+@using AIStudio.Tools.FileWriting
 @using AIStudio.Tools.ToolCallingSystem
 @using MudBlazor
 @using AIStudio.Components
@@ -279,6 +280,11 @@
                                 @if (textContent.Sources.Count > 0)
                                 {
                                     <SourcesList @ref="this.sourcesList" Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
+                                }
+
+                                @if (this.Role is ChatRole.AI && textContent.ToolInvocations.CollectWrittenFiles() is { Count: > 0 } writtenFiles)
+                                {
+                                    <WrittenFilesList Files="@writtenFiles"/>
                                 }
 
                                 @if (textContent.PromptInjections.Count > 0 && this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers)

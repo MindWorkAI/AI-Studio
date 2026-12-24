@@ -42,7 +42,7 @@ public sealed class FilesToolCollection : IToolCollection
 
     public string Icon => AppIcons.FIND_FILES;
 
-    public string GetDisplayName() => TB("Files");
+    public string GetDisplayName() => TB("Find & Read Files");
 
     public string GetDescription() => TA("Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, learn what your images show, and transcribe your audio and video files. You confirm every call.");
 }

@@ -329,6 +329,9 @@ public static class AppIcons
     /// <summary>Creates a chat template from the current chat.</summary>
     public const string CREATE_CHAT_TEMPLATE = LucideIcons.BOOKMARK_PLUS;
 
+    /// <summary>Stands for the tools with which the AI creates files on the computer of the user.</summary>
+    public const string CREATE_FILES = LucideIcons.FILE_PLUS;
+
     /// <summary>Marks the column separator of a CSV results table.</summary>
     public const string CSV_SEPARATOR = LucideIcons.SEPARATOR_VERTICAL;
 

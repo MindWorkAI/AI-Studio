@@ -5,13 +5,13 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Components;
 
 /// <summary>
-/// A button next to the paperclip which shows how many folders the Files tools reach in a chat, and opens their list.
+/// A button next to the paperclip which shows how many folders the user chose for a chat, and opens their list.
 /// </summary>
 /// <remarks>
 /// The paperclip holds the files of the message being written and starts empty again after each one,
 /// while the folders stay with the whole chat, see ChatThread.SearchFolders. Without a mark of their
 /// own, nothing in the composer would show that a folder dropped onto the chat counts for every later
-/// message. The list is the same as below the Files tools in the tool selection.
+/// message. The list is the same as in the tool selection, below the tools which work with files.
 /// </remarks>
 public partial class ChatSearchFoldersButton : MSGComponentBase
 {
@@ -23,6 +23,18 @@ public partial class ChatSearchFoldersButton : MSGComponentBase
 
     [Parameter]
     public EventCallback<List<string>> FoldersChanged { get; set; }
+
+    /// <summary>
+    /// Whether the AI finds and reads files in this chat.
+    /// </summary>
+    [Parameter]
+    public bool ReadsFiles { get; set; }
+
+    /// <summary>
+    /// Whether the AI writes files in this chat.
+    /// </summary>
+    [Parameter]
+    public bool WritesFiles { get; set; }
 
     /// <summary>
     /// Whether the folders cannot be changed right now, e.g., while the chat runs. The list opens all the same.
@@ -44,8 +56,8 @@ public partial class ChatSearchFoldersButton : MSGComponentBase
     private string ButtonTooltip => this.Folders.Count switch
     {
         0 => T("Folders of this chat"),
-        1 => string.Format(TA("The AI may find and read files in the folder '{0}' in this chat. Click here to see or change the folders."), FileSearchRoots.NameOf(this.Folders[0])),
-        _ => string.Format(TA("The AI may find and read files in {0} folders in this chat. Click here to see or change them."), this.Folders.Count)
+        1 => string.Format(TA("The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders."), FileSearchRoots.NameOf(this.Folders[0])),
+        _ => string.Format(TA("The AI may work with the files in {0} folders in this chat. Click here to see or change them."), this.Folders.Count)
     };
 
     private void ToggleList() => this.isListOpen = !this.isListOpen;

@@ -91,6 +91,18 @@ public interface IToolImplementation
     public IReadOnlySet<string> SensitiveTraceArgumentNames { get; }
 
     /// <summary>
+    /// The arguments which hold the content of a file to write, of which the trace of a call keeps the length only.
+    /// </summary>
+    /// <remarks>
+    /// The content stands in the file, and a chat which kept it as well would hold it twice, and once more for every
+    /// version the model writes. Unlike a sensitive argument, it is no secret, so the user and the model learn how
+    /// long it was. A later message does not show the model the content either, see ToolCallHistoryNote.
+    /// </remarks>
+    public IReadOnlySet<string> ContentTraceArgumentNames => NO_ARGUMENT_NAMES;
+
+    private static readonly IReadOnlySet<string> NO_ARGUMENT_NAMES = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
     /// Who filters the result of this tool for prompt injections.
     /// </summary>
     /// <remarks>
@@ -150,10 +162,10 @@ public interface IToolImplementation
     /// <remarks>
     /// For a call which cannot carry anything out, such as an address the model was given, see ToolApprovalRules.
     /// Whether the tool requires confirmation at all follows OutboundData by default, and the user and the
-    /// organization decide it per collection; a tool can only exempt single calls, never insist on being asked,
-    /// which is what ApprovalRequirement is for. Counts in the default mode only: whoever wants every call
-    /// confirmed gets asked for this one as well. Asked before the call runs, with arguments nobody checked yet, so
-    /// a tool which reads them here exempts no call whose arguments it cannot read.
+    /// organization decide it per collection; a tool can only exempt single calls here, never insist on being asked,
+    /// which is what ApprovalRequirement and GetCallApprovalRequirementAsync are for. Counts in the default mode
+    /// only: whoever wants every call confirmed gets asked for this one as well. Asked before the call runs, with
+    /// arguments nobody checked yet, so a tool which reads them here exempts no call whose arguments it cannot read.
     /// </remarks>
     /// <param name="arguments">The arguments the model passed.</param>
     /// <param name="chatThread">The chat the call belongs to.</param>
@@ -166,10 +178,35 @@ public interface IToolImplementation
     /// <remarks>
     /// BY_MODE for most tools: the user and the organization decide how much they are asked. A tool which acts in a
     /// way nobody should allow by a setting alone asks in every mode: a search of the computer of the user, say, with
-    /// ALWAYS, and a tool which changes or deletes files with EVERY_CALL. Neither the user nor the organization can
-    /// switch that off. See ToolApprovalRequirement and ToolApprovalRules.
+    /// ALWAYS, and a tool which only ever changes or deletes something with EVERY_CALL. Neither the user nor the
+    /// organization can switch that off. A tool whose calls differ, such as one which creates files and may also
+    /// overwrite one, says ALWAYS here and raises the single call, see GetCallApprovalRequirementAsync. See
+    /// ToolApprovalRequirement and ToolApprovalRules.
     /// </remarks>
     public ToolApprovalRequirement ApprovalRequirement => ToolApprovalRequirement.BY_MODE;
+
+    /// <summary>
+    /// How firmly this tool insists that the user confirms this single call.
+    /// </summary>
+    /// <remarks>
+    /// For a tool whose calls differ in what they can do: creating a file may be allowed for the whole chat, while
+    /// overwriting one asks every time. Such a tool returns EVERY_CALL for the call which changes or deletes something
+    /// that exists already, and its ApprovalRequirement for any other. A call can only be raised this way, never
+    /// lowered, see ToolApprovalRules.StricterOf.<br/><br/>
+    /// Asked only when ApprovalRequirement is ALWAYS: whoever knows the tool alone, such as the consent before a run
+    /// out of sight or the tool settings, takes a tool which follows the mode for one which never insists. Read the
+    /// arguments with the methods ExecuteAsync uses. For a call the tool will refuse, return its ApprovalRequirement or
+    /// throw the ArgumentException of the reader, since nothing happens then. Any other exception raises the call.<br/><br/>
+    /// Asked before the confirmation, and again when the user changed the call. The world may change until the call
+    /// runs, e.g., somebody creates the file meanwhile, so ExecuteAsync checks again what the call would do and refuses
+    /// what goes beyond ToolExecutionContext.ConfirmedRequirement.
+    /// </remarks>
+    /// <param name="arguments">The arguments of the call, read as for running it.</param>
+    /// <param name="context">What the call would run with.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    /// <returns>The requirement of this call.</returns>
+    public ValueTask<ToolApprovalRequirement> GetCallApprovalRequirementAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult(this.ApprovalRequirement);
 
     /// <summary>
     /// Describes what one call of this tool is about to do, for the user who confirms it.

@@ -6,6 +6,7 @@ using AIStudio.Components;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ERIClient.DataModel;
@@ -336,6 +337,16 @@ public sealed record ChatThread
     /// </remarks>
     [JsonIgnore]
     public bool RuntimeImagesArePrepared { get; internal set; }
+
+    /// <summary>
+    /// Where the tools of this thread may write files, and how much, when the work behind it sets that itself, such as an
+    /// agent; null for a chat, where the folders of the chat and the settings count.
+    /// </summary>
+    /// <remarks>
+    /// Threads of the same work share one scope, and with it the budget, see FileWriteScope.
+    /// </remarks>
+    [JsonIgnore]
+    public FileWriteScope? RuntimeFileWriteScope { get; set; }
 
     /// <summary>
     /// The tool collections the user allowed for the rest of this chat, so their calls run without asking.

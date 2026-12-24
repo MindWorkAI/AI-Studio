@@ -26,7 +26,7 @@ public static partial class CsvWriter
     /// The separators a spreadsheet may split a file at: the comma or the semicolon, depending on its
     /// language, and the tab.
     /// </summary>
-    private const string SEPARATORS_OF_SPREADSHEETS = ",;\t";
+    internal const string SEPARATORS_OF_SPREADSHEETS = ",;\t";
 
     /// <summary>
     /// The separator a spreadsheet expects from a CSV file written for the given language.
@@ -102,11 +102,33 @@ public static partial class CsvWriter
     /// </remarks>
     /// <param name="csv">The text of the file.</param>
     /// <returns>The text with the guards.</returns>
-    public static string GuardFormulas(string csv)
+    public static string GuardFormulas(string csv) => GuardFormulas(csv, separatorsWithinQuotes: string.Empty);
+
+    /// <summary>
+    /// Guards the fields of rows which are added to a finished CSV or TSV text, as the overload for a whole text does.
+    /// </summary>
+    /// <param name="csv">The rows. They begin on a line of their own.</param>
+    /// <param name="separatorsWithinQuotes">The separators of spreadsheets for which the text before the rows ends inside
+    /// of a quoted field, so that the rows go on with that field, see CsvTextEnd.</param>
+    /// <returns>The rows with the guards.</returns>
+    internal static string GuardFormulas(string csv, string separatorsWithinQuotes)
     {
         var guardPositions = new SortedSet<int>();
         foreach (var separator in SEPARATORS_OF_SPREADSHEETS)
-            FindFieldsToGuard(csv, separator, guardPositions);
+        {
+            if (!separatorsWithinQuotes.Contains(separator))
+            {
+                FindFieldsToGuard(csv, separator, guardPositions);
+                continue;
+            }
+
+            // The field began in the text before the rows, which stand on a line of their own. So what they begin with
+            // is never the start of a field:
+            const string TEXT_BEFORE = "\"\n";
+            var positionsBehindText = new SortedSet<int>();
+            FindFieldsToGuard($"{TEXT_BEFORE}{csv}", separator, positionsBehindText);
+            guardPositions.UnionWith(positionsBehindText.Select(position => position - TEXT_BEFORE.Length));
+        }
 
         if (guardPositions.Count is 0)
             return csv;

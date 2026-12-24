@@ -71,6 +71,7 @@ public sealed class ToolCallingLoopContext
     /// waits stops the request. Nobody can answer when there is no assistant message to show the
     /// request on, or when nobody sees the thread, see ChatThread.RuntimeAsksForToolApproval. The
     /// call then runs only when its collection was allowed beforehand, see IsAllowedForWholeChat.
+    /// A call which its tool raised asks all the same, see ToolExecutor.GetCallApprovalRequirementAsync.
     /// </remarks>
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="implementation">The implementation of the tool.</param>
@@ -95,24 +96,28 @@ public sealed class ToolCallingLoopContext
             return ToolCallApproval.NOT_NEEDED;
 
         var collectionId = this.ToolApproval.GetCollectionId(definition.Id);
-        var mayApproveForWholeChat = ToolApprovalRules.MayApproveForWholeChat(this.ToolApproval, implementation);
-        if (mayApproveForWholeChat && this.IsAllowedForWholeChat(definition.Id, collectionId, implementation))
+        var requirement = await this.ToolExecutor.GetCallApprovalRequirementAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token);
+        var isToolAllowed = ToolApprovalRules.MayApproveForWholeChat(this.ToolApproval, implementation) && this.IsAllowedForWholeChat(definition.Id, collectionId, implementation);
+        if (isToolAllowed && ToolApprovalRules.MayApproveForWholeChat(this.ToolApproval, requirement))
         {
             await this.ShowApprovedToolAsync(implementation, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT);
-            return ToolCallApproval.Allowed(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT);
+            return ToolCallApproval.Allowed(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, requirement);
         }
 
         if (this.CurrentAssistantContent is null || !this.ChatThread.RuntimeAsksForToolApproval)
-            return ToolCallApproval.NOBODY_TO_CONFIRM;
+            return isToolAllowed ? ToolCallApproval.NOBODY_TO_CONFIRM_THIS_CALL : ToolCallApproval.NOBODY_TO_CONFIRM;
 
         var request = new ToolApprovalRequest
         {
             ToolName = implementation.GetDisplayName(),
             ToolIcon = implementation.Icon,
-            Call = await this.ProposeToolCallAsync(definition, implementation, argumentsJson, token),
-            ProposeChangedCallAsync = changedArgumentsJson => this.ProposeToolCallAsync(definition, implementation, changedArgumentsJson, token),
-            MayApproveForWholeChat = mayApproveForWholeChat,
-            AsksInEveryMode = implementation.ApprovalRequirement is not ToolApprovalRequirement.BY_MODE,
+            Call = await this.ProposeToolCallAsync(definition, implementation, argumentsJson, requirement, token),
+            ProposeChangedCallAsync = async changedArgumentsJson =>
+            {
+                var changedRequirement = await this.ToolExecutor.GetCallApprovalRequirementAsync(definition, implementation, changedArgumentsJson, this.ChatThread, this.Provider, token);
+                return await this.ProposeToolCallAsync(definition, implementation, changedArgumentsJson, changedRequirement, token);
+            },
+            Policy = this.ToolApproval,
         };
 
         ToolApprovalDecision decision;
@@ -131,19 +136,20 @@ public sealed class ToolCallingLoopContext
         }
 
         // The answer counts for the call as the user saw it last, changed or not:
-        var changedArgumentsJson = request.WasAdjusted ? request.Call.ArgumentsJson : null;
+        var confirmedCall = request.Call;
+        var changedArgumentsJson = request.WasAdjusted ? confirmedCall.ArgumentsJson : null;
         switch (decision)
         {
             case ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT:
-                if (mayApproveForWholeChat)
+                if (request.MayApproveForWholeChat)
                     this.AllowForWholeChat(definition.Id, collectionId, implementation);
 
                 await this.ShowApprovedToolAsync(implementation, decision);
-                return ToolCallApproval.Allowed(decision, changedArgumentsJson);
+                return ToolCallApproval.Allowed(decision, confirmedCall.Requirement, changedArgumentsJson);
 
             case ToolApprovalDecision.RUN:
                 await this.ShowApprovedToolAsync(implementation, decision);
-                return ToolCallApproval.Allowed(decision, changedArgumentsJson);
+                return ToolCallApproval.Allowed(decision, confirmedCall.Requirement, changedArgumentsJson);
 
             default:
                 return ToolCallApproval.DECLINED_BY_USER;
@@ -185,12 +191,13 @@ public sealed class ToolCallingLoopContext
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="implementation">The implementation of the tool.</param>
     /// <param name="argumentsJson">The arguments of the call, as the model sent them or as the user changed them.</param>
+    /// <param name="requirement">How firmly the call insists on being confirmed with these arguments.</param>
     /// <param name="token">The cancellation token of the request.</param>
-    private async Task<ProposedToolCall> ProposeToolCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, CancellationToken token)
+    private async Task<ProposedToolCall> ProposeToolCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ToolApprovalRequirement requirement, CancellationToken token)
     {
         var description = await this.ToolExecutor.DescribeCallAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token);
         var adjustment = await this.ToolExecutor.GetCallAdjustmentAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token);
-        return new ProposedToolCall(argumentsJson, description, adjustment);
+        return new ProposedToolCall(argumentsJson, requirement, description, adjustment);
     }
 
     /// <summary>

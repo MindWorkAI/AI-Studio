@@ -62,6 +62,16 @@ public sealed class ToolExecutionContext
     public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 
     /// <summary>
+    /// The requirement of the call when the user allowed it, see IToolImplementation.GetCallApprovalRequirementAsync.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which raises single calls: it checks again what the call would do and refuses to change or delete
+    /// something unless this says EVERY_CALL. The user may have allowed the call as one which creates a new file, and
+    /// somebody else created that file meanwhile. BY_MODE when nobody was asked.
+    /// </remarks>
+    public ToolApprovalRequirement ConfirmedRequirement { get; init; } = ToolApprovalRequirement.BY_MODE;
+
+    /// <summary>
     /// The action of this call, which reports what the filter removes and lists it below the answer.
     /// </summary>
     /// <remarks>

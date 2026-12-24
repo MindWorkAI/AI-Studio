@@ -14,4 +14,9 @@ internal enum FileSearchRootKind
     /// A folder the user chose for the chat.
     /// </summary>
     CHAT,
+
+    /// <summary>
+    /// The write folder of the settings, which the Files tools reach only when another folder contains it, see FileWriteRoots.
+    /// </summary>
+    WRITE,
 }

@@ -284,13 +284,14 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                             context.ProviderSettings,
                             progress.Report,
                             context.CurrentAssistantContent,
+                            approval.ConfirmedRequirement,
                             token);
                     }
 
                     // The answer keeps saying that the user allowed what the tool sent:
                     outcome.Trace.Approval = approval.Decision;
 
-                    var resultForModel = changedArgumentsJson is null ? outcome.Content : ToolApprovalRules.WithArgumentsChangedByUser(changedArgumentsJson, outcome.Content);
+                    var resultForModel = changedArgumentsJson is null ? outcome.Content : ToolApprovalRules.WithArgumentsChangedByUser(ToolExecutor.DescribeChangedArguments(changedArgumentsJson, implementation), outcome.Content);
                     toolResultCharacterCount += outcome.ResultBudgetCharacters + resultForModel.Length - outcome.Content.Length;
                     context.KeepAttachmentsFromTools(outcome.Attachments);
                     context.ChatThread.RequireProviderConfidence(outcome.RequiredProviderConfidence);

@@ -48,17 +48,34 @@ public sealed class ToolApprovalRequest
     public bool WasAdjusted { get; private set; }
 
     /// <summary>
-    /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalRules.MayApproveForWholeChat.
+    /// What the settings say about confirming tool calls, as the request of the call read them.
     /// </summary>
-    public required bool MayApproveForWholeChat { get; init; }
+    public required ToolApprovalPolicy Policy { private get; init; }
 
     /// <summary>
-    /// Whether the tool asks whatever the settings say, see ToolApprovalRequirement.
+    /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalRules.MayApproveForWholeChat.
+    /// </summary>
+    /// <remarks>
+    /// Follows the call as it stands now, since a change may raise it: writing a file into another folder may
+    /// overwrite one there.
+    /// </remarks>
+    public bool MayApproveForWholeChat => ToolApprovalRules.MayApproveForWholeChat(this.Policy, this.Call.Requirement);
+
+    /// <summary>
+    /// Whether the call asks whatever the settings say, see ToolApprovalRequirement.
     /// </summary>
     /// <remarks>
     /// The request then tells the user so: they may have chosen never to be asked.
     /// </remarks>
-    public required bool AsksInEveryMode { get; init; }
+    public bool AsksInEveryMode => this.Call.Requirement is not ToolApprovalRequirement.BY_MODE;
+
+    /// <summary>
+    /// Whether the call asks although the user may have allowed the tool for the chat, see ToolApprovalRequirement.EVERY_CALL.
+    /// </summary>
+    /// <remarks>
+    /// The request then tells the user so, or the question would seem to have forgotten the allowance.
+    /// </remarks>
+    public bool AsksEveryTime => this.Call.Requirement is ToolApprovalRequirement.EVERY_CALL;
 
     /// <summary>
     /// Whether the user answered already.

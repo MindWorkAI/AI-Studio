@@ -1,0 +1,154 @@
+using System.Text.Json;
+
+using AIStudio.Chat;
+using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.Rust;
+
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
+
+/// <summary>
+/// Where the tools may write files in a chat, and what writing one would do.
+/// </summary>
+/// <remarks>
+/// The one place which answers this for every tool that writes files. The tools ask anew for every call: the user may
+/// change the folders of the chat or the settings meanwhile, or a folder may be gone.
+/// </remarks>
+/// <param name="settings">The settings of the tools.</param>
+/// <param name="chatThread">The chat, for its folders, for the files the AI wrote in it, and for the limits of the work behind it.</param>
+/// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
+/// <param name="defaultWriteFolder">The write folder which counts while the settings name none, see DefaultWriteFolder; null when there is none.</param>
+/// <param name="linuxPackageType">How AI Studio was packaged, for telling why it cannot write somewhere.</param>
+/// <param name="chatFolders">The full paths of the folders which count instead of those of the chat; null for those of the chat.</param>
+internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<string>? chatFolders = null)
+{
+    private const int MAX_PATH_CHARACTERS = 2_000;
+    private const int HIGHEST_FREE_NUMBER = 100;
+
+    /// <summary>
+    /// The folders, as they were when the call began.
+    /// </summary>
+    public FileWriteRootSet Roots { get; } = ResolveRoots(settings, chatFolders ?? chatThread.SearchFolders, homeFolder, defaultWriteFolder, chatThread.RuntimeFileWriteScope);
+
+    /// <summary>
+    /// The settings of the tools.
+    /// </summary>
+    public FileWritingSettings Settings => settings;
+
+    /// <summary>
+    /// The chat the call was made in.
+    /// </summary>
+    public ChatThread ChatThread => chatThread;
+
+    /// <summary>
+    /// The home folder of the user, or null when there is none.
+    /// </summary>
+    public string? HomeFolder => homeFolder;
+
+    /// <summary>
+    /// How AI Studio was packaged.
+    /// </summary>
+    public LinuxPackageType LinuxPackageType => linuxPackageType;
+
+    /// <summary>
+    /// Finds the folders the tools may write into.
+    /// </summary>
+    /// <param name="settings">The settings of the tools.</param>
+    /// <param name="chatFolders">The folders the user chose for the chat, as full paths.</param>
+    /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
+    /// <param name="defaultWriteFolder">The write folder which counts while the settings name none; null when there is none.</param>
+    /// <param name="scope">The limits of the work behind the chat; null when it has none.</param>
+    public static FileWriteRootSet ResolveRoots(FileWritingSettings settings, IReadOnlyList<string> chatFolders, string? homeFolder, string? defaultWriteFolder, FileWriteScope? scope = null) =>
+        FileWriteRoots.Resolve(homeFolder, FolderList.Resolve(settings.Files.FixedFolders, homeFolder), chatFolders, WriteFolder.Resolve(settings.WriteFolderEntry, defaultWriteFolder, homeFolder), settings.Files.Exclusions, scope);
+
+    /// <summary>
+    /// Reads a path which the model passed.
+    /// </summary>
+    /// <exception cref="ArgumentException">The path is missing, too long, or holds control characters.</exception>
+    public static string ReadPath(JsonElement arguments, string propertyName) => ToolArgumentReader.ReadRequiredLine(arguments, propertyName, MAX_PATH_CHARACTERS);
+
+    /// <summary>
+    /// Finds the file which a path names.
+    /// </summary>
+    /// <param name="path">The path, as the model wrote it.</param>
+    /// <returns>The file, which need not exist.</returns>
+    /// <exception cref="ToolExecutionBlockedException">The path names no file which may be written.</exception>
+    public FileWriteTarget ResolveTarget(string path)
+    {
+        if (this.Roots.WritableRoots.Count == 0)
+            throw FileWritingRefusals.NoFolder();
+
+        return this.TryResolveTarget(path, out var target, out var issue) && target is not null ? target : throw FileWritingRefusals.PathNotAllowed(path, issue, this.Roots);
+    }
+
+    /// <summary>
+    /// Finds the file which a path names, or why it names none which may be written.
+    /// </summary>
+    public bool TryResolveTarget(string path, out FileWriteTarget? target, out FileWriteTargetIssue issue) => FileWriteRoots.TryResolveTarget(this.Roots, path, settings.Files.Exclusions, homeFolder, out target, out issue);
+
+    /// <summary>
+    /// Where the tools might write if the user had chosen other folders for the chat.
+    /// </summary>
+    /// <param name="folders">The full paths of the folders.</param>
+    public FileWritingAccess WithChatFolders(IReadOnlyList<string> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders);
+
+    /// <summary>
+    /// Finds out what writing a file would do right now.
+    /// </summary>
+    /// <param name="target">The file.</param>
+    /// <param name="mode">What to do when it exists.</param>
+    /// <param name="bytes">How many bytes the call writes.</param>
+    /// <exception cref="ToolExecutionBlockedException">The file exists and has to stay as it is, or it would become too large.</exception>
+    public FileWritePlan Plan(FileWriteTarget target, FileWriteMode mode, long bytes)
+    {
+        var file = new FileInfo(target.PhysicalPath);
+        if (!file.Exists)
+        {
+            this.CheckSize(target, bytes);
+            return new(target, FileWriteAction.CREATE, 0, true, IsLaunchable(target) ? ToolApprovalRequirement.EVERY_CALL : ToolApprovalRequirement.ALWAYS);
+        }
+
+        switch (mode)
+        {
+            case FileWriteMode.OVERWRITE:
+                this.CheckSize(target, bytes);
+                return new(target, FileWriteAction.OVERWRITE, file.Length, true, ToolApprovalRequirement.EVERY_CALL);
+
+            case FileWriteMode.APPEND:
+                this.CheckSize(target, file.Length + bytes);
+                var isByAIAlone = chatThread.WroteAlone(target, file);
+                return new(target, FileWriteAction.APPEND, file.Length, isByAIAlone, isByAIAlone && !IsLaunchable(target) ? ToolApprovalRequirement.ALWAYS : ToolApprovalRequirement.EVERY_CALL);
+
+            default:
+                throw FileWritingRefusals.Exists(target, FindFreePath(target));
+        }
+    }
+
+    private void CheckSize(FileWriteTarget target, long bytes)
+    {
+        if (bytes > settings.MaxFileBytes)
+            throw FileWritingRefusals.TooLarge(target, bytes, settings.MaxFileBytes);
+    }
+
+    // The system may run the file by the name in the path or by the one a link leads to:
+    internal static bool IsLaunchable(FileWriteTarget target) => LaunchableFiles.IsLaunchable(target.FullPath) || LaunchableFiles.IsLaunchable(target.PhysicalPath);
+
+    /// <summary>
+    /// Finds a name next to a file which is free, e.g., "Report (2).md".
+    /// </summary>
+    /// <returns>The path as the model knows it; null when the first names are all taken.</returns>
+    private static string? FindFreePath(FileWriteTarget target)
+    {
+        var folder = Path.GetDirectoryName(target.FullPath) ?? string.Empty;
+        var name = Path.GetFileNameWithoutExtension(target.FullPath);
+        var extension = Path.GetExtension(target.FullPath);
+        for (var number = 2; number <= HIGHEST_FREE_NUMBER; number++)
+        {
+            var freeName = $"{name} ({number}){extension}";
+            if (PortableFileNames.FitsAtomicWrite(freeName) && !Path.Exists(Path.Combine(folder, freeName)))
+                return FileSearchRoots.DisplayPathOf(target.Root, Path.Combine(folder, freeName));
+        }
+
+        return null;
+    }
+}

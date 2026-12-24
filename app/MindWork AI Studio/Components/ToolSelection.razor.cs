@@ -47,11 +47,11 @@ public partial class ToolSelection : MSGComponentBase
     public bool Disabled { get; set; }
 
     /// <summary>
-    /// The folders the Files tools reach in this chat, or null where the host keeps no folders, such as an assistant.
+    /// The folders the user chose for this chat, or null where the host keeps no folders, such as an assistant.
     /// </summary>
     /// <remarks>
-    /// With folders, the selection shows them below the row of the Files tools while they are selected,
-    /// see ChatSearchFolderSelection.
+    /// With folders, the selection shows them below the row of the tools which read or write files while these are
+    /// selected, see ShowsSearchFolders.
     /// </remarks>
     [Parameter]
     public IReadOnlyList<string>? SearchFolders { get; set; }
@@ -176,16 +176,33 @@ public partial class ToolSelection : MSGComponentBase
     private bool IsRowDisabled(ToolCatalogItem item) => !this.IsSelectable(item) || this.Disabled || !this.SupportsTools;
 
     /// <summary>
-    /// The folders of the Files tools, as far as they show, see ShowsSearchFolders.
+    /// The folders of the chat, as far as they show, see ShowsSearchFolders.
     /// </summary>
     private IReadOnlyList<string> ShownSearchFolders => this.SearchFolders ?? [];
 
     /// <summary>
-    /// Whether the folders of the Files tools show below this row.
+    /// Whether the AI finds and reads files in this chat.
     /// </summary>
-    private bool ShowsSearchFolders(ToolCatalogItem item) => this.SearchFolders is not null
-        && string.Equals(item.Id, ToolSelectionRules.FILES_COLLECTION_ID, StringComparison.Ordinal)
-        && this.SelectedToolIds.Contains(item.Id);
+    private bool ReadsFiles => this.SelectedToolIds.Contains(ToolSelectionRules.FILES_COLLECTION_ID);
+
+    /// <summary>
+    /// Whether the AI writes files in this chat.
+    /// </summary>
+    private bool WritesFiles => this.SelectedToolIds.Contains(ToolSelectionRules.CREATE_FILES_COLLECTION_ID);
+
+    /// <summary>
+    /// Whether the folders of the chat show below this row.
+    /// </summary>
+    /// <remarks>
+    /// The tools which read files and those which write them share the folders, so the list shows only once: below the
+    /// tools which read while both are selected.
+    /// </remarks>
+    private bool ShowsSearchFolders(ToolCatalogItem item) => this.SearchFolders is not null && item.Id switch
+    {
+        ToolSelectionRules.FILES_COLLECTION_ID => this.ReadsFiles,
+        ToolSelectionRules.CREATE_FILES_COLLECTION_ID => this.WritesFiles && !(this.ReadsFiles && this.catalog.Any(other => other.Id is ToolSelectionRules.FILES_COLLECTION_ID)),
+        _ => false,
+    };
 
     private bool IsSelectable(ToolCatalogItem item) => ToolSelectionRules.IsSelectable(item, this.ProviderConfidence, this.RequiredOutboundDataRestriction.Restriction);
 
