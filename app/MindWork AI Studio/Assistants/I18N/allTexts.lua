@@ -27919,8 +27919,8 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- None of the folders into which the AI may write can be reached right now, so AI Studio wrote no file.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1483154409"] = "None of the folders into which the AI may write can be reached right now, so AI Studio wrote no file."
 
--- AI Studio could not write the file '{0}'. As a Flatpak, it may write only into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3004861755"] = "AI Studio could not write the file '{0}'. As a Flatpak, it may write only into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file."
+-- AI Studio could not write the file '{0}'. As a Flatpak, it may write only into the default folder for new files and into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2169887544"] = "AI Studio could not write the file '{0}'. As a Flatpak, it may write only into the default folder for new files and into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file."
 
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."
@@ -27936,6 +27936,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2667262776::INFORMAL"] = "There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat."
+
+-- When you use AI Studio as a Flatpak, it may write into another folder only after you chose it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2904400179"] = "When you use AI Studio as a Flatpak, it may write into another folder only after you chose it through the folder dialog."
+
+-- When you use AI Studio as a Flatpak, it may write into another folder only after you chose it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2904400179::INFORMAL"] = "When you use AI Studio as a Flatpak, it may write into another folder only after you chose it through the folder dialog."
 
 -- (Optional) How large a file may become which the AI writes, from {0} to {1} megabytes.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2913078165"] = "(Optional) How large a file may become which the AI writes, from {0} to {1} megabytes."
@@ -27963,12 +27969,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The folder for new files '{0}' cannot be created right now, because the folder it lies in does not exist.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T820267373"] = "The folder for new files '{0}' cannot be created right now, because the folder it lies in does not exist."
-
--- When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T862302640"] = "When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog."
-
--- When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T862302640::INFORMAL"] = "When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog."
 
 -- The AI wants to add {0} to the end of the file '{1}', which exists already and takes {2}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T1454809369"] = "The AI wants to add {0} to the end of the file '{1}', which exists already and takes {2}."

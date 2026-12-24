@@ -27921,8 +27921,8 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- None of the folders into which the AI may write can be reached right now, so AI Studio wrote no file.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1483154409"] = "Keiner der Ordner, in die die KI schreiben darf, ist derzeit erreichbar. Daher hat AI Studio keine Datei geschrieben."
 
--- AI Studio could not write the file '{0}'. As a Flatpak, it may write only into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3004861755"] = "AI Studio konnte die Datei „{0}“ nicht schreiben. Als Flatpak darf es nur in Ordner schreiben, die über den Dialog zur Ordnerauswahl ausgewählt wurden. Liegt es nicht daran, ist möglicherweise der Datenträger voll, oder ein anderes Programm verwendet die Datei."
+-- AI Studio could not write the file '{0}'. As a Flatpak, it may write only into the default folder for new files and into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2169887544"] = "AI Studio konnte die Datei „{0}“ nicht schreiben. Als Flatpak darf es nur in den Standardordner für neue Dateien und in Ordner schreiben, die über den Dialog zur Ordnerauswahl ausgewählt wurden. Liegt es nicht daran, ist möglicherweise der Datenträger voll, oder ein anderes Programm verwendet die Datei."
 
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."
@@ -27938,6 +27938,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2667262776::INFORMAL"] = "Es gibt noch keinen Ordner für neue Dateien, weil AI Studio als Flatpak nur in Ordner schreiben darf, die du über den Dialog zur Ordnerauswahl auswählst. Wähle einen aus, damit die KI in jedem Chat Dateien schreiben kann."
+
+-- When you use AI Studio as a Flatpak, it may write into another folder only after you chose it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2904400179"] = "Wenn Sie AI Studio als Flatpak verwenden, darf es erst in einen anderen Ordner schreiben, nachdem Sie ihn über den Dialog zur Ordnerauswahl ausgewählt haben."
+
+-- When you use AI Studio as a Flatpak, it may write into another folder only after you chose it through the folder dialog.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2904400179::INFORMAL"] = "Wenn du AI Studio als Flatpak verwendest, darf es erst in einen anderen Ordner schreiben, nachdem du ihn über den Dialog zur Ordnerauswahl ausgewählt hast."
 
 -- (Optional) How large a file may become which the AI writes, from {0} to {1} megabytes.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2913078165"] = "(Optional) Wie groß eine Datei höchstens werden darf, welche die KI schreibt, von {0} bis {1} Megabyte."
@@ -27965,12 +27971,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The folder for new files '{0}' cannot be created right now, because the folder it lies in does not exist.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T820267373"] = "Der Ordner für neue Dateien „{0}“ kann derzeit nicht angelegt werden, weil der Ordner, in dem er liegen soll, nicht existiert."
-
--- When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T862302640"] = "Wenn Sie AI Studio als Flatpak verwenden, gibt es keinen Standard: AI Studio darf nur in Ordner schreiben, die Sie über den Dialog zur Ordnerauswahl auswählen."
-
--- When you use AI Studio as a Flatpak, there is no default: AI Studio may write only into folders you choose through the folder dialog.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T862302640::INFORMAL"] = "Wenn du AI Studio als Flatpak verwendest, gibt es keinen Standard: AI Studio darf nur in Ordner schreiben, die du über den Dialog zur Ordnerauswahl auswählst."
 
 -- The AI wants to add {0} to the end of the file '{1}', which exists already and takes {2}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T1454809369"] = "Die KI möchte {0} an das Ende der Datei „{1}“ anhängen, die bereits existiert und {2} belegt."
