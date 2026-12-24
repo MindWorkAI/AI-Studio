@@ -496,7 +496,7 @@ per-source confidence: none, shown instead of the minimum: False
 approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks in every mode: False
 
 ### files
-display name: Files
+display name: Find & Read Files
 icon: lucide/
 description: Lets the AI find files on your computer by their names, see what they hold and where, search them for words, read them in parts, learn what your images show, and transcribe your audio and video files. You confirm every call.
 description for the LLM: Find files on the computer of the user by their names, see what they hold and where, search them for words, read them in parts, learn what images show, and transcribe audio and video files. The user confirms every call.

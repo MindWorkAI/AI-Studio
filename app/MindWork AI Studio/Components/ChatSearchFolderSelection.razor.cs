@@ -83,7 +83,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
             if (this.settings.FixedFolders.Count == 0)
             {
                 return this.Folders.Count == 0
-                    ? TA("The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can find and read files.")
+                    ? TA("The settings of 'Find & Read Files' allow only the folders you choose here. Add a folder so that the AI can find and read files.")
                     : T("The AI finds and reads files only in the folders below.");
             }
 
@@ -96,8 +96,8 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
 
             var fixedFolders = string.Join(", ", FolderList.Resolve(this.settings.FixedFolders, FolderList.HomeFolder).Select(folder => folder.FullPath ?? folder.Text));
             return this.Folders.Count == 0
-                ? string.Format(TA("The AI finds and reads files in the fixed folders from the settings of the Files tools: {0}. Add a folder to reach another one as well."), fixedFolders)
-                : string.Format(T("The AI finds and reads files in the folders below and in the fixed folders from the settings of the Files tools: {0}."), fixedFolders);
+                ? string.Format(TA("The AI finds and reads files in the fixed folders from the settings of 'Find & Read Files': {0}. Add a folder to reach another one as well."), fixedFolders)
+                : string.Format(T("The AI finds and reads files in the folders below and in the fixed folders from the settings of 'Find & Read Files': {0}."), fixedFolders);
         }
     }
 

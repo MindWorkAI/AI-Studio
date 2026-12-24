@@ -162,7 +162,7 @@ public partial class AttachDocuments : MSGComponentBase
     /// What the field says while a path hovers over it: it names folders as well when somebody takes them, see FoldersDropped.
     /// </summary>
     private string DropFieldText => this.FoldersDropped.HasDelegate
-        ? T("Drop files here to attach them, or folders for the Files tools.")
+        ? T("Drop files here to attach them, or folders in which the AI may work with files.")
         : DROP_FILES_HERE_TEXT;
 
     private bool isFileDialogOpen;

@@ -31,7 +31,7 @@ internal static class ChatSearchFolderNotices
         if (additions.Excluded.Count > 0)
             await messageBus.SendWarning(new(AppIcons.WARNING, additions.Excluded.Count == 1
                 ? ExcludedFolder(additions.Excluded[0])
-                : string.Format(TB("The exclusion list in the settings of the Files tools leaves out these folders, so the AI cannot reach them: {0}"), NamesOf(additions.Excluded))));
+                : string.Format(TB("The exclusion list in the settings of 'Find & Read Files' leaves out these folders, so the AI cannot reach them: {0}"), NamesOf(additions.Excluded))));
 
         if (additions.Missing.Count > 0)
             await messageBus.SendWarning(new(AppIcons.WARNING, additions.Missing.Count == 1
@@ -43,7 +43,7 @@ internal static class ChatSearchFolderNotices
     /// Says that the exclusion list leaves out a folder.
     /// </summary>
     /// <param name="fullPath">The full path of the folder.</param>
-    public static string ExcludedFolder(string fullPath) => string.Format(TB("The exclusion list in the settings of the Files tools leaves out the folder '{0}', so the AI cannot reach it."), FileSearchRoots.NameOf(fullPath));
+    public static string ExcludedFolder(string fullPath) => string.Format(TB("The exclusion list in the settings of 'Find & Read Files' leaves out the folder '{0}', so the AI cannot reach it."), FileSearchRoots.NameOf(fullPath));
 
     /// <summary>
     /// Says that a folder could not be found.

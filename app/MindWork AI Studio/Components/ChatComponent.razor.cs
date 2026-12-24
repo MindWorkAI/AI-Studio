@@ -2149,7 +2149,7 @@ public partial class ChatComponent : MSGComponentBase
     /// unless the organization or the user switched them off.
     /// </summary>
     private string DroppedFoldersHint => !this.TakesDroppedFolders && this.SettingsManager.AreToolsEnabled() && this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID)
-        ? TA("To let the AI find and read files in them, select the Files tools in the tool selection, then drop them again.")
+        ? TA("To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again.")
         : string.Empty;
 
     private async Task AddDroppedSearchFoldersAsync(IReadOnlyList<string> droppedFolders)
