@@ -265,7 +265,7 @@ mod tests {
     use super::*;
     use std::num::NonZeroUsize;
     use std::path::Path;
-    use crate::file_data::test_support::{ends_with_a_finding, error_codes_of, events_of_part, extracted_events, PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, pdf_of_objects, summary_of, unit, unit_texts_of, use_bundled_pdfium};
+    use crate::file_data::test_support::{ends_with_a_finding, error_codes_of, events_of_part, extracted_events, PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, pdf_of_objects, pdfium_is_there, summary_of, unit, unit_texts_of};
     use crate::prompt_injection::REDACTION_MARKER;
     use futures::StreamExt;
 
@@ -290,7 +290,7 @@ mod tests {
         let source = std::env::var("AI_STUDIO_DUMP_PDF").expect("set AI_STUDIO_DUMP_PDF to the PDF to dump");
         let target = std::env::var("AI_STUDIO_DUMP_OUT").expect("set AI_STUDIO_DUMP_OUT to the file to write");
 
-        use_bundled_pdfium();
+        assert!(pdfium_is_there(), "PDFium must be in `resources/libraries`");
 
         let mut stream = stream_pdf(&source, &ReadRange::default()).await.expect("the PDF must be readable");
         let mut pages = Vec::new();
@@ -373,12 +373,12 @@ mod tests {
         std::fs::write(path, pdf_of_objects(&objects_of_pdf_with_pages(pages), "")).expect("the PDF must be writable");
     }
 
-    /// The tests which read a PDF need PDFium, which the build script puts into `resources/libraries`,
-    /// so they run only when asked for: `cargo test pdf -- --include-ignored`.
     #[tokio::test]
-    #[ignore]
     async fn a_range_of_pages_of_a_pdf_reads_its_own_pages_only() {
-        use_bundled_pdfium();
+        if !pdfium_is_there() {
+            return;
+        }
+
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("Bericht ä 日本.pdf");
         write_pdf(&path, &["Ärger ß €", "é ø ş ł", "ж 日本 한", "a\u{0308}"]);
@@ -397,9 +397,11 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore]
     async fn a_range_behind_the_last_page_of_a_pdf_is_refused() {
-        use_bundled_pdfium();
+        if !pdfium_is_there() {
+            return;
+        }
+
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("report.pdf");
         write_pdf(&path, &["Ärger ß €", "é ø ş ł"]);
@@ -411,9 +413,11 @@ mod tests {
     /// The filter reads the pages next to a part, so a passage which starts on one page and ends on
     /// the next is removed from a part on either side of it.
     #[tokio::test]
-    #[ignore]
     async fn a_passage_across_two_pages_of_a_pdf_is_removed_on_either_side() {
-        use_bundled_pdfium();
+        if !pdfium_is_there() {
+            return;
+        }
+
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("report.pdf");
         write_pdf(&path, &["Ärger ß €", PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, "ж 日本 한"]);
@@ -434,9 +438,11 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore]
     async fn a_pdf_without_text_is_reported() {
-        use_bundled_pdfium();
+        if !pdfium_is_there() {
+            return;
+        }
+
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("scan.pdf");
         write_pdf(&path, &["", ""]);
@@ -447,9 +453,11 @@ mod tests {
     /// The file states that a password protects it. The values by which a reader checks the password
     /// fit none, so opening it without one fails as it does for a file a user protected.
     #[tokio::test]
-    #[ignore]
     async fn a_pdf_protected_with_a_password_is_reported() {
-        use_bundled_pdfium();
+        if !pdfium_is_there() {
+            return;
+        }
+
         let mut objects = objects_of_pdf_with_pages(&["Ärger ß €"]);
         objects.push(format!("<< /Filter /Standard /V 1 /R 2 /P -4 /O <{owner}> /U <{user}> >>", owner = "11".repeat(32), user = "22".repeat(32)));
 

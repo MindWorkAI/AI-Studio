@@ -894,10 +894,11 @@ jobs:
           # directories, notices and tokenizers, are in the repository and need nothing.
           #
           # This job never bundles anything and never starts the app; it compiles, tests and lints
-          # the Rust code, and no test opens either file. Empty stand-ins are therefore enough,
-          # while publishing the sidecar and downloading the library would cost minutes for files
-          # nobody here reads. Should a Rust test ever need the real library, this job has to
-          # deploy it the way build_main does instead of placing a stand-in.
+          # the Rust code, and no test opens either file: the tests which read a PDF end at once
+          # without the library, see `pdfium_is_there` in `file_data/test_support.rs`, and run on
+          # the computers of the developers. Empty stand-ins are therefore enough, while publishing
+          # the sidecar and downloading the library would cost minutes. To run those tests here as
+          # well, this job has to deploy the library the way build_main does.
           mkdir -p "app/MindWork AI Studio/bin/dist"
           touch "app/MindWork AI Studio/bin/dist/mindworkAIStudioServer-x86_64-unknown-linux-gnu"
           chmod +x "app/MindWork AI Studio/bin/dist/mindworkAIStudioServer-x86_64-unknown-linux-gnu"

@@ -1010,12 +1010,11 @@ mod tests {
         crate::file_data::test_support::pdf_of_objects(&objects, "")
     }
 
-    /// Needs PDFium, which the build script puts into `resources/libraries`, so it runs only when
-    /// asked for: `cargo test the_outline_of_a_pdf -- --ignored`.
     #[tokio::test]
-    #[ignore]
     async fn the_outline_of_a_pdf_lists_its_bookmarks_with_their_pages() {
-        crate::file_data::test_support::use_bundled_pdfium();
+        if !crate::file_data::test_support::pdfium_is_there() {
+            return;
+        }
 
         let outline = outline_of_file("Bericht.pdf", &pdf_with_bookmarks(), |_| {}).await.expect("the outline must be made");
         assert_eq!((outline.format.as_str(), outline.unit, outline.unit_count, outline.has_more), ("pdf", ReadUnit::Page, Some(2), false));

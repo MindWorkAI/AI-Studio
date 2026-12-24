@@ -1,13 +1,18 @@
 //! What the tests of the modules of `file_data` share: files of every format, reading them through
 //! `extract_data`, and summing up what arrives.
 
+use std::io::Write;
 use std::num::NonZeroUsize;
 use std::path::Path;
+use std::sync::OnceLock;
 use crate::file_data::pipeline::extract_data;
 use crate::file_data::query::ExtractDataQuery;
+use crate::pandoc::PandocProcessBuilder;
 use axum::extract::Query;
 use axum::response::IntoResponse;
 use base64::{Engine as _, engine::general_purpose};
+use pdfium_render::prelude::Pdfium;
+use tokio::sync::OnceCell;
 
 /// Reads a file of the given bytes through `extract_data` and returns the codes of its errors.
 pub(super) async fn error_codes_of(file_name: &str, bytes: &[u8]) -> Vec<String> {
@@ -452,11 +457,53 @@ pub(super) fn assert_noisy_image_arrived(embedded: &EmbeddedImage, media_type: O
     assert_eq!((picture.width(), picture.height()), (NOISY_IMAGE_SIZE, NOISY_IMAGE_SIZE));
 }
 
-/// Lets the tests find PDFium, which ships next to the runtime and is not on the loader path during
-/// a test. The build script puts it into `resources/libraries`.
-pub(super) fn use_bundled_pdfium() {
-    let library_directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/libraries");
-    *crate::pdfium::PDFIUM_LIB_PATH.lock().expect("the path of PDFium must be settable") = Some(library_directory.to_string_lossy().to_string());
+/// Lets the tests find PDFium, which ships next to the runtime and is not on the loader path during a
+/// test, and returns whether it is there. The build script puts it into `resources/libraries`, while
+/// the pipeline checks the code without it. A test which needs it ends at once without it.
+pub(super) fn pdfium_is_there() -> bool {
+    static IS_THERE: OnceLock<bool> = OnceLock::new();
+    *IS_THERE.get_or_init(|| {
+        let library_directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/libraries");
+        if !Pdfium::pdfium_platform_library_name_at_path(&library_directory).exists() {
+            report_missing_tool("PDFium");
+            return false;
+        }
+
+        *crate::pdfium::PDFIUM_LIB_PATH.lock().expect("the path of PDFium must be settable") = Some(library_directory.to_string_lossy().to_string());
+        true
+    })
+}
+
+/// Lets the tests find Pandoc, and returns whether it is there: the one in the data directory which
+/// `AI_STUDIO_TEST_DATA_DIRECTORY` names, or without it, the one the system has installed. A test which
+/// needs it ends at once without it.
+pub(super) async fn pandoc_is_there() -> bool {
+    static IS_THERE: OnceCell<bool> = OnceCell::const_new();
+    *IS_THERE.get_or_init(|| async {
+        crate::environment::DATA_DIRECTORY.get_or_init(|| {
+            std::env::var("AI_STUDIO_TEST_DATA_DIRECTORY")
+                .unwrap_or_else(|_| std::env::temp_dir().join("ai-studio-test-without-data").to_string_lossy().to_string())
+        });
+
+        let version = PandocProcessBuilder::new().add_argument("--version").build().command.output().await;
+        let is_there = version.is_ok_and(|output| output.status.success());
+        if !is_there {
+            report_missing_tool("Pandoc");
+        }
+
+        is_there
+    }).await
+}
+
+/// Names a tool which this computer lacks. Rust counts a test which ended without it as passed, so
+/// the quality gate reads the names from the file it asks for and tells which tests did not run.
+fn report_missing_tool(name: &str) {
+    let Some(report) = std::env::var_os("AI_STUDIO_MISSING_TEST_TOOLS") else {
+        return;
+    };
+
+    let mut report = std::fs::OpenOptions::new().create(true).append(true).open(report).expect("the report of the missing tools must be writable");
+    writeln!(report, "{name}").expect("the report of the missing tools must be writable");
 }
 
 /// The bytes of a PDF file of the given objects, numbered from 1, the first of which is its

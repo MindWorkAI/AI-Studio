@@ -126,7 +126,7 @@ async fn pandoc_found_readable_text(file_path: &str, from: &str, content: &str) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::file_data::test_support::{error_codes_of, events_of_part, extracted_events, summary_of, summary_of_part, unit, unit_texts_of};
+    use crate::file_data::test_support::{error_codes_of, events_of_part, extracted_events, pandoc_is_there, summary_of, summary_of_part, unit, unit_texts_of};
 
     /// Pandoc would hold an HTML file this large in memory whole, and its tree on top, so the file is
     /// refused before Pandoc starts. A Pandoc which started would fail differently, or not at all.
@@ -156,21 +156,12 @@ mod tests {
         assert_eq!(summary, vec!["Error RANGE_NOT_SUPPORTED"]);
     }
 
-    /// Lets the tests find Pandoc: the one in the data directory which `AI_STUDIO_TEST_DATA_DIRECTORY`
-    /// names, or without it, the one the system has installed.
-    fn use_pandoc_of_test() {
-        let data_directory = std::env::var("AI_STUDIO_TEST_DATA_DIRECTORY")
-            .unwrap_or_else(|_| std::env::temp_dir().join("ai-studio-test-without-data").to_string_lossy().to_string());
-
-        crate::environment::DATA_DIRECTORY.get_or_init(|| data_directory);
-    }
-
-    /// The tests which read a web page need Pandoc, see `use_pandoc_of_test`, so they run only when
-    /// asked for: `cargo test pandoc -- --include-ignored`.
     #[tokio::test]
-    #[ignore]
     async fn pandoc_turns_a_web_page_into_markdown() {
-        use_pandoc_of_test();
+        if !pandoc_is_there().await {
+            return;
+        }
+
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("Seite ä 日本.html");
         let page = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Titel</title></head><body><h1>Ärger ß €</h1><p>é ø ş ł <strong>ж 日本 한</strong> a\u{0308}</p></body></html>";
@@ -184,9 +175,11 @@ mod tests {
     /// A page which builds its text with scripts converts into structure without any text, which must
     /// not reach the AI as the content of the page.
     #[tokio::test]
-    #[ignore]
     async fn pandoc_finds_no_text_in_a_web_page_of_scripts() {
-        use_pandoc_of_test();
+        if !pandoc_is_there().await {
+            return;
+        }
+
         let page = "<!DOCTYPE html><html><body><div id=\"app\" class=\"root\"><div class=\"menu\"></div></div><script>start();</script></body></html>";
         assert_eq!(error_codes_of("app.html", page.as_bytes()).await, vec!["NO_TEXT_EXTRACTED"]);
     }
