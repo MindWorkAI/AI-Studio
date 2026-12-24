@@ -24,13 +24,11 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
 
     private const string CONTENT_ARGUMENT = "content";
 
-    private const string REFUSE = "refuse";
-    private const string OVERWRITE = "overwrite";
     private const string APPEND = "append";
 
     private const int BUFFER_SIZE = 64 * 1024;
 
-    private static readonly string[] IF_EXISTS_VALUES = [REFUSE, OVERWRITE, APPEND];
+    private static readonly string[] IF_EXISTS_VALUES = [FileWritingToolCalls.REFUSE, FileWritingToolCalls.OVERWRITE, APPEND];
 
     public string ImplementationKey => ToolSelectionRules.WRITE_FILE_TOOL_ID;
 
@@ -49,9 +47,8 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
         SettingsOwnerId = FilesToolSettingsFields.OWNER_ID,
         SettingsSchema = FileWritingSettingsFields.AddTo(ToolSettingsSchemaBuilder.Create()).Build(),
         SystemPromptInstructions = """
-                                   Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, CSV, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken.
+                                   Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, CSV, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
                                    - Pass the whole text of the file in `content`, without a code fence around it.
-                                   - By default, the tool never touches an existing file. When the file exists and the user did not say what to do with it, choose another name. Set `if_exists` to `overwrite` only when the user wants the existing file replaced.
                                    - For a long text, write the first part, then add the others with `if_exists` set to `append`. The text goes right behind the last character of the file, so end each part with a line break. In a CSV or TSV file, each part starts a new row.
                                    """,
         Function = new()
@@ -61,7 +58,7 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredString(FileWritingToolCalls.PATH_ARGUMENT, "The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the file extension, e.g., Reports/2026/Summary.md for the folder Reports.")
                 .RequiredString(CONTENT_ARGUMENT, "The text to write, exactly as it should stand in the file. It may be empty for a new file.")
-                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {REFUSE}, the default, leaves it as it is and reports an error; {OVERWRITE} replaces its whole content, which cannot be undone; {APPEND} adds the text to its end.", IF_EXISTS_VALUES)
+                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces its whole content, which cannot be undone; {APPEND} adds the text to its end.", IF_EXISTS_VALUES)
                 .Build(),
         },
     };
@@ -163,9 +160,9 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
     {
         var path = FileWritingAccess.ReadPath(arguments, FileWritingToolCalls.PATH_ARGUMENT);
         var content = ToolArgumentReader.ReadRequiredText(arguments, CONTENT_ARGUMENT);
-        var mode = ToolArgumentReader.ReadOptionalChoice(arguments, FileWritingToolCalls.IF_EXISTS_ARGUMENT, IF_EXISTS_VALUES, "to leave an existing file as it is") switch
+        var mode = ToolArgumentReader.ReadOptionalChoice(arguments, FileWritingToolCalls.IF_EXISTS_ARGUMENT, IF_EXISTS_VALUES, FileWritingToolCalls.WITHOUT_IF_EXISTS) switch
         {
-            OVERWRITE => FileWriteMode.OVERWRITE,
+            FileWritingToolCalls.OVERWRITE => FileWriteMode.OVERWRITE,
             APPEND => FileWriteMode.APPEND,
             _ => FileWriteMode.REFUSE,
         };

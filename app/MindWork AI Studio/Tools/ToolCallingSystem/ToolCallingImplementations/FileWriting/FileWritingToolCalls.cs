@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
@@ -24,6 +25,33 @@ internal static class FileWritingToolCalls
     /// The argument which says what to do when the file exists.
     /// </summary>
     public const string IF_EXISTS_ARGUMENT = "if_exists";
+
+    /// <summary>
+    /// The value of that argument, and its default, which leaves an existing file as it is.
+    /// </summary>
+    public const string REFUSE = "refuse";
+
+    /// <summary>
+    /// The value of that argument which replaces an existing file.
+    /// </summary>
+    public const string OVERWRITE = "overwrite";
+
+    /// <summary>
+    /// What leaving that argument out does, completing "Leave it out ...".
+    /// </summary>
+    public const string WITHOUT_IF_EXISTS = "to leave an existing file as it is";
+
+    /// <summary>
+    /// The values of that argument for a tool which writes every file as a whole.
+    /// </summary>
+    public static readonly string[] WHOLE_FILE_VALUES = [REFUSE, OVERWRITE];
+
+    /// <summary>
+    /// Reads what a tool which writes every file as a whole does when the file exists.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <exception cref="ArgumentException">The argument is none of the offered values.</exception>
+    public static FileWriteMode ReadWholeFileMode(JsonElement arguments) => ToolArgumentReader.ReadOptionalChoice(arguments, IF_EXISTS_ARGUMENT, WHOLE_FILE_VALUES, WITHOUT_IF_EXISTS) is OVERWRITE ? FileWriteMode.OVERWRITE : FileWriteMode.REFUSE;
 
     /// <summary>
     /// Finds out where the tools may write in a chat right now.
@@ -72,8 +100,7 @@ internal static class FileWritingToolCalls
     /// <param name="bytes">How many bytes the call writes.</param>
     public static List<ToolCallSentence> Describe(FileWritePlan plan, long bytes)
     {
-        var target = plan.Target;
-        var path = ToolCallValue.OfPath(target.FullPath);
+        var path = ToolCallValue.OfPath(plan.Target.FullPath);
         List<ToolCallSentence> sentences = plan.Action switch
         {
             FileWriteAction.CREATE => [new(TB("The AI wants to create the file '{0}' with a size of {1}."), [path, SizeOf(bytes)])],
@@ -89,16 +116,45 @@ internal static class FileWritingToolCalls
             _ => [new(TB("The AI wants to add {0} to the end of the file '{1}', which exists already and takes {2}."), [SizeOf(bytes), path, SizeOf(plan.PreviousBytes)])],
         };
 
+        return [..sentences, ..DescribePlace(plan.Target)];
+    }
+
+    /// <summary>
+    /// Says what a call is about to do with a file whose size nobody knows yet, for the user who confirms it.
+    /// </summary>
+    /// <remarks>
+    /// An Office document takes its size only once it came about, and it comes about only once the user agreed. So the
+    /// confirmation names no size rather than one it guessed. Such a file is always written as a whole.
+    /// </remarks>
+    /// <param name="plan">What the call will do.</param>
+    public static List<ToolCallSentence> DescribeWithoutSize(FileWritePlan plan)
+    {
+        var path = ToolCallValue.OfPath(plan.Target.FullPath);
+        List<ToolCallSentence> sentences = plan.Action is FileWriteAction.CREATE
+            ? [new(TB("The AI wants to create the file '{0}'."), [path])]
+            :
+            [
+                new(TB("The AI wants to overwrite the file '{0}'."), [path]),
+                new(TB("The file takes {0} now."), [SizeOf(plan.PreviousBytes)]),
+                new(TB("Its previous content cannot be restored.")),
+            ];
+
+        return [..sentences, ..DescribePlace(plan.Target)];
+    }
+
+    /// <summary>
+    /// Says what the user should know about the place of a file, e.g., that its folder will be created.
+    /// </summary>
+    private static IEnumerable<ToolCallSentence> DescribePlace(FileWriteTarget target)
+    {
         if (FindLinkedPath(target) is { } linkedPath)
-            sentences.Add(new(TB("The path leads through a link, so the file really lies at '{0}'."), [ToolCallValue.OfPath(linkedPath)]));
+            yield return new(TB("The path leads through a link, so the file really lies at '{0}'."), [ToolCallValue.OfPath(linkedPath)]);
 
         if (Path.GetDirectoryName(target.FullPath) is { } folder && !Directory.Exists(folder))
-            sentences.Add(new(TB("The folder '{0}' does not exist yet, so it will be created."), [ToolCallValue.OfPath(folder)]));
+            yield return new(TB("The folder '{0}' does not exist yet, so it will be created."), [ToolCallValue.OfPath(folder)]);
 
         if (FileWritingAccess.IsLaunchable(target))
-            sentences.Add(new(TB("The system does not show a file of this type but runs it, as soon as somebody opens it.")));
-
-        return sentences;
+            yield return new(TB("The system does not show a file of this type but runs it, as soon as somebody opens it."));
     }
 
     /// <summary>

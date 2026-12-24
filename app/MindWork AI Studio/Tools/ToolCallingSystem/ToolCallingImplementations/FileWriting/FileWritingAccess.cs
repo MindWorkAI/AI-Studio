@@ -97,9 +97,9 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// </summary>
     /// <param name="target">The file.</param>
     /// <param name="mode">What to do when it exists.</param>
-    /// <param name="bytes">How many bytes the call writes.</param>
+    /// <param name="bytes">How many bytes the call writes; null as long as nobody knows, e.g., before a Word document came about. The limit then counts only once the file is written.</param>
     /// <exception cref="ToolExecutionBlockedException">The file exists and has to stay as it is, or it would become too large.</exception>
-    public FileWritePlan Plan(FileWriteTarget target, FileWriteMode mode, long bytes)
+    public FileWritePlan Plan(FileWriteTarget target, FileWriteMode mode, long? bytes)
     {
         var file = new FileInfo(target.PhysicalPath);
         if (!file.Exists)
@@ -124,10 +124,10 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
         }
     }
 
-    private void CheckSize(FileWriteTarget target, long bytes)
+    private void CheckSize(FileWriteTarget target, long? bytes)
     {
-        if (bytes > settings.MaxFileBytes)
-            throw FileWritingRefusals.TooLarge(target, bytes, settings.MaxFileBytes);
+        if (bytes is { } knownBytes && knownBytes > settings.MaxFileBytes)
+            throw FileWritingRefusals.TooLarge(target, knownBytes, settings.MaxFileBytes);
     }
 
     // The system may run the file by the name in the path or by the one a link leads to:
