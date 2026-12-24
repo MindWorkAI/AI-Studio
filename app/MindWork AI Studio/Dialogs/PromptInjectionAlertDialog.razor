@@ -38,73 +38,9 @@
         </MudStack>
 
         <MudCollapse Expanded="@this.showPromptInjectionInformation">
-            <MudPaper Outlined="true"
-                      Class="pa-4 mb-4">
-                @foreach (var result in this.Alert.Results)
-                {
-                    <MudGrid Class="mb-2">
-                        <MudItem xs="12" md="3">
-                            <MudStack>
-                                <MudIcon Icon="@AppIcons.CONTENT_SOURCE" />
-                                <MudJustifiedText Typo="Typo.subtitle2">
-                                    @T("Source type")
-                                </MudJustifiedText>
+            <PromptInjectionTable Records="@this.Alert.Results"/>
 
-                                <MudJustifiedText Typo="Typo.body2">
-                                    @result.Source.Kind.DisplayName
-                                </MudJustifiedText>
-                            </MudStack>
-                        </MudItem>
-
-                        <MudItem xs="12" md="4">
-                            <MudStack>
-                                <MudIcon Icon="@AppIcons.DOCUMENT"/>
-                                <MudJustifiedText Typo="Typo.subtitle2">
-                                    @T("Content source")
-                                </MudJustifiedText>
-
-                                <MudJustifiedText Typo="Typo.body2" Style="word-break:break-all;">
-                                    @result.Source.Label
-                                </MudJustifiedText>
-                            </MudStack>
-                        </MudItem>
-
-                        <MudItem xs="12" md="5">
-                            <MudStack>
-                                <MudIcon Icon="@AppIcons.WARNING"/>
-                                <MudJustifiedText Typo="Typo.subtitle2">
-                                    @T("Removed content")
-                                </MudJustifiedText>
-
-                                @foreach (var finding in result.Findings)
-                                {
-                                    <MudStack Spacing="0">
-                                        <MudJustifiedText Typo="Typo.body2">
-                                            <b>
-                                                @finding.Category.DisplayName
-                                            </b>
-                                        </MudJustifiedText>
-
-                                        <MudJustifiedText Typo="Typo.body2" Class="ml-4 mt-1">
-                                            @finding.Before<b>@finding.Removed</b>@finding.After
-                                        </MudJustifiedText>
-                                    </MudStack>
-                                }
-
-                                @* The runtime caps how many passages it describes, while it removes every one of them. *@
-                                @if (result.RedactedCount > result.Findings.Count)
-                                {
-                                    <MudJustifiedText Typo="Typo.body2" Class="mt-1">
-                                        @string.Format(T("And {0} more passages of the same kind."), result.RedactedCount - result.Findings.Count)
-                                    </MudJustifiedText>
-                                }
-                            </MudStack>
-                        </MudItem>
-                    </MudGrid>
-                }
-            </MudPaper>
-
-            <MudPaper Class="pa-4 mt-2" Outlined="true">
+            <MudPaper Class="pa-4 mt-4" Outlined="true">
                 <MudJustifiedText  Typo="Typo.body2" Class="mb-3">
                     @T("Prompt injection is a method used to manipulate AI systems such as chatbots. An attacker places misleading instructions in content so that the AI treats them as legitimate. This can cause the AI to ignore safeguards, expose private information, or generate harmful content.")
                 </MudJustifiedText>
