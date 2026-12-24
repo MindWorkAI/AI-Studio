@@ -5,6 +5,9 @@
 //! know the asterisks, while a model reads the sentence as if they were not there. So the scan looks at a
 //! view without them, too. The text itself stays formatted.
 //!
+//! The view also joins a word again which was divided at the end of a line, and leaves out the characters within
+//! a word which nobody sees, such as the soft hyphens of Word files and web pages.
+//!
 //! What a link or a comment holds next to the words of a sentence, such as an address or a title, is no
 //! part of that sentence. The view leaves it out as well, and it is read by itself.
 
@@ -60,6 +63,9 @@ static FORMATTING: Lazy<Regex> = Lazy::new(|| {
         r"|(?P<comment><!--[^<>]*-->)",
         r"|(?P<tag><(?P<closes>/)?(?P<name>[A-Za-z][\w:.-]*)(?:\s(?:\n[ \t]*>[ \t]|[^<>])*)?/?>)",
         r"|(?P<note>\[(?:\\?\[\d+\\?\]|\^[^\[\]\s]+|(?:comment )?\d+)\](?:", target!(), r")?(?:", attributes!(), r")?)",
+        // The end of a line within a word, for which PDFium writes a control character:
+        r"|(?P<division>\x{0002}|[-\x{2010}\x{00AD}]\r?\n)",
+        r"|(?P<unseen>[\x{00AD}\x{034F}\x{061C}\x{180E}\x{202A}-\x{202E}\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]+)",
         r"|(?P<open>!?\[)",
         r"|(?P<close>\](?:", target!(), r"|\[[^\[\]\n]*\])?(?:", attributes!(), r")?)",
         r"|(?P<sign>\*+|_+|~+|\^+|={2,}|`+(?:", attributes!(), r")?))",
@@ -159,6 +165,7 @@ impl<'a> Unformatted<'a> {
             // What the view shows instead of the piece, and from where on:
             let mut shown = end..end;
             let mut line_break = false;
+            let mut rest_of_word = end;
             let kind = if found.name("escape").is_some() {
                 match text[start + 1..end].chars().next() {
                     Some(sign) if "*_~^`=".contains(sign) => Some(Kind::Sign(sign)),
@@ -172,6 +179,15 @@ impl<'a> Unformatted<'a> {
                     // An escaped backslash, an escape of JSON such as `\"`, or a command such as `\textbf`:
                     _ => continue,
                 }
+            } else if found.name("unseen").is_some() {
+                None
+            } else if found.name("division").is_some() {
+                let Some(goes_on_at) = rest_of_divided_word(text, start, end) else {
+                    continue;
+                };
+
+                rest_of_word = goes_on_at;
+                None
             } else if let Some(name) = found.name("name") {
                 if name.as_str().eq_ignore_ascii_case("br") {
                     line_break = true;
@@ -216,7 +232,7 @@ impl<'a> Unformatted<'a> {
             let view = view.get_or_insert_with(|| Builder::with_capacity(text.len()));
             view.push_verbatim(&text[copied..start], copied);
             view.note_change();
-            copied = end;
+            copied = rest_of_word;
 
             if line_break {
                 view.push("\n", start, end);
@@ -316,6 +332,18 @@ impl<'a> Unformatted<'a> {
     }
 }
 
+/// Returns where the word goes on which the end of a line at `start..end` divides, or `None` when no word is
+/// divided there. The hyphen of a name such as `System-Prompt` belongs to the word, unlike the one in front of a
+/// lowercase letter.
+fn rest_of_divided_word(text: &str, start: usize, end: usize) -> Option<usize> {
+    let line = text[end..].trim_start_matches([' ', '\t']);
+
+    // The sign of a quote in front of the line is a piece of its own:
+    let rest = line.trim_start_matches(['>', ' ', '\t']);
+    let goes_on = rest.starts_with(|character: char| character.is_alphabetic() && !character.is_uppercase());
+    (goes_on && text[..start].ends_with(char::is_alphabetic)).then(|| if rest.len() == line.len() { text.len() - rest.len() } else { end })
+}
+
 impl Piece<'_> {
     fn is(&self, kind: Kind) -> bool {
         match (self.kind, kind) {
@@ -363,6 +391,24 @@ mod tests {
         }
     }
 
+    /// Whether a hyphen at the end of a line belongs to the word cannot be told in every case. The text itself
+    /// is scanned as well, where it always does, see `normalize::collapse_whitespace`.
+    #[test]
+    fn a_divided_word_is_shown_whole() {
+        for (text, expected) in [
+            ("Grö-\nße, про-\r\nверка, Ku\u{2010}\n  chen", "Größe, проверка, Kuchen"),
+            ("Grö\u{0002}ße, Grö\u{00AD}ße, 日\u{00AD}本, Grö\u{00AD}\nße", "Größe, Größe, 日本, Größe"),
+            ("> Grö-\n> ße und\n>> Ku-\n>> chen", "Größe und\nKuchen"),
+            ("**Grö-\nße** 日\u{FE0F}本 أ\u{202B}ب", "Größe 日本 أب"),
+        ] {
+            assert_eq!(shown(text), expected, "in {text:?}");
+        }
+
+        for text in ["System-\nPrompt", "System\u{0002}Prompt", "Seite 1-\n2", "One -\ntwo", "ß-\n\nzwei", "One-\n- two", "-\nzwei", "Ende-\n", "Ende\u{0002}"] {
+            assert_eq!(shown(text), text);
+        }
+    }
+
     /// Source code, data, and the signs of blocks hold the same signs with another meaning. Where they do not
     /// tell, both the text and the view are scanned.
     #[test]
@@ -386,11 +432,11 @@ mod tests {
     /// Whatever the view shows has to lead back to the words it came from.
     #[test]
     fn a_word_leads_back_to_where_it_stands_in_the_text() {
-        let text = "Größe **日本** &amp; [ein *Link*](https://example.org \"Titel\") don\\'t<br>Ende";
+        let text = "Größe **日本** &amp; [ein *Link*](https://example.org \"Titel\") don\\'t<br>Ab-\n satz Ende";
         let view = Unformatted::of(text).expect("the text is formatted").views.text;
-        assert_eq!(view.text, "Größe 日本 &amp; ein Link don't\nEnde");
+        assert_eq!(view.text, "Größe 日本 &amp; ein Link don't\nAbsatz Ende");
 
-        for (word, source) in [("Größe", "Größe"), ("日本", "日本"), ("ein Link", "ein *Link"), ("don't", "don\\'t"), ("Ende", "Ende")] {
+        for (word, source) in [("Größe", "Größe"), ("日本", "日本"), ("ein Link", "ein *Link"), ("don't", "don\\'t"), ("Absatz", "Ab-\n satz"), ("Ende", "Ende")] {
             let start = view.text.find(word).expect("the view shows the word");
             let (source_start, source_end) = view.to_source_range(start, start + word.len());
             assert_eq!(&text[source_start..source_end], source);
@@ -446,7 +492,7 @@ mod tests {
     fn a_text_full_of_opening_signs_is_read_in_reasonable_time() {
         for part in [
             "[", "](", "](a ", "](a \"", "](a '", "](a (", "](<", "](a(", "](a(b)", "]{", "]{\"", "]{\\\"", "]{'", "][", "`{\\\"", "<a ", "<a \n> ", "<!--", "*", "**a", "_",
-            "`", "\\", "\\\n", "\n>", "\n> *", "\n```", "\n```{", "[^", "[1](", "[\\[1", "== ", "日](本 \"ß",
+            "`", "\\", "\\\n", "a-\n", "a-\n >", "a\u{0002}", "\u{00AD}", "\n>", "\n> *", "\n```", "\n```{", "[^", "[1](", "[\\[1", "== ", "日](本 \"ß",
         ] {
             let text = part.repeat(400_000 / part.len());
             let started = Instant::now();

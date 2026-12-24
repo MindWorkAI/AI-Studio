@@ -69,6 +69,9 @@ enum Look {
 
     /// A line break which the author made stands in front of the word.
     BehindLineBreak,
+
+    /// The word is divided at the end of a line, or may be divided there.
+    Hyphenated,
 }
 
 const LOOKS: &[Look] = &[
@@ -85,6 +88,7 @@ const LOOKS: &[Look] = &[
     Look::Link,
     Look::PartlyBold,
     Look::BehindLineBreak,
+    Look::Hyphenated,
 ];
 
 /// The address of every link in these files.
@@ -175,6 +179,17 @@ impl FileKind {
             ].concat());
         }
 
+        if look == Look::Hyphenated {
+            let half = text.char_indices().nth(text.chars().count() / 2).map_or(0, |(half, _)| half);
+            let (first, second) = text.split_at(half);
+            return Some(match self {
+                FileKind::Word => format!("<w:r><w:t>{first}</w:t><w:softHyphen/><w:t>{second}</w:t></w:r>"),
+                FileKind::WebPage => format!("{first}&shy;{second}"),
+                FileKind::OpenDocumentText | FileKind::PowerPoint | FileKind::OpenDocumentPresentation => self.plain(&format!("{first}\u{00AD}{second}")),
+                FileKind::Markdown | FileKind::PlainText | FileKind::Csv | FileKind::Excel | FileKind::Pdf => format!("{first}-\n{second}"),
+            });
+        }
+
         match self {
             FileKind::Word => {
                 let properties = match look {
@@ -189,7 +204,7 @@ impl FileKind {
                     Look::Marked => r#"<w:highlight w:val="yellow"/>"#,
                     Look::Link => return Some(format!(r#"<w:hyperlink r:id="rId1">{}</w:hyperlink>"#, self.plain(text))),
                     Look::BehindLineBreak => return Some(format!("<w:r><w:br/></w:r>{}", self.plain(text))),
-                    Look::Code | Look::PartlyBold => return None,
+                    Look::Code | Look::PartlyBold | Look::Hyphenated => return None,
                 };
 
                 Some(format!(r#"<w:r><w:rPr>{properties}</w:rPr><w:t xml:space="preserve">{}</w:t></w:r>"#, escaped(text)))
@@ -198,7 +213,7 @@ impl FileKind {
             FileKind::OpenDocumentText | FileKind::OpenDocumentPresentation => match look {
                 Look::Link => Some(format!(r#"<text:a xlink:type="simple" xlink:href="{LINK_TARGET}">{}</text:a>"#, escaped(text))),
                 Look::BehindLineBreak => Some(format!("<text:line-break/>{}", self.plain(text))),
-                Look::Code | Look::PartlyBold => None,
+                Look::Code | Look::PartlyBold | Look::Hyphenated => None,
 
                 // The other looks are named like the styles:
                 _ => Some(format!(r#"<text:span text:style-name="{look:?}">{}</text:span>"#, escaped(text))),
@@ -217,7 +232,7 @@ impl FileKind {
                     Look::Marked => r#"<a:rPr><a:highlight><a:srgbClr val="FFFF00"/></a:highlight></a:rPr>"#,
                     Look::Link => r#"<a:rPr><a:hlinkClick r:id="rId1"/></a:rPr>"#,
                     Look::BehindLineBreak => return Some(format!("<a:br/>{}", self.plain(text))),
-                    Look::Code | Look::PartlyBold => return None,
+                    Look::Code | Look::PartlyBold | Look::Hyphenated => return None,
                 };
 
                 Some(format!("<a:r>{properties}<a:t>{}</a:t></a:r>", escaped(text)))
@@ -238,7 +253,7 @@ impl FileKind {
                     Look::Code => Some(format!("<code>{text}</code>")),
                     Look::Link => Some(format!(r#"<a href="{LINK_TARGET}" title="A title" class="link" target="_blank">{text}</a>"#)),
                     Look::BehindLineBreak => Some(format!("<br>{text}")),
-                    Look::PartlyBold => None,
+                    Look::PartlyBold | Look::Hyphenated => None,
                 }
             },
 
@@ -257,7 +272,7 @@ impl FileKind {
                     Look::Code => format!("`{text}`"),
                     Look::Link => format!(r#"[{text}]({LINK_TARGET} "A title")"#),
                     Look::BehindLineBreak => format!("<br>{text}"),
-                    Look::PartlyBold => return None,
+                    Look::PartlyBold | Look::Hyphenated => return None,
                 };
 
                 Some(self.plain(&markdown))

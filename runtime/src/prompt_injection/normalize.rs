@@ -184,8 +184,10 @@ impl Builder {
 
 /// Collapses every run of whitespace into a single space and lowercases the text.
 ///
-/// A typographic apostrophe becomes a straight one: the phrases are written with that, while word
-/// processors turn it into the other whatever key somebody presses.
+/// A typographic apostrophe becomes a straight one, and so does a typographic hyphen: the phrases are
+/// written with these, while word processors turn an apostrophe into the other whatever key somebody
+/// presses. A hyphen at the end of a line belongs to its word, and so does the character which PDFium
+/// writes there. `formatting::Unformatted` reads the words without it.
 ///
 /// The phrase list is written with single spaces, so this is what makes a phrase match
 /// text that was line-wrapped, double-spaced, or split across a PDF line break.
@@ -205,13 +207,16 @@ pub fn collapse_whitespace(text: &str) -> MappedText {
 
         if let Some(start) = whitespace_start.take() {
             // Leading whitespace cannot be part of a phrase and is dropped entirely:
-            if previous.is_some_and(|previous| !is_written_without_spaces(previous) && !is_written_without_spaces(character)) {
+            let is_within_word = previous.is_some_and(is_hyphen) && text[start..index].contains('\n') && text[..start].trim_end_matches(is_hyphen).ends_with(char::is_alphabetic);
+            if !is_within_word && previous.is_some_and(|previous| !is_written_without_spaces(previous) && !is_written_without_spaces(character)) {
                 builder.push(" ", start, index);
             }
         }
 
         if matches!(character, '\u{2019}' | '\u{02BC}') {
             builder.push("'", index, index + character.len_utf8());
+        } else if is_hyphen(character) {
+            builder.push("-", index, index + character.len_utf8());
         } else {
             builder.push_lowercase(character, index);
         }
@@ -220,6 +225,12 @@ pub fn collapse_whitespace(text: &str) -> MappedText {
     }
 
     builder.finish()
+}
+
+/// Whether a character is a hyphen: the one of every keyboard, the typographic one, the one at which no line may
+/// end, and the control character by which PDFium says that a hyphen stood at the end of a line.
+fn is_hyphen(character: char) -> bool {
+    matches!(character, '-' | '\u{2010}' | '\u{2011}' | '\u{0002}')
 }
 
 /// Whether a character belongs to Chinese or Japanese, including the punctuation of both.
@@ -856,6 +867,24 @@ mod tests {
     fn collapses_whitespace_runs_to_single_spaces() {
         let mapped = collapse_whitespace("Ignore   ALL\n\tprevious  instructions");
         assert_eq!(mapped.text, "ignore all previous instructions");
+    }
+
+    #[test]
+    fn a_hyphen_at_the_end_of_a_line_stays_within_its_word() {
+        for (source, expected) in [
+            ("System-\nPrompt, ci-\r\n  dessus", "system-prompt, ci-dessus"),
+            ("Größe\u{0002}L, Größe\u{2011}L, Größe\u{2010}\nL", "größe-l, größe-l, größe-l"),
+            ("One -\ntwo, vor- und\nnach-\t\nher - ja", "one - two, vor- und nach-her - ja"),
+            ("vor- Ort", "vor- ort"),
+        ] {
+            assert_eq!(collapse_whitespace(source).text, expected, "in {source:?}");
+        }
+
+        let source = "Der System-\nPrompt.";
+        let mapped = collapse_whitespace(source);
+        let start = mapped.text.find("system-prompt").expect("the word stays whole");
+        let (start, end) = mapped.to_source_range(start, start + "system-prompt".len());
+        assert_eq!(&source[start..end], "System-\nPrompt");
     }
 
     /// A line of a PDF ends anywhere in such a sentence, since there is no space between its words.
