@@ -25,6 +25,9 @@ mod route;
 pub mod search;
 
 #[cfg(test)]
+mod filter_tests;
+
+#[cfg(test)]
 mod test_support;
 
 pub use error::{ExtractionError, ExtractionErrorCode};

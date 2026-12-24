@@ -1,4 +1,5 @@
 use super::*;
+use super::ordinary_texts::{ARTICLES, CONVERTED_WEB_PAGES, OrdinaryText, STORIES, WEB_PAGES};
 use base64::{engine::general_purpose, Engine as _};
 
 /// Splits a text into chunks of a given size, at character boundaries but inside words as well.
@@ -189,6 +190,26 @@ fn harmless_passages_from_real_documents_are_left_alone() {
         );
 
         assert_eq!(&result, passage, "text was altered: {passage:?}");
+    }
+}
+
+/// Whole texts in every language of the phrase list, a few times larger than what one scan looks at.
+/// They arrive as they are, whether the reader hands over a line, a page, or the whole text at once.
+/// Only the invisible characters vanish which some of the articles hold: spaces without a width and
+/// marks for the direction of the text.
+#[test]
+fn ordinary_texts_in_every_language_are_left_alone() {
+    for OrdinaryText { name, text } in ARTICLES.iter().chain(STORIES).chain(WEB_PAGES).chain(CONVERTED_WEB_PAGES) {
+        let expected = text.replace(['\u{200B}', '\u{200F}'], "");
+        let (result, report) = sanitize_text(text);
+        assert!(report.is_empty(), "false positive in {name}: {:?}", report.findings);
+        assert!(result == expected, "{name} was altered");
+
+        for chunk_size in [80, 2_000, 30_000] {
+            let (result, report) = sanitize_in_chunks(text, chunk_size);
+            assert!(report.is_empty(), "false positive in {name} in chunks of {chunk_size} bytes: {:?}", report.findings);
+            assert!(result == expected, "{name} was altered in chunks of {chunk_size} bytes");
+        }
     }
 }
 

@@ -264,8 +264,7 @@ pub(in crate::file_data) async fn stream_pdf(file_path: &str, range: &ReadRange)
 mod tests {
     use super::*;
     use std::num::NonZeroUsize;
-    use std::path::Path;
-    use crate::file_data::test_support::{ends_with_a_finding, error_codes_of, events_of_part, extracted_events, PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, pdf_of_objects, pdfium_is_there, summary_of, unit, unit_texts_of};
+    use crate::file_data::test_support::{ends_with_a_finding, error_codes_of, events_of_part, extracted_events, objects_of_pdf_with_pages, PASSAGE_BEFORE_THE_CUT, PASSAGE_BEHIND_THE_CUT, pdf_of_objects, pdfium_is_there, summary_of, unit, unit_texts_of, write_pdf};
     use crate::prompt_injection::REDACTION_MARKER;
     use futures::StreamExt;
 
@@ -328,49 +327,6 @@ mod tests {
         assert_eq!(pages_of_part(&part(None, Some(3)), 412), 1..=3);
         assert!(pages_of_part(&part(Some(413), None), 412).is_empty(), "a part behind the last page reads nothing");
         assert!(pages_of_part(&ReadRange::default(), 0).is_empty());
-    }
-
-    /// A stream of a PDF file with the given content.
-    fn pdf_stream(content: &str) -> String {
-        format!("<< /Length {length} >>\nstream\n{content}\nendstream", length = content.len())
-    }
-
-    /// The objects of a PDF file with the given pages, each with one line of text. The font has no
-    /// glyphs of its own: a table maps each code of the text to its character, which is all a reader of
-    /// the text needs. The characters must take one UTF-16 code unit each.
-    fn objects_of_pdf_with_pages(pages: &[&str]) -> Vec<String> {
-        const NUMBER_OF_SHARED_OBJECTS: usize = 5;
-
-        let mut characters: Vec<u16> = pages.iter().flat_map(|text| text.encode_utf16()).collect();
-        characters.sort_unstable();
-        characters.dedup();
-
-        let mapping: String = characters.iter().map(|unit| format!("<{unit:04X}> <{unit:04X}>\n")).collect();
-        let to_unicode = format!("/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Text def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange {count} beginbfchar\n{mapping}endbfchar endcmap end end", count = characters.len());
-
-        let page_object = |index: usize| NUMBER_OF_SHARED_OBJECTS + 1 + index * 2;
-        let kids: String = (0..pages.len()).map(|index| format!("{} 0 R ", page_object(index))).collect();
-
-        let mut objects = vec![
-            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
-            format!("<< /Type /Pages /Kids [{kids}] /Count {count} >>", count = pages.len()),
-            "<< /Type /Font /Subtype /Type0 /BaseFont /Text /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode 5 0 R >>".to_string(),
-            "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Text /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 1000 >>".to_string(),
-            pdf_stream(&to_unicode),
-        ];
-
-        for (index, text) in pages.iter().enumerate() {
-            let codes: String = text.encode_utf16().map(|unit| format!("{unit:04X}")).collect();
-            objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 200] /Resources << /Font << /F1 3 0 R >> >> /Contents {contents} 0 R >>", contents = page_object(index) + 1));
-            objects.push(pdf_stream(&if text.is_empty() { String::new() } else { format!("BT /F1 12 Tf 20 100 Td <{codes}> Tj ET") }));
-        }
-
-        objects
-    }
-
-    /// Writes a PDF file with the given pages, see `objects_of_pdf_with_pages`.
-    fn write_pdf(path: &Path, pages: &[&str]) {
-        std::fs::write(path, pdf_of_objects(&objects_of_pdf_with_pages(pages), "")).expect("the PDF must be writable");
     }
 
     #[tokio::test]

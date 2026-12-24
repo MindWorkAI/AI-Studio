@@ -1126,18 +1126,9 @@ mod tests {
 
     #[tokio::test]
     async fn the_outline_of_an_open_document_text_lists_its_headings() {
-        use zip::CompressionMethod::{Deflated, Stored};
-
-        let content = r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3"><office:body><office:text><text:h text:outline-level="1">Einleitung</text:h><text:p>Text</text:p><text:h text:outline-level="2">Ärger ß € é ø ş ł</text:h></office:text></office:body></office:document-content>"#;
-        let manifest = r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>"#;
-
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
         let path = directory.path().join("Bericht.odt");
-        crate::office_package::tests::write_package(&path, &[
-            ("mimetype", b"application/vnd.oasis.opendocument.text", Stored),
-            ("content.xml", content.as_bytes(), Deflated),
-            ("META-INF/manifest.xml", manifest.as_bytes(), Deflated),
-        ]);
+        crate::file_data::test_support::write_open_document_text(&path, r#"<text:h text:outline-level="1">Einleitung</text:h><text:p>Text</text:p><text:h text:outline-level="2">Ärger ß € é ø ş ł</text:h>"#);
 
         let outline = outline_of_path(&path).await;
         assert_eq!((outline.format.as_str(), outline.unit), ("odt", ReadUnit::EstimatedPage));
