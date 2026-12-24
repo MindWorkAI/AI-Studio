@@ -15,7 +15,7 @@ use once_cell::sync::Lazy;
 use regex::Regex;
 use serde::Deserialize;
 
-use super::normalize::collapse_whitespace;
+use super::normalize::{collapse_whitespace, without_one_hyphen};
 use super::wordings::{Spelling, Wordings};
 use super::FindingCategory;
 
@@ -370,9 +370,11 @@ pub static PHRASE_RULES: Lazy<PhraseRules> = Lazy::new(|| {
             // The phrases are matched against text that was already lowercased and had its
             // whitespace collapsed, so they have to arrive in the same shape.
             let lowered = collapse_whitespace(&phrase).text;
-            compact_patterns.push(lowered.replace(' ', ""));
-            patterns.push(lowered);
-            owners.push(owner);
+            for spelling in without_one_hyphen(&lowered).chain([lowered.clone()]) {
+                compact_patterns.push(spelling.replace(' ', ""));
+                patterns.push(spelling);
+                owners.push(owner);
+            }
         }
 
         rules.push((rule.id, rule.category));

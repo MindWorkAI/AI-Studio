@@ -13,7 +13,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use unicode_normalization::char::is_combining_mark;
 
-use super::normalize::{collapse_whitespace, is_written_without_spaces};
+use super::normalize::{collapse_whitespace, is_written_without_spaces, without_one_hyphen};
 
 /// The word lists and sentences, embedded at compile time like the phrase list.
 const WORDINGS_TOML: &str = include_str!("wordings.toml");
@@ -102,7 +102,10 @@ impl Wordings {
     /// Builds the wordings for a text of the given spelling. `rule_of` tells what the caller calls a rule.
     pub fn new(spelling: Spelling, rule_of: impl Fn(&str) -> usize) -> Self {
         let entries: BTreeMap<String, LanguageEntry> = toml::from_str(WORDINGS_TOML).expect("the embedded wordings must be valid TOML");
-        let spell = |words: &[String]| -> Vec<String> { words.iter().map(|word| spelling.spell(word)).collect() };
+        let spell = |words: &[String]| -> Vec<String> {
+            let spelled = words.iter().map(|word| spelling.spell(word));
+            spelled.flat_map(|word| without_one_hyphen(&word).chain([word.clone()]).collect::<Vec<_>>()).collect()
+        };
 
         let mut languages = Vec::new();
         let mut sentences = Vec::new();
@@ -117,7 +120,7 @@ impl Wordings {
                         let name = name.trim_end_matches('?');
                         let words = match name.strip_prefix('<').and_then(|name| name.strip_suffix('>')) {
                             Some(list) => spell(entry.words.get(list).unwrap_or_else(|| panic!("there is no list of words named {list:?}"))),
-                            None => vec![spelling.spell(name)],
+                            None => spell(&[name.to_string()]),
                         };
 
                         Part { words, is_optional }
