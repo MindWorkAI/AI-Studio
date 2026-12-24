@@ -202,12 +202,15 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     private readonly HashSet<PromptInjectionScanResult> recordedPromptInjections = [];
 
     /// <inheritdoc />
-    public void RecordPromptInjections(PromptInjectionScanResult result)
+    public bool RecordPromptInjections(PromptInjectionScanResult result)
     {
         lock (this.promptInjectionsLock)
         {
-            if (this.recordedPromptInjections.Add(result))
-                this.PromptInjections = this.PromptInjections.Including(result);
+            if (!this.recordedPromptInjections.Add(result))
+                return false;
+
+            this.PromptInjections = this.PromptInjections.Including(result);
+            return true;
         }
     }
 
@@ -1036,9 +1039,10 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     /// <summary>
     /// Builds the text the AI gets for this message, with the content of its attached documents and what the request says about its attached images.
     /// </summary>
-    /// <param name="reportingScope">The request this message is part of, which tells the user once about everything filtered out of its attachments, or null when the request reads no documents.</param>
+    /// <param name="reportingScope">The request this message is part of, which tells the user once about everything filtered out of its attachments, or null when the request has no attachments.</param>
+    /// <param name="namesWereReported">Whether the user heard about the names of the attachments before, as for every message but the one the AI answers.</param>
     /// <returns>The text for the AI.</returns>
-    public Task<string> PrepareTextContentForAI(PromptInjectionReportingScope? reportingScope) => this.PrepareTextContentForAI(reportingScope, Program.RUST_SERVICE, ChatProvenance.GetStoreAsync, () => Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>());
+    public Task<string> PrepareTextContentForAI(PromptInjectionReportingScope? reportingScope, bool namesWereReported = false) => this.PrepareTextContentForAI(reportingScope, Program.RUST_SERVICE, ChatProvenance.GetStoreAsync, () => Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>(), namesWereReported);
 
     /// <summary>
     /// Builds the text the AI gets for this message, with the content of its attached documents and what the request says about its attached images.
@@ -1050,14 +1054,17 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     /// text passes the prompt injection filter once more, see FilterStoredTextsAsync.<br/><br/>
     ///
     /// An image goes along as the text which AttachedImageService got for this request, already filtered. Without
-    /// one, the AI learns that it does not know the image, see AttachedImageBlocks.
+    /// one, the AI learns that it does not know the image, see AttachedImageBlocks.<br/><br/>
+    ///
+    /// The names of the attachments pass the filter with every request, since the chat keeps them as they are.
     /// </remarks>
-    /// <param name="reportingScope">The request this message is part of, which tells the user once about everything filtered out of its attachments, or null when the request reads no documents.</param>
+    /// <param name="reportingScope">The request this message is part of, which tells the user once about everything filtered out of its attachments, or null when the request has no attachments.</param>
     /// <param name="rustService">The runtime, which reads the documents without a stored text.</param>
     /// <param name="getProvenanceStore">Gets the provenance store, or null when there is none. It is asked only when a document has an entry.</param>
-    /// <param name="getPromptInjectionGuard">Gets the prompt injection filter, which is asked only when a document has a stored text.</param>
+    /// <param name="getPromptInjectionGuard">Gets the prompt injection filter, which is asked only when the message has attachments.</param>
+    /// <param name="namesWereReported">Whether the user heard about the names of the attachments before, as for every message but the one the AI answers.</param>
     /// <returns>The text for the AI.</returns>
-    internal async Task<string> PrepareTextContentForAI(PromptInjectionReportingScope? reportingScope, RustService rustService, Func<Task<ProvenanceStoreClient?>> getProvenanceStore, Func<PromptInjectionGuardService> getPromptInjectionGuard)
+    internal async Task<string> PrepareTextContentForAI(PromptInjectionReportingScope? reportingScope, RustService rustService, Func<Task<ProvenanceStoreClient?>> getProvenanceStore, Func<PromptInjectionGuardService> getPromptInjectionGuard, bool namesWereReported = false)
     {
         var sb = new StringBuilder();
         var attachmentWebAddresses = new HashSet<string>(StringComparer.Ordinal);
@@ -1107,11 +1114,12 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
                 }
 
                 //
-                // The document blocks are collected separately, so we only announce attached
-                // files when at least one of them could actually be read. Announcing files we
-                // then hand over as empty blocks makes the AI answer about an empty document.
+                // The documents are read first, so we only announce attached files when at least
+                // one of them could actually be read. Announcing files we then hand over as empty
+                // blocks makes the AI answer about an empty document.
                 //
-                var documentBlocks = new StringBuilder();
+                var readDocuments = new List<FileAttachment>(existingDocuments.Count);
+                var contents = new List<string>(existingDocuments.Count);
                 foreach(var document in existingDocuments)
                 {
                     var content = StoredTextOf(document);
@@ -1142,21 +1150,27 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
                         content = extraction.Content;
                     }
 
-                    documentBlocks.AppendLineLF();
-                    documentBlocks.AppendLineLF("---------------------------------------");
-                    documentBlocks.AppendLineLF(document.DescribeForAI());
-                    documentBlocks.AppendLineLF("File content:");
-                    documentBlocks.AppendLineLF("````");
-                    documentBlocks.AppendLineLF(content);
-                    documentBlocks.AppendLineLF("````");
-                    CollectWebAddresses(content);
+                    readDocuments.Add(document);
+                    contents.Add(content);
                 }
 
-                if (documentBlocks.Length > 0)
+                if (readDocuments.Count > 0)
                 {
                     sb.AppendLineLF();
                     sb.AppendLineLF("The following files are attached to this message:");
-                    sb.Append(documentBlocks);
+
+                    var descriptions = await getPromptInjectionGuard().SanitizeNamesAsync(readDocuments.ConvertAll(document => document.DescribeForAI()), reportingScope, namesWereReported);
+                    foreach (var (description, content) in descriptions.Zip(contents))
+                    {
+                        sb.AppendLineLF();
+                        sb.AppendLineLF("---------------------------------------");
+                        sb.AppendLineLF(description);
+                        sb.AppendLineLF("File content:");
+                        sb.AppendLineLF("````");
+                        sb.AppendLineLF(content);
+                        sb.AppendLineLF("````");
+                        CollectWebAddresses(content);
+                    }
                 }
 
                 var numImages = normalizedAttachments.Count(x => x is { IsImage: true, Exists: true });
@@ -1172,7 +1186,8 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
             if (images.Count > 0 && this.RuntimePreparedImages.Delivery is ImageDelivery.NOT_PREPARED)
                 LOGGER.LogError("A message with {ImageCount} attached images was sent although nobody prepared them for the request. The images stay out of it.", images.Count);
 
-            AttachedImageBlocks.Append(sb, images, this.RuntimePreparedImages);
+            if (AttachedImageBlocks.NamesForAI(images, this.RuntimePreparedImages) is { Count: > 0 } imageNames)
+                AttachedImageBlocks.Append(sb, images, await getPromptInjectionGuard().SanitizeNamesAsync(imageNames, reportingScope, namesWereReported), this.RuntimePreparedImages);
 
             // Only the descriptions, never the answers, see AttachedImageText:
             foreach (var imageText in this.RuntimePreparedImages.Texts.Values)

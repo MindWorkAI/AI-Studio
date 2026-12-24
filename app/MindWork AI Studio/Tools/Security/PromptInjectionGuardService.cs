@@ -82,9 +82,48 @@ public sealed class PromptInjectionGuardService(
     /// <returns>The contents with any suspicious passages removed, in the order they came in.</returns>
     public async Task<IReadOnlyList<string>> SanitizeAsync(IReadOnlyList<PromptInjectionText> texts, PromptInjectionReportingScope? reportingScope = null)
     {
-        var responses = await this.FilterAsync(texts, false, reportingScope);
+        var responses = await this.FilterAsync(texts, false, true, reportingScope);
         return texts.Select((text, index) => responses[index] is { } response ? response.SanitizedText : text.Text).ToArray();
     }
+
+    /// <summary>
+    /// Filters prompt injections out of the names of files, and puts them into the texts which name the files for a model.
+    /// </summary>
+    /// <remarks>
+    /// The one way for a file name into a prompt: whoever made the file chose its name. Several texts go to the runtime
+    /// in one request, so hand over all files of a message at once.
+    /// </remarks>
+    /// <param name="texts">The texts which name the files.</param>
+    /// <param name="reportingScope">The action the files belong to, or null when they belong to none.</param>
+    /// <param name="wasReported">
+    /// Whether the user heard about these names before, or is about to. A message keeps the names of its files, so every
+    /// further request of a chat filters them again, and the user would hear about each of them with every question.
+    /// </param>
+    /// <returns>The texts for the model, in the order they came in.</returns>
+    public async Task<IReadOnlyList<string>> SanitizeNamesAsync(IReadOnlyList<TextWithNames> texts, PromptInjectionReportingScope? reportingScope = null, bool wasReported = false)
+    {
+        var names = texts.SelectMany(text => text.TextsToFilter).ToList();
+        var responses = await this.FilterAsync(names, false, !wasReported, reportingScope);
+
+        var results = new List<string>(texts.Count);
+        var position = 0;
+        foreach (var text in texts)
+        {
+            var firstPosition = position;
+            results.Add(text.With(text.TextsToFilter.Select((name, index) => responses[firstPosition + index]?.SanitizedText ?? name.Text)));
+            position += text.TextsToFilter.Count;
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// Filters prompt injections out of the name of a file, and puts it into the text which names the file for a model.
+    /// </summary>
+    /// <param name="text">The text which names the file.</param>
+    /// <param name="reportingScope">The action the file belongs to, or null when it belongs to none.</param>
+    /// <returns>The text for the model.</returns>
+    public async Task<string> SanitizeNamesAsync(TextWithNames text, PromptInjectionReportingScope? reportingScope = null) => (await this.SanitizeNamesAsync([text], reportingScope))[0];
 
     /// <summary>
     /// Filters prompt injections out of several texts in one runtime request, and takes each text apart into
@@ -103,7 +142,7 @@ public sealed class PromptInjectionGuardService(
     /// <returns>The parts of each content, in the order the contents came in.</returns>
     public async Task<IReadOnlyList<IReadOnlyList<PromptInjectionTextPart>>> TakeApartAsync(IReadOnlyList<PromptInjectionText> texts, PromptInjectionReportingScope? reportingScope = null)
     {
-        var responses = await this.FilterAsync(texts, true, reportingScope);
+        var responses = await this.FilterAsync(texts, true, true, reportingScope);
         return texts.Select((text, index) => this.PartsOf(text, responses[index])).ToArray();
     }
 
@@ -124,9 +163,10 @@ public sealed class PromptInjectionGuardService(
     /// </summary>
     /// <param name="texts">The contents to filter, each with its source.</param>
     /// <param name="withParts">Whether each result also takes its content apart.</param>
+    /// <param name="reportsFindings">Whether the user hears about what was found.</param>
     /// <param name="reportingScope">The action the contents belong to, or null when they belong to none.</param>
     /// <returns>One result per content, in the order they came in; null for a content which was not checked, because it is empty or because the check could not run.</returns>
-    private async Task<IReadOnlyList<SanitizePromptInjectionsResponse?>> FilterAsync(IReadOnlyList<PromptInjectionText> texts, bool withParts, PromptInjectionReportingScope? reportingScope)
+    private async Task<IReadOnlyList<SanitizePromptInjectionsResponse?>> FilterAsync(IReadOnlyList<PromptInjectionText> texts, bool withParts, bool reportsFindings, PromptInjectionReportingScope? reportingScope)
     {
         //
         // Empty fields are common — many pages have no description or authors — and the runtime
@@ -181,7 +221,7 @@ public sealed class PromptInjectionGuardService(
             findingsBySource[source] = (aggregate.Findings, aggregate.RedactedCount + response.RedactedCount);
         }
 
-        if (findingsBySource.Count is 0)
+        if (findingsBySource.Count is 0 || !reportsFindings)
             return results;
 
         //
@@ -235,7 +275,9 @@ public sealed class PromptInjectionGuardService(
     /// source takes minutes, and a message sent meanwhile must not wait for it, nor end up in the
     /// same report.<br/><br/>
     /// Whoever keeps the results of the action gets this one right away, so an answer which was
-    /// stopped in the middle of its action still lists it.
+    /// stopped in the middle of its action still lists it. A result which an answer lists already is
+    /// not reported again: every round of a request with tools is an action of its own, and reads the
+    /// attachments of the message anew.
     /// </remarks>
     /// <param name="result">What was filtered out of the content.</param>
     /// <param name="reportingScope">The action the content belongs to, or null when it belongs to none.</param>
@@ -244,7 +286,9 @@ public sealed class PromptInjectionGuardService(
         if (!result.WasFiltered)
             return;
 
-        reportingScope?.Recorder?.RecordPromptInjections(result);
+        if (reportingScope?.Recorder?.RecordPromptInjections(result) is false)
+            return;
+
         lock (this.reportLock)
         {
             if (FindCollectingScope(reportingScope) is { } collectingScope)

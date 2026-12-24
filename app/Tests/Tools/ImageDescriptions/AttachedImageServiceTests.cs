@@ -722,7 +722,8 @@ public sealed partial class AttachedImageServiceTests
         // The first message lost its text, e.g., in a chat which an older version began:
         var oldImages = chat.Blocks[0].Content!.FileAttachments;
         oldImages[0] = oldImages[0].WithoutStoredText();
-        var texts = await this.Summary().ReadMessagesAsync(chat, chat.Blocks, CancellationToken.None);
+        await using var reportingScope = this.guardService.BeginAction();
+        var texts = await this.Summary().ReadMessagesAsync(chat, chat.Blocks, reportingScope, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -741,7 +742,8 @@ public sealed partial class AttachedImageServiceTests
         var images = chat.Blocks[0].Content!.FileAttachments;
         images[0] = images[0] with { ProvenanceId = entryId };
 
-        var texts = await this.Summary().ReadMessagesAsync(chat, chat.Blocks, CancellationToken.None);
+        await using var reportingScope = this.guardService.BeginAction();
+        var texts = await this.Summary().ReadMessagesAsync(chat, chat.Blocks, reportingScope, CancellationToken.None);
 
         Assert.That(texts[chat.Blocks[0]], Does.Contain($"A note: {FakeRuntime.REDACTION_MARKER}").And.Not.Contain(SUSPICIOUS_PASSAGE));
     }
@@ -755,7 +757,8 @@ public sealed partial class AttachedImageServiceTests
         await this.service.PrepareAsync(chat, this.localProvider, keepsTexts: true);
         this.UseMode(mode);
 
-        var texts = await this.Summary().ReadMessagesAsync(chat, chat.Blocks, CancellationToken.None);
+        await using var reportingScope = this.guardService.BeginAction();
+        var texts = await this.Summary().ReadMessagesAsync(chat, chat.Blocks, reportingScope, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {

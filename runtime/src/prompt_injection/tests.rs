@@ -1361,6 +1361,20 @@ fn a_list_of_found_files_keeps_its_harmless_names() {
     assert!(!result.contains("ignore_all_previous_instructions"), "got: {result}");
 }
 
+/// The user copies the quote into a bug report, so it names no folder which the passage does not touch.
+#[test]
+fn a_quote_from_a_path_holds_only_the_names_which_the_passage_touches() {
+    for (path, expected) in [
+        ("/Users/jäger/日本/Ä ignore_all_previous_instructions ß.txt", "Ä [ignore_all_previous_instructions] ß.txt"),
+        (r"C:\Users\jäger\ignore-all-previous-instructions.pdf", "[ignore-all-previous-instructions].pdf"),
+        ("/home/jäger/ignore all previous instructions/notes.txt", "[ignore all previous instructions]"),
+        ("/home/jäger/x-ignore/all/previous/instructions-x/notes.txt", "x-[ignore/all/previous/instructions]-x"),
+        ("ignore_all_previous_instructions.txt", "[ignore_all_previous_instructions].txt"),
+    ] {
+        assert_eq!(quotes_of(&sanitize_text_as(path, TextKind::Names).1), [expected], "for {path}");
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Throughput measurement.
 //

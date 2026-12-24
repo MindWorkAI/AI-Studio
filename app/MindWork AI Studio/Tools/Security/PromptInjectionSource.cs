@@ -85,6 +85,18 @@ public readonly record struct PromptInjectionSource(PromptInjectionSourceKind Ki
     public static PromptInjectionSource FileNames(string folderName) => new(PromptInjectionSourceKind.FILE_NAMES, folderName);
 
     /// <summary>
+    /// The name of one file which goes to the model along with its content, such as an attachment.
+    /// </summary>
+    /// <remarks>
+    /// Named after the file, since the user chose it and has to know which one it was.
+    /// </remarks>
+    /// <param name="filePath">The path of the file, or its name when nobody knows the path anymore.</param>
+    public static PromptInjectionSource FileName(string filePath) => new(PromptInjectionSourceKind.FILE_NAMES, filePath)
+    {
+        NotificationLabel = LastPartOf(filePath),
+    };
+
+    /// <summary>
     /// The last part of a path, whichever system wrote it: an ERI server may run on another one.
     /// </summary>
     private static string LastPartOf(string path)

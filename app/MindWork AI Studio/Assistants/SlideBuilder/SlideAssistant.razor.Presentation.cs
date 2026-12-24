@@ -402,22 +402,28 @@ public partial class SlideAssistant
     /// The pictures for the slides by their numbers, for the user's request.
     /// </summary>
     /// <remarks>
-    /// The names are those of the user's files, so they go with the request, like the paths of the
-    /// attached documents, rather than into the system prompt. By default, the texts which describe the
-    /// attached images follow the request, numbered on their own, see AttachedImageBlocks: the pictures
-    /// for the slides come first there, so both numbers match for them. The pictures of the library
-    /// follow in the numbering of PICTURES, but not among the images. A model which gets neither the
-    /// pictures nor their descriptions has only their names to go by.
+    /// The names are those of the user's files, so they pass the prompt injection filter and go with the
+    /// request, like the paths of the attached documents, rather than into the system prompt. By default,
+    /// the texts which describe the attached images follow the request, numbered on their own, see
+    /// AttachedImageBlocks: the pictures for the slides come first there, so both numbers match for them.
+    /// The pictures of the library follow in the numbering of PICTURES, but not among the images. A model
+    /// which gets neither the pictures nor their descriptions has only their names to go by.<br/><br/>
+    ///
+    /// Unless the images themselves go along, the request names each picture once more and reports what the
+    /// filter removed from its name, see AttachedImageBlocks.NamesForAI. The user hears about it only there.
     /// </remarks>
+    /// <param name="guardService">The prompt injection filter.</param>
+    /// <param name="promptInjectionScope">The request, which reports once what the filter removed.</param>
     /// <param name="pictures">The pictures taken at the start of the request, in the order the model numbers them.</param>
     /// <param name="delivery">What the model gets of the attached images.</param>
     /// <returns>The section of the request; empty without pictures.</returns>
-    internal static string PromptPictureList(IReadOnlyList<FileAttachment> pictures, ImageDelivery delivery)
+    internal static async Task<string> PromptPictureListAsync(PromptInjectionGuardService guardService, PromptInjectionReportingScope promptInjectionScope, IReadOnlyList<FileAttachment> pictures, ImageDelivery delivery)
     {
         if (pictures.Count == 0)
             return string.Empty;
 
-        var list = string.Join('\n',pictures.Select((picture, index) => $"- Picture {index + 1}: {picture.FileName}"));
+        var names = await guardService.SanitizeNamesAsync([..pictures.Select(picture => picture.NameForAI())], promptInjectionScope, wasReported: delivery is not ImageDelivery.NATIVE);
+        var list = string.Join('\n',names.Select((name, index) => $"- Picture {index + 1}: {name}"));
         var seeing = delivery switch
         {
             ImageDelivery.NATIVE => "The images attached to this request start with these pictures, in this order.",

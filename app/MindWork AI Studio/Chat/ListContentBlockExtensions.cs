@@ -53,12 +53,15 @@ public static class ListContentBlockExtensions
             //
             // One report for the whole request: every message of the conversation reads its attached
             // documents anew, all at the same time. Twenty documents must produce one dialog listing
-            // all of them, not twenty dialogs in a row. A request without documents has nothing to
+            // all of them, not twenty dialogs in a row. A request without attachments has nothing to
             // report, and needs no scope. The answer lists what was removed as well.
             //
-            await using var reportingScope = blocks.Any(block => block.Content is ContentText text && text.FileAttachments.MayContainDocuments())
+            await using var reportingScope = blocks.Any(block => block.Content is ContentText { FileAttachments.Count: > 0 })
                 ? Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>().BeginAction(recordInto: blocks.AnswerBeingWritten)
                 : null;
+
+            // The user heard about the names of earlier attachments with the message which brought them:
+            var messageToAnswer = blocks.LastOrDefault(block => block.Role is ChatRole.USER);
 
             var messageTaskList = new List<Task<IMessageBase>>(blocks.Count);
             foreach (var block in blocks)
@@ -128,7 +131,7 @@ public static class ListContentBlockExtensions
             // Local function to prepare the text of one message. An earlier answer of the model gets the
             // note of the tools and sources it rested on in front, see ToolCallHistoryNote.TextForModel.
             //
-            async Task<string> PrepareTextAsync(ContentBlock block, ContentText text) => ToolCallHistoryNote.TextForModel(block, await text.PrepareTextContentForAI(reportingScope));
+            async Task<string> PrepareTextAsync(ContentBlock block, ContentText text) => ToolCallHistoryNote.TextForModel(block, await text.PrepareTextContentForAI(reportingScope, namesWereReported: !ReferenceEquals(block, messageToAnswer)));
 
             //
             // Local function to prepare one image for the model. An image which cannot be prepared

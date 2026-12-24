@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 
+using AIStudio.Tools.Security;
+
 namespace AIStudio.Chat;
 
 /// <summary>
@@ -13,22 +15,34 @@ namespace AIStudio.Chat;
 internal static class AttachedImageBlocks
 {
     /// <summary>
+    /// How the text of a message names the attached images.
+    /// </summary>
+    /// <param name="images">The attached images, in the order of the message.</param>
+    /// <param name="prepared">What the request does with them.</param>
+    /// <returns>One text per image, whose names still have to pass the prompt injection filter; none when the images themselves go along, which say nothing about their names.</returns>
+    public static IReadOnlyList<TextWithNames> NamesForAI(IReadOnlyList<FileAttachment> images, PreparedImages prepared) => prepared.Delivery switch
+    {
+        ImageDelivery.NATIVE => [],
+        ImageDelivery.DESCRIBED => [..images.Select(image => image.DescribeForAI())],
+
+        _ => [..images.Select(image => image.NameForAI())],
+    };
+
+    /// <summary>
     /// Appends one block per image to the text of a message.
     /// </summary>
     /// <param name="text">The text of the message for the model.</param>
     /// <param name="images">The attached images, in the order of the message.</param>
-    /// <param name="prepared">What the request does with them.</param>
-    public static void Append(StringBuilder text, IReadOnlyList<FileAttachment> images, PreparedImages prepared)
+    /// <param name="names">The filtered texts of NamesForAI, one per image.</param>
+    /// <param name="prepared">What the request does with the images.</param>
+    public static void Append(StringBuilder text, IReadOnlyList<FileAttachment> images, IReadOnlyList<string> names, PreparedImages prepared)
     {
-        if (images.Count is 0 || prepared.Delivery is ImageDelivery.NATIVE)
-            return;
-
         text.AppendLineLF();
         if (prepared.Delivery is not ImageDelivery.DESCRIBED)
         {
             text.AppendLineLF("The following images are attached to this message. Neither the images nor a description of them reach you, so you do not know what they show:");
             for (var index = 0; index < images.Count; index++)
-                text.Append("- ").Append(NumberOf(prepared, index)).Append(": ").AppendLineLF(images[index].FileName);
+                text.Append("- ").Append(NumberOf(prepared, index)).Append(": ").AppendLineLF(names[index]);
 
             return;
         }
@@ -36,12 +50,11 @@ internal static class AttachedImageBlocks
         text.AppendLineLF("The following images are attached to this message. You get them as texts: another AI model looked at each image and described it. It may have missed or misread a detail.");
         for (var index = 0; index < images.Count; index++)
         {
-            var image = images[index];
             text.AppendLineLF();
             text.AppendLineLF("---------------------------------------");
             text.AppendLineLF(NumberOf(prepared, index));
-            text.AppendLineLF(image.DescribeForAI());
-            if (!prepared.Texts.TryGetValue(image.FilePath, out var imageText))
+            text.AppendLineLF(names[index]);
+            if (!prepared.Texts.TryGetValue(images[index].FilePath, out var imageText))
             {
                 text.AppendLineLF("There is no description of this image, so you do not know what it shows.");
                 continue;

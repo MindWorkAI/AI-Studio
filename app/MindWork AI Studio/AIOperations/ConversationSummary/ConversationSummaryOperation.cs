@@ -122,7 +122,15 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
         try
         {
             request.Progress?.Report(new(ConversationSummaryStep.READING_FILES, 0, 0));
-            var texts = await this.ReadMessagesAsync(sourceChat, plan.ToSummarize, token);
+            IReadOnlyDictionary<ContentBlock, string> texts;
+            IReadOnlyDictionary<ContentBlock, IReadOnlyList<string>> attachedFiles;
+
+            // One report for everything filtered out of the files, their names included, before the first request:
+            await using (var reportingScope = promptInjectionGuard.BeginAction())
+            {
+                texts = await this.ReadMessagesAsync(sourceChat, plan.ToSummarize, reportingScope, token);
+                attachedFiles = await this.NameAttachedFilesAsync(plan.ToRead, reportingScope);
+            }
 
             //
             // The last exchange goes along at its place in the conversation, marked, so that the
@@ -140,7 +148,7 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
             {
                 var keptMessage = kept.GetValueOrDefault(block, KeptMessage.NONE);
                 var text = keptMessage is KeptMessage.NONE ? texts[block] : ConversationSummaryInput.TextOfKeptMessage(block);
-                messages.Add(await this.CountAsync(provider, ConversationSummaryInput.Render(block, ++number, text, keptMessage), token));
+                messages.Add(await this.CountAsync(provider, ConversationSummaryInput.Render(block, ++number, text, attachedFiles[block], keptMessage), token));
             }
 
             // The summary has to fit into the window of the model which writes it and of the one which continues with it:
@@ -271,8 +279,7 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// <remarks>
     /// The images stay out, see RunAsync: the message holds the texts which the chat kept about
     /// them, or else the rendered message names them. Reading works on a copy of each message, so
-    /// the chat stays untouched. What the filter takes out of the files is reported once for all of
-    /// them, as for a request of the chat, see ListContentBlockExtensions.BuildMessagesAsync.<br/><br/>
+    /// the chat stays untouched.<br/><br/>
     ///
     /// An earlier answer of the AI starts with the note of AI Studio about the tools it called and
     /// the sources it used, as in every request of the chat, see ToolCallHistoryNote.TextForModel.
@@ -281,15 +288,12 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// </remarks>
     /// <param name="chat">The chat the messages belong to.</param>
     /// <param name="blocks">The messages to summarize.</param>
+    /// <param name="reportingScope">The action of the summary, which reports once what the filter took out of the files.</param>
     /// <param name="token">Ends the reading between two messages.</param>
     /// <returns>The texts by their blocks.</returns>
-    internal async Task<IReadOnlyDictionary<ContentBlock, string>> ReadMessagesAsync(ChatThread chat, IReadOnlyList<ContentBlock> blocks, CancellationToken token)
+    internal async Task<IReadOnlyDictionary<ContentBlock, string>> ReadMessagesAsync(ChatThread chat, IReadOnlyList<ContentBlock> blocks, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         var texts = new Dictionary<ContentBlock, string>(ReferenceEqualityComparer.Instance);
-        await using var reportingScope = attachedImageService.HasKeptTexts(blocks) || blocks.Any(block => block.Content is ContentText text && text.FileAttachments.MayContainDocuments())
-            ? promptInjectionGuard.BeginAction()
-            : null;
-
         var imageTexts = await attachedImageService.ReadKeptTextsAsync(chat, blocks, reportingScope);
         foreach (var block in blocks)
         {
@@ -312,6 +316,24 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
         }
 
         return texts;
+    }
+
+    /// <summary>
+    /// Names the files attached to the messages, as the AI which writes the summary reads them.
+    /// </summary>
+    /// <param name="blocks">The messages which the AI reads.</param>
+    /// <param name="reportingScope">The action of the summary, which reports once what the filter took out of the names.</param>
+    /// <returns>The names by the blocks; none for a message without files.</returns>
+    private async Task<IReadOnlyDictionary<ContentBlock, IReadOnlyList<string>>> NameAttachedFilesAsync(IReadOnlyList<ContentBlock> blocks, PromptInjectionReportingScope reportingScope)
+    {
+        var names = new Dictionary<ContentBlock, IReadOnlyList<string>>(ReferenceEqualityComparer.Instance);
+        foreach (var block in blocks)
+        {
+            var attachments = (block.Content as ContentText)?.FileAttachments ?? [];
+            names[block] = await promptInjectionGuard.SanitizeNamesAsync(attachments.ConvertAll(attachment => attachment.NameWithKindForAI()), reportingScope);
+        }
+
+        return names;
     }
 
     /// <summary>

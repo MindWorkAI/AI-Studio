@@ -15,7 +15,14 @@ public sealed class PromptInjectionResults : IPromptInjectionRecorder
     private readonly ConcurrentQueue<PromptInjectionScanResult> results = new();
 
     /// <inheritdoc />
-    public void RecordPromptInjections(PromptInjectionScanResult result) => this.results.Enqueue(result);
+    /// <remarks>
+    /// Keeps every result, equal ones included: two parts of a content may hold the same passage.
+    /// </remarks>
+    public bool RecordPromptInjections(PromptInjectionScanResult result)
+    {
+        this.results.Enqueue(result);
+        return true;
+    }
 
     /// <summary>
     /// Notes everything collected for whoever keeps the results of an action, without reporting it once more.

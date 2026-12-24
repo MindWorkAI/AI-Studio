@@ -227,12 +227,13 @@ public partial class SlideAssistant
         if (library.Pictures.Count == 0)
             return string.Empty;
 
-        var list = string.Join('\n',library.Pictures.Select((picture, index) => $"- Picture {firstNumber + index}: {picture.Name}{(picture.IsIcon ? " (icon)" : string.Empty)}"));
-        var sanitizedList = await guardService.SanitizeAsync(list, PromptInjectionSource.FileContent(folderPath), promptInjectionScope);
+        var source = PromptInjectionSource.FileNames(folderPath);
+        var names = await guardService.SanitizeNamesAsync([..library.Pictures.Select(picture => new TextWithNames(source, picture.IsIcon ? "{0} (icon)" : "{0}", picture.Name))], promptInjectionScope);
+        var list = string.Join('\n',names.Select((name, index) => $"- Picture {firstNumber + index}: {name}"));
         return $"""
 
                 # PICTURE_LIBRARY
-                {sanitizedList}
+                {list}
                 """;
     }
 

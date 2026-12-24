@@ -56,9 +56,10 @@ public static class ConversationSummaryInput
     /// <param name="block">The block of the message. It must be one which the message builder sends, see ChatCompressionPlan.</param>
     /// <param name="number">The number of the message in the conversation, counted from 1.</param>
     /// <param name="text">The text of the message: the one the AI received in the chat, with the content of its documents, or the bare text of a message of the last exchange.</param>
+    /// <param name="attachedFiles">The names of its attached files, which passed the prompt injection filter, see FileAttachmentExtensions.NameWithKindForAI.</param>
     /// <param name="kept">Whether the message follows the summary word for word.</param>
     /// <returns>The message as the AI reads it.</returns>
-    public static string Render(ContentBlock block, int number, string text, KeptMessage kept)
+    public static string Render(ContentBlock block, int number, string text, IReadOnlyList<string> attachedFiles, KeptMessage kept)
     {
         var sb = new StringBuilder();
         sb.Append(CultureInfo.InvariantCulture, $"[Message {number}, {RoleName(block.Role)}, {block.Time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}");
@@ -77,9 +78,8 @@ public static class ConversationSummaryInput
         sb.Append(text.Trim());
         sb.Append('\n');
 
-        var attachments = (block.Content as ContentText)?.FileAttachments ?? [];
-        if (attachments.Count > 0)
-            sb.Append("Attached files: ").Append(string.Join(", ", attachments.Select(Describe))).Append('\n');
+        if (attachedFiles.Count > 0)
+            sb.Append("Attached files: ").Append(string.Join(", ", attachedFiles)).Append('\n');
 
         return sb.ToString();
     }
@@ -222,15 +222,5 @@ public static class ConversationSummaryInput
         ChatRole.SYSTEM => "system",
 
         _ => "unknown",
-    };
-
-    private static string Describe(FileAttachment attachment) => attachment switch
-    {
-        ManagedTranscriptAttachment transcript => $"{transcript.OriginalFileName} (transcript)",
-        ManagedWebDocumentAttachment webDocument => $"{webDocument.FileName} (loaded by the AI from {webDocument.SourceAddress})",
-        { Type: FileAttachmentType.IMAGE } => $"{attachment.FileName} (image)",
-        { Type: FileAttachmentType.AUDIO } => $"{attachment.FileName} (audio)",
-
-        _ => attachment.FileName,
     };
 }

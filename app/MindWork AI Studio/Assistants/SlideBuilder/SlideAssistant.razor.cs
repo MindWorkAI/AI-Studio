@@ -573,7 +573,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         };
     }
 
-    private async Task<string> PromptLoadDocumentsContent(PromptInjectionReportingScope promptInjectionScope)
+    private async Task<string> PromptLoadDocumentsContent(PromptInjectionGuardService guardService, PromptInjectionReportingScope promptInjectionScope)
     {
         if (this.loadedDocumentPaths.Count == 0)
             return string.Empty;
@@ -619,11 +619,12 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
                 await this.MessageBus.SendWarning(new(AppIcons.FILE_TYPE_MISMATCH, extraction.ToExtensionMismatchUserMessage(document.FileName)));
             }
 
+            var description = await guardService.SanitizeNamesAsync(document.DescribeForAI(), promptInjectionScope);
             var fileContent = extraction.Content;
             sb.AppendLineLF($"""
-                           
+
                            ## DOCUMENT {numDocuments}:
-                           {document.DescribeForAI()}
+                           {description}
                            Content:
                            ```
                            {fileContent}
@@ -712,11 +713,13 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         string documentContent;
         string layouts;
         string templateSlides;
+        string pictures;
         string pictureLibrary;
         var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
         await using (var promptInjectionScope = guardService.BeginAction())
         {
-            documentContent = await this.PromptLoadDocumentsContent(promptInjectionScope);
+            documentContent = await this.PromptLoadDocumentsContent(guardService, promptInjectionScope);
+            pictures = await PromptPictureListAsync(guardService, promptInjectionScope, imageAttachments, this.AttachedImageService.Check(this.ProviderSettings, this.RestrictionsOfForm, this.Component).Delivery);
             layouts = await PromptLayoutsAsync(guardService, promptInjectionScope, catalog, plannedTemplatePath);
             templateSlides = await PromptTemplateSlidesAsync(guardService, promptInjectionScope, catalog, plannedTemplatePath, chosenTemplateSlideUses);
             pictureLibrary = await PromptPictureLibraryAsync(guardService, promptInjectionScope, library, firstLibraryNumber, this.pictureLibraryPath);
@@ -737,7 +740,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
              
              {documentContent}
              {layouts}
-             {PromptPictureList(imageAttachments, this.AttachedImageService.Check(this.ProviderSettings, this.RestrictionsOfForm, this.Component).Delivery)}
+             {pictures}
              {pictureLibrary}
              {templateSlides}
              {PromptPlaceholderList(placeholders)}

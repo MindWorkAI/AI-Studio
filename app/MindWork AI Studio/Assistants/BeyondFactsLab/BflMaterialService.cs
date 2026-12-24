@@ -246,7 +246,9 @@ public sealed class BflMaterialService(BeyondFactsLabStore store, RustService ru
 
         if (kind is BflMaterialKind.IMAGE)
         {
-            if (!await this.AddImageAsync(projectId, path, name, size, hash))
+            if (await this.AddImageAsync(projectId, path, name, size, hash))
+                await this.ReportNameAsync(path, name, promptInjectionScope);
+            else
                 knownHashes.Remove(hash);
 
             return;
@@ -263,6 +265,7 @@ public sealed class BflMaterialService(BeyondFactsLabStore store, RustService ru
             return;
         }
 
+        await this.ReportNameAsync(path, name, promptInjectionScope);
         var material = new BflMaterial
         {
             Name = name,
@@ -295,6 +298,18 @@ public sealed class BflMaterialService(BeyondFactsLabStore store, RustService ru
             await messageBus.SendError(new(AppIcons.SAVE_FAILED, string.Format(TA("AI Studio could not save the material '{0}'. Please try again."), name)));
         }
     }
+
+    /// <summary>
+    /// Tells the person when the name of a file contains a possible prompt injection.
+    /// </summary>
+    /// <remarks>
+    /// The material keeps the name as it is, since the person knows the file by it. Every prompt with the material
+    /// filters it anew, without reporting it again, see BflConversationService.ReadMaterialsAsync.
+    /// </remarks>
+    /// <param name="path">The file.</param>
+    /// <param name="name">The name of the file as the person knows it.</param>
+    /// <param name="promptInjectionScope">The action the file is read for.</param>
+    private Task ReportNameAsync(string path, string name, PromptInjectionReportingScope promptInjectionScope) => guardService.SanitizeNamesAsync(new TextWithNames(PromptInjectionSource.FileName(path), "{0}", name), promptInjectionScope);
 
     /// <summary>
     /// Prepares an image for models and adds the copy to the material of a preparation.

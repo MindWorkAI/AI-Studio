@@ -16,5 +16,6 @@ public interface IPromptInjectionRecorder
     /// Called right when the content was filtered, from any thread, and several calls may overlap.
     /// </remarks>
     /// <param name="result">What was filtered out of the content.</param>
-    public void RecordPromptInjections(PromptInjectionScanResult result);
+    /// <returns>False when an equal result was noted before, so the user has heard about it already.</returns>
+    public bool RecordPromptInjections(PromptInjectionScanResult result);
 }

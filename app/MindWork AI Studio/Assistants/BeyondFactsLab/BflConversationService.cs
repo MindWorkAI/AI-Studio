@@ -3,6 +3,7 @@ using AIStudio.Chat.Embedded;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.ImageDescriptions;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Assistants.BeyondFactsLab;
@@ -25,8 +26,9 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// <param name="messageBus">The message bus, for errors.</param>
 /// <param name="toolRegistry">The registry of the tools, which tells the chats what they can do on the web.</param>
 /// <param name="attachedImageService">Tells whether a model gets the images of the material, or descriptions of them.</param>
+/// <param name="promptInjectionGuard">The prompt injection filter, which the names of the material pass on their way into a prompt.</param>
 /// <param name="logger">The logger.</param>
-public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedChatService chatService, SettingsManager settingsManager, MessageBus messageBus, ToolRegistry toolRegistry, AttachedImageService attachedImageService, ILogger<BflConversationService> logger)
+public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedChatService chatService, SettingsManager settingsManager, MessageBus messageBus, ToolRegistry toolRegistry, AttachedImageService attachedImageService, PromptInjectionGuardService promptInjectionGuard, ILogger<BflConversationService> logger)
 {
     /// <summary>
     /// The request which lets the model open the conversation of a step. The person does not see it.
@@ -456,25 +458,33 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// <summary>
     /// Reads as much of each material as its share allows, and no more.
     /// </summary>
+    /// <remarks>
+    /// The texts passed the prompt injection filter when the person added the files, and the names pass it here. The person
+    /// heard about them back then, see BflMaterialService, so nothing is reported again.
+    /// </remarks>
     /// <param name="projectId">The ID of the preparation.</param>
     /// <param name="shares">The share of each material.</param>
     /// <returns>What the prompt carries of each material which could be read.</returns>
     private async Task<IReadOnlyList<BflMaterialExcerpt>> ReadMaterialsAsync(Guid projectId, IReadOnlyList<BflMaterialShare> shares)
     {
         List<BflMaterialExcerpt> excerpts = [];
-        foreach (var share in shares)
+        if (shares.Count is 0)
+            return excerpts;
+
+        var names = await promptInjectionGuard.SanitizeNamesAsync([.. shares.Select(share => new TextWithNames(PromptInjectionSource.FileName(share.Material.Name), "{0}", share.Material.Name))], wasReported: true);
+        foreach (var (share, name) in shares.Zip(names))
         {
             // An image has no text; the prompt names it and says whether it goes along:
             if (share.Material.Kind is BflMaterialKind.IMAGE)
             {
-                excerpts.Add(new(share, string.Empty));
+                excerpts.Add(new(share, name, string.Empty));
                 continue;
             }
 
             try
             {
                 var text = await store.ReadMaterialTextAsync(projectId, share.Material.MaterialId, share.Characters);
-                excerpts.Add(new(share, share.IsComplete ? text : BflMaterialBudget.EndAtLineEnd(text)));
+                excerpts.Add(new(share, name, share.IsComplete ? text : BflMaterialBudget.EndAtLineEnd(text)));
             }
             catch (InvalidDataException exception)
             {

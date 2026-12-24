@@ -104,7 +104,19 @@ pub fn sentence_around(text: &str, start: usize, end: usize, reading: Reading, i
 
 /// Returns the bounds of the sentence around the passage at `start..end` of `text`, with the sign
 /// which ends it, and no more than `REACH_BYTES` on each side.
+///
+/// Of a path, these are the bounds of the folders or the file which the passage touches. The quote
+/// is copied into bug reports, and the folders above tell the name of the user.
 pub fn sentence_bounds(text: &str, start: usize, end: usize, reading: Reading) -> (usize, usize) {
+    if reading != Reading::Prose {
+        let reach_before = floor_char_boundary(text, start.saturating_sub(REACH_BYTES));
+        let reach_after = ceil_char_boundary(text, end + REACH_BYTES);
+        return (
+            text[reach_before..start].rfind(['/', '\\', '\n']).map_or(reach_before, |offset| reach_before + offset + 1),
+            text[end..reach_after].find(['/', '\\', '\n']).map_or(reach_after, |offset| end + offset),
+        );
+    }
+
     // The passage may hold the sign itself, so the search begins with its last character:
     let last = floor_char_boundary(text, end.saturating_sub(1)).max(start);
     let sentence_end = end_of_sentence(text, last, reading);

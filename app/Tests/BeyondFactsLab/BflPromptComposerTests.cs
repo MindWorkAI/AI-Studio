@@ -334,8 +334,8 @@ public sealed class BflPromptComposerTests
     public void AShortenedMaterialSaysHowMuchOfItIsThere()
     {
         var material = new BflMaterial { MaterialId = Guid.NewGuid(), Name = "Paper.pdf", TextLength = 1_000 };
-        var shortened = new BflMaterialExcerpt(new(material, 400), "Der Anfang");
-        var missing = new BflMaterialExcerpt(new(new BflMaterial { MaterialId = Guid.NewGuid(), Name = "Buch.pdf", TextLength = 1_000 }, 0), string.Empty);
+        var shortened = new BflMaterialExcerpt(new(material, 400), material.Name, "Der Anfang");
+        var missing = new BflMaterialExcerpt(new(new BflMaterial { MaterialId = Guid.NewGuid(), Name = "Buch.pdf", TextLength = 1_000 }, 0), "Buch.pdf", string.Empty);
 
         var prompt = BflPromptComposer.Compose(PARTS, BflStep.FRAMEWORK, new Dictionary<BflStep, BflStepFormData>(), [shortened, missing], "Deutsch");
 
@@ -378,7 +378,7 @@ public sealed class BflPromptComposerTests
     public void AnImageSaysWhetherItGoesAlong(BflImageDelivery delivery, string expected)
     {
         var image = new BflMaterial { MaterialId = Guid.NewGuid(), Name = "Poster.png", Kind = BflMaterialKind.IMAGE };
-        var prompt = BflPromptComposer.Compose(PARTS, BflStep.FRAMEWORK, new Dictionary<BflStep, BflStepFormData>(), [new(new(image, 0, delivery), string.Empty)], "Deutsch");
+        var prompt = BflPromptComposer.Compose(PARTS, BflStep.FRAMEWORK, new Dictionary<BflStep, BflStepFormData>(), [new(new(image, 0, delivery), image.Name, string.Empty)], "Deutsch");
 
         using (Assert.EnterMultipleScope())
         {
@@ -391,7 +391,7 @@ public sealed class BflPromptComposerTests
     public void ARecordingIsMarkedAsATranscript()
     {
         var recording = new BflMaterial { MaterialId = Guid.NewGuid(), Name = "Interview.mp3", Kind = BflMaterialKind.RECORDING, TextLength = 10 };
-        var prompt = BflPromptComposer.Compose(PARTS, BflStep.FRAMEWORK, new Dictionary<BflStep, BflStepFormData>(), [new(new(recording, 10), "Guten Tag.")], "Deutsch");
+        var prompt = BflPromptComposer.Compose(PARTS, BflStep.FRAMEWORK, new Dictionary<BflStep, BflStepFormData>(), [new(new(recording, 10), recording.Name, "Guten Tag.")], "Deutsch");
 
         Assert.That(prompt, Does.Contain("## Material 1: „Interview.mp3“\n(Das Transkript einer Aufnahme."));
     }
@@ -400,7 +400,7 @@ public sealed class BflPromptComposerTests
     public void AMaterialWhoseEndTheLabLeftOutSaysSo()
     {
         var book = new BflMaterial { MaterialId = Guid.NewGuid(), Name = "Buch.pdf", TextLength = 10, IsShortened = true };
-        var prompt = BflPromptComposer.Compose(PARTS, BflStep.FRAMEWORK, new Dictionary<BflStep, BflStepFormData>(), [new(new(book, 10), "Kapitel 1.")], "Deutsch");
+        var prompt = BflPromptComposer.Compose(PARTS, BflStep.FRAMEWORK, new Dictionary<BflStep, BflStepFormData>(), [new(new(book, 10), book.Name, "Kapitel 1.")], "Deutsch");
 
         using (Assert.EnterMultipleScope())
         {
@@ -417,7 +417,7 @@ public sealed class BflPromptComposerTests
         Assert.Throws<FormatException>(() => BflPromptComposer.ComposeOnboarding(parts, "Deutsch"));
     }
 
-    private static BflMaterialExcerpt Excerpt(string name, string text, int textLength) => new(new(new BflMaterial { MaterialId = Guid.NewGuid(), Name = name, TextLength = textLength }, textLength), text);
+    private static BflMaterialExcerpt Excerpt(string name, string text, int textLength) => new(new(new BflMaterial { MaterialId = Guid.NewGuid(), Name = name, TextLength = textLength }, textLength), name, text);
 
     /// <summary>
     /// Gets a file of the lab's prompts as the composer inserts it: trimmed and with LF line breaks.

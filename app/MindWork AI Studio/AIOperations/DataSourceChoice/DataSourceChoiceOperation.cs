@@ -5,6 +5,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 
 namespace AIStudio.AIOperations.DataSourceChoice;
@@ -15,7 +16,7 @@ namespace AIStudio.AIOperations.DataSourceChoice;
 /// <remarks>
 /// The classic RAG process runs it before it searches, see AISrcSelWithDynHeur.
 /// </remarks>
-public sealed class DataSourceChoiceOperation(ILogger<DataSourceChoiceOperation> logger, SettingsManager settingsManager, DataSourceDescriptionService descriptionService) : AIOperationBase<DataSourceChoiceRequest, DataSourceChoiceResult>(logger, settingsManager)
+public sealed class DataSourceChoiceOperation(ILogger<DataSourceChoiceOperation> logger, SettingsManager settingsManager, DataSourceDescriptionService descriptionService, PromptInjectionGuardService guardService) : AIOperationBase<DataSourceChoiceRequest, DataSourceChoiceResult>(logger, settingsManager)
 {
     private const string JOB_DESCRIPTION =
         """
@@ -137,11 +138,13 @@ public sealed class DataSourceChoiceOperation(ILogger<DataSourceChoiceOperation>
             switch (dataSource)
             {
                 case DataSourceLocalDirectory localDirectory:
-                    availableDataSources.AppendLineLF($"- Id={dataSource.Id}, name='{localDirectory.Name}', type=local directory, path='{localDirectory.Path}'{descriptionPart}");
+                    var directoryPath = await guardService.SanitizeNamesAsync(new TextWithNames(PromptInjectionSource.FileName(localDirectory.Path), "{0}", localDirectory.Path), context.ReportingScope);
+                    availableDataSources.AppendLineLF($"- Id={dataSource.Id}, name='{localDirectory.Name}', type=local directory, path='{directoryPath}'{descriptionPart}");
                     break;
 
                 case DataSourceLocalFile localFile:
-                    availableDataSources.AppendLineLF($"- Id={dataSource.Id}, name='{localFile.Name}', type=local file, path='{localFile.FilePath}'{descriptionPart}");
+                    var filePath = await guardService.SanitizeNamesAsync(new TextWithNames(PromptInjectionSource.FileName(localFile.FilePath), "{0}", localFile.FilePath), context.ReportingScope);
+                    availableDataSources.AppendLineLF($"- Id={dataSource.Id}, name='{localFile.Name}', type=local file, path='{filePath}'{descriptionPart}");
                     break;
 
                 case IERIDataSource eriDataSource:

@@ -157,7 +157,7 @@ public sealed class BflSimulationPromptTests
     public async Task TheServiceLoadsWhomOnlyTheTestSituationPlays()
     {
         var store = new BeyondFactsLabStore(NullLogger<BeyondFactsLabStore>.Instance, new BflStorageOptions { DataDirectory = this.dataDirectory });
-        var service = new BflConversationService(store, null!, new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!, null!, null!, NullLogger<BflConversationService>.Instance);
+        var service = new BflConversationService(store, null!, new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!, null!, null!, null!, NullLogger<BflConversationService>.Instance);
         var created = await store.CreateAsync("Panel");
         var forms = Forms();
         await store.SaveFormAsync(created.ProjectId, BflStep.FRAMEWORK, forms[BflStep.FRAMEWORK]);

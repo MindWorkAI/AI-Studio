@@ -1,5 +1,11 @@
 using AIStudio.Chat;
+using AIStudio.Settings;
+using AIStudio.Tests.Tools;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Chat;
 
@@ -9,8 +15,27 @@ namespace AIStudio.Tests.Chat;
 [TestFixture]
 public sealed class ChatTranscriptTests
 {
+    private FakeRuntime runtime = null!;
+    private RustService rustService = null!;
+    private PromptInjectionGuardService guardService = null!;
+
+    [SetUp]
+    public void PrepareFilter()
+    {
+        this.runtime = new FakeRuntime("nothing here is suspicious");
+        this.rustService = new RustService(this.runtime);
+        this.guardService = new PromptInjectionGuardService(this.rustService, new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+    }
+
+    [TearDown]
+    public void DisposeFilter()
+    {
+        this.rustService.Dispose();
+        this.runtime.Dispose();
+    }
+
     [Test]
-    public void TheTranscriptHoldsTheVisibleMessagesInTheirOrder()
+    public async Task TheTranscriptHoldsTheVisibleMessagesInTheirOrder()
     {
         var thread = Thread(
             Block(ChatRole.USER, new ContentText { Text = "A hidden opening." }, hidden: true),
@@ -18,11 +43,11 @@ public sealed class ChatTranscriptTests
             Block(ChatRole.AI, new ContentText { Text = "<think>Let me read it.</think>The report says 42." }),
             Block(ChatRole.USER, new ContentText { Text = "Thanks." }));
 
-        Assert.That(ChatTranscript.Of(thread), Is.EqualTo("[User]\nSummarize the report.\n\n[Assistant]\nThe report says 42.\n\n[User]\nThanks."));
+        Assert.That(await this.TranscriptAsync(thread), Is.EqualTo("[User]\nSummarize the report.\n\n[Assistant]\nThe report says 42.\n\n[User]\nThanks."));
     }
 
     [Test]
-    public void ToolCallsAreOneShortLineWithoutTheirResults()
+    public async Task ToolCallsAreOneShortLineWithoutTheirResults()
     {
         var answer = new ContentText
         {
@@ -34,7 +59,7 @@ public sealed class ChatTranscriptTests
             ],
         };
 
-        var transcript = ChatTranscript.Of(Thread(Block(ChatRole.AI, answer)));
+        var transcript = await this.TranscriptAsync(Thread(Block(ChatRole.AI, answer)));
 
         using (Assert.EnterMultipleScope())
         {
@@ -45,7 +70,7 @@ public sealed class ChatTranscriptTests
     }
 
     [Test]
-    public void AttachedFilesAreNamedWithoutTheirContent()
+    public async Task AttachedFilesAreNamedWithoutTheirContent()
     {
         var message = new ContentText
         {
@@ -53,16 +78,18 @@ public sealed class ChatTranscriptTests
             FileAttachments = [new FileAttachment(FileAttachmentType.DOCUMENT, "report.pdf", "/tmp/report.pdf", 100), new FileAttachment(FileAttachmentType.DOCUMENT, "notes.md", "/tmp/notes.md", 10)],
         };
 
-        Assert.That(ChatTranscript.Of(Thread(Block(ChatRole.USER, message))), Is.EqualTo("[User]\nPlease check these.\n[Attached files: report.pdf, notes.md]"));
+        Assert.That(await this.TranscriptAsync(Thread(Block(ChatRole.USER, message))), Is.EqualTo("[User]\nPlease check these.\n[Attached files: report.pdf, notes.md]"));
     }
 
     [Test]
-    public void AChatWithoutVisibleMessagesHasAnEmptyTranscript()
+    public async Task AChatWithoutVisibleMessagesHasAnEmptyTranscript()
     {
         var thread = Thread(Block(ChatRole.AI, new ContentText { Text = "   " }), Block(ChatRole.USER, new ContentText { Text = "Hidden." }, hidden: true));
 
-        Assert.That(ChatTranscript.Of(thread), Is.Empty);
+        Assert.That(await this.TranscriptAsync(thread), Is.Empty);
     }
+
+    private Task<string> TranscriptAsync(ChatThread thread) => ChatTranscript.OfAsync(thread, this.guardService, null);
 
     private static ChatThread Thread(params ContentBlock[] blocks) => new() { Blocks = [.. blocks] };
 

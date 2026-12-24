@@ -717,7 +717,7 @@ public static class BflPromptComposer
             if (index > 0)
                 text.Append(LINE_BREAK);
 
-            text.Append($"## Material {index + 1}: „{material.Name}“").Append(LINE_BREAK);
+            text.Append($"## Material {index + 1}: „{excerpt.Name}“").Append(LINE_BREAK);
             if (material.Kind is BflMaterialKind.IMAGE)
             {
                 text.Append(excerpt.Share.Image switch
