@@ -110,7 +110,7 @@ settings schema: type=object, required=[]
 - maxFileMegabytes: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, folder=False, option source=, enum=[], description=
 - writeFolder: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, folder=True, option source=, enum=[], description=
 result filtering: NONE, execution timeout: none
-outbound data: NONE, enforces outbound data restriction: False, approval requirement: ALWAYS
+outbound data: CONFIGURED_SERVICE, enforces outbound data restriction: False, approval requirement: ALWAYS
 system prompt instructions:
 Use `create_document` to save a text as a Word document (`.docx`) or an OpenDocument text (`.odt`), e.g., a letter, a report, or minutes. The extension in `path` decides which of them it becomes. When the user names neither, choose `.docx`.
 - Pass the whole text of the document in `content` as Markdown, without a code fence around it. Its headings, lists, tables, and formulas become those of the document.

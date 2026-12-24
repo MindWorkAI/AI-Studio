@@ -3,10 +3,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.DocumentWriting;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.Word;
@@ -25,8 +27,10 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// The function knows about document templates only when the settings hold one which it can fill. The model then learns
 /// their names from its description, and their placeholders from Describe Document Template, see DocumentDrafter.
 /// </remarks>
-public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, AIGeneratedContentDisclosureService disclosureService, RustService rustService, ILogger<CreateDocumentTool> logger) : IToolImplementation
+public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, AIGeneratedContentDisclosureService disclosureService, DocumentTemplateFillingService fillingService, PromptInjectionGuardService guardService, RustService rustService, ILogger<CreateDocumentTool> logger) : IToolImplementation
 {
+    private readonly DocumentTemplateAITask aiTask = new(fillingService, guardService, settingsManager);
+
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(CreateDocumentTool).Namespace, nameof(CreateDocumentTool));
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(CreateDocumentTool).Namespace, nameof(CreateDocumentTool));
@@ -56,7 +60,8 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
     private const string TEMPLATE_INSTRUCTIONS =
         """
         - Name a document template in `template` when the user asks for one, or when its name shows that it is made for this document. The document is then always a Word document (`.docx`).
-        - A prepared template takes `content` where its placeholder `content` stands. Fill the other placeholders through `placeholders`, and the rows of its tables through `rows`. When it has no placeholder `content`, pass an empty text there. For any other template, pass the whole text in `content` and nothing else.
+        - A prepared template takes `content` where its placeholder `content` stands. Fill the other placeholders through `placeholders`, and the rows of its tables through `rows`. When it has no placeholder `content`, pass an empty text there.
+        - For any other template, pass the whole text in `content` and nothing else. Another AI model then decides what goes where in the template, so state every fact which the template asks for in the text, e.g., the date or the recipient.
         - Do not repeat in `content` what another placeholder shows, e.g., the title or the date.
         - Never make a value up. Leave out a placeholder whose value you do not know, and tell the user which ones are missing.
         - When the result lists `issues`, tell the user about those which matter for the document.
@@ -162,8 +167,8 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
     // The result holds only what the model wrote itself, and the size of the document:
     public ToolResultFiltering ResultFiltering => ToolResultFiltering.NONE;
 
-    // The document stays on this computer:
-    public ToolOutboundData OutboundData => ToolOutboundData.NONE;
+    // The document stays on this computer, but the text may go to the model which the settings choose for filling a template, see DocumentTemplateAITask:
+    public ToolOutboundData OutboundData => ToolOutboundData.CONFIGURED_SERVICE;
 
     // A file on the computer of the user, see IToolImplementation.ApprovalRequirement:
     public ToolApprovalRequirement ApprovalRequirement => ToolApprovalRequirement.ALWAYS;
@@ -205,8 +210,12 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
         try
         {
             var sentences = FileWritingToolCalls.DescribeWithoutSize(Plan(request, template, access));
-            if (template is not null)
-                sentences.Add(new(TB("The file gets its look from the document template '{0}'."), [ToolCallValue.Of(template.Name)]));
+            if (template is null)
+                return new(sentences);
+
+            sentences.Add(new(TB("The file gets its look from the document template '{0}'."), [ToolCallValue.Of(template.Name)]));
+            if (!await this.IsPreparedAsync(request, template, token))
+                sentences.AddRange(this.aiTask.Describe(context.ChatThread, context.Provider));
 
             return new(sentences);
         }
@@ -239,7 +248,7 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
         var template = this.FindTemplate(request);
         var target = Plan(request, template, access).Target;
         var format = FormatOf(request.Path);
-        using var document = await this.CreateAsync(request, template, format, target, token);
+        using var document = await this.CreateAsync(request, template, format, target, context, token);
         var bytes = new FileInfo(document.FilePath).Length;
         var outcome = await FileWriter.WriteAsync(access, target, request.Mode, context.ConfirmedRequirement, bytes, async (_, stream, writeToken) =>
         {
@@ -260,6 +269,9 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
         {
             JsonContent = result,
             WrittenFiles = [outcome.File],
+
+            // The issues quote the text of the document, and the model which wrote it must not vouch for an address in it:
+            WebAddressesCountAsGiven = false,
         };
     }
 
@@ -328,6 +340,19 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
     }
 
     /// <summary>
+    /// Whether the placeholders of the template say where the text goes, so that the call fills it without another model.
+    /// </summary>
+    /// <exception cref="ToolExecutionBlockedException">The file cannot be read, or the call names placeholders of a template which is not prepared.</exception>
+    private async Task<bool> IsPreparedAsync(CreateDocumentRequest request, NamedDocumentTemplate template, CancellationToken token)
+    {
+        var placeholders = await FillableDocumentTemplates.ReadAsync(template, documentTemplate => DocumentTemplatePlaceholderCheck.ReadAsync(documentTemplate, logger, token), logger);
+        if (placeholders.PlacesTheContent is true)
+            return true;
+
+        return request.Template is { NamesPlaceholders: true } ? throw DocumentTemplateRefusals.NotPrepared(template.Name) : false;
+    }
+
+    /// <summary>
     /// Checks that the tool can write a document of the type the path names.
     /// </summary>
     /// <returns>The format of the document.</returns>
@@ -357,10 +382,11 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
     /// <param name="template">Its document template; null without one.</param>
     /// <param name="format">Its format.</param>
     /// <param name="target">The file it is meant for, by which the messages name it.</param>
+    /// <param name="context">The call.</param>
     /// <param name="token">The cancellation token of the call.</param>
     /// <returns>The finished document. Disposing it removes the file.</returns>
     /// <exception cref="ToolExecutionBlockedException">No document came about.</exception>
-    private async Task<CreatedDocument> CreateAsync(CreateDocumentRequest request, NamedDocumentTemplate? template, FileExportFormat format, FileWriteTarget target, CancellationToken token)
+    private async Task<CreatedDocument> CreateAsync(CreateDocumentRequest request, NamedDocumentTemplate? template, FileExportFormat format, FileWriteTarget target, ToolExecutionContext context, CancellationToken token)
     {
         // Without a message to the user, who sees the refusal of the call:
         if (template is null && !(await Pandoc.CheckAvailabilityAsync(rustService, showMessages: false, showSuccessMessage: false)).IsAvailable)
@@ -369,16 +395,16 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
         StagedDocument? document = null;
         try
         {
-            var drafter = new DocumentDrafter(settingsManager, disclosureService, logger);
-            var draft = template is not null && request.Template is { } input ? await drafter.DraftAsync(request.Content, input, template, token) : drafter.Draft(request.Content);
+            var drafter = new DocumentDrafter(settingsManager, disclosureService, this.aiTask, logger);
+            var draft = template is not null && request.Template is { } input ? await drafter.DraftAsync(request.Content, input, template, context, token) : drafter.Draft(request.Content);
             document = StagedDocument.Create(format.FileExtension, logger);
             var result = await DocumentWriter.WriteAsync(new DocumentWriteRequest(draft.Markdown, draft.Disclosure, format, document.FilePath, draft.Template), rustService, logger, token);
 
             // Pandoc reports the cancellation as a failure:
             token.ThrowIfCancellationRequested();
 
-            // Without its plan, the document would hold the text, but none of the values the model passed:
-            if (template is not null && (result.LacksItsPlan || result.Outcome is DocumentWriteOutcome.TEMPLATE_CHANGED_MEANWHILE))
+            // Without the plan of the call, the document would hold the text, but none of the values the model passed:
+            if (template is not null && ((draft.IsFilledByTheCall && result.LacksItsPlan) || result.Outcome is DocumentWriteOutcome.TEMPLATE_CHANGED_MEANWHILE))
             {
                 logger.LogWarning("The document template '{TemplatePath}' could not be filled for the AI: {Outcome}, {FillOutcome}.", template.Template.FilePath, result.Outcome, result.FillResult?.Outcome);
                 throw DocumentTemplateRefusals.NotFilled(template.Name);
@@ -387,7 +413,7 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
             if (result.Outcome is not DocumentWriteOutcome.WRITTEN || !File.Exists(document.FilePath))
                 throw FileWritingRefusals.NotCreated(target);
 
-            return new(document, [..draft.Issues, ..IssuesOf(result)]);
+            return new(document, [..draft.Issues, ..CreatedDocumentIssues.Of(result, draft.Template?.Content)]);
         }
         catch (Exception exception)
         {
@@ -399,23 +425,5 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
             logger.LogError(exception, "Could not create the document '{FilePath}' for the AI.", target.PhysicalPath);
             throw FileWritingRefusals.NotCreated(target);
         }
-    }
-
-    /// <summary>
-    /// Says what a finished document lacks.
-    /// </summary>
-    /// <remarks>
-    /// Only how many values are missing, since the places may go by a text of the template, see WordFillResult.UnwrittenPlaces.
-    /// </remarks>
-    private static IEnumerable<string> IssuesOf(DocumentWriteResult result)
-    {
-        if (result.FillResult is { UnwrittenPlaces.Count: > 0 and var count })
-            yield return $"The document lacks some of the values ({count}), since the template marks their places in a way AI Studio cannot write into.";
-
-        if (result.FormulaOutcome is WordFormulaOutcome.NO_PANDOC)
-            yield return "The formulas of the document are still LaTeX, since only an up-to-date version of Pandoc turns them into formulas of Word, and this computer has none.";
-
-        if (result.FormulaOutcome is WordFormulaOutcome.FAILED)
-            yield return "The formulas of the document are still LaTeX, since they could not be turned into formulas of Word.";
     }
 }

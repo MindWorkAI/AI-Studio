@@ -184,8 +184,9 @@ public sealed class CreateDocumentFromTemplateTests : ToolRegistryTestBase
     }
 
     [Test]
-    public async Task ATemplateWhichIsNotPreparedTakesTheTextInPlaceOfItsBodyAndNothingElse()
+    public async Task WithoutTheAITaskATemplateWhichIsNotPreparedTakesTheTextInPlaceOfItsBodyAndNothingElse()
     {
+        this.SettingsManager.ConfigurationData.DocumentTemplateFilling.IsEnabled = false;
         var arguments = Arguments(LETTER, $"# Einladung\n\n{SENTENCE}");
 
         var outcome = await this.CallAsync(arguments);
@@ -197,7 +198,7 @@ public sealed class CreateDocumentFromTemplateTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(text, Does.Contain(SENTENCE).And.Not.Contain("{{date}}"));
-            Assert.That(outcome.Content, Does.Contain("the text took the place of the whole body"));
+            Assert.That(outcome.Content, Does.Contain("The text took the place of the whole body"));
             Assert.That(MessageOf(refused), Does.Contain("do not say where the text of the document goes"));
         }
     }
@@ -394,7 +395,7 @@ public sealed class CreateDocumentFromTemplateTests : ToolRegistryTestBase
 
     private WordprocessingDocument Open() => WordprocessingDocument.Open(Path.Join(this.writeFolder, "Protokoll.docx"), false);
 
-    private CreateDocumentTool CreateTool() => new(this.SettingsManager, this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), new AIGeneratedContentDisclosureService(this.SettingsManager), this.rustService, NullLogger<CreateDocumentTool>.Instance);
+    private CreateDocumentTool CreateTool() => new(this.SettingsManager, this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), new AIGeneratedContentDisclosureService(this.SettingsManager), null!, null!, this.rustService, NullLogger<CreateDocumentTool>.Instance);
 
     private Task<ToolCallOutcome> CallAsync(JsonObject arguments, string? ifExists = null)
     {

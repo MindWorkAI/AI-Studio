@@ -49,11 +49,18 @@ internal static class TestPartlyPreparedTemplate
     public static DocumentStructure StructureOf(WordTemplateOutline outline)
     {
         var placeholders = PlaceholderStructure.Of(outline).Structure!;
-        var forAnalysis = PlaceholderStructure.ForAnalysis(outline, placeholders);
+        return PlaceholderStructure.Merge(AnalysisOf(PlaceholderStructure.ForAnalysis(outline, placeholders)), placeholders, outline);
+    }
 
+    /// <summary>
+    /// Returns what an analysis of the rest could find.
+    /// </summary>
+    /// <param name="forAnalysis">The outline as the analysis sees it, without the placeholder.</param>
+    public static DocumentStructure AnalysisOf(WordTemplateOutline forAnalysis)
+    {
         // The bookmark of the letter starts in the first of its two paragraphs:
         var letter = forAnalysis.Blocks.FindIndex(block => block.Id == forAnalysis.Slots.Single(slot => slot.Name == LETTER_BOOKMARK).Block);
-        var analysis = new DocumentStructure
+        return new DocumentStructure
         {
             DocumentKind = "letter",
             Language = "en-US",
@@ -72,7 +79,5 @@ internal static class TestPartlyPreparedTemplate
                 },
             ],
         };
-
-        return PlaceholderStructure.Merge(analysis, placeholders, outline);
     }
 }

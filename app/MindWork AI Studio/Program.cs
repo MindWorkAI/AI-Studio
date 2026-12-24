@@ -307,7 +307,9 @@ internal sealed class Program
         builder.Services.AddSingleton<PluginAuditOperation>();
         builder.Services.AddSingleton<ConversationSummaryOperation>();
         builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
+        builder.Services.AddSingleton<IAIOperation<DocumentStructureAnalysisRequest, DocumentStructureAnalysisResult>>(services => services.GetRequiredService<DocumentStructureAnalysisOperation>());
         builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
+        builder.Services.AddSingleton<IAIOperation<DocumentTemplateFillingRequest, DocumentTemplateFillingResult>>(services => services.GetRequiredService<DocumentTemplateFillingOperation>());
         builder.Services.AddSingleton<ImageDescriptionOperation>();
         builder.Services.AddSingleton<IAIOperation<ImageDescriptionRequest, ImageDescriptionResult>>(services => services.GetRequiredService<ImageDescriptionOperation>());
         builder.Services.AddSingleton<ImageQuestionOperation>();

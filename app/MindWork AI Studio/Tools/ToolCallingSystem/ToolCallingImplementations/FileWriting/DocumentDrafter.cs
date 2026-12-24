@@ -13,8 +13,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// </summary>
 /// <param name="settingsManager">The settings, which say what becomes of placeholders without a value.</param>
 /// <param name="disclosureService">Words the notice that AI generated the document.</param>
+/// <param name="aiTask">Fills a template whose placeholders do not say where the text goes.</param>
 /// <param name="logger">Where to report why a template or a text cannot be read.</param>
-internal sealed class DocumentDrafter(SettingsManager settingsManager, AIGeneratedContentDisclosureService disclosureService, ILogger logger)
+internal sealed class DocumentDrafter(SettingsManager settingsManager, AIGeneratedContentDisclosureService disclosureService, DocumentTemplateAITask aiTask, ILogger logger)
 {
     /// <summary>
     /// Drafts a document without a template.
@@ -27,14 +28,16 @@ internal sealed class DocumentDrafter(SettingsManager settingsManager, AIGenerat
     /// </summary>
     /// <remarks>
     /// When the placeholders of the template say where the text goes, the model filled it with its call, see
-    /// PreparedTemplatePlanner. Otherwise, the text takes the place of the body, as in an export without the AI task.
+    /// PreparedTemplatePlanner. Otherwise, the AI task fills it while the document is written, see DocumentTemplateAITask;
+    /// without the AI task, the text takes the place of the body, as in an export.
     /// </remarks>
     /// <param name="content">The text of the document as Markdown; blank when the placeholders hold everything.</param>
     /// <param name="input">What the call passed for the placeholders.</param>
     /// <param name="template">The template.</param>
+    /// <param name="context">The call.</param>
     /// <param name="token">The cancellation token of the call.</param>
     /// <exception cref="ToolExecutionBlockedException">The template cannot be read, or does not take what the call passed.</exception>
-    public async Task<DocumentDraft> DraftAsync(string content, DocumentTemplateInput input, NamedDocumentTemplate template, CancellationToken token)
+    public async Task<DocumentDraft> DraftAsync(string content, DocumentTemplateInput input, NamedDocumentTemplate template, ToolExecutionContext context, CancellationToken token)
     {
         // The hash comes first: a change in between then shows when the document is written, see WordTemplateFilling.FileHash:
         var fileHash = await FillableDocumentTemplates.ReadAsync(template, documentTemplate => FileContentHash.ComputeAsync(documentTemplate.FilePath, token), logger);
@@ -50,7 +53,7 @@ internal sealed class DocumentDrafter(SettingsManager settingsManager, AIGenerat
 
         var draft = isPrepared
             ? this.DraftPrepared(content, input, template, reading, placeholders, options, disclosure, fileHash)
-            : this.DraftUnprepared(content, template, options, disclosure);
+            : this.DraftUnprepared(content, template, options, disclosure, context);
 
         return draft with { Issues = [..draft.Issues, ..DescribeUnusable(placeholders.Issues)] };
     }
@@ -61,14 +64,15 @@ internal sealed class DocumentDrafter(SettingsManager settingsManager, AIGenerat
         var filling = new WordTemplateFilling(planned.Plan, reading.Map.Fingerprints, options.UnfilledFields, planned.Culture, fileHash);
         var preparation = new DocumentTemplateFillingPreparation(filling, DocumentTemplateFillingIssue.NONE, placeholders.HoldsPlaceholderOfTheContent);
         var writeTemplate = new DocumentWriteTemplate(template.Template.FilePath, planned.Content, MarkdownWordConverter.HeadingLevelsOf(planned.Markdown), options, _ => Task.FromResult(preparation));
-        return new(planned.Markdown, disclosure, writeTemplate, planned.Issues);
+        return new(planned.Markdown, disclosure, writeTemplate, planned.Issues, IsFilledByTheCall: true);
     }
 
-    private DocumentDraft DraftUnprepared(string content, NamedDocumentTemplate template, WordPlaceholderFallbackOptions options, string disclosure)
+    private DocumentDraft DraftUnprepared(string content, NamedDocumentTemplate template, WordPlaceholderFallbackOptions options, string disclosure, ToolExecutionContext context)
     {
         var wordContent = DocumentWriter.ContentOf(content, disclosure, logger) ?? throw DocumentTemplateRefusals.UnreadableMarkdown(template.Name, CreateDocumentTool.CONTENT_ARGUMENT);
-        var writeTemplate = new DocumentWriteTemplate(template.Template.FilePath, wordContent, MarkdownWordConverter.HeadingLevelsOf(content), options);
-        return new(content, disclosure, writeTemplate, ["The placeholders of the document template do not say where the text goes, so the text took the place of the whole body of the template, its sample text included."]);
+        var preparation = aiTask.PreparationOf(template.Template.FilePath, wordContent, context);
+        var writeTemplate = new DocumentWriteTemplate(template.Template.FilePath, wordContent, MarkdownWordConverter.HeadingLevelsOf(content), options, preparation);
+        return new(content, disclosure, writeTemplate, preparation is null ? [$"The placeholders of the document template do not say where the text goes. {CreatedDocumentIssues.TEXT_REPLACED_THE_BODY}"] : []);
     }
 
     /// <summary>
