@@ -151,16 +151,14 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
     [TestCase("Bericht")]
     public async Task AnyOtherTypeOfFileIsRefused(string fileName)
     {
-        var tool = this.CreateTool();
-        var arguments = DescribedToolCall.Arguments(ArgumentsOf($"Ablage/{fileName}", MARKDOWN));
-
         var outcome = await this.CallAsync($"Ablage/{fileName}", MARKDOWN);
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.CreateTool(), ArgumentsOf($"Ablage/{fileName}", MARKDOWN), DescribedToolCall.Context(chatThread: this.chat));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(CodeOf(outcome), Is.EqualTo(FileWritingErrorCodes.UNSUPPORTED_FORMAT));
             Assert.That(outcome.Content, Does.Contain($"'Ablage/{fileName}'").And.Contain(".docx").And.Contain(".odt"));
-            Assert.That(await tool.GetCallAdjustmentAsync(arguments, DescribedToolCall.Context(chatThread: this.chat)), Is.Null, "No other folder helps.");
+            Assert.That(beforehand, Is.EqualTo(MessageOf(outcome)), "No other folder helps, so nobody is asked.");
         }
     }
 
@@ -217,7 +215,7 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
         {
             Assert.That(await this.DescribeAsync("Ablage/Neu/Bericht.docx"), Is.EqualTo($"The AI wants to create the file '[{Path.Combine(folder, "Bericht.docx")}]'. The folder '[{folder}]' does not exist yet, so it will be created."));
             Assert.That(await this.DescribeAsync("Ablage/Alt.docx", FileWritingToolCalls.OVERWRITE), Does.StartWith($"The AI wants to overwrite the file '[{Path.Combine(this.writeFolder, "Alt.docx")}]'. The file takes [").And.EndWith("] now. Its previous content cannot be restored."));
-            Assert.That(await this.DescribeAsync("Ablage/Alt.docx"), Does.EndWith("exists already and the AI did not ask to overwrite it, so the tool will refuse the call."));
+            Assert.That(await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.CreateTool(), ArgumentsOf("Ablage/Alt.docx", MARKDOWN), DescribedToolCall.Context(chatThread: this.chat)), Does.Contain("'Ablage/Alt (2).docx'"), "The model learns a free name without anybody being asked.");
         }
     }
 
@@ -236,6 +234,8 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
     }
 
     private static string? CodeOf(ToolCallOutcome outcome) => (string?)JsonNode.Parse(outcome.Content)?["error"]?["code"];
+
+    private static string? MessageOf(ToolCallOutcome outcome) => (string?)JsonNode.Parse(outcome.Content)?["error"]?["message"];
 
     private static string ArgumentsOf(string path, string content, string? ifExists = null)
     {

@@ -207,36 +207,23 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
         var request = ReadRequest(arguments);
         var template = this.FindTemplate(request);
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
-        try
-        {
-            var sentences = FileWritingToolCalls.DescribeWithoutSize(Plan(request, template, access));
-            if (template is null)
-                return new(sentences);
-
-            sentences.Add(new(TB("The file gets its look from the document template '{0}'."), [ToolCallValue.Of(template.Name)]));
-            if (!await this.IsPreparedAsync(request, template, token))
-                sentences.AddRange(this.aiTask.Describe(context.ChatThread, context.Provider));
-
+        var sentences = FileWritingToolCalls.DescribeWithoutSize(Plan(request, template, access));
+        if (template is null)
             return new(sentences);
-        }
-        catch (ToolExecutionBlockedException exception) when (exception.ErrorCode is FileWritingErrorCodes.EXISTS)
-        {
-            return new([FileWritingToolCalls.DescribeExisting(access.ResolveTarget(request.Path))]);
-        }
+
+        sentences.Add(new(TB("The file gets its look from the document template '{0}'."), [ToolCallValue.Of(template.Name)]));
+        if (!await this.IsPreparedAsync(request, template, token))
+            sentences.AddRange(this.aiTask.Describe(context.ChatThread, context.Provider));
+
+        return new(sentences);
     }
 
     /// <inheritdoc />
     public async ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-
-        // Such a file is refused in every folder:
-        var format = FormatOf(request.Path);
-        if (format is FileExportFormat.NONE || (request.Template is not null && format is not FileExportFormat.MICROSOFT_WORD))
-            return null;
-
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
-        return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, access);
+        return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, request.Mode, access);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)

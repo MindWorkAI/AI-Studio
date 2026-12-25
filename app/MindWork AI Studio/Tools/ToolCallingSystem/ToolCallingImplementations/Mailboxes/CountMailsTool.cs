@@ -137,8 +137,27 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
     /// </remarks>
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var request = ReadRequest(arguments, retrievalService.GetReadableMailboxes(context.ProviderConfidence), context.TimeZone);
+        var request = ReadRequest(arguments, this.GetCountableMailboxes(context.ProviderConfidence), context.TimeZone);
         return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request, context.TimeZone));
+    }
+
+    /// <summary>
+    /// The mailboxes a call may count, checked again.
+    /// </summary>
+    /// <remarks>
+    /// Rounds may have passed since the mailboxes were offered. Meanwhile, the user may have lowered the confidence of a
+    /// provider or removed a mailbox.
+    /// </remarks>
+    /// <param name="providerConfidence">The confidence of the provider the call came from.</param>
+    /// <returns>The mailboxes, at least one.</returns>
+    /// <exception cref="ToolExecutionBlockedException">No mailbox can be counted.</exception>
+    private IReadOnlyList<DataSourceMailbox> GetCountableMailboxes(ConfidenceLevel providerConfidence)
+    {
+        var mailboxes = retrievalService.GetReadableMailboxes(providerConfidence);
+        if (mailboxes.Count == 0)
+            throw new ToolExecutionBlockedException(TB("No mailbox can be counted in this chat right now."));
+
+        return mailboxes;
     }
 
     /// <summary>
@@ -148,9 +167,6 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
     /// <param name="timeZone">The time zone of the user, in which the points in time are shown.</param>
     internal static ToolCallDescription DescribeRequest(CountMailsRequest request, TimeZoneInfo timeZone)
     {
-        if (request.Mailboxes.Count == 0)
-            return new([new ToolCallSentence(TB("The AI wants to count mails, but no mailbox of this chat can be counted right now."))]);
-
         List<ToolCallSentence> sentences =
         [
             new(request.Mailboxes.Count == 1 ? TB("The AI wants to count the mails in the mailbox '{0}'.") : TB("The AI wants to count the mails in the mailboxes {0}."), [MailCallSentences.Mailboxes(request.Mailboxes)]),
@@ -168,16 +184,8 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        //
-        // Rounds may have passed since the mailboxes were offered. Meanwhile, the user may have
-        // lowered the confidence of a provider or removed a mailbox, so they are checked again:
-        //
-        var offeredMailboxes = retrievalService.GetReadableMailboxes(context.ProviderConfidence);
-        if (offeredMailboxes.Count == 0)
-            throw new ToolExecutionBlockedException(TB("No mailbox can be counted in this chat right now."));
-
         var timeZone = TimeZoneInfo.Local;
-        var request = ReadRequest(arguments, offeredMailboxes, timeZone);
+        var request = ReadRequest(arguments, this.GetCountableMailboxes(context.ProviderConfidence), timeZone);
         var counts = await Task.WhenAll(request.Mailboxes.Select(mailbox => this.CountAsync(mailbox, request, context.ProviderConfidence, token)));
 
         // The names of folders and senders came from the mails, so they go through the filter together:

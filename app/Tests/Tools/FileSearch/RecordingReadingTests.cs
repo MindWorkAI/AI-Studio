@@ -193,7 +193,7 @@ public sealed class RecordingReadingTests
         this.settingsManager.ConfigurationData.TranscriptionProviders.Add(new TranscriptionProvider { Id = "whisper", Name = "Whisper", UsedLLMProvider = LLMProviders.SELF_HOSTED, IsSelfHosted = true });
         this.settingsManager.ConfigurationData.App.UseTranscriptionProvider = isProviderChosen ? "whisper" : string.Empty;
         if (isTranscribingOffered)
-            this.offeredTools = [new TranscribeMediaTool(null!, null!, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance).GetDefinition()];
+            this.offeredTools = [new TranscribeMediaTool(null!, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance).GetDefinition()];
 
         const string PATH_ONLY = $$"""{"path":"{{FOLDER}}/Interview.mp3"}""";
 
@@ -277,6 +277,7 @@ public sealed class RecordingReadingTests
         using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/{{name}}"}""");
         return (await this.readFile.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
+            SettingsManager = this.settingsManager,
             ChatThread = new ChatThread { SearchFolders = [this.recordings] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,

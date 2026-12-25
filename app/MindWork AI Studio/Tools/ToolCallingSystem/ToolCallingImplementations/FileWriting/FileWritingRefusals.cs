@@ -1,8 +1,10 @@
 using System.Diagnostics;
 
+using AIStudio.Chat;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.Tables;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
@@ -17,6 +19,16 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// </remarks>
 internal static class FileWritingRefusals
 {
+    /// <summary>
+    /// How many columns of a table a refusal names at most.
+    /// </summary>
+    public const int MAX_LISTED_COLUMNS = 50;
+
+    /// <summary>
+    /// How much of the name of a column a refusal repeats at most.
+    /// </summary>
+    public const int MAX_COLUMN_CHARACTERS = 200;
+
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(FileWritingRefusals).Namespace, nameof(FileWritingRefusals));
 
     /// <param name="path">The path, as the model wrote it.</param>
@@ -77,7 +89,34 @@ internal static class FileWritingRefusals
     /// <param name="path">The path, as the model knows it.</param>
     public static ToolExecutionBlockedException NoDocumentFormat(string path) => new($"The tool writes Word documents (.docx) and OpenDocument texts (.odt), and '{path}' is neither.", FileWritingErrorCodes.UNSUPPORTED_FORMAT);
 
+    /// <param name="path">The path, as the model knows it.</param>
+    public static ToolExecutionBlockedException NoTableFormat(string path) => new($"The tool writes tables as Excel files (.xlsx), CSV files (.csv), and TSV files (.tsv), and '{path}' is none of them.", FileWritingErrorCodes.UNSUPPORTED_FORMAT);
+
+    /// <param name="target">The file.</param>
+    /// <param name="fileColumnCount">How many columns it has.</param>
+    /// <param name="fileColumns">The names of the first ones, filtered for prompt injections; null when the model must not learn them.</param>
+    /// <param name="columns">The columns of the new rows.</param>
+    public static ToolExecutionBlockedException OtherColumns(FileWriteTarget target, int fileColumnCount, IReadOnlyList<string>? fileColumns, IReadOnlyList<TableColumn> columns)
+    {
+        var fileColumnsText = fileColumns is null
+            ? "The columns of the file stay unnamed here, since it lies in a data source of the user."
+            : $"The columns of the file are {ListColumns(fileColumns, fileColumnCount)}.";
+
+        var newColumnsText = $"The columns of the new rows are {ListColumns([..columns.Take(MAX_LISTED_COLUMNS).Select(column => column.Name)], columns.Count)}.";
+        return new($"The existing table '{target.DisplayPath}' has other columns than the new rows, or the same ones in another order, so nothing was added to it. {fileColumnsText} {newColumnsText}", FileWritingErrorCodes.TABLE_MISMATCH);
+    }
+
+    public static ToolExecutionBlockedException UnclosedField(FileWriteTarget target) => new($"The existing table '{target.DisplayPath}' ends in the middle of a field, whose closing quote is missing. New rows would become a part of that field, so nothing was added.", FileWritingErrorCodes.TABLE_MISMATCH);
+
+    private static string ListColumns(IReadOnlyList<string> names, int count)
+    {
+        var listed = string.Join(", ", names.Select(name => $"'{name.Shorten(MAX_COLUMN_CHARACTERS)}'"));
+        return count > names.Count ? $"{listed}, and {count - names.Count} more" : listed;
+    }
+
     public static ToolExecutionBlockedException PandocMissing(FileWriteTarget target) => new(string.Format(TB("AI Studio could not create the document '{0}', because this needs an up-to-date version of Pandoc. Pandoc can be installed on the page 'Information'."), target.DisplayPath), FileWritingErrorCodes.PANDOC_MISSING);
+
+    public static ToolExecutionBlockedException TableNotCreated(FileWriteTarget target) => new(string.Format(TB("AI Studio could not create the table '{0}'. The log of AI Studio tells why."), target.DisplayPath), FileWritingErrorCodes.NOT_CREATED);
 
     public static ToolExecutionBlockedException NotCreated(FileWriteTarget target) => new(string.Format(TB("AI Studio could not create the document '{0}'. The log of AI Studio tells why."), target.DisplayPath), FileWritingErrorCodes.NOT_CREATED);
 

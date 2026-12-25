@@ -196,7 +196,8 @@ public interface IToolImplementation
     /// Asked only when ApprovalRequirement is ALWAYS: whoever knows the tool alone, such as the consent before a run
     /// out of sight or the tool settings, takes a tool which follows the mode for one which never insists. Read the
     /// arguments with the methods ExecuteAsync uses. For a call the tool will refuse, return its ApprovalRequirement or
-    /// throw the ArgumentException of the reader, since nothing happens then. Any other exception raises the call.<br/><br/>
+    /// throw the exception of the refusal, since nothing happens then, see DescribeCallAsync. Any other exception raises
+    /// the call.<br/><br/>
     /// Asked before the confirmation, and again when the user changed the call. The world may change until the call
     /// runs, e.g., somebody creates the file meanwhile, so ExecuteAsync checks again what the call would do and refuses
     /// what goes beyond ToolExecutionContext.ConfirmedRequirement.
@@ -217,11 +218,15 @@ public interface IToolImplementation
     /// with the same methods as ExecuteAsync, and say what the call will do with them: the values the tool
     /// actually uses, such as the number of results after the limit of the tool, or the language of the settings
     /// when the model named none. Only then can the description not tell something else than what runs.<br/><br/>
-    /// An argument the tool refuses throws an ArgumentException, as in ExecuteAsync: the confirmation then says
-    /// that the tool cannot read what the AI sent and lists the arguments. A tool which describes nothing returns
-    /// null, and the confirmation lists the arguments as the model sent them, with those masked which
-    /// SensitiveTraceArgumentNames names. The description of a tool shows what the user needs to decide, also an
-    /// argument the trace masks: the request of a confirmation is never stored.<br/><br/>
+    /// A call the tool will refuse throws the exception ExecuteAsync throws, from the same method: an ArgumentException for
+    /// arguments it cannot use, a FileUnreadableException for a file it does not read, a ToolExecutionBlockedException for
+    /// what it does not allow. The user is then not asked, and the model reads the refusal right away, without a run. So
+    /// refuse here whatever the tool can tell beforehand, except what costs much to find out, such as asking a server. The
+    /// model learns the reason without anybody confirming it, so it must not tell what the call was to be confirmed for,
+    /// such as the content of a file.<br/><br/>
+    /// A tool which describes nothing returns null, and the confirmation lists the arguments as the model sent them, with
+    /// those masked which SensitiveTraceArgumentNames names. The description of a tool shows what the user needs to decide,
+    /// also an argument the trace masks: the request of a confirmation is never stored.<br/><br/>
     /// Asked only when the user is about to confirm a call, never for a call which runs without asking.
     /// </remarks>
     /// <param name="arguments">The arguments the model passed, read as for running the call.</param>
@@ -239,8 +244,8 @@ public interface IToolImplementation
     /// passes the choice to ToolCallAdjustment.ApplyAsync and shows the changed call with a new description; the loop
     /// then runs the call with the changed arguments, and the model reads which arguments it ran with, see
     /// ToolApprovalRules.ARGUMENTS_CHANGED_BY_USER. Read the arguments with the methods ExecuteAsync uses, as in
-    /// DescribeCallAsync; an argument the tool refuses throws an ArgumentException, and the call offers no change.
-    /// The changed arguments must pass those methods as well.<br/><br/>
+    /// DescribeCallAsync. The changed arguments must pass those methods as well: when DescribeCallAsync refuses the changed
+    /// call, the call stays as it was, and the user reads why.<br/><br/>
     /// Asked only when the user is about to confirm a call. Most tools offer nothing and return null.
     /// </remarks>
     /// <param name="arguments">The arguments of the call, read as for running it. Valid only during this call: ApplyAsync keeps their text, not the element.</param>

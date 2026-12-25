@@ -103,9 +103,19 @@ internal static class FilesToolReading
     /// <param name="context">The call.</param>
     /// <returns>The folders, at least one.</returns>
     /// <exception cref="ToolExecutionBlockedException">No folder can be reached.</exception>
-    public static IReadOnlyList<FileSearchRoot> RootsOf(ToolExecutionContext context)
+    public static IReadOnlyList<FileSearchRoot> RootsOf(ToolExecutionContext context) => RootsOf(context.SettingsValues, context.ChatThread);
+
+    /// <summary>
+    /// Finds the folders for the confirmation of a call, and refuses the call as its run would.
+    /// </summary>
+    /// <param name="context">What the call would run with.</param>
+    /// <returns>The folders, at least one.</returns>
+    /// <exception cref="ToolExecutionBlockedException">No folder can be reached.</exception>
+    public static IReadOnlyList<FileSearchRoot> RootsOf(ToolCallDescriptionContext context) => RootsOf(context.SettingsValues, context.ChatThread);
+
+    private static IReadOnlyList<FileSearchRoot> RootsOf(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread)
     {
-        var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
+        var roots = FilesRoots.Resolve(settingsValues, chatThread, FolderList.HomeFolder);
         if (roots.Roots.Count == 0)
             throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be reached right now, so AI Studio did not read the file."));
 
@@ -146,14 +156,6 @@ internal static class FilesToolReading
     }
 
     /// <summary>
-    /// Finds what the local data sources which hold a file demand of everybody who sees it.
-    /// </summary>
-    /// <param name="settingsManager">The settings, which list the data sources.</param>
-    /// <param name="file">The file.</param>
-    /// <returns>What they demand; DataSourceRequirements.NONE when no data source holds the file.</returns>
-    public static DataSourceRequirements RequirementsOf(SettingsManager settingsManager, FileSearchFile file) => LocalFileRequirements.Create(settingsManager.ConfigurationData).Of(file.FullPath);
-
-    /// <summary>
     /// Finds the local data sources which hold the file, and checks that the provider of the call may see what they hold.
     /// </summary>
     /// <remarks>
@@ -164,15 +166,42 @@ internal static class FilesToolReading
     /// <param name="file">The file to read.</param>
     /// <returns>What the data sources which hold the file demand.</returns>
     /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the file.</exception>
-    public static DataSourceRequirements DataSourcesOf(ToolExecutionContext context, FileSearchFile file) => CheckDataSources(context, file.FullPath);
+    public static DataSourceRequirements DataSourcesOf(ToolExecutionContext context, FileSearchFile file) => CheckDataSources(context.SettingsManager, context.ProviderConfidence, file.FullPath);
 
-    private static DataSourceRequirements CheckDataSources(ToolExecutionContext context, params IReadOnlyList<string> filePaths)
+    /// <summary>
+    /// Finds the local data sources which hold the file for the confirmation of a call, and refuses the call as its run would.
+    /// </summary>
+    /// <param name="context">What the call would run with.</param>
+    /// <param name="file">The file to read.</param>
+    /// <returns>What the data sources which hold the file demand.</returns>
+    /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the file.</exception>
+    public static DataSourceRequirements DataSourcesOf(ToolCallDescriptionContext context, FileSearchFile file) => CheckDataSources(context.SettingsManager, context.ProviderConfidence, file.FullPath);
+
+    private static DataSourceRequirements CheckDataSources(SettingsManager settingsManager, ConfidenceLevel providerConfidence, params IReadOnlyList<string> filePaths)
     {
-        var dataSources = LocalFileRequirements.Create(context.SettingsManager.ConfigurationData).Of(filePaths);
-        if (!context.ProviderConfidence.AllowsDataSourceConfidenceLevel(dataSources.Confidence))
+        var dataSources = LocalFileRequirements.Create(settingsManager.ConfigurationData).Of(filePaths);
+        if (!providerConfidence.AllowsDataSourceConfidenceLevel(dataSources.Confidence))
             throw new ToolExecutionBlockedException(TB("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
 
         return dataSources;
+    }
+
+    /// <summary>
+    /// Refuses the call of a tool which reads text before its confirmation, for what OpenAsync refuses without looking into
+    /// the file.
+    /// </summary>
+    /// <remarks>
+    /// Whether AI Studio has the transcript of a recording shows only once it read the whole recording, so that stays with
+    /// the run.
+    /// </remarks>
+    /// <param name="context">What the call would run with.</param>
+    /// <param name="file">The file the model named.</param>
+    /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the file.</exception>
+    /// <exception cref="FileUnreadableException">The file is an image.</exception>
+    public static void CheckReadable(ToolCallDescriptionContext context, FileSearchFile file)
+    {
+        RefuseImage(context.SettingsManager, context.OfferedToolDefinitions, file);
+        _ = DataSourcesOf(context, file);
     }
 
     /// <summary>
@@ -194,7 +223,7 @@ internal static class FilesToolReading
     /// <exception cref="FileUnreadableException">The file is an image, or a recording without a transcript.</exception>
     public static async Task<ReadableFile> OpenAsync(FileTranscriptService transcripts, ToolExecutionContext context, FileSearchFile file, CancellationToken token)
     {
-        RefuseImage(context, file);
+        RefuseImage(context.SettingsManager, context.OfferedToolDefinitions, file);
         var dataSources = DataSourcesOf(context, file);
         if (!PersistentMediaTranscript.IsMediaPath(file.FullPath))
             return new ReadableFile(file.FullPath, false, dataSources);
@@ -233,7 +262,7 @@ internal static class FilesToolReading
             };
 
         // A transcript next to the recording may be a data source of its own, with a stricter level than the recording has:
-        return new ReadableFile(transcript.TranscriptPath, true, CheckDataSources(context, recording.FullPath, transcript.TranscriptPath));
+        return new ReadableFile(transcript.TranscriptPath, true, CheckDataSources(context.SettingsManager, context.ProviderConfidence, recording.FullPath, transcript.TranscriptPath));
     }
 
     /// <summary>
@@ -302,18 +331,19 @@ internal static class FilesToolReading
     /// Without the reason, the model would tell the user that AI Studio cannot read images at all. An image of a type
     /// which no tool reads, such as HEIC, goes on to the runtime, whose refusal says just that.
     /// </remarks>
-    /// <param name="context">The call.</param>
+    /// <param name="settingsManager">The settings, which say whether the AI gets images at all.</param>
+    /// <param name="offeredToolDefinitions">The tools offered in the request of the call.</param>
     /// <param name="file">The file to read.</param>
     /// <exception cref="FileUnreadableException">The file is an image.</exception>
-    private static void RefuseImage(ToolExecutionContext context, FileSearchFile file)
+    private static void RefuseImage(SettingsManager settingsManager, IReadOnlyList<ToolDefinition> offeredToolDefinitions, FileSearchFile file)
     {
         if (!FileTypes.IsAllowedPath(file.FullPath, FileTypes.MODEL_IMAGE))
             return;
 
-        if (context.OfferedToolDefinitions.Any(definition => definition.Id is ToolSelectionRules.READ_IMAGE_TOOL_ID))
+        if (offeredToolDefinitions.Any(definition => definition.Id is ToolSelectionRules.READ_IMAGE_TOOL_ID))
             throw new FileUnreadableException($"The file is an image, which this tool does not read. {ToolSelectionRules.READ_IMAGE_TOOL_ID} reads images.");
 
-        throw new FileUnreadableException(context.SettingsManager.ConfigurationData.App.ImageInputMode is ImageInputMode.DISABLED
+        throw new FileUnreadableException(settingsManager.ConfigurationData.App.ImageInputMode is ImageInputMode.DISABLED
             ? "The file is an image, and the app settings let the AI get no images."
             : "The file is an image, and none of the AI models configured in AI Studio reads images and may see what this chat works with.");
     }

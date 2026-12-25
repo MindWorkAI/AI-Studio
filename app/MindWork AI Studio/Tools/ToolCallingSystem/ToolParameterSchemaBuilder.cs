@@ -83,6 +83,30 @@ public sealed class ToolParameterSchemaBuilder
     }
 
     /// <summary>
+    /// An argument the model always has to pass, as a list of lists of strings, such as the rows of a table.
+    /// </summary>
+    /// <remarks>
+    /// How many lists there are, and how many strings each of them holds, is for the tool to check, like everything else a
+    /// model passes.
+    /// </remarks>
+    public ToolParameterSchemaBuilder RequiredStringLists(string name, string description)
+    {
+        this.properties[name] = new JsonObject
+        {
+            ["type"] = "array",
+            ["description"] = description,
+            ["items"] = new JsonObject
+            {
+                ["type"] = "array",
+                ["items"] = new JsonObject { ["type"] = "string" }
+            }
+        };
+
+        this.requiredNames.Add(name);
+        return this;
+    }
+
+    /// <summary>
     /// An argument the model may leave out or pass as a list of objects, such as the placeholders of a document with their values.
     /// </summary>
     /// <remarks>

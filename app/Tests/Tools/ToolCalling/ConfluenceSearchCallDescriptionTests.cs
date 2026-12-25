@@ -1,3 +1,4 @@
+using AIStudio.Provider;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 
@@ -52,11 +53,18 @@ public sealed class ConfluenceSearchCallDescriptionTests
     }
 
     [Test]
-    public async Task WithoutAValidWikiTheSearchIsDescribedAllTheSame()
+    public async Task NobodyIsAskedAboutASearchWhichCannotRun()
     {
-        var description = await this.tool.DescribeCallAsync(Arguments("""{"query":"parental leave"}"""), Context());
+        const string QUERY = """{"query":"parental leave"}""";
 
-        Assert.That(Show(description), Is.EqualTo("The AI wants to search the Confluence wiki for '[parental leave]'."));
+        var withoutAWiki = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(this.tool, QUERY, Context());
+        var belowTheLevel = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(this.tool, QUERY, Context(SETTINGS, confidence: ConfidenceLevel.MEDIUM));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(withoutAWiki, Is.EqualTo("The Confluence base URL is not configured correctly."));
+            Assert.That(belowTheLevel, Is.EqualTo("Searching your company's wiki requires a High-confidence provider."));
+        }
     }
 
     [TestCase("""{"query":""}""", TestName = "An empty query is refused")]

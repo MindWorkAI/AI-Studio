@@ -1,4 +1,5 @@
 using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.Tables;
 
 namespace AIStudio.Tests.Tools.FileWriting;
 
@@ -34,6 +35,33 @@ public sealed class CsvTextEndTests
         {
             Assert.That(atOnce.Continue(rows), Is.EqualTo(expected));
             Assert.That(characterByCharacter.Continue(rows), Is.EqualTo(expected), "The pieces of a file end anywhere.");
+        }
+    }
+
+    [TestCase("", "-5,x\r\n")]
+    [TestCase("a,b\r\n", "-5,x\r\n")]
+    [TestCase("a,b", "\r\n-5,x\r\n", Description = "The line break is the one of the file.")]
+    public void TheNumberAtTheBeginningOfARowOfATableStaysANumber(string existing, string expected)
+    {
+        var end = new CsvTextEnd();
+        end.Read(existing);
+
+        Assert.That(end.Continue(new TableText("-5,x\r\n", new HashSet<int> { 0 }), "\r\n"), Is.EqualTo(expected));
+    }
+
+    [TestCase("a;b\n", false, false)]
+    [TestCase("a;\"b\n", true, false)]
+    [TestCase("\"a;b\n", true, true)]
+    [TestCase("\"a\";b", false, false)]
+    public void ATextTellsForEachSeparatorWhetherItEndsWithinAField(string text, bool withSemicolons, bool withCommas)
+    {
+        var end = new CsvTextEnd();
+        end.Read(text);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(end.IsWithinQuotes(';'), Is.EqualTo(withSemicolons));
+            Assert.That(end.IsWithinQuotes(','), Is.EqualTo(withCommas));
         }
     }
 }

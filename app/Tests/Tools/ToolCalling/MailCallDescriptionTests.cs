@@ -5,6 +5,8 @@ using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -72,11 +74,22 @@ public sealed class MailCallDescriptionTests
     public void TheOtherSideOfEachConditionIsNamedAsWell(string argumentsJson, string expected) => Assert.That(Show(DescribeSearch(argumentsJson)), Does.EndWith(expected));
 
     [Test]
-    public void ASearchWithoutMailboxesSaysSo()
+    public async Task NobodyIsAskedAboutMailsWithoutAMailbox()
     {
-        var description = SearchMailsTool.DescribeRequest(SearchMailsTool.ReadRequest(Arguments("""{"query":"budget"}"""), [], TimeZoneInfo.Utc), TimeZoneInfo.Utc);
+        // A chat without mailboxes decides before any index is read, so the tools need no other of their services:
+        var context = Context();
+        var retrievalService = new MailboxRetrievalService(context.SettingsManager, null!, null!, NullLogger<MailboxRetrievalService>.Instance);
 
-        Assert.That(Show(description), Is.EqualTo("The AI wants to search mails, but no mailbox of this chat can be searched right now."));
+        var search = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new SearchMailsTool(context.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance), """{"query":"budget"}""", context);
+        var count = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new CountMailsTool(context.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance), "{}", context);
+        var reading = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new ReadMailTool(context.SettingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance), $$"""{"mail_id":"{{MAIL_ID}}"}""", context);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(search, Is.EqualTo("No mailbox can be searched in this chat right now."));
+            Assert.That(count, Is.EqualTo("No mailbox can be counted in this chat right now."));
+            Assert.That(reading, Is.EqualTo("No mailbox can be read in this chat right now."));
+        }
     }
 
     [Test]
@@ -104,7 +117,7 @@ public sealed class MailCallDescriptionTests
     [Test]
     public void AReadingOfAnAttachmentWithTheHeadersAndAFurtherPageSaysSo()
     {
-        var description = ReadMailTool.DescribeReading(Reading("Budget"), ReadMailTool.ReadRequest(Arguments($$"""{"mail_id":"{{MAIL_ID}}","attachment":2,"include_headers":true,"page":3}""")), TimeZoneInfo.Utc);
+        var description = ReadMailTool.DescribeReading(Reading("Budget", new string('a', 2 * ReadMailTool.MAX_PAGE_CHARACTERS + 1)), ReadMailTool.ReadRequest(Arguments($$"""{"mail_id":"{{MAIL_ID}}","attachment":2,"include_headers":true,"page":3}""")), TimeZoneInfo.Utc);
 
         Assert.That(Show(description), Does.EndWith("Instead of the text of the mail, the AI wants to read its attachment '[forecast.xlsx]'. The AI also wants to read the complete header block of the mail. The AI asks for page [3] of the text."));
     }
@@ -118,12 +131,8 @@ public sealed class MailCallDescriptionTests
     }
 
     [Test]
-    public void AMailWhichCannotBeFoundIsSaidToBeRefused()
-    {
-        var description = ReadMailTool.DescribeReading(null, ReadMailTool.ReadRequest(Arguments($$"""{"mail_id":"{{MAIL_ID}}"}""")), TimeZoneInfo.Utc);
-
-        Assert.That(Show(description), Is.EqualTo("The AI wants to read a mail which AI Studio cannot find in the mailboxes of this chat, so the tool will refuse the call."));
-    }
+    public void APageBehindTheEndIsRefusedHereAsWell() =>
+        Assert.That(() => ReadMailTool.DescribeReading(Reading("Budget"), ReadMailTool.ReadRequest(Arguments($$"""{"mail_id":"{{MAIL_ID}}","page":2}""")), TimeZoneInfo.Utc), Throws.ArgumentException.With.Message.Contains("'page' must be at most 1 for this mail"));
 
     [Test]
     public void AnAttachmentWhichTheMailLacksIsRefusedHereAsWell() =>
@@ -131,7 +140,7 @@ public sealed class MailCallDescriptionTests
 
     private static ToolCallDescription DescribeSearch(string argumentsJson) => SearchMailsTool.DescribeRequest(SearchMailsTool.ReadRequest(Arguments(argumentsJson), OFFERED, TimeZoneInfo.Utc), TimeZoneInfo.Utc);
 
-    private static MailReading Reading(string subject)
+    private static MailReading Reading(string subject, string forecast = "The forecast.")
     {
         var received = new DateTimeOffset(2026, 9, 1, 8, 0, 0, TimeSpan.Zero);
         var addresses = new[] { new MailAddressRecord(MailAddressRole.FROM, "alice@example.org", "Alice") };
@@ -139,7 +148,7 @@ public sealed class MailCallDescriptionTests
         [
             new(MailPartKind.BODY, string.Empty, "text/plain", 9, "The text.", MailPartTextState.EXTRACTED),
             new(MailPartKind.ATTACHMENT, "budget.pdf", "application/pdf", 1_024, "The budget.", MailPartTextState.EXTRACTED),
-            new(MailPartKind.ATTACHMENT, "forecast.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 2_048, "The forecast.", MailPartTextState.EXTRACTED),
+            new(MailPartKind.ATTACHMENT, "forecast.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 2_048, forecast, MailPartTextState.EXTRACTED),
         ];
 
         var mail = new MailRecord(MAIL_ID, "mail@example.org", string.Empty, [], null, received, MailImportance.NORMAL, MailEncryptionKind.NONE, "mail-hash", received, addresses, parts, [new MailLocationRecord("INBOX", 1, new MailFlags(true, false, false))]);

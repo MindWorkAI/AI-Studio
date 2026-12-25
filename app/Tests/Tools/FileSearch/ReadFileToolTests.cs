@@ -6,6 +6,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.RAG;
@@ -300,12 +301,40 @@ public sealed class ReadFileToolTests
         Directory.CreateDirectory(Path.Combine(this.projects, "Ordner"));
 
         var exception = await Assert.ThrowsAsync<ArgumentException>(async () => await this.ReadAsync(json));
+        var beforehand = await DescribedToolCall.RefusalOf<ArgumentException>(this.tool, json, this.DescriptionContext());
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Does.Contain(expectedReason));
+            Assert.That(beforehand, Is.EqualTo(exception.Message), "Nobody is asked about a call which cannot run.");
             Assert.That(this.runtime.ReadFiles, Is.Empty);
         }
+    }
+
+    [Test]
+    public async Task WithoutAFolderNobodyIsAskedAboutAFile()
+    {
+        const string JSON = $$"""{"path":"{{FOLDER}}/Notizen.txt"}""";
+        await this.WriteFileAsync("Notizen.txt", Lines(3));
+        using var arguments = JsonDocument.Parse(JSON);
+        var chat = new ChatThread();
+
+        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.tool.ExecuteAsync(arguments.RootElement, this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, chat: chat)));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.tool, JSON, DescribedToolCall.Context(CHAT_FOLDERS_ONLY, chat));
+
+        Assert.That(beforehand, Is.EqualTo(exception!.Message).And.StartsWith("None of the folders chosen in this chat can be reached right now"));
+    }
+
+    [Test]
+    public async Task NobodyIsAskedAboutAnImageWhichTheToolDoesNotRead()
+    {
+        const string JSON = $$"""{"path":"{{FOLDER}}/Foto.png"}""";
+        await this.WriteFileAsync("Foto.png", "PNG");
+
+        var exception = await Assert.ThrowsAsync<FileUnreadableException>(async () => await this.ReadAsync(JSON));
+        var beforehand = await DescribedToolCall.RefusalOf<FileUnreadableException>(this.tool, JSON, this.DescriptionContext());
+
+        Assert.That(beforehand, Is.EqualTo(exception!.Message).And.StartsWith("The file is an image"));
     }
 
     [Test]
@@ -340,12 +369,14 @@ public sealed class ReadFileToolTests
         });
 
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizen.txt"}""", providerConfidence: ConfidenceLevel.MEDIUM));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.tool, $$"""{"path":"{{FOLDER}}/Notizen.txt"}""", this.DescriptionContext(ConfidenceLevel.MEDIUM));
         var nothingReadBelowTheLevel = this.runtime.ReadFiles.Count == 0;
         var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizen.txt"}""", providerConfidence: ConfidenceLevel.HIGH);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Is.EqualTo("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
+            Assert.That(beforehand, Is.EqualTo(exception.Message));
             Assert.That(nothingReadBelowTheLevel, Is.True, "A provider below the level never sees a word of the file.");
             Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
             Assert.That(result.RequiredOutboundDataRestriction.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), "The stricter level of the data source wins.");
@@ -478,12 +509,5 @@ public sealed class ReadFileToolTests
         ProviderConfidence = providerConfidence
     };
 
-    private ToolCallDescriptionContext DescriptionContext() => new()
-    {
-        ChatThread = new ChatThread { SearchFolders = [this.projects] },
-        Provider = new NoProvider(),
-        ProviderConfidence = ConfidenceLevel.HIGH,
-        SettingsValues = CHAT_FOLDERS_ONLY,
-        TimeZone = TimeZoneInfo.Utc
-    };
+    private ToolCallDescriptionContext DescriptionContext(ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH) => DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, providerConfidence, this.settingsManager);
 }

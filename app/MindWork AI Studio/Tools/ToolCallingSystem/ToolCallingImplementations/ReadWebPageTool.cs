@@ -676,48 +676,66 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     /// Names the server by its ASCII form, see Uri.IdnHost, so that an address which only looks like a known one, with
     /// a Cyrillic letter in its name, say, shows a name nobody mistakes for it.
     /// </remarks>
-    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var url = ReadUrl(arguments);
-        return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(
+        _ = await this.CheckAddressAsync(url, context.SettingsValues, context.ChatThread);
+        return new ToolCallDescription(
         [
             new(TB("The AI wants to read the web page '{0}'."), [ToolCallValue.OfAddress(url.OriginalString)]),
             new(TB("To do so, AI Studio contacts the server '{0}'."), [ToolCallValue.Of(url.IdnHost)])
-        ]));
+        ]);
     }
 
-    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+    /// <summary>
+    /// Checks that the chat and the settings let the model read an address.
+    /// </summary>
+    /// <remarks>
+    /// Checked before anything is logged or sent: an address the model made up may carry internal content in its path, and
+    /// the log must not hold that either. The refusal never repeats the address, because a tool result which holds it
+    /// would make it one a tool returned.
+    /// </remarks>
+    /// <param name="url">The address the model asked for.</param>
+    /// <param name="settingsValues">The settings of the tool.</param>
+    /// <param name="chatThread">The chat the call was made in.</param>
+    /// <returns>The rules under which the address may be read.</returns>
+    /// <exception cref="ToolExecutionBlockedException">The address may not be read.</exception>
+    private async Task<WebAddressPermission> CheckAddressAsync(Uri url, IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread)
     {
-        var url = ReadUrl(arguments);
-
-        //
-        // Checked before anything is logged or sent: an address the model made up may carry
-        // internal content in its path, and the log must not hold that either. The refusal never repeats
-        // the address, because a tool result which holds it would make it one a tool returned.
-        //
-        if (!TryReadAllowedPrivateHostPatterns(context.SettingsValues.GetValueOrDefault(ALLOWED_PRIVATE_HOSTS_SETTING), out var allowedPrivateHosts, out var allowlistError))
+        if (!TryReadAllowedPrivateHostPatterns(settingsValues.GetValueOrDefault(ALLOWED_PRIVATE_HOSTS_SETTING), out var allowedPrivateHosts, out var allowlistError))
             throw new InvalidOperationException(allowlistError);
 
-        var outboundDataRestriction = context.ChatThread.RequiredOutboundDataRestriction.Restriction;
+        var outboundDataRestriction = chatThread.RequiredOutboundDataRestriction.Restriction;
         var wiki = outboundDataRestriction is OutboundDataRestriction.UNRESTRICTED ? null : await ConfluenceSearchTool.ReadConfiguredWikiAsync(toolSettingsService);
-        if (!IsAllowedByOutboundDataRestriction(url, outboundDataRestriction, context.ChatThread, wiki, host => IsAllowedPrivateHost(host, allowedPrivateHosts), out var redirectLimit))
+        if (!IsAllowedByOutboundDataRestriction(url, outboundDataRestriction, chatThread, wiki, IsPrivateHostAllowed, out var redirectLimit))
         {
-            logger.LogInformation("Refused a web page because the chat holds internal content which restricts outbound data to '{OutboundDataRestriction}'. Origin={Origin}, ToolCallId={ToolCallId}", outboundDataRestriction, context.ChatThread.RequiredOutboundDataRestriction.Origin, context.ToolCallId);
+            logger.LogInformation("Refused a web page because the chat holds internal content which restricts outbound data to '{OutboundDataRestriction}'. Origin={Origin}", outboundDataRestriction, chatThread.RequiredOutboundDataRestriction.Origin);
             throw new ToolExecutionBlockedException(IsOnlyForConfiguredServices(outboundDataRestriction)
                 ? TB("This chat holds internal content, such as e-mails, wiki pages, or internal web pages, so it may only read pages of the wiki and of the allowed private hosts configured in AI Studio. The requested address is not one of them. A new chat can read other web pages again.")
                 : TB("This chat holds internal content, such as e-mails, wiki pages, or internal web pages, so it may only read web pages whose address the user wrote into the chat or a tool returned, exactly as it stands there, and pages of the wiki and of the allowed private hosts configured in AI Studio. The requested address is none of them. If the page is needed, the user can write its address into the chat."));
         }
 
-        var freeAddressChoice = ReadFreeAddressChoice(context.SettingsValues.GetValueOrDefault(FREE_ADDRESS_CHOICE_SETTING));
-        if (!IsAllowedByFreeAddressChoice(url, freeAddressChoice, context.ChatThread))
+        var freeAddressChoice = ReadFreeAddressChoice(settingsValues.GetValueOrDefault(FREE_ADDRESS_CHOICE_SETTING));
+        if (!IsAllowedByFreeAddressChoice(url, freeAddressChoice, chatThread))
         {
-            logger.LogInformation("Refused a web page because its address was not given to the model and the free address choice is off. ToolCallId={ToolCallId}, Url={Url}", context.ToolCallId, FormatRefusedUrlForLog(url, outboundDataRestriction));
+            logger.LogInformation("Refused a web page because its address was not given to the model and the free address choice is off. Url={Url}", FormatRefusedUrlForLog(url, outboundDataRestriction));
+
             //
             // The text reaches the model and the user alike, so it states what happened and gives no
             // instructions. Those stand in the system prompt, see BuildSystemPromptInstructions:
             //
             throw new ToolExecutionBlockedException(TB("Free address choice is off, so only web pages whose address stands word for word in the chat can be read: in the system prompt, in a message of the user or a document attached to it, or in the result of a tool. The requested address is none of them. If the page is needed, the user can write its address into the chat."));
         }
+
+        return new(wiki, redirectLimit, IsPrivateHostAllowed);
+
+        bool IsPrivateHostAllowed(string host) => IsAllowedPrivateHost(host, allowedPrivateHosts);
+    }
+
+    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+    {
+        var url = ReadUrl(arguments);
+        var permission = await this.CheckAddressAsync(url, context.SettingsValues, context.ChatThread);
 
         //
         // A document which a message of the chat holds already needs no second download: its text goes out with that
@@ -734,7 +752,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         var documentSettings = ReadDocumentSettings(context.SettingsValues);
 
         // Whatever the restriction, the wiki decides which content is internal:
-        var configuredWiki = outboundDataRestriction is OutboundDataRestriction.UNRESTRICTED ? await ConfluenceSearchTool.ReadConfiguredWikiAsync(toolSettingsService) : wiki;
+        var configuredWiki = context.ChatThread.RequiredOutboundDataRestriction.Restriction is OutboundDataRestriction.UNRESTRICTED ? await ConfluenceSearchTool.ReadConfiguredWikiAsync(toolSettingsService) : permission.Wiki;
 
         // The address requested counts, not one a redirect leads to, as with the free address choice:
         var isGivenInChat = documentSettings.Access is DocumentAccess.ONLY_LINKS_FROM_CHAT && context.ChatThread.IsWebAddressGivenToTheModel(url);
@@ -765,10 +783,10 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
                     TimeoutSeconds = timeoutSeconds,
                     ProviderConfidence = context.ProviderConfidence,
                     UseOsSso = true,
-                    IsPrivateHostAllowed = host => IsAllowedPrivateHost(host, allowedPrivateHosts),
+                    IsPrivateHostAllowed = permission.IsPrivateHostAllowed,
                     OnPrivateHostProviderBlockAsync = this.ReportPrivateHostProviderBlockAsync,
-                    IsTargetAllowed = redirectLimit is RedirectLimit.WITHIN_WIKI && wiki is not null ? target => ConfluenceSearchTool.IsWithinWiki(wiki, target) : null,
-                    NonPublicTargetsOnly = redirectLimit is RedirectLimit.NON_PUBLIC_ONLY,
+                    IsTargetAllowed = permission is { RedirectLimit: RedirectLimit.WITHIN_WIKI, Wiki: { } wiki } ? target => ConfluenceSearchTool.IsWithinWiki(wiki, target) : null,
+                    NonPublicTargetsOnly = permission.RedirectLimit is RedirectLimit.NON_PUBLIC_ONLY,
 
                     // Always passed, even with documents switched off, so a refusal can say why:
                     Documents = new WebDocumentOptions

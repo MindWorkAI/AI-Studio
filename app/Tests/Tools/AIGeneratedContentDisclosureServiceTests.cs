@@ -53,6 +53,16 @@ public sealed class AIGeneratedContentDisclosureServiceTests
     }
 
     [Test]
+    public void AFileWithoutMarkdownGetsTheNoticeAsPlainText()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CreateServiceWithNotice().PlainDisclosure, Is.EqualTo("This content was generated using artificial intelligence (AI)."));
+            Assert.That(new AIGeneratedContentDisclosureService(CreateSettingsManager()).PlainDisclosure, Is.Empty);
+        }
+    }
+
+    [Test]
     public void AnOpenCodeBlockIsClosedBeforeTheNotice()
     {
         var answer = Lines("Here is the code:", string.Empty, "```csharp", "var answer = 42;");

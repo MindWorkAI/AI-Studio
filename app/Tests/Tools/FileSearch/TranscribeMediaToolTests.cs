@@ -85,7 +85,7 @@ public sealed partial class TranscribeMediaToolTests
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         var contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
         var toolSettingsService = new ToolSettingsService(this.settingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance);
-        this.tool = new TranscribeMediaTool(toolSettingsService, this.settingsManager, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<TranscribeMediaTool>.Instance);
+        this.tool = new TranscribeMediaTool(toolSettingsService, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<TranscribeMediaTool>.Instance);
         this.readFile = new ReadFileTool(toolSettingsService, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
     }
 
@@ -416,6 +416,7 @@ public sealed partial class TranscribeMediaToolTests
         using var arguments = JsonDocument.Parse(PATH_ONLY);
         return (await this.tool.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
+            SettingsManager = this.settingsManager,
             ChatThread = new ChatThread { SearchFolders = [this.recordings] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,

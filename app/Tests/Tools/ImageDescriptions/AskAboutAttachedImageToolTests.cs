@@ -266,11 +266,14 @@ public sealed class AskAboutAttachedImageToolTests
     {
         this.settingsManager.ConfigurationData.App.ImageInputMode = mode;
 
-        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.AskAsync(FIRST_IMAGE, this.ChatWithOneImage()));
+        var chat = this.ChatWithOneImage();
+        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.AskAsync(FIRST_IMAGE, chat));
+        var beforehand = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.DescribeCallAsync(FIRST_IMAGE, chat));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Is.EqualTo("The app settings no longer let an AI model describe the attached images, so AI Studio did not ask about the image."));
+            Assert.That(beforehand!.Message, Is.EqualTo(exception.Message));
             Assert.That(this.questionOperation.Requests, Is.Empty);
         }
     }
@@ -287,14 +290,14 @@ public sealed class AskAboutAttachedImageToolTests
         var chat = this.ChatWithOneImage();
 
         var function = await this.OfferAsync(chat);
-        var description = await this.DescribeCallAsync(FIRST_IMAGE, chat);
+        var beforehand = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.DescribeCallAsync(FIRST_IMAGE, chat));
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.AskAsync(FIRST_IMAGE, chat));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(function, Is.Null);
-            Assert.That(description.Sentences[1].Template, Is.EqualTo("None of the configured AI models may look at this image right now, so AI Studio will not send it."));
             Assert.That(exception!.Message, Is.EqualTo("None of the configured AI models may look at this image right now, so AI Studio did not ask about it."));
+            Assert.That(beforehand!.Message, Is.EqualTo(exception.Message), "Nobody is asked about an image which no model may see.");
             Assert.That(this.questionOperation.Requests, Is.Empty);
         }
     }
@@ -433,6 +436,7 @@ public sealed class AskAboutAttachedImageToolTests
         using var arguments = JsonDocument.Parse(json);
         return (await this.tool.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
+            SettingsManager = this.settingsManager,
             ChatThread = chat,
             Provider = new ProviderOfTheChat(this.chatProvider.Id) { HidesIdentity = hidesIdentity },
             ProviderConfidence = ConfidenceLevel.HIGH,

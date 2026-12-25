@@ -335,6 +335,9 @@ public static class AppIcons
     /// <summary>Stands for the tools with which the AI creates files on the computer of the user.</summary>
     public const string CREATE_FILES = LucideIcons.FILE_PLUS;
 
+    /// <summary>Stands for the tool with which the AI creates a table, such as an Excel file.</summary>
+    public const string CREATE_TABLE = LucideIcons.SHEET;
+
     /// <summary>Marks the column separator of a CSV results table.</summary>
     public const string CSV_SEPARATOR = LucideIcons.SEPARATOR_VERTICAL;
 

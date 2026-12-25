@@ -14,6 +14,7 @@ using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.Web;
 
 using Microsoft.Extensions.Logging;
@@ -186,18 +187,85 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         }
     }
 
-    [Test]
-    public async Task ACallTheToolRefusesIsDescribedAsSuch()
+    private static IEnumerable<TestCaseData<Exception, ToolInvocationTraceStatus>> RefusalsOfATool()
     {
-        var tool = new TestTool(Definition()) { Describe = (_, _) => throw new ToolExecutionBlockedException("Refused.") };
+        yield return new(new ArgumentException("Argument 'path' names a folder."), ToolInvocationTraceStatus.ERROR);
+        yield return new(new FileUnreadableException("The file is an image, which this tool does not read."), ToolInvocationTraceStatus.ERROR);
+        yield return new(new ToolExecutionBlockedException("The file 'Größe.md' exists already.", "EXISTS"), ToolInvocationTraceStatus.BLOCKED);
+    }
 
-        var description = await this.Describe(tool, """{"path":"a"}""");
+    [TestCaseSource(nameof(RefusalsOfATool))]
+    public async Task ACallRefusedBeforeItsConfirmationReadsLikeOneWhichFailedInItsRun(Exception error, ToolInvocationTraceStatus status)
+    {
+        const string ARGUMENTS = """{"path":"Größe.md","password":"not-a-real-one"}""";
+        var tool = new TestTool(Definition(), execute: _ => throw error)
+        {
+            Describe = (_, _) => throw error,
+            SensitiveTraceArgumentNames = new HashSet<string>(StringComparer.Ordinal) { "password" },
+        };
+
+        var log = new LogRecorder();
+        var refusal = (await this.Propose(tool, ARGUMENTS)).Refusal!;
+        var refused = this.CreateToolExecutor(logger: log).CreateRefusedResult("call-1", tool.GetDefinition(), tool, ARGUMENTS, 1, refusal);
+        var failed = await this.Execute(tool, new ChatThread(), ARGUMENTS);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Templates(description).First(), Is.EqualTo("The tool does not allow what the AI wants to do here, so it will refuse the call."));
-            Assert.That(description.Details, Does.ContainKey("path"));
+            Assert.That(refusal.Status, Is.EqualTo(status));
+            Assert.That(refused.Content, Is.EqualTo(failed.Content));
+            Assert.That(refused.Trace.Status, Is.EqualTo(failed.Trace.Status));
+            Assert.That(refused.Trace.StatusMessage, Is.EqualTo(failed.Trace.StatusMessage));
+            Assert.That(refused.Trace.Result, Is.EqualTo(failed.Trace.Result));
+            Assert.That(refused.Trace.Arguments, Is.EqualTo(failed.Trace.Arguments));
+            Assert.That(refused.Trace.ArgumentsJson, Is.EqualTo(failed.Trace.ArgumentsJson).And.Not.Contain("not-a-real-one"));
+            Assert.That(refused.Trace.WasExecuted, Is.False);
+            Assert.That(log.Entries.Single().Level, Is.EqualTo(LogLevel.Warning));
+            Assert.That(log.Entries.Single().Exception, Is.Null, "The mistake is the model's, so a stack trace would say nothing.");
+            AssertDemandsNothing(refused);
         }
+    }
+
+    [TestCase(ToolInvocationTraceStatus.ERROR)]
+    [TestCase(ToolInvocationTraceStatus.BLOCKED)]
+    public async Task TheAppFiltersTheRefusalOfAToolWhichCannotFilterItself(ToolInvocationTraceStatus status)
+    {
+        //
+        // The model reads the refusal without anybody confirming the call, so nothing unchecked may stand in it:
+        //
+        using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        using var rustService = new RustService(runtime);
+        var answer = new ContentText();
+        var message = $"The service answered: {SUSPICIOUS_PASSAGE}";
+        Exception error = status is ToolInvocationTraceStatus.BLOCKED ? new ToolExecutionBlockedException(message, SUSPICIOUS_PASSAGE) : new ArgumentException(message);
+        var tool = new TestTool(Definition()) { Describe = (_, _) => throw error, ResultFiltering = ToolResultFiltering.BY_HOST };
+
+        var proposal = await this.CreateToolExecutor(rustService).ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], answer, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(proposal.Refusal?.Message, Does.Not.Contain(SUSPICIOUS_PASSAGE).And.Contain("The service answered:").And.Contain(FakeRuntime.REDACTION_MARKER));
+            Assert.That(proposal.Refusal?.ErrorCode, Is.Empty, "The code of such a tool would arrive unchecked.");
+            Assert.That(answer.PromptInjections.Select(record => record.Source), Is.EqualTo(new[] { PromptInjectionSource.ToolResult(tool.GetDisplayName()) }));
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichRefusesACallFiltersItsRefusalForTheAnswer()
+    {
+        var answer = new ContentText();
+        PromptInjectionReportingScope? seenScope = null;
+        var tool = new TestTool(Definition())
+        {
+            Describe = (_, context) =>
+            {
+                seenScope = context.PromptInjectionScope;
+                throw new ToolExecutionBlockedException("The table has other columns.");
+            },
+        };
+
+        await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], answer, CancellationToken.None);
+
+        Assert.That(seenScope?.Recorder, Is.SameAs(answer), "What the tool removes would never show up below the answer.");
     }
 
     [Test]
@@ -800,12 +868,17 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         };
 
         var thread = new ChatThread();
-        var description = await this.CreateToolExecutor().DescribeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", thread, new NoProvider(), CancellationToken.None);
+        var proposal = await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", ToolApprovalRequirement.ALWAYS, thread, new NoProvider(), [(tool.GetDefinition(), tool)], null, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(description, Is.SameAs(described));
+            Assert.That(proposal.IsRefused, Is.False);
+            Assert.That(proposal.Call?.Description, Is.SameAs(described));
+            Assert.That(proposal.Call?.ArgumentsJson, Is.EqualTo("""{"query":"tax rates"}"""));
+            Assert.That(proposal.Call?.Requirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS));
             Assert.That(seen?.ChatThread, Is.SameAs(thread));
+            Assert.That(seen?.SettingsManager, Is.SameAs(this.SettingsManager));
+            Assert.That(seen?.OfferedToolDefinitions.Select(definition => definition.Id), Is.EqualTo(new[] { TOOL_ID }), "A refusal may name another tool, but only one the model can call.");
             Assert.That(seen?.ProviderConfidence, Is.EqualTo(new NoProvider().Provider.GetConfidence(this.SettingsManager).Level), "The tool sees what the provider may see, as a call does.");
         }
     }
@@ -836,9 +909,9 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         }
     }
 
-    [TestCase("""{"query":"first","query":"second"}""", TestName = "Arguments named twice are said to be refused")]
-    [TestCase("""{"query":""", TestName = "Broken arguments are said to be refused")]
-    public async Task ArgumentsWhichNoCallCanReadAreSaidToBeRefused(string argumentsJson)
+    [TestCase("""{"query":"first","query":"second"}""", TestName = "Arguments named twice are refused without asking the tool")]
+    [TestCase("""{"query":""", TestName = "Broken arguments are refused without asking the tool")]
+    public async Task ArgumentsWhichNoCallCanReadAreRefused(string argumentsJson)
     {
         var asked = false;
         var tool = new TestTool(Definition())
@@ -850,26 +923,37 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             },
         };
 
-        var description = await this.Describe(tool, argumentsJson);
+        var proposal = await this.Propose(tool, argumentsJson);
+        var failed = await this.Execute(tool, new ChatThread(), argumentsJson);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Templates(description).First(), Is.EqualTo("The tool cannot read the details which the AI sent, so it will refuse the call."));
+            Assert.That(proposal.Refusal?.Status, Is.EqualTo(ToolInvocationTraceStatus.ERROR));
+            Assert.That(failed.Content, Is.EqualTo($"Tool execution failed: {proposal.Refusal?.Message}"), "The model reads what is wrong with the JSON, as after a run.");
             Assert.That(asked, Is.False, "The call would not run, so the tool must not describe it as if it did.");
         }
     }
 
     [Test]
-    public async Task ArgumentsWhichTheToolRefusesAreSaidToBeRefused()
+    public async Task AToolIsNotAskedAboutACallItMayNotRun()
     {
-        var tool = new TestTool(Definition()) { Describe = (_, _) => throw new ArgumentException("The argument 'limit' must be a positive number.") };
+        var asked = false;
+        var tool = new TestTool(Definition())
+        {
+            IsAvailable = false,
+            Describe = (_, _) =>
+            {
+                asked = true;
+                return null;
+            },
+        };
 
-        var description = await this.Describe(tool, """{"limit":-1}""");
+        var proposal = await this.Propose(tool, "{}");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Templates(description), Is.EqualTo(new[] { "The tool cannot read the details which the AI sent, so it will refuse the call.", "The AI sent the following:" }));
-            Assert.That(description.Details, Is.EqualTo(new Dictionary<string, string> { ["limit"] = "-1" }));
+            Assert.That(proposal.Refusal?.Status, Is.EqualTo(ToolInvocationTraceStatus.BLOCKED));
+            Assert.That(asked, Is.False);
         }
     }
 
@@ -897,7 +981,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         cancellation.Cancel();
         var tool = new TestTool(Definition()) { Describe = (_, _) => throw new OperationCanceledException(token) };
 
-        Assert.That(async () => await this.Describe(tool, "{}", token: token), Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(async () => await this.Propose(tool, "{}", token: token), Throws.InstanceOf<OperationCanceledException>());
     }
 
     private static ManagedWebDocumentAttachment StagedDocument(string filePath) => new(Path.GetFileName(filePath), filePath, SUSPICIOUS_PASSAGE.Length, "https://example.org/report.pdf", "Report", true);
@@ -944,10 +1028,20 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     }
 
     /// <summary>
-    /// Describes a call of the test tool for its confirmation.
+    /// Prepares a call of the test tool for its confirmation.
     /// </summary>
-    private Task<ToolCallDescription> Describe(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null, CancellationToken token = default) =>
-        this.CreateToolExecutor(logger: logger).DescribeCallAsync(tool.GetDefinition(), tool, argumentsJson, new ChatThread(), new NoProvider(), token);
+    private Task<ToolCallProposal> Propose(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null, CancellationToken token = default) =>
+        this.CreateToolExecutor(logger: logger).ProposeCallAsync(tool.GetDefinition(), tool, argumentsJson, ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], null, token);
+
+    /// <summary>
+    /// Describes a call of the test tool which the user is asked about.
+    /// </summary>
+    private async Task<ToolCallDescription> Describe(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null)
+    {
+        var proposal = await this.Propose(tool, argumentsJson, logger);
+        Assert.That(proposal.IsRefused, Is.False, "The user is to decide about this call.");
+        return proposal.Call!.Description;
+    }
 
     private static IEnumerable<string> Templates(ToolCallDescription description) => description.Sentences.Select(sentence => sentence.Template);
 

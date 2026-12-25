@@ -3,6 +3,8 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
 
+using Microsoft.Extensions.Logging.Abstractions;
+
 using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -46,11 +48,15 @@ public sealed class SemanticSearchCallDescriptionTests
     }
 
     [Test]
-    public void ASearchWithoutDataSourcesToSearchSaysSo()
+    public async Task NobodyIsAskedAboutASearchWithoutDataSourcesToSearch()
     {
-        var description = Describe("""{"query":"travel expenses"}""", []);
+        // A chat without data sources decides before any of them is checked, so the tool needs no other of its services:
+        var context = Context();
+        var tool = new SemanticSearchTool(context.SettingsManager, null!, null!, null!, NullLogger<SemanticSearchTool>.Instance);
 
-        Assert.That(Show(description), Is.EqualTo("The AI wants to search the data sources of this chat for '[travel expenses]', but none of them can be searched right now."));
+        var refusal = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(tool, """{"query":"travel expenses"}""", context);
+
+        Assert.That(refusal, Is.EqualTo("None of the data sources of this chat can be searched right now."));
     }
 
     [Test]

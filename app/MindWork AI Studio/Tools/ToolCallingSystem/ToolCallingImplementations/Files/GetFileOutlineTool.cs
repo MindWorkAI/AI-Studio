@@ -150,8 +150,9 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
     /// </remarks>
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
-        var request = ReadRequest(arguments, roots.Roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        FilesToolReading.CheckReadable(context, request.File);
+
         var path = ToolCallValue.OfPath(request.File.FullPath);
         List<ToolCallSentence> sentences =
         [

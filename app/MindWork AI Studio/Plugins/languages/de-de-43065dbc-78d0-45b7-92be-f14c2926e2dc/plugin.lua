@@ -27462,9 +27462,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The question is: '{0}'
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1460573964"] = "Die Frage lautet: „{0}“"
 
--- None of the configured AI models may look at this image right now, so AI Studio will not send it.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1732197609"] = "Keines der eingerichteten KI-Modelle darf dieses Bild derzeit ansehen, daher wird AI Studio es nicht senden."
-
 -- The app settings no longer let an AI model describe the attached images, so AI Studio did not ask about the image.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T1810097685"] = "Laut den App-Einstellungen darf kein KI-Modell mehr die angehängten Bilder beschreiben, daher hat AI Studio die Frage zum Bild nicht gestellt."
 
@@ -27530,9 +27527,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Confluence Base URL
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3278636117"] = "Confluence-Basis-URL"
-
--- The AI wants to search the Confluence wiki for '{0}'.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3310015300"] = "Die KI möchte im Confluence-Wiki nach „{0}“ suchen."
 
 -- Enter a valid HTTPS Confluence base URL without a query or fragment.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T3364049139"] = "Geben Sie eine gültige HTTPS-Basis-URL von Confluence ohne Abfrageparameter oder Fragment ein."
@@ -27687,9 +27681,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- None of the folders chosen in this chat can be searched right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T1961208603"] = "Keiner der in diesem Chat ausgewählten Ordner kann derzeit durchsucht werden."
 
--- The AI wants to search for files named {0}, but none of the folders can be searched right now.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T2240704639"] = "Die KI möchte nach Dateien namens {0} suchen, aber derzeit kann keiner der Ordner durchsucht werden."
-
 -- The AI wants to search the folders {0} for files named {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FINDFILESTOOL::T2411714954"] = "Die KI möchte die Ordner {0} nach Dateien namens {1} durchsuchen."
 
@@ -27803,9 +27794,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The app settings let the AI get no images, so AI Studio did not read the image.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2692187873"] = "Laut den App-Einstellungen erhält die KI keine Bilder, daher hat AI Studio das Bild nicht gelesen."
-
--- None of the configured AI models reads images and may see this one, so AI Studio will not read it.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T2871040319"] = "Keines der eingerichteten KI-Modelle kann Bilder lesen und darf dieses Bild sehen. Deshalb wird AI Studio es nicht lesen."
 
 -- Lets the AI learn what the images on your computer show. An AI model which reads images describes them. You confirm every call.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::READIMAGETOOL::T3758792757"] = "Ermöglicht der KI, zu erfahren, was die Bilder auf Ihrem Rechner zeigen. Ein KI-Modell, das Bilder lesen kann, beschreibt sie. Sie bestätigen jeden Aufruf."
@@ -27927,6 +27915,24 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The file gets its look from the document template '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATEDOCUMENTTOOL::T4121098254"] = "Die Datei übernimmt das Design der Dokumentvorlage „{0}“."
 
+-- The number of rows below the header is {0}, and the number of columns is {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T100319224"] = "Die Anzahl der Zeilen unter der Kopfzeile beträgt {0}, die Anzahl der Spalten {1}."
+
+-- The number of new rows is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2844125177"] = "Die Anzahl der neuen Zeilen beträgt {0}."
+
+-- Create Table
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T4031371385"] = "Tabelle erstellen"
+
+-- The AI wants to add rows to the table '{0}', but that table has other columns, so nothing will be added. The AI wants to learn the names of these columns to adapt its rows.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T4074757086"] = "Die KI möchte Zeilen an die Tabelle „{0}“ anhängen, aber diese Tabelle hat andere Spalten. Daher wird nichts angehängt. Die KI möchte die Namen dieser Spalten erfahren, um ihre Zeilen anzupassen."
+
+-- Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T505953903"] = "Ermöglicht der KI, eine Tabelle als Excel-, CSV- oder TSV-Datei auf Ihrem Rechner zu speichern und Zeilen an eine CSV- oder TSV-Datei anzuhängen. Sie bestätigen jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
+
+-- Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T505953903::INFORMAL"] = "Ermöglicht der KI, eine Tabelle als Excel-, CSV- oder TSV-Datei auf deinem Rechner zu speichern und Zeilen an eine CSV- oder TSV-Datei anzuhängen. Du bestätigst jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
+
 -- Describe Document Template
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DESCRIBEDOCUMENTTEMPLATETOOL::T1712317617"] = "Dokumentvorlage beschreiben"
 
@@ -27959,6 +27965,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- AI Studio could not create the document '{0}', because this needs an up-to-date version of Pandoc. Pandoc can be installed on the page 'Information'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1215631468"] = "AI Studio konnte das Dokument „{0}“ nicht erstellen, weil dafür eine aktuelle Version von Pandoc erforderlich ist. Pandoc kann auf der Seite „Information“ installiert werden."
+
+-- AI Studio could not create the table '{0}'. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1317288272"] = "AI Studio konnte die Tabelle „{0}“ nicht erstellen. Den Grund nennt das Protokoll von AI Studio."
 
 -- AI Studio could not write the file '{0}'. The file or its folder may be write-protected, the disk may be full, or another program may use the file.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1392412137"] = "AI Studio konnte die Datei „{0}“ nicht schreiben. Möglicherweise ist die Datei oder ihr Ordner schreibgeschützt, der Datenträger ist voll, oder ein anderes Programm verwendet die Datei."
@@ -28050,9 +28059,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The path leads through a link, so the file really lies at '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T3315245426"] = "Der Pfad führt über einen Link, daher befindet sich die Datei tatsächlich unter „{0}“."
 
--- The file '{0}' exists already and the AI did not ask to overwrite it, so the tool will refuse the call.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T3856477160"] = "Die Datei „{0}“ existiert bereits, und die KI hat nicht darum gebeten, sie zu überschreiben. Daher wird das Werkzeug den Aufruf ablehnen."
-
 -- The AI wants to create the file '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T4125788455"] = "Die KI möchte die Datei „{0}“ erstellen."
 
@@ -28061,6 +28067,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The AI cannot write this file into the folder '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T451097889"] = "Die KI kann diese Datei nicht in den Ordner „{0}“ schreiben."
+
+-- The folder '{0}' already contains a file named '{1}', and the AI did not ask to overwrite it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T605289460"] = "Der Ordner „{0}“ enthält bereits eine Datei namens „{1}“, und die KI hat nicht darum gebeten, sie zu überschreiben."
 
 -- Lets the AI save its results as files on your computer, in the folders you choose for a chat or in the folder for new files. You confirm every new file and, each time, every change to an existing one.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCOLLECTION::T3007641942"] = "Ermöglicht der KI, ihre Ergebnisse als Dateien auf Ihrem Rechner zu speichern, in den Ordnern, die Sie für einen Chat auswählen, oder im Ordner für neue Dateien. Sie bestätigen jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
@@ -28082,9 +28091,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "In diesem Chat können derzeit in keinem Postfach E-Mails gezählt werden."
-
--- The AI wants to count mails, but no mailbox of this chat can be counted right now.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1422691573"] = "Die KI möchte E-Mails zählen, aber derzeit kann in keinem Postfach dieses Chats gezählt werden."
 
 -- The AI wants the number of each mailbox broken down by folders.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T1461169000"] = "Die KI möchte die Anzahl für jedes Postfach nach Ordnern aufgeschlüsselt erhalten."
@@ -28206,9 +28212,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to read a mail without a subject in the mailbox '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T1435008655"] = "Die KI möchte eine E-Mail ohne Betreff im Postfach „{0}“ lesen."
 
--- The AI wants to read a mail which AI Studio cannot find in the mailboxes of this chat, so the tool will refuse the call.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2041330940"] = "Die KI möchte eine E-Mail lesen, die AI Studio in den Postfächern dieses Chats nicht finden kann, daher wird das Werkzeug den Aufruf ablehnen."
-
 -- The mail was received on {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::READMAILTOOL::T2189561014"] = "Die E-Mail ist am {0} eingegangen."
 
@@ -28244,9 +28247,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The AI wants to list the mails of the mailbox '{0}', the most recently received first.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2125217718"] = "Die KI möchte die E-Mails des Postfachs „{0}“ auflisten, die zuletzt eingegangenen zuerst."
-
--- The AI wants to search mails, but no mailbox of this chat can be searched right now.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2232725145"] = "Die KI möchte E-Mails durchsuchen, aber derzeit kann kein Postfach dieses Chats durchsucht werden."
 
 -- The AI wants to list the mails of the mailboxes {0}, the most recently received first.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::SEARCHMAILSTOOL::T2483716926"] = "Die KI möchte die E-Mails der Postfächer {0} auflisten, die zuletzt eingegangenen zuerst."
@@ -28496,9 +28496,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Each data source decides which providers may see its content: a local one by the confidence level in its settings, an external one by the rules of its server. A level chosen here applies to all data sources in addition. With a provider below it, AI Studio searches the data sources with every message instead.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T4078881542"] = "Jede Datenquelle entscheidet, welche Anbieter ihren Inhalt sehen dürfen: eine lokale anhand des Vertrauensniveaus in ihren Einstellungen, eine externe anhand der Regeln ihres Servers. Ein hier gewähltes Vertrauensniveau gilt zusätzlich für alle Datenquellen. Liegt ein Anbieter darunter, durchsucht AI Studio die Datenquellen stattdessen bei jeder Nachricht."
-
--- The AI wants to search the data sources of this chat for '{0}', but none of them can be searched right now.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T632903289"] = "Die KI möchte in den Datenquellen dieses Chats nach „{0}“ suchen, aber derzeit kann keine davon durchsucht werden."
 
 -- Semantic Search
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T853993291"] = "Semantische Suche"
@@ -28767,20 +28764,11 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- What to do with the search services you configured. Asking them one after another moves on to the next one whenever the one before it found nothing, which is the sensible choice for almost everyone. Asking all of them at once combines their results and uses one request of every service for each search, which finds more but spends your free requests several times as fast. When this is not set, the services are asked one after another.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::WEBSEARCH::WEBSEARCHTOOL::T935060005::INFORMAL"] = "Wie die von dir konfigurierten Suchdienste verwendet werden sollen. Wenn sie nacheinander abgefragt werden, wird zum nächsten Dienst gewechselt, sobald der vorherige keine Ergebnisse gefunden hat. Das ist für die meisten Menschen die sinnvollste Wahl. Wenn alle gleichzeitig abgefragt werden, werden ihre Ergebnisse kombiniert und für jede Suche eine Anfrage an jeden Dienst gesendet. Dadurch werden zwar mehr Ergebnisse gefunden, aber deine kostenlosen Anfragen werden um ein Vielfaches schneller aufgebraucht. Wenn nichts festgelegt ist, werden die Dienste nacheinander abgefragt."
 
--- The AI sent the following:
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1604243462"] = "Die KI hat Folgendes gesendet:"
-
 -- The AI wants to call the tool with the following details:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1754762609"] = "Die KI möchte das Werkzeug mit den folgenden Angaben aufrufen:"
 
--- The tool cannot read the details which the AI sent, so it will refuse the call.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T1881266042"] = "Das Werkzeug kann die Angaben, die die KI gesendet hat, nicht lesen und wird den Aufruf daher ablehnen."
-
 -- The AI wants to call the tool without any details.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T2717826817"] = "Die KI möchte das Werkzeug ohne weitere Angaben aufrufen."
-
--- The tool does not allow what the AI wants to do here, so it will refuse the call.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T2778181519"] = "Das Werkzeug erlaubt nicht, was die KI hier tun möchte, und wird den Aufruf daher ablehnen."
 
 -- Length in characters: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T3217868012"] = "Länge in Zeichen: {0}"

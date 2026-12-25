@@ -8,6 +8,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.FileReading;
@@ -332,12 +333,14 @@ public sealed class SearchInFileToolTests
         });
 
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""", providerConfidence: ConfidenceLevel.MEDIUM));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.Tool(), $$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""", DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, ConfidenceLevel.MEDIUM, this.settingsManager));
         var nothingReadBelowTheLevel = this.runtime.ReadFiles.Count == 0;
         var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Is.EqualTo("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
+            Assert.That(beforehand, Is.EqualTo(exception.Message));
             Assert.That(nothingReadBelowTheLevel, Is.True);
             Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
             Assert.That(result.RequiredOutboundDataRestriction.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES));
@@ -466,6 +469,7 @@ public sealed class SearchInFileToolTests
 
         var description = await this.Tool().DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
+            SettingsManager = this.settingsManager,
             ChatThread = new ChatThread { SearchFolders = [this.projects] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,

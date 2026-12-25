@@ -2,7 +2,10 @@ using System.Text.Json;
 
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Tools.ToolCallingSystem;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
 
@@ -27,14 +30,53 @@ internal static class DescribedToolCall
     /// <param name="settingsValues">The settings of the tool; when left out, none.</param>
     /// <param name="chatThread">The chat of the call; when left out, a new one.</param>
     /// <param name="confidence">How much the user trusts the provider; when left out, highly.</param>
-    public static ToolCallDescriptionContext Context(IReadOnlyDictionary<string, string>? settingsValues = null, ChatThread? chatThread = null, ConfidenceLevel confidence = ConfidenceLevel.HIGH) => new()
+    /// <param name="settingsManager">The settings of the app; when left out, those of a new installation.</param>
+    public static ToolCallDescriptionContext Context(IReadOnlyDictionary<string, string>? settingsValues = null, ChatThread? chatThread = null, ConfidenceLevel confidence = ConfidenceLevel.HIGH, SettingsManager? settingsManager = null) => new()
     {
+        SettingsManager = settingsManager ?? new SettingsManager(NullLogger<SettingsManager>.Instance, null!),
         ChatThread = chatThread ?? new ChatThread(),
         Provider = new NoProvider(),
         ProviderConfidence = confidence,
         SettingsValues = settingsValues ?? new Dictionary<string, string>(StringComparer.Ordinal),
         TimeZone = TimeZoneInfo.Utc,
     };
+
+    /// <summary>
+    /// Why a tool refuses a call before anybody is asked to confirm it.
+    /// </summary>
+    /// <param name="tool">The tool.</param>
+    /// <param name="argumentsJson">The arguments as JSON.</param>
+    /// <param name="context">What the call would run with.</param>
+    /// <typeparam name="TException">How the tool refuses the call.</typeparam>
+    public static async Task<string> RefusalOf<TException>(IToolImplementation tool, string argumentsJson, ToolCallDescriptionContext context) where TException : Exception
+    {
+        var refusal = await Assert.ThrowsAsync<TException>(async () => await tool.DescribeCallAsync(Arguments(argumentsJson), context));
+        return refusal!.Message;
+    }
+
+    /// <summary>
+    /// Why a tool refuses a call, after checking that the call is refused in the same words in its run.
+    /// </summary>
+    /// <param name="tool">The tool.</param>
+    /// <param name="argumentsJson">The arguments as JSON.</param>
+    /// <param name="context">What the call would run with.</param>
+    /// <typeparam name="TException">How the tool refuses the call.</typeparam>
+    public static async Task<string> RefusalBeforehandAndInTheRun<TException>(IToolImplementation tool, string argumentsJson, ToolCallDescriptionContext context) where TException : Exception
+    {
+        var beforehand = await RefusalOf<TException>(tool, argumentsJson, context);
+        var inTheRun = await Assert.ThrowsAsync<TException>(async () => await tool.ExecuteAsync(Arguments(argumentsJson), new ToolExecutionContext
+        {
+            Definition = tool.GetDefinition(),
+            ChatThread = context.ChatThread,
+            Provider = context.Provider,
+            ProviderConfidence = context.ProviderConfidence,
+            SettingsManager = context.SettingsManager,
+            SettingsValues = context.SettingsValues,
+        }));
+
+        Assert.That(beforehand, Is.EqualTo(inTheRun!.Message), "The model reads the same refusal, whether or not the call had to be confirmed.");
+        return beforehand;
+    }
 
     /// <summary>
     /// The text a confirmation shows for a description, with each value in square brackets.

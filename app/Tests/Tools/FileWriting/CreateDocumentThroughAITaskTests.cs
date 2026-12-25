@@ -283,6 +283,7 @@ public sealed class CreateDocumentThroughAITaskTests : ToolRegistryTestBase
 
     private ToolCallDescriptionContext DescriptionContext() => new()
     {
+        SettingsManager = this.SettingsManager,
         ChatThread = this.chat,
         Provider = this.provider,
         ProviderConfidence = ConfidenceLevel.HIGH,

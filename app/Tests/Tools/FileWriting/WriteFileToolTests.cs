@@ -513,7 +513,7 @@ public sealed class WriteFileToolTests
             Assert.That(this.Describe(Request("Projekte/Neu/Bericht.md", TEXT)), Does.StartWith($"The AI wants to create the file '[{Path.Combine(this.projects, "Neu", "Bericht.md")}]' with a size of [").And.Contain($"The folder '[{Path.Combine(this.projects, "Neu")}]' does not exist yet, so it will be created."));
             Assert.That(this.Describe(Request("Projekte/Alt.md", TEXT, FileWriteMode.OVERWRITE)), Does.StartWith($"The AI wants to overwrite the file '[{Path.Combine(this.projects, "Alt.md")}]'.").And.Contain("Its previous content cannot be restored."));
             Assert.That(this.Describe(Request("Projekte/Notizen.md", TEXT, FileWriteMode.APPEND)), Does.Contain("to the end of the file").And.Contain("which exists already"));
-            Assert.That(this.Describe(Request("Projekte/Alt.md", TEXT)), Is.EqualTo($"The file '[{Path.Combine(this.projects, "Alt.md")}]' exists already and the AI did not ask to overwrite it, so the tool will refuse the call."));
+            Assert.That(() => this.Describe(Request("Projekte/Alt.md", TEXT)), Throws.TypeOf<ToolExecutionBlockedException>().With.Property(nameof(ToolExecutionBlockedException.ErrorCode)).EqualTo(FileWritingErrorCodes.EXISTS).And.Message.Contains("'Projekte/Alt (2).md'"), "The model learns a free name without anybody being asked.");
         }
     }
 
@@ -558,7 +558,7 @@ public sealed class WriteFileToolTests
     {
         var other = Directory.CreateDirectory(Path.Combine(this.testRoot, "Laufwerk ø ş 한", "Ablage")).FullName;
         var arguments = Arguments(new() { ["path"] = "Projekte/Berichte/Bericht.md", ["content"] = TEXT, ["if_exists"] = "overwrite" });
-        var adjustment = FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), "Projekte/Berichte/Bericht.md", this.Access())!;
+        var adjustment = FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), "Projekte/Berichte/Bericht.md", FileWriteMode.OVERWRITE, this.Access())!;
 
         var result = await adjustment.ApplyAsync(other);
 
@@ -577,9 +577,8 @@ public sealed class WriteFileToolTests
     public async Task AFolderInsideOfOneOfTheChatDoesNotJoinIt()
     {
         var subfolder = Directory.CreateDirectory(Path.Combine(this.projects, "Berichte", "2026")).FullName;
+        var adjustment = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/Bericht.md","content":"a"}""", "Projekte/Bericht.md", FileWriteMode.REFUSE, this.Access())!;
 
-        // Also from a folder the model may not write into: the user may want the file there.
-        var adjustment = FileWritingToolCalls.OfferOtherFolder("""{"path":"~/Bericht.md","content":"a"}""", "~/Bericht.md", this.Access())!;
         var result = await adjustment.ApplyAsync(subfolder);
 
         using (Assert.EnterMultipleScope())
@@ -594,7 +593,7 @@ public sealed class WriteFileToolTests
     {
         var finances = Directory.CreateDirectory(Path.Combine(this.testRoot, "Finanzen")).FullName;
         var access = this.Access(new() { ["exclusions"] = "*finanzen*/" });
-        var adjustment = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/Bericht.md","content":"a"}""", "Projekte/Bericht.md", access)!;
+        var adjustment = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/Bericht.md","content":"a"}""", "Projekte/Bericht.md", FileWriteMode.REFUSE, access)!;
 
         var excluded = await adjustment.ApplyAsync(finances);
         var missing = await adjustment.ApplyAsync(Path.Combine(this.testRoot, "Weg"));
@@ -607,17 +606,36 @@ public sealed class WriteFileToolTests
         }
     }
 
+    [TestCase(FileWriteMode.REFUSE, true)]
+    [TestCase(FileWriteMode.APPEND, false)]
+    [TestCase(FileWriteMode.OVERWRITE, false)]
+    public async Task AFolderWhichHoldsAFileOfThisNameJoinsTheChatOnlyWhenTheCallMayChangeTheFile(FileWriteMode mode, bool isRefused)
+    {
+        var archive = Directory.CreateDirectory(Path.Combine(this.testRoot, "Archiv ä 日本")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(archive, "Bericht.md"), "Vom Nutzer");
+        var adjustment = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/Bericht.md","content":"a"}""", "Projekte/Bericht.md", mode, this.Access())!;
+
+        var result = await adjustment.ApplyAsync(archive);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.RefusalMessage, isRefused ? Is.EqualTo($"The folder '{archive}' already contains a file named 'Bericht.md', and the AI did not ask to overwrite it.") : Is.Null);
+            Assert.That(this.chat.SearchFolders, Is.EqualTo(isRefused ? new[] { this.projects } : [this.projects, archive]), "The AI must not reach a folder because of a change which never came about.");
+        }
+    }
+
     [Test]
     public void NoOtherFolderIsOfferedWhereItWouldNotHelp()
     {
-        const string ARGUMENTS = """{"path":"Projekte/CON.txt","content":"a"}""";
-        var forInvalidName = FileWritingToolCalls.OfferOtherFolder(ARGUMENTS, "Projekte/CON.txt", this.Access());
+        var forInvalidName = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/CON.txt","content":"a"}""", "Projekte/CON.txt", FileWriteMode.REFUSE, this.Access());
+        var forUnknownFolder = FileWritingToolCalls.OfferOtherFolder("""{"path":"~/Bericht.md","content":"a"}""", "~/Bericht.md", FileWriteMode.REFUSE, this.Access());
         this.chat.RuntimeFileWriteScope = new([this.projects], 1, 10);
-        var forWorkWithItsOwnFolders = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/a.txt","content":"a"}""", "Projekte/a.txt", this.Access());
+        var forWorkWithItsOwnFolders = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/a.txt","content":"a"}""", "Projekte/a.txt", FileWriteMode.REFUSE, this.Access());
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(forInvalidName, Is.Null);
+            Assert.That(forUnknownFolder, Is.Null, "The model learns which folders there are and calls the tool again.");
             Assert.That(forWorkWithItsOwnFolders, Is.Null);
         }
     }

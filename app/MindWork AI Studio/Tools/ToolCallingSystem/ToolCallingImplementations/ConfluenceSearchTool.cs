@@ -235,34 +235,37 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
     /// </remarks>
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
+        var baseUrl = GetSearchableWiki(context.ProviderConfidence, context.SettingsValues);
         var query = ReadQuery(arguments);
         var spaceKey = ReadSpaceKey(arguments);
-        List<ToolCallSentence> sentences =
-        [
-            TryParseBaseUrl(context.SettingsValues.GetValueOrDefault(BASE_URL_SETTING), out var baseUrl)
-                ? new(TB("The AI wants to search the Confluence wiki '{0}' for '{1}'."), [ToolCallValue.Of(baseUrl.Host), ToolCallValue.Of(query)])
-                : new(TB("The AI wants to search the Confluence wiki for '{0}'."), [ToolCallValue.Of(query)])
-        ];
-
+        List<ToolCallSentence> sentences = [new(TB("The AI wants to search the Confluence wiki '{0}' for '{1}'."), [ToolCallValue.Of(baseUrl.Host), ToolCallValue.Of(query)])];
         if (!string.IsNullOrWhiteSpace(spaceKey))
             sentences.Add(new(TB("The search covers only the space '{0}'."), [ToolCallValue.Of(spaceKey)]));
 
         return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(sentences));
     }
 
+    /// <summary>
+    /// Finds the wiki to search, and checks that the provider of the call may see what it returns.
+    /// </summary>
+    /// <remarks>
+    /// The tool settings may lower the level at which the tool is offered, but what the wiki returns stays internal to the
+    /// organization. The search itself therefore always needs a High-confidence provider.
+    /// </remarks>
+    /// <param name="providerConfidence">The confidence of the provider the call came from.</param>
+    /// <param name="settingsValues">The settings of the tool.</param>
+    /// <returns>The address of the wiki.</returns>
+    /// <exception cref="ToolExecutionBlockedException">The provider may not search the wiki, or no valid one is configured.</exception>
+    private static Uri GetSearchableWiki(ConfidenceLevel providerConfidence, IReadOnlyDictionary<string, string> settingsValues) => providerConfidence switch
+    {
+        < ConfidenceLevel.HIGH => throw new ToolExecutionBlockedException(TA("Searching your company's wiki requires a High-confidence provider.")),
+        _ when TryParseBaseUrl(settingsValues.GetValueOrDefault(BASE_URL_SETTING), out var baseUrl) => baseUrl,
+        _ => throw new ToolExecutionBlockedException(TB("The Confluence base URL is not configured correctly.")),
+    };
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        //
-        // The tool settings may lower the level at which the tool is offered, but what the wiki
-        // returns stays internal to the organization. The search itself therefore always needs
-        // a High-confidence provider.
-        //
-        if (context.ProviderConfidence < ConfidenceLevel.HIGH)
-            throw new ToolExecutionBlockedException(TA("Searching your company's wiki requires a High-confidence provider."));
-
-        if (!TryParseBaseUrl(context.SettingsValues.GetValueOrDefault(BASE_URL_SETTING), out var baseUrl))
-            throw new InvalidOperationException(TB("The Confluence base URL is not configured correctly."));
-
+        var baseUrl = GetSearchableWiki(context.ProviderConfidence, context.SettingsValues);
         var query = ReadQuery(arguments);
         var spaceKey = ReadSpaceKey(arguments);
         var timeoutSeconds = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(context.SettingsValues, TIMEOUT_SECONDS_SETTING) ?? DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS);

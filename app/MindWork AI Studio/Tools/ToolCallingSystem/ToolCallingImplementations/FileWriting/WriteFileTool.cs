@@ -1,5 +1,3 @@
-using System.Buffers;
-using System.Text;
 using System.Text.Json;
 
 using AIStudio.Tools.FileWriting;
@@ -24,12 +22,6 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
 
     private const string CONTENT_ARGUMENT = "content";
 
-    private const string APPEND = "append";
-
-    private const int BUFFER_SIZE = 64 * 1024;
-
-    private static readonly string[] IF_EXISTS_VALUES = [FileWritingToolCalls.REFUSE, FileWritingToolCalls.OVERWRITE, APPEND];
-
     public string ImplementationKey => ToolSelectionRules.WRITE_FILE_TOOL_ID;
 
     public ToolDefinition GetDefinition() => new()
@@ -47,18 +39,19 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
         SettingsOwnerId = FilesToolSettingsFields.OWNER_ID,
         SettingsSchema = FileWritingSettingsFields.AddTo(ToolSettingsSchemaBuilder.Create()).Build(),
         SystemPromptInstructions = """
-                                   Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, CSV, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
+                                   Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
+                                   - Tables come from `create_table`, as an Excel, CSV, or TSV file. Write a CSV or TSV file with `write_file` only when its text has to look a certain way, e.g., when another program needs a certain separator.
                                    - Pass the whole text of the file in `content`, without a code fence around it.
                                    - For a long text, write the first part, then add the others with `if_exists` set to `append`. The text goes right behind the last character of the file, so end each part with a line break. In a CSV or TSV file, each part starts a new row.
                                    """,
         Function = new()
         {
             Name = ToolSelectionRules.WRITE_FILE_TOOL_ID,
-            DescriptionForLLM = "Write a plain text into a new file on the computer of the user, e.g., save source code, Markdown, LaTeX, HTML, JSON, CSV, or notes. It can also overwrite an existing text file or append to one. Missing subfolders are created. Returns the path and the size of the file.",
+            DescriptionForLLM = "Write a plain text into a new file on the computer of the user, e.g., save source code, Markdown, LaTeX, HTML, JSON, or notes. It can also overwrite an existing text file or append to one. Missing subfolders are created. Returns the path and the size of the file.",
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredString(FileWritingToolCalls.PATH_ARGUMENT, "The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the file extension, e.g., Reports/2026/Summary.md for the folder Reports.")
                 .RequiredString(CONTENT_ARGUMENT, "The text to write, exactly as it should stand in the file. It may be empty for a new file.")
-                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces its whole content, which cannot be undone; {APPEND} adds the text to its end.", IF_EXISTS_VALUES)
+                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces its whole content, which cannot be undone; {FileWritingToolCalls.APPEND} adds the text to its end.", FileWritingToolCalls.GROWING_FILE_VALUES)
                 .Build(),
         },
     };
@@ -128,13 +121,8 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
     public async ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-
-        // Such a file is refused in every folder:
-        if (BinaryFiles.IsBinary(request.Path))
-            return null;
-
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
-        return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, access);
+        return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, request.Mode, access);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
@@ -160,13 +148,7 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
     {
         var path = FileWritingAccess.ReadPath(arguments, FileWritingToolCalls.PATH_ARGUMENT);
         var content = ToolArgumentReader.ReadRequiredText(arguments, CONTENT_ARGUMENT);
-        var mode = ToolArgumentReader.ReadOptionalChoice(arguments, FileWritingToolCalls.IF_EXISTS_ARGUMENT, IF_EXISTS_VALUES, FileWritingToolCalls.WITHOUT_IF_EXISTS) switch
-        {
-            FileWritingToolCalls.OVERWRITE => FileWriteMode.OVERWRITE,
-            APPEND => FileWriteMode.APPEND,
-            _ => FileWriteMode.REFUSE,
-        };
-
+        var mode = FileWritingToolCalls.ReadGrowingFileMode(arguments);
         if (mode is FileWriteMode.APPEND && content.Length == 0)
             throw new ArgumentException($"Argument '{CONTENT_ARGUMENT}' is empty, so there is nothing to append.");
 
@@ -178,17 +160,11 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
     /// </summary>
     /// <param name="request">The file, as ReadRequest read it.</param>
     /// <param name="access">Where the tools may write.</param>
+    /// <exception cref="ToolExecutionBlockedException">The tool refuses the call.</exception>
     internal static ToolCallDescription DescribeRequest(WriteFileRequest request, FileWritingAccess access)
     {
-        try
-        {
-            var plan = Plan(request, access);
-            return new(FileWritingToolCalls.Describe(plan, CountBytes(request, plan.Target)));
-        }
-        catch (ToolExecutionBlockedException exception) when (exception.ErrorCode is FileWritingErrorCodes.EXISTS)
-        {
-            return new([FileWritingToolCalls.DescribeExisting(access.ResolveTarget(request.Path))]);
-        }
+        var plan = Plan(request, access);
+        return new(FileWritingToolCalls.Describe(plan, CountBytes(request, plan.Target)));
     }
 
     /// <summary>
@@ -219,7 +195,7 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
         return await FileWriter.WriteAsync(access, target, request.Mode, confirmedRequirement, CountBytes(request, target), async (plan, stream, writeToken) =>
         {
             var text = plan is { Action: FileWriteAction.APPEND, PreviousBytes: > 0 }
-                ? format.PrepareToFollow(request.Content, await CopyExistingTextAsync(plan, format, stream, writeToken))
+                ? format.PrepareToFollow(request.Content, await ExistingText.CopyAsync(plan, format.IsTable, stream, writeToken))
                 : format.Prepare(request.Content);
 
             // The byte order mark, where the format has one, goes only to the beginning of the file:
@@ -250,58 +226,5 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
         var format = TextFileFormat.Of(target);
         var followsText = request.Mode is FileWriteMode.APPEND && new FileInfo(target.PhysicalPath) is { Exists: true, Length: > 0 };
         return format.Encoding.GetByteCount(format.Prepare(request.Content)) + (followsText ? 0 : format.Encoding.Preamble.Length);
-    }
-
-    /// <summary>
-    /// Copies the text a file holds already, piece by piece.
-    /// </summary>
-    /// <remarks>
-    /// The bytes stay as they are, but have to be a text in UTF-8: a text in another encoding would become unreadable from
-    /// where the new one begins, and anything else would break.
-    /// </remarks>
-    /// <param name="plan">The file.</param>
-    /// <param name="format">How its text is written.</param>
-    /// <param name="stream">Where the copy goes.</param>
-    /// <param name="token">The cancellation token of the call.</param>
-    /// <returns>How the text ends; only a table is followed to its end.</returns>
-    /// <exception cref="ToolExecutionBlockedException">The file holds no such text, or changed meanwhile.</exception>
-    private static async Task<CsvTextEnd> CopyExistingTextAsync(FileWritePlan plan, TextFileFormat format, Stream stream, CancellationToken token)
-    {
-        var end = new CsvTextEnd();
-        var decoder = ByteOrderMark.STRICT_UTF8_WITHOUT_MARK.GetDecoder();
-        var bytes = ArrayPool<byte>.Shared.Rent(BUFFER_SIZE);
-        var characters = ArrayPool<char>.Shared.Rent(Encoding.UTF8.GetMaxCharCount(BUFFER_SIZE));
-        try
-        {
-            await using var existingFile = new FileStream(plan.Target.PhysicalPath, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER_SIZE, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            var copiedBytes = 0L;
-            int count;
-            do
-            {
-                count = await existingFile.ReadAsync(bytes.AsMemory(0, BUFFER_SIZE), token);
-                var characterCount = decoder.GetChars(bytes.AsSpan(0, count), characters, flush: count == 0);
-                var text = characters.AsSpan(0, characterCount);
-                if (text.Contains('\0'))
-                    throw FileWritingRefusals.NotText(plan.Target);
-
-                if (format.IsTable)
-                    end.Read(text);
-
-                await stream.WriteAsync(bytes.AsMemory(0, count), token);
-                copiedBytes += count;
-            }
-            while (count > 0);
-
-            return copiedBytes == plan.PreviousBytes ? end : throw FileWritingRefusals.NotConfirmed(plan.Target);
-        }
-        catch (DecoderFallbackException)
-        {
-            throw FileWritingRefusals.NotText(plan.Target);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(bytes);
-            ArrayPool<char>.Shared.Return(characters);
-        }
     }
 }

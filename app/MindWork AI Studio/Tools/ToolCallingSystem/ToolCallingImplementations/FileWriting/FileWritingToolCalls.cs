@@ -37,6 +37,11 @@ internal static class FileWritingToolCalls
     public const string OVERWRITE = "overwrite";
 
     /// <summary>
+    /// The value of that argument which adds to the end of an existing file.
+    /// </summary>
+    public const string APPEND = "append";
+
+    /// <summary>
     /// What leaving that argument out does, completing "Leave it out ...".
     /// </summary>
     public const string WITHOUT_IF_EXISTS = "to leave an existing file as it is";
@@ -45,6 +50,23 @@ internal static class FileWritingToolCalls
     /// The values of that argument for a tool which writes every file as a whole.
     /// </summary>
     public static readonly string[] WHOLE_FILE_VALUES = [REFUSE, OVERWRITE];
+
+    /// <summary>
+    /// The values of that argument for a tool which can also add to a file.
+    /// </summary>
+    public static readonly string[] GROWING_FILE_VALUES = [REFUSE, OVERWRITE, APPEND];
+
+    /// <summary>
+    /// Reads what a tool which can also add to a file does when the file exists.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <exception cref="ArgumentException">The argument is none of the offered values.</exception>
+    public static FileWriteMode ReadGrowingFileMode(JsonElement arguments) => ToolArgumentReader.ReadOptionalChoice(arguments, IF_EXISTS_ARGUMENT, GROWING_FILE_VALUES, WITHOUT_IF_EXISTS) switch
+    {
+        OVERWRITE => FileWriteMode.OVERWRITE,
+        APPEND => FileWriteMode.APPEND,
+        _ => FileWriteMode.REFUSE,
+    };
 
     /// <summary>
     /// Reads what a tool which writes every file as a whole does when the file exists.
@@ -158,11 +180,6 @@ internal static class FileWritingToolCalls
     }
 
     /// <summary>
-    /// Says that a call will be refused because the file exists.
-    /// </summary>
-    public static ToolCallSentence DescribeExisting(FileWriteTarget target) => new(TB("The file '{0}' exists already and the AI did not ask to overwrite it, so the tool will refuse the call."), [ToolCallValue.OfPath(target.FullPath)]);
-
-    /// <summary>
     /// What the model learns about a file which was written. It never contains what the file holds.
     /// </summary>
     public static JsonObject DescribeResult(FileWriteOutcome outcome) => new()
@@ -181,26 +198,23 @@ internal static class FileWritingToolCalls
     /// Offers the user to write a file into another folder than the model chose, see ChangeFolder.
     /// </summary>
     /// <remarks>
-    /// Also when the model named a folder it may not write into: the user may want the file there. Work which sets its own
-    /// folders offers no other ones, and neither does a call whose file name cannot stay.
+    /// Work which sets its own folders offers no other ones. A call which names a folder it may not write into never gets
+    /// here: the tool refuses it, and the model learns which folders it may choose from.
     /// </remarks>
     /// <param name="argumentsJson">The arguments of the call as they stand, which the tool could read.</param>
     /// <param name="path">The path in them.</param>
+    /// <param name="mode">What the call does when the file exists.</param>
     /// <param name="access">Where the tools may write.</param>
-    public static ToolCallAdjustment? OfferOtherFolder(string argumentsJson, string path, FileWritingAccess access)
+    public static ToolCallAdjustment? OfferOtherFolder(string argumentsJson, string path, FileWriteMode mode, FileWritingAccess access)
     {
-        if (access.ChatThread.RuntimeFileWriteScope is not null)
+        if (access.ChatThread.RuntimeFileWriteScope is not null || !access.TryResolveTarget(path, out var target, out _) || target is null)
             return null;
 
-        if (!access.TryResolveTarget(path, out var target, out var issue) && issue is FileWriteTargetIssue.INVALID_NAME or FileWriteTargetIssue.NAME_TOO_LONG or FileWriteTargetIssue.NOT_A_FILE)
-            return null;
-
-        var folder = target is null ? access.Roots.WritableRoots.FirstOrDefault()?.FolderPath : Path.GetDirectoryName(target.FullPath);
         return new ToolCallAdjustment
         {
             Kind = ToolCallAdjustmentKind.FOLDER,
-            Folders = folder is not null && PathTools.FindNearestExistingPath(folder) is { } existingFolder ? [existingFolder] : [],
-            ApplyAsync = chosenFolder => Task.FromResult(ChangeFolder(argumentsJson, path, chosenFolder, access)),
+            Folders = Path.GetDirectoryName(target.FullPath) is { } folder && PathTools.FindNearestExistingPath(folder) is { } existingFolder ? [existingFolder] : [],
+            ApplyAsync = chosenFolder => Task.FromResult(ChangeFolder(argumentsJson, path, mode, chosenFolder, access)),
         };
     }
 
@@ -210,14 +224,16 @@ internal static class FileWritingToolCalls
     /// <remarks>
     /// A folder which may not be written into yet joins the folders of the chat, as in FindFilesTool.ChangeFolder. So it
     /// shows in the tool selection, where the user can remove it again. The new arguments name the folder by its label, as
-    /// the model knows the folders.
+    /// the model knows the folders. A folder in which the call would be refused changes nothing, neither the call nor the
+    /// folders of the chat.
     /// </remarks>
     /// <param name="argumentsJson">The arguments of the call as they stand.</param>
     /// <param name="path">The path in them.</param>
+    /// <param name="mode">What the call does when the file exists.</param>
     /// <param name="chosenFolder">The full path of the folder the user chose.</param>
     /// <param name="access">Where the tools may write. The folders of its chat change when the folder joins them.</param>
     /// <returns>The arguments with the new path, or why the file cannot be written into the folder.</returns>
-    internal static ToolCallAdjustmentResult ChangeFolder(string argumentsJson, string path, string chosenFolder, FileWritingAccess access)
+    internal static ToolCallAdjustmentResult ChangeFolder(string argumentsJson, string path, FileWriteMode mode, string chosenFolder, FileWritingAccess access)
     {
         if (FileSearchRoots.NormalizeFolderPath(chosenFolder) is not { } folder || !Directory.Exists(folder))
             return ToolCallAdjustmentResult.Refused(ChatSearchFolderNotices.MissingFolder(chosenFolder));
@@ -238,6 +254,9 @@ internal static class FileWritingToolCalls
         var fileName = path.Split(['/', '\\'])[^1];
         if (root is null || !access.TryResolveTarget(FileSearchRoots.DisplayPathOf(root, Path.Combine(folder, fileName)), out var target, out _) || target is null)
             return ToolCallAdjustmentResult.Refused(string.Format(TB("The AI cannot write this file into the folder '{0}'."), folder));
+
+        if (mode is FileWriteMode.REFUSE && target.Exists)
+            return ToolCallAdjustmentResult.Refused(string.Format(TB("The folder '{0}' already contains a file named '{1}', and the AI did not ask to overwrite it."), folder, fileName));
 
         // Added to the list itself rather than replacing it, since copies of the thread share the list, see FindFilesTool:
         access.ChatThread.SearchFolders.AddRange(addedFolders);

@@ -2,6 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 
+using AIStudio.Chat;
+
 namespace AIStudio.Tools.ToolCallingSystem;
 
 /// <summary>
@@ -332,6 +334,47 @@ internal static class ToolArgumentReader
     }
 
     /// <summary>
+    /// Reads a list of objects which the model always has to pass, such as the columns of a table.
+    /// </summary>
+    /// <remarks>
+    /// Only the tool knows what the objects hold, so it reads and checks their properties itself.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="expectation">What the objects hold, completing "must be ...", such as "an object with the string 'name'".</param>
+    /// <returns>The objects in the order the model named them; the list may be empty.</returns>
+    /// <exception cref="ArgumentException">The argument is missing, no list, or holds anything but objects.</exception>
+    public static IReadOnlyList<JsonElement> ReadRequiredObjects(JsonElement arguments, string propertyName, string expectation) => ReadRequiredItems(arguments, propertyName, JsonValueKind.Object, "a list of objects", expectation);
+
+    /// <summary>
+    /// Reads a list of lists which the model always has to pass, such as the rows of a table.
+    /// </summary>
+    /// <remarks>
+    /// Only the tool knows what the inner lists hold, so it reads and checks their values itself.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="expectation">What the inner lists hold, completing "must be ...", such as "a list with one string for each column".</param>
+    /// <returns>The inner lists in the order the model named them; there may be none.</returns>
+    /// <exception cref="ArgumentException">The argument is missing, no list, or holds anything but lists.</exception>
+    public static IReadOnlyList<JsonElement> ReadRequiredLists(JsonElement arguments, string propertyName, string expectation) => ReadRequiredItems(arguments, propertyName, JsonValueKind.Array, "a list of lists", expectation);
+
+    private static List<JsonElement> ReadRequiredItems(JsonElement arguments, string propertyName, JsonValueKind itemKind, string listExpectation, string itemExpectation)
+    {
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            throw new ArgumentException($"Missing required argument '{propertyName}'.");
+
+        if (value.ValueKind is not JsonValueKind.Array)
+            throw InvalidArgument(propertyName, value, listExpectation, whenLeftOut: null);
+
+        var items = new List<JsonElement>(value.GetArrayLength());
+        foreach (var item in value.EnumerateArray())
+            items.Add(item.ValueKind == itemKind ? item : throw InvalidListValue(propertyName, item, itemExpectation, whenLeftOut: null));
+
+        return items;
+    }
+
+    /// <summary>
     /// Reads an optional list of names with their values, see NamedArgumentValue.EntrySchema.
     /// </summary>
     /// <remarks>
@@ -432,8 +475,10 @@ internal static class ToolArgumentReader
     /// JSON may escape one half of a character beyond U+FFFF without the other one, e.g., when a model stopped in the
     /// middle of an emoji. That is valid JSON, but no text.
     /// </remarks>
+    /// <param name="value">The JSON value, as the model passed it.</param>
+    /// <param name="text">The text; null when the method returns false.</param>
     /// <returns>False for any other JSON value, and for a string which is no valid text.</returns>
-    private static bool TryGetText(JsonElement value, [NotNullWhen(true)] out string? text)
+    public static bool TryGetText(JsonElement value, [NotNullWhen(true)] out string? text)
     {
         text = null;
         if (value.ValueKind is not JsonValueKind.String)
@@ -495,9 +540,9 @@ internal static class ToolArgumentReader
 
     private static ArgumentException Refusal(string message, string? whenLeftOut) => new(whenLeftOut is null ? message : $"{message} Leave it out {whenLeftOut}.");
 
-    private static string Echo(JsonElement value)
-    {
-        var receivedValue = value.GetRawText();
-        return receivedValue.Length > MAX_ARGUMENT_ECHO_LENGTH ? $"{receivedValue[..MAX_ARGUMENT_ECHO_LENGTH]}..." : receivedValue;
-    }
+    /// <summary>
+    /// What a refusal repeats back of a value the model passed wrongly: its JSON, up to MAX_ARGUMENT_ECHO_LENGTH.
+    /// </summary>
+    /// <param name="value">The JSON value, as the model passed it.</param>
+    public static string Echo(JsonElement value) => value.GetRawText().Shorten(MAX_ARGUMENT_ECHO_LENGTH);
 }

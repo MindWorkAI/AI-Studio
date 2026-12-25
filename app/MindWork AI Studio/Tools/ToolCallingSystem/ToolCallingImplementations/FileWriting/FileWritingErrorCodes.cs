@@ -51,6 +51,11 @@ internal static class FileWritingErrorCodes
     public const string NOT_TEXT = "NOT_TEXT";
 
     /// <summary>
+    /// The existing table, to which the call would add rows, has other columns, or ends in the middle of a field.
+    /// </summary>
+    public const string TABLE_MISMATCH = "TABLE_MISMATCH";
+
+    /// <summary>
     /// The document needs Pandoc, which this computer lacks or has only in a version which is too old.
     /// </summary>
     public const string PANDOC_MISSING = "PANDOC_MISSING";

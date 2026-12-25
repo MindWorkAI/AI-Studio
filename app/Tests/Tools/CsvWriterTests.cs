@@ -92,6 +92,7 @@ public sealed class CsvWriterTests
     [TestCase("-5,3\r\n-12.5,45.3\r\n-5,5;3", Description = "Numbers stay numbers, also where a reading sees a row of them as one field.")]
     [TestCase("Temperature;Change\n-5,5;-1,5")]
     [TestCase("-5, 3")]
+    [TestCase("-1.5E-10,2e5\r\n-1,5E+10;-2")]
     [TestCase("'=1+1,2", Description = "A field which starts with an apostrophe is text already.")]
     [TestCase("\"a\n=1+1\",2", Description = "A line break inside quotes starts no row.")]
     [TestCase("e-mail,a=b")]
@@ -106,6 +107,23 @@ public sealed class CsvWriterTests
         var guarded = CsvWriter.GuardFormulas(csv);
 
         Assert.That(CsvWriter.GuardFormulas(guarded), Is.EqualTo(guarded));
+    }
+
+    [TestCase("-1.5E-10", "-1.5E-10")]
+    [TestCase("+2e5", "+2e5")]
+    [TestCase("-1,5E10", "\"-1,5E10\"")]
+    [TestCase("-E5", "'-E5")]
+    [TestCase("-1E5+A1", "'-1E5+A1")]
+    [TestCase("-5E", "'-5E")]
+    [TestCase("-5\n", "\"'-5\n\"")]
+    public void ANumberWithAnExponentStaysOne(string text, string expected) => Assert.That(CsvWriter.ToRow(',', text), Is.EqualTo(expected));
+
+    [Test]
+    public void ACheckedBeginningOfARowGetsNoGuard()
+    {
+        const string ROWS = "-5,Loss\r\n-5,Loss\r\n-5,=1+1\r\n";
+
+        Assert.That(CsvWriter.GuardFormulas(ROWS, string.Empty, new HashSet<int> { 0, 18 }), Is.EqualTo("-5,Loss\r\n'-5,Loss\r\n-5,'=1+1\r\n"), "Only the beginning itself is checked, not the fields behind it.");
     }
 
     [Test]
