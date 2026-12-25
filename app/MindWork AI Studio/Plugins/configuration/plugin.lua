@@ -2049,7 +2049,7 @@ CONFIG["SETTINGS"] = {}
 -- Collection IDs include: mailboxes (search_mails, read_mail, and count_mails; while the mailbox
 -- preview is enabled), mathematics (calculate and compute_symbolically; while the mathematics
 -- preview is enabled), files (find_files, get_file_outline, search_in_file, read_file, read_image,
--- and transcribe_media), create_files (write_file and create_document)
+-- and transcribe_media), create_files (write_file, create_document, and create_table)
 
 -- Disable individual tools or tool collections by their stable ID. The default is an empty set.
 -- Unknown IDs are safely ignored and can be deployed before a future tool is installed.
@@ -2391,12 +2391,13 @@ CONFIG["SETTINGS"] = {}
 -- write_file, saves a text, such as source code or Markdown, as a file. Create Document,
 -- create_document, saves a Word document or an OpenDocument text, also from a document template. When
 -- the template does not tell where the text goes, the AI task of DataDocumentTemplateFilling fills it,
--- with the provider and the minimum confidence set there. The tools write only into the folders the
--- user chooses in a chat and into the one of writeFolder, never into the other folders of
--- fixedFolders. They ask the user before every call, whatever DataTools.ToolApprovalMode says. An
--- allowance for the rest of a chat, where you permit such allowances, covers only new files and
--- additions to files the AI wrote in the same chat: replacing a file, changing one of the user, and
--- writing a file which the system runs with a double click, such as a script, ask every single time.
+-- with the provider and the minimum confidence set there. Create Table, create_table, saves a table as
+-- an Excel, CSV, or TSV file. The tools write only into the folders the user chooses in a chat and
+-- into the one of writeFolder, never into the other folders of fixedFolders. They ask the user before
+-- every call, whatever DataTools.ToolApprovalMode says. An allowance for the rest of a chat, where you
+-- permit such allowances, covers only new files and additions to files the AI wrote in the same chat:
+-- replacing a file, changing one of the user, and writing a file which the system runs with a double
+-- click, such as a script, ask every single time.
 -- Requires AI Studio v26.12.2 or newer; older versions ignore these fields.
 --   writeFolder   The folder into which the AI writes files in every chat, next to the folders the
 --                 user chooses there. Write it as a full path or start it with a placeholder, as in
