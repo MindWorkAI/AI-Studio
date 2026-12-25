@@ -1,7 +1,7 @@
 namespace AIStudio.Tools.Tables;
 
 /// <summary>
-/// Why a text cannot stand in a cell, see TableCells.
+/// Why something cannot stand in a cell, see TableCells.
 /// </summary>
 internal enum TableCellIssue
 {
@@ -24,6 +24,11 @@ internal enum TableCellIssue
     /// The column holds true or false, and the text is neither.
     /// </summary>
     NOT_A_BOOLEAN,
+
+    /// <summary>
+    /// The column holds texts, and what came for the cell is none, such as a number in JSON.
+    /// </summary>
+    NOT_A_TEXT,
 
     /// <summary>
     /// The text holds a character which no program shows, and which an Excel file cannot carry.

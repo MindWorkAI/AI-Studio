@@ -19,7 +19,7 @@ public sealed class TableArgumentsTests
     [Test]
     public void ATableHoldsItsColumnsAndTheCheckedCells()
     {
-        var table = Read(COLUMNS, """[{"cells":["007"," +3.50 ","2026-12-25","TRUE"]},{"cells":[" Größe\nM ","","",""]}]""");
+        var table = Read(COLUMNS, """[["007"," +3.50 ","2026-12-25","TRUE"],[" Größe\nM ","","",""]]""");
 
         using (Assert.EnterMultipleScope())
         {
@@ -54,17 +54,35 @@ public sealed class TableArgumentsTests
     public void WrongColumnsAreRefused(string columns, string expectedText) => Assert.That(Refusal(columns, "[]"), Does.Contain(expectedText));
 
     [TestCase("null", "Missing required argument 'rows'")]
-    [TestCase("""[["a","1","",""]]""", "the list 'cells'")]
-    [TestCase("""[{"cells":["a","1","",""]},{"values":["b"]}]""", "value 2 was")]
-    [TestCase("""[{"cells":["a",12.5,"",""]}]""", "cell 2 of row 1 was 12.5")]
-    [TestCase("""[{"cells":["a","1","",null]}]""", "cell 4 of row 1 was null")]
-    [TestCase("""[{"cells":["\ud83d","1","",""]}]""", "cell 1 of row 1")]
+    [TestCase("\"a\"", "must be a list of lists")]
+    [TestCase("""["a","1","",""]""", "a list with one string for each column")]
+    [TestCase("""[["a","1","",""],{"cells":["b","2","",""]}]""", "but one was {\"cells\":")]
+    [TestCase("""[[7,"1","",""]]""", "row 1, column 1 ('Artikel'): '7'. A column of the type text takes only strings")]
+    [TestCase("""[[true,"1","",""]]""", "row 1, column 1 ('Artikel'): 'true'. A column of the type text takes only strings")]
+    [TestCase("""[["\ud83d","1","",""]]""", "row 1, column 1 ('Artikel')")]
+    [TestCase("""[["a",true,"",""]]""", "row 1, column 2 ('Preis €'): 'true'. A number has a point")]
+    [TestCase("""[["a",[1],"",""]]""", "row 1, column 2 ('Preis €'): '[1]'. A number has a point")]
+    [TestCase("""[["a","1",20261225,""]]""", "row 1, column 3 ('Datum 日本'): '20261225'. A date is a day")]
+    [TestCase("""[["a","1","",1]]""", "row 1, column 4: '1'. A boolean is true or false")]
+    [TestCase("""[["a","1","",null]]""", "row 1, column 4: 'null'. A boolean is true or false. An empty text leaves a cell empty.")]
     public void WrongRowsAreRefused(string rows, string expectedText) => Assert.That(Refusal(COLUMNS, rows), Does.Contain(expectedText));
+
+    [Test]
+    public void NumbersAndBooleansOfTheirColumnsNeedNoQuotesAndStayAsTheyWereWritten()
+    {
+        var table = Read(COLUMNS, """[["01.11.",5.8,"",true],["02.11.",5.80,"",false],["03.11.",-0.1234567890123456789,"",true],["04.11.",123456789012345678901234567890,"",true],["05.11.",1.5E-7,"",true]]""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.Rows.Select(row => row[1]), Is.EqualTo(new[] { "5.8", "5.80", "-0.1234567890123456789", "123456789012345678901234567890", "1.5E-7" }), "A double would change the last digits.");
+            Assert.That(table.Rows.Select(row => row[3]), Is.EqualTo(new[] { "true", "false", "true", "true", "true" }));
+        }
+    }
 
     [Test]
     public void ARowWithAnotherNumberOfCellsIsRefusedInsteadOfFilledUp()
     {
-        var refusal = Refusal(COLUMNS, """[{"cells":["a","1","","true"]},{"cells":["b","2"]},{"cells":["c","3","","",""]}]""");
+        var refusal = Refusal(COLUMNS, """[["a","1","","true"],["b","2"],["c","3","","",""]]""");
         var refusalOfMany = Refusal(COLUMNS, new JsonArray([..Enumerable.Range(0, 7).Select(_ => Row("a"))]).ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS));
 
         using (Assert.EnterMultipleScope())
@@ -77,7 +95,7 @@ public sealed class TableArgumentsTests
     [Test]
     public void AllWrongCellsAreReportedAtOnceWithTheRulesTheyBreak()
     {
-        var refusal = Refusal(COLUMNS, """[{"cells":["a","3,50 €","25.12.2026","ja"]},{"cells":["b\u0007","1","",""]}]""");
+        var refusal = Refusal(COLUMNS, """[["a","3,50 €","25.12.2026","ja"],["b\u0007","1","",""]]""");
 
         using (Assert.EnterMultipleScope())
         {
@@ -117,14 +135,14 @@ public sealed class TableArgumentsTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(schema.GetProperty("required").EnumerateArray().Select(name => name.GetString()), Is.EqualTo(new[] { "columns", "rows" }));
-            Assert.That(ItemProperties(schema, "columns").GetProperty("type").GetProperty("enum").EnumerateArray().Select(type => type.GetString()), Is.EqualTo(new[] { "text", "number", "date", "boolean" }));
-            Assert.That(ItemProperties(schema, "rows").GetProperty("cells").GetProperty("items").GetProperty("type").GetString(), Is.EqualTo("string"));
+            Assert.That(ItemsOf(schema, "columns").GetProperty("properties").GetProperty("type").GetProperty("enum").EnumerateArray().Select(type => type.GetString()), Is.EqualTo(new[] { "text", "number", "date", "boolean" }));
+            Assert.That(ItemsOf(schema, "rows").GetRawText(), Is.EqualTo("""{"type":"array","items":{"type":"string"}}"""));
         }
     }
 
-    private static JsonElement ItemProperties(JsonElement schema, string argument) => schema.GetProperty("properties").GetProperty(argument).GetProperty("items").GetProperty("properties");
+    private static JsonElement ItemsOf(JsonElement schema, string argument) => schema.GetProperty("properties").GetProperty(argument).GetProperty("items");
 
-    private static JsonObject Row(params string[] cells) => new() { ["cells"] = new JsonArray([..cells.Select(cell => JsonValue.Create(cell))]) };
+    private static JsonNode Row(params string[] cells) => new JsonArray([..cells.Select(cell => JsonValue.Create(cell))]);
 
     private static TableData Read(string columns, string rows) => TableArguments.Read(DescribedToolCall.Arguments($$"""{"columns":{{columns}},"rows":{{rows}}}"""));
 

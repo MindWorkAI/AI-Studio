@@ -103,6 +103,24 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task ANumberWithoutQuotesReachesTheFileDigitByDigitAlsoAfterAnotherFolderWasChosen()
+    {
+        const string ROWS = """[["01.11.",5.80],["02.11.",-0.1234567890123456789]]""";
+        var archive = Directory.CreateDirectory(Path.Combine(this.testRoot, "Archiv ä 日本")).FullName;
+        var tool = this.CreateTool();
+        var adjustment = await tool.GetCallAdjustmentAsync(DescribedToolCall.Arguments(Arguments("Neu.csv", ROWS).ToJsonString()), DescribedToolCall.Context(chatThread: this.chat));
+
+        var adjusted = await adjustment!.ApplyAsync(archive);
+        var outcome = await this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_TABLE_TOOL_ID, adjusted.ArgumentsJson!, [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.ALWAYS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.SUCCESS), outcome.Content);
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(archive, "Neu.csv")), Is.EqualTo("Artikel,Preis €\r\n01.11.,5.80\r\n02.11.,-0.1234567890123456789\r\n"));
+        }
+    }
+
+    [Test]
     public async Task ALongTableComesInParts()
     {
         await this.CallAsync("Lang.csv", """[["a","1"]]""", "append");
@@ -494,7 +512,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         {
             ["path"] = $"Ablage/{name}",
             ["columns"] = JsonNode.Parse(columns),
-            ["rows"] = new JsonArray([..JsonNode.Parse(rows)!.AsArray().Select(cells => new JsonObject { ["cells"] = cells!.DeepClone() })]),
+            ["rows"] = JsonNode.Parse(rows),
         };
 
         if (ifExists is not null)

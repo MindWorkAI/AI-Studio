@@ -8,9 +8,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// The arguments with which a model passes a table: its columns with their types, and its rows.
 /// </summary>
 /// <remarks>
-/// The schema and the reader stand together, so that both name the properties alike. Every cell arrives as a string, also
-/// a number: JSON numbers would lose digits on their way, and not every provider takes a schema for a list whose values
-/// may have several types. What a cell holds follows from the type of its column, see TableCells.
+/// The schema and the reader stand together, so that both name the properties alike. The schema asks for every cell as a
+/// string, also for a number, since not every provider takes a schema for a list whose values may have several types.
+/// What a cell holds follows from the type of its column, see TableCells and ReadRows.
 /// </remarks>
 internal static class TableArguments
 {
@@ -26,7 +26,6 @@ internal static class TableArguments
 
     private const string NAME_PROPERTY = "name";
     private const string TYPE_PROPERTY = "type";
-    private const string CELLS_PROPERTY = "cells";
 
     private const string TEXT = "text";
     private const string NUMBER = "number";
@@ -34,7 +33,7 @@ internal static class TableArguments
     private const string BOOLEAN = "boolean";
 
     private const string COLUMN_EXPECTATION = $"an object with the string '{NAME_PROPERTY}' and with {TEXT}, {NUMBER}, {DATE}, or {BOOLEAN} as its '{TYPE_PROPERTY}'";
-    private const string ROW_EXPECTATION = $"an object with the list '{CELLS_PROPERTY}'";
+    private const string ROW_EXPECTATION = """a list with one string for each column, e.g., ["2026-12-25", "-1234.5"]""";
 
     private const int MAX_EXAMPLES = 5;
 
@@ -48,8 +47,7 @@ internal static class TableArguments
         .RequiredObjectArray(COLUMNS_ARGUMENT, "The columns of the table, in their order. Their names become the header.", ToolParameterSchemaBuilder.Create()
             .RequiredString(NAME_PROPERTY, "The name of the column in the header: a single line, which may be empty, e.g., above the names of the rows.")
             .RequiredEnum(TYPE_PROPERTY, $"What the cells of the column hold. {NUMBER}: numbers to compute with, such as amounts. {DATE}: days. {BOOLEAN}: true or false. {TEXT}: everything else, also IDs, postal codes, and phone numbers.", TYPES))
-        .RequiredObjectArray(ROWS_ARGUMENT, "The rows below the header, in their order.", ToolParameterSchemaBuilder.Create()
-            .RequiredStringArray(CELLS_PROPERTY, "The cells of the row: exactly one string for each column, in the order of the columns. A number has a point before its decimals and no separators between its thousands, e.g., -1234.5. A date looks like 2026-12-25. A boolean is true or false. An empty string leaves the cell empty."));
+        .RequiredStringLists(ROWS_ARGUMENT, """The rows below the header, in their order. Every row is a list with exactly one string for each column, in the order of the columns, e.g., ["2026-12-25", "-1234.5"]. A number has a point before its decimals and no separators between its thousands. A date looks like 2026-12-25. A boolean is true or false. An empty string leaves the cell empty.""");
 
     /// <summary>
     /// Reads the table.
@@ -101,9 +99,18 @@ internal static class TableArguments
         return knownType is not null;
     }
 
+    /// <summary>
+    /// Reads the rows, and checks every cell against the type of its column.
+    /// </summary>
+    /// <remarks>
+    /// Many models write a number, true, or false without quotes, whatever the schema says. In a column of that type, it
+    /// says the same as the string, so its JSON counts as the text of the cell: that keeps every digit, which a double would
+    /// not. In a column of texts, it is refused, since 007 has lost its zeros before it gets here. The JSON of anything else,
+    /// such as null or a list, fits no column.
+    /// </remarks>
     private static List<IReadOnlyList<string>> ReadRows(JsonElement arguments, List<TableColumn> columns)
     {
-        var rows = ToolArgumentReader.ReadRequiredObjects(arguments, ROWS_ARGUMENT, ROW_EXPECTATION).Select(ReadCells).ToList();
+        var rows = ToolArgumentReader.ReadRequiredLists(arguments, ROWS_ARGUMENT, ROW_EXPECTATION);
         CheckLengths(rows, columns.Count);
 
         var report = new TableCellReport(columns);
@@ -113,8 +120,19 @@ internal static class TableArguments
             var cells = new string[columns.Count];
             for (var columnIndex = 0; columnIndex < columns.Count; columnIndex++)
             {
-                var text = rows[rowIndex][columnIndex];
-                if (!TableCells.TryRead(columns[columnIndex].Type, text, out cells[columnIndex], out var issue))
+                var value = rows[rowIndex][columnIndex];
+                var type = columns[columnIndex].Type;
+                if (!ToolArgumentReader.TryGetText(value, out var text))
+                {
+                    text = value.GetRawText();
+                    if (type is TableColumnType.TEXT)
+                    {
+                        report.Add(rowIndex + 1, columnIndex, text, TableCellIssue.NOT_A_TEXT);
+                        continue;
+                    }
+                }
+
+                if (!TableCells.TryRead(type, text, out cells[columnIndex], out var issue))
                     report.Add(rowIndex + 1, columnIndex, text, issue);
             }
 
@@ -125,18 +143,6 @@ internal static class TableArguments
         return checkedRows;
     }
 
-    private static List<string> ReadCells(JsonElement row, int rowIndex)
-    {
-        if (!row.TryGetProperty(CELLS_PROPERTY, out var values) || values.ValueKind is not JsonValueKind.Array)
-            throw new ArgumentException($"Every value of argument '{ROWS_ARGUMENT}' must be {ROW_EXPECTATION}, but value {rowIndex + 1} was {ToolArgumentReader.Echo(row)}.");
-
-        var cells = new List<string>(values.GetArrayLength());
-        foreach (var value in values.EnumerateArray())
-            cells.Add(ToolArgumentReader.TryGetText(value, out var text) ? text : throw new ArgumentException($"Every cell must be a string, also in a column of numbers or booleans, but cell {cells.Count + 1} of row {rowIndex + 1} was {ToolArgumentReader.Echo(value)}. An empty string leaves a cell empty."));
-
-        return cells;
-    }
-
     /// <summary>
     /// Checks that every row has one cell for each column.
     /// </summary>
@@ -144,13 +150,13 @@ internal static class TableArguments
     /// A row which is too short is not filled up: the missing cell may as well be one in the middle, and every cell behind
     /// it would stand in the wrong column.
     /// </remarks>
-    private static void CheckLengths(List<List<string>> rows, int columnCount)
+    private static void CheckLengths(IReadOnlyList<JsonElement> rows, int columnCount)
     {
-        var wrongRows = Enumerable.Range(0, rows.Count).Where(index => rows[index].Count != columnCount).ToList();
+        var wrongRows = Enumerable.Range(0, rows.Count).Where(index => rows[index].GetArrayLength() != columnCount).ToList();
         if (wrongRows.Count == 0)
             return;
 
-        var examples = string.Join(", ", wrongRows.Take(MAX_EXAMPLES).Select(index => $"row {index + 1} has {rows[index].Count}"));
+        var examples = string.Join(", ", wrongRows.Take(MAX_EXAMPLES).Select(index => $"row {index + 1} has {rows[index].GetArrayLength()}"));
         var others = wrongRows.Count > MAX_EXAMPLES ? $", and so on for {wrongRows.Count} rows in all" : string.Empty;
         throw new ArgumentException($"Every row must have as many cells as argument '{COLUMNS_ARGUMENT}' has values, i.e., {columnCount}, but {examples}{others}. An empty string leaves a cell empty.");
     }
