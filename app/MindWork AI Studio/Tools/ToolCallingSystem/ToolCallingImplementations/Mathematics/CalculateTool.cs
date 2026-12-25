@@ -1,8 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using AIStudio.Settings;
-using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.PluginSystem;
 
@@ -23,7 +21,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// filter. Nothing leaves AI Studio either. It belongs to the Mathematics collection, see
 /// MathematicsToolCollection.
 /// </remarks>
-public sealed class CalculateTool(SettingsManager settingsManager, MathComputationService computationService) : IToolImplementation
+public sealed class CalculateTool(MathComputationService computationService) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(CalculateTool).Namespace, nameof(CalculateTool));
 
@@ -68,8 +66,6 @@ public sealed class CalculateTool(SettingsManager settingsManager, MathComputati
     };
 
     public string Icon => AppIcons.MATHEMATICS;
-
-    public bool IsAvailable => PreviewFeatures.PRE_MATHEMATICS_2026.IsEnabled(settingsManager);
 
     // Everything is computed locally:
     public ToolOutboundData OutboundData => ToolOutboundData.NONE;

@@ -280,7 +280,7 @@ public sealed class CalculateToolTests
     [Test]
     public async Task ExecutesThroughTheComputationService()
     {
-        var tool = new CalculateTool(null!, new MathComputationService(NullLogger<MathComputationService>.Instance));
+        var tool = new CalculateTool(new MathComputationService(NullLogger<MathComputationService>.Instance));
         var result = await tool.ExecuteAsync(Arguments("""{"expression": "547 / 57576", "digits": 5}"""), null!);
 
         Assert.That(result.JsonContent!["decimal"]!.GetValue<string>(), Is.EqualTo("0.0095005"));
@@ -289,7 +289,7 @@ public sealed class CalculateToolTests
     [Test]
     public void RefusesDigitsOutsideTheRange()
     {
-        var tool = new CalculateTool(null!, new MathComputationService(NullLogger<MathComputationService>.Instance));
+        var tool = new CalculateTool(new MathComputationService(NullLogger<MathComputationService>.Instance));
         var tooMany = Arguments("""{"expression": "1/3", "digits": 101}""");
         var none = Arguments("""{"expression": "1/3", "digits": 0}""");
         using (Assert.EnterMultipleScope())
@@ -302,7 +302,7 @@ public sealed class CalculateToolTests
     [Test]
     public void TellsTheModelNothingAboutTheLibrary()
     {
-        var definition = new CalculateTool(null!, new MathComputationService(NullLogger<MathComputationService>.Instance)).GetDefinition();
+        var definition = new CalculateTool(new MathComputationService(NullLogger<MathComputationService>.Instance)).GetDefinition();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(definition.SystemPromptInstructions, Does.Not.Contain("AngouriMath"), "A model would take the name for something it may call or look up.");

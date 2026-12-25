@@ -205,8 +205,8 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             new SearchMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),
             new ReadMailTool(this.SettingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance),
             new CountMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
-            new CalculateTool(this.SettingsManager, computationService),
-            new ComputeSymbolicallyTool(this.SettingsManager, computationService),
+            new CalculateTool(computationService),
+            new ComputeSymbolicallyTool(computationService),
             new FindFilesTool(toolSettingsService, null!, NullLogger<FindFilesTool>.Instance),
             new GetFileOutlineTool(toolSettingsService, null!, null!, null!, null!, NullLogger<GetFileOutlineTool>.Instance),
             new ReadFileTool(toolSettingsService, null!, null!, null!, null!, NullLogger<ReadFileTool>.Instance),
@@ -237,7 +237,6 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         var enabledPreviewFeatures = this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures;
         enabledPreviewFeatures.Add(PreviewFeatures.PRE_RAG_2024);
         enabledPreviewFeatures.Add(PreviewFeatures.PRE_MAILBOXES_2026);
-        enabledPreviewFeatures.Add(PreviewFeatures.PRE_MATHEMATICS_2026);
 
         //
         // The runtime of the test answers every question about a secret with "not found", as for
