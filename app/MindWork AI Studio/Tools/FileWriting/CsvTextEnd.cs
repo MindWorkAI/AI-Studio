@@ -1,3 +1,5 @@
+using AIStudio.Tools.Tables;
+
 namespace AIStudio.Tools.FileWriting;
 
 /// <summary>
@@ -46,15 +48,31 @@ internal sealed class CsvTextEnd
     /// </summary>
     /// <param name="rows">The rows.</param>
     /// <returns>What to add to the text.</returns>
-    public string Continue(string rows)
+    public string Continue(string rows) => this.Continue(rows, "\n", checkedRowStarts: null);
+
+    /// <summary>
+    /// Prepares rows to follow the text, as the overload for a text does.
+    /// </summary>
+    /// <param name="rows">The rows.</param>
+    /// <param name="rowEnd">The line break behind the rows of the text, for a last row which lacks one.</param>
+    /// <returns>What to add to the text.</returns>
+    public string Continue(TableText rows, string rowEnd) => this.Continue(rows.Rows, rowEnd, rows.CheckedRowStarts);
+
+    /// <summary>
+    /// Whether the text ends inside of a quoted field, so that rows added to it would become a part of that field.
+    /// </summary>
+    /// <param name="separator">The separator of the text, one of those a spreadsheet may use.</param>
+    public bool IsWithinQuotes(char separator) => this.states[CsvWriter.SEPARATORS_OF_SPREADSHEETS.IndexOf(separator)] is CsvFieldState.QUOTED;
+
+    private string Continue(string rows, string rowEnd, IReadOnlySet<int>? checkedRowStarts)
     {
         if (this.isEmpty)
-            return CsvWriter.GuardFormulas(rows);
+            return CsvWriter.GuardFormulas(rows, separatorsWithinQuotes: string.Empty, checkedRowStarts);
 
         // Behind a line break, only a quoted field goes on:
-        var separatorsWithinQuotes = string.Concat(CsvWriter.SEPARATORS_OF_SPREADSHEETS.Where((_, index) => this.states[index] is CsvFieldState.QUOTED));
-        var guardedRows = CsvWriter.GuardFormulas(rows, separatorsWithinQuotes);
-        return this.lastCharacter is '\n' or '\r' ? guardedRows : $"\n{guardedRows}";
+        var separatorsWithinQuotes = string.Concat(CsvWriter.SEPARATORS_OF_SPREADSHEETS.Where(this.IsWithinQuotes));
+        var guardedRows = CsvWriter.GuardFormulas(rows, separatorsWithinQuotes, checkedRowStarts);
+        return this.lastCharacter is '\n' or '\r' ? guardedRows : $"{rowEnd}{guardedRows}";
     }
 
     private static CsvFieldState Next(CsvFieldState state, char character, char separator) => (state, character) switch

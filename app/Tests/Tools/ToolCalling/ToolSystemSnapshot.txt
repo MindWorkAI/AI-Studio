@@ -117,6 +117,30 @@ Use `create_document` to save a text as a Word document (`.docx`) or an OpenDocu
 - Write only what belongs into the document, without words to the user such as "Here is your letter:".
 - A document is always written as a whole: the tool can neither add to an existing one nor change a part of it.
 
+### create_table
+schema version: 1
+implementation key: create_table
+collection: create_files
+settings owner: files
+activation: SELECTION
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
+function: create_table, strict=True
+function description: Create a table as a CSV file (.csv) or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells. It can also add rows to an existing file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file, and how it writes the numbers.
+function parameters: {"type":"object","properties":{"path":{"type":"string","description":"The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the extension .csv or .tsv, e.g., Reports/2026/Sales.csv for the folder Reports."},"columns":{"type":"array","description":"The columns of the table, in their order. Their names become the header.","items":{"type":"object","properties":{"name":{"type":"string","description":"The name of the column in the header: a single line, which may be empty, e.g., above the names of the rows."},"type":{"type":"string","description":"What the cells of the column hold. number: numbers to compute with, such as amounts. date: days. boolean: true or false. text: everything else, also IDs, postal codes, and phone numbers.","enum":["text","number","date","boolean"]}},"required":["name","type"],"additionalProperties":false}},"rows":{"type":"array","description":"The rows below the header, in their order.","items":{"type":"object","properties":{"cells":{"type":"array","description":"The cells of the row: exactly one string for each column, in the order of the columns. A number has a point before its decimals and no separators between its thousands, e.g., -1234.5. A date looks like 2026-12-25. A boolean is true or false. An empty string leaves the cell empty.","items":{"type":"string"}}},"required":["cells"],"additionalProperties":false}},"if_exists":{"type":"string","description":"Optional: what to do when the file exists. refuse, the default, leaves it as it is and reports an error; overwrite replaces it as a whole, which cannot be undone; append adds the rows to its end, for which its columns have to be the same in the same order.","enum":["refuse","overwrite","append"]}},"required":["path","columns","rows"],"additionalProperties":false}
+settings schema: type=object, required=[]
+- exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, folder=False, option source=, enum=[], description=
+- maxFileMegabytes: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, folder=False, option source=, enum=[], description=
+- writeFolder: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, folder=True, option source=, enum=[], description=
+result filtering: BY_TOOL, execution timeout: none
+outbound data: NONE, enforces outbound data restriction: False, approval requirement: ALWAYS
+system prompt instructions:
+Use `create_table` to save a table as a CSV file (`.csv`) or a TSV file (`.tsv`), and to add rows to one which exists. The extension in `path` decides which of them it becomes. When the user names neither, choose `.csv`.
+- Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else, so a unit belongs in the name of the column, e.g., "Price in €".
+- The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
+- It writes values, never formulas. When the table needs a sum or another result, compute it and pass the value.
+- Pass a long table in parts: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`.
+
 ### describe_document_template
 schema version: 1
 implementation key: describe_document_template
@@ -496,7 +520,7 @@ activation: SELECTION
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
 function: write_file, strict=True
-function description: Write a plain text into a new file on the computer of the user, e.g., save source code, Markdown, LaTeX, HTML, JSON, CSV, or notes. It can also overwrite an existing text file or append to one. Missing subfolders are created. Returns the path and the size of the file.
+function description: Write a plain text into a new file on the computer of the user, e.g., save source code, Markdown, LaTeX, HTML, JSON, or notes. It can also overwrite an existing text file or append to one. Missing subfolders are created. Returns the path and the size of the file.
 function parameters: {"type":"object","properties":{"path":{"type":"string","description":"The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the file extension, e.g., Reports/2026/Summary.md for the folder Reports."},"content":{"type":"string","description":"The text to write, exactly as it should stand in the file. It may be empty for a new file."},"if_exists":{"type":"string","description":"Optional: what to do when the file exists. refuse, the default, leaves it as it is and reports an error; overwrite replaces its whole content, which cannot be undone; append adds the text to its end.","enum":["refuse","overwrite","append"]}},"required":["path","content"],"additionalProperties":false}
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, folder=False, option source=, enum=[], description=
@@ -505,7 +529,8 @@ settings schema: type=object, required=[]
 result filtering: NONE, execution timeout: none
 outbound data: NONE, enforces outbound data restriction: False, approval requirement: ALWAYS
 system prompt instructions:
-Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, CSV, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
+Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
+- Tables, also as a CSV or TSV file, come from `create_table`. Write such a file with `write_file` only when its text has to look a certain way, e.g., when another program needs a certain separator.
 - Pass the whole text of the file in `content`, without a code fence around it.
 - For a long text, write the first part, then add the others with `if_exists` set to `append`. The text goes right behind the last character of the file, so end each part with a line break. In a CSV or TSV file, each part starts a new row.
 
@@ -531,7 +556,7 @@ DOCUMENT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, read_
 SLIDE_BUILDER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 META_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 I18N_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-CHAT: ask_about_attached_image, calculate, compute_symbolically, count_mails, create_document, describe_document_template, get_file_outline, find_files, read_file, read_image, read_mail, read_web_page, search_confluence, search_in_file, search_mails, semantic_search, transcribe_media, web_search, write_file
+CHAT: ask_about_attached_image, calculate, compute_symbolically, count_mails, create_document, create_table, describe_document_template, get_file_outline, find_files, read_file, read_image, read_mail, read_web_page, search_confluence, search_in_file, search_mails, semantic_search, transcribe_media, web_search, write_file
 DYNAMIC_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 WRITER: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 APP_SETTINGS: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
@@ -567,7 +592,7 @@ display name: Create & Export Files
 icon: lucide/
 description: Lets the AI save its results as files on your computer, in the folders you choose for a chat or in the folder for new files. You confirm every new file and, each time, every change to an existing one.
 description for the LLM: Create files on the computer of the user, and save or export results into them. The user confirms every call.
-tools: write_file, create_document
+tools: write_file, create_document, create_table
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: MEDIUM
@@ -722,7 +747,8 @@ The tools for creating files write into the folders on the computer of the user 
 - An error names a `code` and says what is the case, e.g., `EXISTS` when a file of this name exists already. Never claim that a file was written when its call returned an error.
 
 ## Tool `write_file`
-Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, CSV, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
+Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
+- Tables, also as a CSV or TSV file, come from `create_table`. Write such a file with `write_file` only when its text has to look a certain way, e.g., when another program needs a certain separator.
 - Pass the whole text of the file in `content`, without a code fence around it.
 - For a long text, write the first part, then add the others with `if_exists` set to `append`. The text goes right behind the last character of the file, so end each part with a line break. In a CSV or TSV file, each part starts a new row.
 
@@ -731,6 +757,13 @@ Use `create_document` to save a text as a Word document (`.docx`) or an OpenDocu
 - Pass the whole text of the document in `content` as Markdown, without a code fence around it. Its headings, lists, tables, and formulas become those of the document.
 - Write only what belongs into the document, without words to the user such as "Here is your letter:".
 - A document is always written as a whole: the tool can neither add to an existing one nor change a part of it.
+
+## Tool `create_table`
+Use `create_table` to save a table as a CSV file (`.csv`) or a TSV file (`.tsv`), and to add rows to one which exists. The extension in `path` decides which of them it becomes. When the user names neither, choose `.csv`.
+- Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else, so a unit belongs in the name of the column, e.g., "Price in €".
+- The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
+- It writes values, never formulas. When the table needs a sum or another result, compute it and pass the value.
+- Pass a long table in parts: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`.
 
 ## Tool `describe_document_template`
 Use `describe_document_template` before you fill a document template with `create_document` for the first time in this chat. It tells which placeholders the template holds and what belongs into each one.

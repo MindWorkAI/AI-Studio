@@ -1,0 +1,260 @@
+using System.Text.Json;
+
+using AIStudio.Chat;
+using AIStudio.Settings;
+using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.Tables;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
+
+/// <summary>
+/// Creates a CSV or TSV file from a table the model passed, and adds rows to one which exists.
+/// </summary>
+/// <remarks>
+/// The model passes the columns with their types and the cells, see TableArguments, never the text of the file: separators,
+/// quotes, and decimal marks depend on the language of the spreadsheet, and a model gets them wrong in a long table. How
+/// firmly the user confirms a call is the same as for every tool which writes files, see WriteFileTool.<br/><br/>
+///
+/// Rows go only into a table with the same columns. When they differ, the model learns the names of those in the file, or
+/// it could not go on. They are the only thing a tool which writes files tells about the content of one, so they pass the
+/// filter for prompt injections, and stay unsaid for a file in a local data source.
+/// </remarks>
+public sealed class CreateTableTool(SettingsManager settingsManager, ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, PromptInjectionGuardService guardService, ILogger<CreateTableTool> logger) : IToolImplementation
+{
+    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(CreateTableTool).Namespace, nameof(CreateTableTool));
+
+    private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(CreateTableTool).Namespace, nameof(CreateTableTool));
+
+    public string ImplementationKey => ToolSelectionRules.CREATE_TABLE_TOOL_ID;
+
+    public ToolDefinition GetDefinition() => new()
+    {
+        Id = ToolSelectionRules.CREATE_TABLE_TOOL_ID,
+        ImplementationKey = ToolSelectionRules.CREATE_TABLE_TOOL_ID,
+
+        // The user chooses the folders in the chat, and confirms every call there, see FindFilesTool:
+        VisibleIn = new()
+        {
+            AllowedComponents = [Components.CHAT],
+        },
+
+        // The minimum provider confidence is that of the collection, see FileWritingToolCollection:
+        SettingsOwnerId = FilesToolSettingsFields.OWNER_ID,
+        SettingsSchema = FileWritingSettingsFields.AddTo(ToolSettingsSchemaBuilder.Create()).Build(),
+        SystemPromptInstructions = """
+                                   Use `create_table` to save a table as a CSV file (`.csv`) or a TSV file (`.tsv`), and to add rows to one which exists. The extension in `path` decides which of them it becomes. When the user names neither, choose `.csv`.
+                                   - Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else, so a unit belongs in the name of the column, e.g., "Price in €".
+                                   - The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
+                                   - It writes values, never formulas. When the table needs a sum or another result, compute it and pass the value.
+                                   - Pass a long table in parts: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`.
+                                   """,
+        Function = new()
+        {
+            Name = ToolSelectionRules.CREATE_TABLE_TOOL_ID,
+            DescriptionForLLM = "Create a table as a CSV file (.csv) or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells. It can also add rows to an existing file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file, and how it writes the numbers.",
+            Parameters = TableArguments.AddTo(ToolParameterSchemaBuilder.Create()
+                    .RequiredString(FileWritingToolCalls.PATH_ARGUMENT, "The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the extension .csv or .tsv, e.g., Reports/2026/Sales.csv for the folder Reports."))
+                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces it as a whole, which cannot be undone; {FileWritingToolCalls.APPEND} adds the rows to its end, for which its columns have to be the same in the same order.", FileWritingToolCalls.GROWING_FILE_VALUES)
+                .Build(),
+        },
+    };
+
+    /// <summary>
+    /// Offers exactly the folders this chat may write into.
+    /// </summary>
+    public async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
+    {
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        return FileWritingToolCalls.DescribeFolders(definition.Function, access.Roots);
+    }
+
+    public string Icon => AppIcons.CREATE_TABLE;
+
+    // Only the names of the columns of an existing file come from outside, and the tool filters them:
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
+
+    // The file stays on this computer:
+    public ToolOutboundData OutboundData => ToolOutboundData.NONE;
+
+    // A file on the computer of the user, see IToolImplementation.ApprovalRequirement:
+    public ToolApprovalRequirement ApprovalRequirement => ToolApprovalRequirement.ALWAYS;
+
+    // The trace shows the path, which the user confirmed:
+    public IReadOnlySet<string> SensitiveTraceArgumentNames => new HashSet<string>(StringComparer.Ordinal);
+
+    public IReadOnlySet<string> ContentTraceArgumentNames { get; } = new HashSet<string>(StringComparer.Ordinal) { TableArguments.COLUMNS_ARGUMENT, TableArguments.ROWS_ARGUMENT };
+
+    public string GetDisplayName() => TB("Create Table");
+
+    public string GetDescription() => TA("Lets the AI save a table as a CSV or TSV file on your computer, and add rows to one. You confirm every new file and, each time, every change to an existing one.");
+
+    public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetLabel(fieldName) ?? TB(fieldDefinition.Title);
+
+    public string GetSettingsFieldDescription(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetDescription(fieldName) ?? TB(fieldDefinition.Description);
+
+    public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetDefaultValue(fieldName, defaultWriteFolder);
+
+    public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default) => Task.FromResult(FileWritingSettingsFields.Validate(settingsValues));
+
+    /// <inheritdoc />
+    public async ValueTask<ToolApprovalRequirement> GetCallApprovalRequirementAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var request = ReadRequest(arguments);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        return access.Plan(ResolveTarget(request, access), request.Mode, bytes: null).Requirement;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the file by its full path: the user confirms the call, and the model never sees it.
+    /// </remarks>
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var request = ReadRequest(arguments);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        return await this.DescribeRequestAsync(request, access, I18N.I.Culture.Name, token);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var request = ReadRequest(arguments);
+
+        // Such a file is refused in every folder:
+        if (TableFileFormat.OfPath(request.Path) is TableFileFormat.NONE)
+            return null;
+
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, access);
+    }
+
+    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+    {
+        var request = ReadRequest(arguments);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        var plan = await PlanAsync(request, ResolveTarget(request, access), access, I18N.I.Culture.Name, logger, token);
+        if (plan.OtherColumns is { } otherColumns)
+            throw FileWritingRefusals.OtherColumns(plan.Target, otherColumns.Count, await this.FilterColumnsAsync(plan.Target, otherColumns, context.PromptInjectionScope), request.Table.Columns);
+
+        var outcome = await TextTables.WriteAsync(plan, request.Mode, access, context.ConfirmedRequirement, logger, token);
+        logger.LogInformation("Wrote a table for the AI. ToolCallId={ToolCallId}, Action={Action}, RowCount={RowCount}, ColumnCount={ColumnCount}, Bytes={Bytes}", context.ToolCallId, outcome.Plan.Action, request.Table.Rows.Count, request.Table.Columns.Count, outcome.File.SizeBytes);
+
+        var result = FileWritingToolCalls.DescribeResult(outcome);
+        result["rows"] = request.Table.Rows.Count;
+        result["columns"] = request.Table.Columns.Count;
+        result["separator"] = plan.Format.Separator is TableTextFormat.TAB ? "tab" : plan.Format.Separator.ToString();
+        result["decimal_mark"] = plan.Format.DecimalMark.ToString();
+        return new ToolExecutionResult
+        {
+            JsonContent = result,
+            WrittenFiles = [outcome.File],
+        };
+    }
+
+    /// <summary>
+    /// Reads the table the model asked to create.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <exception cref="ArgumentException">An argument is missing or wrong.</exception>
+    internal static CreateTableRequest ReadRequest(JsonElement arguments)
+    {
+        var path = FileWritingAccess.ReadPath(arguments, FileWritingToolCalls.PATH_ARGUMENT);
+        var mode = FileWritingToolCalls.ReadGrowingFileMode(arguments);
+        var table = TableArguments.Read(arguments);
+        if (mode is FileWriteMode.APPEND && table.Rows.Count == 0)
+            throw new ArgumentException($"Argument '{TableArguments.ROWS_ARGUMENT}' is empty, so there is nothing to append.");
+
+        return new(path, table, mode);
+    }
+
+    /// <summary>
+    /// Finds the file of a call.
+    /// </summary>
+    /// <exception cref="ToolExecutionBlockedException">It may not be written, or holds no table by its name.</exception>
+    internal static FileWriteTarget ResolveTarget(CreateTableRequest request, FileWritingAccess access)
+    {
+        // First, since no folder would help such a file:
+        var format = TableFileFormat.OfPath(request.Path);
+        if (format is TableFileFormat.NONE)
+            throw FileWritingRefusals.NoTableFormat(request.Path);
+
+        // A link may lead to a file of another type, which would then hold a table:
+        var target = access.ResolveTarget(request.Path);
+        return TableFileFormat.OfPath(target.PhysicalPath) == format ? target : throw FileWritingRefusals.NoTableFormat(target.DisplayPath);
+    }
+
+    /// <summary>
+    /// Finds out how the table of a call goes into its file.
+    /// </summary>
+    /// <param name="request">The table, as ReadRequest read it.</param>
+    /// <param name="target">The file, see ResolveTarget.</param>
+    /// <param name="access">Where the tools may write.</param>
+    /// <param name="ietfTag">The IETF tag of the language of AI Studio; empty while none is loaded.</param>
+    /// <param name="logger">Where the errors of the system go.</param>
+    /// <param name="token">The cancellation token of the call.</param>
+    /// <exception cref="ToolExecutionBlockedException">The call adds to a file which cannot be read, or which holds no text.</exception>
+    internal static Task<TextTablePlan> PlanAsync(CreateTableRequest request, FileWriteTarget target, FileWritingAccess access, string ietfTag, ILogger logger, CancellationToken token) =>
+        TextTables.PlanAsync(request, target, TableFileFormat.OfPath(request.Path) is TableFileFormat.TSV, ietfTag, access, logger, token);
+
+    /// <summary>
+    /// Says what a call is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The table, as ReadRequest read it.</param>
+    /// <param name="access">Where the tools may write.</param>
+    /// <param name="ietfTag">The IETF tag of the language of AI Studio; empty while none is loaded.</param>
+    /// <param name="token">The cancellation token of the call.</param>
+    internal async Task<ToolCallDescription> DescribeRequestAsync(CreateTableRequest request, FileWritingAccess access, string ietfTag, CancellationToken token)
+    {
+        var target = ResolveTarget(request, access);
+        var plan = await PlanAsync(request, target, access, ietfTag, logger, token);
+        if (plan.OtherColumns is not null)
+            return new([..this.DescribeOtherColumns(target)]);
+
+        try
+        {
+            var filePlan = access.Plan(target, request.Mode, plan.Bytes);
+            return new([..FileWritingToolCalls.Describe(filePlan, plan.Bytes), DescribeTable(request.Table, isAppended: plan.FollowedBytes > 0)]);
+        }
+        catch (ToolExecutionBlockedException exception) when (exception.ErrorCode is FileWritingErrorCodes.EXISTS)
+        {
+            return new([FileWritingToolCalls.DescribeExisting(target)]);
+        }
+    }
+
+    private static ToolCallSentence DescribeTable(TableData table, bool isAppended) => isAppended
+        ? new(TB("The number of new rows is {0}."), [ToolCallValue.Of(table.Rows.Count)])
+        : new(TB("The number of rows below the header is {0}, and the number of columns is {1}."), [ToolCallValue.Of(table.Rows.Count), ToolCallValue.Of(table.Columns.Count)]);
+
+    private IEnumerable<ToolCallSentence> DescribeOtherColumns(FileWriteTarget target)
+    {
+        yield return new(TB("The AI wants to add rows to the table '{0}', but that table has other columns, so the tool will refuse the call."), [ToolCallValue.OfPath(target.FullPath)]);
+        if (this.MayNameColumns(target))
+            yield return new(TB("The AI then learns the names of the columns in this file."));
+    }
+
+    /// <summary>
+    /// Whether the model may learn the names of the columns of a file.
+    /// </summary>
+    /// <remarks>
+    /// A file in a local data source is as sensitive as that data source says, see LocalFileRequirements, and a refusal
+    /// raises no requirement of the chat.
+    /// </remarks>
+    private bool MayNameColumns(FileWriteTarget target) => LocalFileRequirements.Create(settingsManager.ConfigurationData).DataSourcesOf(target.FullPath).Count == 0;
+
+    /// <summary>
+    /// Prepares the names of the columns of a file for the model.
+    /// </summary>
+    /// <returns>The first names, filtered for prompt injections; null when the model must not learn them.</returns>
+    private async Task<IReadOnlyList<string>?> FilterColumnsAsync(FileWriteTarget target, IReadOnlyList<string> names, PromptInjectionReportingScope? reportingScope)
+    {
+        if (!this.MayNameColumns(target))
+            return null;
+
+        var source = PromptInjectionSource.FileContent(target.FullPath);
+        return await guardService.SanitizeAsync([..names.Take(FileWritingRefusals.MAX_LISTED_COLUMNS).Select(name => PromptInjectionText.OfName(name.Shorten(FileWritingRefusals.MAX_COLUMN_CHARACTERS), source))], reportingScope);
+    }
+}

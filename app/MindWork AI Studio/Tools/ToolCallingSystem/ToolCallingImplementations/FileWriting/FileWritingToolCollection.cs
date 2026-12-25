@@ -4,7 +4,7 @@ using AIStudio.Tools.PluginSystem;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
 /// <summary>
-/// The tools which write files on the computer of the user: Write File and Create Document.
+/// The tools which write files on the computer of the user: Write File, Create Document, and Create Table.
 /// </summary>
 /// <remarks>
 /// A collection of its own next to that of the Files tools: selections, locks, the minimum provider confidence, and the
@@ -20,7 +20,7 @@ public sealed class FileWritingToolCollection : IToolCollection
     public ToolCollectionDefinition GetDefinition() => new()
     {
         Id = ToolSelectionRules.CREATE_FILES_COLLECTION_ID,
-        ToolIds = [ToolSelectionRules.WRITE_FILE_TOOL_ID, ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID],
+        ToolIds = [ToolSelectionRules.WRITE_FILE_TOOL_ID, ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, ToolSelectionRules.CREATE_TABLE_TOOL_ID],
 
         // The model learns the labels of the folders, which are as sensitive as the names of files, see FilesToolCollection:
         MinimumProviderConfidence = ConfidenceLevel.MEDIUM,

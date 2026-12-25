@@ -37,6 +37,11 @@ internal static class FileWritingToolCalls
     public const string OVERWRITE = "overwrite";
 
     /// <summary>
+    /// The value of that argument which adds to the end of an existing file.
+    /// </summary>
+    public const string APPEND = "append";
+
+    /// <summary>
     /// What leaving that argument out does, completing "Leave it out ...".
     /// </summary>
     public const string WITHOUT_IF_EXISTS = "to leave an existing file as it is";
@@ -45,6 +50,23 @@ internal static class FileWritingToolCalls
     /// The values of that argument for a tool which writes every file as a whole.
     /// </summary>
     public static readonly string[] WHOLE_FILE_VALUES = [REFUSE, OVERWRITE];
+
+    /// <summary>
+    /// The values of that argument for a tool which can also add to a file.
+    /// </summary>
+    public static readonly string[] GROWING_FILE_VALUES = [REFUSE, OVERWRITE, APPEND];
+
+    /// <summary>
+    /// Reads what a tool which can also add to a file does when the file exists.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <exception cref="ArgumentException">The argument is none of the offered values.</exception>
+    public static FileWriteMode ReadGrowingFileMode(JsonElement arguments) => ToolArgumentReader.ReadOptionalChoice(arguments, IF_EXISTS_ARGUMENT, GROWING_FILE_VALUES, WITHOUT_IF_EXISTS) switch
+    {
+        OVERWRITE => FileWriteMode.OVERWRITE,
+        APPEND => FileWriteMode.APPEND,
+        _ => FileWriteMode.REFUSE,
+    };
 
     /// <summary>
     /// Reads what a tool which writes every file as a whole does when the file exists.

@@ -91,9 +91,9 @@ public static partial class CsvWriter
     /// <para>
     /// Such a reading may see a row of numbers as one field, e.g., -12.5,45.3 when it splits at
     /// semicolons. A field which holds nothing but numbers and separators stays as it is: without a
-    /// letter, a formula can neither call a function nor reach a cell, a link, or another program. A
-    /// row which starts with a signed number and goes on with text gets the guard all the same, so its
-    /// first field turns into text.
+    /// letter besides the E of an exponent, a formula can neither call a function nor reach a cell, a
+    /// link, or another program. A row which starts with a signed number and goes on with text gets
+    /// the guard all the same, so its first field turns into text.
     /// </para>
     /// <para>
     /// Unlike the guard of ToRow, this one never comes off again. A field which already starts with an
@@ -110,8 +110,11 @@ public static partial class CsvWriter
     /// <param name="csv">The rows. They begin on a line of their own.</param>
     /// <param name="separatorsWithinQuotes">The separators of spreadsheets for which the text before the rows ends inside
     /// of a quoted field, so that the rows go on with that field, see CsvTextEnd.</param>
+    /// <param name="checkedRowStarts">Where a row begins with something which has to stay as it is, such as a number,
+    /// although a reading may take the row for a single field which starts like a formula. Whoever names such a position
+    /// sees to it that this field is no formula, see TableTextFormat; null when there is none.</param>
     /// <returns>The rows with the guards.</returns>
-    internal static string GuardFormulas(string csv, string separatorsWithinQuotes)
+    internal static string GuardFormulas(string csv, string separatorsWithinQuotes, IReadOnlySet<int>? checkedRowStarts = null)
     {
         var guardPositions = new SortedSet<int>();
         foreach (var separator in SEPARATORS_OF_SPREADSHEETS)
@@ -129,6 +132,9 @@ public static partial class CsvWriter
             FindFieldsToGuard($"{TEXT_BEFORE}{csv}", separator, positionsBehindText);
             guardPositions.UnionWith(positionsBehindText.Select(position => position - TEXT_BEFORE.Length));
         }
+
+        if (checkedRowStarts is not null)
+            guardPositions.ExceptWith(checkedRowStarts);
 
         if (guardPositions.Count is 0)
             return csv;
@@ -180,7 +186,7 @@ public static partial class CsvWriter
     /// </remarks>
     private static bool NeedsFormulaGuard(string text)
     {
-        // A number such as -5 or +3,2 is no formula. It stays as it is, so that it remains a number
+        // A number such as -5, +3,2, or -1.5E-10 is no formula. It stays as it is, so that it remains a number
         // in the spreadsheet:
         var start = text.AsSpan().TrimStart(FORMULA_GUARD);
         return StartsLikeFormula(start) && !SignedNumber().IsMatch(start);
@@ -189,7 +195,7 @@ public static partial class CsvWriter
     /// <summary>
     /// Tells whether a spreadsheet takes the text for a formula, judged by its first character.
     /// </summary>
-    private static bool StartsLikeFormula(ReadOnlySpan<char> text) => !text.IsEmpty && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r';
+    internal static bool StartsLikeFormula(ReadOnlySpan<char> text) => !text.IsEmpty && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r';
 
     /// <summary>
     /// Reads the text the way a spreadsheet does which splits it at the given separator, and notes
@@ -240,7 +246,7 @@ public static partial class CsvWriter
     /// <param name="position">The position right after the opening quote.</param>
     /// <param name="field">Receives the text of the field.</param>
     /// <returns>The position after the closing quote, or the end of the text when the quote is missing.</returns>
-    private static int ReadQuotedField(string csv, int position, StringBuilder field)
+    internal static int ReadQuotedField(string csv, int position, StringBuilder field)
     {
         while (position < csv.Length)
         {
@@ -258,12 +264,15 @@ public static partial class CsvWriter
         return position;
     }
 
-    [GeneratedRegex(@"^[+-][0-9]+(?:[.,][0-9]+)?\z")]
+    /// <summary>
+    /// A number with a sign, also one with an exponent, such as -1.5E-10.
+    /// </summary>
+    [GeneratedRegex(@"^[+-][0-9]+(?:[.,][0-9]+)?(?:[eE][+-]?[0-9]+)?\z")]
     private static partial Regex SignedNumber();
 
     /// <summary>
     /// Numbers, the first of them with a sign, between decimal marks and the separators of spreadsheets.
     /// </summary>
-    [GeneratedRegex(@"^[+-][0-9]+(?:[.,;\t] *[+-]?[0-9]+)*\z")]
+    [GeneratedRegex(@"^[+-][0-9]+(?:[eE][+-]?[0-9]+)?(?:[.,;\t] *[+-]?[0-9]+(?:[eE][+-]?[0-9]+)?)*\z")]
     private static partial Regex SignedNumbers();
 }
