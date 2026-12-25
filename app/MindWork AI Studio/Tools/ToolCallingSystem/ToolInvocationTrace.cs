@@ -60,6 +60,15 @@ public sealed class ToolInvocationTrace
     /// </remarks>
     public List<WrittenFile> WrittenFiles { get; set; } = [];
 
+    /// <summary>
+    /// How many formulas of a table AI Studio computed for the call, see ToolExecutionResult.ComputedFormulas.
+    /// </summary>
+    /// <remarks>
+    /// Stored with the answer, so the user can still see later on that the numbers of a table come from AI Studio and
+    /// not from the AI. No call of a Mathematics tool says so, since a tool which creates a table needs none for that.
+    /// </remarks>
+    public int ComputedFormulas { get; set; }
+
     [JsonIgnore]
     public string Result { get; set; } = string.Empty;
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
@@ -7,7 +8,7 @@ using AIStudio.Tools.ToolCallingSystem;
 namespace AIStudio.Tests.Chat;
 
 /// <summary>
-/// Checks that a copied answer keeps what its tool calls did.
+/// Checks that a copied and a stored answer keep what their tool calls did.
 /// </summary>
 [TestFixture]
 public sealed class ContentTextToolInvocationsTests
@@ -32,6 +33,7 @@ public sealed class ContentTextToolInvocationsTests
             Arguments = new() { ["path"] = "Projekte/Größe 日本.md" },
             ArgumentsJson = """{"path":"Projekte/Größe 日本.md"}""",
             WrittenFiles = [new() { Path = "/home/user/Projekte/Größe 日本.md", SizeBytes = 5, IsByAIAlone = true }],
+            ComputedFormulas = 67,
             Result = "Größe",
             JsonResult = new JsonObject { ["bytes"] = 5 },
         };
@@ -48,6 +50,20 @@ public sealed class ContentTextToolInvocationsTests
                 Assert.That(ComparableValue(property.GetValue(copy)), Is.EqualTo(original), $"The copy lost {property.Name}.");
             }
         }
+    }
+
+    [Test]
+    public void AStoredAnswerStillSaysHowManyFormulasAIStudioComputed()
+    {
+        var chat = new ChatThread
+        {
+            Blocks = [new() { Role = ChatRole.AI, ContentType = ContentType.TEXT, Content = new ContentText { Text = "Fertig.", ToolInvocations = [new() { Order = 1, ToolId = "create_table", ComputedFormulas = 67 }] } }],
+        };
+
+        var stored = JsonSerializer.Serialize(chat, WorkspaceBehaviour.JSON_OPTIONS);
+        var loaded = JsonSerializer.Deserialize<ChatThread>(stored, WorkspaceBehaviour.JSON_OPTIONS)!;
+
+        Assert.That(((ContentText)loaded.Blocks.Single().Content!).ToolInvocations.Single().ComputedFormulas, Is.EqualTo(67));
     }
 
     private static object? ComparableValue(object? value) => value is JsonNode node ? node.ToJsonString() : value;

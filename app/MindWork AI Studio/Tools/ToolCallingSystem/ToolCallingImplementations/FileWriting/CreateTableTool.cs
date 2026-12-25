@@ -100,19 +100,22 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     internal static string BuildSystemPromptInstructions(bool bringsSharedRules, bool offersMathematics)
     {
         var sharedRules = bringsSharedRules ? $"{FileWritingInstructions.SHARED_RULES}\n\n" : string.Empty;
-        var mathematics = offersMathematics ? "\n- When the table needs a number which no formula delivers, such as the solution of an equation, compute it with `calculate` or `compute_symbolically`, never in your head, and pass the value." : string.Empty;
+        var otherNumbers = offersMathematics
+            ? "Take every other number you work out, also one for the `inputs` or for your answer, from `calculate`, and let `compute_symbolically` solve an equation or rearrange a formula before you write it into the cells."
+            : "Write every other number which has to be computed as a formula, too, e.g., `=12*49.9`.";
         return $"""
                 {sharedRules}Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv`), or a TSV file (`.tsv`). The extension in `path` decides which of them it becomes. When the user names no format, choose `.xlsx`, which every spreadsheet opens alike and in which an ID such as 007 keeps its zeros and formulas go on computing. Choose `.csv` when another program is to read the table, or when it is going to grow.
+                - Never compute anything in your head. Every value which follows from other cells is a formula, such as a sum, a share, or interest, and the tool computes it. {otherNumbers}
                 - Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else but formulas, so a unit belongs in the name of the column, e.g., "Length in m", and a currency in its `format`.
                 - Give every column with numbers, and every number in the `inputs`, the `format` its readers expect: money with two decimals and its currency, e.g., `#,##0.00 €`; percentages, such as interest rates, as `0.0%`, for which the cell holds 0.035 and not 3.5; very large and very small numbers as `0.00E+00`; anything else with as many decimals as are usual for it, e.g., `0.000`. Years and other numbers which nobody computes with get no separators between their thousands: leave their `format` empty.
                 - The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
-                - Every value which follows from other cells is a formula, such as a sum, a share, or interest. Never pass a value which you computed yourself. A formula stands in a column of any type but `text`, where it would stay a text: in a column of the type `date` when its result is a day, and in one of the type `formula` when its result is a text.
+                - A formula stands in a column of any type but `text`, where it would stay a text: in a column of the type `date` when its result is a day, and in one of the type `formula` when its result is a text.
                 - In a formula, the columns are A, B, and so on, and row 1 is the header, so the first of the `rows` is row 2: `=B2*C2` in the first one, `=B3*C3` in the next one, and `=SUM(D2:D11)` below ten of them. A formula reads only the cells of its own table and the `inputs`.
                 - Write formulas in the English notation, whatever the language of the user, e.g., `=IF(B2>=0.5,"high","low")`: with the English names of the functions, commas between arguments, and a point before decimals. The spreadsheet shows them in the language of the user. The `format` only changes how a number looks, and the cell keeps all of its digits. Use `ROUND` where the value itself has to be rounded, such as the amounts of an invoice, whose sum has to match them.
                 - A formula can use these functions and no others: {string.Join(", ", TableFormulaFunctions.NAMES)}. There is no `TEXT`, since its formats differ from language to language.
                 - An assumption which the user may want to change, such as an interest rate or a growth rate, belongs in the `inputs`, under a name in the language of the user, and the formulas use that name. An Excel file holds the `inputs` on a sheet of their own, whose name the tool returns.
                 - A CSV or TSV file holds the results of the formulas instead of the formulas themselves, rounded to the decimals of their `format`, and none of the `inputs`. To save the same table in another format, pass the same `columns`, `rows`, and `inputs` with another extension in `path`. Rows which are added to a file hold no formulas and use no `inputs`.
-                - The tool computes the formulas and returns their results. When you mention a number of the table in your answer, take it from there.{mathematics}
+                - The tool computes the formulas and returns their results. When you mention a number of the table in your answer, take it from there.
                 - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one table and is always written as a whole.
                 """;
     }
@@ -348,6 +351,7 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         {
             JsonContent = result,
             WrittenFiles = [outcome.File],
+            ComputedFormulas = request.Table.CountFormulas(),
         };
     }
 
@@ -359,8 +363,8 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
 
         if (table.CountFormulas() is var formulaCount and > 0)
             yield return isWorkbook
-                ? new(TB("The number of formulas is {0}."), [ToolCallValue.Of(formulaCount)])
-                : new(TB("The number of formulas is {0}, and the file will hold only their results."), [ToolCallValue.Of(formulaCount)]);
+                ? new(TB("The number of formulas, which AI Studio computed itself, is {0}."), [ToolCallValue.Of(formulaCount)])
+                : new(TB("The number of formulas, which AI Studio computed itself, is {0}, and the file will hold only their results."), [ToolCallValue.Of(formulaCount)]);
 
         if (table.Inputs.Count > 0)
             yield return isWorkbook

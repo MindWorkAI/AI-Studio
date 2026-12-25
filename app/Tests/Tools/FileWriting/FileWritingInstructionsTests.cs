@@ -77,7 +77,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
         {
             Assert.That(this.registry.NormalizeSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, MATHEMATICS }), "The user sees what runs.");
             Assert.That(offered.Select(definition => definition.Id), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }));
-            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Contain("compute it with `calculate` or `compute_symbolically`, never in your head"));
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Contain("Take every other number you work out, also one for the `inputs` or for your answer, from `calculate`"));
         }
     }
 
@@ -93,7 +93,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(offered.Select(definition => definition.Id), Is.EqualTo(new[] { CREATE_TABLE }));
-            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Not.Contain("`calculate`").And.Contain("Never pass a value which you computed yourself."), "A rule about a tool which the model does not get would only confuse it.");
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Not.Contain("`calculate`").And.Not.Contain("`compute_symbolically`").And.Contain("Never compute anything in your head.").And.Contain("Write every other number which has to be computed as a formula, too"), "A rule about a tool which the model does not get would only confuse it.");
         }
     }
 

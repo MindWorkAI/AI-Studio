@@ -441,6 +441,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
             Assert.That(workbook.Descendants<Sheet>().Select(sheet => sheet.Name?.Value), Is.EqualTo(new[] { "Umsatz", "Inputs" }));
             Assert.That(workbook.Descendants<DefinedName>().Select(name => name.Name?.Value), Is.EqualTo(new[] { "Zinssatz", "Alt" }));
             Assert.That((int?)result["formulas"], Is.EqualTo(2));
+            Assert.That(outcome.Trace.ComputedFormulas, Is.EqualTo(2), "The user sees who computed the numbers.");
             Assert.That(result["formula_results"]!.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS), Is.EqualTo("""{"B3":102.5,"C3":"höher"}"""));
             Assert.That(result["formula_results_left_out"], Is.Null);
             Assert.That((int?)result["text_cells_beginning_with_equals_sign"], Is.EqualTo(1));
@@ -480,7 +481,8 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
             Assert.That(await File.ReadAllTextAsync(this.PathOf("Umsatz.csv")), Is.EqualTo("Jahr,Wert,Urteil\r\n2026,100,\r\n'=B2,102.5,höher\r\n"), outcome.Content);
             Assert.That((int?)JsonNode.Parse(outcome.Content)!["formulas"], Is.EqualTo(2));
             Assert.That(JsonNode.Parse(outcome.Content)!["inputs_not_in_file"], Is.Null);
-            Assert.That(description, Does.EndWith("The number of formulas is [2], and the file will hold only their results."));
+            Assert.That(description, Does.EndWith("The number of formulas, which AI Studio computed itself, is [2], and the file will hold only their results."));
+            Assert.That(outcome.Trace.ComputedFormulas, Is.EqualTo(2));
         }
     }
 
@@ -502,7 +504,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
             Assert.That(await File.ReadAllTextAsync(this.PathOf(name)), Is.EqualTo("Jahr,Wert,Urteil\r\n2026,100,\r\n'=B2,102.5,höher\r\n".Replace(',', separator)), outcome.Content);
             Assert.That(result["inputs_not_in_file"]!.ToJsonString(), Is.EqualTo("""["Zinssatz","Alt"]"""));
             Assert.That(result["inputs_sheet"], Is.Null);
-            Assert.That(description, Does.EndWith("The number of formulas is [2], and the file will hold only their results. The number of input values is [2], and the file will not hold them."));
+            Assert.That(description, Does.EndWith("The number of formulas, which AI Studio computed itself, is [2], and the file will hold only their results. The number of input values is [2], and the file will not hold them."));
         }
     }
 
@@ -524,7 +526,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
 
         var description = await this.DescribeAsync("Umsatz.xlsx", SALES_ROWS, columns: SALES_COLUMNS, inputs: SALES_INPUTS);
 
-        Assert.That(description, Does.EndWith("The number of formulas is [2]. The number of input values, which stand on a sheet of their own, is [2]."));
+        Assert.That(description, Does.EndWith("The number of formulas, which AI Studio computed itself, is [2]. The number of input values, which stand on a sheet of their own, is [2]."));
     }
 
     [TestCase("de-DE", true)]
