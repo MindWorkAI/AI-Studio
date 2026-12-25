@@ -20,7 +20,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// <param name="defaultWriteFolder">The write folder which counts while the settings name none, see DefaultWriteFolder; null when there is none.</param>
 /// <param name="linuxPackageType">How AI Studio was packaged, for telling why it cannot write somewhere.</param>
 /// <param name="chatFolders">The full paths of the folders which count instead of those of the chat; null for those of the chat.</param>
-internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<string>? chatFolders = null)
+/// <param name="isStandIn">Whether a folder lives in memory only; null asks the sandbox, see FlatpakSandbox.IsStandIn.</param>
+internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<string>? chatFolders = null, Func<string, bool>? isStandIn = null)
 {
     private const int MAX_PATH_CHARACTERS = 2_000;
     private const int HIGHEST_FREE_NUMBER = 100;
@@ -49,6 +50,12 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// How AI Studio was packaged.
     /// </summary>
     public LinuxPackageType LinuxPackageType => linuxPackageType;
+
+    /// <summary>
+    /// Whether the sandbox of a Flatpak would take a file into a folder and lose it as soon as AI Studio stops.
+    /// </summary>
+    /// <param name="folderPath">The full path of the folder, which need not exist yet.</param>
+    public bool WouldLoseFilesIn(string folderPath) => linuxPackageType is LinuxPackageType.FLATPAK && (isStandIn ?? FlatpakSandbox.IsStandIn)(folderPath);
 
     /// <summary>
     /// Finds the folders the tools may write into.
@@ -90,7 +97,7 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// Where the tools might write if the user had chosen other folders for the chat.
     /// </summary>
     /// <param name="folders">The full paths of the folders.</param>
-    public FileWritingAccess WithChatFolders(IReadOnlyList<string> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders);
+    public FileWritingAccess WithChatFolders(IReadOnlyList<string> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders, isStandIn);
 
     /// <summary>
     /// Finds out what writing a file would do right now.
