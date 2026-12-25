@@ -25,6 +25,7 @@ pub mod certificate_factory;
 pub mod runtime_api_token;
 pub mod stale_process_cleanup;
 pub mod share_sheet;
+pub mod spreadsheet_formulas;
 mod sidecar_types;
 pub mod tokenizer;
 mod file_actions;

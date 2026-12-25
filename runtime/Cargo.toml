@@ -77,6 +77,11 @@ rubato = { version = "5.1.0", default-features = false, features = ["fft_resampl
 webm-iterable = "0.7.1"
 calamine = "0.37.0"
 
+# Computes the formulas of the Excel files AI Studio writes, see spreadsheet_formulas.rs. It is below 1.0,
+# so a minor version may change results: `computes_an_example_of_every_function` checks each function. It contains
+# data of Unicode, whose notice ships with the app, cf. resources/notices/THIRD_PARTY_DOCUMENT_NOTICES.md.
+ironcalc_base = "0.9.1"
+
 # pdfium-render binds the functions of a certain PDFium version when it loads the library, and refuses a
 # library which lacks one of them. By default, that is the newest PDFium it knows, which changes with
 # updates of the crate. Therefore, the feature names the Chromium revision of the PDFium we ship, line 10
@@ -264,4 +269,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.encoding_rs]
+opt-level = 3
+
+# Computing the formulas of a table is CPU-heavy, and nothing can interrupt it. The limit for the work of a table,
+# see `MAX_EFFORT` in spreadsheet_formulas/effort.rs, relies on optimized code.
+[profile.dev.package.ironcalc_base]
 opt-level = 3
