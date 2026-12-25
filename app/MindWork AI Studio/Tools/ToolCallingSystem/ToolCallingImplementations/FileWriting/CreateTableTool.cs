@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.FileWriting;
@@ -52,16 +53,15 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
             AllowedComponents = [Components.CHAT],
         },
 
-        // The minimum provider confidence is that of the collection, see FileWritingToolCollection:
+        // The same level as for the other tools which write files, for the same reason, see FileWritingToolCollection:
+        MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
         SettingsOwnerId = FilesToolSettingsFields.OWNER_ID,
         SettingsSchema = FileWritingSettingsFields.AddTo(ToolSettingsSchemaBuilder.Create()).Build(),
-        SystemPromptInstructions = """
-                                   Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv`), or a TSV file (`.tsv`). The extension in `path` decides which of them it becomes. When the user names no format, choose `.xlsx`, which every spreadsheet opens alike and in which an ID such as 007 keeps its zeros. Choose `.csv` when another program is to read the table, or when it is going to grow.
-                                   - Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else, so a unit belongs in the name of the column, e.g., "Price in €".
-                                   - The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
-                                   - It writes values, never formulas. When the table needs a sum or another result, compute it and pass the value.
-                                   - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one sheet and is always written as a whole.
-                                   """,
+
+        // Those of a chat which offers no other tool for writing files, but the Mathematics tools, as when the user
+        // selects this tool alone. A request gets the ones which fit the tools it offers, see
+        // ResolveSystemPromptInstructionsAsync, while the token count below the message field reads these:
+        SystemPromptInstructions = BuildSystemPromptInstructions(bringsSharedRules: true, offersCalculate: true),
         Function = new()
         {
             Name = ToolSelectionRules.CREATE_TABLE_TOOL_ID,
@@ -81,6 +81,28 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     {
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
         return FileWritingToolCalls.DescribeFolders(definition.Function, access.Roots);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult(BuildSystemPromptInstructions(!FileWritingInstructions.ComeWithTheCollection(context), context.MayOffer(ToolSelectionRules.CALCULATE_TOOL_ID)));
+
+    /// <summary>
+    /// Words the rules the model follows when it creates a table.
+    /// </summary>
+    /// <param name="bringsSharedRules">Whether the rules for all tools which write files belong here, see FileWritingInstructions.</param>
+    /// <param name="offersCalculate">Whether the request offers the Mathematics tools, which the user or the organization may have switched off.</param>
+    internal static string BuildSystemPromptInstructions(bool bringsSharedRules, bool offersCalculate)
+    {
+        var sharedRules = bringsSharedRules ? $"{FileWritingInstructions.SHARED_RULES}\n\n" : string.Empty;
+        var computing = offersCalculate ? "compute it with `calculate`, never in your head, and pass the value." : "compute it and pass the value.";
+        return $"""
+                {sharedRules}Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv`), or a TSV file (`.tsv`). The extension in `path` decides which of them it becomes. When the user names no format, choose `.xlsx`, which every spreadsheet opens alike and in which an ID such as 007 keeps its zeros. Choose `.csv` when another program is to read the table, or when it is going to grow.
+                - Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else, so a unit belongs in the name of the column, e.g., "Price in €".
+                - The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
+                - It writes values, never formulas. When the table needs a sum or another result, {computing}
+                - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one sheet and is always written as a whole.
+                """;
     }
 
     public string Icon => AppIcons.CREATE_TABLE;
@@ -108,6 +130,12 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     public string GetSettingsFieldDescription(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetDescription(fieldName) ?? TB(fieldDefinition.Description);
 
     public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetDefaultValue(fieldName, defaultWriteFolder);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The same as Write File reports: this tool has a settings dialog of its own, which shows the same settings.
+    /// </remarks>
+    public IReadOnlyList<string> GetSettingsWarnings(IReadOnlyDictionary<string, string> settingsValues) => FileWritingSettingsFields.GetWarnings(settingsValues, defaultWriteFolder);
 
     public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default) => Task.FromResult(FileWritingSettingsFields.Validate(settingsValues));
 

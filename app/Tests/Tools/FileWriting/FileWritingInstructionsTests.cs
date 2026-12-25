@@ -1,0 +1,141 @@
+using AIStudio.Provider;
+using AIStudio.Tests.Tools.ToolCalling;
+using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Rust;
+using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AIStudio.Tests.Tools.FileWriting;
+
+/// <summary>
+/// Checks what a request tells the model about the tools which write files, for each way of selecting them.
+/// </summary>
+/// <remarks>
+/// Create Table is an entry of its own in the tool selection, next to the collection of the other tools. Both follow the
+/// same rules, and each points at tools of the other, which the request may not offer.
+/// </remarks>
+[TestFixture]
+[NonParallelizable]
+public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
+{
+    private const string CREATE_FILES = ToolSelectionRules.CREATE_FILES_COLLECTION_ID;
+    private const string CREATE_TABLE = ToolSelectionRules.CREATE_TABLE_TOOL_ID;
+    private const string MATHEMATICS = ToolSelectionRules.MATHEMATICS_COLLECTION_ID;
+
+    private string writeFolder = string.Empty;
+    private ToolRegistry registry = null!;
+
+    [SetUp]
+    public void CreateTools()
+    {
+        this.writeFolder = Directory.CreateTempSubdirectory("ai-studio-file-writing-").FullName;
+        this.SettingsManager.ConfigurationData.Tools.Settings[FilesToolSettingsFields.OWNER_ID] = new(StringComparer.Ordinal)
+        {
+            [FileWritingSettings.WRITE_FOLDER_SETTING] = this.writeFolder,
+        };
+
+        var toolSettingsService = this.CreateToolSettingsService();
+        var defaultWriteFolder = new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE);
+        var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
+        IToolImplementation[] tools =
+        [
+            new WriteFileTool(toolSettingsService, defaultWriteFolder, NullLogger<WriteFileTool>.Instance),
+            new CreateDocumentTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, null!, null!, NullLogger<CreateDocumentTool>.Instance),
+            new CreateTableTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, NullLogger<CreateTableTool>.Instance),
+            new CalculateTool(computationService),
+            new ComputeSymbolicallyTool(computationService),
+        ];
+
+        this.registry = this.CreateRegistry([new CodeToolSource(tools, [new FileWritingToolCollection(), new MathematicsToolCollection()])]);
+    }
+
+    [TearDown]
+    public void DeleteWriteFolder() => Directory.Delete(this.writeFolder, true);
+
+    [TestCase(CREATE_FILES)]
+    [TestCase(CREATE_TABLE)]
+    [TestCase(CREATE_FILES, CREATE_TABLE)]
+    public async Task ARequestHoldsTheRulesForAllOfThemOnce(params string[] selection)
+    {
+        var prompt = ToolSelectionRules.BuildToolPolicyPrompt(await this.OfferAsync(selection));
+
+        Assert.That(prompt.Split("The user confirms every call before it runs.").Length - 1, Is.EqualTo(1), prompt);
+    }
+
+    [Test]
+    public async Task CreateTableBringsTheMathematicsToolsAlong()
+    {
+        var offered = await this.OfferAsync(CREATE_TABLE);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.registry.NormalizeSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, MATHEMATICS }), "The user sees what runs.");
+            Assert.That(offered.Select(definition => definition.Id), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }));
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Contain("compute it with `calculate`, never in your head"));
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ATableIsWrittenWithoutTheMathematicsToolsAsWell(bool switchedOffByOrganization)
+    {
+        var switchedOff = switchedOffByOrganization ? this.SettingsManager.ConfigurationData.Tools.DisabledToolIds : this.SettingsManager.ConfigurationData.Tools.UserDisabledToolIds;
+        switchedOff.Add(MATHEMATICS);
+
+        var offered = await this.OfferAsync(CREATE_TABLE);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(offered.Select(definition => definition.Id), Is.EqualTo(new[] { CREATE_TABLE }));
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Not.Contain("`calculate`"), "A rule about a tool which the model does not get would only confuse it.");
+        }
+    }
+
+    [Test]
+    public async Task WhoeverAsksForAnExcelFileWithoutTheToolLearnsWhatToSelect()
+    {
+        var alone = ToolSelectionRules.BuildToolPolicyPrompt(await this.OfferAsync(CREATE_FILES));
+        var together = ToolSelectionRules.BuildToolPolicyPrompt(await this.OfferAsync(CREATE_FILES, CREATE_TABLE));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(alone, Does.Contain("No tool of this chat creates Excel files.").And.Not.Contain("`create_table`"));
+            Assert.That(together, Does.Contain("Tables come from `create_table`").And.Not.Contain("No tool of this chat creates Excel files."));
+        }
+    }
+
+    [Test]
+    public async Task CreateTableAsksForAsMuchTrustAsTheOtherTools()
+    {
+        var levels = (await this.registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT)).ToDictionary(item => item.Id, item => item.MinimumProviderConfidence, StringComparer.Ordinal);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(levels[CREATE_TABLE], Is.EqualTo(ConfidenceLevel.MEDIUM), "The model learns the labels of the folders here as well.");
+            Assert.That(levels[CREATE_TABLE], Is.EqualTo(levels[CREATE_FILES]));
+        }
+    }
+
+    [Test]
+    public void AnEntryBearsTheNameUnderWhichPeopleSelectIt()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.registry.GetCollectionDisplayName(CREATE_FILES), Is.EqualTo("Create & Export Files"));
+            Assert.That(this.registry.GetCollectionDisplayName(ToolSelectionRules.WRITE_FILE_TOOL_ID), Is.EqualTo("Create & Export Files"), "People select a tool of a collection by selecting the collection.");
+            Assert.That(this.registry.GetCollectionDisplayName(CREATE_TABLE), Is.EqualTo("Create Table"));
+            Assert.That(this.registry.GetCollectionDisplayName("tool_of_a_plugin"), Is.EqualTo("tool_of_a_plugin"));
+        }
+    }
+
+    /// <summary>
+    /// The tools which a request offers for a selection.
+    /// </summary>
+    private async Task<List<ToolDefinition>> OfferAsync(params string[] selection) =>
+        [..(await this.registry.GetRunnableToolsAsync(this.ContextFor(ToolCapableProvider()), selection, mayRunTools: true)).Select(tool => tool.Definition)];
+}

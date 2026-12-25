@@ -38,12 +38,10 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
         // The minimum provider confidence is that of the collection, see FileWritingToolCollection:
         SettingsOwnerId = FilesToolSettingsFields.OWNER_ID,
         SettingsSchema = FileWritingSettingsFields.AddTo(ToolSettingsSchemaBuilder.Create()).Build(),
-        SystemPromptInstructions = """
-                                   Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
-                                   - Tables come from `create_table`, as an Excel, CSV, or TSV file. Write a CSV or TSV file with `write_file` only when its text has to look a certain way, e.g., when another program needs a certain separator.
-                                   - Pass the whole text of the file in `content`, without a code fence around it.
-                                   - For a long text, write the first part, then add the others with `if_exists` set to `append`. The text goes right behind the last character of the file, so end each part with a line break. In a CSV or TSV file, each part starts a new row.
-                                   """,
+
+        // Create Table is an entry of its own in the tool selection. A request gets the instructions which fit the tools
+        // it offers, see ResolveSystemPromptInstructionsAsync, while the token count below the message field reads these:
+        SystemPromptInstructions = BuildSystemPromptInstructions(offersCreateTable: true),
         Function = new()
         {
             Name = ToolSelectionRules.WRITE_FILE_TOOL_ID,
@@ -63,6 +61,32 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
     {
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
         return FileWritingToolCalls.DescribeFolders(definition.Function, access.Roots);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult(BuildSystemPromptInstructions(context.MayOffer(ToolSelectionRules.CREATE_TABLE_TOOL_ID)));
+
+    /// <summary>
+    /// Words the rules the model follows when it writes a text into a file.
+    /// </summary>
+    /// <remarks>
+    /// A user who asks for an Excel file without having selected Create Table learns from the model what to select. The
+    /// model does not promise it, since an organization may have switched the tool off.
+    /// </remarks>
+    /// <param name="offersCreateTable">Whether the request offers Create Table as well.</param>
+    internal static string BuildSystemPromptInstructions(bool offersCreateTable)
+    {
+        var tables = offersCreateTable
+            ? "Tables come from `create_table`, as an Excel, CSV, or TSV file. Write a CSV or TSV file with `write_file` only when its text has to look a certain way, e.g., when another program needs a certain separator."
+            : "No tool of this chat creates Excel files. When the user asks for one, say so, and that the tool selection of the chat may offer a tool for creating tables, which the user has to select first. A CSV or TSV file can be written with `write_file`.";
+
+        return $"""
+                Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
+                - {tables}
+                - Pass the whole text of the file in `content`, without a code fence around it.
+                - For a long text, write the first part, then add the others with `if_exists` set to `append`. The text goes right behind the last character of the file, so end each part with a line break. In a CSV or TSV file, each part starts a new row.
+                """;
     }
 
     public string Icon => AppIcons.CREATE_FILES;

@@ -245,8 +245,9 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.CREATE_FILES_COLLECTION_ID), "Letting an AI read files does not mean letting it write them, and an organization locks each by itself.");
-            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.WRITE_FILE_TOOL_ID, ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, ToolSelectionRules.CREATE_TABLE_TOOL_ID }));
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.WRITE_FILE_TOOL_ID, ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID }), "Create Table is an entry of its own, since it brings the Mathematics tools along.");
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
+            Assert.That(createTable.GetDefinition().MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
             Assert.That(ToolSettingsService.GetSettingsOwnerId(writeFile.GetDefinition()), Is.EqualTo(ToolSelectionRules.FILES_COLLECTION_ID), "What the Files tools never read, no tool writes.");
             Assert.That(ToolSettingsService.GetSettingsOwnerId(createDocument.GetDefinition()), Is.EqualTo(ToolSelectionRules.FILES_COLLECTION_ID));
             Assert.That(ToolSettingsService.GetSettingsOwnerId(createTable.GetDefinition()), Is.EqualTo(ToolSelectionRules.FILES_COLLECTION_ID));

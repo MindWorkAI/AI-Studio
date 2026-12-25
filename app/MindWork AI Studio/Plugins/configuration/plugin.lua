@@ -2049,7 +2049,10 @@ CONFIG["SETTINGS"] = {}
 -- Collection IDs include: mailboxes (search_mails, read_mail, and count_mails; while the mailbox
 -- preview is enabled), mathematics (calculate and compute_symbolically), files (find_files,
 -- get_file_outline, search_in_file, read_file, read_image, and transcribe_media), create_files
--- (write_file, create_document, and create_table)
+-- (write_file and create_document)
+-- Two tools bring others along wherever somebody selects them: search_confluence brings
+-- read_web_page, which opens the pages found, and create_table brings mathematics, which computes
+-- the numbers of a table. They work without them as well, e.g., when you disable mathematics.
 
 -- Disable individual tools or tool collections by their stable ID. The default is an empty set.
 -- Unknown IDs are safely ignored and can be deployed before a future tool is installed.
@@ -2065,8 +2068,8 @@ CONFIG["SETTINGS"] = {}
 -- creates a document from the template. Nobody selects it either: it offers itself whenever a chat
 -- offers create_document and there is a Word template to fill. Disabling it makes the model fill
 -- such templates without knowing their placeholders beforehand.
--- Disable create_files when the AI must not write any files onto the computers of your users. They
--- can still export answers themselves.
+-- Disable both create_files and create_table when the AI must not write any files onto the computers
+-- of your users. They can still export answers themselves.
 -- Users can switch off further tools themselves in the tool settings, e.g., one they never need.
 -- They can never switch on a tool you disable here.
 -- CONFIG["SETTINGS"]["DataTools.DisabledToolIds"] = { "web_search" }
@@ -2074,17 +2077,17 @@ CONFIG["SETTINGS"] = {}
 -- Configure the minimum provider confidence level required for individual tools or tool
 -- collections.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
--- ask_about_attached_image
+-- ask_about_attached_image, create_table
 -- Collection IDs include: mailboxes, mathematics, files, create_files
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
--- semantic_search = NONE, ask_about_attached_image = NONE, mailboxes = VERY_LOW,
--- mathematics = NONE, files = MEDIUM, create_files = MEDIUM
+-- semantic_search = NONE, ask_about_attached_image = NONE, create_table = MEDIUM,
+-- mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM, create_files = MEDIUM
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
--- create_files lets the model write files onto the computer of the user, so it starts with the same
--- level: a scheme which trusts a provider less keeps it from writing any.
+-- create_files and create_table let the model write files onto the computer of the user, so they
+-- start with the same level: a scheme which trusts a provider less keeps it from writing any.
 -- mathematics computes locally and sees nothing but what the model writes into its arguments,
 -- so it needs no minimum of its own.
 -- search_confluence always searches with a HIGH-confidence provider only, whatever value is
@@ -2100,6 +2103,7 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence"] = "HIGH",
 --     ["semantic_search"] = "NONE",
 --     ["ask_about_attached_image"] = "NONE",
+--     ["create_table"] = "MEDIUM",
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
 --     ["files"] = "MEDIUM",
@@ -2112,15 +2116,15 @@ CONFIG["SETTINGS"] = {}
 -- cloud, a search of the mailboxes sends queries there, while it stays on your own servers when
 -- you run them yourself.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
--- ask_about_attached_image
+-- ask_about_attached_image, create_table
 -- Collection IDs include: mailboxes, mathematics, files, create_files
 -- Allowed values are: REQUIRED, NOT_REQUIRED
 -- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
 -- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
 -- or one a search returned, since such an address carries nothing the AI chose.
 -- Tools which delete or change something may ask for every call, whatever is set here, and
--- the tools of files and create_files ask before every call on the computer of the user, whatever
--- is set here.
+-- create_table and the tools of files and create_files ask before every call on the computer of the
+-- user, whatever is set here.
 -- You decide only the tools you name: users decide the others themselves, in the settings of
 -- each tool. Without AllowUserOverride, users cannot change the tools you name.
 -- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {
@@ -2386,18 +2390,19 @@ CONFIG["SETTINGS"] = {}
 --   Whether the AI may read images in these folders is set by DataApp.ImageInputMode, and which
 --   provider transcribes audio and video files there by DataApp.UseTranscriptionProvider.
 --
--- The tools of the collection create_files, which write files, share these settings under the name
--- files as well: exclusions holds for them, too, so the AI writes no file the list names. Write File,
--- write_file, saves a text, such as source code or Markdown, as a file. Create Document,
--- create_document, saves a Word document or an OpenDocument text, also from a document template. When
--- the template does not tell where the text goes, the AI task of DataDocumentTemplateFilling fills it,
--- with the provider and the minimum confidence set there. Create Table, create_table, saves a table as
--- an Excel, CSV, or TSV file. The tools write only into the folders the user chooses in a chat and
--- into the one of writeFolder, never into the other folders of fixedFolders. They ask the user before
--- every call, whatever DataTools.ToolApprovalMode says. An allowance for the rest of a chat, where you
--- permit such allowances, covers only new files and additions to files the AI wrote in the same chat:
--- replacing a file, changing one of the user, and writing a file which the system runs with a double
--- click, such as a script, ask every single time.
+-- The tools which write files, those of the collection create_files and create_table, share these
+-- settings under the name files as well: exclusions holds for them, too, so the AI writes no file
+-- the list names. Write File, write_file, saves a text, such as source code or Markdown, as a file.
+-- Create Document, create_document, saves a Word document or an OpenDocument text, also from a
+-- document template. When the template does not tell where the text goes, the AI task of
+-- DataDocumentTemplateFilling fills it, with the provider and the minimum confidence set there.
+-- Create Table, create_table, saves a table as an Excel, CSV, or TSV file. The tools write only into
+-- the folders the user chooses in a chat and into the one of writeFolder, never into the other
+-- folders of fixedFolders. They ask the user before every call, whatever DataTools.ToolApprovalMode
+-- says. An allowance for the rest of a chat, where you permit such allowances, covers only new files
+-- and additions to files the AI wrote in the same chat: replacing a file, changing one of the user,
+-- and writing a file which the system runs with a double click, such as a script, ask every single
+-- time.
 -- Requires AI Studio v26.12.2 or newer; older versions ignore these fields.
 --   writeFolder   The folder into which the AI writes files in every chat, next to the folders the
 --                 user chooses there. Write it as a full path or start it with a placeholder, as in

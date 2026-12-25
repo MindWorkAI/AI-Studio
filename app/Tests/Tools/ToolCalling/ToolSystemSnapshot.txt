@@ -120,10 +120,10 @@ Use `create_document` to save a text as a Word document (`.docx`) or an OpenDocu
 ### create_table
 schema version: 1
 implementation key: create_table
-collection: create_files
+collection: create_table
 settings owner: files
 activation: SELECTION
-minimum provider confidence: NONE
+minimum provider confidence: MEDIUM
 visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
 function: create_table, strict=True
 function description: Create a table as an Excel file (.xlsx), a CSV file (.csv), or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells. It can also add rows to an existing CSV or TSV file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file.
@@ -135,10 +135,19 @@ settings schema: type=object, required=[]
 result filtering: BY_TOOL, execution timeout: none
 outbound data: NONE, enforces outbound data restriction: False, approval requirement: ALWAYS
 system prompt instructions:
+The tools for creating files write into the folders on the computer of the user which are listed in the description of each tool.
+- Create a file only when the user asks for one, or for something to be saved or exported. Otherwise, answer in the chat.
+- A path starts with the label of its folder, followed by the path inside that folder and the name of the file. Choose the folder which fits the request, and a short, telling name in the language of the user.
+- By default, no tool touches an existing file. When the file exists and the user did not say what to do with it, choose another name. Set `if_exists` to `overwrite` only when the user wants the existing file replaced.
+- The user confirms every call before it runs. When the user declines one, no file was written.
+- The user sees every written file below your answer and can open it there. So name the file, say in a sentence what it holds, and do not repeat its content.
+- Hidden files and folders, such as those whose names begin with a dot, and the files and folders the user excluded stay out of reach.
+- An error names a `code` and says what is the case, e.g., `EXISTS` when a file of this name exists already. Never claim that a file was written when its call returned an error.
+
 Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv`), or a TSV file (`.tsv`). The extension in `path` decides which of them it becomes. When the user names no format, choose `.xlsx`, which every spreadsheet opens alike and in which an ID such as 007 keeps its zeros. Choose `.csv` when another program is to read the table, or when it is going to grow.
 - Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else, so a unit belongs in the name of the column, e.g., "Price in €".
 - The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
-- It writes values, never formulas. When the table needs a sum or another result, compute it and pass the value.
+- It writes values, never formulas. When the table needs a sum or another result, compute it with `calculate`, never in your head, and pass the value.
 - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one sheet and is always written as a whole.
 
 ### describe_document_template
@@ -592,7 +601,19 @@ display name: Create & Export Files
 icon: lucide/
 description: Lets the AI save its results as files on your computer, in the folders you choose for a chat or in the folder for new files. You confirm every new file and, each time, every change to an existing one.
 description for the LLM: Create files on the computer of the user, and save or export results into them. The user confirms every call.
-tools: write_file, create_document, create_table
+tools: write_file, create_document
+configured: True, missing=[], message=
+switch-off reason: NONE
+minimum provider confidence: MEDIUM
+per-source confidence: none, shown instead of the minimum: False
+approval need: NOT_REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: True
+
+### create_table
+display name: Create Table
+icon: lucide/
+description: Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.
+description for the LLM: Create a table as an Excel file (.xlsx), a CSV file (.csv), or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells. It can also add rows to an existing CSV or TSV file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file.
+tools: create_table
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: MEDIUM
@@ -696,7 +717,7 @@ per-source confidence: none, shown instead of the minimum: False
 approval need: REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: False
 
 ## Catalog of the chat
-create_files, files, mailboxes, mathematics, read_web_page, search_confluence, web_search
+create_files, create_table, files, mailboxes, mathematics, read_web_page, search_confluence, web_search
 
 ## Tool usage instructions of all definitions
 # Tool usage instructions:
@@ -759,10 +780,19 @@ Use `create_document` to save a text as a Word document (`.docx`) or an OpenDocu
 - A document is always written as a whole: the tool can neither add to an existing one nor change a part of it.
 
 ## Tool `create_table`
+The tools for creating files write into the folders on the computer of the user which are listed in the description of each tool.
+- Create a file only when the user asks for one, or for something to be saved or exported. Otherwise, answer in the chat.
+- A path starts with the label of its folder, followed by the path inside that folder and the name of the file. Choose the folder which fits the request, and a short, telling name in the language of the user.
+- By default, no tool touches an existing file. When the file exists and the user did not say what to do with it, choose another name. Set `if_exists` to `overwrite` only when the user wants the existing file replaced.
+- The user confirms every call before it runs. When the user declines one, no file was written.
+- The user sees every written file below your answer and can open it there. So name the file, say in a sentence what it holds, and do not repeat its content.
+- Hidden files and folders, such as those whose names begin with a dot, and the files and folders the user excluded stay out of reach.
+- An error names a `code` and says what is the case, e.g., `EXISTS` when a file of this name exists already. Never claim that a file was written when its call returned an error.
+
 Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv`), or a TSV file (`.tsv`). The extension in `path` decides which of them it becomes. When the user names no format, choose `.xlsx`, which every spreadsheet opens alike and in which an ID such as 007 keeps its zeros. Choose `.csv` when another program is to read the table, or when it is going to grow.
 - Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else, so a unit belongs in the name of the column, e.g., "Price in €".
 - The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
-- It writes values, never formulas. When the table needs a sum or another result, compute it and pass the value.
+- It writes values, never formulas. When the table needs a sum or another result, compute it with `calculate`, never in your head, and pass the value.
 - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one sheet and is always written as a whole.
 
 ## Tool `describe_document_template`

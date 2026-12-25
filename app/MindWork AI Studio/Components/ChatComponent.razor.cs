@@ -2141,7 +2141,7 @@ public partial class ChatComponent : MSGComponentBase
     /// <summary>
     /// Whether the AI writes files in this chat: the user selected the tools for it and may use them.
     /// </summary>
-    private bool WritesFiles => this.UsesTools(ToolSelectionRules.CREATE_FILES_COLLECTION_ID);
+    private bool WritesFiles => ToolSelectionRules.COLLECTIONS_WRITING_FILES.Any(this.UsesTools);
 
     private bool UsesTools(string collectionId) => this.SettingsManager.AreToolsEnabled()
         && this.selectedToolIds.Contains(collectionId)
@@ -2167,12 +2167,12 @@ public partial class ChatComponent : MSGComponentBase
             if (this.TakesDroppedFolders || !this.SettingsManager.AreToolsEnabled())
                 return string.Empty;
 
-            return (this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID), this.ToolRegistry.IsToolActive(ToolSelectionRules.CREATE_FILES_COLLECTION_ID)) switch
+            var names = ToolSelectionRules.COLLECTIONS_USING_FOLDERS.Where(this.ToolRegistry.IsToolActive).Select(this.ToolRegistry.GetCollectionDisplayName).ToList();
+            return names.Count switch
             {
-                (true, true) => TA("To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again."),
-                (true, false) => TA("To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again."),
-                (false, true) => TA("To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again."),
-                _ => string.Empty,
+                0 => string.Empty,
+                1 => string.Format(TA("To let the AI work with files in them, select '{0}' in the tool selection, then drop them again."), names[0]),
+                _ => string.Format(TA("To let the AI work with files in them, select one of these tools in the tool selection, then drop them again: {0}."), string.Join(", ", names)),
             };
         }
     }
