@@ -625,11 +625,11 @@ fn computes_long_formulas_without_overflowing_the_stack() {
 async fn answers_in_the_form_the_app_expects() {
     let request = serde_json::json!({
         "rows": [
-            [{ "kind": "TEXT", "text": "Amount" }, { "kind": "TEXT", "text": "Result" }, { "kind": "TEXT", "text": "Text" }],
-            [{ "kind": "NUMBER", "number": 2.5 }, { "kind": "FORMULA", "text": "=A2*Rate" }, { "kind": "FORMULA", "text": "=IF(A2>1,\"high\",\"low\")" }],
-            [{ "kind": "BOOLEAN", "boolean": true }, { "kind": "EMPTY" }, { "kind": "FORMULA", "text": "=NOT(A3)" }],
+            [{ "kind": "Text", "text": "Amount" }, { "kind": "Text", "text": "Result" }, { "kind": "Text", "text": "Text" }],
+            [{ "kind": "Number", "number": 2.5 }, { "kind": "Formula", "text": "=A2*Rate" }, { "kind": "Formula", "text": "=IF(A2>1,\"high\",\"low\")" }],
+            [{ "kind": "Boolean", "boolean": true }, { "kind": "Empty" }, { "kind": "Formula", "text": "=NOT(A3)" }],
         ],
-        "inputs": [{ "name": "Rate", "value": { "kind": "NUMBER", "number": 2.0 } }],
+        "inputs": [{ "name": "Rate", "value": { "kind": "Number", "number": 2.0 } }],
         "uses_decimal_comma": true,
     });
 
@@ -639,9 +639,9 @@ async fn answers_in_the_form_the_app_expects() {
         "message": "",
         "issues": [],
         "results": [
-            { "cell": { "row": 2, "column": 2 }, "formula": "A2*Rate", "value": { "kind": "NUMBER", "number": 5.0 } },
-            { "cell": { "row": 2, "column": 3 }, "formula": "IF(A2>1,\"high\",\"low\")", "value": { "kind": "TEXT", "text": "high" } },
-            { "cell": { "row": 3, "column": 3 }, "formula": "NOT(A3)", "value": { "kind": "BOOLEAN", "boolean": false } },
+            { "cell": { "row": 2, "column": 2 }, "formula": "A2*Rate", "value": { "kind": "Number", "number": 5.0 } },
+            { "cell": { "row": 2, "column": 3 }, "formula": "IF(A2>1,\"high\",\"low\")", "value": { "kind": "Text", "text": "high" } },
+            { "cell": { "row": 3, "column": 3 }, "formula": "NOT(A3)", "value": { "kind": "Boolean", "boolean": false } },
         ],
         "input_names": ["Rate"],
     }));
@@ -649,7 +649,7 @@ async fn answers_in_the_form_the_app_expects() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn names_issues_in_the_form_the_app_expects() {
-    let request = serde_json::json!({ "rows": [[{ "kind": "FORMULA", "text": "=SUM(A1;A1)" }]] });
+    let request = serde_json::json!({ "rows": [[{ "kind": "Formula", "text": "=SUM(A1;A1)" }]] });
     let Json(response) = compute_formulas(Json(serde_json::from_value(request).unwrap())).await;
     assert_eq!(serde_json::to_value(response).unwrap(), serde_json::json!({
         "success": true,

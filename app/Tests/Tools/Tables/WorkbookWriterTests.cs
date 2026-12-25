@@ -1,5 +1,6 @@
 using System.IO.Compression;
 
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Tables;
 
 using DocumentFormat.OpenXml;
@@ -147,16 +148,112 @@ public sealed class WorkbookWriterTests
         var stopped = new CancellationToken(canceled: true);
         var file = new MemoryStream();
 
-        Assert.That(() => WorkbookWriter.Write(file, Table([new("Text", TableColumnType.TEXT)], ["a"]), "Blatt", string.Empty, CREATED, stopped), Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(() => WorkbookWriter.Write(file, ComputedTable.WithoutFormulas(Table([new("Text", TableColumnType.TEXT)], ["a"])), "Blatt", string.Empty, CREATED, stopped), Throws.InstanceOf<OperationCanceledException>());
     }
 
-    [TestCase(0, "A")]
-    [TestCase(25, "Z")]
-    [TestCase(26, "AA")]
-    [TestCase(701, "ZZ")]
-    [TestCase(702, "AAA")]
-    [TestCase(16_383, "XFD")]
-    public void AColumnHasTheNameExcelGivesIt(int index, string expected) => Assert.That(WorkbookWriter.ColumnNameOf(index), Is.EqualTo(expected));
+    [Test]
+    public void EveryFormulaStandsNextToItsResult()
+    {
+        var table = Table(
+            [new("Preis", TableColumnType.NUMBER), new("Fällig", TableColumnType.DATE), new("Teuer", TableColumnType.BOOLEAN), new("Urteil", TableColumnType.FORMULA)],
+            ["=1/3", "=B3+1", "=A2>1", "=IF(C2,\"hoch\",\"niedrig\")"],
+            ["=IF(A2>1,A2,\"\")", "2026-12-25", "true", "=SUM(A2)"]);
+        using var file = Write(new ComputedTable(
+            table,
+            [
+                Result(2, 1, "1/3", SpreadsheetCell.Of(1.0 / 3.0)),
+                Result(2, 2, "B3+1", SpreadsheetCell.Of(46_382.0)),
+                Result(2, 3, "A2>1", SpreadsheetCell.Of(false)),
+                Result(2, 4, "IF(C2,\"hoch\",\"niedrig\")", new(SpreadsheetCellKind.TEXT, Text: "niedrig")),
+                Result(3, 1, "IF(A2>1,A2,\"\")", new(SpreadsheetCellKind.TEXT, Text: string.Empty)),
+                Result(3, 4, "SUM(A2)", SpreadsheetCell.Of(-0.0)),
+            ],
+            []));
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        var cells = RowsOf(document).Skip(1).SelectMany(row => row.Elements<Cell>()).ToList();
+        var formulas = cells.Where(cell => cell.CellFormula is not null).ToList();
+        var stylesheet = document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(formulas.Select(cell => $"{cell.CellReference} {cell.CellFormula!.Text}"), Is.EqualTo(new[] { "A2 1/3", "B2 B3+1", "C2 A2>1", "D2 IF(C2,\"hoch\",\"niedrig\")", "A3 IF(A2>1,A2,\"\")", "D3 SUM(A2)" }));
+            Assert.That(formulas.Select(cell => cell.CellValue?.Text), Is.EqualTo(new[] { "0.3333333333333333", "46382", "0", "niedrig", "", "0" }), "Every formula has a result, or a program which does not compute finds an empty cell.");
+            Assert.That(formulas.Select(cell => cell.DataType?.InnerText), Is.EqualTo(new[] { null, null, "b", "str", "str", null }));
+            Assert.That(FormatOf(stylesheet, formulas[1]).NumberFormatId?.Value, Is.EqualTo(14), "The number of a day looks like a date.");
+            Assert.That(document.WorkbookPart.Workbook!.CalculationProperties?.FullCalculationOnLoad?.Value, Is.True, "Excel computes everything once more, so its results count.");
+            Assert.That(document.WorkbookPart.WorksheetParts.Single().Worksheet!.Descendants<Column>().Select(column => column.Width?.Value), Is.All.EqualTo(13), "The many digits of a result widen no column.");
+        }
+    }
+
+    [Test]
+    public void ATextWhichAFormulaPutsTogetherIsWrittenTheWayExcelReadsIt()
+    {
+        var table = Table([new("Adresse", TableColumnType.FORMULA)], ["=\"a\"&CHAR(10)&\"_x0041_\""], ["=REPT"]);
+        using var file = Write(new ComputedTable(
+            table,
+            [
+                Result(2, 1, "\"a\"&CHAR(10)&\"_x0041_\"", new(SpreadsheetCellKind.TEXT, Text: "a\n_x0041_")),
+                Result(3, 1, "B1", new(SpreadsheetCellKind.TEXT, Text: new string('日', 40))),
+            ],
+            []));
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        var cells = RowsOf(document).Skip(1).Select(row => row.Elements<Cell>().Single()).ToList();
+        var stylesheet = document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cells[0].CellValue?.Text, Is.EqualTo("a\n_x005F_x0041_"));
+            Assert.That(cells.Select(cell => FormatOf(stylesheet, cell).Alignment?.WrapText?.Value), Is.All.True);
+            Assert.That(document.WorkbookPart.WorksheetParts.Single().Worksheet!.Descendants<Column>().Single().Width?.Value, Is.EqualTo(62));
+        }
+    }
+
+    [Test]
+    public void TheInputValuesStandWithTheirNamesOnASheetOfTheirOwn()
+    {
+        var table = Table([new("Zins", TableColumnType.NUMBER)], ["=1000*Zinssatz"]) with
+        {
+            Inputs = [new("Zinssatz", TableColumnType.NUMBER, "0.035"), new("Größe日本", TableColumnType.TEXT, "007"), new("Beginn", TableColumnType.DATE, "2026-12-25"), new("Fest", TableColumnType.BOOLEAN, "true")],
+        };
+        using var file = Write(new ComputedTable(table, [Result(2, 1, "1000*Zinssatz", SpreadsheetCell.Of(35.0))], ["Zinssatz", "Größe日本", "Beginn", "Fest"]), "O'Neill & Söhne");
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        var workbook = document.WorkbookPart!.Workbook!;
+        var sheets = workbook.Descendants<Sheet>().ToList();
+        var inputs = ((WorksheetPart)document.WorkbookPart.GetPartById(sheets[1].Id!.Value!)).Worksheet!;
+        var stylesheet = document.WorkbookPart.WorkbookStylesPart!.Stylesheet!;
+        var values = inputs.Descendants<Row>().Skip(1).Select(row => row.Elements<Cell>().Last()).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(sheets.Select(sheet => sheet.Name?.Value), Is.EqualTo(new[] { "O'Neill & Söhne", "Inputs" }), "The table comes first.");
+            Assert.That(inputs.Descendants<Row>().Select(row => string.Join('|', row.Elements<Cell>().Select(cell => cell.InnerText))), Is.EqualTo(new[] { "Name|Value", "Zinssatz|0.035", "Größe日本|007", "Beginn|46381", "Fest|1" }));
+            Assert.That(values.Select(cell => cell.DataType?.InnerText), Is.EqualTo(new[] { null, "inlineStr", null, "b" }));
+            Assert.That(FormatOf(stylesheet, values[2]).NumberFormatId?.Value, Is.EqualTo(14));
+            Assert.That(workbook.DefinedNames!.Elements<DefinedName>().Select(name => $"{name.Name} {name.Text}"), Is.EqualTo(new[] { "Zinssatz 'Inputs'!$B$2", "Größe日本 'Inputs'!$B$3", "Beginn 'Inputs'!$B$4", "Fest 'Inputs'!$B$5" }));
+            Assert.That(document.WorkbookPart.WorksheetParts.SelectMany(part => part.Worksheet!.Descendants<SheetView>()).Count(view => view.TabSelected?.Value ?? false), Is.EqualTo(1), "With two selected sheets, Excel would change both at once.");
+        }
+    }
+
+    [TestCase("inputs", "Inputs 2")]
+    [TestCase("Inputs 2", "Inputs")]
+    public void TwoSheetsNeverHaveTheSameName(string tableSheetName, string expected) => Assert.That(WorkbookInputSheet.NextTo(tableSheetName).Name, Is.EqualTo(expected));
+
+    [Test]
+    public void AFileWithoutFormulasHoldsNothingAboutThem()
+    {
+        using var file = Write(Table([new("Text", TableColumnType.TEXT), new("Wert", TableColumnType.NUMBER)], ["=1+1", "2"]));
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        var workbook = document.WorkbookPart!.Workbook!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(workbook.Descendants<Sheet>().ToList(), Has.Count.EqualTo(1));
+            Assert.That(workbook.DefinedNames, Is.Null);
+            Assert.That(workbook.CalculationProperties, Is.Null);
+        }
+    }
 
     [Test]
     public void TheContentTypesComeFirstInTheFile()
@@ -169,10 +266,14 @@ public sealed class WorkbookWriterTests
 
     private static TableData Table(IReadOnlyList<TableColumn> columns, params IReadOnlyList<string>[] rows) => new(columns, rows);
 
-    private static MemoryStream Write(TableData table, string description = "")
+    private static FormulaResult Result(int row, int column, string formula, SpreadsheetCell value) => new(new(row, column), formula, value);
+
+    private static MemoryStream Write(TableData table, string description = "") => Write(ComputedTable.WithoutFormulas(table), description: description);
+
+    private static MemoryStream Write(ComputedTable table, string sheetName = "Blatt <1> & 日本", string description = "")
     {
         var file = new MemoryStream();
-        WorkbookWriter.Write(file, table, "Blatt <1> & 日本", description, CREATED, CancellationToken.None);
+        WorkbookWriter.Write(file, table, sheetName, description, CREATED, CancellationToken.None);
         file.Position = 0;
         return file;
     }

@@ -34,8 +34,8 @@ struct CellContent {
     boolean: Option<bool>,
 }
 
+/// The names stay as they are here, since the app writes the values of every enum in this form.
 #[derive(Default, Deserialize, Serialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 enum CellKind {
     #[default]
     Empty,

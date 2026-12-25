@@ -65,7 +65,7 @@ internal static class Workbooks
             await Task.Run(() =>
             {
                 using var file = new FileStream(document.FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, BUFFER_SIZE);
-                WorkbookWriter.Write(file, request.Table, sheetName, description, DateTime.UtcNow, token);
+                WorkbookWriter.Write(file, ComputedTable.WithoutFormulas(request.Table), sheetName, description, DateTime.UtcNow, token);
             }, token);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

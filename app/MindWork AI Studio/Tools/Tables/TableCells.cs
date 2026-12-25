@@ -11,7 +11,7 @@ namespace AIStudio.Tools.Tables;
 /// <remarks>
 /// A cell stays a text all the way into the file, since a number as a double would lose digits. In this form, a number has
 /// a point before its decimals, a date looks like 2026-12-25, and a boolean is TRUE_TEXT or FALSE_TEXT. An empty text
-/// stands for an empty cell in a column of any type.
+/// stands for an empty cell in a column of any type, and a formula is as it was written, see IsFormula.
 /// </remarks>
 internal static partial class TableCells
 {
@@ -29,6 +29,23 @@ internal static partial class TableCells
     /// How the boolean false is written.
     /// </summary>
     public const string FALSE_TEXT = "false";
+
+    /// <summary>
+    /// Whether a cell is a formula.
+    /// </summary>
+    /// <remarks>
+    /// Neither a number, nor a date, nor a boolean begins with an equals sign. A text may, and stays a text all the same,
+    /// e.g., in a table which explains formulas.
+    /// </remarks>
+    /// <param name="type">The type of its column.</param>
+    /// <param name="cell">The cell.</param>
+    public static bool IsFormula(TableColumnType type, string cell) => type is not TableColumnType.TEXT && cell.StartsWith('=');
+
+    /// <summary>
+    /// Writes the line breaks within a cell the way a spreadsheet does, as a single LF.
+    /// </summary>
+    /// <param name="text">The text of the cell.</param>
+    public static string WithLineBreaksOfSpreadsheets(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
     /// <summary>
     /// Checks that a text fits the type of its column.

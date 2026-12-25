@@ -24,4 +24,10 @@ internal enum TableColumnType
     /// True or false.
     /// </summary>
     BOOLEAN,
+
+    /// <summary>
+    /// Formulas, whose results may be of any kind, such as a text. A formula may also stand in a column of any other type
+    /// but TEXT, see TableCells.IsFormula.
+    /// </summary>
+    FORMULA,
 }
