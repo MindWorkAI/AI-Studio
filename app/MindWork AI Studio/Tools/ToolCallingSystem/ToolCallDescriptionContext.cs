@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -45,4 +46,14 @@ public sealed class ToolCallDescriptionContext
     /// The time zone of the user, in which a description shows dates and times.
     /// </summary>
     public TimeZoneInfo TimeZone { get; init; } = TimeZoneInfo.Local;
+
+    /// <summary>
+    /// The action in which the call is described, see ToolExecutionContext.PromptInjectionScope.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which refuses the call while describing it, and quotes in its refusal what others wrote. The model reads
+    /// the refusal right away, so the tool filters it as in a run. Null where nothing reaches the model, such as when the
+    /// tool only says how firmly the call insists on being confirmed.
+    /// </remarks>
+    public PromptInjectionReportingScope? PromptInjectionScope { get; init; }
 }

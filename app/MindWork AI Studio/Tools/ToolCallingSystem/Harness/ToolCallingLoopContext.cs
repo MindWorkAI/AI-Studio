@@ -72,6 +72,7 @@ public sealed class ToolCallingLoopContext
     /// request on, or when nobody sees the thread, see ChatThread.RuntimeAsksForToolApproval. The
     /// call then runs only when its collection was allowed beforehand, see IsAllowedForWholeChat.
     /// A call which its tool raised asks all the same, see ToolExecutor.GetCallApprovalRequirementAsync.
+    /// A call which its tool refuses asks nobody, see ToolExecutor.ProposeCallAsync, and must not run either.
     /// </remarks>
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="implementation">The implementation of the tool.</param>
@@ -107,15 +108,20 @@ public sealed class ToolCallingLoopContext
         if (this.CurrentAssistantContent is null || !this.ChatThread.RuntimeAsksForToolApproval)
             return isToolAllowed ? ToolCallApproval.NOBODY_TO_CONFIRM_THIS_CALL : ToolCallApproval.NOBODY_TO_CONFIRM;
 
+        // A question about a call which its tool refuses would only cost the user a click, so the model learns it right away:
+        var proposal = await this.ToolExecutor.ProposeCallAsync(definition, implementation, argumentsJson, requirement, this.ChatThread, this.Provider, this.CurrentAssistantContent, token);
+        if (proposal.IsRefused)
+            return ToolCallApproval.RefusedByTool(proposal.Refusal);
+
         var request = new ToolApprovalRequest
         {
             ToolName = implementation.GetDisplayName(),
             ToolIcon = implementation.Icon,
-            Call = await this.ProposeToolCallAsync(definition, implementation, argumentsJson, requirement, token),
+            Call = proposal.Call,
             ProposeChangedCallAsync = async changedArgumentsJson =>
             {
                 var changedRequirement = await this.ToolExecutor.GetCallApprovalRequirementAsync(definition, implementation, changedArgumentsJson, this.ChatThread, this.Provider, token);
-                return await this.ProposeToolCallAsync(definition, implementation, changedArgumentsJson, changedRequirement, token);
+                return await this.ToolExecutor.ProposeCallAsync(definition, implementation, changedArgumentsJson, changedRequirement, this.ChatThread, this.Provider, this.CurrentAssistantContent, token);
             },
             Policy = this.ToolApproval,
         };
@@ -183,21 +189,6 @@ public sealed class ToolCallingLoopContext
             this.ChatThread.ApprovedToolIds.Add(toolId);
         else
             this.ChatThread.ApprovedToolCollectionIds.Add(collectionId);
-    }
-
-    /// <summary>
-    /// Prepares a call for the confirmation: what it is about to do, and what the user may change about it.
-    /// </summary>
-    /// <param name="definition">The definition of the tool.</param>
-    /// <param name="implementation">The implementation of the tool.</param>
-    /// <param name="argumentsJson">The arguments of the call, as the model sent them or as the user changed them.</param>
-    /// <param name="requirement">How firmly the call insists on being confirmed with these arguments.</param>
-    /// <param name="token">The cancellation token of the request.</param>
-    private async Task<ProposedToolCall> ProposeToolCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ToolApprovalRequirement requirement, CancellationToken token)
-    {
-        var description = await this.ToolExecutor.DescribeCallAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token);
-        var adjustment = await this.ToolExecutor.GetCallAdjustmentAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token);
-        return new ProposedToolCall(argumentsJson, requirement, description, adjustment);
     }
 
     /// <summary>

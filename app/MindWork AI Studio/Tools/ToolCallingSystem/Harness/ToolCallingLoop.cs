@@ -244,20 +244,29 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     //
                     // Some calls run only once the user confirmed them, see ToolApprovalRules. A
                     // declined call counts towards the limit as well, so a model which asks again
-                    // and again cannot keep the user clicking forever. A tool which is not runnable
-                    // here needs no confirmation, since the executor refuses it anyway:
+                    // and again cannot keep the user clicking forever, and so does a call the tool
+                    // refused before anybody was asked, so a model cannot try forever. A tool which
+                    // is not runnable here needs no confirmation, since the executor refuses it anyway:
                     //
                     var (definition, implementation) = FindRunnableTool(context, call.ToolName);
                     var approval = implementation is null
                         ? ToolCallApproval.NOT_NEEDED
                         : await context.ApproveToolCallAsync(definition, implementation, call.ArgumentsJson, token);
 
-                    if (implementation is not null && approval.DeclinedMessage is { } declinedMessage)
+                    var withoutRun = implementation is null
+                        ? null
+                        : approval switch
+                        {
+                            { Refusal: { } refusal } => context.ToolExecutor.CreateRefusedResult(call.CallId, definition, implementation, call.ArgumentsJson, toolCallCount, refusal),
+                            { DeclinedMessage: { } declinedMessage } => context.ToolExecutor.CreateDeclinedResult(call.CallId, definition, implementation, call.ArgumentsJson, toolCallCount, declinedMessage, approval.Decision),
+                            _ => null,
+                        };
+
+                    if (withoutRun is not null)
                     {
-                        var declined = context.ToolExecutor.CreateDeclinedResult(call.CallId, definition, implementation, call.ArgumentsJson, toolCallCount, declinedMessage, approval.Decision);
-                        toolResultCharacterCount += declined.Content.Length;
-                        await context.AddToolInvocationAsync(declined.Trace);
-                        adapter.RecordToolResult(call.CallId, declined.Content, isError: true);
+                        toolResultCharacterCount += withoutRun.Content.Length;
+                        await context.AddToolInvocationAsync(withoutRun.Trace);
+                        adapter.RecordToolResult(call.CallId, withoutRun.Content, isError: true);
                         await context.PublishPendingToolConversationAsync(adapter);
                         continue;
                     }

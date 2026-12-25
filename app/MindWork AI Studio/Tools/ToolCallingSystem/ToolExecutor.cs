@@ -115,90 +115,161 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     }
 
     /// <summary>
-    /// Describes what a call is about to do, for the user who confirms it, see IToolImplementation.DescribeCallAsync.
+    /// The arguments of a call as its trace keeps them, see WriteTraceArgumentsJson; empty when they cannot be read.
+    /// </summary>
+    /// <param name="argumentsJson">The arguments the model passed.</param>
+    /// <param name="implementation">The tool, which names the arguments to treat in their own way.</param>
+    private static string FormatTraceArgumentsJson(string argumentsJson, IToolImplementation implementation)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
+            return WriteTraceArgumentsJson(document.RootElement, implementation);
+        }
+
+        // The latter for a text which ends in the middle of a character, see FormatTraceArguments:
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            return string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// The outcome of a call which its tool refused before anybody was asked to confirm it, see ProposeCallAsync.
     /// </summary>
     /// <remarks>
-    /// Reads the arguments and the settings the same way as a call does, so the tool describes what would run. A
-    /// tool which describes nothing gets its arguments listed, and so does a call whose arguments the tool cannot
-    /// read, which then also says that the tool will refuse it: the call would fail the same way. Throws only when
-    /// the request is stopped.
+    /// The model and the user read the same as after a run which failed for this reason.
     /// </remarks>
+    /// <param name="toolCallId">The ID of the call.</param>
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="implementation">The implementation of the tool.</param>
     /// <param name="argumentsJson">The arguments the model passed.</param>
+    /// <param name="order">The number of the call in this answer.</param>
+    /// <param name="refusal">Why the tool refused the call.</param>
+    /// <returns>The outcome, with a trace in the state of the refusal.</returns>
+    public ToolCallOutcome CreateRefusedResult(string toolCallId, ToolDefinition definition, IToolImplementation implementation, string argumentsJson, int order, ToolCallRefusal refusal)
+    {
+        logger.LogWarning("Refused a tool call without asking for its confirmation. ToolName={ToolName}, ToolCallId={ToolCallId}, Status={Status}, Reason={Reason}", definition.Function.Name, toolCallId, refusal.Status, refusal.Message);
+        var message = refusal.Status is ToolInvocationTraceStatus.ERROR ? DescribeError(refusal.Message) : refusal.Message;
+        return CreateFailedOutcome(toolCallId, definition, implementation, order, refusal.Status, message, refusal.ErrorCode, FormatTraceArguments(argumentsJson, implementation), FormatTraceArgumentsJson(argumentsJson, implementation));
+    }
+
+    /// <summary>
+    /// Prepares a call for its confirmation: what it is about to do, and what the user may change about it, or why its tool refuses it.
+    /// </summary>
+    /// <remarks>
+    /// Reads the arguments and the settings the same way as a call does, so the tool describes what would run, see
+    /// IToolImplementation.DescribeCallAsync. A tool which describes nothing gets its arguments listed, and so does one
+    /// which fails to describe the call for a reason which says nothing about the call. A call which the tool refuses while
+    /// describing it, or which AI Studio would not run anyway, comes back as a refusal, so nobody confirms it in vain.
+    /// Throws only when the request is stopped.
+    /// </remarks>
+    /// <param name="definition">The definition of the tool.</param>
+    /// <param name="implementation">The implementation of the tool.</param>
+    /// <param name="argumentsJson">The arguments of the call, as the model sent them or as the user changed them.</param>
+    /// <param name="requirement">How firmly the call insists on being confirmed with these arguments, see GetCallApprovalRequirementAsync.</param>
     /// <param name="chatThread">The chat the call was made in.</param>
     /// <param name="provider">The provider the call came from.</param>
+    /// <param name="recordInto">The answer which lists what the filter removed from the message of a refusal, or null.</param>
     /// <param name="token">The cancellation token of the request.</param>
-    /// <returns>The description.</returns>
-    public async Task<ToolCallDescription> DescribeCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ChatThread chatThread, IProvider provider, CancellationToken token)
+    /// <returns>The call for the confirmation, or its refusal.</returns>
+    public async Task<ToolCallProposal> ProposeCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ToolApprovalRequirement requirement, ChatThread chatThread, IProvider provider, IPromptInjectionRecorder? recordInto, CancellationToken token)
     {
-        // What the user sees of the arguments when the tool says nothing itself, read without the rules of a run:
-        var details = FormatTraceArguments(argumentsJson, implementation);
         JsonDocument document;
         try
         {
             document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
         }
-        catch (JsonException)
+        catch (JsonException exception)
         {
-            return DescribeUnreadableCall(details);
+            return ToolCallProposal.Refused(new ToolCallRefusal(ToolInvocationTraceStatus.ERROR, exception.Message));
         }
 
+        // An action as for a run, since a refusal may quote what others wrote, such as the columns of a table:
+        await using var reportingScope = promptInjectionGuardService.BeginAction(recordInto: recordInto);
         using (document)
         {
+            var isToolAsked = false;
+            ToolCallDescription? description = null;
             try
             {
-                var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider);
-                return await implementation.DescribeCallAsync(document.RootElement, context, token) ?? DescribeArguments(details);
+                CheckMayRun(implementation, chatThread);
+                var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, reportingScope);
+                isToolAsked = true;
+                description = await implementation.DescribeCallAsync(document.RootElement, context, token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 throw;
             }
-            catch (ArgumentException)
+            catch (ArgumentException exception)
             {
                 // The readers of the tool refuse the arguments, and the run would refuse them the same way:
-                return DescribeUnreadableCall(details);
+                return ToolCallProposal.Refused(new ToolCallRefusal(ToolInvocationTraceStatus.ERROR, await this.FilterMessageAsync(implementation, exception.Message, isToolAsked, reportingScope)));
             }
-            catch (ToolExecutionBlockedException)
+            catch (ToolExecutionBlockedException exception)
             {
-                return DescribeRefusedCall(new ToolCallSentence(TB("The tool does not allow what the AI wants to do here, so it will refuse the call.")), details);
+                return ToolCallProposal.Refused(new ToolCallRefusal(ToolInvocationTraceStatus.BLOCKED, await this.FilterMessageAsync(implementation, exception.Message, isToolAsked, reportingScope), GetErrorCode(implementation, exception)));
             }
             catch (Exception exception)
             {
                 logger.LogWarning(exception, "Could not describe a tool call for its confirmation, so its arguments are listed instead. ToolName={ToolName}", definition.Function.Name);
-                return DescribeArguments(details);
             }
+
+            // What the user sees of the arguments when the tool says nothing itself, read without the rules of a run:
+            description ??= DescribeArguments(FormatTraceArguments(argumentsJson, implementation));
+            var adjustment = await this.FindCallAdjustmentAsync(definition, implementation, document.RootElement, chatThread, provider, reportingScope, token);
+            return ToolCallProposal.ToConfirm(new ProposedToolCall(argumentsJson, requirement, description, adjustment));
         }
+    }
+
+    /// <summary>
+    /// Refuses a call whose tool may not run now, whatever its arguments say.
+    /// </summary>
+    /// <remarks>
+    /// The request offers only what was allowed when it began, before its first round. Since then, a tool which reads a
+    /// mailbox may have restricted the chat, and the model can still call a tool it was offered, with the mail content in
+    /// its arguments. A tool may also have gone away, e.g., when its plugin was removed.
+    /// </remarks>
+    /// <param name="implementation">The tool.</param>
+    /// <param name="chatThread">The chat the call was made in.</param>
+    /// <exception cref="ToolExecutionBlockedException">The tool may not run now.</exception>
+    private static void CheckMayRun(IToolImplementation implementation, ChatThread chatThread)
+    {
+        var outboundDataRestriction = chatThread.RequiredOutboundDataRestriction;
+        if (!ToolSelectionRules.IsOutboundDataAllowed(outboundDataRestriction.Restriction, implementation))
+            throw new ToolExecutionBlockedException(outboundDataRestriction.GetToolBlockedMessage(Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>().ConfigurationData));
+
+        if (!implementation.IsAvailable)
+            throw new ToolExecutionBlockedException(TB("This tool is no longer available, so AI Studio did not run it."));
     }
 
     /// <summary>
     /// Finds out what the user may change about a call before confirming it, see IToolImplementation.GetCallAdjustmentAsync.
     /// </summary>
     /// <remarks>
-    /// Reads the arguments and the settings as DescribeCallAsync does. A call which the tool refuses, e.g., because it
-    /// cannot read the arguments, offers no change unless the tool does so itself. Throws only when the request is stopped.
+    /// Throws only when the request is stopped.
     /// </remarks>
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="implementation">The implementation of the tool.</param>
-    /// <param name="argumentsJson">The arguments of the call.</param>
+    /// <param name="arguments">The arguments of the call.</param>
     /// <param name="chatThread">The chat the call was made in.</param>
     /// <param name="provider">The provider the call came from.</param>
+    /// <param name="reportingScope">The action in which the call is prepared.</param>
     /// <param name="token">The cancellation token of the request.</param>
     /// <returns>What the user may change, or null when nothing.</returns>
-    public async Task<ToolCallAdjustment?> GetCallAdjustmentAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ChatThread chatThread, IProvider provider, CancellationToken token)
+    private async Task<ToolCallAdjustment?> FindCallAdjustmentAsync(ToolDefinition definition, IToolImplementation implementation, JsonElement arguments, ChatThread chatThread, IProvider provider, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         try
         {
-            using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
-            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider);
-            return await implementation.GetCallAdjustmentAsync(document.RootElement, context, token);
+            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, reportingScope);
+            return await implementation.GetCallAdjustmentAsync(arguments, context, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             throw;
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException or ToolExecutionBlockedException)
+        catch (Exception exception) when (exception is ArgumentException or ToolExecutionBlockedException)
         {
             return null;
         }
@@ -255,7 +326,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <summary>
     /// What a tool needs to describe a call, to say what the user may change about it, or whether it has to be confirmed by itself.
     /// </summary>
-    private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider)
+    private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider, PromptInjectionReportingScope? reportingScope = null)
     {
         var settingsManager = Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
         return new ToolCallDescriptionContext
@@ -265,6 +336,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
             MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
             SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
+            PromptInjectionScope = reportingScope,
         };
     }
 
@@ -274,19 +346,6 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     private static ToolCallDescription DescribeArguments(Dictionary<string, string> details) => details.Count is 0
         ? new([new ToolCallSentence(TB("The AI wants to call the tool without any details."))])
         : new([new ToolCallSentence(TB("The AI wants to call the tool with the following details:"))]) { Details = details };
-
-    /// <summary>
-    /// Describes a call whose arguments the tool cannot read, and which therefore will not run.
-    /// </summary>
-    private static ToolCallDescription DescribeUnreadableCall(Dictionary<string, string> details) =>
-        DescribeRefusedCall(new ToolCallSentence(TB("The tool cannot read the details which the AI sent, so it will refuse the call.")), details);
-
-    /// <summary>
-    /// Describes a call which will not run: why, and what the AI sent.
-    /// </summary>
-    private static ToolCallDescription DescribeRefusedCall(ToolCallSentence refusal, Dictionary<string, string> details) => details.Count is 0
-        ? new([refusal])
-        : new([refusal, new ToolCallSentence(TB("The AI sent the following:"))]) { Details = details };
 
     public static bool IsValidArgumentsJson(string? argumentsJson)
     {
@@ -393,25 +452,10 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
             var settingsManager = Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
-
-            //
-            // Asked again here, although the request only offers what was allowed: the tools of a
-            // request are chosen once, before its first round, and a tool which reads a mailbox may
-            // restrict the chat in the middle of it. The model can then still call a tool it was
-            // offered, with the mail content in its arguments.
-            //
-            var outboundDataRestriction = chatThread.RequiredOutboundDataRestriction;
-            if (!ToolSelectionRules.IsOutboundDataAllowed(outboundDataRestriction.Restriction, implementation))
-                throw new ToolExecutionBlockedException(outboundDataRestriction.GetToolBlockedMessage(settingsManager.ConfigurationData));
-
             var settingsValues = await toolSettingsService.GetSettingsAsync(definition);
 
-            //
-            // Asked again right before the run, for the same reason: a tool may go away in the middle
-            // of a request, e.g., when its plugin is removed, and the request still holds it.
-            //
-            if (!implementation.IsAvailable)
-                throw new ToolExecutionBlockedException(TB("This tool is no longer available, so AI Studio did not run it."));
+            // Right before the run, also for a call which was confirmed: that may have taken the user a while.
+            CheckMayRun(implementation, chatThread);
 
             isToolRunning = true;
             var result = await RunAsync(implementation, document.RootElement, new ToolExecutionContext
@@ -478,17 +522,13 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         {
             logger.LogWarning("Tool execution was blocked. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.BLOCKED, exception.Message);
 
-            var message = isToolRunning && isFilteredByHost
-                ? await ToolResultHostFilter.FilterMessageAsync(exception.Message, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope)
-                : exception.Message;
-
-            // The code of a tool whose result AI Studio filters would arrive unchecked:
-            return CreateFailedOutcome(ToolInvocationTraceStatus.BLOCKED, message, isFilteredByHost ? string.Empty : exception.ErrorCode);
+            var message = await this.FilterMessageAsync(implementation, exception.Message, isToolRunning, reportingScope);
+            return CreateOutcome(ToolInvocationTraceStatus.BLOCKED, message, GetErrorCode(implementation, exception));
         }
         catch (TimeLimitExceededException exception)
         {
             logger.LogWarning("Tool execution exceeded its time limit. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, TimeLimitMs={TimeLimitMs}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, exception.TimeLimit.TotalMilliseconds);
-            return CreateFailedOutcome(ToolInvocationTraceStatus.ERROR, exception.Message);
+            return CreateOutcome(ToolInvocationTraceStatus.ERROR, exception.Message);
         }
         catch (Exception exception)
         {
@@ -506,27 +546,54 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             else
                 logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
 
-            var message = isToolRunning && isFilteredByHost
-                ? await ToolResultHostFilter.FilterMessageAsync(exception.Message, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope)
-                : exception.Message;
-
-            return CreateFailedOutcome(ToolInvocationTraceStatus.ERROR, $"Tool execution failed: {message}");
+            var message = await this.FilterMessageAsync(implementation, exception.Message, isToolRunning, reportingScope);
+            return CreateOutcome(ToolInvocationTraceStatus.ERROR, DescribeError(message));
         }
 
-        ToolCallOutcome CreateFailedOutcome(ToolInvocationTraceStatus status, string message, string errorCode = "") => new(DescribeErrorForModel(message, errorCode), new ToolInvocationTrace
-        {
-            Order = order,
-            ToolId = definition.Id,
-            ToolName = implementation.GetDisplayName(),
-            ToolIcon = implementation.Icon,
-            ToolCallId = toolCallId,
-            Status = status,
-            StatusMessage = message,
-            Arguments = formattedArguments,
-            ArgumentsJson = traceArgumentsJson,
-            Result = message,
-        });
+        ToolCallOutcome CreateOutcome(ToolInvocationTraceStatus status, string message, string errorCode = "") => CreateFailedOutcome(toolCallId, definition, implementation, order, status, message, errorCode, formattedArguments, traceArgumentsJson);
     }
+
+    /// <summary>
+    /// Filters the message of a call which failed, for a tool which cannot do so itself, see ToolResultFiltering.BY_HOST.
+    /// </summary>
+    /// <param name="implementation">The tool.</param>
+    /// <param name="message">The message.</param>
+    /// <param name="isFromTool">Whether the tool itself wrote the message. Those of the executor are our own, so they stay as they are.</param>
+    /// <param name="reportingScope">The action of the call.</param>
+    private async Task<string> FilterMessageAsync(IToolImplementation implementation, string message, bool isFromTool, PromptInjectionReportingScope reportingScope) => isFromTool && implementation.ResultFiltering is ToolResultFiltering.BY_HOST
+        ? await ToolResultHostFilter.FilterMessageAsync(message, implementation.GetDisplayName(), promptInjectionGuardService, reportingScope)
+        : message;
+
+    /// <summary>
+    /// The code the model reads with a refusal; empty for a tool whose result AI Studio filters, since the code would arrive unchecked.
+    /// </summary>
+    private static string GetErrorCode(IToolImplementation implementation, ToolExecutionBlockedException exception) => implementation.ResultFiltering is ToolResultFiltering.BY_HOST ? string.Empty : exception.ErrorCode;
+
+    /// <summary>
+    /// The outcome of a call which brought nothing, because it failed or was refused.
+    /// </summary>
+    /// <param name="toolCallId">The ID of the call.</param>
+    /// <param name="definition">The definition of the tool.</param>
+    /// <param name="implementation">The implementation of the tool.</param>
+    /// <param name="order">The number of the call in this answer.</param>
+    /// <param name="status">ERROR or BLOCKED.</param>
+    /// <param name="message">What the user and the model read.</param>
+    /// <param name="errorCode">The code the model reads with the message; empty when there is none.</param>
+    /// <param name="formattedArguments">The arguments as the user sees them, see FormatTraceArguments.</param>
+    /// <param name="traceArgumentsJson">The arguments as the trace keeps them, see ToolInvocationTrace.ArgumentsJson.</param>
+    private static ToolCallOutcome CreateFailedOutcome(string toolCallId, ToolDefinition definition, IToolImplementation implementation, int order, ToolInvocationTraceStatus status, string message, string errorCode, Dictionary<string, string> formattedArguments, string traceArgumentsJson) => new(DescribeErrorForModel(message, errorCode), new ToolInvocationTrace
+    {
+        Order = order,
+        ToolId = definition.Id,
+        ToolName = implementation.GetDisplayName(),
+        ToolIcon = implementation.Icon,
+        ToolCallId = toolCallId,
+        Status = status,
+        StatusMessage = message,
+        Arguments = formattedArguments,
+        ArgumentsJson = traceArgumentsJson,
+        Result = message,
+    });
 
     /// <summary>
     /// Runs a tool, within its own time limit if it has one, see IToolImplementation.ExecutionTimeout.
@@ -563,6 +630,11 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     }
 
     private string CreateError(string toolName) => $"Tool '{toolName}' is not available.";
+
+    /// <summary>
+    /// What the user and the model read about a call which failed, rather than being blocked.
+    /// </summary>
+    private static string DescribeError(string message) => $"Tool execution failed: {message}";
 
     /// <summary>
     /// What the model reads instead of a result: the message, together with its code when there is one.
