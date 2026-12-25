@@ -2342,6 +2342,10 @@ CONFIG["SETTINGS"] = {}
 --                                                     is the default.
 --                   CHAT_FOLDERS_ONLY              -> only the folders the user chooses in a chat.
 --                                                     Without any, the tools are not offered.
+--                 With both values, the AI also finds and reads the files in the folder of
+--                 writeFolder, as long as a chat offers a tool which writes files; otherwise, it
+--                 could not read its own files. To rule this out, switch off the tools which write
+--                 files, or preset a folder there which holds nothing else.
 --                 A misspelled value keeps the tools from running.
 --   fixedFolders  The folders in which the AI may find and read files in every chat while
 --                 searchScope is FIXED_FOLDERS_AND_CHAT_FOLDERS, separated by semicolons. Write
@@ -2397,13 +2401,13 @@ CONFIG["SETTINGS"] = {}
 -- document template. When the template does not tell where the text goes, the AI task of
 -- DataDocumentTemplateFilling fills it, with the provider and the minimum confidence set there.
 -- Create Table, create_table, saves a table as an Excel, CSV, or TSV file. AI Studio computes the
--- formulas in such a table itself, on the computer of the user. The tools write only into
--- the folders the user chooses in a chat and into the one of writeFolder, never into the other
--- folders of fixedFolders. They ask the user before every call, whatever DataTools.ToolApprovalMode
--- says. An allowance for the rest of a chat, where you permit such allowances, covers only new files
--- and additions to files the AI wrote in the same chat: replacing a file, changing one of the user,
--- and writing a file which the system runs with a double click, such as a script, ask every single
--- time.
+-- formulas in such a table itself, on the computer of the user. The tools write only into the
+-- folders which the user opens for reading and writing in a chat and into the one of writeFolder,
+-- never into the other folders of fixedFolders. They ask the user before every call, whatever
+-- DataTools.ToolApprovalMode says. An allowance for the rest of a chat, where you permit such
+-- allowances, covers only new files and additions to files the AI wrote in the same chat: replacing
+-- a file, changing one of the user, and writing a file which the system runs with a double click,
+-- such as a script, ask every single time.
 -- Requires AI Studio v26.12.2 or newer; older versions ignore these fields.
 --   writeFolder   The folder into which the AI writes files in every chat, next to the folders the
 --                 user chooses there. Write it as a full path or start it with a placeholder, as in
@@ -2416,7 +2420,9 @@ CONFIG["SETTINGS"] = {}
 --                 another system or a variable which is not set leaves only the folders of the chat;
 --                 the settings of the tools warn about it. The same goes for a folder which exclusions
 --                 names. More than one folder, or an entry which is neither a full path nor starts with
---                 a placeholder, keeps the tools from running.
+--                 a placeholder, keeps the tools from running. As long as a chat offers a tool which
+--                 writes files, the AI also finds and reads every file in this folder, whatever
+--                 searchScope says, so do not name a folder whose content the AI must not read.
 --   maxFileMegabytes
 --                 How large a file may become which the AI writes, in megabytes, from 1 to 1000.
 --                 Default: 50. A value outside of this range keeps the tools from running.
