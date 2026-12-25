@@ -655,6 +655,30 @@ mod tests {
         assert_eq!(data[2].1, ",,,", "the empty row must span the four columns from C to F");
     }
 
+    /// A formula arrives as its result, with the type of that. calamine computes nothing, so a file
+    /// AI Studio writes holds the result of every formula, see `WorkbookWriter` of the app.
+    #[test]
+    fn a_formula_arrives_as_its_result() {
+        let directory = tempfile::tempdir().expect("a temporary directory must be available");
+        let path = directory.path().join("plan.xlsx");
+        write_workbook(&path, &[("Plan", concat!(
+            r#"<row r="1"><c r="A1"><f>PMT(Zinssatz/12,24,-12000)</f><v>518.43</v></c>"#,
+            r#"<c r="B1" t="str"><f>_xlfn.IFS(A1&gt;500,"höher 日本",TRUE,"")</f><v>höher 日本</v></c>"#,
+            r#"<c r="C1" t="b"><f>A1&gt;500</f><v>1</v></c>"#,
+            r#"<c r="D1" t="str"><f>""</f><v></v></c></row>"#,
+        ))]);
+
+        let mut workbook = open_workbook_auto(&path).expect("the workbook must open");
+        let mut values = Vec::new();
+        cell_by_cell(&mut workbook).expect("an XLSX file must be readable cell by cell").visit_cells("Plan", &mut |(_, column), value| {
+            values.push((column, Data::from(value.clone())));
+            ControlFlow::Continue(())
+        }).expect("the sheet must be readable");
+
+        assert_eq!(values, vec![(0, Data::Float(518.43)), (1, Data::String("höher 日本".to_string())), (2, Data::Bool(true)), (3, Data::String(String::new()))]);
+        assert_eq!(chunks_of_sheets(&path, true)[1].2, "518.43,höher 日本,true,");
+    }
+
     #[test]
     fn a_sheet_stored_out_of_order_is_read_whole() {
         let directory = tempfile::tempdir().expect("a temporary directory must be available");
