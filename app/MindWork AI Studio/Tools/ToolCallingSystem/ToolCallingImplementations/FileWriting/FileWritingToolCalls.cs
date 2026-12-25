@@ -222,10 +222,10 @@ internal static class FileWritingToolCalls
     /// Lets a call write its file into the folder the user chose on the confirmation, under the name the model gave it.
     /// </summary>
     /// <remarks>
-    /// A folder which may not be written into yet joins the folders of the chat, as in FindFilesTool.ChangeFolder. So it
-    /// shows in the tool selection, where the user can remove it again. The new arguments name the folder by its label, as
-    /// the model knows the folders. A folder in which the call would be refused changes nothing, neither the call nor the
-    /// folders of the chat.
+    /// A folder which may not be written into yet joins the folders of the chat, as in FindFilesTool.ChangeFolder, or is
+    /// opened for writing when it is one of them already. So it shows in the tool selection, where the user can take both
+    /// back. The new arguments name the folder by its label, as the model knows the folders. A folder in which the call
+    /// would be refused changes nothing, neither the call nor the folders of the chat.
     /// </remarks>
     /// <param name="argumentsJson">The arguments of the call as they stand.</param>
     /// <param name="path">The path in them.</param>
@@ -238,17 +238,17 @@ internal static class FileWritingToolCalls
         if (FileSearchRoots.NormalizeFolderPath(chosenFolder) is not { } folder || !Directory.Exists(folder))
             return ToolCallAdjustmentResult.Refused(ChatSearchFolderNotices.MissingFolder(chosenFolder));
 
-        IReadOnlyList<string> addedFolders = [];
-        var root = FindWritableRoot(access.Roots, folder);
-        if (root is null)
+        var root = access.Roots.FindWritableRoot(folder);
+        var needsRight = root is null;
+        if (needsRight)
         {
-            var additions = ChatSearchFolders.Add(access.ChatThread.SearchFolders, [folder], access.HomeFolder, access.Settings.Files.Exclusions);
-            if (additions.Excluded.Count > 0)
+            if (FileSearchRoots.IsExcludedFolder(folder, access.HomeFolder, access.Settings.Files.Exclusions))
                 return ToolCallAdjustmentResult.Refused(ChatSearchFolderNotices.ExcludedFolder(folder));
 
-            addedFolders = additions.Added;
-            access = access.WithChatFolders(additions.Folders);
-            root = FindWritableRoot(access.Roots, folder);
+            List<ChatFolder> folders = [..access.ChatThread.Folders];
+            ChatSearchFolders.Allow(folders, folder, ChatFolderAccess.READ_AND_WRITE);
+            access = access.WithChatFolders(folders);
+            root = access.Roots.FindWritableRoot(folder);
         }
 
         var fileName = path.Split(['/', '\\'])[^1];
@@ -258,20 +258,13 @@ internal static class FileWritingToolCalls
         if (mode is FileWriteMode.REFUSE && target.Exists)
             return ToolCallAdjustmentResult.Refused(string.Format(TB("The folder '{0}' already contains a file named '{1}', and the AI did not ask to overwrite it."), folder, fileName));
 
-        // Added to the list itself rather than replacing it, since copies of the thread share the list, see FindFilesTool:
-        access.ChatThread.SearchFolders.AddRange(addedFolders);
+        if (needsRight)
+            ChatSearchFolders.Allow(access.ChatThread.Folders, folder, ChatFolderAccess.READ_AND_WRITE);
 
         var arguments = JsonNode.Parse(argumentsJson)?.AsObject() ?? [];
         arguments[PATH_ARGUMENT] = target.DisplayPath;
         return ToolCallAdjustmentResult.Adjusted(arguments.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS));
     }
-
-    /// <summary>
-    /// Finds the innermost folder which may be written into and holds the given one, or is it.
-    /// </summary>
-    private static FileSearchRoot? FindWritableRoot(FileWriteRootSet roots, string folder) => roots.WritableRoots
-        .Where(root => string.Equals(root.FolderPath, folder, PathTools.COMPARISON) || PathTools.IsInsideDirectory(root.FolderPath, folder))
-        .MaxBy(root => root.FolderPath.Length);
 
     /// <summary>
     /// The place of a file whose path leads through a link inside of its folder; null for any other file.

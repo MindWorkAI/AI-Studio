@@ -74,7 +74,7 @@ internal static class FilesRoots
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
     /// <param name="writing">Where the tools of the same request write files; null when it offers none of them.</param>
     /// <returns>The folders the tools reach, and the folders of the chat which they cannot reach.</returns>
-    internal static FileSearchRootSet Resolve(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread, string? homeFolder, FileWritingAccess? writing = null) => Resolve(FilesToolSettings.Read(settingsValues), chatThread.SearchFolders, homeFolder, writing);
+    internal static FileSearchRootSet Resolve(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread, string? homeFolder, FileWritingAccess? writing = null) => Resolve(FilesToolSettings.Read(settingsValues), chatThread.Folders, homeFolder, writing);
 
     /// <summary>
     /// Finds the folders the tools reach.
@@ -84,9 +84,9 @@ internal static class FilesRoots
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
     /// <param name="writing">Where the tools of the same request write files; null when it offers none of them.</param>
     /// <returns>The folders the tools reach, and the folders of the chat which they cannot reach.</returns>
-    internal static FileSearchRootSet Resolve(FilesToolSettings settings, IReadOnlyList<string> chatFolders, string? homeFolder, FileWritingAccess? writing = null)
+    internal static FileSearchRootSet Resolve(FilesToolSettings settings, IReadOnlyList<ChatFolder> chatFolders, string? homeFolder, FileWritingAccess? writing = null)
     {
-        var roots = FileSearchRoots.Resolve(homeFolder, FolderList.Resolve(settings.FixedFolders, homeFolder), chatFolders, settings.Exclusions);
+        var roots = FileSearchRoots.Resolve(homeFolder, FolderList.Resolve(settings.FixedFolders, homeFolder), [..chatFolders.Select(folder => folder.Path)], settings.Exclusions);
         return writing is null ? roots : roots with { Roots = writing.WithChatFolders(chatFolders).Roots.FindReadableRoots(settings.Exclusions) };
     }
 }

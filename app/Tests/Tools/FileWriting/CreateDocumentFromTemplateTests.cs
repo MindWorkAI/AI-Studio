@@ -5,6 +5,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tests.Tools.DocumentTemplateFilling;
+using AIStudio.Tests.Tools.FileSearch;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tests.Tools.Word;
 using AIStudio.Tools.FileWriting;
@@ -282,7 +283,7 @@ public sealed class CreateDocumentFromTemplateTests : ToolRegistryTestBase
     [Test]
     public async Task ATemplateNeverReplacesItself()
     {
-        this.chat.SearchFolders.Add(Path.GetDirectoryName(this.minutesPath)!);
+        this.chat.Folders.Add(ChatFolders.ReadAndWrite(Path.GetDirectoryName(this.minutesPath)!));
         var before = await File.ReadAllBytesAsync(this.minutesPath);
         var arguments = Arguments(MINUTES, "Ein Text.");
         arguments["path"] = $"{Path.GetFileName(Path.GetDirectoryName(this.minutesPath))}/Minutes.docx";

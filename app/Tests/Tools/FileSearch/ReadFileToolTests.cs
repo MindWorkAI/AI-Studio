@@ -412,7 +412,7 @@ public sealed class ReadFileToolTests
     {
         await this.WriteFileAsync("Notizen.txt", Lines(3));
         var question = new ContentText { Text = new string('q', 8_000) };
-        var chat = new ChatThread { SearchFolders = [this.projects], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.projects)], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
         var context = this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, KnownWindow(1_000), chat);
 
         using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Notizen.txt"}""");
@@ -464,7 +464,7 @@ public sealed class ReadFileToolTests
     [Test]
     public void TheModelLearnsTheFoldersByTheirLabels()
     {
-        var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, this.testRoot);
+        var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, this.testRoot);
 
         var function = FilesToolReading.DescribeFolders(this.tool.GetDefinition().Function, roots.Roots);
 
@@ -524,7 +524,7 @@ public sealed class ReadFileToolTests
     private ToolExecutionContext Context(IReadOnlyDictionary<string, string> settingsValues, ConfidenceLevel providerConfidence, AIStudio.Settings.Provider? provider = null, ChatThread? chat = null, IReadOnlyList<ToolDefinition>? offeredTools = null) => new()
     {
         Definition = this.tool.GetDefinition(),
-        ChatThread = chat ?? new ChatThread { SearchFolders = [this.projects] },
+        ChatThread = chat ?? new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
         Provider = new NoProvider(),
         ProviderSettings = provider ?? AIStudio.Settings.Provider.NONE,
         SettingsManager = this.settingsManager,
@@ -534,5 +534,5 @@ public sealed class ReadFileToolTests
         OfferedToolDefinitions = offeredTools ?? []
     };
 
-    private ToolCallDescriptionContext DescriptionContext(ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH) => DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, providerConfidence, this.settingsManager);
+    private ToolCallDescriptionContext DescriptionContext(ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH) => DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, providerConfidence, this.settingsManager);
 }

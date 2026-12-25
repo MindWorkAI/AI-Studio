@@ -6,6 +6,7 @@ using AIStudio.Components;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem;
@@ -103,16 +104,17 @@ public sealed record ChatThread
     public DataSourceOptions DataSourceOptions { get; set; } = new();
 
     /// <summary>
-    /// The folders the user chose for the Files tools in this chat, as full paths, in the order they were chosen.
+    /// The folders the user chose for this chat, each with what the AI may do there, in the order they were chosen.
     /// </summary>
     /// <remarks>
-    /// Paths to folders of the user, so they stay absolute. Depending on the settings of the tool, the
-    /// search covers them in addition to the home folder of the user, or instead of it. A folder which
+    /// The Files tools read in all of them, and the tools which write files write into those the user opened for it, see
+    /// ChatFolderAccess. Depending on the settings of the tools, they count in addition to the home folder of the user,
+    /// or instead of it. The paths lead to folders of the user, so they stay absolute. A folder which
     /// no longer exists, or which the exclusion list of the tool leaves out, stays here and is skipped
     /// by every search, so that it counts again once it is back or no longer excluded. The model never
     /// sees these paths, only the label of each folder, see FileSearchRoots.
     /// </remarks>
-    public List<string> SearchFolders { get; set; } = [];
+    public List<ChatFolder> Folders { get; set; } = [];
 
     /// <summary>
     /// The AI-selected data sources for this chat thread.

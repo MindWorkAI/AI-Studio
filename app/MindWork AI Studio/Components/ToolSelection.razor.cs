@@ -1,6 +1,7 @@
 using AIStudio.Dialogs.Settings;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -54,10 +55,10 @@ public partial class ToolSelection : MSGComponentBase
     /// selected, see ShowsSearchFolders.
     /// </remarks>
     [Parameter]
-    public IReadOnlyList<string>? SearchFolders { get; set; }
+    public IReadOnlyList<ChatFolder>? SearchFolders { get; set; }
 
     [Parameter]
-    public EventCallback<List<string>> SearchFoldersChanged { get; set; }
+    public EventCallback<List<ChatFolder>> SearchFoldersChanged { get; set; }
 
     [Parameter]
     public string PopoverButtonClasses { get; set; } = string.Empty;
@@ -178,7 +179,7 @@ public partial class ToolSelection : MSGComponentBase
     /// <summary>
     /// The folders of the chat, as far as they show, see ShowsSearchFolders.
     /// </summary>
-    private IReadOnlyList<string> ShownSearchFolders => this.SearchFolders ?? [];
+    private IReadOnlyList<ChatFolder> ShownSearchFolders => this.SearchFolders ?? [];
 
     /// <summary>
     /// Whether the AI finds and reads files in this chat.

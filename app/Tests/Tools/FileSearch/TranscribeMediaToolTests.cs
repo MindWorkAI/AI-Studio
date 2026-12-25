@@ -183,7 +183,7 @@ public sealed partial class TranscribeMediaToolTests
     public async Task WithoutRoomNobodyHearsTheRecording()
     {
         var question = new ContentText { Text = new string('q', 8_000) };
-        var chat = new ChatThread { SearchFolders = [this.recordings], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.recordings)], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
 
         var refusal = await this.RefusalOfAsync<ToolExecutionBlockedException>(this.Context(chat, KnownWindow(1_000)));
 
@@ -237,7 +237,7 @@ public sealed partial class TranscribeMediaToolTests
     public async Task AChatWhichDemandsMoreKeepsARecordingFromTheProvider()
     {
         this.UseProvider(LLMProviders.OPEN_AI);
-        var chat = new ChatThread { SearchFolders = [this.recordings] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.recordings)] };
         chat.RequireDataSecurity(DataSourceSecurity.SELF_HOSTED);
 
         var refusal = await this.RefusalOfAsync<ToolExecutionBlockedException>(this.Context(chat));
@@ -287,7 +287,7 @@ public sealed partial class TranscribeMediaToolTests
             Component = AIStudio.Tools.Components.CHAT,
             ProviderConfidence = ConfidenceLevel.HIGH,
             MinimumProviderConfidence = minimumConfidence,
-            ChatThread = new ChatThread { SearchFolders = [this.recordings] }
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.recordings)] }
         });
 
         using (Assert.EnterMultipleScope())
@@ -417,7 +417,7 @@ public sealed partial class TranscribeMediaToolTests
         return (await this.tool.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
             SettingsManager = this.settingsManager,
-            ChatThread = new ChatThread { SearchFolders = [this.recordings] },
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.recordings)] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,
             MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
@@ -441,7 +441,7 @@ public sealed partial class TranscribeMediaToolTests
     private ToolExecutionContext Context(ChatThread? chat = null, AIStudio.Settings.Provider? provider = null, IReadOnlyDictionary<string, string>? settingsValues = null, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH, Action<ToolProgress>? reportProgress = null) => new()
     {
         Definition = this.tool.GetDefinition(),
-        ChatThread = chat ?? new ChatThread { SearchFolders = [this.recordings] },
+        ChatThread = chat ?? new ChatThread { Folders = [ChatFolders.Read(this.recordings)] },
         Provider = new NoProvider(),
         ProviderSettings = provider ?? AIStudio.Settings.Provider.NONE,
         SettingsManager = this.settingsManager,

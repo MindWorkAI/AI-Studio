@@ -6,11 +6,70 @@ namespace AIStudio.Tools.FileWriting;
 /// The folders a tool may write into, and those whose labels it understands.
 /// </summary>
 /// <param name="KnownRoots">Every folder whose label a path may begin with: those the Files tools reach, under the same labels, and the write folder.</param>
-/// <param name="WritableRoots">Those of them which may be written into, together with their subfolders: the folders of the chat, then the write folder.</param>
-/// <param name="WriteFolder">The write folder of the settings among the writable ones; null when there is none.</param>
-/// <param name="WriteFolderIssue">Why the write folder is not among them; NONE when it is.</param>
-internal sealed record FileWriteRootSet(IReadOnlyList<FileSearchRoot> KnownRoots, IReadOnlyList<FileSearchRoot> WritableRoots, FileSearchRoot? WriteFolder, WriteFolderIssue WriteFolderIssue)
+/// <param name="WritableRoots">Those of them which may be written into, together with their subfolders: the folders of the chat which the user opened for writing, then the write folder.</param>
+/// <param name="ReadOnlyRoots">Those of them which the user chose for the chat, but only for reading. Nothing is written into them, also when a writable folder holds them.</param>
+/// <param name="WriteFolder">The write folder of the settings, which is writable unless the user chose it for the chat for reading only; null when there is none.</param>
+/// <param name="WriteFolderIssue">Why there is no write folder; NONE when there is one.</param>
+internal sealed record FileWriteRootSet(IReadOnlyList<FileSearchRoot> KnownRoots, IReadOnlyList<FileSearchRoot> WritableRoots, IReadOnlyList<FileSearchRoot> ReadOnlyRoots, FileSearchRoot? WriteFolder, WriteFolderIssue WriteFolderIssue)
 {
+    /// <summary>
+    /// No folder at all, e.g., before the settings of the tools are loaded.
+    /// </summary>
+    public static readonly FileWriteRootSet EMPTY = new([], [], [], null, WriteFolderIssue.NOT_SET);
+
+    /// <summary>
+    /// Finds the innermost folder which may be written into and holds the given one, or is it.
+    /// </summary>
+    /// <param name="folder">The full path of the folder.</param>
+    /// <returns>The folder; null when the given one may not be written into.</returns>
+    public FileSearchRoot? FindWritableRoot(string folder)
+    {
+        var innermostRoot = this.WritableRoots.Concat(this.ReadOnlyRoots)
+            .Where(root => string.Equals(root.FolderPath, folder, PathTools.COMPARISON) || PathTools.IsInsideDirectory(root.FolderPath, folder))
+            .MaxBy(root => root.FolderPath.Length);
+
+        return innermostRoot is null || this.ReadOnlyRoots.Contains(innermostRoot) ? null : innermostRoot;
+    }
+
+    /// <summary>
+    /// Whether a file may be written at a place, by the folders alone.
+    /// </summary>
+    /// <remarks>
+    /// The innermost folder decides, so the user can keep a folder inside a writable one for reading only, and the other
+    /// way around. Links are followed on both sides, since they may lead from one folder into another one; when two
+    /// folders lead to the same place, the one which is only read counts.
+    /// </remarks>
+    /// <param name="physicalPath">The full path of the file, with all links followed.</param>
+    public bool MayWriteTo(string physicalPath) => LengthOfInnermost(this.WritableRoots, physicalPath) > LengthOfInnermost(this.ReadOnlyRoots, physicalPath);
+
+    private static int LengthOfInnermost(IReadOnlyList<FileSearchRoot> roots, string physicalPath) => roots
+        .Select(root => PathTools.ResolveLinks(root.FolderPath))
+        .Where(folder => PathTools.IsInsideDirectory(folder, physicalPath))
+        .Select(folder => folder.Length)
+        .DefaultIfEmpty(0)
+        .Max();
+
+    /// <summary>
+    /// Lists the folders which the settings contribute to a chat, each with what the AI may do there.
+    /// </summary>
+    /// <remarks>
+    /// A folder which the user chose for the chat as well is left out: then the right it has there counts.
+    /// </remarks>
+    /// <param name="readsFiles">Whether the AI reads files in the chat, so that the fixed folders count.</param>
+    /// <param name="writesFiles">Whether the AI writes files in the chat, so that the write folder counts.</param>
+    /// <param name="chatFolders">The folders the user chose for the chat.</param>
+    public IReadOnlyList<ChatFolder> FindFoldersOfSettings(bool readsFiles, bool writesFiles, IReadOnlyList<ChatFolder> chatFolders)
+    {
+        var chosenPaths = chatFolders.Select(folder => FileSearchRoots.NormalizeFolderPath(folder.Path)).OfType<string>().ToHashSet(PathTools.COMPARER);
+        return
+        [
+            ..this.KnownRoots
+                .Where(root => (readsFiles && root.Kind is FileSearchRootKind.FIXED) || (writesFiles && root == this.WriteFolder))
+                .Where(root => !chosenPaths.Contains(root.FolderPath))
+                .Select(root => new ChatFolder { Path = root.FolderPath, Access = writesFiles && this.WritableRoots.Contains(root) ? ChatFolderAccess.READ_AND_WRITE : ChatFolderAccess.READ })
+        ];
+    }
+
     /// <summary>
     /// Finds the folders whose files may be found and read while files may be written into the writable ones.
     /// </summary>

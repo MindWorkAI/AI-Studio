@@ -273,7 +273,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Defau
         var homeFolder = FolderList.HomeFolder;
         var chatThread = context.ChatThread;
         var writing = await FilesRoots.LoadWritingAsync(toolSettingsService, defaultWriteFolder, context);
-        var roots = FilesRoots.Resolve(settings, chatThread.SearchFolders, homeFolder, writing);
+        var roots = FilesRoots.Resolve(settings, chatThread.Folders, homeFolder, writing);
         var request = ReadRequest(arguments, roots.Roots, settings.Exclusions, context.TimeZone);
         var argumentsJson = arguments.GetRawText();
         return new ToolCallAdjustment
@@ -306,11 +306,11 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Defau
         if (FileSearchRoots.NormalizeFolderPath(folder) is not { } fullPath)
             return ToolCallAdjustmentResult.Refused(ChatSearchFolderNotices.MissingFolder(folder));
 
-        var roots = FilesRoots.Resolve(settings, chatThread.SearchFolders, homeFolder, writing);
+        var roots = FilesRoots.Resolve(settings, chatThread.Folders, homeFolder, writing);
         var root = FindRoot(roots, fullPath);
         if (root is null)
         {
-            var additions = ChatSearchFolders.Add(chatThread.SearchFolders, [fullPath], homeFolder, settings.Exclusions);
+            var additions = ChatSearchFolders.Add(chatThread.Folders, [fullPath], ChatFolderAccess.READ, homeFolder, settings.Exclusions);
             roots = FilesRoots.Resolve(settings, additions.Folders, homeFolder, writing);
             root = FindRoot(roots, fullPath);
 
@@ -320,11 +320,8 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Defau
                     ? ChatSearchFolderNotices.ExcludedFolder(fullPath)
                     : ChatSearchFolderNotices.MissingFolder(folder));
 
-            //
-            // Added to the list itself rather than replacing it: a copy of the thread, such as the one the chat
-            // shows while its answer is written elsewhere, shares the list, and the search reads it when it runs:
-            //
-            chatThread.SearchFolders.AddRange(additions.Added);
+            // The user let the AI search there, not write:
+            ChatSearchFolders.Allow(chatThread.Folders, fullPath, ChatFolderAccess.READ);
         }
 
         var arguments = JsonNode.Parse(argumentsJson)?.AsObject() ?? [];

@@ -247,7 +247,7 @@ public sealed class ReadImageToolTests
     public async Task WithoutRoomNoModelSeesTheImage()
     {
         var question = new ContentText { Text = new string('q', 8_000) };
-        var chat = new ChatThread { SearchFolders = [this.photos], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.photos)], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
 
         var context = this.Context(CHAT_FOLDERS_ONLY, KnownWindow(1_000), chat);
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.ReadAsync(PATH_ONLY, context));
@@ -451,7 +451,7 @@ public sealed class ReadImageToolTests
         Component = AIStudio.Tools.Components.CHAT,
         ProviderConfidence = ConfidenceLevel.HIGH,
         MinimumProviderConfidence = minimumConfidence,
-        ChatThread = new ChatThread { SearchFolders = [this.photos] }
+        ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.photos)] }
     });
 
     private async Task<ToolCallDescription> DescribeCallAsync(string json)
@@ -460,7 +460,7 @@ public sealed class ReadImageToolTests
         return (await this.tool.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
             SettingsManager = this.settingsManager,
-            ChatThread = new ChatThread { SearchFolders = [this.photos] },
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.photos)] },
             Provider = new ProviderOfTheChat(),
             ProviderConfidence = ConfidenceLevel.HIGH,
             MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
@@ -479,7 +479,7 @@ public sealed class ReadImageToolTests
     private ToolExecutionContext Context(IReadOnlyDictionary<string, string> settingsValues, AIStudio.Settings.Provider? provider = null, ChatThread? chat = null, IReadOnlyList<ToolDefinition>? offeredTools = null) => new()
     {
         Definition = this.tool.GetDefinition(),
-        ChatThread = chat ?? new ChatThread { SearchFolders = [this.photos] },
+        ChatThread = chat ?? new ChatThread { Folders = [ChatFolders.Read(this.photos)] },
         Provider = new ProviderOfTheChat(),
         ProviderSettings = provider ?? AIStudio.Settings.Provider.NONE,
         OfferedToolDefinitions = offeredTools ?? [],

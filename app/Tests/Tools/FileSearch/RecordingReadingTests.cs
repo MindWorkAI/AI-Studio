@@ -278,7 +278,7 @@ public sealed class RecordingReadingTests
         return (await this.readFile.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
             SettingsManager = this.settingsManager,
-            ChatThread = new ChatThread { SearchFolders = [this.recordings] },
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.recordings)] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,
             SettingsValues = CHAT_FOLDERS_ONLY
@@ -301,7 +301,7 @@ public sealed class RecordingReadingTests
     private ToolExecutionContext Context(IToolImplementation tool, ConfidenceLevel providerConfidence) => new()
     {
         Definition = tool.GetDefinition(),
-        ChatThread = new ChatThread { SearchFolders = [this.recordings] },
+        ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.recordings)] },
         Provider = new NoProvider(),
         ProviderSettings = AIStudio.Settings.Provider.NONE,
         OfferedToolDefinitions = this.offeredTools,

@@ -9,20 +9,20 @@ namespace AIStudio.Components;
 /// </summary>
 /// <remarks>
 /// The paperclip holds the files of the message being written and starts empty again after each one,
-/// while the folders stay with the whole chat, see ChatThread.SearchFolders. Without a mark of their
+/// while the folders stay with the whole chat, see ChatThread.Folders. Without a mark of their
 /// own, nothing in the composer would show that a folder dropped onto the chat counts for every later
 /// message. The list is the same as in the tool selection, below the tools which work with files.
 /// </remarks>
 public partial class ChatSearchFoldersButton : MSGComponentBase
 {
     /// <summary>
-    /// The folders the user chose for the chat, as full paths.
+    /// The folders the user chose for the chat.
     /// </summary>
     [Parameter]
-    public IReadOnlyList<string> Folders { get; set; } = [];
+    public IReadOnlyList<ChatFolder> Folders { get; set; } = [];
 
     [Parameter]
-    public EventCallback<List<string>> FoldersChanged { get; set; }
+    public EventCallback<List<ChatFolder>> FoldersChanged { get; set; }
 
     /// <summary>
     /// Whether the AI finds and reads files in this chat.
@@ -56,7 +56,7 @@ public partial class ChatSearchFoldersButton : MSGComponentBase
     private string ButtonTooltip => this.Folders.Count switch
     {
         0 => T("Folders of this chat"),
-        1 => string.Format(TA("The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders."), FileSearchRoots.NameOf(this.Folders[0])),
+        1 => string.Format(TA("The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders."), FileSearchRoots.NameOf(this.Folders[0].Path)),
         _ => string.Format(TA("The AI may work with the files in {0} folders in this chat. Click here to see or change them."), this.Folders.Count)
     };
 

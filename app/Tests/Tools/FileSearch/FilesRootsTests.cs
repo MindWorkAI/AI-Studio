@@ -48,7 +48,7 @@ public sealed class FilesRootsTests : ToolRegistryTestBase
     public void TheFolderForNewFilesCountsWhileTheRequestMayWriteIntoIt()
     {
         var settings = Settings(Directory.CreateDirectory(Path.Combine(this.testRoot, WRITE_FOLDER)).FullName);
-        var chat = new ChatThread { SearchFolders = [this.projects] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.projects)] };
 
         var whileWriting = FilesRoots.Resolve(settings, chat, this.home, this.Writing(settings, chat)).Roots;
         var otherwise = FilesRoots.Resolve(settings, chat, this.home).Roots;
@@ -65,7 +65,7 @@ public sealed class FilesRootsTests : ToolRegistryTestBase
     public void AFolderForNewFilesWhichDoesNotExistYetIsLeftOut()
     {
         var settings = Settings(Path.Combine(this.testRoot, WRITE_FOLDER));
-        var chat = new ChatThread { SearchFolders = [this.projects, Path.Combine(this.testRoot, "Weg")] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.projects), ChatFolders.Read(Path.Combine(this.testRoot, "Weg"))] };
 
         var roots = FilesRoots.Resolve(settings, chat, this.home, this.Writing(settings, chat));
 
@@ -112,7 +112,7 @@ public sealed class FilesRootsTests : ToolRegistryTestBase
     {
         var settings = Settings(Directory.CreateDirectory(Path.Combine(this.testRoot, "Finanzen")).FullName);
         settings["exclusions"] = "*finanzen*/";
-        var chat = new ChatThread { SearchFolders = [this.projects] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.projects)] };
 
         var roots = FilesRoots.Resolve(settings, chat, this.home, this.Writing(settings, chat)).Roots;
 
@@ -123,7 +123,7 @@ public sealed class FilesRootsTests : ToolRegistryTestBase
     public void WorkWithItsOwnFoldersDoesNotReadTheFolderForNewFiles()
     {
         var settings = Settings(Directory.CreateDirectory(Path.Combine(this.testRoot, WRITE_FOLDER)).FullName);
-        var chat = new ChatThread { SearchFolders = [this.projects], RuntimeFileWriteScope = new([this.projects], 1, 10) };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.projects)], RuntimeFileWriteScope = new([this.projects], 1, 10) };
 
         var roots = FilesRoots.Resolve(settings, chat, this.home, this.Writing(settings, chat)).Roots;
 
@@ -163,7 +163,7 @@ public sealed class FilesRootsTests : ToolRegistryTestBase
             Assert.That(DescribedToolCall.Show(description), Does.Contain($"[{writeFolder}]"));
             Assert.That(adjustment.Folders, Is.EqualTo(new[] { writeFolder }));
             Assert.That(JsonDocument.Parse(result.ArgumentsJson!).RootElement.GetProperty("folder").GetString(), Is.EqualTo(WRITE_FOLDER));
-            Assert.That(chat.SearchFolders, Is.Empty, "The search reaches the folder already, so it does not join the chat.");
+            Assert.That(chat.Folders, Is.Empty, "The search reaches the folder already, so it does not join the chat.");
         }
 
         await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(tool, arguments.GetRawText(), this.CallNextTo(chat));

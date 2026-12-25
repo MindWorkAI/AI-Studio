@@ -16,38 +16,39 @@ internal static class FileWriteRoots
     /// </summary>
     /// <remarks>
     /// The fixed folders of the Files tools are known, but not written into: the user named them for reading, and the home
-    /// folder is one of them by default. A folder of the chat was chosen for this chat on purpose, so it counts, also when
-    /// it is a fixed folder as well. The write folder need not exist, as long as the folder it lies in does: the first
-    /// file creates it. Inside a folder the Files tools reach, its label is its path there, e.g., ~/Documents/AI Studio,
-    /// so that the model reads its own files by the path it wrote them to.
+    /// folder is one of them by default. A folder of the chat was chosen for this chat on purpose, so its right counts,
+    /// also when it is a fixed folder or the write folder as well. The write folder need not exist, as long as the folder
+    /// it lies in does: the first file creates it. Inside a folder the Files tools reach, its label is its path there,
+    /// e.g., ~/Documents/AI Studio, so that the model reads its own files by the path it wrote them to.
     /// </remarks>
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
     /// <param name="fixedFolders">The fixed folders of the Files tools.</param>
-    /// <param name="chatFolderPaths">The full paths of the folders the user chose for the chat.</param>
+    /// <param name="chatFolders">The folders the user chose for the chat, each with what the AI may do there.</param>
     /// <param name="writeFolder">The write folder, see WriteFolder.Resolve; null when there is none.</param>
     /// <param name="exclusions">The parsed list of excluded files and folders.</param>
     /// <param name="scope">The folders the work behind the chat sets; null when it sets none. They replace the folders of the chat and the write folder, so nothing is written there.</param>
-    public static FileWriteRootSet Resolve(string? homeFolder, IReadOnlyList<FolderListEntry> fixedFolders, IReadOnlyList<string> chatFolderPaths, FolderListEntry? writeFolder, IReadOnlyList<string> exclusions, FileWriteScope? scope = null)
+    public static FileWriteRootSet Resolve(string? homeFolder, IReadOnlyList<FolderListEntry> fixedFolders, IReadOnlyList<ChatFolder> chatFolders, FolderListEntry? writeFolder, IReadOnlyList<string> exclusions, FileWriteScope? scope = null)
     {
-        var searchedRoots = FileSearchRoots.Resolve(homeFolder, fixedFolders, [..chatFolderPaths, ..scope?.Folders ?? []], exclusions).Roots;
+        var searchedRoots = FileSearchRoots.Resolve(homeFolder, fixedFolders, [..chatFolders.Select(folder => folder.Path), ..scope?.Folders ?? []], exclusions).Roots;
         if (scope is not null)
-            return new FileWriteRootSet(searchedRoots, FindRoots(searchedRoots, scope.Folders), null, WriteFolderIssue.NOT_SET);
+            return new FileWriteRootSet(searchedRoots, FindRoots(searchedRoots, scope.Folders), [], null, WriteFolderIssue.NOT_SET);
 
-        var chatRoots = FindRoots(searchedRoots, chatFolderPaths);
+        var chatRoots = FindRoots(searchedRoots, FindPaths(chatFolders, ChatFolderAccess.READ_AND_WRITE));
+        var readOnlyRoots = FindRoots(searchedRoots, FindPaths(chatFolders, ChatFolderAccess.READ));
         if (writeFolder is null)
-            return new FileWriteRootSet(searchedRoots, chatRoots, null, WriteFolderIssue.NOT_SET);
+            return new FileWriteRootSet(searchedRoots, chatRoots, readOnlyRoots, null, WriteFolderIssue.NOT_SET);
 
         if (writeFolder.FullPath is null || FileSearchRoots.NormalizeFolderPath(writeFolder.FullPath) is not { } writeFolderPath)
-            return new FileWriteRootSet(searchedRoots, chatRoots, null, WriteFolderIssue.NOT_ON_THIS_COMPUTER);
+            return new FileWriteRootSet(searchedRoots, chatRoots, readOnlyRoots, null, WriteFolderIssue.NOT_ON_THIS_COMPUTER);
 
         if (!Directory.Exists(writeFolderPath) && !Directory.Exists(Path.GetDirectoryName(writeFolderPath)))
-            return new FileWriteRootSet(searchedRoots, chatRoots, null, WriteFolderIssue.MISSING);
+            return new FileWriteRootSet(searchedRoots, chatRoots, readOnlyRoots, null, WriteFolderIssue.MISSING);
 
         if (FileSearchRoots.IsExcludedFolder(writeFolderPath, homeFolder, exclusions))
-            return new FileWriteRootSet(searchedRoots, chatRoots, null, WriteFolderIssue.EXCLUDED);
+            return new FileWriteRootSet(searchedRoots, chatRoots, readOnlyRoots, null, WriteFolderIssue.EXCLUDED);
 
         if (FindRoot(searchedRoots, writeFolderPath) is { } searchedRoot)
-            return new FileWriteRootSet(searchedRoots, chatRoots.Contains(searchedRoot) ? chatRoots : [..chatRoots, searchedRoot], searchedRoot, WriteFolderIssue.NONE);
+            return new FileWriteRootSet(searchedRoots, chatRoots.Contains(searchedRoot) || readOnlyRoots.Contains(searchedRoot) ? chatRoots : [..chatRoots, searchedRoot], readOnlyRoots, searchedRoot, WriteFolderIssue.NONE);
 
         var containingRoot = searchedRoots
             .Where(root => PathTools.IsInsideDirectory(root.FolderPath, writeFolderPath))
@@ -57,7 +58,7 @@ internal static class FileWriteRoots
             ? FileSearchRoots.CreateRoot(writeFolderPath, homeFolder is null ? null : FileSearchRoots.NormalizeFolderPath(homeFolder), FileSearchRootKind.WRITE, new HashSet<string>(searchedRoots.Select(root => root.Label), StringComparer.OrdinalIgnoreCase))
             : new FileSearchRoot(FileSearchRoots.DisplayPathOf(containingRoot, writeFolderPath), writeFolderPath, false, FileSearchRootKind.WRITE);
 
-        return new FileWriteRootSet([..searchedRoots, writeRoot], [..chatRoots, writeRoot], writeRoot, WriteFolderIssue.NONE);
+        return new FileWriteRootSet([..searchedRoots, writeRoot], [..chatRoots, writeRoot], readOnlyRoots, writeRoot, WriteFolderIssue.NONE);
     }
 
     /// <summary>
@@ -128,9 +129,7 @@ internal static class FileWriteRoots
         // The label may be that of a folder which is only read, such as the home folder, and a link may lead from a
         // folder which may be written into to one which may not, so only the place the path leads to counts:
         //
-        return roots.WritableRoots.Any(writableRoot => PathTools.IsInsideDirectory(PathTools.ResolveLinks(writableRoot.FolderPath), physicalPath))
-            ? FileWriteTargetIssue.NONE
-            : FileWriteTargetIssue.READ_ONLY_FOLDER;
+        return roots.MayWriteTo(physicalPath) ? FileWriteTargetIssue.NONE : FileWriteTargetIssue.READ_ONLY_FOLDER;
     }
 
     /// <summary>
@@ -184,6 +183,8 @@ internal static class FileWriteRoots
         issue = pathIssue is RelativePathIssue.LEADS_OUTSIDE ? FileWriteTargetIssue.LEADS_OUTSIDE : FileWriteTargetIssue.INVALID_PATH;
         return false;
     }
+
+    private static List<string> FindPaths(IReadOnlyList<ChatFolder> chatFolders, ChatFolderAccess access) => chatFolders.Where(folder => folder.Access == access).Select(folder => folder.Path).ToList();
 
     private static List<FileSearchRoot> FindRoots(IReadOnlyList<FileSearchRoot> roots, IReadOnlyList<string> folderPaths) => folderPaths
         .Select(FileSearchRoots.NormalizeFolderPath)

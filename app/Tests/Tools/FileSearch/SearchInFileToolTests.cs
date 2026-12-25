@@ -333,7 +333,7 @@ public sealed class SearchInFileToolTests
         });
 
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""", providerConfidence: ConfidenceLevel.MEDIUM));
-        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.Tool(), $$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""", DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, ConfidenceLevel.MEDIUM, this.settingsManager));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.Tool(), $$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""", DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, ConfidenceLevel.MEDIUM, this.settingsManager));
         var nothingReadBelowTheLevel = this.runtime.ReadFiles.Count == 0;
         var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""");
 
@@ -395,7 +395,7 @@ public sealed class SearchInFileToolTests
     {
         await this.WriteFileAsync("Vertrag.txt", "Kündigung");
         var question = new ContentText { Text = new string('q', 8_000) };
-        var chat = new ChatThread { SearchFolders = [this.projects], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.projects)], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
 
         using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""");
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.Tool().ExecuteAsync(arguments.RootElement, this.Context(KnownWindow(1_000), chat)));
@@ -470,7 +470,7 @@ public sealed class SearchInFileToolTests
         var description = await this.Tool().DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
             SettingsManager = this.settingsManager,
-            ChatThread = new ChatThread { SearchFolders = [this.projects] },
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,
             SettingsValues = CHAT_FOLDERS_ONLY,
@@ -585,7 +585,7 @@ public sealed class SearchInFileToolTests
     private ToolExecutionContext Context(AIStudio.Settings.Provider provider, ChatThread? chat = null, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH) => new()
     {
         Definition = this.Tool().GetDefinition(),
-        ChatThread = chat ?? new ChatThread { SearchFolders = [this.projects] },
+        ChatThread = chat ?? new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
         Provider = new NoProvider(),
         ProviderSettings = provider,
         SettingsManager = this.settingsManager,

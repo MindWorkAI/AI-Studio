@@ -185,7 +185,7 @@ public sealed class GetFileOutlineToolTests
         });
 
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.OutlineAsync($$"""{"path":"{{FOLDER}}/Bericht.md"}""", ConfidenceLevel.MEDIUM));
-        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.tool, $$"""{"path":"{{FOLDER}}/Bericht.md"}""", DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, ConfidenceLevel.MEDIUM, this.settingsManager));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.tool, $$"""{"path":"{{FOLDER}}/Bericht.md"}""", DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, ConfidenceLevel.MEDIUM, this.settingsManager));
         var nothingReadBelowTheLevel = this.runtime.ReadFiles.Count == 0;
         var result = await this.OutlineAsync($$"""{"path":"{{FOLDER}}/Bericht.md"}""");
 
@@ -294,7 +294,7 @@ public sealed class GetFileOutlineToolTests
         var description = await this.tool.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
             SettingsManager = this.settingsManager,
-            ChatThread = new ChatThread { SearchFolders = [this.projects] },
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,
             SettingsValues = CHAT_FOLDERS_ONLY,
@@ -329,7 +329,7 @@ public sealed class GetFileOutlineToolTests
         return await this.tool.ExecuteAsync(arguments.RootElement, new ToolExecutionContext
         {
             Definition = this.tool.GetDefinition(),
-            ChatThread = new ChatThread { SearchFolders = [this.projects] },
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
             Provider = new NoProvider(),
             ProviderSettings = AIStudio.Settings.Provider.NONE,
             SettingsManager = this.settingsManager,

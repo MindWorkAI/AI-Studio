@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Tests.Tools.FileSearch;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Rust;
@@ -122,7 +123,7 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
     public async Task TheSettingsOfTheFilesToolsCountForWriting()
     {
         var chatFolder = Directory.CreateDirectory(Path.Combine(this.testRoot, "Projekte")).FullName;
-        this.chat.SearchFolders.Add(chatFolder);
+        this.chat.Folders.Add(ChatFolders.ReadAndWrite(chatFolder));
         this.SettingsManager.ConfigurationData.Tools.Settings[FilesToolSettingsFields.OWNER_ID]["exclusions"] = "*geheim*";
 
         var outcome = await this.CallAsync(new() { ["path"] = "Projekte/Geheimnis.md", ["content"] = "a" }, ToolApprovalRequirement.ALWAYS);
