@@ -2,8 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
-using AIStudio.Settings;
-using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.PluginSystem;
 
@@ -26,7 +24,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// from it, so it needs no prompt injection filter, and nothing leaves AI Studio. It belongs to the
 /// Mathematics collection, see MathematicsToolCollection.
 /// </remarks>
-public sealed class ComputeSymbolicallyTool(SettingsManager settingsManager, MathComputationService computationService) : IToolImplementation
+public sealed class ComputeSymbolicallyTool(MathComputationService computationService) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ComputeSymbolicallyTool).Namespace, nameof(ComputeSymbolicallyTool));
 
@@ -114,8 +112,6 @@ public sealed class ComputeSymbolicallyTool(SettingsManager settingsManager, Mat
     };
 
     public string Icon => AppIcons.TOOL_SYMBOLIC_MATH;
-
-    public bool IsAvailable => PreviewFeatures.PRE_MATHEMATICS_2026.IsEnabled(settingsManager);
 
     // Everything is computed locally:
     public ToolOutboundData OutboundData => ToolOutboundData.NONE;

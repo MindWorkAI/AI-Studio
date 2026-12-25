@@ -2047,9 +2047,9 @@ CONFIG["SETTINGS"] = {}
 -- whole collection or sets its confidence, and of several levels set for a collection and its
 -- tools, the highest applies.
 -- Collection IDs include: mailboxes (search_mails, read_mail, and count_mails; while the mailbox
--- preview is enabled), mathematics (calculate and compute_symbolically; while the mathematics
--- preview is enabled), files (find_files, get_file_outline, search_in_file, read_file, read_image,
--- and transcribe_media), create_files (write_file, create_document, and create_table)
+-- preview is enabled), mathematics (calculate and compute_symbolically), files (find_files,
+-- get_file_outline, search_in_file, read_file, read_image, and transcribe_media), create_files
+-- (write_file, create_document, and create_table)
 
 -- Disable individual tools or tool collections by their stable ID. The default is an empty set.
 -- Unknown IDs are safely ignored and can be deployed before a future tool is installed.
