@@ -29,9 +29,9 @@ public sealed class ReleasedPreviewFeaturesTests
     }
 
     [Test]
-    public void NoLevelOffersMathematicsAsAPreview([Values] PreviewVisibility visibility)
+    public void NoLevelOffersAReleasedFeatureAsAPreview([Values] PreviewVisibility visibility)
     {
-        Assert.That(visibility.GetPreviewFeatures(), Does.Not.Contain(PreviewFeatures.PRE_MATHEMATICS_2026));
+        Assert.That(visibility.GetPreviewFeatures().Where(feature => feature.IsReleased), Is.Empty);
     }
 
     [Test]
