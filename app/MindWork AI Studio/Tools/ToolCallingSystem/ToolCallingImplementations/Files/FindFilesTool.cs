@@ -9,9 +9,11 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
@@ -28,7 +30,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// download, so every path goes through the prompt injection filter as a name, see
 /// PromptInjectionSourceKind.FILE_NAMES.
 /// </remarks>
-public sealed class FindFilesTool(ToolSettingsService toolSettingsService, PromptInjectionGuardService guardService, ILogger<FindFilesTool> logger) : IToolImplementation
+public sealed class FindFilesTool(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, PromptInjectionGuardService guardService, ILogger<FindFilesTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(FindFilesTool).Namespace, nameof(FindFilesTool));
 
@@ -131,7 +133,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     public async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
     {
         var settingsValues = await toolSettingsService.GetSettingsAsync(definition);
-        var roots = FilesRoots.Resolve(settingsValues, context.ChatThread, FolderList.HomeFolder);
+        var roots = await FilesRoots.ResolveAsync(toolSettingsService, defaultWriteFolder, settingsValues, context);
         return roots.Roots.Count == 0 ? null : DescribeFolders(definition.Function, roots.Roots);
     }
 
@@ -175,7 +177,8 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// </summary>
     /// <remarks>
     /// A fixed folder of the settings other than the home folder gets no mark: it holds the files of the user as the
-    /// home folder does, and the model does not need to know who chose it.
+    /// home folder does, and the model does not need to know who chose it. The folder for new files gets one, so that the
+    /// model looks there for what it wrote before.
     /// </remarks>
     /// <param name="root">The folder.</param>
     private static string DescribeFolder(FileSearchRoot root) => (root.IsHomeFolder, root.Kind) switch
@@ -183,6 +186,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         (true, FileSearchRootKind.CHAT) => $"- {root.Label} (the home folder of the user, chosen by the user for this chat)",
         (true, _) => $"- {root.Label} (the home folder of the user)",
         (false, FileSearchRootKind.CHAT) => $"- {root.Label} (chosen by the user for this chat)",
+        (false, FileSearchRootKind.WRITE) => $"- {root.Label} (holds the files you created)",
         _ => $"- {root.Label}",
     };
 
@@ -236,52 +240,48 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// <remarks>
     /// Names the folders by their full paths: the user confirms the search, and the model never sees them.
     /// </remarks>
-    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var exclusions = FilesToolSettings.ReadExclusions(context.SettingsValues);
-        var roots = GetSearchableRoots(context.SettingsValues, context.ChatThread);
+        var roots = AtLeastOneOf(await FilesRoots.ResolveAsync(toolSettingsService, defaultWriteFolder, context));
         var request = ReadRequest(arguments, roots.Roots, exclusions, context.TimeZone);
-        return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request, context.TimeZone));
+        return DescribeRequest(request, context.TimeZone);
     }
 
     /// <summary>
-    /// Finds the folders to search again, the same way as when the tool was offered.
+    /// Refuses a call which has nowhere to search.
     /// </summary>
     /// <remarks>
-    /// The user may have changed the folders of the chat or the settings meanwhile, or a folder may be gone.
+    /// The tool was offered with a folder to search. The user may have changed the folders of the chat or the settings
+    /// meanwhile, or a folder may be gone.
     /// </remarks>
-    /// <param name="settingsValues">The settings of the tool.</param>
-    /// <param name="chatThread">The chat the call was made in.</param>
+    /// <param name="roots">The folders of the call, found the same way as when the tool was offered.</param>
     /// <returns>The folders, at least one of which can be searched.</returns>
     /// <exception cref="ToolExecutionBlockedException">No folder can be searched.</exception>
-    private static FileSearchRootSet GetSearchableRoots(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread)
-    {
-        var roots = FilesRoots.Resolve(settingsValues, chatThread, FolderList.HomeFolder);
-        if (roots.Roots.Count == 0)
-            throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be searched right now."));
-
-        return roots;
-    }
+    private static FileSearchRootSet AtLeastOneOf(FileSearchRootSet roots) => roots.Roots.Count > 0
+        ? roots
+        : throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be searched right now."));
 
     /// <inheritdoc />
     /// <remarks>
     /// The user may choose another folder for the search, see ChangeFolder. The folder selection opens where the
     /// search would begin.
     /// </remarks>
-    public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    public async ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var settings = FilesToolSettings.Read(context.SettingsValues);
         var homeFolder = FolderList.HomeFolder;
         var chatThread = context.ChatThread;
-        var roots = FilesRoots.Resolve(settings, chatThread.SearchFolders, homeFolder);
+        var writing = await FilesRoots.LoadWritingAsync(toolSettingsService, defaultWriteFolder, context);
+        var roots = FilesRoots.Resolve(settings, chatThread.SearchFolders, homeFolder, writing);
         var request = ReadRequest(arguments, roots.Roots, settings.Exclusions, context.TimeZone);
         var argumentsJson = arguments.GetRawText();
-        return ValueTask.FromResult<ToolCallAdjustment?>(new ToolCallAdjustment
+        return new ToolCallAdjustment
         {
             Kind = ToolCallAdjustmentKind.FOLDER,
             Folders = [..request.Starts.Select(start => start.FolderPath)],
-            ApplyAsync = folder => Task.FromResult(ChangeFolder(argumentsJson, folder, settings, chatThread, homeFolder)),
-        });
+            ApplyAsync = folder => Task.FromResult(ChangeFolder(argumentsJson, folder, settings, chatThread, homeFolder, writing)),
+        };
     }
 
     /// <summary>
@@ -289,7 +289,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// </summary>
     /// <remarks>
     /// The folder is checked as in the tool selection, see ChatSearchFolders, and joins the folders of the chat
-    /// unless the search covers it already as a fixed folder, such as the home folder. So it shows in the tool
+    /// unless the search covers it already as a folder of the settings, such as the home folder. So it shows in the tool
     /// selection, where the user can remove it again, and the search finds it when it runs. The new arguments name
     /// the folder by its label, as the model knows the folders; they drop the subfolder, which belonged to the
     /// folder the model chose, and the page, since the results of another folder start on page one.
@@ -299,18 +299,19 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     /// <param name="settings">The settings of the Files tools.</param>
     /// <param name="chatThread">The chat the search belongs to. Its folders change when the folder joins them.</param>
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
+    /// <param name="writing">Where the tools of the same request write files; null when it offers none of them.</param>
     /// <returns>The arguments of the search in the chosen folder, or why the folder cannot be searched.</returns>
-    internal static ToolCallAdjustmentResult ChangeFolder(string argumentsJson, string folder, FilesToolSettings settings, ChatThread chatThread, string? homeFolder)
+    internal static ToolCallAdjustmentResult ChangeFolder(string argumentsJson, string folder, FilesToolSettings settings, ChatThread chatThread, string? homeFolder, FileWritingAccess? writing = null)
     {
         if (FileSearchRoots.NormalizeFolderPath(folder) is not { } fullPath)
             return ToolCallAdjustmentResult.Refused(ChatSearchFolderNotices.MissingFolder(folder));
 
-        var roots = FilesRoots.Resolve(settings, chatThread.SearchFolders, homeFolder);
+        var roots = FilesRoots.Resolve(settings, chatThread.SearchFolders, homeFolder, writing);
         var root = FindRoot(roots, fullPath);
         if (root is null)
         {
             var additions = ChatSearchFolders.Add(chatThread.SearchFolders, [fullPath], homeFolder, settings.Exclusions);
-            roots = FilesRoots.Resolve(settings, additions.Folders, homeFolder);
+            roots = FilesRoots.Resolve(settings, additions.Folders, homeFolder, writing);
             root = FindRoot(roots, fullPath);
 
             // Refused right away, or chosen before and out of reach right now:
@@ -369,7 +370,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     {
         var timeZone = TimeZoneInfo.Local;
         var exclusions = FilesToolSettings.ReadExclusions(context.SettingsValues);
-        var roots = GetSearchableRoots(context.SettingsValues, context.ChatThread);
+        var roots = AtLeastOneOf(await FilesRoots.ResolveAsync(toolSettingsService, defaultWriteFolder, context));
         var request = ReadRequest(arguments, roots.Roots, exclusions, timeZone);
         var searchResult = await LocalFileSearch.SearchAsync(request, token);
 

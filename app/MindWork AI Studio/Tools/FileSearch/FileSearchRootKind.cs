@@ -16,7 +16,7 @@ internal enum FileSearchRootKind
     CHAT,
 
     /// <summary>
-    /// The write folder of the settings, which the Files tools reach only when another folder contains it, see FileWriteRoots.
+    /// The write folder of the settings. The Files tools reach it while a tool may write into it, see FileWriteRootSet.FindReadableRoots.
     /// </summary>
     WRITE,
 }

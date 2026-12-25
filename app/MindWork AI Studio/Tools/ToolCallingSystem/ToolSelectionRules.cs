@@ -60,6 +60,14 @@ public static class ToolSelectionRules
     /// </summary>
     public static readonly IReadOnlyList<string> COLLECTIONS_WRITING_FILES = [CREATE_FILES_COLLECTION_ID, CREATE_TABLE_TOOL_ID];
 
+    /// <summary>
+    /// The tools which write files, as the model knows them.
+    /// </summary>
+    /// <remarks>
+    /// While a request offers one of them, the Files tools read where it writes, see FilesRoots.
+    /// </remarks>
+    public static readonly IReadOnlyList<string> TOOLS_WRITING_FILES = [WRITE_FILE_TOOL_ID, CREATE_DOCUMENT_TOOL_ID, CREATE_TABLE_TOOL_ID];
+
     public static string GetMaxToolCallsFinalResponseInstruction() => $"The maximum of {MAX_TOOL_CALLS} tool calls has been reached. No more tools are available. Provide the best possible final answer to the user based on the tool results already available.";
 
     public static string GetMaxToolResultCharactersFinalResponseInstruction() => $"The maximum total of {MAX_TOOL_RESULT_CHARACTERS} characters across tool call results has been exceeded. Do not make any more tool calls. Provide the best possible final answer to the user based on the tool results already available.";

@@ -405,7 +405,7 @@ public sealed class FindFilesToolTests
         using var rustService = new RustService(runtime);
         var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, rustService);
         var guardService = new PromptInjectionGuardService(rustService, settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
-        var tool = new FindFilesTool(null!, guardService, NullLogger<FindFilesTool>.Instance);
+        var tool = new FindFilesTool(null!, null!, guardService, NullLogger<FindFilesTool>.Instance);
         using var arguments = JsonDocument.Parse("""{"name_patterns":"*.pdf"}""");
         var context = new ToolExecutionContext
         {
@@ -781,7 +781,7 @@ public sealed class FindFilesToolTests
         }
     }
 
-    private static FindFilesTool Tool() => new(null!, null!, NullLogger<FindFilesTool>.Instance);
+    private static FindFilesTool Tool() => new(null!, null!, null!, NullLogger<FindFilesTool>.Instance);
 
     private static IEnumerable<string> FolderLines(ToolFunctionDefinition function) => function.DescriptionForLLM.Split('\n').Where(line => line.StartsWith("- ", StringComparison.Ordinal));
 
@@ -805,7 +805,7 @@ public sealed class FindFilesToolTests
         settingsManager.ConfigurationData.DataSources.AddRange(dataSources ?? []);
         settingsManager.ConfigurationData.DataSourceSecurity.MinimumOutboundDataRestriction = organizationMinimum;
         var guardService = new PromptInjectionGuardService(rustService, settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
-        var tool = new FindFilesTool(null!, guardService, NullLogger<FindFilesTool>.Instance);
+        var tool = new FindFilesTool(null!, null!, guardService, NullLogger<FindFilesTool>.Instance);
         using var arguments = JsonDocument.Parse(json);
         var context = new ToolExecutionContext
         {

@@ -85,7 +85,7 @@ public sealed class ReadImageToolTests
         var descriptionService = new ImageDescriptionService(this.settingsManager, new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance), this.descriptionOperation, this.questionOperation, guardService, NullLogger<ImageDescriptionService>.Instance);
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         this.contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
-        this.tool = new ReadImageTool(new ToolSettingsService(this.settingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance), this.settingsManager, descriptionService, this.contextWindowRoom, guardService, NullLogger<ReadImageTool>.Instance);
+        this.tool = new ReadImageTool(new ToolSettingsService(this.settingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance), null!, this.settingsManager, descriptionService, this.contextWindowRoom, guardService, NullLogger<ReadImageTool>.Instance);
     }
 
     [TearDown]
@@ -395,9 +395,9 @@ public sealed class ReadImageToolTests
         this.settingsManager.ConfigurationData.App.ImageInputMode = mode;
 
         var context = this.Context(CHAT_FOLDERS_ONLY, offeredTools: isOffered ? [this.tool.GetDefinition()] : []);
-        var readFile = new ReadFileTool(null!, this.rustService, null!, this.contextWindowRoom, null!, NullLogger<ReadFileTool>.Instance);
-        var fileOutline = new GetFileOutlineTool(null!, this.rustService, null!, this.contextWindowRoom, null!, NullLogger<GetFileOutlineTool>.Instance);
-        var searchInFile = new SearchInFileTool(null!, this.rustService, null!, this.contextWindowRoom, null!, NullLogger<SearchInFileTool>.Instance);
+        var readFile = new ReadFileTool(null!, null!, this.rustService, null!, this.contextWindowRoom, null!, NullLogger<ReadFileTool>.Instance);
+        var fileOutline = new GetFileOutlineTool(null!, null!, this.rustService, null!, this.contextWindowRoom, null!, NullLogger<GetFileOutlineTool>.Instance);
+        var searchInFile = new SearchInFileTool(null!, null!, this.rustService, null!, this.contextWindowRoom, null!, NullLogger<SearchInFileTool>.Instance);
 
         var ofReadFile = await RefusalOfAsync(readFile, PATH_ONLY, context);
         var ofFileOutline = await RefusalOfAsync(fileOutline, PATH_ONLY, context);

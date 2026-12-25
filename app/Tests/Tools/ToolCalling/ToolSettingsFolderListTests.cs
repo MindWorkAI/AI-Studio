@@ -131,7 +131,7 @@ public sealed class ToolSettingsFolderListTests : ToolRegistryTestBase
     [Test]
     public async Task AListTheToolHidesKeepsNoToolFromRunning()
     {
-        var tool = new FindFilesTool(null!, null!, NullLogger<FindFilesTool>.Instance);
+        var tool = new FindFilesTool(null!, null!, null!, NullLogger<FindFilesTool>.Instance);
         var service = this.CreateToolSettingsService();
 
         var hidden = await service.ValidateSettingsAsync(tool.GetDefinition(), new Dictionary<string, string> { ["searchScope"] = nameof(FileSearchScope.CHAT_FOLDERS_ONLY), ["fixedFolders"] = "Documents" }, tool);

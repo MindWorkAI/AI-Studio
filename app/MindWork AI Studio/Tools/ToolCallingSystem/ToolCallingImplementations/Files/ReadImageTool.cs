@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
@@ -25,7 +26,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// answers are kept for a while, so the same question about the same image reaches no model twice, and another question
 /// lets the model write only the answer, see ImageDescriptionService.
 /// </remarks>
-public sealed class ReadImageTool(ToolSettingsService toolSettingsService, SettingsManager settingsManager, ImageDescriptionService imageDescriptionService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadImageTool> logger) : IToolImplementation
+public sealed class ReadImageTool(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, SettingsManager settingsManager, ImageDescriptionService imageDescriptionService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadImageTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ReadImageTool).Namespace, nameof(ReadImageTool));
 
@@ -107,7 +108,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
         if (!imageDescriptionService.PreviewProvider(context.Provider.Id, restrictions).HasProvider)
             return null;
 
-        return await FilesToolReading.ResolveFunctionAsync(toolSettingsService, definition, context);
+        return await FilesToolReading.ResolveFunctionAsync(toolSettingsService, defaultWriteFolder, definition, context);
     }
 
     /// <inheritdoc />
@@ -155,10 +156,10 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     /// AI Studio for that one. What AI Studio kept from an earlier call reaches no model again, but finding that out would
     /// take reading the whole image, so the user confirms the call as if it did.
     /// </remarks>
-    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         this.CheckImagesAllowed();
-        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var request = ReadRequest(arguments, await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context), FilesToolSettings.ReadExclusions(context.SettingsValues));
         var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
         var choice = imageDescriptionService.PreviewProvider(context.Provider.ConfiguredProviderId, FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, dataSources));
         if (!choice.HasProvider)
@@ -173,13 +174,13 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
         if (request.Question.Length > 0)
             sentences.Add(new ToolCallSentence(TB("The AI asks about the image: '{0}'"), [ToolCallValue.Of(request.Question)]));
 
-        return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(sentences));
+        return new ToolCallDescription(sentences);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         this.CheckImagesAllowed();
-        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var request = ReadRequest(arguments, await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context), FilesToolSettings.ReadExclusions(context.SettingsValues));
         var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
         var room = await contextWindowRoom.MeasureAsync(context, token);
         if (room.Tokens < ImageToolResults.LEAST_ROOM_TOKENS)

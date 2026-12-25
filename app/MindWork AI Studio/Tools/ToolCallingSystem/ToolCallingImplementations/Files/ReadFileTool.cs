@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
@@ -25,7 +26,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// is nothing anybody should allow by a setting alone, so every call asks first, see ApprovalRequirement. The folders and
 /// the settings are those of the Files tools, see FilesRoots and FilesToolSettingsFields.
 /// </remarks>
-public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadFileTool> logger) : IToolImplementation
+public sealed class ReadFileTool(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadFileTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ReadFileTool).Namespace, nameof(ReadFileTool));
 
@@ -100,7 +101,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
     };
 
     /// <inheritdoc />
-    public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) => FilesToolReading.ResolveFunctionAsync(toolSettingsService, definition, context);
+    public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) => FilesToolReading.ResolveFunctionAsync(toolSettingsService, defaultWriteFolder, definition, context);
 
     /// <inheritdoc />
     public async ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
@@ -149,11 +150,11 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
     /// Names the file by its full path: the user confirms the call, and the model never sees it. The unit follows from
     /// the type of the file, since the runtime tells it only while it reads.
     /// </remarks>
-    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var request = ReadRequest(arguments, await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context), FilesToolSettings.ReadExclusions(context.SettingsValues));
         FilesToolReading.CheckReadable(context, request.File);
-        return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request));
+        return DescribeRequest(request);
     }
 
     /// <summary>
@@ -205,8 +206,9 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, RustSe
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
-        var readable = await FilesToolReading.OpenAsync(transcripts, context, request.File, token);
+        var roots = await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context);
+        var request = ReadRequest(arguments, roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var readable = await FilesToolReading.OpenAsync(transcripts, context, roots, request.File, token);
 
         var room = await this.reading.MeasureRoomAsync(context, token);
         return await this.reading.ReadAsync(context, request.File, readable, request.Part, room, token);

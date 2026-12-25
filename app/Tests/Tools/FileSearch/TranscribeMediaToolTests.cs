@@ -85,8 +85,8 @@ public sealed partial class TranscribeMediaToolTests
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         var contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
         var toolSettingsService = new ToolSettingsService(this.settingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance);
-        this.tool = new TranscribeMediaTool(toolSettingsService, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<TranscribeMediaTool>.Instance);
-        this.readFile = new ReadFileTool(toolSettingsService, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
+        this.tool = new TranscribeMediaTool(toolSettingsService, null!, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<TranscribeMediaTool>.Instance);
+        this.readFile = new ReadFileTool(toolSettingsService, null!, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
     }
 
     [TearDown]

@@ -14,7 +14,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// </summary>
 /// <remarks>
 /// The list of excluded files and folders is that of the Files tools: whoever edits it here edits it there. The
-/// folders those tools reach are not declared, since they decide what the AI reads, not where it writes.
+/// folders those tools reach are not declared, since they decide what the AI reads, not where it writes. The other way
+/// around, the folder for new files counts for reading as well, see FilesRoots.
 /// </remarks>
 internal static class FileWritingSettingsFields
 {
@@ -47,8 +48,8 @@ internal static class FileWritingSettingsFields
     internal static string? GetDescription(string fieldName) => fieldName switch
     {
         WRITE_FOLDER_SETTING => OperatingSystem.IsLinux()
-            ? $"{TA("(Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file.")} {TA("When you use AI Studio as a Flatpak, it may write into another folder only after you chose it through the folder dialog.")}"
-            : TA("(Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file."),
+            ? $"{TA("(Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file. As long as the AI may write there, it also finds and reads the files in this folder.")} {TA("When you use AI Studio as a Flatpak, it may write into another folder only after you chose it through the folder dialog.")}"
+            : TA("(Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file. As long as the AI may write there, it also finds and reads the files in this folder."),
 
         MAX_FILE_MEGABYTES_SETTING => string.Format(TB("(Optional) How large a file may become which the AI writes, from {0} to {1} megabytes."), 1.ToString("N0", I18N.I.Culture), HIGHEST_MAX_FILE_MEGABYTES.ToString("N0", I18N.I.Culture)),
         _ => FilesToolSettingsFields.GetDescription(fieldName)
