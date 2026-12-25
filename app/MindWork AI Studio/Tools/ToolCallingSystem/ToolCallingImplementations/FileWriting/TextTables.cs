@@ -20,7 +20,8 @@ internal static class TextTables
     /// <summary>
     /// Finds out how a table goes into its file.
     /// </summary>
-    /// <param name="request">The table.</param>
+    /// <param name="table">The table.</param>
+    /// <param name="mode">What to do when the file exists.</param>
     /// <param name="target">The file.</param>
     /// <param name="isTabSeparated">Whether it is a TSV file.</param>
     /// <param name="ietfTag">The IETF tag of the language whose spreadsheets shall read the file.</param>
@@ -28,10 +29,10 @@ internal static class TextTables
     /// <param name="logger">Where the errors of the system go.</param>
     /// <param name="token">The cancellation token of the call.</param>
     /// <exception cref="ToolExecutionBlockedException">The call adds to a file which cannot be read, or which holds no text in UTF-8.</exception>
-    public static async Task<TextTablePlan> PlanAsync(CreateTableRequest request, FileWriteTarget target, bool isTabSeparated, string ietfTag, FileWritingAccess access, ILogger logger, CancellationToken token)
+    public static async Task<TextTablePlan> PlanAsync(ComputedTable table, FileWriteMode mode, FileWriteTarget target, bool isTabSeparated, string ietfTag, FileWritingAccess access, ILogger logger, CancellationToken token)
     {
         var format = TableTextFormat.ForNewFile(isTabSeparated, ietfTag);
-        var followedBytes = request.Mode is FileWriteMode.APPEND && new FileInfo(target.PhysicalPath) is { Exists: true } file ? file.Length : 0;
+        var followedBytes = mode is FileWriteMode.APPEND && new FileInfo(target.PhysicalPath) is { Exists: true } file ? file.Length : 0;
         var beginning = followedBytes > 0 ? await ReadBeginningAsync(target, access, logger, token) : string.Empty;
         if (beginning.Length == 0)
             return Plan(format, withHeader: true, otherColumns: null);
@@ -43,7 +44,7 @@ internal static class TextTables
             .ToList();
 
         var isCut = beginning.Length == MAX_HEADER_CHARACTERS;
-        var header = headers.Find(header => header.Matches(request.Table.Columns) && (header.RowEnd is not null || !isCut));
+        var header = headers.Find(header => header.Matches(table.Table.Columns) && (header.RowEnd is not null || !isCut));
         if (header is null)
             return Plan(format, withHeader: false, headers.MaxBy(otherHeader => otherHeader.Names.Count)!.Names);
 
@@ -52,7 +53,7 @@ internal static class TextTables
         TextTablePlan Plan(TableTextFormat planFormat, bool withHeader, IReadOnlyList<string>? otherColumns)
         {
             var encoding = TextFileFormat.Of(target).Encoding;
-            var text = planFormat.Write(request.Table, withHeader);
+            var text = planFormat.Write(table, withHeader);
             var bytes = encoding.GetByteCount(text.Guarded) + (followedBytes > 0 ? 0 : encoding.Preamble.Length);
             return new(target, planFormat, text, bytes, followedBytes, otherColumns);
         }

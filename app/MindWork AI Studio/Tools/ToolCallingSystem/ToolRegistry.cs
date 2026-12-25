@@ -472,6 +472,23 @@ public sealed class ToolRegistry
     public string GetCollectionId(string toolOrCollectionId) => this.currentSnapshot.GetCollectionId(toolOrCollectionId);
 
     /// <summary>
+    /// The name under which people select the collection of a tool.
+    /// </summary>
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    /// <returns>The name in the language of AI Studio; the ID when the registry does not know it.</returns>
+    public string GetCollectionDisplayName(string toolOrCollectionId)
+    {
+        var snapshot = this.currentSnapshot;
+        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        if (snapshot.CollectionsById.TryGetValue(collectionId, out var collection))
+            return collection.Collection.GetDisplayName();
+
+        return snapshot.GetDefinition(collectionId) is { } definition && snapshot.GetImplementation(definition) is { } implementation
+            ? implementation.GetDisplayName()
+            : collectionId;
+    }
+
+    /// <summary>
     /// Whether a tool may be used at all: tools are switched on, and neither the organization nor the user switched its collection off.
     /// </summary>
     /// <remarks>
@@ -694,8 +711,9 @@ public sealed class ToolRegistry
     /// appear on the security card of a plugin and in its audit without the selection having any
     /// say in whether it runs. An ID this installation does not know stays, because the tool may
     /// arrive with a plugin installed later.<br/><br/>
-    /// It also adds what a collection depends on: Search Confluence only finds pages, so it brings
-    /// Read Web Page along to open them. An added collection keeps its own rules. It is still
+    /// It also adds what a collection depends on, see ToolSelectionRules.COMPANION_TOOL_IDS: Search
+    /// Confluence only finds pages, so it brings Read Web Page along to open them, and Create Table
+    /// brings the Mathematics tools along. An added collection keeps its own rules. It is still
     /// dropped when it is switched off or the provider's confidence is too low, and Read Web Page
     /// reaches a wiki on a private or VPN address only when its host is allowed there.<br/><br/>
     /// Every place which shows or stores a selection normalizes it, the tool selection fields
@@ -709,8 +727,9 @@ public sealed class ToolRegistry
     private static HashSet<string> NormalizeSelection(ToolRegistrySnapshot snapshot, IEnumerable<string> selectedIds)
     {
         var normalized = selectedIds.Select(snapshot.GetCollectionId).ToHashSet(StringComparer.Ordinal);
-        if (normalized.Contains(snapshot.GetCollectionId(ToolSelectionRules.SEARCH_CONFLUENCE_TOOL_ID)))
-            normalized.Add(snapshot.GetCollectionId(ToolSelectionRules.READ_WEB_PAGE_TOOL_ID));
+        foreach (var (toolId, companionToolId) in ToolSelectionRules.COMPANION_TOOL_IDS)
+            if (normalized.Contains(snapshot.GetCollectionId(toolId)))
+                normalized.Add(snapshot.GetCollectionId(companionToolId));
 
         normalized.RemoveWhere(id => snapshot.GetDefinition(id) is { Activation: ToolActivation.CONTEXT });
         return normalized;

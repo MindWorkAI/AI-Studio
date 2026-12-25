@@ -188,21 +188,17 @@ public partial class ToolSelection : MSGComponentBase
     /// <summary>
     /// Whether the AI writes files in this chat.
     /// </summary>
-    private bool WritesFiles => this.SelectedToolIds.Contains(ToolSelectionRules.CREATE_FILES_COLLECTION_ID);
+    private bool WritesFiles => ToolSelectionRules.COLLECTIONS_WRITING_FILES.Any(this.SelectedToolIds.Contains);
 
     /// <summary>
     /// Whether the folders of the chat show below this row.
     /// </summary>
     /// <remarks>
     /// The tools which read files and those which write them share the folders, so the list shows only once: below the
-    /// tools which read while both are selected.
+    /// first of them which is selected.
     /// </remarks>
-    private bool ShowsSearchFolders(ToolCatalogItem item) => this.SearchFolders is not null && item.Id switch
-    {
-        ToolSelectionRules.FILES_COLLECTION_ID => this.ReadsFiles,
-        ToolSelectionRules.CREATE_FILES_COLLECTION_ID => this.WritesFiles && !(this.ReadsFiles && this.catalog.Any(other => other.Id is ToolSelectionRules.FILES_COLLECTION_ID)),
-        _ => false,
-    };
+    private bool ShowsSearchFolders(ToolCatalogItem item) => this.SearchFolders is not null
+        && item.Id == ToolSelectionRules.COLLECTIONS_USING_FOLDERS.FirstOrDefault(id => this.SelectedToolIds.Contains(id) && this.catalog.Any(other => other.Id == id));
 
     private bool IsSelectable(ToolCatalogItem item) => ToolSelectionRules.IsSelectable(item, this.ProviderConfidence, this.RequiredOutboundDataRestriction.Restriction);
 

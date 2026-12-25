@@ -10,7 +10,7 @@ namespace AIStudio.Tools.Tables;
 /// CsvTextEnd.
 /// </remarks>
 /// <param name="Rows">The rows, each with its line break.</param>
-/// <param name="CheckedRowStarts">Where in the text a row begins with something which is no formula and has to stay as it is, such as the number of a column of numbers.</param>
+/// <param name="CheckedRowStarts">Where in the text a row begins with something which is no formula and has to stay as it is, such as a number.</param>
 internal sealed record TableText(string Rows, IReadOnlySet<int> CheckedRowStarts)
 {
     /// <summary>

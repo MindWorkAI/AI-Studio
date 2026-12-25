@@ -46,7 +46,7 @@ public sealed class CalculateTool(MathComputationService computationService) : I
 
         // No minimum confidence of its own: the Mathematics collection states it, see MathematicsToolCollection.
         SystemPromptInstructions = """
-                                   Use `calculate` for every number beyond simple mental arithmetic, instead of working out digits yourself, and to check a numerical claim before you make it.
+                                   Use `calculate` for every number you work out, however simple the computation looks, and to check a numerical claim before you make it. Never compute in your head. Only a number which another tool computed, such as the result of a formula in a table, needs no second computation.
                                    - It reads plain syntax, not LaTeX. Translate LaTeX first, write every multiplication with `*`, and give each function its arguments in parentheses, e.g., `2*pi*sqrt(x)` for `2\pi\sqrt{x}`.
                                    - `expression` in the result shows how your input was read. Compare it with what you meant.
                                    - Give the decimal with the digits returned, never more. `exact` is the exact value of a rational result.

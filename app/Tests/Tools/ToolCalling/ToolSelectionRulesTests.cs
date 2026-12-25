@@ -3,6 +3,7 @@ using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
 
@@ -26,6 +27,8 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     private const string READ_MAIL = ToolSelectionRules.READ_MAIL_TOOL_ID;
     private const string COUNT_MAILS = ToolSelectionRules.COUNT_MAILS_TOOL_ID;
     private const string MAILBOXES = ToolSelectionRules.MAILBOXES_COLLECTION_ID;
+    private const string CREATE_TABLE = ToolSelectionRules.CREATE_TABLE_TOOL_ID;
+    private const string MATHEMATICS = ToolSelectionRules.MATHEMATICS_COLLECTION_ID;
 
     // A connection of a plugin, whose collection tells the model what the tools reach:
     private const string CONNECTION = "acme_hr";
@@ -62,11 +65,30 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         Assert.That(this.CreateAppRegistry().NormalizeSelection([SEARCH_CONFLUENCE]), Is.EquivalentTo(new[] { SEARCH_CONFLUENCE, READ_WEB_PAGE }), "The search only finds pages; without Read Web Page the model could not open a single result.");
     }
 
+    [Test]
+    public void CreateTableBringsTheWholeMathematicsCollectionAlong()
+    {
+        var registry = this.CreateAppRegistry();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.NormalizeSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, MATHEMATICS }), "A model works numbers out in its head otherwise, and gets them wrong.");
+            Assert.That(registry.ExpandSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }), "A collection is selected as a whole.");
+        }
+    }
+
     [TestCase(READ_WEB_PAGE)]
     [TestCase(WEB_SEARCH)]
+    [TestCase(MATHEMATICS)]
     public void OtherToolsBringNothingAlong(string toolId)
     {
-        Assert.That(this.CreateAppRegistry().NormalizeSelection([toolId]), Is.EquivalentTo(new[] { toolId }), "Only the search of the wiki depends on another tool. The reader in particular does not pull a search in.");
+        Assert.That(this.CreateAppRegistry().NormalizeSelection([toolId]), Is.EquivalentTo(new[] { toolId }), "The dependency goes one way only: the reader does not pull a search in, and nobody who computes has to write a table.");
+    }
+
+    [Test]
+    public void ACompanionBringsNoFurtherToolAlong()
+    {
+        Assert.That(ToolSelectionRules.COMPANION_TOOL_IDS.Values.Where(ToolSelectionRules.COMPANION_TOOL_IDS.ContainsKey), Is.Empty, "A selection is normalized in one pass, which would miss the companion of a companion.");
     }
 
     [Test]
@@ -93,7 +115,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     public void NormalizingTwiceChangesNothing()
     {
         var registry = this.CreateAppRegistry();
-        var once = registry.NormalizeSelection([SEARCH_CONFLUENCE, WEB_SEARCH, READ_MAIL]);
+        var once = registry.NormalizeSelection([SEARCH_CONFLUENCE, WEB_SEARCH, READ_MAIL, CREATE_TABLE]);
 
         Assert.That(registry.NormalizeSelection(once), Is.EquivalentTo(once), "The selection fields normalize whatever they receive, including a selection they normalized themselves a moment ago.");
     }
@@ -127,7 +149,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(catalog.Select(item => item.Id), Is.EquivalentTo(new[] { MAILBOXES, WEB_SEARCH, READ_WEB_PAGE, SEARCH_CONFLUENCE }), "Semantic Search is nobody's to select, and the mail tools are one entry.");
+            Assert.That(catalog.Select(item => item.Id), Is.EquivalentTo(new[] { MAILBOXES, WEB_SEARCH, READ_WEB_PAGE, SEARCH_CONFLUENCE, CREATE_TABLE, MATHEMATICS }), "Semantic Search is nobody's to select, and the mail tools are one entry.");
             Assert.That(mailboxes.Tools.Select(tool => tool.Definition.Id), Is.EqualTo(new[] { SEARCH_MAILS, READ_MAIL, COUNT_MAILS }), "In the order the collection lists them.");
         }
     }
@@ -224,10 +246,13 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         new TestTool(Definition(CONNECTION_SEARCH) with { SystemPromptInstructions = SEARCH_INSTRUCTIONS }));
 
     /// <summary>
-    /// The tools of the app as far as selecting them goes, with the mailbox collection.
+    /// The tools of the app as far as selecting them goes, with the mailbox and the Mathematics collection.
     /// </summary>
     private ToolRegistry CreateAppRegistry() => this.CreateRegistry(
-        [new MailboxToolCollection()],
+        [new MailboxToolCollection(), new MathematicsToolCollection()],
+        new TestTool(Definition(CREATE_TABLE)),
+        new TestTool(Definition(ToolSelectionRules.CALCULATE_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID)),
         new TestTool(Definition(WEB_SEARCH)),
         new TestTool(Definition(READ_WEB_PAGE)),
         new TestTool(Definition(SEARCH_CONFLUENCE)),

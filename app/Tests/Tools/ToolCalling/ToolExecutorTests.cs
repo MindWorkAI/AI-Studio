@@ -492,15 +492,19 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     [TestCase(ToolResultFiltering.NONE)]
     [TestCase(ToolResultFiltering.BY_TOOL)]
     [TestCase(ToolResultFiltering.BY_HOST)]
-    public async Task TheTraceKeepsTheFilesTheToolWrote(ToolResultFiltering filtering)
+    public async Task TheTraceKeepsTheFilesTheToolWroteAndWhatAIStudioComputed(ToolResultFiltering filtering)
     {
         using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
         var file = new WrittenFile { Path = "/home/user/Projekte/Notiz.md", SizeBytes = 42, LastWriteUtc = DateTimeOffset.UnixEpoch, IsByAIAlone = true };
-        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "Written.", WrittenFiles = [file] }) { ResultFiltering = filtering };
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "Written.", WrittenFiles = [file], ComputedFormulas = 67 }) { ResultFiltering = filtering };
 
         var outcome = await this.ExecuteFiltered(tool, runtime);
 
-        Assert.That(outcome.Trace.WrittenFiles, Is.EqualTo(new[] { file }), "The user has to find the file, whoever filters the result.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.WrittenFiles, Is.EqualTo(new[] { file }), "The user has to find the file, whoever filters the result.");
+            Assert.That(outcome.Trace.ComputedFormulas, Is.EqualTo(67));
+        }
     }
 
     [Test]

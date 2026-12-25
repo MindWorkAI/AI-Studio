@@ -1,3 +1,4 @@
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Tables;
 
 namespace AIStudio.Tests.Tools.Tables;
@@ -96,5 +97,52 @@ public sealed class TableTextFormatTests
         Assert.That(TableTextFormat.Of(';', "\n", "de-DE").Write(table, withHeader: false).Guarded, Is.EqualTo($"1;{expected}\n"));
     }
 
-    private static TableData Table(IReadOnlyList<TableColumn> columns, params IReadOnlyList<string>[] rows) => new(columns, rows);
+    [TestCase("de-DE", "Posten;Anteil;Ab;Urteil\n'=B2;-0,3;2026-12-25;'=hoch\n;;;true\n")]
+    [TestCase("en-US", "Posten,Anteil,Ab,Urteil\n'=B2,-0.3,2026-12-25,'=hoch\n,,,true\n")]
+    public void AFormulaLeavesItsResult(string ietfTag, string expected)
+    {
+        var table = new TableData(
+            [new("Posten", TableColumnType.TEXT), new("Anteil", TableColumnType.NUMBER), new("Ab", TableColumnType.DATE), new("Urteil", TableColumnType.FORMULA)],
+            [["=B2", "=-(0.1+0.2)", "=DATE(2026,12,25)", "=\"=\"&\"hoch\""], ["", "=\"\"", "", "=1=1"]]);
+        var computed = new ComputedTable(table,
+        [
+            new(new(2, 2), "-(0.1+0.2)", SpreadsheetCell.Of(-0.30000000000000004)),
+            new(new(2, 3), "DATE(2026,12,25)", SpreadsheetCell.Of(46381)),
+            new(new(2, 4), "\"=\"&\"hoch\"", SpreadsheetCell.OfText("=hoch")),
+            new(new(3, 2), "\"\"", new(SpreadsheetCellKind.TEXT, Text: string.Empty)),
+            new(new(3, 4), "1=1", SpreadsheetCell.Of(true)),
+        ], []);
+
+        Assert.That((TableTextFormat.ForNewFile(isTabSeparated: false, ietfTag) with { RowEnd = "\n" }).Write(computed, withHeader: true).Guarded, Is.EqualTo(expected), "A text which looks like a formula is guarded, whether it was written or computed.");
+    }
+
+    [Test]
+    public void AComputedNumberHasTheDecimalsOfItsFormatAndAWrittenOneItsOwn()
+    {
+        var table = new TableData(
+            [new("Guthaben", TableColumnType.NUMBER, FormatOf("#,##0.00 €")), new("Anteil", TableColumnType.NUMBER, FormatOf("0.0%")), new("Ladung", TableColumnType.NUMBER, FormatOf("0.00E+00")), new("Urteil", TableColumnType.FORMULA, FormatOf("0"))],
+            [["=-1234.5", "=1/3", "=1/3", "=\"hoch\""], ["1234.5678", "0.12345", "1.602176634E-19", ""]]);
+        var computed = new ComputedTable(table,
+        [
+            new(new(2, 1), "-1234.5", SpreadsheetCell.Of(-1234.5)),
+            new(new(2, 2), "1/3", SpreadsheetCell.Of(1.0 / 3)),
+            new(new(2, 3), "1/3", SpreadsheetCell.Of(1.0 / 3)),
+            new(new(2, 4), "\"hoch\"", SpreadsheetCell.OfText("hoch")),
+        ], []);
+
+        Assert.That(TableTextFormat.Of(';', "\n", "de-DE").Write(computed, withHeader: false).Guarded, Is.EqualTo("-1234,50;0,333;0,333333333333333;hoch\n1234,5678;0,12345;1,602176634E-19;\n"));
+    }
+
+    [Test]
+    public void ATextBehindAComputedNegativeNumberNeverBecomesAPartOfAFormula()
+    {
+        var table = new TableData([new("Betrag", TableColumnType.FORMULA), new("Art", TableColumnType.FORMULA)], [["=-12", "=\"5+A1\""]]);
+        var computed = new ComputedTable(table, [new(new(2, 1), "-12", SpreadsheetCell.Of(-12)), new(new(2, 2), "\"5+A1\"", SpreadsheetCell.OfText("5+A1"))], []);
+
+        Assert.That(TableTextFormat.Of(',', "\n", "en-US").Write(computed, withHeader: false).Guarded, Is.EqualTo("-12,'5+A1\n"));
+    }
+
+    private static TableNumberFormat FormatOf(string text) => TableNumberFormat.TryRead(text, out var format) ? format : throw new AssertionException($"The format '{text}' is unknown.");
+
+    private static ComputedTable Table(IReadOnlyList<TableColumn> columns, params IReadOnlyList<string>[] rows) => ComputedTable.WithoutFormulas(new(columns, rows));
 }

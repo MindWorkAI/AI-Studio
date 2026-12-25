@@ -11,7 +11,7 @@ namespace AIStudio.Tools.Tables;
 /// <remarks>
 /// A cell stays a text all the way into the file, since a number as a double would lose digits. In this form, a number has
 /// a point before its decimals, a date looks like 2026-12-25, and a boolean is TRUE_TEXT or FALSE_TEXT. An empty text
-/// stands for an empty cell in a column of any type.
+/// stands for an empty cell in a column of any type, and a formula is as it was written, see IsFormula.
 /// </remarks>
 internal static partial class TableCells
 {
@@ -31,11 +31,30 @@ internal static partial class TableCells
     public const string FALSE_TEXT = "false";
 
     /// <summary>
+    /// Whether a cell is a formula.
+    /// </summary>
+    /// <remarks>
+    /// Neither a number, nor a date, nor a boolean begins with an equals sign. A text may, and stays a text all the same,
+    /// e.g., in a table which explains formulas.
+    /// </remarks>
+    /// <param name="type">The type of its column.</param>
+    /// <param name="cell">The cell.</param>
+    public static bool IsFormula(TableColumnType type, string cell) => type is not TableColumnType.TEXT && cell.StartsWith('=');
+
+    /// <summary>
+    /// Writes the line breaks within a cell the way a spreadsheet does, as a single LF.
+    /// </summary>
+    /// <param name="text">The text of the cell.</param>
+    public static string WithLineBreaksOfSpreadsheets(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+
+    /// <summary>
     /// Checks that a text fits the type of its column.
     /// </summary>
     /// <remarks>
     /// A text which looks almost like a number or a date is not reinterpreted: 1,500 is a different number in English than
-    /// in German, and 03/04/2026 a different day in the United States than in the United Kingdom.
+    /// in German, and 03/04/2026 a different day in the United States than in the United Kingdom.<br/><br/>
+    ///
+    /// Of a formula, only the characters are checked here: whether it can be computed shows with the rest of the table.
     /// </remarks>
     /// <param name="type">The type of the column.</param>
     /// <param name="text">The text.</param>
@@ -50,7 +69,9 @@ internal static partial class TableCells
         if (value.Length == 0)
             return true;
 
-        switch (type)
+        // A formula has to hold nothing but text, whatever its result will be:
+        var expectedType = IsFormula(type, value) ? TableColumnType.TEXT : type;
+        switch (expectedType)
         {
             case TableColumnType.TEXT when HoldsOnlyText(value):
             case TableColumnType.DATE when DateOnly.TryParseExact(value, DATE_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out _):
@@ -70,11 +91,12 @@ internal static partial class TableCells
         }
 
         cell = string.Empty;
-        issue = type switch
+        issue = expectedType switch
         {
             TableColumnType.NUMBER => TableCellIssue.NOT_A_NUMBER,
             TableColumnType.DATE => TableCellIssue.NOT_A_DATE,
             TableColumnType.BOOLEAN => TableCellIssue.NOT_A_BOOLEAN,
+            TableColumnType.FORMULA => TableCellIssue.NOT_A_FORMULA,
             _ => TableCellIssue.CONTROL_CHARACTER,
         };
         return false;

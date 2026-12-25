@@ -26,6 +26,11 @@ internal enum TableCellIssue
     NOT_A_BOOLEAN,
 
     /// <summary>
+    /// The column holds formulas, and the text is none.
+    /// </summary>
+    NOT_A_FORMULA,
+
+    /// <summary>
     /// The column holds texts, and what came for the cell is none, such as a number in JSON.
     /// </summary>
     NOT_A_TEXT,

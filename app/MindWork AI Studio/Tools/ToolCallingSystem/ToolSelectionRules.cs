@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 
@@ -31,6 +33,32 @@ public static class ToolSelectionRules
     public const string CREATE_TABLE_TOOL_ID = "create_table";
     public const string CREATE_FILES_COLLECTION_ID = "create_files";
     public const string DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID = "describe_document_template";
+
+    /// <summary>
+    /// The tools which bring another one along when somebody selects them, because they do half their work without it.
+    /// </summary>
+    /// <remarks>
+    /// Search Confluence only finds pages, which Read Web Page opens. Create Table writes the numbers of a table, which
+    /// a model gets wrong when it works them out in its head, so the Mathematics tools come along to compute them. The
+    /// collection of the other tool is selected as a whole. No tool brings one along which brings yet another one, see
+    /// ToolRegistry.NormalizeSelection.
+    /// </remarks>
+    public static readonly FrozenDictionary<string, string> COMPANION_TOOL_IDS = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [SEARCH_CONFLUENCE_TOOL_ID] = READ_WEB_PAGE_TOOL_ID,
+        [CREATE_TABLE_TOOL_ID] = CALCULATE_TOOL_ID,
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The entries of the tool selection which work with the folders the user chose for a chat, in the order in which
+    /// the first selected one shows the list of these folders.
+    /// </summary>
+    public static readonly IReadOnlyList<string> COLLECTIONS_USING_FOLDERS = [FILES_COLLECTION_ID, CREATE_FILES_COLLECTION_ID, CREATE_TABLE_TOOL_ID];
+
+    /// <summary>
+    /// The entries of the tool selection whose tools write files.
+    /// </summary>
+    public static readonly IReadOnlyList<string> COLLECTIONS_WRITING_FILES = [CREATE_FILES_COLLECTION_ID, CREATE_TABLE_TOOL_ID];
 
     public static string GetMaxToolCallsFinalResponseInstruction() => $"The maximum of {MAX_TOOL_CALLS} tool calls has been reached. No more tools are available. Provide the best possible final answer to the user based on the tool results already available.";
 

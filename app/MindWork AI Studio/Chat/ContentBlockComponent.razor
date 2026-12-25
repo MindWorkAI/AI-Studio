@@ -187,6 +187,13 @@
                                             </MudStack>
                                         </MudButton>
 
+                                        @if (invocation.ComputedFormulas > 0)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mt-1">
+                                                @string.Format(T("Formulas computed by AI Studio: {0}"), invocation.ComputedFormulas.CompactCount())
+                                            </MudText>
+                                        }
+
                                         @if (this.IsToolInvocationExpanded(invocation.Order))
                                         {
                                             @if (!string.IsNullOrWhiteSpace(invocation.StatusMessage))

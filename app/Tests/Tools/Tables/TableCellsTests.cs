@@ -38,10 +38,29 @@ public sealed class TableCellsTests
     [TestCase("NaN")]
     [TestCase("Infinity")]
     [TestCase("n/a")]
-    [TestCase("=1+1")]
+    [TestCase("'=1+1")]
     [TestCase("٤٢")]
     [TestCase("5\n6")]
     public void AnythingElseIsNoNumber(string text) => AssertRefused(TableColumnType.NUMBER, text, TableCellIssue.NOT_A_NUMBER);
+
+    [TestCase(TableColumnType.NUMBER)]
+    [TestCase(TableColumnType.DATE)]
+    [TestCase(TableColumnType.BOOLEAN)]
+    [TestCase(TableColumnType.FORMULA)]
+    public void AFormulaFitsEveryColumnButOneOfTexts(object type)
+    {
+        const string FORMULA = "=IF(B2=\"Größe 日本\",\n1,2)";
+        var columnType = (TableColumnType)type;
+
+        AssertCell(columnType, $" {FORMULA} ", FORMULA);
+        AssertRefused(columnType, "=\"\a\"", TableCellIssue.CONTROL_CHARACTER);
+        AssertCell(TableColumnType.TEXT, $" {FORMULA} ", $" {FORMULA} ");
+    }
+
+    [TestCase("Summe")]
+    [TestCase("42")]
+    [TestCase("SUM(A2:A3)")]
+    public void AnythingElseIsNoFormula(string text) => AssertRefused(TableColumnType.FORMULA, text, TableCellIssue.NOT_A_FORMULA);
 
     [TestCase("2026-12-25", "2026-12-25")]
     [TestCase(" 2028-02-29 ", "2028-02-29")]

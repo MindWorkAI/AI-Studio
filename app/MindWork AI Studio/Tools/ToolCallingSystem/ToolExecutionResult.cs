@@ -111,6 +111,15 @@ public sealed class ToolExecutionResult
     /// </remarks>
     public IReadOnlyList<WrittenFile> WrittenFiles { get; init; } = [];
 
+    /// <summary>
+    /// How many formulas of a table AI Studio computed for the call.
+    /// </summary>
+    /// <remarks>
+    /// The trace of the call keeps the number, and the list of the tool calls shows it, see
+    /// ToolInvocationTrace.ComputedFormulas.
+    /// </remarks>
+    public int ComputedFormulas { get; init; }
+
     public string ToModelContent()
     {
         if (this.JsonContent is not null)

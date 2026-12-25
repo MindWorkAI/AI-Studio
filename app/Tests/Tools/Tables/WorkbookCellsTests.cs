@@ -54,4 +54,15 @@ public sealed class WorkbookCellsTests
             Assert.That(WorkbookCells.Check(TableColumnType.TEXT, "1234567890123456"), Is.EqualTo(TableCellIssue.NONE), "As a text, an ID keeps every digit.");
         }
     }
+
+    [TestCase(0, "A")]
+    [TestCase(25, "Z")]
+    [TestCase(26, "AA")]
+    [TestCase(701, "ZZ")]
+    [TestCase(702, "AAA")]
+    [TestCase(16_383, "XFD")]
+    public void AColumnHasTheNameExcelGivesIt(int index, string expected) => Assert.That(WorkbookCells.ColumnNameOf(index), Is.EqualTo(expected));
+
+    [Test]
+    public void AFormulaIsCheckedOnlyOnceItIsComputed() => Assert.That(WorkbookCells.Check(TableColumnType.DATE, "=A2+1"), Is.EqualTo(TableCellIssue.NONE));
 }

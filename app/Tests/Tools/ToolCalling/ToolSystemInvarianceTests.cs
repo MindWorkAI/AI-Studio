@@ -215,7 +215,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             new TranscribeMediaTool(toolSettingsService, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance),
             new WriteFileTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), NullLogger<WriteFileTool>.Instance),
             new CreateDocumentTool(null!, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, null!, NullLogger<CreateDocumentTool>.Instance),
-            new CreateTableTool(this.SettingsManager, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, NullLogger<CreateTableTool>.Instance),
+            new CreateTableTool(this.SettingsManager, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new DescribeDocumentTemplateTool(this.SettingsManager, null!, NullLogger<DescribeDocumentTemplateTool>.Instance),
         ];
     }

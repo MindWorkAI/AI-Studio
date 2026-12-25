@@ -87,7 +87,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
 
         // No minimum confidence of its own: the Mathematics collection states it, see MathematicsToolCollection.
         SystemPromptInstructions = """
-                                   Use `compute_symbolically` to simplify, expand, or factor an expression, to differentiate or integrate it, to take a limit, or to solve an equation or an inequality, instead of doing the algebra yourself.
+                                   Use `compute_symbolically` to simplify, expand, or factor an expression, to differentiate or integrate it, to take a limit, or to solve an equation or an inequality, also to rearrange a formula for one of its variables. Never do the algebra yourself.
                                    - It reads the same plain syntax as `calculate`, not LaTeX.
                                    - `result` is the answer in plain syntax, and `result_latex` the same for your reply. A `condition` says where the result holds, e.g., `not x - 1 = 0`; mention it.
                                    - When `complete` is false, the tool found no closed form, and `result` still holds the integral, the limit, or the equation. Never present it as an answer; `calculate` gives a definite integral numerically.

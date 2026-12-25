@@ -43,27 +43,36 @@ internal sealed record TableTextFormat(char Separator, char DecimalMark, string 
     /// Writes a table.
     /// </summary>
     /// <remarks>
-    /// Dates stay as they are, since every spreadsheet reads 2026-12-25 as a date, whatever its language.
+    /// Dates stay as they are, since every spreadsheet reads 2026-12-25 as a date, whatever its language. In place of a
+    /// formula stands its result: a spreadsheet would read the formula in its own language, and any other program not at all.
+    /// The file cannot tell how to show a number either, so a computed one has the decimals of its format, but neither
+    /// separators between its thousands nor a currency.
     /// </remarks>
-    /// <param name="table">The table.</param>
+    /// <param name="computed">The table.</param>
     /// <param name="withHeader">Whether the names of the columns come first; not for rows which are added to a file.</param>
-    public TableText Write(TableData table, bool withHeader)
+    public TableText Write(ComputedTable computed, bool withHeader)
     {
+        var table = computed.Table;
         var text = new StringBuilder();
         var checkedRowStarts = new HashSet<int>();
         if (withHeader)
             this.AppendRow(text, checkedRowStarts, [..table.Columns.Select(column => column.Name)], startsWithNumber: false);
 
-        foreach (var row in table.Rows)
+        for (var rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
         {
+            var types = new TableColumnType[table.Columns.Count];
             var fields = new string[table.Columns.Count];
             for (var index = 0; index < fields.Length; index++)
-                fields[index] = table.Columns[index].Type is TableColumnType.NUMBER ? row[index].Replace('.', this.DecimalMark) : row[index];
+            {
+                var cell = computed.CellAt(rowIndex, index);
+                types[index] = cell.Type;
+                fields[index] = cell.Type is TableColumnType.NUMBER ? cell.RoundedText.Replace('.', this.DecimalMark) : cell.Text;
+            }
 
             var start = Array.FindIndex(fields, field => field.Length > 0);
-            var startsWithNumber = start >= 0 && table.Columns[start].Type is TableColumnType.NUMBER;
+            var startsWithNumber = start >= 0 && types[start] is TableColumnType.NUMBER;
             if (startsWithNumber && fields[start].StartsWith('-'))
-                this.SeparateFromNumber(table.Columns, fields, start + 1);
+                this.SeparateFromNumber(types, fields, start + 1);
 
             this.AppendRow(text, checkedRowStarts, fields, startsWithNumber);
         }
@@ -96,10 +105,10 @@ internal sealed record TableTextFormat(char Separator, char DecimalMark, string 
     /// And without a letter anywhere, a formula reaches nothing, see CsvWriter.GuardFormulas. A text which starts like a
     /// formula gets its guard anyway.
     /// </remarks>
-    private void SeparateFromNumber(IReadOnlyList<TableColumn> columns, string[] fields, int position)
+    private void SeparateFromNumber(TableColumnType[] types, string[] fields, int position)
     {
         var next = Array.FindIndex(fields, position, field => field.Length > 0);
-        if (this.Separator is ';' || next < 0 || columns[next].Type is not TableColumnType.TEXT)
+        if (this.Separator is ';' || next < 0 || types[next] is not TableColumnType.TEXT)
             return;
 
         var field = fields[next];

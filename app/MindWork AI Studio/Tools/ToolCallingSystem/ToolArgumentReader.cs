@@ -347,6 +347,18 @@ internal static class ToolArgumentReader
     public static IReadOnlyList<JsonElement> ReadRequiredObjects(JsonElement arguments, string propertyName, string expectation) => ReadRequiredItems(arguments, propertyName, JsonValueKind.Object, "a list of objects", expectation);
 
     /// <summary>
+    /// Reads a list of objects which the model may leave out, such as the values which the formulas of a table use.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="expectation">What the objects hold, completing "must be ...", see ReadRequiredObjects.</param>
+    /// <param name="whenLeftOut">What leaving the argument out does, completing "Leave it out ...".</param>
+    /// <returns>The objects in the order the model named them; none when the argument was left out.</returns>
+    /// <exception cref="ArgumentException">The argument is no list, or holds anything but objects.</exception>
+    public static IReadOnlyList<JsonElement> ReadOptionalObjects(JsonElement arguments, string propertyName, string expectation, string whenLeftOut) =>
+        TryGetArgument(arguments, propertyName, out var value) ? ReadItems(value, propertyName, JsonValueKind.Object, "a list of objects", expectation, whenLeftOut) : [];
+
+    /// <summary>
     /// Reads a list of lists which the model always has to pass, such as the rows of a table.
     /// </summary>
     /// <remarks>
@@ -359,17 +371,18 @@ internal static class ToolArgumentReader
     /// <exception cref="ArgumentException">The argument is missing, no list, or holds anything but lists.</exception>
     public static IReadOnlyList<JsonElement> ReadRequiredLists(JsonElement arguments, string propertyName, string expectation) => ReadRequiredItems(arguments, propertyName, JsonValueKind.Array, "a list of lists", expectation);
 
-    private static List<JsonElement> ReadRequiredItems(JsonElement arguments, string propertyName, JsonValueKind itemKind, string listExpectation, string itemExpectation)
-    {
-        if (!TryGetArgument(arguments, propertyName, out var value))
-            throw new ArgumentException($"Missing required argument '{propertyName}'.");
+    private static List<JsonElement> ReadRequiredItems(JsonElement arguments, string propertyName, JsonValueKind itemKind, string listExpectation, string itemExpectation) => TryGetArgument(arguments, propertyName, out var value)
+        ? ReadItems(value, propertyName, itemKind, listExpectation, itemExpectation, whenLeftOut: null)
+        : throw new ArgumentException($"Missing required argument '{propertyName}'.");
 
+    private static List<JsonElement> ReadItems(JsonElement value, string propertyName, JsonValueKind itemKind, string listExpectation, string itemExpectation, string? whenLeftOut)
+    {
         if (value.ValueKind is not JsonValueKind.Array)
-            throw InvalidArgument(propertyName, value, listExpectation, whenLeftOut: null);
+            throw InvalidArgument(propertyName, value, listExpectation, whenLeftOut);
 
         var items = new List<JsonElement>(value.GetArrayLength());
         foreach (var item in value.EnumerateArray())
-            items.Add(item.ValueKind == itemKind ? item : throw InvalidListValue(propertyName, item, itemExpectation, whenLeftOut: null));
+            items.Add(item.ValueKind == itemKind ? item : throw Refusal($"Every value of argument '{propertyName}' must be {itemExpectation}, but value {items.Count + 1} was {Echo(item)}.", whenLeftOut));
 
         return items;
     }
