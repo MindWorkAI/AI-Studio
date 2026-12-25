@@ -2396,7 +2396,8 @@ CONFIG["SETTINGS"] = {}
 -- Create Document, create_document, saves a Word document or an OpenDocument text, also from a
 -- document template. When the template does not tell where the text goes, the AI task of
 -- DataDocumentTemplateFilling fills it, with the provider and the minimum confidence set there.
--- Create Table, create_table, saves a table as an Excel, CSV, or TSV file. The tools write only into
+-- Create Table, create_table, saves a table as an Excel, CSV, or TSV file. AI Studio computes the
+-- formulas in such a table itself, on the computer of the user. The tools write only into
 -- the folders the user chooses in a chat and into the one of writeFolder, never into the other
 -- folders of fixedFolders. They ask the user before every call, whatever DataTools.ToolApprovalMode
 -- says. An allowance for the rest of a chat, where you permit such allowances, covers only new files

@@ -23,6 +23,7 @@ Key modules:
   - `chunk.rs`, `error.rs` - What every reader yields, and the codes of its failures
   - `outline.rs`, `search.rs`, `phrases.rs` - The outline of a file, and the search in a file
   - `test_support.rs` - The files and helpers the tests of these modules share
+- `spreadsheet_formulas.rs` - Checks and computes the formulas of the tables which a model creates, see "Formulas come from a model"
 - `image.rs` - Prepares images for AI models and for visual briefings; `image/jpeg.rs` reads JPEG images, `image/png.rs` and `image/tiff.rs` large PNG and TIFF images, and `image/file_source.rs` the files, see "Images are read piece by piece"
 - `encryption.rs` - AES-256-CBC encryption for sensitive data
 - `pandoc.rs` - Integration with Pandoc for document conversion
@@ -142,6 +143,18 @@ may be larger than the memory of a small computer. Therefore:
   the pixels do, so count `working_bytes` against the limit as well.
 - Hand a decoder the file as a `FileSource`, and ask `into_failure` afterward: `zune-jpeg` takes a failed read
   for the end of the file, and a photo on a lost network drive would end in gray without any error.
+
+**Formulas come from a model,** so `spreadsheet_formulas.rs` trusts none of them. Nothing can interrupt a
+computation, and the library limits neither its time nor its memory. Therefore:
+
+- `functions.rs` lists the functions a formula may use. Add one only after you checked every point at the top
+  of that file, give it an example in `tests/examples.rs` whose result you compared with LibreOffice, and add
+  it to `TableFormulaFunctions` of the app as well: `FormulaRuntimeAgreementTests` compares both lists.
+- Refuse a formula before anything is computed. `formula.rs` checks what it does, and `effort.rs` how much
+  work and how much text it may lead to. A function with a loop of its own needs a limit there.
+- Every formula gets a result or an issue, never neither: the app writes each formula together with its result.
+- `ironcalc_base` is below 1.0, so read the changes of every update, minor versions included, and run the
+  tests of the examples: a result which changes would change the files of the users.
 
 **The runtime writes no temporary files of its own into the temporary folder of the system,** whose memory
 it would take on many Linux systems, and always in a Flatpak. The .NET app keeps its temporary files in `tmp/`
