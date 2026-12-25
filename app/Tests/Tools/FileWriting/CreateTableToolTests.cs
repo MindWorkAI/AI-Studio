@@ -445,8 +445,25 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
             Assert.That(result["formula_results_left_out"], Is.Null);
             Assert.That((int?)result["text_cells_beginning_with_equals_sign"], Is.EqualTo(1));
             Assert.That(result["inputs_no_formula_uses"]!.ToJsonString(), Is.EqualTo("""["Alt"]"""));
+            Assert.That((string?)result["inputs_sheet"], Is.EqualTo("Inputs"), "The model tells the user where to find the values.");
+            Assert.That(result["inputs_not_in_file"], Is.Null);
             Assert.That(outcome.Trace.ArgumentsJson, Does.Not.Contain("Zinssatz"), "The trace repeats no content.");
             Assert.That((string?)JsonNode.Parse(this.runtime.ComputedTables.Single())!["rows"]![2]![1]!["text"], Is.EqualTo("=ROUND(B2*(1+zinssatz),2)"));
+        }
+    }
+
+    [Test]
+    public async Task TheModelLearnsTheSheetOfTheInputValuesAlsoWhenTheTableTookItsName()
+    {
+        this.runtime.ComputedFormulas = COMPUTED_SALES;
+
+        var outcome = await this.CallAsync("Umsatz.xlsx", SALES_ROWS, columns: SALES_COLUMNS, sheet: "inputs", inputs: SALES_INPUTS);
+
+        using var document = SpreadsheetDocument.Open(this.PathOf("Umsatz.xlsx"), isEditable: false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((string?)JsonNode.Parse(outcome.Content)!["inputs_sheet"], Is.EqualTo("Inputs 2"));
+            Assert.That(document.WorkbookPart!.Workbook!.Descendants<Sheet>().Last().Name?.Value, Is.EqualTo("Inputs 2"));
         }
     }
 
@@ -462,7 +479,30 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         {
             Assert.That(await File.ReadAllTextAsync(this.PathOf("Umsatz.csv")), Is.EqualTo("Jahr,Wert,Urteil\r\n2026,100,\r\n'=B2,102.5,höher\r\n"), outcome.Content);
             Assert.That((int?)JsonNode.Parse(outcome.Content)!["formulas"], Is.EqualTo(2));
+            Assert.That(JsonNode.Parse(outcome.Content)!["inputs_not_in_file"], Is.Null);
             Assert.That(description, Does.EndWith("The number of formulas is [2], and the file will hold only their results."));
+        }
+    }
+
+    /// <summary>
+    /// A user who has an Excel file often wants the same table as a CSV file as well, and the model passes the same call.
+    /// </summary>
+    [TestCase("Umsatz.csv", ',')]
+    [TestCase("Umsatz.tsv", '\t')]
+    public async Task TheSameCallWorksForATextFileWhichLeavesOutTheInputValues(string name, char separator)
+    {
+        this.runtime.ComputedFormulas = COMPUTED_SALES;
+
+        var outcome = await this.CallAsync(name, SALES_ROWS, columns: SALES_COLUMNS, inputs: SALES_INPUTS);
+        var description = await this.DescribeAsync($"Neu {name}", SALES_ROWS, columns: SALES_COLUMNS, inputs: SALES_INPUTS);
+
+        var result = JsonNode.Parse(outcome.Content)!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await File.ReadAllTextAsync(this.PathOf(name)), Is.EqualTo("Jahr,Wert,Urteil\r\n2026,100,\r\n'=B2,102.5,höher\r\n".Replace(',', separator)), outcome.Content);
+            Assert.That(result["inputs_not_in_file"]!.ToJsonString(), Is.EqualTo("""["Zinssatz","Alt"]"""));
+            Assert.That(result["inputs_sheet"], Is.Null);
+            Assert.That(description, Does.EndWith("The number of formulas is [2], and the file will hold only their results. The number of input values is [2], and the file will not hold them."));
         }
     }
 
@@ -564,7 +604,8 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
 
     [TestCase("Neu.csv", """[["a","=1+1"]]""", "append", null, "'append', and 1 of the cells hold a formula")]
     [TestCase("Neu.csv", """[["a","=1+1"],["b","1234567890123456"]]""", null, null, "In an Excel file and in a table with formulas, a number keeps at most 15 digits")]
-    [TestCase("Neu.tsv", """[["a","1"]]""", null, """[{"name":"Zins","type":"number","value":"1"}]""", "Only an Excel file has a sheet with input values")]
+    [TestCase("Neu.tsv", """[["a","1"]]""", "append", """[{"name":"Zins","type":"number","value":"1"}]""", "rows which are added to a file hold none, but argument 'if_exists' was 'append', and argument 'inputs' had 1 values.")]
+    [TestCase("Neu.csv", """[["a","1"]]""", null, """[{"name":"Beginn","type":"date","value":"1899-12-31"}]""", "The input value 'Beginn' cannot be '1899-12-31'.")]
     [TestCase("Neu.xlsx", """[["a","1"]]""", null, """[{"name":"Beginn","type":"date","value":"1899-12-31"}]""", "The input value 'Beginn' cannot be '1899-12-31'.")]
     public async Task WhatFormulasCannotDoIsRefused(string name, string rows, string? ifExists, string? inputs, string expectedText)
     {

@@ -55,8 +55,8 @@ public sealed class TableArgumentsTests
 
     [TestCase("null", "Missing required argument 'rows'")]
     [TestCase("\"a\"", "must be a list of lists")]
-    [TestCase("""["a","1","",""]""", "a list with one string for each column")]
-    [TestCase("""[["a","1","",""],{"cells":["b","2","",""]}]""", "but one was {\"cells\":")]
+    [TestCase("""["0","1","",""]""", """must be a whole row, i.e., a list with one string for each column, such as [["Berlin", "-1234.5"], ["Paris", "9"]] for two rows of two columns, but value 1 was "0".""")]
+    [TestCase("""[["a","1","",""],{"cells":["b","2","",""]}]""", "but value 2 was {\"cells\":")]
     [TestCase("""[[7,"1","",""]]""", "row 1, column 1 ('Artikel'): '7'. A column of the type text takes only strings")]
     [TestCase("""[[true,"1","",""]]""", "row 1, column 1 ('Artikel'): 'true'. A column of the type text takes only strings")]
     [TestCase("""[["\ud83d","1","",""]]""", "row 1, column 1 ('Artikel')")]

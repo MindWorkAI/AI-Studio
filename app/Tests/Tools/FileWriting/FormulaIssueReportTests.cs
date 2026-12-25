@@ -53,6 +53,7 @@ public sealed class FormulaIssueReportTests
     [TestCase(FormulaIssueCode.SYNTAX_ERROR, "", null, "The formula makes no sense.")]
     [TestCase(FormulaIssueCode.NOT_SUPPORTED, "{ }", null, "this part of the formula: { }.")]
     [TestCase(FormulaIssueCode.NOT_SUPPORTED, "", null, "a part of the formula.")]
+    [TestCase(FormulaIssueCode.UNKNOWN_NAME, "Zinssatz", null, "The name 'Zinssatz' belongs neither to a function nor to a value of argument 'inputs'.")]
     [TestCase(FormulaIssueCode.RANGE_NOT_ALLOWED, "=", null, "The result would be several cells")]
     [TestCase(FormulaIssueCode.RANGE_NOT_ALLOWED, "ABS", null, "where ABS takes a single value")]
     public void TheSubjectDecidesAboutTheWords(FormulaIssueCode code, string subject, int? character, string expectedText) => Assert.That(Refuse([new(code, new(2, 2), subject, character, [])]), Does.Contain(expectedText));

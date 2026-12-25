@@ -382,7 +382,7 @@ internal static class ToolArgumentReader
 
         var items = new List<JsonElement>(value.GetArrayLength());
         foreach (var item in value.EnumerateArray())
-            items.Add(item.ValueKind == itemKind ? item : throw InvalidListValue(propertyName, item, itemExpectation, whenLeftOut));
+            items.Add(item.ValueKind == itemKind ? item : throw Refusal($"Every value of argument '{propertyName}' must be {itemExpectation}, but value {items.Count + 1} was {Echo(item)}.", whenLeftOut));
 
         return items;
     }

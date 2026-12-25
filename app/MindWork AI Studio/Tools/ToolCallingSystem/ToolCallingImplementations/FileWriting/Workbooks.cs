@@ -19,7 +19,8 @@ internal static class Workbooks
     /// Checks that an Excel file can hold a table as it is.
     /// </summary>
     /// <remarks>
-    /// A table with formulas has to pass this for a file of any kind, since they compute with its cells as Excel does.
+    /// A table with formulas or input values has to pass this for a file of any kind, since the formulas compute with its
+    /// cells and with these values as Excel does.
     /// </remarks>
     /// <param name="table">The table.</param>
     /// <exception cref="ArgumentException">It cannot.</exception>

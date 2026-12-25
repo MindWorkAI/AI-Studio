@@ -109,8 +109,8 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
                 - In a formula, the columns are A, B, and so on, and row 1 is the header, so the first of the `rows` is row 2: `=B2*C2` in the first one, `=B3*C3` in the next one, and `=SUM(D2:D11)` below ten of them. A formula reads only the cells of its own table and the `inputs`.
                 - Write formulas in the English notation, whatever the language of the user, e.g., `=IF(B2>=0.5,"high","low")`: with the English names of the functions, commas between arguments, and a point before decimals. The spreadsheet shows them in the language of the user. Round amounts of money with `ROUND`.
                 - A formula can use these functions and no others: {string.Join(", ", TableFormulaFunctions.NAMES)}. There is no `TEXT`, since its formats differ from language to language.
-                - An assumption which the user may want to change, such as an interest rate or a growth rate, belongs in the `inputs` of an Excel file, under a name in the language of the user, and the formulas use that name.
-                - A CSV or TSV file holds the results of the formulas instead of the formulas themselves. Rows which are added to a file hold no formulas.
+                - An assumption which the user may want to change, such as an interest rate or a growth rate, belongs in the `inputs`, under a name in the language of the user, and the formulas use that name. An Excel file holds the `inputs` on a sheet of their own, whose name the tool returns.
+                - A CSV or TSV file holds the results of the formulas instead of the formulas themselves, and none of the `inputs`. To save the same table in another format, pass the same `columns`, `rows`, and `inputs` with another extension in `path`. Rows which are added to a file hold no formulas and use no `inputs`.
                 - The tool computes the formulas and returns their results. When you mention a number of the table in your answer, take it from there.{mathematics}
                 - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one table and is always written as a whole.
                 """;
@@ -191,11 +191,16 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
             throw await this.RefuseOtherColumnsAsync(request, target, otherColumns, context.PromptInjectionScope);
 
         var outcome = await TextTables.WriteAsync(plan, request.Mode, access, context.ConfirmedRequirement, logger, token);
-        return this.Report(request, table, outcome, context, new()
+        var details = new JsonObject
         {
             ["separator"] = plan.Format.Separator is TableTextFormat.TAB ? "tab" : plan.Format.Separator.ToString(),
             ["decimal_mark"] = plan.Format.DecimalMark.ToString(),
-        });
+        };
+
+        if (table.InputNames.Count > 0)
+            details["inputs_not_in_file"] = new JsonArray([..table.InputNames.Select(name => JsonValue.Create(name))]);
+
+        return this.Report(request, table, outcome, context, details);
     }
 
     /// <summary>
@@ -220,9 +225,6 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         if (sheet is not null && !WorkbookSheetName.IsValid(sheet))
             throw new ArgumentException($"The name of a sheet holds none of the characters {string.Join(' ', WorkbookSheetName.FORBIDDEN_CHARACTERS.AsEnumerable())}, neither begins nor ends with an apostrophe, and is not '{WorkbookSheetName.RESERVED_NAME}', but argument '{SHEET_ARGUMENT}' was '{TableCellReport.Echo(sheet)}'.");
 
-        if (table.Inputs.Count > 0 && format is TableFileFormat.CSV or TableFileFormat.TSV)
-            throw new ArgumentException($"Only an Excel file has a sheet with input values, but argument '{TableArguments.INPUTS_ARGUMENT}' had {table.Inputs.Count} of them for '{path}'. A formula for any other file holds such a value itself.");
-
         if (format is TableFileFormat.XLSX && mode is FileWriteMode.APPEND)
             throw new ArgumentException($"Rows can be added only to a CSV or TSV file, but argument '{FileWritingToolCalls.IF_EXISTS_ARGUMENT}' was '{FileWritingToolCalls.APPEND}' for the Excel file '{path}'.");
 
@@ -230,7 +232,10 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         if (mode is FileWriteMode.APPEND && formulaCount > 0)
             throw new ArgumentException($"Formulas are computed only in a table which is written as a whole, since they may read all of its rows, but argument '{FileWritingToolCalls.IF_EXISTS_ARGUMENT}' was '{FileWritingToolCalls.APPEND}', and {formulaCount} of the cells hold a formula.");
 
-        if (format is TableFileFormat.XLSX || formulaCount > 0)
+        if (mode is FileWriteMode.APPEND && table.Inputs.Count > 0)
+            throw new ArgumentException($"Only formulas use input values, and rows which are added to a file hold none, but argument '{FileWritingToolCalls.IF_EXISTS_ARGUMENT}' was '{FileWritingToolCalls.APPEND}', and argument '{TableArguments.INPUTS_ARGUMENT}' had {table.Inputs.Count} values.");
+
+        if (format is TableFileFormat.XLSX || formulaCount > 0 || table.Inputs.Count > 0)
             Workbooks.Check(table);
 
         return new(path, table, mode, sheet);
@@ -314,7 +319,13 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     {
         var sheetName = request.Sheet ?? WorkbookSheetName.OfFile(request.Path);
         var outcome = await Workbooks.WriteAsync(table, request.Mode, sheetName, target, disclosureService.PlainDisclosure, access, context.ConfirmedRequirement, logger, token);
-        return this.Report(request, table, outcome, context, new() { ["sheet"] = sheetName });
+        var details = new JsonObject { ["sheet"] = sheetName };
+
+        // The name is in the language of the user, so the model could only guess it:
+        if (table.InputNames.Count > 0)
+            details["inputs_sheet"] = WorkbookInputSheet.NextTo(sheetName).Name;
+
+        return this.Report(request, table, outcome, context, details);
     }
 
     /// <summary>
@@ -351,7 +362,9 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
                 : new(TB("The number of formulas is {0}, and the file will hold only their results."), [ToolCallValue.Of(formulaCount)]);
 
         if (table.Inputs.Count > 0)
-            yield return new(TB("The number of input values, which stand on a sheet of their own, is {0}."), [ToolCallValue.Of(table.Inputs.Count)]);
+            yield return isWorkbook
+                ? new(TB("The number of input values, which stand on a sheet of their own, is {0}."), [ToolCallValue.Of(table.Inputs.Count)])
+                : new(TB("The number of input values is {0}, and the file will not hold them."), [ToolCallValue.Of(table.Inputs.Count)]);
     }
 
     /// <summary>

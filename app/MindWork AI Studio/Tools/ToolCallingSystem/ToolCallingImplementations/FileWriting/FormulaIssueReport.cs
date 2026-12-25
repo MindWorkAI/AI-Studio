@@ -99,7 +99,7 @@ internal sealed class FormulaIssueReport(TableData table)
             FormulaIssueCode.ARGUMENT_MISSING => $"An argument of {subject} is empty.",
             FormulaIssueCode.OTHER_SHEET => "The formula reads another sheet or file, but there is nothing except the cells of this table and the input values, which go by their names.",
             FormulaIssueCode.OUTSIDE_TABLE => $"{subject} lies outside of the table.",
-            FormulaIssueCode.UNKNOWN_NAME => $"The name '{subject}' belongs neither to a function nor to an input value.",
+            FormulaIssueCode.UNKNOWN_NAME => $"The name '{subject}' belongs neither to a function nor to a value of argument '{TableArguments.INPUTS_ARGUMENT}'.",
             FormulaIssueCode.RANGE_NOT_ALLOWED when issue.Subject is "=" => "The result would be several cells, but a formula fills only its own.",
             FormulaIssueCode.RANGE_NOT_ALLOWED => $"There are several cells where {subject} takes a single value.",
             FormulaIssueCode.RANGE_REQUIRED => $"There is a value where {subject} takes cells.",

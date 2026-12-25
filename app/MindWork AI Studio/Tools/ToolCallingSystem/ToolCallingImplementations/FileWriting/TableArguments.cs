@@ -46,9 +46,14 @@ internal static class TableArguments
     private const string FORMULA = "formula";
 
     private const string COLUMN_EXPECTATION = $"an object with the string '{NAME_PROPERTY}' and with {TEXT}, {NUMBER}, {DATE}, {BOOLEAN}, or {FORMULA} as its '{TYPE_PROPERTY}'";
-    private const string ROW_EXPECTATION = """a list with one string for each column, e.g., ["2026-12-25", "-1234.5"]""";
+    private const string ROW_EXPECTATION = $"a whole row, i.e., a list with one string for each column, such as {EXAMPLE_ROWS} for two rows of two columns";
 
     private const string INPUT_EXPECTATION = $"an object with the strings '{NAME_PROPERTY}', which is not empty, and '{VALUE_PROPERTY}', and with {TEXT}, {NUMBER}, {DATE}, or {BOOLEAN} as its '{TYPE_PROPERTY}'";
+
+    /// <summary>
+    /// Two rows: with a single one, a model may take the list of the rows for the row itself.
+    /// </summary>
+    private const string EXAMPLE_ROWS = """[["Berlin", "-1234.5"], ["Paris", "9"]]""";
 
     private const int MAX_EXAMPLES = 5;
 
@@ -64,8 +69,8 @@ internal static class TableArguments
         .RequiredObjectArray(COLUMNS_ARGUMENT, "The columns of the table, in their order. Their names become the header.", ToolParameterSchemaBuilder.Create()
             .RequiredString(NAME_PROPERTY, "The name of the column in the header: a single line, which may be empty, e.g., above the names of the rows.")
             .RequiredEnum(TYPE_PROPERTY, $"What the cells of the column hold. {NUMBER}: numbers to compute with, such as amounts. {DATE}: days. {BOOLEAN}: true or false. {FORMULA}: formulas whose results are texts. {TEXT}: everything else, also IDs, postal codes, and phone numbers.", COLUMN_TYPES))
-        .RequiredStringLists(ROWS_ARGUMENT, """The rows below the header, in their order. Every row is a list with exactly one string for each column, in the order of the columns, e.g., ["2026-12-25", "-1234.5"]. A number has a point before its decimals and no separators between its thousands. A date looks like 2026-12-25. A boolean is true or false. An empty string leaves the cell empty. In a column of any type but text, a cell may hold a formula instead, e.g., =B2*C2, in which row 1 is the header and the first of these rows is row 2.""")
-        .OptionalObjectArray(INPUTS_ARGUMENT, "Optional, only for an Excel file: values which formulas use by their names, and which the user may want to change in the file, such as an interest rate. They stand on a sheet of their own.", ToolParameterSchemaBuilder.Create()
+        .RequiredStringLists(ROWS_ARGUMENT, $"The rows below the header, in their order. Every row is a list of its own with exactly one string for each column, in the order of the columns, e.g., {EXAMPLE_ROWS} for two rows of two columns. A number has a point before its decimals and no separators between its thousands. A date looks like 2026-12-25. A boolean is true or false. An empty string leaves the cell empty. In a column of any type but text, a cell may hold a formula instead, e.g., =B2*C2, in which row 1 is the header and the first of these rows is row 2.")
+        .OptionalObjectArray(INPUTS_ARGUMENT, "Optional: values which formulas use by their names, and which the user may want to change, such as an interest rate. An Excel file holds them on a sheet of their own. A CSV or TSV file does not hold them, only the results of the formulas.", ToolParameterSchemaBuilder.Create()
             .RequiredString(NAME_PROPERTY, "The name, which the formulas use in place of a cell, e.g., =B2*InterestRate. It begins with a letter, holds only letters, digits, and underscores, and does not look like a cell, such as Q1.")
             .RequiredEnum(TYPE_PROPERTY, "What the value is, as for a column.", INPUT_TYPES)
             .RequiredString(VALUE_PROPERTY, "The value, written like a cell of that type. It is neither empty nor a formula."));
