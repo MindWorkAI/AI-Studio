@@ -218,7 +218,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         var readFile = new ReadFileTool(null!, null!, null!, null!, null!, NullLogger<ReadFileTool>.Instance).GetDefinition();
         var searchInFile = new SearchInFileTool(null!, null!, null!, null!, null!, NullLogger<SearchInFileTool>.Instance).GetDefinition();
         var readImage = new ReadImageTool(null!, null!, null!, null!, null!, NullLogger<ReadImageTool>.Instance).GetDefinition();
-        var transcribeMedia = new TranscribeMediaTool(null!, null!, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance).GetDefinition();
+        var transcribeMedia = new TranscribeMediaTool(null!, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance).GetDefinition();
 
         using (Assert.EnterMultipleScope())
         {

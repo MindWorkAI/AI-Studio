@@ -170,10 +170,11 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <param name="requirement">How firmly the call insists on being confirmed with these arguments, see GetCallApprovalRequirementAsync.</param>
     /// <param name="chatThread">The chat the call was made in.</param>
     /// <param name="provider">The provider the call came from.</param>
+    /// <param name="runnableTools">The tools offered in the request of the call.</param>
     /// <param name="recordInto">The answer which lists what the filter removed from the message of a refusal, or null.</param>
     /// <param name="token">The cancellation token of the request.</param>
     /// <returns>The call for the confirmation, or its refusal.</returns>
-    public async Task<ToolCallProposal> ProposeCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ToolApprovalRequirement requirement, ChatThread chatThread, IProvider provider, IPromptInjectionRecorder? recordInto, CancellationToken token)
+    public async Task<ToolCallProposal> ProposeCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ToolApprovalRequirement requirement, ChatThread chatThread, IProvider provider, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools, IPromptInjectionRecorder? recordInto, CancellationToken token)
     {
         JsonDocument document;
         try
@@ -189,27 +190,27 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         await using var reportingScope = promptInjectionGuardService.BeginAction(recordInto: recordInto);
         using (document)
         {
-            var isToolAsked = false;
+            // Set as soon as the tool is asked, so a message without it is our own:
+            ToolCallDescriptionContext? context = null;
             ToolCallDescription? description = null;
             try
             {
                 CheckMayRun(implementation, chatThread);
-                var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, reportingScope);
-                isToolAsked = true;
+                context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, runnableTools, reportingScope);
                 description = await implementation.DescribeCallAsync(document.RootElement, context, token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
                 throw;
             }
-            catch (ArgumentException exception)
+            catch (Exception exception) when (exception is ArgumentException or FileUnreadableException)
             {
-                // The readers of the tool refuse the arguments, and the run would refuse them the same way:
-                return ToolCallProposal.Refused(new ToolCallRefusal(ToolInvocationTraceStatus.ERROR, await this.FilterMessageAsync(implementation, exception.Message, isToolAsked, reportingScope)));
+                // The readers of the tool refuse the arguments, or the file they name, and the run would refuse them the same way:
+                return ToolCallProposal.Refused(new ToolCallRefusal(ToolInvocationTraceStatus.ERROR, await this.FilterMessageAsync(implementation, exception.Message, context is not null, reportingScope)));
             }
             catch (ToolExecutionBlockedException exception)
             {
-                return ToolCallProposal.Refused(new ToolCallRefusal(ToolInvocationTraceStatus.BLOCKED, await this.FilterMessageAsync(implementation, exception.Message, isToolAsked, reportingScope), GetErrorCode(implementation, exception)));
+                return ToolCallProposal.Refused(new ToolCallRefusal(ToolInvocationTraceStatus.BLOCKED, await this.FilterMessageAsync(implementation, exception.Message, context is not null, reportingScope), GetErrorCode(implementation, exception)));
             }
             catch (Exception exception)
             {
@@ -218,7 +219,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
 
             // What the user sees of the arguments when the tool says nothing itself, read without the rules of a run:
             description ??= DescribeArguments(FormatTraceArguments(argumentsJson, implementation));
-            var adjustment = await this.FindCallAdjustmentAsync(definition, implementation, document.RootElement, chatThread, provider, reportingScope, token);
+            var adjustment = context is null ? null : await this.FindCallAdjustmentAsync(definition, implementation, document.RootElement, context, token);
             return ToolCallProposal.ToConfirm(new ProposedToolCall(argumentsJson, requirement, description, adjustment));
         }
     }
@@ -253,25 +254,18 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="implementation">The implementation of the tool.</param>
     /// <param name="arguments">The arguments of the call.</param>
-    /// <param name="chatThread">The chat the call was made in.</param>
-    /// <param name="provider">The provider the call came from.</param>
-    /// <param name="reportingScope">The action in which the call is prepared.</param>
+    /// <param name="context">What the tool described the call with.</param>
     /// <param name="token">The cancellation token of the request.</param>
     /// <returns>What the user may change, or null when nothing.</returns>
-    private async Task<ToolCallAdjustment?> FindCallAdjustmentAsync(ToolDefinition definition, IToolImplementation implementation, JsonElement arguments, ChatThread chatThread, IProvider provider, PromptInjectionReportingScope reportingScope, CancellationToken token)
+    private async Task<ToolCallAdjustment?> FindCallAdjustmentAsync(ToolDefinition definition, IToolImplementation implementation, JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token)
     {
         try
         {
-            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, reportingScope);
             return await implementation.GetCallAdjustmentAsync(arguments, context, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             throw;
-        }
-        catch (Exception exception) when (exception is ArgumentException or ToolExecutionBlockedException)
-        {
-            return null;
         }
         catch (Exception exception)
         {
@@ -305,14 +299,14 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
-            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider);
+            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, runnableTools: []);
             return ToolApprovalRules.StricterOf(requirement, await implementation.GetCallApprovalRequirementAsync(document.RootElement, context, token));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             throw;
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException or ToolExecutionBlockedException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException or FileUnreadableException or ToolExecutionBlockedException)
         {
             return requirement;
         }
@@ -326,7 +320,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <summary>
     /// What a tool needs to describe a call, to say what the user may change about it, or whether it has to be confirmed by itself.
     /// </summary>
-    private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider, PromptInjectionReportingScope? reportingScope = null)
+    private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools, PromptInjectionReportingScope? reportingScope = null)
     {
         var settingsManager = Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
         return new ToolCallDescriptionContext
@@ -335,6 +329,8 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             Provider = provider,
             ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
             MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
+            OfferedToolDefinitions = runnableTools.Select(tool => tool.Definition).ToList(),
+            SettingsManager = settingsManager,
             SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
             PromptInjectionScope = reportingScope,
         };

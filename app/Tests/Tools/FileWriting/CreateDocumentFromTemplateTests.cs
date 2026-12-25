@@ -269,12 +269,13 @@ public sealed class CreateDocumentFromTemplateTests : ToolRegistryTestBase
         arguments["path"] = "Ablage/Protokoll.odt";
 
         var outcome = await this.CallAsync(arguments);
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.CreateTool(), arguments.ToJsonString(), DescribedToolCall.Context(chatThread: this.chat));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(CodeOf(outcome), Is.EqualTo(FileWritingErrorCodes.UNSUPPORTED_FORMAT));
             Assert.That(MessageOf(outcome), Does.Contain($"'{MINUTES}'").And.Contain("'Ablage/Protokoll.odt' is none"));
-            Assert.That(await this.CreateTool().GetCallAdjustmentAsync(DescribedToolCall.Arguments(arguments.ToJsonString()), DescribedToolCall.Context(chatThread: this.chat)), Is.Null, "No other folder helps.");
+            Assert.That(beforehand, Is.EqualTo(MessageOf(outcome)), "No other folder helps, so nobody is asked.");
         }
     }
 

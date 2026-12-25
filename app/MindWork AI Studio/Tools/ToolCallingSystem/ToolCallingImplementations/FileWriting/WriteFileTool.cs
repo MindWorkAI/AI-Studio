@@ -121,13 +121,8 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
     public async ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-
-        // Such a file is refused in every folder:
-        if (BinaryFiles.IsBinary(request.Path))
-            return null;
-
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
-        return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, access);
+        return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, request.Mode, access);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
@@ -165,17 +160,11 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
     /// </summary>
     /// <param name="request">The file, as ReadRequest read it.</param>
     /// <param name="access">Where the tools may write.</param>
+    /// <exception cref="ToolExecutionBlockedException">The tool refuses the call.</exception>
     internal static ToolCallDescription DescribeRequest(WriteFileRequest request, FileWritingAccess access)
     {
-        try
-        {
-            var plan = Plan(request, access);
-            return new(FileWritingToolCalls.Describe(plan, CountBytes(request, plan.Target)));
-        }
-        catch (ToolExecutionBlockedException exception) when (exception.ErrorCode is FileWritingErrorCodes.EXISTS)
-        {
-            return new([FileWritingToolCalls.DescribeExisting(access.ResolveTarget(request.Path))]);
-        }
+        var plan = Plan(request, access);
+        return new(FileWritingToolCalls.Describe(plan, CountBytes(request, plan.Target)));
     }
 
     /// <summary>

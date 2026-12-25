@@ -109,8 +109,12 @@ public sealed class AskAboutAttachedImageTool(AttachedImageService attachedImage
     /// </remarks>
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
+        this.CheckImagesDescribed();
         var request = ReadRequest(arguments, AttachedImageService.ImagesOf(context.ChatThread));
         var choice = attachedImageService.PreviewProvider(context.Provider.ConfiguredProviderId, context.ProviderConfidence, context.ChatThread);
+        if (!choice.HasProvider)
+            throw NoProvider();
+
         return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(
         [
             new ToolCallSentence(TB("The AI wants to know more about the attached image '{0}'."), [ToolCallValue.OfPath(request.Image.Attachment.FilePath)]),
@@ -120,26 +124,29 @@ public sealed class AskAboutAttachedImageTool(AttachedImageService attachedImage
     }
 
     /// <summary>
+    /// Refuses the call when somebody changed the app settings since the tool was offered.
+    /// </summary>
+    /// <exception cref="ToolExecutionBlockedException">The app settings let no model describe attached images.</exception>
+    private void CheckImagesDescribed()
+    {
+        if (!attachedImageService.DescribesImages)
+            throw new ToolExecutionBlockedException(TB("The app settings no longer let an AI model describe the attached images, so AI Studio did not ask about the image."));
+    }
+
+    private static ToolExecutionBlockedException NoProvider() => new(TB("None of the configured AI models may look at this image right now, so AI Studio did not ask about it."));
+
+    /// <summary>
     /// Tells who would look at the image.
     /// </summary>
     /// <param name="choice">The provider which would look at it.</param>
     /// <param name="hidesModelIdentity">Whether nobody may learn which model answers in the chat. Often, the same one looks at the image.</param>
-    private static ToolCallSentence DescribeRecipient(AIOperationProviderChoice choice, bool hidesModelIdentity)
-    {
-        if (!choice.HasProvider)
-            return new ToolCallSentence(TB("None of the configured AI models may look at this image right now, so AI Studio will not send it."));
-
-        return hidesModelIdentity
-            ? new ToolCallSentence(TB("AI Studio sends the image to an AI model, which answers the question."))
-            : new ToolCallSentence(TB("AI Studio sends the image to the model '{0}' of the provider '{1}', which answers the question."), [ToolCallValue.Of(choice.Provider.Model.ToString()), ToolCallValue.Of(choice.Provider.InstanceName)]);
-    }
+    private static ToolCallSentence DescribeRecipient(AIOperationProviderChoice choice, bool hidesModelIdentity) => hidesModelIdentity
+        ? new ToolCallSentence(TB("AI Studio sends the image to an AI model, which answers the question."))
+        : new ToolCallSentence(TB("AI Studio sends the image to the model '{0}' of the provider '{1}', which answers the question."), [ToolCallValue.Of(choice.Provider.Model.ToString()), ToolCallValue.Of(choice.Provider.InstanceName)]);
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        // Somebody may have changed the app settings since the tool was offered:
-        if (!attachedImageService.DescribesImages)
-            throw new ToolExecutionBlockedException(TB("The app settings no longer let an AI model describe the attached images, so AI Studio did not ask about the image."));
-
+        this.CheckImagesDescribed();
         var request = ReadRequest(arguments, AttachedImageService.ImagesOf(context.ChatThread));
         var room = await contextWindowRoom.MeasureAsync(context, token);
         if (room.Tokens < ImageToolResults.LEAST_ROOM_TOKENS)
@@ -166,7 +173,7 @@ public sealed class AskAboutAttachedImageTool(AttachedImageService attachedImage
                 break;
 
             case ImageDescriptionIssue.NO_PROVIDER:
-                throw new ToolExecutionBlockedException(TB("None of the configured AI models may look at this image right now, so AI Studio did not ask about it."));
+                throw NoProvider();
 
             case ImageDescriptionIssue.IMAGE_NOT_PREPARED:
                 throw ImageToolResults.UnreadableImage(outcome.ImageError);

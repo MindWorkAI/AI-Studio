@@ -369,8 +369,29 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
     /// </remarks>
     public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var offered = await this.GetOfferedDataSourcesAsync(context.Provider, context.ChatThread);
+        var offered = await this.GetSearchableDataSourcesAsync(context.Provider, context.ChatThread);
         return DescribeRequest(ReadRequest(arguments, offered.Searchable));
+    }
+
+    /// <summary>
+    /// Checks the data sources of a call again, the same way as when they were offered.
+    /// </summary>
+    /// <remarks>
+    /// Rounds may have passed since then. Meanwhile, the user may have changed the data sources of the chat, or the server
+    /// of an ERI data source its rules. A server may also have become unreachable, and a search of nothing but such data
+    /// sources finds nothing.
+    /// </remarks>
+    /// <param name="provider">The provider the call came from.</param>
+    /// <param name="thread">The chat thread.</param>
+    /// <returns>The data sources, at least one of which can be searched.</returns>
+    /// <exception cref="ToolExecutionBlockedException">No data source can be searched.</exception>
+    private async Task<OfferedDataSources> GetSearchableDataSourcesAsync(IProvider provider, ChatThread thread)
+    {
+        var offered = await this.GetOfferedDataSourcesAsync(provider, thread);
+        if (!offered.IsSearchable)
+            throw new ToolExecutionBlockedException(TB("None of the data sources of this chat can be searched right now."));
+
+        return offered;
     }
 
     /// <summary>
@@ -382,12 +403,9 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
         var query = ToolCallValue.Of(request.Query);
         List<ToolCallSentence> sentences =
         [
-            request.DataSources.Count switch
-            {
-                0 => new(TB("The AI wants to search the data sources of this chat for '{0}', but none of them can be searched right now."), [query]),
-                1 => new(TB("The AI wants to search the data source '{0}' for '{1}'."), [ToolCallValue.Of(request.DataSources[0].Name), query]),
-                _ => new(TB("The AI wants to search the data sources {0} for '{1}'."), [ToolCallValue.List([..request.DataSources.Select(dataSource => dataSource.Name)]), query]),
-            }
+            request.DataSources is [var onlyDataSource]
+                ? new(TB("The AI wants to search the data source '{0}' for '{1}'."), [ToolCallValue.Of(onlyDataSource.Name), query])
+                : new(TB("The AI wants to search the data sources {0} for '{1}'."), [ToolCallValue.List([..request.DataSources.Select(dataSource => dataSource.Name)]), query])
         ];
 
         if (request.Page > 1)
@@ -398,15 +416,7 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        //
-        // Rounds may have passed since the data sources were offered. Meanwhile, the user may have
-        // changed the data sources of the chat, or the server of an ERI data source its rules, so
-        // they are checked again, the same way as when they were offered:
-        //
-        var offered = await this.GetOfferedDataSourcesAsync(context.Provider, context.ChatThread);
-        if (offered.IsEmpty)
-            throw new ToolExecutionBlockedException(TB("None of the data sources of this chat can be searched right now."));
-
+        var offered = await this.GetSearchableDataSourcesAsync(context.Provider, context.ChatThread);
         var request = ReadRequest(arguments, offered.Searchable);
 
         // They were never searched, so they raise none of the chat's requirements below:

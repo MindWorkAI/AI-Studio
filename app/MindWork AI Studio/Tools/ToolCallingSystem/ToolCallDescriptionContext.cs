@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -36,6 +37,16 @@ public sealed class ToolCallDescriptionContext
     /// For a tool which hands what it reads to another model, such as Read Image, and names that model beforehand.
     /// </remarks>
     public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+
+    /// <summary>
+    /// The tools offered in the request of the call, see ToolExecutionContext.OfferedToolDefinitions.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which refuses the call because another one does this, such as Read File for an image.
+    /// </remarks>
+    public IReadOnlyList<ToolDefinition> OfferedToolDefinitions { get; init; } = [];
+
+    public required SettingsManager SettingsManager { get; init; }
 
     /// <summary>
     /// The settings of the tool, as a call reads them.

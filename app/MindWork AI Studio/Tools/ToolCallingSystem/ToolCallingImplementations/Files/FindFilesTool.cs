@@ -239,9 +239,28 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var exclusions = FilesToolSettings.ReadExclusions(context.SettingsValues);
-        var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
+        var roots = GetSearchableRoots(context.SettingsValues, context.ChatThread);
         var request = ReadRequest(arguments, roots.Roots, exclusions, context.TimeZone);
         return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request, context.TimeZone));
+    }
+
+    /// <summary>
+    /// Finds the folders to search again, the same way as when the tool was offered.
+    /// </summary>
+    /// <remarks>
+    /// The user may have changed the folders of the chat or the settings meanwhile, or a folder may be gone.
+    /// </remarks>
+    /// <param name="settingsValues">The settings of the tool.</param>
+    /// <param name="chatThread">The chat the call was made in.</param>
+    /// <returns>The folders, at least one of which can be searched.</returns>
+    /// <exception cref="ToolExecutionBlockedException">No folder can be searched.</exception>
+    private static FileSearchRootSet GetSearchableRoots(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread)
+    {
+        var roots = FilesRoots.Resolve(settingsValues, chatThread, FolderList.HomeFolder);
+        if (roots.Roots.Count == 0)
+            throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be searched right now."));
+
+        return roots;
     }
 
     /// <inheritdoc />
@@ -326,12 +345,9 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
         var patterns = ToolCallValue.List(request.NamePatterns);
         List<ToolCallSentence> sentences =
         [
-            request.Starts.Count switch
-            {
-                0 => new(TB("The AI wants to search for files named {0}, but none of the folders can be searched right now."), [patterns]),
-                1 => new(TB("The AI wants to search the folder '{0}' for files named {1}."), [ToolCallValue.OfPath(request.Starts[0].FolderPath), patterns]),
-                _ => new(TB("The AI wants to search the folders {0} for files named {1}."), [ToolCallValue.ListOfPaths([..request.Starts.Select(start => start.FolderPath)]), patterns]),
-            }
+            request.Starts is [var start]
+                ? new(TB("The AI wants to search the folder '{0}' for files named {1}."), [ToolCallValue.OfPath(start.FolderPath), patterns])
+                : new(TB("The AI wants to search the folders {0} for files named {1}."), [ToolCallValue.ListOfPaths([..request.Starts.Select(folder => folder.FolderPath)]), patterns])
         ];
 
         if (request.ModifiedFromUtc is { } modifiedFromUtc)
@@ -351,16 +367,9 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Promp
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        //
-        // The folders are found again, the same way as when the tool was offered: the user may have
-        // changed the folders of the chat or the settings meanwhile, or a folder may be gone:
-        //
         var timeZone = TimeZoneInfo.Local;
         var exclusions = FilesToolSettings.ReadExclusions(context.SettingsValues);
-        var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
-        if (roots.Roots.Count == 0)
-            throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be searched right now."));
-
+        var roots = GetSearchableRoots(context.SettingsValues, context.ChatThread);
         var request = ReadRequest(arguments, roots.Roots, exclusions, timeZone);
         var searchResult = await LocalFileSearch.SearchAsync(request, token);
 

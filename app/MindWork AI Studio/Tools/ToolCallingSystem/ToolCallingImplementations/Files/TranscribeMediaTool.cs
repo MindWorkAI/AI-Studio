@@ -1,6 +1,5 @@
 using System.Text.Json;
 
-using AIStudio.Settings;
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.Media;
@@ -27,7 +26,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// The result is the beginning of the transcript, read through the filter of the runtime as every other file, and the
 /// arguments with which Read File reads on, see FilePartReading.
 /// </remarks>
-public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService, SettingsManager settingsManager, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<TranscribeMediaTool> logger) : IToolImplementation
+public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<TranscribeMediaTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(TranscribeMediaTool).Namespace, nameof(TranscribeMediaTool));
 
@@ -156,9 +155,9 @@ public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService,
     /// </remarks>
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
-        var recording = ReadRecording(arguments, roots.Roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
-        var provider = transcripts.GetUsableProvider(FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, FilesToolReading.RequirementsOf(settingsManager, recording)));
+        var recording = ReadRecording(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var dataSources = FilesToolReading.DataSourcesOf(context, recording);
+        var provider = transcripts.GetUsableProvider(FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, dataSources));
 
         List<ToolCallSentence> sentences = [new(TB("The AI wants to get the transcript of the recording '{0}'."), [ToolCallValue.OfPath(recording.FullPath)])];
         if (provider is null)

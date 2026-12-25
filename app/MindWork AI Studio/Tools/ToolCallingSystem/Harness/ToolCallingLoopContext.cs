@@ -109,7 +109,7 @@ public sealed class ToolCallingLoopContext
             return isToolAllowed ? ToolCallApproval.NOBODY_TO_CONFIRM_THIS_CALL : ToolCallApproval.NOBODY_TO_CONFIRM;
 
         // A question about a call which its tool refuses would only cost the user a click, so the model learns it right away:
-        var proposal = await this.ToolExecutor.ProposeCallAsync(definition, implementation, argumentsJson, requirement, this.ChatThread, this.Provider, this.CurrentAssistantContent, token);
+        var proposal = await this.ToolExecutor.ProposeCallAsync(definition, implementation, argumentsJson, requirement, this.ChatThread, this.Provider, this.RunnableTools, this.CurrentAssistantContent, token);
         if (proposal.IsRefused)
             return ToolCallApproval.RefusedByTool(proposal.Refusal);
 
@@ -121,7 +121,7 @@ public sealed class ToolCallingLoopContext
             ProposeChangedCallAsync = async changedArgumentsJson =>
             {
                 var changedRequirement = await this.ToolExecutor.GetCallApprovalRequirementAsync(definition, implementation, changedArgumentsJson, this.ChatThread, this.Provider, token);
-                return await this.ToolExecutor.ProposeCallAsync(definition, implementation, changedArgumentsJson, changedRequirement, this.ChatThread, this.Provider, this.CurrentAssistantContent, token);
+                return await this.ToolExecutor.ProposeCallAsync(definition, implementation, changedArgumentsJson, changedRequirement, this.ChatThread, this.Provider, this.RunnableTools, this.CurrentAssistantContent, token);
             },
             Policy = this.ToolApproval,
         };

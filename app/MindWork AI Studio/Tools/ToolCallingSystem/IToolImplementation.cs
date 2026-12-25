@@ -219,10 +219,11 @@ public interface IToolImplementation
     /// actually uses, such as the number of results after the limit of the tool, or the language of the settings
     /// when the model named none. Only then can the description not tell something else than what runs.<br/><br/>
     /// A call the tool will refuse throws the exception ExecuteAsync throws, from the same method: an ArgumentException for
-    /// arguments it cannot use, a ToolExecutionBlockedException for what it does not allow. The user is then not asked, and
-    /// the model reads the refusal right away, without a run. So refuse here whatever the tool can tell beforehand, except
-    /// what costs much to find out, such as asking a server. The model learns the reason without anybody confirming it, so it
-    /// must not tell what the call was to be confirmed for, such as the content of a file.<br/><br/>
+    /// arguments it cannot use, a FileUnreadableException for a file it does not read, a ToolExecutionBlockedException for
+    /// what it does not allow. The user is then not asked, and the model reads the refusal right away, without a run. So
+    /// refuse here whatever the tool can tell beforehand, except what costs much to find out, such as asking a server. The
+    /// model learns the reason without anybody confirming it, so it must not tell what the call was to be confirmed for,
+    /// such as the content of a file.<br/><br/>
     /// A tool which describes nothing returns null, and the confirmation lists the arguments as the model sent them, with
     /// those masked which SensitiveTraceArgumentNames names. The description of a tool shows what the user needs to decide,
     /// also an argument the trace masks: the request of a confirmation is never stored.<br/><br/>

@@ -17,12 +17,18 @@ namespace AIStudio.Tests.Tools.ToolCalling;
 [TestFixture]
 public sealed class ReadWebPageCallDescriptionTests
 {
+    // The model chooses the addresses here, which only the free address choice allows:
+    private static readonly Dictionary<string, string> ANY_ADDRESS = new(StringComparer.Ordinal)
+    {
+        ["freeAddressChoice"] = nameof(FreeAddressChoice.ON),
+    };
+
     private readonly IToolImplementation tool = new ReadWebPageTool(null!, null!, null!, NullLogger<ReadWebPageTool>.Instance);
 
     [Test]
     public async Task ACallNamesThePageAndItsServer()
     {
-        var description = await this.tool.DescribeCallAsync(Arguments("""{"url":"https://www.example.org/reports/2026?lang=de#summary"}"""), Context());
+        var description = await this.tool.DescribeCallAsync(Arguments("""{"url":"https://www.example.org/reports/2026?lang=de#summary"}"""), Context(ANY_ADDRESS));
 
         Assert.That(Show(description), Is.EqualTo("The AI wants to read the web page '[https://www.example.org/reports/2026?lang=de#summary]'. To do so, AI Studio contacts the server '[www.example.org]'."));
     }
@@ -31,9 +37,17 @@ public sealed class ReadWebPageCallDescriptionTests
     public async Task AServerWhoseNameOnlyLooksFamiliarShowsItsAsciiName()
     {
         // The first letter is a Cyrillic а, not a Latin a:
-        var description = await this.tool.DescribeCallAsync(Arguments("""{"url":"https://аpple.com/login"}"""), Context());
+        var description = await this.tool.DescribeCallAsync(Arguments("""{"url":"https://аpple.com/login"}"""), Context(ANY_ADDRESS));
 
         Assert.That(Show(description), Does.EndWith("To do so, AI Studio contacts the server '[xn--pple-43d.com]'."));
+    }
+
+    [Test]
+    public async Task NobodyIsAskedAboutAnAddressWhichTheModelMadeUpWhileItMayChooseNone()
+    {
+        var refusal = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(this.tool, """{"url":"https://made-up.example/?question=budget"}""", Context());
+
+        Assert.That(refusal, Does.StartWith("Free address choice is off").And.Not.Contain("made-up"));
     }
 
     [TestCase("""{"url":"ftp://example.org/file"}""", TestName = "An address other than HTTP or HTTPS is refused")]

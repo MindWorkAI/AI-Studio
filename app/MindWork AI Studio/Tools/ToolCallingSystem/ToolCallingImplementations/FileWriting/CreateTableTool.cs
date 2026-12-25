@@ -127,20 +127,15 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     {
         var request = ReadRequest(arguments);
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
-        return await this.DescribeRequestAsync(request, access, I18N.I.Culture.Name, token);
+        return await this.DescribeRequestAsync(request, access, I18N.I.Culture.Name, context.PromptInjectionScope, token);
     }
 
     /// <inheritdoc />
     public async ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-
-        // Such a file is refused in every folder:
-        if (TableFileFormat.OfPath(request.Path) is TableFileFormat.NONE)
-            return null;
-
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
-        return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, access);
+        return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, request.Mode, access);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
@@ -153,7 +148,7 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
 
         var plan = await PlanAsync(request, target, access, I18N.I.Culture.Name, logger, token);
         if (plan.OtherColumns is { } otherColumns)
-            throw FileWritingRefusals.OtherColumns(plan.Target, otherColumns.Count, await this.FilterColumnsAsync(plan.Target, otherColumns, context.PromptInjectionScope), request.Table.Columns);
+            throw await this.RefuseOtherColumnsAsync(request, target, otherColumns, context.PromptInjectionScope);
 
         var outcome = await TextTables.WriteAsync(plan, request.Mode, access, context.ConfirmedRequirement, logger, token);
         return this.Report(request, outcome, context, new()
@@ -228,30 +223,33 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     /// <summary>
     /// Says what a call is about to do, for the user who confirms it.
     /// </summary>
+    /// <remarks>
+    /// Rows with other columns than the file are never added. The refusal names the columns of the file, though, so the
+    /// user decides on that much, unless there is nothing to decide: the AI wrote the whole file in this chat, or it must
+    /// not learn the names at all, see MayNameColumns.
+    /// </remarks>
     /// <param name="request">The table, as ReadRequest read it.</param>
     /// <param name="access">Where the tools may write.</param>
     /// <param name="ietfTag">The IETF tag of the language of AI Studio; empty while none is loaded.</param>
+    /// <param name="reportingScope">Where a refusal reports the prompt injections it found in the names of the columns.</param>
     /// <param name="token">The cancellation token of the call.</param>
-    internal async Task<ToolCallDescription> DescribeRequestAsync(CreateTableRequest request, FileWritingAccess access, string ietfTag, CancellationToken token)
+    /// <exception cref="ToolExecutionBlockedException">The tool refuses the call.</exception>
+    internal async Task<ToolCallDescription> DescribeRequestAsync(CreateTableRequest request, FileWritingAccess access, string ietfTag, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
         var target = ResolveTarget(request, access);
-        try
-        {
-            // How large an Excel file becomes shows only once it is complete:
-            if (TableFileFormat.OfPath(request.Path) is TableFileFormat.XLSX)
-                return new([..FileWritingToolCalls.DescribeWithoutSize(access.Plan(target, request.Mode, bytes: null)), DescribeTable(request.Table, isAppended: false)]);
 
-            var plan = await PlanAsync(request, target, access, ietfTag, logger, token);
-            if (plan.OtherColumns is not null)
-                return new([..this.DescribeOtherColumns(target)]);
+        // How large an Excel file becomes shows only once it is complete:
+        if (TableFileFormat.OfPath(request.Path) is TableFileFormat.XLSX)
+            return new([..FileWritingToolCalls.DescribeWithoutSize(access.Plan(target, request.Mode, bytes: null)), DescribeTable(request.Table, isAppended: false)]);
 
-            var filePlan = access.Plan(target, request.Mode, plan.Bytes);
-            return new([..FileWritingToolCalls.Describe(filePlan, plan.Bytes), DescribeTable(request.Table, isAppended: plan.FollowedBytes > 0)]);
-        }
-        catch (ToolExecutionBlockedException exception) when (exception.ErrorCode is FileWritingErrorCodes.EXISTS)
-        {
-            return new([FileWritingToolCalls.DescribeExisting(target)]);
-        }
+        var plan = await PlanAsync(request, target, access, ietfTag, logger, token);
+        if (plan.OtherColumns is { } otherColumns)
+            return access.Plan(target, request.Mode, bytes: null).IsByAIAlone || !this.MayNameColumns(target)
+                ? throw await this.RefuseOtherColumnsAsync(request, target, otherColumns, reportingScope)
+                : new([new(TB("The AI wants to add rows to the table '{0}', but that table has other columns, so nothing will be added. The AI wants to learn the names of these columns to adapt its rows."), [ToolCallValue.OfPath(target.FullPath)])]);
+
+        var filePlan = access.Plan(target, request.Mode, plan.Bytes);
+        return new([..FileWritingToolCalls.Describe(filePlan, plan.Bytes), DescribeTable(request.Table, isAppended: plan.FollowedBytes > 0)]);
     }
 
     private async Task<ToolExecutionResult> CreateWorkbookAsync(CreateTableRequest request, FileWriteTarget target, FileWritingAccess access, ToolExecutionContext context, CancellationToken token)
@@ -287,12 +285,11 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         ? new(TB("The number of new rows is {0}."), [ToolCallValue.Of(table.Rows.Count)])
         : new(TB("The number of rows below the header is {0}, and the number of columns is {1}."), [ToolCallValue.Of(table.Rows.Count), ToolCallValue.Of(table.Columns.Count)]);
 
-    private IEnumerable<ToolCallSentence> DescribeOtherColumns(FileWriteTarget target)
-    {
-        yield return new(TB("The AI wants to add rows to the table '{0}', but that table has other columns, so the tool will refuse the call."), [ToolCallValue.OfPath(target.FullPath)]);
-        if (this.MayNameColumns(target))
-            yield return new(TB("The AI then learns the names of the columns in this file."));
-    }
+    /// <summary>
+    /// Refuses rows whose columns are not those of the file, and names the columns of the file where the model may learn them.
+    /// </summary>
+    private async Task<ToolExecutionBlockedException> RefuseOtherColumnsAsync(CreateTableRequest request, FileWriteTarget target, IReadOnlyList<string> otherColumns, PromptInjectionReportingScope? reportingScope) =>
+        FileWritingRefusals.OtherColumns(target, otherColumns.Count, await this.FilterColumnsAsync(target, otherColumns, reportingScope), request.Table.Columns);
 
     /// <summary>
     /// Whether the model may learn the names of the columns of a file.

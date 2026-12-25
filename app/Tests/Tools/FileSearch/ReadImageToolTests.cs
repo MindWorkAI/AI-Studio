@@ -267,7 +267,7 @@ public sealed class ReadImageToolTests
         var described = await this.ReadAsync(PATH_ONLY);
         this.UseModel(LLMProviders.OPEN_AI, readsImages: true);
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.ReadAsync(PATH_ONLY));
-        var description = await this.DescribeCallAsync(PATH_ONLY);
+        var beforehand = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.DescribeCallAsync(PATH_ONLY));
 
         using (Assert.EnterMultipleScope())
         {
@@ -275,7 +275,7 @@ public sealed class ReadImageToolTests
             Assert.That(described.RequiredOutboundDataRestriction.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES));
             Assert.That(this.descriptionOperation.Requests.Single().Restrictions.ProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
             Assert.That(exception!.Message, Is.EqualTo("None of the configured AI models reads images and may see this one, so AI Studio did not read it."));
-            Assert.That(description.Sentences[1].Template, Is.EqualTo("None of the configured AI models reads images and may see this one, so AI Studio will not read it."));
+            Assert.That(beforehand!.Message, Is.EqualTo(exception.Message), "Nobody is asked about an image which no model may see.");
         }
     }
 
@@ -331,10 +331,12 @@ public sealed class ReadImageToolTests
         this.settingsManager.ConfigurationData.App.ImageInputMode = ImageInputMode.DISABLED;
 
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.ReadAsync(PATH_ONLY));
+        var beforehand = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.DescribeCallAsync(PATH_ONLY));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Is.EqualTo("The app settings let the AI get no images, so AI Studio did not read the image."));
+            Assert.That(beforehand!.Message, Is.EqualTo(exception.Message));
             Assert.That(this.descriptionOperation.Requests, Is.Empty);
         }
     }
@@ -457,6 +459,7 @@ public sealed class ReadImageToolTests
         using var arguments = JsonDocument.Parse(json);
         return (await this.tool.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
+            SettingsManager = this.settingsManager,
             ChatThread = new ChatThread { SearchFolders = [this.photos] },
             Provider = new ProviderOfTheChat(),
             ProviderConfidence = ConfidenceLevel.HIGH,

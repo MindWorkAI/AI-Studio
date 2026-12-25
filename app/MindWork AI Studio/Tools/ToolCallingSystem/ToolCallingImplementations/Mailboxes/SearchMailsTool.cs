@@ -169,6 +169,25 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
         .Where(mailbox => mailbox.MaxMatches > 0)
         .ToList();
 
+    /// <summary>
+    /// The mailboxes a call may search, checked again.
+    /// </summary>
+    /// <remarks>
+    /// Rounds may have passed since the mailboxes were offered. Meanwhile, the user may have lowered the confidence of a
+    /// provider or removed a mailbox.
+    /// </remarks>
+    /// <param name="providerConfidence">The confidence of the provider the call came from.</param>
+    /// <returns>The mailboxes, at least one.</returns>
+    /// <exception cref="ToolExecutionBlockedException">No mailbox can be searched.</exception>
+    private IReadOnlyList<DataSourceMailbox> GetSearchableMailboxes(ConfidenceLevel providerConfidence)
+    {
+        var mailboxes = this.GetOfferedMailboxes(providerConfidence);
+        if (mailboxes.Count == 0)
+            throw new ToolExecutionBlockedException(TB("No mailbox can be searched in this chat right now."));
+
+        return mailboxes;
+    }
+
     public string Icon => AppIcons.MAIL_SEARCH;
 
     // Only while both previews are switched on, the one for local RAG and the one for mailboxes:
@@ -200,7 +219,7 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
     /// </remarks>
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var request = ReadRequest(arguments, this.GetOfferedMailboxes(context.ProviderConfidence), context.TimeZone);
+        var request = ReadRequest(arguments, this.GetSearchableMailboxes(context.ProviderConfidence), context.TimeZone);
         return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request, context.TimeZone));
     }
 
@@ -211,9 +230,6 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
     /// <param name="timeZone">The time zone of the user, in which the points in time are shown.</param>
     internal static ToolCallDescription DescribeRequest(SearchMailsRequest request, TimeZoneInfo timeZone)
     {
-        if (request.Mailboxes.Count == 0)
-            return new([new ToolCallSentence(TB("The AI wants to search mails, but no mailbox of this chat can be searched right now."))]);
-
         var mailboxes = MailCallSentences.Mailboxes(request.Mailboxes);
         var isOneMailbox = request.Mailboxes.Count == 1;
         List<ToolCallSentence> sentences =
@@ -232,16 +248,8 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        //
-        // Rounds may have passed since the mailboxes were offered. Meanwhile, the user may have
-        // lowered the confidence of a provider or removed a mailbox, so they are checked again:
-        //
-        var offeredMailboxes = this.GetOfferedMailboxes(context.ProviderConfidence);
-        if (offeredMailboxes.Count == 0)
-            throw new ToolExecutionBlockedException(TB("No mailbox can be searched in this chat right now."));
-
         var timeZone = TimeZoneInfo.Local;
-        var request = ReadRequest(arguments, offeredMailboxes, timeZone);
+        var request = ReadRequest(arguments, this.GetSearchableMailboxes(context.ProviderConfidence), timeZone);
         var searches = await Task.WhenAll(request.Mailboxes.Select(mailbox => this.PrepareSearchAsync(mailbox, request, context.ProviderConfidence, token)));
 
         // The user hears once for the whole search what was filtered:

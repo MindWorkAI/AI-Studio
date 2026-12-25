@@ -5,6 +5,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.PluginSystem;
@@ -348,6 +349,7 @@ public sealed class FindFilesToolTests
         using var arguments = JsonDocument.Parse("""{"name_patterns":"*Rechnung*.pdf;*.docx","subfolder":"2026/März","modified_after":"2026-09-01","modified_before":"2026-10-01T12:30","order":"newest_first","page":2}""");
         var context = new ToolCallDescriptionContext
         {
+            SettingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!),
             ChatThread = new ChatThread { SearchFolders = [this.projects] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,
@@ -643,7 +645,10 @@ public sealed class FindFilesToolTests
             SettingsValues = CHAT_FOLDERS_ONLY,
         };
 
-        await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await tool.ExecuteAsync(arguments.RootElement, context));
+        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await tool.ExecuteAsync(arguments.RootElement, context));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(tool, """{"name_patterns":"*.pdf"}""", DescribedToolCall.Context(CHAT_FOLDERS_ONLY));
+
+        Assert.That(beforehand, Is.EqualTo(exception!.Message), "Nobody is asked about a search which has nowhere to look.");
     }
 
     [Test]
@@ -653,6 +658,7 @@ public sealed class FindFilesToolTests
         using var arguments = JsonDocument.Parse("""{"name_patterns":"*.pdf","subfolder":"2026/März"}""");
         var context = new ToolCallDescriptionContext
         {
+            SettingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!),
             ChatThread = new ChatThread { SearchFolders = [this.projects] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,
@@ -674,6 +680,7 @@ public sealed class FindFilesToolTests
     {
         var context = new ToolCallDescriptionContext
         {
+            SettingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!),
             ChatThread = new ChatThread { SearchFolders = [this.projects] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,

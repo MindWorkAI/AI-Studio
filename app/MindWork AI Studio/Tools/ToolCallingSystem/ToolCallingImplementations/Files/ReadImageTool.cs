@@ -157,15 +157,18 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     /// </remarks>
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
-        var request = ReadRequest(arguments, roots.Roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
-        var restrictions = FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, FilesToolReading.RequirementsOf(settingsManager, request.File));
-        var choice = imageDescriptionService.PreviewProvider(context.Provider.ConfiguredProviderId, restrictions);
+        this.CheckImagesAllowed();
+        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
+        var choice = imageDescriptionService.PreviewProvider(context.Provider.ConfiguredProviderId, FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, dataSources));
+        if (!choice.HasProvider)
+            throw NoProvider();
 
-        List<ToolCallSentence> sentences = [new(TB("The AI wants to read the image '{0}'."), [ToolCallValue.OfPath(request.File.FullPath)])];
-        sentences.Add(choice.HasProvider
-            ? new ToolCallSentence(TB("AI Studio sends the image to the model '{0}' of the provider '{1}', which describes it for the AI."), [ToolCallValue.Of(choice.Provider.Model.ToString()), ToolCallValue.Of(choice.Provider.InstanceName)])
-            : new ToolCallSentence(TB("None of the configured AI models reads images and may see this one, so AI Studio will not read it.")));
+        List<ToolCallSentence> sentences =
+        [
+            new(TB("The AI wants to read the image '{0}'."), [ToolCallValue.OfPath(request.File.FullPath)]),
+            new(TB("AI Studio sends the image to the model '{0}' of the provider '{1}', which describes it for the AI."), [ToolCallValue.Of(choice.Provider.Model.ToString()), ToolCallValue.Of(choice.Provider.InstanceName)])
+        ];
 
         if (request.Question.Length > 0)
             sentences.Add(new ToolCallSentence(TB("The AI asks about the image: '{0}'"), [ToolCallValue.Of(request.Question)]));
@@ -175,10 +178,7 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        // Somebody may have changed the app settings since the tool was offered:
-        if (!this.AreImagesAllowed)
-            throw new ToolExecutionBlockedException(TB("The app settings let the AI get no images, so AI Studio did not read the image."));
-
+        this.CheckImagesAllowed();
         var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
         var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
         var room = await contextWindowRoom.MeasureAsync(context, token);
@@ -246,6 +246,16 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     private bool AreImagesAllowed => settingsManager.ConfigurationData.App.ImageInputMode is not ImageInputMode.DISABLED;
 
     /// <summary>
+    /// Refuses the call when somebody changed the app settings since the tool was offered.
+    /// </summary>
+    /// <exception cref="ToolExecutionBlockedException">The app settings let the AI get no images.</exception>
+    private void CheckImagesAllowed()
+    {
+        if (!this.AreImagesAllowed)
+            throw new ToolExecutionBlockedException(TB("The app settings let the AI get no images, so AI Studio did not read the image."));
+    }
+
+    /// <summary>
     /// Writes the result for the model.
     /// </summary>
     /// <param name="shownPath">The path of the image as the model may read it.</param>
@@ -288,8 +298,10 @@ public sealed class ReadImageTool(ToolSettingsService toolSettingsService, Setti
     /// <param name="outcome">The outcome without a description.</param>
     private static Exception FailureOf(ImageDescriptionOutcome outcome) => outcome.Issue switch
     {
-        ImageDescriptionIssue.NO_PROVIDER => new ToolExecutionBlockedException(TB("None of the configured AI models reads images and may see this one, so AI Studio did not read it.")),
+        ImageDescriptionIssue.NO_PROVIDER => NoProvider(),
         ImageDescriptionIssue.IMAGE_NOT_PREPARED => ImageToolResults.UnreadableImage(outcome.ImageError),
         _ => new FileUnreadableException("The AI model which looked at the image gave no usable description of it.")
     };
+
+    private static ToolExecutionBlockedException NoProvider() => new(TB("None of the configured AI models reads images and may see this one, so AI Studio did not read it."));
 }

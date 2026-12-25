@@ -14,6 +14,7 @@ using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.Web;
 
 using Microsoft.Extensions.Logging;
@@ -186,12 +187,17 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         }
     }
 
-    [TestCase(ToolInvocationTraceStatus.ERROR)]
-    [TestCase(ToolInvocationTraceStatus.BLOCKED)]
-    public async Task ACallRefusedBeforeItsConfirmationReadsLikeOneWhichFailedInItsRun(ToolInvocationTraceStatus status)
+    private static IEnumerable<TestCaseData<Exception, ToolInvocationTraceStatus>> RefusalsOfATool()
+    {
+        yield return new(new ArgumentException("Argument 'path' names a folder."), ToolInvocationTraceStatus.ERROR);
+        yield return new(new FileUnreadableException("The file is an image, which this tool does not read."), ToolInvocationTraceStatus.ERROR);
+        yield return new(new ToolExecutionBlockedException("The file 'Größe.md' exists already.", "EXISTS"), ToolInvocationTraceStatus.BLOCKED);
+    }
+
+    [TestCaseSource(nameof(RefusalsOfATool))]
+    public async Task ACallRefusedBeforeItsConfirmationReadsLikeOneWhichFailedInItsRun(Exception error, ToolInvocationTraceStatus status)
     {
         const string ARGUMENTS = """{"path":"Größe.md","password":"not-a-real-one"}""";
-        Exception error = status is ToolInvocationTraceStatus.BLOCKED ? new ToolExecutionBlockedException("The file 'Größe.md' exists already.", "EXISTS") : new ArgumentException("Argument 'path' names a folder.");
         var tool = new TestTool(Definition(), execute: _ => throw error)
         {
             Describe = (_, _) => throw error,
@@ -233,7 +239,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         Exception error = status is ToolInvocationTraceStatus.BLOCKED ? new ToolExecutionBlockedException(message, SUSPICIOUS_PASSAGE) : new ArgumentException(message);
         var tool = new TestTool(Definition()) { Describe = (_, _) => throw error, ResultFiltering = ToolResultFiltering.BY_HOST };
 
-        var proposal = await this.CreateToolExecutor(rustService).ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), answer, CancellationToken.None);
+        var proposal = await this.CreateToolExecutor(rustService).ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], answer, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -257,7 +263,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             },
         };
 
-        await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), answer, CancellationToken.None);
+        await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], answer, CancellationToken.None);
 
         Assert.That(seenScope?.Recorder, Is.SameAs(answer), "What the tool removes would never show up below the answer.");
     }
@@ -862,7 +868,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         };
 
         var thread = new ChatThread();
-        var proposal = await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", ToolApprovalRequirement.ALWAYS, thread, new NoProvider(), null, CancellationToken.None);
+        var proposal = await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", ToolApprovalRequirement.ALWAYS, thread, new NoProvider(), [(tool.GetDefinition(), tool)], null, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -871,6 +877,8 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             Assert.That(proposal.Call?.ArgumentsJson, Is.EqualTo("""{"query":"tax rates"}"""));
             Assert.That(proposal.Call?.Requirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS));
             Assert.That(seen?.ChatThread, Is.SameAs(thread));
+            Assert.That(seen?.SettingsManager, Is.SameAs(this.SettingsManager));
+            Assert.That(seen?.OfferedToolDefinitions.Select(definition => definition.Id), Is.EqualTo(new[] { TOOL_ID }), "A refusal may name another tool, but only one the model can call.");
             Assert.That(seen?.ProviderConfidence, Is.EqualTo(new NoProvider().Provider.GetConfidence(this.SettingsManager).Level), "The tool sees what the provider may see, as a call does.");
         }
     }
@@ -1023,7 +1031,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     /// Prepares a call of the test tool for its confirmation.
     /// </summary>
     private Task<ToolCallProposal> Propose(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null, CancellationToken token = default) =>
-        this.CreateToolExecutor(logger: logger).ProposeCallAsync(tool.GetDefinition(), tool, argumentsJson, ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), null, token);
+        this.CreateToolExecutor(logger: logger).ProposeCallAsync(tool.GetDefinition(), tool, argumentsJson, ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], null, token);
 
     /// <summary>
     /// Describes a call of the test tool which the user is asked about.
