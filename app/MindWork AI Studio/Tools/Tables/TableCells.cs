@@ -52,7 +52,9 @@ internal static partial class TableCells
     /// </summary>
     /// <remarks>
     /// A text which looks almost like a number or a date is not reinterpreted: 1,500 is a different number in English than
-    /// in German, and 03/04/2026 a different day in the United States than in the United Kingdom.
+    /// in German, and 03/04/2026 a different day in the United States than in the United Kingdom.<br/><br/>
+    ///
+    /// Of a formula, only the characters are checked here: whether it can be computed shows with the rest of the table.
     /// </remarks>
     /// <param name="type">The type of the column.</param>
     /// <param name="text">The text.</param>
@@ -67,7 +69,9 @@ internal static partial class TableCells
         if (value.Length == 0)
             return true;
 
-        switch (type)
+        // A formula has to hold nothing but text, whatever its result will be:
+        var expectedType = IsFormula(type, value) ? TableColumnType.TEXT : type;
+        switch (expectedType)
         {
             case TableColumnType.TEXT when HoldsOnlyText(value):
             case TableColumnType.DATE when DateOnly.TryParseExact(value, DATE_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out _):
@@ -87,11 +91,12 @@ internal static partial class TableCells
         }
 
         cell = string.Empty;
-        issue = type switch
+        issue = expectedType switch
         {
             TableColumnType.NUMBER => TableCellIssue.NOT_A_NUMBER,
             TableColumnType.DATE => TableCellIssue.NOT_A_DATE,
             TableColumnType.BOOLEAN => TableCellIssue.NOT_A_BOOLEAN,
+            TableColumnType.FORMULA => TableCellIssue.NOT_A_FORMULA,
             _ => TableCellIssue.CONTROL_CHARACTER,
         };
         return false;

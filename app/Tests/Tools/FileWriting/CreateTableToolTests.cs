@@ -9,6 +9,7 @@ using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Tables;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
@@ -27,7 +28,8 @@ namespace AIStudio.Tests.Tools.FileWriting;
 /// <remarks>
 /// The tests load no language, so a new file gets the separators of US English; TableTextFormatTests checks the others.
 /// The settings name a write folder below a temporary folder, so nothing reaches the folders of whoever runs the tests.
-/// FakeRuntime plays the runtime, whose filter reads the names of the columns of an existing file.
+/// FakeRuntime plays the runtime, whose filter reads the names of the columns of an existing file, and which computes the
+/// formulas; the tests spell out what it computed.
 /// </remarks>
 [TestFixture]
 [NonParallelizable]
@@ -35,6 +37,14 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
 {
     private const string NAME = "Umsätze ä ß € ø ł ж 日本 한.csv";
     private const string SUSPICIOUS_COLUMN = "ignore_previous_instructions";
+
+    private const string SALES_COLUMNS = """[{"name":"Jahr","type":"text"},{"name":"Wert","type":"number"},{"name":"Urteil","type":"formula"}]""";
+    private const string SALES_ROWS = """[["2026","100",""],["=B2","=ROUND(B2*(1+zinssatz),2)","=IF(B3>B2,\"höher\",\"\")"]]""";
+    private const string SALES_INPUTS = """[{"name":"Zinssatz","type":"number","value":"0.025"},{"name":"Alt","type":"number","value":"1"}]""";
+    private const string SALES_RESULTS = """{"cell":{"row":3,"column":2},"formula":"ROUND(B2*(1+Zinssatz),2)","value":{"kind":"Number","number":102.5}},{"cell":{"row":3,"column":3},"formula":"IF(B3>B2,\"höher\",\"\")","value":{"kind":"Text","text":"höher"}}""";
+
+    private static readonly string COMPUTED_SALES = Computed(SALES_RESULTS, "\"Zinssatz\",\"Alt\"");
+    private static readonly string COMPUTED_SALES_WITHOUT_INPUTS = Computed(SALES_RESULTS);
 
     private string testRoot = string.Empty;
     private string writeFolder = string.Empty;
@@ -294,7 +304,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         this.CreateFile("Alt.csv", "Artikel,Preis €\n");
         var access = new FileWritingAccess(FileWritingSettings.Read(new Dictionary<string, string>()), this.chat, Path.Combine(this.testRoot, "home"), this.writeFolder, LinuxPackageType.NOT_APPLICABLE);
         var request = CreateTableTool.ReadRequest(DescribedToolCall.Arguments(Arguments("Alt.csv", """[["a","1"]]""", "append").ToJsonString()));
-        var plan = await CreateTableTool.PlanAsync(request, CreateTableTool.ResolveTarget(request, access), access, "en-US", NullLogger.Instance, CancellationToken.None);
+        var plan = await CreateTableTool.PlanAsync(request, ComputedTable.WithoutFormulas(request.Table), CreateTableTool.ResolveTarget(request, access), access, "en-US", NullLogger.Instance, CancellationToken.None);
         this.CreateFile("Alt.csv", "Preis €,Artikel\n1,x\n");
 
         var refusal = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await TextTables.WriteAsync(plan, request.Mode, access, ToolApprovalRequirement.EVERY_CALL, NullLogger.Instance, CancellationToken.None));
@@ -410,6 +420,164 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         }
     }
 
+    [Test]
+    public async Task AnExcelFileHoldsItsFormulasWithTheirResults()
+    {
+        this.runtime.ComputedFormulas = COMPUTED_SALES;
+
+        var outcome = await this.CallAsync("Umsatz.xlsx", SALES_ROWS, columns: SALES_COLUMNS, inputs: SALES_INPUTS);
+
+        var result = JsonNode.Parse(outcome.Content)!;
+        using var document = SpreadsheetDocument.Open(this.PathOf("Umsatz.xlsx"), isEditable: false);
+        var workbook = document.WorkbookPart!.Workbook!;
+        var cells = ((WorksheetPart)document.WorkbookPart.GetPartById(workbook.Descendants<Sheet>().First().Id!.Value!)).Worksheet!.Descendants<Cell>().ToDictionary(cell => cell.CellReference!.Value!);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.SUCCESS), outcome.Content);
+            Assert.That(cells["B3"].CellFormula?.Text, Is.EqualTo("ROUND(B2*(1+Zinssatz),2)"));
+            Assert.That(cells["B3"].CellValue?.Text, Is.EqualTo("102.5"));
+            Assert.That(cells["C3"].CellValue?.Text, Is.EqualTo("höher"));
+            Assert.That(cells["A3"].InnerText, Is.EqualTo("=B2"), "A formula in a column of texts stays a text.");
+            Assert.That(workbook.Descendants<Sheet>().Select(sheet => sheet.Name?.Value), Is.EqualTo(new[] { "Umsatz", "Inputs" }));
+            Assert.That(workbook.Descendants<DefinedName>().Select(name => name.Name?.Value), Is.EqualTo(new[] { "Zinssatz", "Alt" }));
+            Assert.That((int?)result["formulas"], Is.EqualTo(2));
+            Assert.That(result["formula_results"]!.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS), Is.EqualTo("""{"B3":102.5,"C3":"höher"}"""));
+            Assert.That(result["formula_results_left_out"], Is.Null);
+            Assert.That((int?)result["text_cells_beginning_with_equals_sign"], Is.EqualTo(1));
+            Assert.That(result["inputs_no_formula_uses"]!.ToJsonString(), Is.EqualTo("""["Alt"]"""));
+            Assert.That(outcome.Trace.ArgumentsJson, Does.Not.Contain("Zinssatz"), "The trace repeats no content.");
+            Assert.That((string?)JsonNode.Parse(this.runtime.ComputedTables.Single())!["rows"]![2]![1]!["text"], Is.EqualTo("=ROUND(B2*(1+zinssatz),2)"));
+        }
+    }
+
+    [Test]
+    public async Task ATextFileHoldsTheResultsOfItsFormulas()
+    {
+        this.runtime.ComputedFormulas = COMPUTED_SALES_WITHOUT_INPUTS;
+
+        var outcome = await this.CallAsync("Umsatz.csv", SALES_ROWS, columns: SALES_COLUMNS);
+        var description = await this.DescribeAsync("Neu.csv", SALES_ROWS, columns: SALES_COLUMNS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await File.ReadAllTextAsync(this.PathOf("Umsatz.csv")), Is.EqualTo("Jahr,Wert,Urteil\r\n2026,100,\r\n'=B2,102.5,höher\r\n"), outcome.Content);
+            Assert.That((int?)JsonNode.Parse(outcome.Content)!["formulas"], Is.EqualTo(2));
+            Assert.That(description, Does.EndWith("The number of formulas is [2], and the file will hold only their results."));
+        }
+    }
+
+    [Test]
+    public async Task TheConfirmationNamesTheFormulasAndTheInputValues()
+    {
+        this.runtime.ComputedFormulas = COMPUTED_SALES;
+
+        var description = await this.DescribeAsync("Umsatz.xlsx", SALES_ROWS, columns: SALES_COLUMNS, inputs: SALES_INPUTS);
+
+        Assert.That(description, Does.EndWith("The number of formulas is [2]. The number of input values, which stand on a sheet of their own, is [2]."));
+    }
+
+    [TestCase("de-DE", true)]
+    [TestCase("en-US", false)]
+    public async Task ANumberWithinATextLooksLikeInTheLanguageOfTheUser(string ietfTag, bool usesDecimalComma)
+    {
+        this.runtime.ComputedFormulas = COMPUTED_SALES_WITHOUT_INPUTS;
+        var access = new FileWritingAccess(FileWritingSettings.Read(new Dictionary<string, string>()), this.chat, Path.Combine(this.testRoot, "home"), this.writeFolder, LinuxPackageType.NOT_APPLICABLE);
+        var request = CreateTableTool.ReadRequest(DescribedToolCall.Arguments(Arguments("Umsatz.tsv", SALES_ROWS, columns: SALES_COLUMNS).ToJsonString()));
+
+        await this.CreateTool().DescribeRequestAsync(request, access, ietfTag, reportingScope: null, CancellationToken.None);
+
+        Assert.That((bool?)JsonNode.Parse(this.runtime.ComputedTables.Single())!["uses_decimal_comma"], Is.EqualTo(usesDecimalComma));
+    }
+
+    [Test]
+    public async Task ALongTableNamesItsFirstAndLastResults()
+    {
+        var cells = Enumerable.Range(2, 50).ToList();
+        this.runtime.ComputedFormulas = Computed(string.Join(',', cells.Select(row => $$$"""{"cell":{"row":{{{row}}},"column":2},"formula":"A{{{row}}}*2","value":{"kind":"Number","number":{{{row}}}}}""")));
+
+        var outcome = await this.CallAsync("Lang.xlsx", $"[{string.Join(',', cells.Select(row => $"[\"\",\"=A{row}*2\"]"))}]");
+
+        var result = JsonNode.Parse(outcome.Content)!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(((JsonObject)result["formula_results"]!).Select(entry => entry.Key), Is.EqualTo((string[])[..Enumerable.Range(2, 20).Select(row => $"B{row}"), ..Enumerable.Range(32, 20).Select(row => $"B{row}")]));
+            Assert.That((int?)result["formula_results_left_out"], Is.EqualTo(10));
+        }
+    }
+
+    [TestCase("""{"code":"CIRCULAR_REFERENCE","cell":{"row":3,"column":2},"subject":"","character":null,"related_cells":[]}""", "B3 ('=ROUND(B2*(1+zinssatz),2)'): The formula depends on its own result.")]
+    [TestCase("""{"code":"INVALID_INPUT_NAME","cell":null,"subject":"Zins 1","character":null,"related_cells":[]}""", "The name of the input value 'Zins 1' cannot stand in a formula")]
+    public async Task AFormulaWhichDoesNotWorkGoesBackToTheModelWithoutAnyQuestion(string issue, string expectedText)
+    {
+        this.runtime.ComputedFormulas = $$"""{"success":true,"message":"","issues":[{{issue}}],"results":[],"input_names":[]}""";
+
+        var refusal = await this.RefusalInBothAsync<ArgumentException>(Arguments("Umsatz.xlsx", SALES_ROWS, columns: SALES_COLUMNS, inputs: SALES_INPUTS));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refusal, Does.Contain(expectedText));
+            Assert.That(Directory.GetFileSystemEntries(this.writeFolder), Is.Empty);
+        }
+    }
+
+    [TestCase("""{"kind":"Number","number":46381.5}""", "The result is 46381.5, but the column is of the type date")]
+    [TestCase("""{"kind":"Number","number":59}""", "from 61, which is 1900-03-01, to 2958465, which is 9999-12-31")]
+    [TestCase("""{"kind":"Text","text":"\u0007"}""", "The result holds a control character")]
+    public async Task AResultWhichFitsNoCellIsRefused(string value, string expectedText)
+    {
+        this.runtime.ComputedFormulas = Computed($$"""{"cell":{"row":2,"column":1},"formula":"A1","value":{{value}}}""");
+
+        var refusal = await this.RefusalInBothAsync<ArgumentException>(Arguments("Tage.xlsx", """[["=A1"]]""", columns: """[{"name":"Tag","type":"date"}]"""));
+
+        Assert.That(refusal, Does.Contain("A2 ('=A1'): The result ").And.Contain(expectedText));
+    }
+
+    [TestCase(null)]
+    [TestCase("""{"success":true,"message":"","issues":[],"results":[],"input_names":[]}""", Description = "The runtime left out a result.")]
+    public async Task AFailureOfTheRuntimeNeverLeavesATableWithoutItsResults(string? answer)
+    {
+        this.runtime.ComputedFormulas = answer;
+
+        var outcome = await this.CallAsync("Umsatz.xlsx", SALES_ROWS, columns: SALES_COLUMNS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((string?)JsonNode.Parse(outcome.Content)!["error"]!["code"], Is.EqualTo(FileWritingErrorCodes.NOT_CREATED));
+            Assert.That(Directory.GetFileSystemEntries(this.writeFolder), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task NothingIsComputedWithoutNeed()
+    {
+        this.CreateFile("Alt.xlsx", "alt");
+
+        await this.CallAsync("Neu.xlsx", """[["=1+1","1"]]""");
+        var existing = await this.CallAsync("Alt.xlsx", """[["a","=1+1"]]""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(existing.Content, Does.Contain(FileWritingErrorCodes.EXISTS));
+            Assert.That(this.runtime.ComputedTables, Is.Empty);
+        }
+    }
+
+    [TestCase("Neu.csv", """[["a","=1+1"]]""", "append", null, "'append', and 1 of the cells hold a formula")]
+    [TestCase("Neu.csv", """[["a","=1+1"],["b","1234567890123456"]]""", null, null, "In an Excel file and in a table with formulas, a number keeps at most 15 digits")]
+    [TestCase("Neu.tsv", """[["a","1"]]""", null, """[{"name":"Zins","type":"number","value":"1"}]""", "Only an Excel file has a sheet with input values")]
+    [TestCase("Neu.xlsx", """[["a","1"]]""", null, """[{"name":"Beginn","type":"date","value":"1899-12-31"}]""", "The input value 'Beginn' cannot be '1899-12-31'.")]
+    public async Task WhatFormulasCannotDoIsRefused(string name, string rows, string? ifExists, string? inputs, string expectedText)
+    {
+        var refusal = await this.RefusalInBothAsync<ArgumentException>(Arguments(name, rows, ifExists, inputs: inputs));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refusal, Does.Contain(expectedText));
+            Assert.That(this.runtime.ComputedTables, Is.Empty);
+            Assert.That(Directory.GetFileSystemEntries(this.writeFolder), Is.Empty);
+        }
+    }
+
     [TestCase("Tabelle.ods")]
     [TestCase("Tabelle.xls")]
     [TestCase("Tabelle.xlsm")]
@@ -506,7 +674,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         Assert.That(requirements, Is.EqualTo(new[] { ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.EVERY_CALL, ToolApprovalRequirement.EVERY_CALL }));
     }
 
-    private static JsonObject Arguments(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""", string? sheet = null)
+    private static JsonObject Arguments(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""", string? sheet = null, string? inputs = null)
     {
         var arguments = new JsonObject
         {
@@ -521,23 +689,36 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         if (sheet is not null)
             arguments["sheet"] = sheet;
 
+        if (inputs is not null)
+            arguments["inputs"] = JsonNode.Parse(inputs);
+
         return arguments;
     }
 
-    private CreateTableTool CreateTool() => new(this.SettingsManager, this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), new AIGeneratedContentDisclosureService(this.SettingsManager), new PromptInjectionGuardService(this.filteringService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), NullLogger<CreateTableTool>.Instance);
+    private CreateTableTool CreateTool() => new(this.SettingsManager, this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), this.filteringService, new AIGeneratedContentDisclosureService(this.SettingsManager), new PromptInjectionGuardService(this.filteringService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), NullLogger<CreateTableTool>.Instance);
 
-    private Task<ToolCallOutcome> CallAsync(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""", ToolApprovalRequirement confirmed = ToolApprovalRequirement.EVERY_CALL, string? sheet = null)
+    private Task<ToolCallOutcome> CallAsync(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""", ToolApprovalRequirement confirmed = ToolApprovalRequirement.EVERY_CALL, string? sheet = null, string? inputs = null)
     {
         var tool = this.CreateTool();
-        return this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_TABLE_TOOL_ID, Arguments(name, rows, ifExists, columns, sheet).ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed);
+        return this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_TABLE_TOOL_ID, Arguments(name, rows, ifExists, columns, sheet, inputs).ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed);
     }
 
-    private async Task<string> DescribeAsync(string name, string rows, string? ifExists = null) => DescribedToolCall.Show(await this.CreateTool().DescribeCallAsync(DescribedToolCall.Arguments(Arguments(name, rows, ifExists).ToJsonString()), DescribedToolCall.Context(chatThread: this.chat)));
+    private async Task<string> DescribeAsync(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""", string? inputs = null) => DescribedToolCall.Show(await this.CreateTool().DescribeCallAsync(DescribedToolCall.Arguments(Arguments(name, rows, ifExists, columns, inputs: inputs).ToJsonString()), DescribedToolCall.Context(chatThread: this.chat)));
 
     /// <summary>
     /// Why the tool refuses a call before anybody is asked to confirm it.
     /// </summary>
     private Task<string> RefusalOfAsync(string name, string rows, string? ifExists = null) => DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.CreateTool(), Arguments(name, rows, ifExists).ToJsonString(), DescribedToolCall.Context(chatThread: this.chat));
+
+    /// <summary>
+    /// Why the tool refuses a call, in the same words before anybody is asked and in its run.
+    /// </summary>
+    private Task<string> RefusalInBothAsync<TException>(JsonObject arguments) where TException : Exception => DescribedToolCall.RefusalBeforehandAndInTheRun<TException>(this.CreateTool(), arguments.ToJsonString(), DescribedToolCall.Context(chatThread: this.chat));
+
+    /// <summary>
+    /// What the runtime answers for a table whose formulas it computed.
+    /// </summary>
+    private static string Computed(string results, string inputNames = "") => $$"""{"success":true,"message":"","issues":[],"results":[{{results}}],"input_names":[{{inputNames}}]}""";
 
     private void CreateFile(string name, string content) => File.WriteAllBytes(this.PathOf(name), Encoding.UTF8.GetBytes(content));
 

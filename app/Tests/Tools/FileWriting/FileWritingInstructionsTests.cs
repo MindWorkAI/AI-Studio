@@ -3,6 +3,7 @@ using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.Tables;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
@@ -46,7 +47,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
         [
             new WriteFileTool(toolSettingsService, defaultWriteFolder, NullLogger<WriteFileTool>.Instance),
             new CreateDocumentTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, null!, null!, NullLogger<CreateDocumentTool>.Instance),
-            new CreateTableTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, NullLogger<CreateTableTool>.Instance),
+            new CreateTableTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService),
         ];
@@ -76,7 +77,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
         {
             Assert.That(this.registry.NormalizeSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, MATHEMATICS }), "The user sees what runs.");
             Assert.That(offered.Select(definition => definition.Id), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }));
-            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Contain("compute it with `calculate`, never in your head"));
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Contain("compute it with `calculate` or `compute_symbolically`, never in your head"));
         }
     }
 
@@ -92,8 +93,16 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(offered.Select(definition => definition.Id), Is.EqualTo(new[] { CREATE_TABLE }));
-            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Not.Contain("`calculate`"), "A rule about a tool which the model does not get would only confuse it.");
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Not.Contain("`calculate`").And.Contain("Never pass a value which you computed yourself."), "A rule about a tool which the model does not get would only confuse it.");
         }
+    }
+
+    [Test]
+    public async Task TheModelLearnsWhichFunctionsAFormulaCanUse()
+    {
+        var prompt = ToolSelectionRules.BuildToolPolicyPrompt(await this.OfferAsync(CREATE_TABLE));
+
+        Assert.That(prompt, Does.Contain(string.Join(", ", TableFormulaFunctions.NAMES)), "It would write the whole table once more for a formula which is refused.");
     }
 
     [Test]

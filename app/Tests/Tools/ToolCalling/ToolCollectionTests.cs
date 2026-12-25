@@ -240,7 +240,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         var definition = new FileWritingToolCollection().GetDefinition();
         var writeFile = new WriteFileTool(null!, null!, NullLogger<WriteFileTool>.Instance);
         var createDocument = new CreateDocumentTool(null!, null!, null!, null!, null!, null!, null!, NullLogger<CreateDocumentTool>.Instance);
-        var createTable = new CreateTableTool(null!, null!, null!, null!, null!, NullLogger<CreateTableTool>.Instance);
+        var createTable = new CreateTableTool(null!, null!, null!, null!, null!, null!, NullLogger<CreateTableTool>.Instance);
 
         using (Assert.EnterMultipleScope())
         {

@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tools.Tables;
@@ -9,7 +11,7 @@ namespace AIStudio.Tools.Tables;
 /// Every formula has its result. A file with a formula alone would be complete only for a program which computes: any
 /// other one, such as our own reader, would find an empty cell.
 /// </remarks>
-internal sealed class ComputedTable
+internal sealed partial class ComputedTable
 {
     private readonly Dictionary<SpreadsheetPosition, FormulaResult> results;
 
@@ -79,4 +81,23 @@ internal sealed class ComputedTable
             _ => new(TableColumnType.TEXT, result.Value.Text ?? string.Empty, result),
         };
     }
+
+    /// <summary>
+    /// Names the input values which no formula uses: the user would change them in the file, and nothing would happen.
+    /// </summary>
+    public IReadOnlyList<string> FindUnusedInputs()
+    {
+        if (this.InputNames.Count == 0)
+            return [];
+
+        // A name within a quoted text is none:
+        var usedNames = this.results.Values.SelectMany(result => Name().Matches(QuotedText().Replace(result.Formula, " ")).Select(match => match.Value)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [..this.InputNames.Where(name => !usedNames.Contains(name))];
+    }
+
+    [GeneratedRegex("\"[^\"]*\"")]
+    private static partial Regex QuotedText();
+
+    [GeneratedRegex(@"[\p{L}_][\p{L}\p{M}\p{N}_.]*", RegexOptions.CultureInvariant)]
+    private static partial Regex Name();
 }

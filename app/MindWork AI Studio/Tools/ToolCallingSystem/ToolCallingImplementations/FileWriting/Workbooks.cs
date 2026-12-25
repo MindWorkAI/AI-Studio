@@ -18,6 +18,9 @@ internal static class Workbooks
     /// <summary>
     /// Checks that an Excel file can hold a table as it is.
     /// </summary>
+    /// <remarks>
+    /// A table with formulas has to pass this for a file of any kind, since they compute with its cells as Excel does.
+    /// </remarks>
     /// <param name="table">The table.</param>
     /// <exception cref="ArgumentException">It cannot.</exception>
     public static void Check(TableData table)
@@ -42,12 +45,19 @@ internal static class Workbooks
         }
 
         report.ThrowIfAny();
+        foreach (var input in table.Inputs)
+        {
+            var issue = WorkbookCells.Check(input.Type, input.Value);
+            if (issue is not TableCellIssue.NONE)
+                throw TableCellReport.RefuseInput(input.Name, input.Value, issue);
+        }
     }
 
     /// <summary>
     /// Writes the file.
     /// </summary>
-    /// <param name="request">The table, which Check found nothing wrong with.</param>
+    /// <param name="table">The table, which Check found nothing wrong with.</param>
+    /// <param name="mode">What to do when the file exists.</param>
     /// <param name="sheetName">The name of the sheet.</param>
     /// <param name="target">The file.</param>
     /// <param name="description">What the properties of the file say about it; empty for nothing.</param>
@@ -56,7 +66,7 @@ internal static class Workbooks
     /// <param name="logger">Where the errors of the system go.</param>
     /// <param name="token">The cancellation token of the call.</param>
     /// <exception cref="ToolExecutionBlockedException">The file was not written.</exception>
-    public static async Task<FileWriteOutcome> WriteAsync(CreateTableRequest request, string sheetName, FileWriteTarget target, string description, FileWritingAccess access, ToolApprovalRequirement confirmedRequirement, ILogger logger, CancellationToken token)
+    public static async Task<FileWriteOutcome> WriteAsync(ComputedTable table, FileWriteMode mode, string sheetName, FileWriteTarget target, string description, FileWritingAccess access, ToolApprovalRequirement confirmedRequirement, ILogger logger, CancellationToken token)
     {
         // How large the file becomes shows only once it is complete, so it comes about elsewhere first:
         using var document = StagedDocument.Create(Path.GetExtension(target.PhysicalPath), logger);
@@ -65,7 +75,7 @@ internal static class Workbooks
             await Task.Run(() =>
             {
                 using var file = new FileStream(document.FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, BUFFER_SIZE);
-                WorkbookWriter.Write(file, ComputedTable.WithoutFormulas(request.Table), sheetName, description, DateTime.UtcNow, token);
+                WorkbookWriter.Write(file, table, sheetName, description, DateTime.UtcNow, token);
             }, token);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -75,7 +85,7 @@ internal static class Workbooks
             throw FileWritingRefusals.TableNotCreated(target);
         }
 
-        return await FileWriter.WriteAsync(access, target, request.Mode, confirmedRequirement, new FileInfo(document.FilePath).Length, async (_, stream, writeToken) =>
+        return await FileWriter.WriteAsync(access, target, mode, confirmedRequirement, new FileInfo(document.FilePath).Length, async (_, stream, writeToken) =>
         {
             await using var file = new FileStream(document.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER_SIZE, FileOptions.Asynchronous | FileOptions.SequentialScan);
             await file.CopyToAsync(stream, BUFFER_SIZE, writeToken);

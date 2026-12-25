@@ -23,11 +23,16 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// firmly the user confirms a call is the same as for every tool which writes files, see WriteFileTool. An Excel file
 /// takes one more look at the table, whose cells it may not be able to hold, see Workbooks.<br/><br/>
 ///
+/// Nor does the model compute anything: whatever follows from other cells is a formula, which the runtime checks and
+/// computes, see TableComputation. An Excel file holds the formulas together with their results, a CSV or TSV file the
+/// results alone. Since the runtime computes before the user confirms the call, nobody is asked about a table with a
+/// formula which does not work.<br/><br/>
+///
 /// Rows go only into a table with the same columns. When they differ, the model learns the names of those in the file, or
 /// it could not go on. They are the only thing a tool which writes files tells about the content of one, so they pass the
 /// filter for prompt injections, and stay unsaid for a file in a local data source.
 /// </remarks>
-public sealed class CreateTableTool(SettingsManager settingsManager, ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, AIGeneratedContentDisclosureService disclosureService, PromptInjectionGuardService guardService, ILogger<CreateTableTool> logger) : IToolImplementation
+public sealed class CreateTableTool(SettingsManager settingsManager, ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, RustService rustService, AIGeneratedContentDisclosureService disclosureService, PromptInjectionGuardService guardService, ILogger<CreateTableTool> logger) : IToolImplementation
 {
     private const string SHEET_ARGUMENT = "sheet";
 
@@ -61,11 +66,11 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         // Those of a chat which offers no other tool for writing files, but the Mathematics tools, as when the user
         // selects this tool alone. A request gets the ones which fit the tools it offers, see
         // ResolveSystemPromptInstructionsAsync, while the token count below the message field reads these:
-        SystemPromptInstructions = BuildSystemPromptInstructions(bringsSharedRules: true, offersCalculate: true),
+        SystemPromptInstructions = BuildSystemPromptInstructions(bringsSharedRules: true, offersMathematics: true),
         Function = new()
         {
             Name = ToolSelectionRules.CREATE_TABLE_TOOL_ID,
-            DescriptionForLLM = "Create a table as an Excel file (.xlsx), a CSV file (.csv), or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells. It can also add rows to an existing CSV or TSV file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file.",
+            DescriptionForLLM = "Create a table as an Excel file (.xlsx), a CSV file (.csv), or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells, which may be formulas. It can also add rows to an existing CSV or TSV file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file, and the results of the formulas.",
             Parameters = TableArguments.AddTo(ToolParameterSchemaBuilder.Create()
                     .RequiredString(FileWritingToolCalls.PATH_ARGUMENT, "The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the extension .xlsx, .csv, or .tsv, e.g., Reports/2026/Sales.xlsx for the folder Reports."))
                 .OptionalString(SHEET_ARGUMENT, $"Optional: the name of the sheet, only for an Excel file. It has at most {WorkbookSheetName.MAX_CHARACTERS} characters. Without it, the sheet is named after the file.")
@@ -85,23 +90,29 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
 
     /// <inheritdoc />
     public ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
-        ValueTask.FromResult(BuildSystemPromptInstructions(!FileWritingInstructions.ComeWithTheCollection(context), context.MayOffer(ToolSelectionRules.CALCULATE_TOOL_ID)));
+        ValueTask.FromResult(BuildSystemPromptInstructions(!FileWritingInstructions.ComeWithTheCollection(context), context.MayOffer(ToolSelectionRules.CALCULATE_TOOL_ID) && context.MayOffer(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID)));
 
     /// <summary>
     /// Words the rules the model follows when it creates a table.
     /// </summary>
     /// <param name="bringsSharedRules">Whether the rules for all tools which write files belong here, see FileWritingInstructions.</param>
-    /// <param name="offersCalculate">Whether the request offers the Mathematics tools, which the user or the organization may have switched off.</param>
-    internal static string BuildSystemPromptInstructions(bool bringsSharedRules, bool offersCalculate)
+    /// <param name="offersMathematics">Whether the request offers the Mathematics tools, which the user or the organization may have switched off.</param>
+    internal static string BuildSystemPromptInstructions(bool bringsSharedRules, bool offersMathematics)
     {
         var sharedRules = bringsSharedRules ? $"{FileWritingInstructions.SHARED_RULES}\n\n" : string.Empty;
-        var computing = offersCalculate ? "compute it with `calculate`, never in your head, and pass the value." : "compute it and pass the value.";
+        var mathematics = offersMathematics ? "\n- When the table needs a number which no formula delivers, such as the solution of an equation, compute it with `calculate` or `compute_symbolically`, never in your head, and pass the value." : string.Empty;
         return $"""
-                {sharedRules}Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv`), or a TSV file (`.tsv`). The extension in `path` decides which of them it becomes. When the user names no format, choose `.xlsx`, which every spreadsheet opens alike and in which an ID such as 007 keeps its zeros. Choose `.csv` when another program is to read the table, or when it is going to grow.
-                - Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else, so a unit belongs in the name of the column, e.g., "Price in €".
+                {sharedRules}Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv`), or a TSV file (`.tsv`). The extension in `path` decides which of them it becomes. When the user names no format, choose `.xlsx`, which every spreadsheet opens alike and in which an ID such as 007 keeps its zeros and formulas go on computing. Choose `.csv` when another program is to read the table, or when it is going to grow.
+                - Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else but formulas, so a unit belongs in the name of the column, e.g., "Price in €".
                 - The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
-                - It writes values, never formulas. When the table needs a sum or another result, {computing}
-                - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one sheet and is always written as a whole.
+                - Every value which follows from other cells is a formula, such as a sum, a share, or interest. Never pass a value which you computed yourself. A formula stands in a column of any type but `text`, where it would stay a text: in a column of the type `date` when its result is a day, and in one of the type `formula` when its result is a text.
+                - In a formula, the columns are A, B, and so on, and row 1 is the header, so the first of the `rows` is row 2: `=B2*C2` in the first one, `=B3*C3` in the next one, and `=SUM(D2:D11)` below ten of them. A formula reads only the cells of its own table and the `inputs`.
+                - Write formulas in the English notation, whatever the language of the user, e.g., `=IF(B2>=0.5,"high","low")`: with the English names of the functions, commas between arguments, and a point before decimals. The spreadsheet shows them in the language of the user. Round amounts of money with `ROUND`.
+                - A formula can use these functions and no others: {string.Join(", ", TableFormulaFunctions.NAMES)}. There is no `TEXT`, since its formats differ from language to language.
+                - An assumption which the user may want to change, such as an interest rate or a growth rate, belongs in the `inputs` of an Excel file, under a name in the language of the user, and the formulas use that name.
+                - A CSV or TSV file holds the results of the formulas instead of the formulas themselves. Rows which are added to a file hold no formulas.
+                - The tool computes the formulas and returns their results. When you mention a number of the table in your answer, take it from there.{mathematics}
+                - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one table and is always written as a whole.
                 """;
     }
 
@@ -119,11 +130,11 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     // The trace shows the path, which the user confirmed:
     public IReadOnlySet<string> SensitiveTraceArgumentNames => new HashSet<string>(StringComparer.Ordinal);
 
-    public IReadOnlySet<string> ContentTraceArgumentNames { get; } = new HashSet<string>(StringComparer.Ordinal) { TableArguments.COLUMNS_ARGUMENT, TableArguments.ROWS_ARGUMENT };
+    public IReadOnlySet<string> ContentTraceArgumentNames { get; } = new HashSet<string>(StringComparer.Ordinal) { TableArguments.COLUMNS_ARGUMENT, TableArguments.ROWS_ARGUMENT, TableArguments.INPUTS_ARGUMENT };
 
     public string GetDisplayName() => TB("Create Table");
 
-    public string GetDescription() => TA("Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.");
+    public string GetDescription() => TA("Lets the AI save a table as an Excel file with formulas, or as a CSV or TSV file on your computer, and add rows to a CSV or TSV file. AI Studio computes the formulas. You confirm every new file and, each time, every change to an existing one.");
 
     public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetLabel(fieldName) ?? TB(fieldDefinition.Title);
 
@@ -171,15 +182,16 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         var request = ReadRequest(arguments);
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
         var target = ResolveTarget(request, access);
+        var table = await this.ComputeAsync(request, target, access, I18N.I.Culture.Name, token);
         if (TableFileFormat.OfPath(request.Path) is TableFileFormat.XLSX)
-            return await this.CreateWorkbookAsync(request, target, access, context, token);
+            return await this.CreateWorkbookAsync(request, table, target, access, context, token);
 
-        var plan = await PlanAsync(request, target, access, I18N.I.Culture.Name, logger, token);
+        var plan = await PlanAsync(request, table, target, access, I18N.I.Culture.Name, logger, token);
         if (plan.OtherColumns is { } otherColumns)
             throw await this.RefuseOtherColumnsAsync(request, target, otherColumns, context.PromptInjectionScope);
 
         var outcome = await TextTables.WriteAsync(plan, request.Mode, access, context.ConfirmedRequirement, logger, token);
-        return this.Report(request, outcome, context, new()
+        return this.Report(request, table, outcome, context, new()
         {
             ["separator"] = plan.Format.Separator is TableTextFormat.TAB ? "tab" : plan.Format.Separator.ToString(),
             ["decimal_mark"] = plan.Format.DecimalMark.ToString(),
@@ -208,13 +220,18 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         if (sheet is not null && !WorkbookSheetName.IsValid(sheet))
             throw new ArgumentException($"The name of a sheet holds none of the characters {string.Join(' ', WorkbookSheetName.FORBIDDEN_CHARACTERS.AsEnumerable())}, neither begins nor ends with an apostrophe, and is not '{WorkbookSheetName.RESERVED_NAME}', but argument '{SHEET_ARGUMENT}' was '{TableCellReport.Echo(sheet)}'.");
 
-        if (format is TableFileFormat.XLSX)
-        {
-            if (mode is FileWriteMode.APPEND)
-                throw new ArgumentException($"Rows can be added only to a CSV or TSV file, but argument '{FileWritingToolCalls.IF_EXISTS_ARGUMENT}' was '{FileWritingToolCalls.APPEND}' for the Excel file '{path}'.");
+        if (table.Inputs.Count > 0 && format is TableFileFormat.CSV or TableFileFormat.TSV)
+            throw new ArgumentException($"Only an Excel file has a sheet with input values, but argument '{TableArguments.INPUTS_ARGUMENT}' had {table.Inputs.Count} of them for '{path}'. A formula for any other file holds such a value itself.");
 
+        if (format is TableFileFormat.XLSX && mode is FileWriteMode.APPEND)
+            throw new ArgumentException($"Rows can be added only to a CSV or TSV file, but argument '{FileWritingToolCalls.IF_EXISTS_ARGUMENT}' was '{FileWritingToolCalls.APPEND}' for the Excel file '{path}'.");
+
+        var formulaCount = table.CountFormulas();
+        if (mode is FileWriteMode.APPEND && formulaCount > 0)
+            throw new ArgumentException($"Formulas are computed only in a table which is written as a whole, since they may read all of its rows, but argument '{FileWritingToolCalls.IF_EXISTS_ARGUMENT}' was '{FileWritingToolCalls.APPEND}', and {formulaCount} of the cells hold a formula.");
+
+        if (format is TableFileFormat.XLSX || formulaCount > 0)
             Workbooks.Check(table);
-        }
 
         return new(path, table, mode, sheet);
     }
@@ -236,17 +253,29 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     }
 
     /// <summary>
+    /// Computes the formulas of a call.
+    /// </summary>
+    /// <exception cref="ToolExecutionBlockedException">The file may not be written at all, which shows before anything is computed, or the runtime failed.</exception>
+    /// <exception cref="ArgumentException">A formula cannot be computed.</exception>
+    private Task<ComputedTable> ComputeAsync(CreateTableRequest request, FileWriteTarget target, FileWritingAccess access, string ietfTag, CancellationToken token)
+    {
+        access.Plan(target, request.Mode, bytes: null);
+        return TableComputation.ComputeAsync(request.Table, target, ietfTag, rustService, logger, token);
+    }
+
+    /// <summary>
     /// Finds out how the table of a call goes into its CSV or TSV file.
     /// </summary>
-    /// <param name="request">The table, as ReadRequest read it.</param>
+    /// <param name="request">The call, as ReadRequest read it.</param>
+    /// <param name="table">Its table, see ComputeAsync.</param>
     /// <param name="target">The file, see ResolveTarget.</param>
     /// <param name="access">Where the tools may write.</param>
     /// <param name="ietfTag">The IETF tag of the language of AI Studio; empty while none is loaded.</param>
     /// <param name="logger">Where the errors of the system go.</param>
     /// <param name="token">The cancellation token of the call.</param>
     /// <exception cref="ToolExecutionBlockedException">The call adds to a file which cannot be read, or which holds no text.</exception>
-    internal static Task<TextTablePlan> PlanAsync(CreateTableRequest request, FileWriteTarget target, FileWritingAccess access, string ietfTag, ILogger logger, CancellationToken token) =>
-        TextTables.PlanAsync(request, target, TableFileFormat.OfPath(request.Path) is TableFileFormat.TSV, ietfTag, access, logger, token);
+    internal static Task<TextTablePlan> PlanAsync(CreateTableRequest request, ComputedTable table, FileWriteTarget target, FileWritingAccess access, string ietfTag, ILogger logger, CancellationToken token) =>
+        TextTables.PlanAsync(table, request.Mode, target, TableFileFormat.OfPath(request.Path) is TableFileFormat.TSV, ietfTag, access, logger, token);
 
     /// <summary>
     /// Says what a call is about to do, for the user who confirms it.
@@ -265,42 +294,43 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     internal async Task<ToolCallDescription> DescribeRequestAsync(CreateTableRequest request, FileWritingAccess access, string ietfTag, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
         var target = ResolveTarget(request, access);
+        var table = await this.ComputeAsync(request, target, access, ietfTag, token);
 
         // How large an Excel file becomes shows only once it is complete:
         if (TableFileFormat.OfPath(request.Path) is TableFileFormat.XLSX)
-            return new([..FileWritingToolCalls.DescribeWithoutSize(access.Plan(target, request.Mode, bytes: null)), DescribeTable(request.Table, isAppended: false)]);
+            return new([..FileWritingToolCalls.DescribeWithoutSize(access.Plan(target, request.Mode, bytes: null)), ..DescribeTable(request.Table, isAppended: false, isWorkbook: true)]);
 
-        var plan = await PlanAsync(request, target, access, ietfTag, logger, token);
+        var plan = await PlanAsync(request, table, target, access, ietfTag, logger, token);
         if (plan.OtherColumns is { } otherColumns)
             return access.Plan(target, request.Mode, bytes: null).IsByAIAlone || !this.MayNameColumns(target)
                 ? throw await this.RefuseOtherColumnsAsync(request, target, otherColumns, reportingScope)
                 : new([new(TB("The AI wants to add rows to the table '{0}', but that table has other columns, so nothing will be added. The AI wants to learn the names of these columns to adapt its rows."), [ToolCallValue.OfPath(target.FullPath)])]);
 
         var filePlan = access.Plan(target, request.Mode, plan.Bytes);
-        return new([..FileWritingToolCalls.Describe(filePlan, plan.Bytes), DescribeTable(request.Table, isAppended: plan.FollowedBytes > 0)]);
+        return new([..FileWritingToolCalls.Describe(filePlan, plan.Bytes), ..DescribeTable(request.Table, isAppended: plan.FollowedBytes > 0, isWorkbook: false)]);
     }
 
-    private async Task<ToolExecutionResult> CreateWorkbookAsync(CreateTableRequest request, FileWriteTarget target, FileWritingAccess access, ToolExecutionContext context, CancellationToken token)
+    private async Task<ToolExecutionResult> CreateWorkbookAsync(CreateTableRequest request, ComputedTable table, FileWriteTarget target, FileWritingAccess access, ToolExecutionContext context, CancellationToken token)
     {
-        // Whether the file may be written at all shows before it comes about:
-        access.Plan(target, request.Mode, bytes: null);
         var sheetName = request.Sheet ?? WorkbookSheetName.OfFile(request.Path);
-        var outcome = await Workbooks.WriteAsync(request, sheetName, target, disclosureService.PlainDisclosure, access, context.ConfirmedRequirement, logger, token);
-        return this.Report(request, outcome, context, new() { ["sheet"] = sheetName });
+        var outcome = await Workbooks.WriteAsync(table, request.Mode, sheetName, target, disclosureService.PlainDisclosure, access, context.ConfirmedRequirement, logger, token);
+        return this.Report(request, table, outcome, context, new() { ["sheet"] = sheetName });
     }
 
     /// <summary>
-    /// Tells the model what became of a table, without repeating it.
+    /// Tells the model what became of a table, without repeating what it passed.
     /// </summary>
-    private ToolExecutionResult Report(CreateTableRequest request, FileWriteOutcome outcome, ToolExecutionContext context, JsonObject details)
+    private ToolExecutionResult Report(CreateTableRequest request, ComputedTable table, FileWriteOutcome outcome, ToolExecutionContext context, JsonObject details)
     {
-        logger.LogInformation("Wrote a table for the AI. ToolCallId={ToolCallId}, Format={Format}, Action={Action}, RowCount={RowCount}, ColumnCount={ColumnCount}, Bytes={Bytes}", context.ToolCallId, TableFileFormat.OfPath(request.Path), outcome.Plan.Action, request.Table.Rows.Count, request.Table.Columns.Count, outcome.File.SizeBytes);
+        logger.LogInformation("Wrote a table for the AI. ToolCallId={ToolCallId}, Format={Format}, Action={Action}, RowCount={RowCount}, ColumnCount={ColumnCount}, FormulaCount={FormulaCount}, Bytes={Bytes}", context.ToolCallId, TableFileFormat.OfPath(request.Path), outcome.Plan.Action, request.Table.Rows.Count, request.Table.Columns.Count, request.Table.CountFormulas(), outcome.File.SizeBytes);
 
         var result = FileWritingToolCalls.DescribeResult(outcome);
         result["rows"] = request.Table.Rows.Count;
         result["columns"] = request.Table.Columns.Count;
         foreach (var (name, value) in details)
             result[name] = value?.DeepClone();
+
+        TableComputation.AddTo(result, table);
 
         return new ToolExecutionResult
         {
@@ -309,9 +339,20 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         };
     }
 
-    private static ToolCallSentence DescribeTable(TableData table, bool isAppended) => isAppended
-        ? new(TB("The number of new rows is {0}."), [ToolCallValue.Of(table.Rows.Count)])
-        : new(TB("The number of rows below the header is {0}, and the number of columns is {1}."), [ToolCallValue.Of(table.Rows.Count), ToolCallValue.Of(table.Columns.Count)]);
+    private static IEnumerable<ToolCallSentence> DescribeTable(TableData table, bool isAppended, bool isWorkbook)
+    {
+        yield return isAppended
+            ? new(TB("The number of new rows is {0}."), [ToolCallValue.Of(table.Rows.Count)])
+            : new(TB("The number of rows below the header is {0}, and the number of columns is {1}."), [ToolCallValue.Of(table.Rows.Count), ToolCallValue.Of(table.Columns.Count)]);
+
+        if (table.CountFormulas() is var formulaCount and > 0)
+            yield return isWorkbook
+                ? new(TB("The number of formulas is {0}."), [ToolCallValue.Of(formulaCount)])
+                : new(TB("The number of formulas is {0}, and the file will hold only their results."), [ToolCallValue.Of(formulaCount)]);
+
+        if (table.Inputs.Count > 0)
+            yield return new(TB("The number of input values, which stand on a sheet of their own, is {0}."), [ToolCallValue.Of(table.Inputs.Count)]);
+    }
 
     /// <summary>
     /// Refuses rows whose columns are not those of the file, and names the columns of the file where the model may learn them.

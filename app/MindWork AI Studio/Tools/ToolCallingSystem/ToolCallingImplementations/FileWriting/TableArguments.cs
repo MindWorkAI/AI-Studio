@@ -5,12 +5,13 @@ using AIStudio.Tools.Tables;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
 /// <summary>
-/// The arguments with which a model passes a table: its columns with their types, and its rows.
+/// The arguments with which a model passes a table: its columns with their types, its rows, and the values its formulas use.
 /// </summary>
 /// <remarks>
 /// The schema and the reader stand together, so that both name the properties alike. The schema asks for every cell as a
 /// string, also for a number, since not every provider takes a schema for a list whose values may have several types.
-/// What a cell holds follows from the type of its column, see TableCells and ReadRows.
+/// What a cell holds follows from the type of its column, see TableCells and TryReadCell. Whether a formula can be computed
+/// shows later, see TableComputation.
 /// </remarks>
 internal static class TableArguments
 {
@@ -24,30 +25,50 @@ internal static class TableArguments
     /// </summary>
     public const string ROWS_ARGUMENT = "rows";
 
+    /// <summary>
+    /// The argument with the values which the formulas use by their names.
+    /// </summary>
+    public const string INPUTS_ARGUMENT = "inputs";
+
+    /// <summary>
+    /// What leaving that argument out does, completing "Leave it out ...".
+    /// </summary>
+    private const string WITHOUT_INPUTS = "when the formulas use nothing but the cells of the table";
+
     private const string NAME_PROPERTY = "name";
     private const string TYPE_PROPERTY = "type";
+    private const string VALUE_PROPERTY = "value";
 
     private const string TEXT = "text";
     private const string NUMBER = "number";
     private const string DATE = "date";
     private const string BOOLEAN = "boolean";
+    private const string FORMULA = "formula";
 
-    private const string COLUMN_EXPECTATION = $"an object with the string '{NAME_PROPERTY}' and with {TEXT}, {NUMBER}, {DATE}, or {BOOLEAN} as its '{TYPE_PROPERTY}'";
+    private const string COLUMN_EXPECTATION = $"an object with the string '{NAME_PROPERTY}' and with {TEXT}, {NUMBER}, {DATE}, {BOOLEAN}, or {FORMULA} as its '{TYPE_PROPERTY}'";
     private const string ROW_EXPECTATION = """a list with one string for each column, e.g., ["2026-12-25", "-1234.5"]""";
+
+    private const string INPUT_EXPECTATION = $"an object with the strings '{NAME_PROPERTY}', which is not empty, and '{VALUE_PROPERTY}', and with {TEXT}, {NUMBER}, {DATE}, or {BOOLEAN} as its '{TYPE_PROPERTY}'";
 
     private const int MAX_EXAMPLES = 5;
 
-    private static readonly string[] TYPES = [TEXT, NUMBER, DATE, BOOLEAN];
+    private static readonly string[] COLUMN_TYPES = [TEXT, NUMBER, DATE, BOOLEAN, FORMULA];
+
+    private static readonly string[] INPUT_TYPES = [TEXT, NUMBER, DATE, BOOLEAN];
 
     /// <summary>
-    /// Adds both arguments to the schema of a function.
+    /// Adds the arguments to the schema of a function.
     /// </summary>
     /// <param name="parameters">The schema.</param>
     public static ToolParameterSchemaBuilder AddTo(ToolParameterSchemaBuilder parameters) => parameters
         .RequiredObjectArray(COLUMNS_ARGUMENT, "The columns of the table, in their order. Their names become the header.", ToolParameterSchemaBuilder.Create()
             .RequiredString(NAME_PROPERTY, "The name of the column in the header: a single line, which may be empty, e.g., above the names of the rows.")
-            .RequiredEnum(TYPE_PROPERTY, $"What the cells of the column hold. {NUMBER}: numbers to compute with, such as amounts. {DATE}: days. {BOOLEAN}: true or false. {TEXT}: everything else, also IDs, postal codes, and phone numbers.", TYPES))
-        .RequiredStringLists(ROWS_ARGUMENT, """The rows below the header, in their order. Every row is a list with exactly one string for each column, in the order of the columns, e.g., ["2026-12-25", "-1234.5"]. A number has a point before its decimals and no separators between its thousands. A date looks like 2026-12-25. A boolean is true or false. An empty string leaves the cell empty.""");
+            .RequiredEnum(TYPE_PROPERTY, $"What the cells of the column hold. {NUMBER}: numbers to compute with, such as amounts. {DATE}: days. {BOOLEAN}: true or false. {FORMULA}: formulas whose results are texts. {TEXT}: everything else, also IDs, postal codes, and phone numbers.", COLUMN_TYPES))
+        .RequiredStringLists(ROWS_ARGUMENT, """The rows below the header, in their order. Every row is a list with exactly one string for each column, in the order of the columns, e.g., ["2026-12-25", "-1234.5"]. A number has a point before its decimals and no separators between its thousands. A date looks like 2026-12-25. A boolean is true or false. An empty string leaves the cell empty. In a column of any type but text, a cell may hold a formula instead, e.g., =B2*C2, in which row 1 is the header and the first of these rows is row 2.""")
+        .OptionalObjectArray(INPUTS_ARGUMENT, "Optional, only for an Excel file: values which formulas use by their names, and which the user may want to change in the file, such as an interest rate. They stand on a sheet of their own.", ToolParameterSchemaBuilder.Create()
+            .RequiredString(NAME_PROPERTY, "The name, which the formulas use in place of a cell, e.g., =B2*InterestRate. It begins with a letter, holds only letters, digits, and underscores, and does not look like a cell, such as Q1.")
+            .RequiredEnum(TYPE_PROPERTY, "What the value is, as for a column.", INPUT_TYPES)
+            .RequiredString(VALUE_PROPERTY, "The value, written like a cell of that type. It is neither empty nor a formula."));
 
     /// <summary>
     /// Reads the table.
@@ -58,7 +79,7 @@ internal static class TableArguments
     public static TableData Read(JsonElement arguments)
     {
         var columns = ReadColumns(arguments);
-        return new(columns, ReadRows(arguments, columns));
+        return new(columns, ReadRows(arguments, columns)) { Inputs = ReadInputs(arguments) };
     }
 
     private static List<TableColumn> ReadColumns(JsonElement arguments)
@@ -92,6 +113,7 @@ internal static class TableArguments
             NUMBER => TableColumnType.NUMBER,
             DATE => TableColumnType.DATE,
             BOOLEAN => TableColumnType.BOOLEAN,
+            FORMULA => TableColumnType.FORMULA,
             _ => null,
         };
 
@@ -99,15 +121,29 @@ internal static class TableArguments
         return knownType is not null;
     }
 
+    private static List<TableInput> ReadInputs(JsonElement arguments)
+    {
+        var items = ToolArgumentReader.ReadOptionalObjects(arguments, INPUTS_ARGUMENT, INPUT_EXPECTATION, WITHOUT_INPUTS);
+        var inputs = new List<TableInput>(items.Count);
+        foreach (var item in items)
+        {
+            if (!item.TryGetProperty(NAME_PROPERTY, out var nameValue) || !ToolArgumentReader.TryGetText(nameValue, out var name) || string.IsNullOrWhiteSpace(name)
+                || !item.TryGetProperty(TYPE_PROPERTY, out var typeValue) || !ToolArgumentReader.TryGetText(typeValue, out var typeText) || !TryReadType(typeText, out var type) || type is TableColumnType.FORMULA
+                || !item.TryGetProperty(VALUE_PROPERTY, out var value))
+                throw new ArgumentException($"Every value of argument '{INPUTS_ARGUMENT}' must be {INPUT_EXPECTATION}, but value {inputs.Count + 1} was {ToolArgumentReader.Echo(item)}.");
+
+            if (!TryReadCell(type, value, out var text, out var cell, out var issue) || cell.Length == 0 || TableCells.IsFormula(type, cell))
+                throw TableCellReport.RefuseInput(name, text, issue);
+
+            inputs.Add(new(name.Trim(), type, cell));
+        }
+
+        return inputs;
+    }
+
     /// <summary>
     /// Reads the rows, and checks every cell against the type of its column.
     /// </summary>
-    /// <remarks>
-    /// Many models write a number, true, or false without quotes, whatever the schema says. In a column of that type, it
-    /// says the same as the string, so its JSON counts as the text of the cell: that keeps every digit, which a double would
-    /// not. In a column of texts, it is refused, since 007 has lost its zeros before it gets here. The JSON of anything else,
-    /// such as null or a list, fits no column.
-    /// </remarks>
     private static List<IReadOnlyList<string>> ReadRows(JsonElement arguments, List<TableColumn> columns)
     {
         var rows = ToolArgumentReader.ReadRequiredLists(arguments, ROWS_ARGUMENT, ROW_EXPECTATION);
@@ -120,19 +156,7 @@ internal static class TableArguments
             var cells = new string[columns.Count];
             for (var columnIndex = 0; columnIndex < columns.Count; columnIndex++)
             {
-                var value = rows[rowIndex][columnIndex];
-                var type = columns[columnIndex].Type;
-                if (!ToolArgumentReader.TryGetText(value, out var text))
-                {
-                    text = value.GetRawText();
-                    if (type is TableColumnType.TEXT)
-                    {
-                        report.Add(rowIndex + 1, columnIndex, text, TableCellIssue.NOT_A_TEXT);
-                        continue;
-                    }
-                }
-
-                if (!TableCells.TryRead(type, text, out cells[columnIndex], out var issue))
+                if (!TryReadCell(columns[columnIndex].Type, rows[rowIndex][columnIndex], out var text, out cells[columnIndex], out var issue))
                     report.Add(rowIndex + 1, columnIndex, text, issue);
             }
 
@@ -141,6 +165,32 @@ internal static class TableArguments
 
         report.ThrowIfAny();
         return checkedRows;
+    }
+
+    /// <summary>
+    /// Reads a single value, which has to fit a type.
+    /// </summary>
+    /// <remarks>
+    /// Many models write a number, true, or false without quotes, whatever the schema says. For that type, it says the same
+    /// as the string, so its JSON counts as the text of the cell: that keeps every digit, which a double would not. For a
+    /// text, it is refused, since 007 has lost its zeros before it gets here. The JSON of anything else, such as null or a
+    /// list, fits no type.
+    /// </remarks>
+    private static bool TryReadCell(TableColumnType type, JsonElement value, out string text, out string cell, out TableCellIssue issue)
+    {
+        if (ToolArgumentReader.TryGetText(value, out var writtenText))
+        {
+            text = writtenText;
+            return TableCells.TryRead(type, text, out cell, out issue);
+        }
+
+        text = value.GetRawText();
+        if (type is not TableColumnType.TEXT)
+            return TableCells.TryRead(type, text, out cell, out issue);
+
+        cell = string.Empty;
+        issue = TableCellIssue.NOT_A_TEXT;
+        return false;
     }
 
     /// <summary>

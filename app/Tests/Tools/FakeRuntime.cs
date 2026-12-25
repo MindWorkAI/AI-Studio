@@ -41,6 +41,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private readonly ConcurrentQueue<NameValueCollection> requestedParts = new();
     private readonly ConcurrentQueue<NameValueCollection> requestedSearches = new();
     private readonly ConcurrentQueue<PreparedAnswer> searchAnswers = new();
+    private readonly ConcurrentQueue<string> computedTables = new();
 
     /// <summary>
     /// The keys of the secrets the app asked the keyring for, in order, such as "tool::web_search::tavily.apiKey".
@@ -133,6 +134,21 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// <param name="status">The status of the answer, such as 422 for a file the runtime does not search.</param>
     public void AnswerNextSearch(string body, HttpStatusCode status = HttpStatusCode.OK) => this.searchAnswers.Enqueue(new(status, body));
 
+    /// <summary>
+    /// What the runtime answers for each table with formulas, in its wire format, see RustService.ComputeFormulasAsync.
+    /// Null fails as a route the runtime does not know.
+    /// </summary>
+    /// <remarks>
+    /// The test runtime does not compute: how the runtime does, its own tests check, see
+    /// runtime/src/spreadsheet_formulas/tests.rs.
+    /// </remarks>
+    public string? ComputedFormulas { get; set; }
+
+    /// <summary>
+    /// The tables with formulas the app asked to compute, in order, as JSON.
+    /// </summary>
+    public IReadOnlyList<string> ComputedTables => [..this.computedTables];
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var uri = request.RequestUri!;
@@ -172,6 +188,10 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 return this.searchAnswers.TryDequeue(out var searchAnswer)
                     ? new HttpResponseMessage(searchAnswer.Status) { Content = new StringContent(searchAnswer.Body, Encoding.UTF8, "application/json") }
                     : new HttpResponseMessage(HttpStatusCode.NotFound);
+
+            case "/spreadsheet/formulas/compute":
+                this.computedTables.Enqueue(await request.Content!.ReadAsStringAsync(cancellationToken));
+                return this.ComputedFormulas is { } computedFormulas ? Answer(computedFormulas, "application/json") : new HttpResponseMessage(HttpStatusCode.NotFound);
 
             case "/security/prompt-injection/sanitize":
                 using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))

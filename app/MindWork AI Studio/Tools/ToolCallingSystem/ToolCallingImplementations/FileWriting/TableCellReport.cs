@@ -52,6 +52,15 @@ internal sealed class TableCellReport(IReadOnlyList<TableColumn> columns)
     }
 
     /// <summary>
+    /// Refuses a value which formulas are to use by its name, but which is none.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="text">The value, as the model wrote it.</param>
+    /// <param name="issue">Why it is none; NONE when a formula or nothing stands in its place.</param>
+    public static ArgumentException RefuseInput(string name, string text, TableCellIssue issue) =>
+        new($"The input value '{Echo(name)}' cannot be '{Echo(text)}'. {(issue is TableCellIssue.NONE ? "An input value is neither empty nor a formula." : RuleOf(issue))}");
+
+    /// <summary>
     /// Names a column for the model, by its number and by its name where it has one.
     /// </summary>
     /// <param name="columns">The columns of the table.</param>
@@ -72,12 +81,13 @@ internal sealed class TableCellReport(IReadOnlyList<TableColumn> columns)
         TableCellIssue.NOT_A_NUMBER => "A number has a point before its decimals, no separators between its thousands, no leading zeros, and no unit, e.g., -1234.5; an ID or a postal code belongs in a column of the type text.",
         TableCellIssue.NOT_A_DATE => "A date is a day which exists, written like 2026-12-25; anything else, such as a month or a time, belongs in a column of the type text.",
         TableCellIssue.NOT_A_BOOLEAN => "A boolean is true or false.",
+        TableCellIssue.NOT_A_FORMULA => """A column of the type formula holds only formulas, which begin with an equals sign; a text among them is one as well, e.g., ="Total".""",
         TableCellIssue.NOT_A_TEXT => """A column of the type text takes only strings, also for an ID, which could lose its leading zeros without the quotes, e.g., "007".""",
         TableCellIssue.CONTROL_CHARACTER => "Of the control characters, a text may hold only tabs and line breaks.",
-        TableCellIssue.TOO_MANY_DIGITS => $"A number in an Excel file keeps at most {WorkbookCells.MAX_DIGITS} digits, not counting the zeros at its beginning and end; an ID with more digits belongs in a column of the type text.",
-        TableCellIssue.NUMBER_OUT_OF_RANGE => "A number in an Excel file lies between -9.99999999999999E+307 and 9.99999999999999E+307, and is either 0 or at least 2.2250738585072014E-308 away from it.",
-        TableCellIssue.DATE_TOO_EARLY => "An Excel file knows no reliable dates before 1900-03-01; earlier ones belong in a column of the type text.",
-        TableCellIssue.TEXT_TOO_LONG => $"A cell of an Excel file holds at most {WorkbookCells.MAX_CHARACTERS} characters.",
+        TableCellIssue.TOO_MANY_DIGITS => $"In an Excel file and in a table with formulas, a number keeps at most {WorkbookCells.MAX_DIGITS} digits, not counting the zeros at its beginning and end; an ID with more digits belongs in a column of the type text.",
+        TableCellIssue.NUMBER_OUT_OF_RANGE => "In an Excel file and in a table with formulas, a number lies between -9.99999999999999E+307 and 9.99999999999999E+307, and is either 0 or at least 2.2250738585072014E-308 away from it.",
+        TableCellIssue.DATE_TOO_EARLY => "Neither an Excel file nor a formula knows reliable dates before 1900-03-01; earlier ones belong in a column of the type text.",
+        TableCellIssue.TEXT_TOO_LONG => $"In an Excel file and in a table with formulas, a cell holds at most {WorkbookCells.MAX_CHARACTERS} characters.",
         _ => throw new UnreachableException($"A cell without an issue ({issue}) was reported as one which has one."),
     };
 }

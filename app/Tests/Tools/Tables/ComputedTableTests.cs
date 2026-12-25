@@ -74,6 +74,17 @@ public sealed class ComputedTableTests
     [Test]
     public void AnInputValueWithoutANameIsRefused() => Assert.That(() => ComputedTable.WithoutFormulas(new TableData([new("Wert", TableColumnType.NUMBER)], []) { Inputs = [new("Zinssatz", TableColumnType.NUMBER, "1")] }), Throws.ArgumentException);
 
+    [Test]
+    public void AnInputValueWhichNoFormulaUsesIsFound()
+    {
+        string[] names = ["Überschuss", "Zins", "Zinssatz.Neu", "Text", "日本"];
+        var table = new TableData([new("Wert", TableColumnType.NUMBER)], [["=1"], ["=1"]]) { Inputs = [..names.Select(name => new TableInput(name, TableColumnType.NUMBER, "1"))] };
+
+        var computed = new ComputedTable(table, [new(new(2, 1), "A3*überschuss+Zinssatz.Neu", SpreadsheetCell.Of(1)), new(new(3, 1), "IF(1=1,\"Text \"\"Zins\"\"\",日本)", SpreadsheetCell.Of(1))], names);
+
+        Assert.That(computed.FindUnusedInputs(), Is.EqualTo(new[] { "Zins", "Text" }), "Neither a part of a longer name nor a quoted text is a use.");
+    }
+
     private static TableCell CellOf(TableColumnType columnType, SpreadsheetCell result) => new ComputedTable(new([new("Wert", columnType)], [["=1+1"]]), [new(new(2, 1), "1+1", result)], []).CellAt(0, 0);
 
     private static FormulaResult Result(int row, double value) => new(new(row, 2), "1+1", SpreadsheetCell.Of(value));
