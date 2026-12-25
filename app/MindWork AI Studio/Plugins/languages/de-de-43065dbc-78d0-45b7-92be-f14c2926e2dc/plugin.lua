@@ -8586,6 +8586,9 @@ UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2462832453"] = "Prompt 
 -- Failed to export this message, because the file format '{0}' is unknown.
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2544592344"] = "Diese Nachricht konnte nicht exportiert werden, da das Dateiformat „{0}“ unbekannt ist."
 
+-- Formulas computed by AI Studio: {0}
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2738255242"] = "Von AI Studio berechnete Formeln: {0}"
+
 -- Arguments
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T2738624831"] = "Argumente"
 
@@ -27927,14 +27930,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The number of rows below the header is {0}, and the number of columns is {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T100319224"] = "Die Anzahl der Zeilen unter der Kopfzeile beträgt {0}, die Anzahl der Spalten {1}."
 
--- The number of formulas is {0}.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2412485"] = "Die Anzahl der Formeln beträgt {0}."
+-- The number of formulas, which AI Studio computed itself, is {0}, and the file will hold only their results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T1714949709"] = "Die Anzahl der Formeln, die AI Studio selbst berechnet hat, beträgt {0}, und die Datei enthält nur deren Ergebnisse."
+
+-- The number of input values is {0}, and the file will not hold them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2590998008"] = "Die Anzahl der Eingabewerte beträgt {0}, und die Datei enthält sie nicht."
 
 -- The number of new rows is {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2844125177"] = "Die Anzahl der neuen Zeilen beträgt {0}."
 
 -- The number of input values, which stand on a sheet of their own, is {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2877680669"] = "Die Anzahl der Eingabewerte, die auf einem eigenen Tabellenblatt stehen, beträgt {0}."
+
+-- The number of formulas, which AI Studio computed itself, is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T3631133796"] = "Die Anzahl der Formeln, die AI Studio selbst berechnet hat, beträgt {0}."
 
 -- Create Table
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T4031371385"] = "Tabelle erstellen"
@@ -27947,9 +27956,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Lets the AI save a table as an Excel file with formulas, or as a CSV or TSV file on your computer, and add rows to a CSV or TSV file. AI Studio computes the formulas. You confirm every new file and, each time, every change to an existing one.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T425922634::INFORMAL"] = "Ermöglicht der KI, eine Tabelle als Excel-Datei mit Formeln oder als CSV- oder TSV-Datei auf deinem Rechner zu speichern und Zeilen an eine CSV- oder TSV-Datei anzuhängen. AI Studio berechnet die Formeln. Du bestätigst jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
-
--- The number of formulas is {0}, and the file will hold only their results.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T515972410"] = "Die Anzahl der Formeln beträgt {0}, und die Datei enthält nur deren Ergebnisse."
 
 -- Describe Document Template
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DESCRIBEDOCUMENTTEMPLATETOOL::T1712317617"] = "Dokumentvorlage beschreiben"
