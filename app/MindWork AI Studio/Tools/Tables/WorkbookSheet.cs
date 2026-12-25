@@ -39,6 +39,6 @@ internal sealed record WorkbookSheet(string Name, IReadOnlyList<string> Headers,
             [texts.NameHeader, texts.ValueHeader],
             inputs.Count,
             [0, 1],
-            (rowIndex, columnIndex) => columnIndex == 0 ? new(TableColumnType.TEXT, computed.InputNames[rowIndex]) : new(inputs[rowIndex].Type, inputs[rowIndex].Value));
+            (rowIndex, columnIndex) => columnIndex == 0 ? new(TableColumnType.TEXT, computed.InputNames[rowIndex]) : new(inputs[rowIndex].Type, inputs[rowIndex].Value, Format: inputs[rowIndex].Format));
     }
 }

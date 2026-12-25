@@ -45,6 +45,8 @@ internal sealed record TableTextFormat(char Separator, char DecimalMark, string 
     /// <remarks>
     /// Dates stay as they are, since every spreadsheet reads 2026-12-25 as a date, whatever its language. In place of a
     /// formula stands its result: a spreadsheet would read the formula in its own language, and any other program not at all.
+    /// The file cannot tell how to show a number either, so a computed one has the decimals of its format, but neither
+    /// separators between its thousands nor a currency.
     /// </remarks>
     /// <param name="computed">The table.</param>
     /// <param name="withHeader">Whether the names of the columns come first; not for rows which are added to a file.</param>
@@ -64,7 +66,7 @@ internal sealed record TableTextFormat(char Separator, char DecimalMark, string 
             {
                 var cell = computed.CellAt(rowIndex, index);
                 types[index] = cell.Type;
-                fields[index] = cell.Type is TableColumnType.NUMBER ? cell.Text.Replace('.', this.DecimalMark) : cell.Text;
+                fields[index] = cell.Type is TableColumnType.NUMBER ? cell.RoundedText.Replace('.', this.DecimalMark) : cell.Text;
             }
 
             var start = Array.FindIndex(fields, field => field.Length > 0);

@@ -506,6 +506,17 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         }
     }
 
+    [TestCase("Umsatz.xlsx")]
+    [TestCase("Umsatz.csv")]
+    public async Task TheModelLearnsTheResultsWithTheDecimalsTheUserSees(string name)
+    {
+        this.runtime.ComputedFormulas = Computed("""{"cell":{"row":2,"column":2},"formula":"1/3","value":{"kind":"Number","number":0.3333333333333333}},{"cell":{"row":2,"column":3},"formula":"1/3","value":{"kind":"Number","number":0.3333333333333333}}""");
+
+        var outcome = await this.CallAsync(name, """[["a","=1/3","=1/3"]]""", columns: """[{"name":"Posten","type":"text","format":""},{"name":"Anteil","type":"number","format":"0.0%"},{"name":"Wert","type":"number","format":""}]""");
+
+        Assert.That(JsonNode.Parse(outcome.Content)!["formula_results"]!.ToJsonString(), Is.EqualTo("""{"B2":0.333,"C2":0.333333333333333}"""), outcome.Content);
+    }
+
     [Test]
     public async Task TheConfirmationNamesTheFormulasAndTheInputValues()
     {

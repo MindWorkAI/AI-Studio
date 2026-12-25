@@ -38,6 +38,7 @@ internal static class TableArguments
     private const string NAME_PROPERTY = "name";
     private const string TYPE_PROPERTY = "type";
     private const string VALUE_PROPERTY = "value";
+    private const string FORMAT_PROPERTY = "format";
 
     private const string TEXT = "text";
     private const string NUMBER = "number";
@@ -55,6 +56,11 @@ internal static class TableArguments
     /// </summary>
     private const string EXAMPLE_ROWS = """[["Berlin", "-1234.5"], ["Paris", "9"]]""";
 
+    /// <summary>
+    /// Which formats there are, see TableNumberFormat.TryRead.
+    /// </summary>
+    private const string FORMAT_RULE = """A format is 0 or #,##0, followed by a point and up to 10 zeros when the numbers have decimals. A % may stand behind it, E+00 behind one which begins with 0, or a currency before or behind it, as its sign or as its code of three capital letters in quotes: 0, 0.00, #,##0.00, 0.0%, 0.00E+00, #,##0.00 €, $#,##0.00, or #,##0.00 "CHF". An empty string stands for no format.""";
+
     private const int MAX_EXAMPLES = 5;
 
     private static readonly string[] COLUMN_TYPES = [TEXT, NUMBER, DATE, BOOLEAN, FORMULA];
@@ -68,12 +74,14 @@ internal static class TableArguments
     public static ToolParameterSchemaBuilder AddTo(ToolParameterSchemaBuilder parameters) => parameters
         .RequiredObjectArray(COLUMNS_ARGUMENT, "The columns of the table, in their order. Their names become the header.", ToolParameterSchemaBuilder.Create()
             .RequiredString(NAME_PROPERTY, "The name of the column in the header: a single line, which may be empty, e.g., above the names of the rows.")
-            .RequiredEnum(TYPE_PROPERTY, $"What the cells of the column hold. {NUMBER}: numbers to compute with, such as amounts. {DATE}: days. {BOOLEAN}: true or false. {FORMULA}: formulas whose results are texts. {TEXT}: everything else, also IDs, postal codes, and phone numbers.", COLUMN_TYPES))
+            .RequiredEnum(TYPE_PROPERTY, $"What the cells of the column hold. {NUMBER}: numbers to compute with, such as amounts. {DATE}: days. {BOOLEAN}: true or false. {FORMULA}: formulas whose results are texts. {TEXT}: everything else, also IDs, postal codes, and phone numbers.", COLUMN_TYPES)
+            .RequiredString(FORMAT_PROPERTY, $"How a spreadsheet shows the numbers in a column of the type {NUMBER} or {FORMULA}, written as in Excel: #,##0.00 €, $#,##0.00, or #,##0.00 \"CHF\" for money, 0.0% for percentages, which the cells hold as 0.035, 0.00E+00 for very large or small numbers, or as many decimals as the numbers need, e.g., 0 or 0.000. The cells keep all digits. An empty string leaves it to the spreadsheet; it is the only choice for a column of any other type."))
         .RequiredStringLists(ROWS_ARGUMENT, $"The rows below the header, in their order. Every row is a list of its own with exactly one string for each column, in the order of the columns, e.g., {EXAMPLE_ROWS} for two rows of two columns. A number has a point before its decimals and no separators between its thousands. A date looks like 2026-12-25. A boolean is true or false. An empty string leaves the cell empty. In a column of any type but text, a cell may hold a formula instead, e.g., =B2*C2, in which row 1 is the header and the first of these rows is row 2.")
         .OptionalObjectArray(INPUTS_ARGUMENT, "Optional: values which formulas use by their names, and which the user may want to change, such as an interest rate. An Excel file holds them on a sheet of their own. A CSV or TSV file does not hold them, only the results of the formulas.", ToolParameterSchemaBuilder.Create()
             .RequiredString(NAME_PROPERTY, "The name, which the formulas use in place of a cell, e.g., =B2*InterestRate. It begins with a letter, holds only letters, digits, and underscores, and does not look like a cell, such as Q1.")
             .RequiredEnum(TYPE_PROPERTY, "What the value is, as for a column.", INPUT_TYPES)
-            .RequiredString(VALUE_PROPERTY, "The value, written like a cell of that type. It is neither empty nor a formula."));
+            .RequiredString(VALUE_PROPERTY, "The value, written like a cell of that type. It is neither empty nor a formula.")
+            .RequiredString(FORMAT_PROPERTY, $"How a spreadsheet shows a value of the type {NUMBER}, as for a column. An empty string leaves it to the spreadsheet; it is the only choice for a value of any other type."));
 
     /// <summary>
     /// Reads the table.
@@ -104,7 +112,7 @@ internal static class TableArguments
             if (name.Any(char.IsControl) || !TableCells.HoldsOnlyText(name))
                 throw new ArgumentException($"The name of a column must be a single line without control characters, but column {columns.Count + 1} was named '{TableCellReport.Echo(name)}'.");
 
-            columns.Add(new(name, type));
+            columns.Add(new(name, type, ReadFormat(item, type, $"column {columns.Count + 1}")));
         }
 
         return columns.Exists(column => column.Name.Length > 0) ? columns : throw new ArgumentException($"Every name in argument '{COLUMNS_ARGUMENT}' is empty, so the table would have no header.");
@@ -126,6 +134,32 @@ internal static class TableArguments
         return knownType is not null;
     }
 
+    /// <summary>
+    /// Reads how a spreadsheet shall show the numbers of a column, or an input value.
+    /// </summary>
+    /// <remarks>
+    /// The schema demands the property, since not every provider takes an optional one within an object, see
+    /// ToolParameterSchemaBuilder. A model which leaves it out all the same says as much as with an empty text, though.
+    /// </remarks>
+    /// <param name="item">The column or the input value, as the model passed it.</param>
+    /// <param name="type">Its type.</param>
+    /// <param name="owner">What a refusal calls it.</param>
+    /// <returns>The format; null when the model named none.</returns>
+    /// <exception cref="ArgumentException">There is no such format, or there are no numbers.</exception>
+    private static TableNumberFormat? ReadFormat(JsonElement item, TableColumnType type, string owner)
+    {
+        if (!item.TryGetProperty(FORMAT_PROPERTY, out var value) || value.ValueKind is JsonValueKind.Null)
+            return null;
+
+        if (ToolArgumentReader.TryGetText(value, out var text) && string.IsNullOrWhiteSpace(text))
+            return null;
+
+        if (type is not (TableColumnType.NUMBER or TableColumnType.FORMULA))
+            throw new ArgumentException($"Only numbers have a '{FORMAT_PROPERTY}', but the one of {owner} was {ToolArgumentReader.Echo(value)}, although its type is neither {NUMBER} nor {FORMULA}. An empty string stands for no format.");
+
+        return text is not null && TableNumberFormat.TryRead(text, out var format) ? format : throw new ArgumentException($"The '{FORMAT_PROPERTY}' of {owner} cannot be {ToolArgumentReader.Echo(value)}. {FORMAT_RULE}");
+    }
+
     private static List<TableInput> ReadInputs(JsonElement arguments)
     {
         var items = ToolArgumentReader.ReadOptionalObjects(arguments, INPUTS_ARGUMENT, INPUT_EXPECTATION, WITHOUT_INPUTS);
@@ -140,7 +174,7 @@ internal static class TableArguments
             if (!TryReadCell(type, value, out var text, out var cell, out var issue) || cell.Length == 0 || TableCells.IsFormula(type, cell))
                 throw TableCellReport.RefuseInput(name, text, issue);
 
-            inputs.Add(new(name.Trim(), type, cell));
+            inputs.Add(new(name.Trim(), type, cell, ReadFormat(item, type, $"the input value '{TableCellReport.Echo(name)}'")));
         }
 
         return inputs;

@@ -64,10 +64,10 @@ internal sealed partial class ComputedTable
     /// <exception cref="InvalidOperationException">The cell holds a formula without a result.</exception>
     public TableCell CellAt(int rowIndex, int columnIndex)
     {
-        var type = this.Table.Columns[columnIndex].Type;
+        var (_, type, format) = this.Table.Columns[columnIndex];
         var cell = this.Table.Rows[rowIndex][columnIndex];
         if (!TableCells.IsFormula(type, cell))
-            return new(type, cell);
+            return new(type, cell, Format: format);
 
         var position = new SpreadsheetPosition(rowIndex + 2, columnIndex + 1);
         if (!this.results.TryGetValue(position, out var result))
@@ -76,7 +76,7 @@ internal sealed partial class ComputedTable
         return result.Value switch
         {
             { Number: { } number } when type is TableColumnType.DATE && WorkbookCells.FindDate(number) is { } date => new(TableColumnType.DATE, date, result),
-            { Number: { } number } => new(TableColumnType.NUMBER, WorkbookCells.RoundedTextOf(number), result),
+            { Number: { } number } => new(TableColumnType.NUMBER, WorkbookCells.RoundedTextOf(number), result, format),
             { Boolean: { } boolean } => new(TableColumnType.BOOLEAN, boolean ? TableCells.TRUE_TEXT : TableCells.FALSE_TEXT, result),
             _ => new(TableColumnType.TEXT, result.Value.Text ?? string.Empty, result),
         };

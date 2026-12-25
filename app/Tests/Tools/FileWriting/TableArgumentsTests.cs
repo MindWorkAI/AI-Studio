@@ -136,7 +136,8 @@ public sealed class TableArgumentsTests
         {
             Assert.That(schema.GetProperty("required").EnumerateArray().Select(name => name.GetString()), Is.EqualTo(new[] { "columns", "rows" }));
             Assert.That(ItemsOf(schema, "columns").GetProperty("properties").GetProperty("type").GetProperty("enum").EnumerateArray().Select(type => type.GetString()), Is.EqualTo(new[] { "text", "number", "date", "boolean", "formula" }));
-            Assert.That(ItemsOf(schema, "inputs").GetProperty("required").EnumerateArray().Select(name => name.GetString()), Is.EqualTo(new[] { "name", "type", "value" }));
+            Assert.That(ItemsOf(schema, "columns").GetProperty("required").EnumerateArray().Select(name => name.GetString()), Is.EqualTo(new[] { "name", "type", "format" }));
+            Assert.That(ItemsOf(schema, "inputs").GetProperty("required").EnumerateArray().Select(name => name.GetString()), Is.EqualTo(new[] { "name", "type", "value", "format" }));
             Assert.That(ItemsOf(schema, "inputs").GetProperty("properties").GetProperty("type").GetProperty("enum").EnumerateArray().Select(type => type.GetString()), Is.EqualTo(new[] { "text", "number", "date", "boolean" }));
             Assert.That(ItemsOf(schema, "rows").GetRawText(), Is.EqualTo("""{"type":"array","items":{"type":"string"}}"""));
         }
@@ -167,6 +168,32 @@ public sealed class TableArgumentsTests
     [TestCase("""[{"name":"Zins","type":"number","value":" "}]""", "An input value is neither empty nor a formula.")]
     [TestCase("""[{"name":"Zins","type":"text","value":7}]""", "takes only strings")]
     public void WrongInputValuesAreRefused(string inputs, string expectedText) => Assert.That(Assert.Throws<ArgumentException>(() => Read(COLUMNS, "[]", inputs))!.Message, Does.Contain(expectedText));
+
+    [Test]
+    public void NumbersHaveAFormatWhenTheModelNamesOne()
+    {
+        var table = Read(
+            """[{"name":"Artikel","type":"text","format":" "},{"name":"Preis","type":"number","format":" #,##0.00 € "},{"name":"Anteil","type":"formula","format":"0.0%"},{"name":"Jahr","type":"number","format":""},{"name":"Menge","type":"number","format":null},{"name":"Tag","type":"date"}]""",
+            "[]",
+            """[{"name":"Zinssatz","type":"number","value":0.03,"format":"0.0%"},{"name":"Beginn","type":"date","value":"2026-12-25","format":""}]""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.Columns.Select(column => column.Format?.Code), Is.EqualTo(new[] { null, "#,##0.00\" €\"", "0.0%", null, null, null }));
+            Assert.That(table.Inputs.Select(input => input.Format?.Code), Is.EqualTo(new[] { "0.0%", null }));
+        }
+    }
+
+    [TestCase("""{"name":"Preis","type":"number","format":"#.##0,00 €"}""", """The 'format' of column 2 cannot be "#.##0,00 €". A format is 0 or #,##0""")]
+    [TestCase("""{"name":"Preis","type":"formula","format":"General"}""", "An empty string stands for no format.")]
+    [TestCase("""{"name":"Preis","type":"number","format":2}""", "The 'format' of column 2 cannot be 2. A format is")]
+    [TestCase("""{"name":"Tag","type":"date","format":"yyyy-mm-dd"}""", """but the one of column 2 was "yyyy-mm-dd", although its type is neither number nor formula.""")]
+    [TestCase("""{"name":"Nr.","type":"text","format":"0"}""", "Only numbers have a 'format'")]
+    public void AWrongFormatIsRefused(string column, string expectedText) => Assert.That(Refusal($$"""[{"name":"Artikel","type":"text"},{{column}}]""", "[]"), Does.Contain(expectedText));
+
+    [TestCase("number", "0.03", "0,0 %", "The 'format' of the input value 'Zins' cannot be \"0,0 %\".")]
+    [TestCase("boolean", "true", "0", "but the one of the input value 'Zins' was \"0\"")]
+    public void AWrongFormatOfAnInputValueIsRefused(string type, string value, string format, string expectedText) => Assert.That(Assert.Throws<ArgumentException>(() => Read(COLUMNS, "[]", $$"""[{"name":"Zins","type":"{{type}}","value":"{{value}}","format":"{{format}}"}]"""))!.Message, Does.Contain(expectedText));
 
     private static JsonElement ItemsOf(JsonElement schema, string argument) => schema.GetProperty("properties").GetProperty(argument).GetProperty("items");
 

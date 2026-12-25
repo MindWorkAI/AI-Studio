@@ -46,7 +46,7 @@ internal static partial class WorkbookWriter
     private const string CORE_PROPERTIES_PATH = "docProps/core.xml";
 
     // The styles of the cells, in the order in which WriteStyles lists them. The first one is that of a cell without any:
-    // LibreOffice takes nothing from it, so every cell names another one.
+    // LibreOffice takes nothing from it, so every cell names another one. Behind them come those of the number formats.
     private const string PLAIN_STYLE = "1";
     private const string HEADER_STYLE = "2";
     private const string WRAPPED_STYLE = "3";
@@ -56,6 +56,16 @@ internal static partial class WorkbookWriter
     /// The number format which Excel shows as the short date of the language of the user.
     /// </summary>
     private const string DATE_NUMBER_FORMAT = "14";
+
+    /// <summary>
+    /// How many styles there are in front of those of the number formats.
+    /// </summary>
+    private const int FIXED_STYLE_COUNT = 5;
+
+    /// <summary>
+    /// The first ID which a file may give a number format of its own. The ones below are those which Excel brings along.
+    /// </summary>
+    private const int FIRST_NUMBER_FORMAT_ID = 164;
 
     /// <summary>
     /// How wide a column is at least, in characters. A date fits in every language.
@@ -73,6 +83,15 @@ internal static partial class WorkbookWriter
     private const int COLUMN_PADDING = 2;
 
     /// <summary>
+    /// The room which a number with a format has left to grow, in characters: three digits and the separator before them.
+    /// </summary>
+    /// <remarks>
+    /// Once the user changes an input value, the results may get longer, and a spreadsheet shows ##### in place of a number
+    /// which does not fit. One without a format loses decimals instead.
+    /// </remarks>
+    private const int NUMBER_RESERVE = 4;
+
+    /// <summary>
     /// Writes the file.
     /// </summary>
     /// <param name="stream">Where it goes.</param>
@@ -87,17 +106,20 @@ internal static partial class WorkbookWriter
         if (computed.Table.Inputs.Count > 0)
             sheets.Add(WorkbookSheet.OfInputs(WorkbookInputSheet.NextTo(sheetName), computed));
 
+        List<TableNumberFormat> formats = [..computed.Table.Columns.Select(column => column.Format).Concat(computed.Table.Inputs.Select(input => input.Format)).OfType<TableNumberFormat>().Distinct()];
+        var stylesOfFormats = formats.Index().ToDictionary(format => format.Item, format => (FIXED_STYLE_COUNT + format.Index).ToString(CultureInfo.InvariantCulture));
+
         using var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true);
         WritePart(archive, "[Content_Types].xml", writer => WriteContentTypes(writer, sheets.Count));
         WritePart(archive, "_rels/.rels", WritePackageRelationships);
         WritePart(archive, CORE_PROPERTIES_PATH, writer => WriteCoreProperties(writer, description, createdUtc));
         WritePart(archive, WORKBOOK_PATH, writer => WriteWorkbook(writer, sheets, computed));
         WritePart(archive, "xl/_rels/workbook.xml.rels", writer => WriteWorkbookRelationships(writer, sheets.Count));
-        WritePart(archive, STYLES_PATH, WriteStyles);
+        WritePart(archive, STYLES_PATH, writer => WriteStyles(writer, formats));
         for (var index = 0; index < sheets.Count; index++)
         {
             var sheetIndex = index;
-            WritePart(archive, SheetPathOf(sheetIndex), writer => WriteSheet(writer, sheets[sheetIndex], isOpen: sheetIndex == 0, token));
+            WritePart(archive, SheetPathOf(sheetIndex), writer => WriteSheet(writer, sheets[sheetIndex], isOpen: sheetIndex == 0, stylesOfFormats, token));
         }
     }
 
@@ -235,16 +257,35 @@ internal static partial class WorkbookWriter
         writer.WriteEndElement();
     }
 
-    private static void WriteStyles(XmlWriter writer)
+    private static void WriteStyles(XmlWriter writer, List<TableNumberFormat> formats)
     {
         writer.WriteStartElement("styleSheet", MAIN_NAMESPACE);
+        if (formats.Count > 0)
+            WriteNumberFormats(writer, formats);
+
+        var stylesOfFormats = string.Concat(formats.Select((_, index) => $"""<xf numFmtId="{FIRST_NUMBER_FORMAT_ID + index}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>"""));
         writer.WriteRaw($"""
-            <fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="{DATE_NUMBER_FORMAT}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+            <fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="{FIXED_STYLE_COUNT + formats.Count}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="{DATE_NUMBER_FORMAT}" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>{stylesOfFormats}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
             """);
         writer.WriteEndElement();
     }
 
-    private static void WriteSheet(XmlWriter writer, WorkbookSheet sheet, bool isOpen, CancellationToken token)
+    private static void WriteNumberFormats(XmlWriter writer, List<TableNumberFormat> formats)
+    {
+        writer.WriteStartElement("numFmts", MAIN_NAMESPACE);
+        writer.WriteAttributeString("count", formats.Count.ToString(CultureInfo.InvariantCulture));
+        for (var index = 0; index < formats.Count; index++)
+        {
+            writer.WriteStartElement("numFmt", MAIN_NAMESPACE);
+            writer.WriteAttributeString("numFmtId", (FIRST_NUMBER_FORMAT_ID + index).ToString(CultureInfo.InvariantCulture));
+            writer.WriteAttributeString("formatCode", formats[index].Code);
+            writer.WriteEndElement();
+        }
+
+        writer.WriteEndElement();
+    }
+
+    private static void WriteSheet(XmlWriter writer, WorkbookSheet sheet, bool isOpen, Dictionary<TableNumberFormat, string> stylesOfFormats, CancellationToken token)
     {
         var columnNames = Enumerable.Range(0, sheet.Headers.Count).Select(WorkbookCells.ColumnNameOf).ToArray();
         writer.WriteStartElement("worksheet", MAIN_NAMESPACE);
@@ -261,7 +302,7 @@ internal static partial class WorkbookWriter
             token.ThrowIfCancellationRequested();
             var rowIndex = row;
             var rowNumber = row + 2;
-            WriteRow(writer, rowNumber, columnNames, index => WriteCell(writer, $"{columnNames[index]}{rowNumber}", sheet.CellAt(rowIndex, index)));
+            WriteRow(writer, rowNumber, columnNames, index => WriteCell(writer, $"{columnNames[index]}{rowNumber}", sheet.CellAt(rowIndex, index), stylesOfFormats));
         }
 
         writer.WriteEndElement();
@@ -324,11 +365,12 @@ internal static partial class WorkbookWriter
         writer.WriteEndElement();
     }
 
-    private static void WriteCell(XmlWriter writer, string reference, TableCell tableCell)
+    private static void WriteCell(XmlWriter writer, string reference, TableCell tableCell, Dictionary<TableNumberFormat, string> stylesOfFormats)
     {
+        var styleOfNumber = tableCell.Format is { } format ? stylesOfFormats[format] : PLAIN_STYLE;
         if (tableCell.Formula is { } formula)
         {
-            WriteFormula(writer, reference, tableCell.Type, formula);
+            WriteFormula(writer, reference, tableCell.Type is TableColumnType.DATE ? DATE_STYLE : styleOfNumber, formula);
             return;
         }
 
@@ -336,7 +378,7 @@ internal static partial class WorkbookWriter
         switch (tableCell.Type)
         {
             case TableColumnType.NUMBER:
-                WriteValue(writer, reference, cell, PLAIN_STYLE);
+                WriteValue(writer, reference, cell, styleOfNumber);
                 break;
 
             case TableColumnType.DATE:
@@ -358,14 +400,14 @@ internal static partial class WorkbookWriter
     /// <summary>
     /// Writes a formula and its result, with all the digits of a number.
     /// </summary>
-    private static void WriteFormula(XmlWriter writer, string reference, TableColumnType type, FormulaResult formula)
+    private static void WriteFormula(XmlWriter writer, string reference, string styleOfNumber, FormulaResult formula)
     {
         string value;
         switch (formula.Value)
         {
             case { Number: { } number }:
                 value = WorkbookCells.ExactTextOf(number);
-                WriteCellStart(writer, reference, type is TableColumnType.DATE ? DATE_STYLE : PLAIN_STYLE, cellType: null);
+                WriteCellStart(writer, reference, styleOfNumber, cellType: null);
                 break;
 
             case { Boolean: { } boolean }:
@@ -446,10 +488,15 @@ internal static partial class WorkbookWriter
     /// How wide a cell is, in characters.
     /// </summary>
     /// <remarks>
-    /// Of the result of a formula, only a text counts: Excel shows at most 11 characters of a number, however many digits
-    /// it has, and those fit in every column.
+    /// A number with a format is as wide as the format makes it. Of the other results of formulas, only a text counts: Excel
+    /// shows at most 11 characters of a number, however many digits it has, and those fit in every column.
     /// </remarks>
-    private static int WidthOf(TableCell cell) => cell.Formula is null || cell.Type is TableColumnType.TEXT ? WidthOf(cell.Text) : 0;
+    private static int WidthOf(TableCell cell) => cell switch
+    {
+        { Type: TableColumnType.NUMBER, Format: { } format, Text.Length: > 0 } => WidthOf(format.Show(double.Parse(cell.Text, NumberStyles.Float, CultureInfo.InvariantCulture))) + NUMBER_RESERVE,
+        { Formula: null } or { Type: TableColumnType.TEXT } => WidthOf(cell.Text),
+        _ => 0,
+    };
 
     /// <summary>
     /// How wide the longest line of a text is, in characters.

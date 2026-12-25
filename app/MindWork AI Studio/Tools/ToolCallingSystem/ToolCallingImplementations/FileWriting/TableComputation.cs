@@ -118,7 +118,8 @@ internal static class TableComputation
 
     private static JsonValue ToJson(TableCell cell) => cell.Type switch
     {
-        TableColumnType.NUMBER => JsonValue.Create(double.Parse(cell.Text, NumberStyles.Float, CultureInfo.InvariantCulture)),
+        // With the decimals which the user sees, so that the answer says the same as the file:
+        TableColumnType.NUMBER => JsonValue.Create(double.Parse(cell.RoundedText, NumberStyles.Float, CultureInfo.InvariantCulture)),
         TableColumnType.BOOLEAN => JsonValue.Create(cell.Text is TableCells.TRUE_TEXT),
         _ => JsonValue.Create(cell.Text.Shorten(MAX_RESULT_CHARACTERS)),
     };

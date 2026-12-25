@@ -104,6 +104,52 @@ public sealed class WorkbookWriterTests
     }
 
     [Test]
+    public void ANumberHasTheFormatOfItsColumnAndKeepsItsDigits()
+    {
+        var table = Table(
+            [new("Jahr", TableColumnType.NUMBER), new("Zins", TableColumnType.NUMBER, FormatOf("0.0%")), new("Guthaben", TableColumnType.NUMBER, FormatOf("#,##0.00 €")), new("Urteil", TableColumnType.FORMULA, FormatOf("$0")), new("Gebühr", TableColumnType.NUMBER, FormatOf("#,##0.00 €"))],
+            ["2026", "0.0345", "=1000*B2", "=\"hoch\"", ""]) with { Inputs = [new("Startkapital", TableColumnType.NUMBER, "1000", FormatOf("#,##0.00 €")), new("Anteil", TableColumnType.NUMBER, "0.5", FormatOf("0.00E+00")), new("Beginn", TableColumnType.DATE, "2026-12-25")] };
+        var computed = new ComputedTable(table, [Result(2, 3, "1000*B2", SpreadsheetCell.Of(34.499999)), Result(2, 4, "\"hoch\"", SpreadsheetCell.OfText("hoch"))], ["Startkapital", "Anteil", "Beginn"]);
+
+        using var file = Write(computed, "Tabelle");
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        var stylesheet = document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!;
+        var sheets = document.WorkbookPart.Workbook!.Sheets!.Elements<Sheet>().Select(sheet => ((WorksheetPart)document.WorkbookPart.GetPartById(sheet.Id!.Value!)).Worksheet!).ToList();
+        var cells = sheets[0].Descendants<Row>().Last().Elements<Cell>().ToList();
+        var inputs = sheets[1].Descendants<Row>().Skip(1).Select(row => row.Elements<Cell>().Last()).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(cells.Select(cell => cell.CellValue?.Text), Is.EqualTo(new[] { "2026", "0.0345", "34.499999", "hoch" }));
+            Assert.That(cells.Select(cell => CodeOf(stylesheet, cell)), Is.EqualTo(new[] { null, "0.0%", "#,##0.00\" €\"", null }), "Neither a column without a format nor a text gets one.");
+            Assert.That(inputs.Select(cell => CodeOf(stylesheet, cell)), Is.EqualTo(new[] { "#,##0.00\" €\"", "0.00E+00", null }));
+            Assert.That(FormatOf(stylesheet, inputs[^1]).NumberFormatId?.Value, Is.EqualTo(14));
+            Assert.That(stylesheet.NumberingFormats!.Elements<NumberingFormat>().Select(format => format.NumberFormatId?.Value), Is.EqualTo(new uint?[] { 164, 165, 166, 167 }), "The same format is there once.");
+            Assert.That(cells.Select(cell => FormatOf(stylesheet, cell).Alignment?.Vertical?.Value), Is.All.EqualTo(VerticalAlignmentValues.Top));
+        }
+    }
+
+    [TestCase("#,##0.00 €", 1234567890.5, 24, Description = "1,234,567,890.50 € has 18 characters. Four more leave room for a longer result, since Excel shows ##### in place of a number which does not fit.")]
+    [TestCase("0.0%", 0.035, 13, Description = "No column is narrower than a date.")]
+    public void AColumnIsWideEnoughForItsNumbers(string format, double result, int expectedWidth)
+    {
+        using var file = Write(new ComputedTable(Table([new("Wert", TableColumnType.NUMBER, FormatOf(format))], ["=1*1"]), [Result(2, 1, "1*1", SpreadsheetCell.Of(result))], []));
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        Assert.That(document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<Column>().Single().Width?.Value, Is.EqualTo(expectedWidth));
+    }
+
+    [Test]
+    public void AFileWithoutFormatsHoldsNone()
+    {
+        using var file = Write(Table([new("Wert", TableColumnType.NUMBER)], ["1"]));
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        Assert.That(document.WorkbookPart!.WorkbookStylesPart!.Stylesheet!.NumberingFormats, Is.Null);
+    }
+
+    [Test]
     public void WideCharactersGetAWiderColumn()
     {
         using var file = Write(Table([new("Name", TableColumnType.TEXT)], [new string('日', 20)]));
@@ -281,6 +327,13 @@ public sealed class WorkbookWriterTests
     private static List<Row> RowsOf(SpreadsheetDocument document) => [..document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<Row>()];
 
     private static CellFormat FormatOf(Stylesheet stylesheet, Cell cell) => stylesheet.CellFormats!.Elements<CellFormat>().ElementAt((int)(cell.StyleIndex?.Value ?? 0));
+
+    private static TableNumberFormat FormatOf(string text) => TableNumberFormat.TryRead(text, out var format) ? format : throw new AssertionException($"The format '{text}' is unknown.");
+
+    /// <summary>
+    /// The number format of a cell; null when it has none of its own.
+    /// </summary>
+    private static string? CodeOf(Stylesheet stylesheet, Cell cell) => stylesheet.NumberingFormats!.Elements<NumberingFormat>().SingleOrDefault(format => format.NumberFormatId?.Value == FormatOf(stylesheet, cell).NumberFormatId?.Value)?.FormatCode?.Value;
 
     private static bool IsBold(Stylesheet stylesheet, Cell cell) => stylesheet.Fonts!.Elements<Font>().ElementAt((int)FormatOf(stylesheet, cell).FontId!.Value).Bold is not null;
 

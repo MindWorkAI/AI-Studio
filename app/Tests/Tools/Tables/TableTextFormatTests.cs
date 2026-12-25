@@ -117,6 +117,23 @@ public sealed class TableTextFormatTests
     }
 
     [Test]
+    public void AComputedNumberHasTheDecimalsOfItsFormatAndAWrittenOneItsOwn()
+    {
+        var table = new TableData(
+            [new("Guthaben", TableColumnType.NUMBER, FormatOf("#,##0.00 €")), new("Anteil", TableColumnType.NUMBER, FormatOf("0.0%")), new("Ladung", TableColumnType.NUMBER, FormatOf("0.00E+00")), new("Urteil", TableColumnType.FORMULA, FormatOf("0"))],
+            [["=-1234.5", "=1/3", "=1/3", "=\"hoch\""], ["1234.5678", "0.12345", "1.602176634E-19", ""]]);
+        var computed = new ComputedTable(table,
+        [
+            new(new(2, 1), "-1234.5", SpreadsheetCell.Of(-1234.5)),
+            new(new(2, 2), "1/3", SpreadsheetCell.Of(1.0 / 3)),
+            new(new(2, 3), "1/3", SpreadsheetCell.Of(1.0 / 3)),
+            new(new(2, 4), "\"hoch\"", SpreadsheetCell.OfText("hoch")),
+        ], []);
+
+        Assert.That(TableTextFormat.Of(';', "\n", "de-DE").Write(computed, withHeader: false).Guarded, Is.EqualTo("-1234,50;0,333;0,333333333333333;hoch\n1234,5678;0,12345;1,602176634E-19;\n"));
+    }
+
+    [Test]
     public void ATextBehindAComputedNegativeNumberNeverBecomesAPartOfAFormula()
     {
         var table = new TableData([new("Betrag", TableColumnType.FORMULA), new("Art", TableColumnType.FORMULA)], [["=-12", "=\"5+A1\""]]);
@@ -124,6 +141,8 @@ public sealed class TableTextFormatTests
 
         Assert.That(TableTextFormat.Of(',', "\n", "en-US").Write(computed, withHeader: false).Guarded, Is.EqualTo("-12,'5+A1\n"));
     }
+
+    private static TableNumberFormat FormatOf(string text) => TableNumberFormat.TryRead(text, out var format) ? format : throw new AssertionException($"The format '{text}' is unknown.");
 
     private static ComputedTable Table(IReadOnlyList<TableColumn> columns, params IReadOnlyList<string>[] rows) => ComputedTable.WithoutFormulas(new(columns, rows));
 }
