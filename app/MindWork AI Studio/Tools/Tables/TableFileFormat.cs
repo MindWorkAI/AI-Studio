@@ -19,4 +19,9 @@ internal enum TableFileFormat
     /// A text whose columns are separated by tabs.
     /// </summary>
     TSV,
+
+    /// <summary>
+    /// An Excel file.
+    /// </summary>
+    XLSX,
 }

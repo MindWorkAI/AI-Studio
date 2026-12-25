@@ -13,7 +13,8 @@ namespace AIStudio.Tools.Services;
 /// or an organization does so for everybody with a configuration plugin.
 ///
 /// The notice ends the content as a paragraph of its own, in the language of the app. It leaves the
-/// answer itself untouched, and a reader finds it where the text ends, below the sources as well.
+/// answer itself untouched, and a reader finds it where the text ends, below the sources as well. Only
+/// an Excel file, where it would stand among the data, has it in its properties.
 /// It is Markdown, like everything else AI Studio copies or exports, which is why it is bold in a
 /// document and stays readable as plain text.
 ///
@@ -26,6 +27,13 @@ namespace AIStudio.Tools.Services;
 /// </remarks>
 public sealed class AIGeneratedContentDisclosureService(SettingsManager settingsManager)
 {
+    /// <summary>
+    /// The notice as plain text; empty when it is off.
+    /// </summary>
+    public string PlainDisclosure => settingsManager.ConfigurationData.App.AddAIGeneratedContentDisclosure ? Notice : string.Empty;
+
+    private static string Notice => TB("This content was generated using artificial intelligence (AI).");
+
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(AIGeneratedContentDisclosureService).Namespace, nameof(AIGeneratedContentDisclosureService));
 
     /// <summary>
@@ -46,10 +54,8 @@ public sealed class AIGeneratedContentDisclosureService(SettingsManager settings
     /// <returns>The notice as a Markdown block; empty when the notice is off or there is no text.</returns>
     public string DisclosureOf(string markdown)
     {
-        if (!settingsManager.ConfigurationData.App.AddAIGeneratedContentDisclosure || string.IsNullOrWhiteSpace(markdown))
-            return string.Empty;
-
-        return $"**{Markdown.EscapeInlineText(TB("This content was generated using artificial intelligence (AI)."))}**";
+        var notice = this.PlainDisclosure;
+        return notice.Length is 0 || string.IsNullOrWhiteSpace(markdown) ? string.Empty : $"**{Markdown.EscapeInlineText(notice)}**";
     }
 
     /// <summary>

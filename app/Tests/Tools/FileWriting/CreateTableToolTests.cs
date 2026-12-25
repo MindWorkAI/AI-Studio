@@ -13,6 +13,9 @@ using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.FileWriting;
@@ -88,7 +91,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
     }
 
     [Test]
-    public async Task ATSVFileIsSeparatedByTabs()
+    public async Task TheExtensionDecidesAboutTheTabs()
     {
         var outcome = await this.CallAsync("Werte.TSV", """[["a, b","1.5"]]""");
 
@@ -264,7 +267,112 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         }
     }
 
+    [Test]
+    public async Task AnExcelFileHoldsTheTableInASheetNamedAfterIt()
+    {
+        var outcome = await this.CallAsync("Umsätze 日本.xlsx", """[["=1+1","-12.5"],["ä ß 한 😀","3"]]""");
+
+        var result = JsonNode.Parse(outcome.Content)!;
+        using var document = SpreadsheetDocument.Open(this.PathOf("Umsätze 日本.xlsx"), isEditable: false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.SUCCESS), outcome.Content);
+            Assert.That(document.WorkbookPart!.Workbook!.Descendants<Sheet>().Single().Name?.Value, Is.EqualTo("Umsätze 日本"));
+            Assert.That(document.WorkbookPart.WorksheetParts.Single().Worksheet!.Descendants<Cell>().Select(cell => cell.InnerText), Is.EqualTo(new[] { "Artikel", "Preis €", "=1+1", "-12.5", "ä ß 한 😀", "3" }));
+            Assert.That(document.PackageProperties.Description, Is.Null.Or.Empty, "The notice is off by default.");
+            Assert.That(outcome.Trace.WrittenFiles.Single().Path, Is.EqualTo(this.PathOf("Umsätze 日本.xlsx")));
+            Assert.That((string?)result["action"], Is.EqualTo("created"));
+            Assert.That((long?)result["bytes"], Is.EqualTo(new FileInfo(this.PathOf("Umsätze 日本.xlsx")).Length));
+            Assert.That((int?)result["rows"], Is.EqualTo(2));
+            Assert.That((int?)result["columns"], Is.EqualTo(2));
+            Assert.That((string?)result["sheet"], Is.EqualTo("Umsätze 日本"));
+            Assert.That(result["separator"], Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task OnlyAnExcelFileCarriesTheNoticeAndOnlyInItsProperties()
+    {
+        this.SettingsManager.ConfigurationData.App.AddAIGeneratedContentDisclosure = true;
+
+        await this.CallAsync("Neu.xlsx", """[["a","1"]]""", sheet: "Zahlen");
+        await this.CallAsync("Neu.csv", """[["a","1"]]""");
+
+        using var document = SpreadsheetDocument.Open(this.PathOf("Neu.xlsx"), isEditable: false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(document.PackageProperties.Description, Does.Contain("artificial intelligence"));
+            Assert.That(document.WorkbookPart!.Workbook!.Descendants<Sheet>().Single().Name?.Value, Is.EqualTo("Zahlen"));
+            Assert.That(document.WorkbookPart.WorksheetParts.Single().Worksheet!.Descendants<Row>().Count(), Is.EqualTo(2), "The notice does not stand among the data.");
+            Assert.That(await File.ReadAllTextAsync(this.PathOf("Neu.csv")), Is.EqualTo("Artikel,Preis €\r\na,1\r\n"));
+        }
+    }
+
+    [Test]
+    public async Task AnExistingExcelFileIsReplacedOnlyOnRequest()
+    {
+        this.CreateFile("Alt.xlsx", "alt");
+
+        var refused = await this.CallAsync("Alt.xlsx", """[["a","1"]]""");
+        var unconfirmed = await this.CallAsync("Alt.xlsx", """[["a","1"]]""", "overwrite", confirmed: ToolApprovalRequirement.ALWAYS);
+        var unchanged = await File.ReadAllTextAsync(this.PathOf("Alt.xlsx"));
+        var overwritten = await this.CallAsync("Alt.xlsx", """[["a","1"]]""", "overwrite");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refused.Content, Does.Contain(FileWritingErrorCodes.EXISTS));
+            Assert.That(unconfirmed.Content, Does.Contain(FileWritingErrorCodes.NOT_CONFIRMED));
+            Assert.That(unchanged, Is.EqualTo("alt"));
+            Assert.That((string?)JsonNode.Parse(overwritten.Content)!["action"], Is.EqualTo("overwritten"));
+            Assert.That(() => SpreadsheetDocument.Open(this.PathOf("Alt.xlsx"), isEditable: false).Dispose(), Throws.Nothing);
+        }
+    }
+
+    [TestCase("Neu.xlsx", """[["a","1"]]""", "append", null, "Rows can be added only to a CSV or TSV file")]
+    [TestCase("Neu.xlsx", """[["a","1234567890123456"]]""", null, null, "at most 15 digits")]
+    [TestCase("Neu.xlsx", """[["a","1"]]""", null, "Q1/Q2", "The name of a sheet holds none of the characters")]
+    [TestCase("Neu.xlsx", """[["a","1"]]""", null, "Ein Name, der für ein Blatt zu lang ist", "sheet")]
+    [TestCase("Neu.csv", """[["a","1"]]""", null, "Zahlen", "Only an Excel file has a sheet with a name")]
+    public async Task WhatAnExcelFileCannotDoIsRefused(string name, string rows, string? ifExists, string? sheet, string expectedText)
+    {
+        var outcome = await this.CallAsync(name, rows, ifExists, sheet: sheet);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Status, Is.Not.EqualTo(ToolInvocationTraceStatus.SUCCESS));
+            Assert.That(outcome.Content, Does.Contain(expectedText));
+            Assert.That(Directory.GetFileSystemEntries(this.writeFolder), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task ATextFileKeepsTheDigitsAndDatesAnExcelFileCannot()
+    {
+        await this.CallAsync("Neu.csv", """[["1234567890123456","1899-12-31"]]""", columns: """[{"name":"Zahl","type":"number"},{"name":"Tag","type":"date"}]""");
+
+        Assert.That(await File.ReadAllTextAsync(this.PathOf("Neu.csv")), Is.EqualTo("Zahl,Tag\r\n1234567890123456,1899-12-31\r\n"));
+    }
+
+    [Test]
+    public async Task TheConfirmationOfAnExcelFileNamesItsRowsAndColumns()
+    {
+        this.CreateFile("Alt.xlsx", "alt");
+
+        var created = await this.DescribeAsync("Neu.xlsx", """[["a","1"],["b","2"]]""");
+        var overwritten = await this.DescribeAsync("Alt.xlsx", """[["a","1"]]""", "overwrite");
+        var existing = await this.DescribeAsync("Alt.xlsx", """[["a","1"]]""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(created, Does.Contain($"The AI wants to create the file '[{this.PathOf("Neu.xlsx")}]'.").And.Contain("The number of rows below the header is [2], and the number of columns is [2]."));
+            Assert.That(overwritten, Does.Contain("Its previous content cannot be restored.").And.Contain("The number of rows below the header is [1]"));
+            Assert.That(existing, Does.Contain($"[{this.PathOf("Alt.xlsx")}]").And.Not.Contain("The number of"));
+        }
+    }
+
     [TestCase("Tabelle.ods")]
+    [TestCase("Tabelle.xls")]
+    [TestCase("Tabelle.xlsm")]
     [TestCase("Tabelle.txt")]
     [TestCase("Tabelle")]
     public async Task OnlyFilesOfATableAreWritten(string name)
@@ -358,7 +466,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         Assert.That(requirements, Is.EqualTo(new[] { ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.EVERY_CALL, ToolApprovalRequirement.EVERY_CALL }));
     }
 
-    private static JsonObject Arguments(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""")
+    private static JsonObject Arguments(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""", string? sheet = null)
     {
         var arguments = new JsonObject
         {
@@ -370,15 +478,18 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         if (ifExists is not null)
             arguments["if_exists"] = ifExists;
 
+        if (sheet is not null)
+            arguments["sheet"] = sheet;
+
         return arguments;
     }
 
-    private CreateTableTool CreateTool() => new(this.SettingsManager, this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), new PromptInjectionGuardService(this.filteringService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), NullLogger<CreateTableTool>.Instance);
+    private CreateTableTool CreateTool() => new(this.SettingsManager, this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), new AIGeneratedContentDisclosureService(this.SettingsManager), new PromptInjectionGuardService(this.filteringService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), NullLogger<CreateTableTool>.Instance);
 
-    private Task<ToolCallOutcome> CallAsync(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""", ToolApprovalRequirement confirmed = ToolApprovalRequirement.EVERY_CALL)
+    private Task<ToolCallOutcome> CallAsync(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""", ToolApprovalRequirement confirmed = ToolApprovalRequirement.EVERY_CALL, string? sheet = null)
     {
         var tool = this.CreateTool();
-        return this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_TABLE_TOOL_ID, Arguments(name, rows, ifExists, columns).ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed);
+        return this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_TABLE_TOOL_ID, Arguments(name, rows, ifExists, columns, sheet).ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed);
     }
 
     private async Task<string> DescribeAsync(string name, string rows, string? ifExists = null) => DescribedToolCall.Show(await this.CreateTool().DescribeCallAsync(DescribedToolCall.Arguments(Arguments(name, rows, ifExists).ToJsonString()), DescribedToolCall.Context(chatThread: this.chat)));

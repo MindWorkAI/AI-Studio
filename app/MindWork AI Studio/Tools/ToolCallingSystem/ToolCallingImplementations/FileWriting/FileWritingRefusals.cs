@@ -90,7 +90,7 @@ internal static class FileWritingRefusals
     public static ToolExecutionBlockedException NoDocumentFormat(string path) => new($"The tool writes Word documents (.docx) and OpenDocument texts (.odt), and '{path}' is neither.", FileWritingErrorCodes.UNSUPPORTED_FORMAT);
 
     /// <param name="path">The path, as the model knows it.</param>
-    public static ToolExecutionBlockedException NoTableFormat(string path) => new($"The tool writes tables as CSV files (.csv) and TSV files (.tsv), and '{path}' is neither.", FileWritingErrorCodes.UNSUPPORTED_FORMAT);
+    public static ToolExecutionBlockedException NoTableFormat(string path) => new($"The tool writes tables as Excel files (.xlsx), CSV files (.csv), and TSV files (.tsv), and '{path}' is none of them.", FileWritingErrorCodes.UNSUPPORTED_FORMAT);
 
     /// <param name="target">The file.</param>
     /// <param name="fileColumnCount">How many columns it has.</param>
@@ -115,6 +115,8 @@ internal static class FileWritingRefusals
     }
 
     public static ToolExecutionBlockedException PandocMissing(FileWriteTarget target) => new(string.Format(TB("AI Studio could not create the document '{0}', because this needs an up-to-date version of Pandoc. Pandoc can be installed on the page 'Information'."), target.DisplayPath), FileWritingErrorCodes.PANDOC_MISSING);
+
+    public static ToolExecutionBlockedException TableNotCreated(FileWriteTarget target) => new(string.Format(TB("AI Studio could not create the table '{0}'. The log of AI Studio tells why."), target.DisplayPath), FileWritingErrorCodes.NOT_CREATED);
 
     public static ToolExecutionBlockedException NotCreated(FileWriteTarget target) => new(string.Format(TB("AI Studio could not create the document '{0}'. The log of AI Studio tells why."), target.DisplayPath), FileWritingErrorCodes.NOT_CREATED);
 

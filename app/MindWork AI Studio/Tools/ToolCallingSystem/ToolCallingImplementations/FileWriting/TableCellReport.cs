@@ -69,10 +69,14 @@ internal sealed class TableCellReport(IReadOnlyList<TableColumn> columns)
     /// </summary>
     private static string RuleOf(TableCellIssue issue) => issue switch
     {
-        TableCellIssue.NOT_A_NUMBER => "A number has a point before its decimals, no separators between its thousands, no leading zeros, and no unit, e.g., -1234.5; an ID or a postal code belongs into a column of the type text.",
-        TableCellIssue.NOT_A_DATE => "A date is a day which exists, written like 2026-12-25; anything else, such as a month or a time, belongs into a column of the type text.",
+        TableCellIssue.NOT_A_NUMBER => "A number has a point before its decimals, no separators between its thousands, no leading zeros, and no unit, e.g., -1234.5; an ID or a postal code belongs in a column of the type text.",
+        TableCellIssue.NOT_A_DATE => "A date is a day which exists, written like 2026-12-25; anything else, such as a month or a time, belongs in a column of the type text.",
         TableCellIssue.NOT_A_BOOLEAN => "A boolean is true or false.",
         TableCellIssue.CONTROL_CHARACTER => "Of the control characters, a text may hold only tabs and line breaks.",
+        TableCellIssue.TOO_MANY_DIGITS => $"A number in an Excel file keeps at most {WorkbookCells.MAX_DIGITS} digits, not counting the zeros at its beginning and end; an ID with more digits belongs in a column of the type text.",
+        TableCellIssue.NUMBER_OUT_OF_RANGE => "A number in an Excel file lies between -9.99999999999999E+307 and 9.99999999999999E+307, and is either 0 or at least 2.2250738585072014E-308 away from it.",
+        TableCellIssue.DATE_TOO_EARLY => "An Excel file knows no reliable dates before 1900-03-01; earlier ones belong in a column of the type text.",
+        TableCellIssue.TEXT_TOO_LONG => $"A cell of an Excel file holds at most {WorkbookCells.MAX_CHARACTERS} characters.",
         _ => throw new UnreachableException($"A cell without an issue ({issue}) was reported as one which has one."),
     };
 }

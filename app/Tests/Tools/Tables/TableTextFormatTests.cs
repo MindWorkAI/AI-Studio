@@ -70,7 +70,7 @@ public sealed class TableTextFormatTests
     }
 
     [Test]
-    public void AnEmptyCellBehindANumberSeparatesNothingInATSVFile()
+    public void AnEmptyCellBehindANumberSeparatesNothingBetweenTabs()
     {
         var table = Table([new("Betrag", TableColumnType.NUMBER), new("Datum", TableColumnType.DATE), new("Art", TableColumnType.TEXT)], ["-12", "", " +A1"]);
 

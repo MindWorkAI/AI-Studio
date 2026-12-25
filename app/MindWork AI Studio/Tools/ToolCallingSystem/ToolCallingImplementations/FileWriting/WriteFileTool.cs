@@ -40,7 +40,7 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
         SettingsSchema = FileWritingSettingsFields.AddTo(ToolSettingsSchemaBuilder.Create()).Build(),
         SystemPromptInstructions = """
                                    Use `write_file` to save a plain text as a file, e.g., source code, Markdown, LaTeX, HTML, JSON, or notes. It writes no Office documents, PDF files, or images: a text inside a file named `.docx` or `.pdf` is broken. Word documents and OpenDocument texts come from `create_document`.
-                                   - Tables, also as a CSV or TSV file, come from `create_table`. Write such a file with `write_file` only when its text has to look a certain way, e.g., when another program needs a certain separator.
+                                   - Tables come from `create_table`, as an Excel, CSV, or TSV file. Write a CSV or TSV file with `write_file` only when its text has to look a certain way, e.g., when another program needs a certain separator.
                                    - Pass the whole text of the file in `content`, without a code fence around it.
                                    - For a long text, write the first part, then add the others with `if_exists` set to `append`. The text goes right behind the last character of the file, so end each part with a line break. In a CSV or TSV file, each part starts a new row.
                                    """,

@@ -29,4 +29,24 @@ internal enum TableCellIssue
     /// The text holds a character which no program shows, and which an Excel file cannot carry.
     /// </summary>
     CONTROL_CHARACTER,
+
+    /// <summary>
+    /// The number has more digits than an Excel file keeps.
+    /// </summary>
+    TOO_MANY_DIGITS,
+
+    /// <summary>
+    /// The number is larger, or closer to zero, than an Excel file can hold.
+    /// </summary>
+    NUMBER_OUT_OF_RANGE,
+
+    /// <summary>
+    /// The day lies before the first one which every spreadsheet knows.
+    /// </summary>
+    DATE_TOO_EARLY,
+
+    /// <summary>
+    /// The text is longer than a cell of an Excel file.
+    /// </summary>
+    TEXT_TOO_LONG,
 }

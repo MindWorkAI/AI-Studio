@@ -15,6 +15,7 @@ internal static class TableFileFormatExtensions
         {
             ".csv" => TableFileFormat.CSV,
             ".tsv" => TableFileFormat.TSV,
+            ".xlsx" => TableFileFormat.XLSX,
             _ => TableFileFormat.NONE,
         };
     }

@@ -9,4 +9,5 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// <param name="Path">The path, as the model wrote it.</param>
 /// <param name="Table">The table.</param>
 /// <param name="Mode">What to do when the file exists.</param>
-internal sealed record CreateTableRequest(string Path, TableData Table, FileWriteMode Mode);
+/// <param name="Sheet">The name of the sheet in an Excel file; null when the model named none.</param>
+internal sealed record CreateTableRequest(string Path, TableData Table, FileWriteMode Mode, string? Sheet);

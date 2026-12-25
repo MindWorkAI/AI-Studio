@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Settings;
@@ -6,25 +7,34 @@ using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.Services;
 using AIStudio.Tools.Tables;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
 /// <summary>
-/// Creates a CSV or TSV file from a table the model passed, and adds rows to one which exists.
+/// Creates an Excel, CSV, or TSV file from a table the model passed, and adds rows to a CSV or TSV file which exists.
 /// </summary>
 /// <remarks>
 /// The model passes the columns with their types and the cells, see TableArguments, never the text of the file: separators,
 /// quotes, and decimal marks depend on the language of the spreadsheet, and a model gets them wrong in a long table. How
-/// firmly the user confirms a call is the same as for every tool which writes files, see WriteFileTool.<br/><br/>
+/// firmly the user confirms a call is the same as for every tool which writes files, see WriteFileTool. An Excel file
+/// takes one more look at the table, whose cells it may not be able to hold, see Workbooks.<br/><br/>
 ///
 /// Rows go only into a table with the same columns. When they differ, the model learns the names of those in the file, or
 /// it could not go on. They are the only thing a tool which writes files tells about the content of one, so they pass the
 /// filter for prompt injections, and stay unsaid for a file in a local data source.
 /// </remarks>
-public sealed class CreateTableTool(SettingsManager settingsManager, ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, PromptInjectionGuardService guardService, ILogger<CreateTableTool> logger) : IToolImplementation
+public sealed class CreateTableTool(SettingsManager settingsManager, ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, AIGeneratedContentDisclosureService disclosureService, PromptInjectionGuardService guardService, ILogger<CreateTableTool> logger) : IToolImplementation
 {
+    private const string SHEET_ARGUMENT = "sheet";
+
+    /// <summary>
+    /// What leaving that argument out does, completing "Leave it out ...".
+    /// </summary>
+    private const string WITHOUT_SHEET = "to name the sheet after the file";
+
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(CreateTableTool).Namespace, nameof(CreateTableTool));
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(CreateTableTool).Namespace, nameof(CreateTableTool));
@@ -46,19 +56,20 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         SettingsOwnerId = FilesToolSettingsFields.OWNER_ID,
         SettingsSchema = FileWritingSettingsFields.AddTo(ToolSettingsSchemaBuilder.Create()).Build(),
         SystemPromptInstructions = """
-                                   Use `create_table` to save a table as a CSV file (`.csv`) or a TSV file (`.tsv`), and to add rows to one which exists. The extension in `path` decides which of them it becomes. When the user names neither, choose `.csv`.
+                                   Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv`), or a TSV file (`.tsv`). The extension in `path` decides which of them it becomes. When the user names no format, choose `.xlsx`, which every spreadsheet opens alike and in which an ID such as 007 keeps its zeros. Choose `.csv` when another program is to read the table, or when it is going to grow.
                                    - Give every column the type of what its cells hold. A column of the type `number`, `date`, or `boolean` takes nothing else, so a unit belongs in the name of the column, e.g., "Price in €".
                                    - The tool chooses the separator, the quotes, and the decimal mark which the spreadsheets of the user expect. Always pass numbers with a point before their decimals, whatever the language of the user.
                                    - It writes values, never formulas. When the table needs a sum or another result, compute it and pass the value.
-                                   - Pass a long table in parts: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`.
+                                   - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one sheet and is always written as a whole.
                                    """,
         Function = new()
         {
             Name = ToolSelectionRules.CREATE_TABLE_TOOL_ID,
-            DescriptionForLLM = "Create a table as a CSV file (.csv) or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells. It can also add rows to an existing file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file, and how it writes the numbers.",
+            DescriptionForLLM = "Create a table as an Excel file (.xlsx), a CSV file (.csv), or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells. It can also add rows to an existing CSV or TSV file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file.",
             Parameters = TableArguments.AddTo(ToolParameterSchemaBuilder.Create()
-                    .RequiredString(FileWritingToolCalls.PATH_ARGUMENT, "The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the extension .csv or .tsv, e.g., Reports/2026/Sales.csv for the folder Reports."))
-                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces it as a whole, which cannot be undone; {FileWritingToolCalls.APPEND} adds the rows to its end, for which its columns have to be the same in the same order.", FileWritingToolCalls.GROWING_FILE_VALUES)
+                    .RequiredString(FileWritingToolCalls.PATH_ARGUMENT, "The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the extension .xlsx, .csv, or .tsv, e.g., Reports/2026/Sales.xlsx for the folder Reports."))
+                .OptionalString(SHEET_ARGUMENT, $"Optional: the name of the sheet, only for an Excel file. It has at most {WorkbookSheetName.MAX_CHARACTERS} characters. Without it, the sheet is named after the file.")
+                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces it as a whole, which cannot be undone; {FileWritingToolCalls.APPEND} adds the rows to the end of a CSV or TSV file, for which its columns have to be the same in the same order.", FileWritingToolCalls.GROWING_FILE_VALUES)
                 .Build(),
         },
     };
@@ -90,7 +101,7 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
 
     public string GetDisplayName() => TB("Create Table");
 
-    public string GetDescription() => TA("Lets the AI save a table as a CSV or TSV file on your computer, and add rows to one. You confirm every new file and, each time, every change to an existing one.");
+    public string GetDescription() => TA("Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.");
 
     public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => FileWritingSettingsFields.GetLabel(fieldName) ?? TB(fieldDefinition.Title);
 
@@ -136,23 +147,20 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     {
         var request = ReadRequest(arguments);
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
-        var plan = await PlanAsync(request, ResolveTarget(request, access), access, I18N.I.Culture.Name, logger, token);
+        var target = ResolveTarget(request, access);
+        if (TableFileFormat.OfPath(request.Path) is TableFileFormat.XLSX)
+            return await this.CreateWorkbookAsync(request, target, access, context, token);
+
+        var plan = await PlanAsync(request, target, access, I18N.I.Culture.Name, logger, token);
         if (plan.OtherColumns is { } otherColumns)
             throw FileWritingRefusals.OtherColumns(plan.Target, otherColumns.Count, await this.FilterColumnsAsync(plan.Target, otherColumns, context.PromptInjectionScope), request.Table.Columns);
 
         var outcome = await TextTables.WriteAsync(plan, request.Mode, access, context.ConfirmedRequirement, logger, token);
-        logger.LogInformation("Wrote a table for the AI. ToolCallId={ToolCallId}, Action={Action}, RowCount={RowCount}, ColumnCount={ColumnCount}, Bytes={Bytes}", context.ToolCallId, outcome.Plan.Action, request.Table.Rows.Count, request.Table.Columns.Count, outcome.File.SizeBytes);
-
-        var result = FileWritingToolCalls.DescribeResult(outcome);
-        result["rows"] = request.Table.Rows.Count;
-        result["columns"] = request.Table.Columns.Count;
-        result["separator"] = plan.Format.Separator is TableTextFormat.TAB ? "tab" : plan.Format.Separator.ToString();
-        result["decimal_mark"] = plan.Format.DecimalMark.ToString();
-        return new ToolExecutionResult
+        return this.Report(request, outcome, context, new()
         {
-            JsonContent = result,
-            WrittenFiles = [outcome.File],
-        };
+            ["separator"] = plan.Format.Separator is TableTextFormat.TAB ? "tab" : plan.Format.Separator.ToString(),
+            ["decimal_mark"] = plan.Format.DecimalMark.ToString(),
+        });
     }
 
     /// <summary>
@@ -168,7 +176,24 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         if (mode is FileWriteMode.APPEND && table.Rows.Count == 0)
             throw new ArgumentException($"Argument '{TableArguments.ROWS_ARGUMENT}' is empty, so there is nothing to append.");
 
-        return new(path, table, mode);
+        // A file of any other type is refused later, see ResolveTarget:
+        var format = TableFileFormat.OfPath(path);
+        var sheet = ToolArgumentReader.ReadOptionalLine(arguments, SHEET_ARGUMENT, WorkbookSheetName.MAX_CHARACTERS, WITHOUT_SHEET);
+        if (sheet is not null && format is TableFileFormat.CSV or TableFileFormat.TSV)
+            throw new ArgumentException($"Only an Excel file has a sheet with a name, but argument '{SHEET_ARGUMENT}' was '{TableCellReport.Echo(sheet)}' for '{path}'. Leave it out for any other file.");
+
+        if (sheet is not null && !WorkbookSheetName.IsValid(sheet))
+            throw new ArgumentException($"The name of a sheet holds none of the characters {string.Join(' ', WorkbookSheetName.FORBIDDEN_CHARACTERS.AsEnumerable())}, neither begins nor ends with an apostrophe, and is not '{WorkbookSheetName.RESERVED_NAME}', but argument '{SHEET_ARGUMENT}' was '{TableCellReport.Echo(sheet)}'.");
+
+        if (format is TableFileFormat.XLSX)
+        {
+            if (mode is FileWriteMode.APPEND)
+                throw new ArgumentException($"Rows can be added only to a CSV or TSV file, but argument '{FileWritingToolCalls.IF_EXISTS_ARGUMENT}' was '{FileWritingToolCalls.APPEND}' for the Excel file '{path}'.");
+
+            Workbooks.Check(table);
+        }
+
+        return new(path, table, mode, sheet);
     }
 
     /// <summary>
@@ -188,7 +213,7 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     }
 
     /// <summary>
-    /// Finds out how the table of a call goes into its file.
+    /// Finds out how the table of a call goes into its CSV or TSV file.
     /// </summary>
     /// <param name="request">The table, as ReadRequest read it.</param>
     /// <param name="target">The file, see ResolveTarget.</param>
@@ -210,12 +235,16 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     internal async Task<ToolCallDescription> DescribeRequestAsync(CreateTableRequest request, FileWritingAccess access, string ietfTag, CancellationToken token)
     {
         var target = ResolveTarget(request, access);
-        var plan = await PlanAsync(request, target, access, ietfTag, logger, token);
-        if (plan.OtherColumns is not null)
-            return new([..this.DescribeOtherColumns(target)]);
-
         try
         {
+            // How large an Excel file becomes shows only once it is complete:
+            if (TableFileFormat.OfPath(request.Path) is TableFileFormat.XLSX)
+                return new([..FileWritingToolCalls.DescribeWithoutSize(access.Plan(target, request.Mode, bytes: null)), DescribeTable(request.Table, isAppended: false)]);
+
+            var plan = await PlanAsync(request, target, access, ietfTag, logger, token);
+            if (plan.OtherColumns is not null)
+                return new([..this.DescribeOtherColumns(target)]);
+
             var filePlan = access.Plan(target, request.Mode, plan.Bytes);
             return new([..FileWritingToolCalls.Describe(filePlan, plan.Bytes), DescribeTable(request.Table, isAppended: plan.FollowedBytes > 0)]);
         }
@@ -223,6 +252,35 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         {
             return new([FileWritingToolCalls.DescribeExisting(target)]);
         }
+    }
+
+    private async Task<ToolExecutionResult> CreateWorkbookAsync(CreateTableRequest request, FileWriteTarget target, FileWritingAccess access, ToolExecutionContext context, CancellationToken token)
+    {
+        // Whether the file may be written at all shows before it comes about:
+        access.Plan(target, request.Mode, bytes: null);
+        var sheetName = request.Sheet ?? WorkbookSheetName.OfFile(request.Path);
+        var outcome = await Workbooks.WriteAsync(request, sheetName, target, disclosureService.PlainDisclosure, access, context.ConfirmedRequirement, logger, token);
+        return this.Report(request, outcome, context, new() { ["sheet"] = sheetName });
+    }
+
+    /// <summary>
+    /// Tells the model what became of a table, without repeating it.
+    /// </summary>
+    private ToolExecutionResult Report(CreateTableRequest request, FileWriteOutcome outcome, ToolExecutionContext context, JsonObject details)
+    {
+        logger.LogInformation("Wrote a table for the AI. ToolCallId={ToolCallId}, Format={Format}, Action={Action}, RowCount={RowCount}, ColumnCount={ColumnCount}, Bytes={Bytes}", context.ToolCallId, TableFileFormat.OfPath(request.Path), outcome.Plan.Action, request.Table.Rows.Count, request.Table.Columns.Count, outcome.File.SizeBytes);
+
+        var result = FileWritingToolCalls.DescribeResult(outcome);
+        result["rows"] = request.Table.Rows.Count;
+        result["columns"] = request.Table.Columns.Count;
+        foreach (var (name, value) in details)
+            result[name] = value?.DeepClone();
+
+        return new ToolExecutionResult
+        {
+            JsonContent = result,
+            WrittenFiles = [outcome.File],
+        };
     }
 
     private static ToolCallSentence DescribeTable(TableData table, bool isAppended) => isAppended
