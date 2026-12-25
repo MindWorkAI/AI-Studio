@@ -27927,6 +27927,27 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The file gets its look from the document template '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATEDOCUMENTTOOL::T4121098254"] = "Die Datei übernimmt das Design der Dokumentvorlage „{0}“."
 
+-- The number of rows below the header is {0}, and the number of columns is {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T100319224"] = "Die Anzahl der Zeilen unter der Kopfzeile beträgt {0}, die Anzahl der Spalten {1}."
+
+-- The AI wants to add rows to the table '{0}', but that table has other columns, so the tool will refuse the call.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T20943165"] = "Die KI möchte Zeilen an die Tabelle „{0}“ anhängen, aber diese Tabelle hat andere Spalten. Daher wird das Werkzeug den Aufruf ablehnen."
+
+-- The AI then learns the names of the columns in this file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T233570521"] = "Die KI erfährt dann die Namen der Spalten in dieser Datei."
+
+-- The number of new rows is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2844125177"] = "Die Anzahl der neuen Zeilen beträgt {0}."
+
+-- Create Table
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T4031371385"] = "Tabelle erstellen"
+
+-- Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T505953903"] = "Ermöglicht der KI, eine Tabelle als Excel-, CSV- oder TSV-Datei auf Ihrem Rechner zu speichern und Zeilen an eine CSV- oder TSV-Datei anzuhängen. Sie bestätigen jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
+
+-- Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T505953903::INFORMAL"] = "Ermöglicht der KI, eine Tabelle als Excel-, CSV- oder TSV-Datei auf deinem Rechner zu speichern und Zeilen an eine CSV- oder TSV-Datei anzuhängen. Du bestätigst jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
+
 -- Describe Document Template
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DESCRIBEDOCUMENTTEMPLATETOOL::T1712317617"] = "Dokumentvorlage beschreiben"
 
@@ -27959,6 +27980,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- AI Studio could not create the document '{0}', because this needs an up-to-date version of Pandoc. Pandoc can be installed on the page 'Information'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1215631468"] = "AI Studio konnte das Dokument „{0}“ nicht erstellen, weil dafür eine aktuelle Version von Pandoc erforderlich ist. Pandoc kann auf der Seite „Information“ installiert werden."
+
+-- AI Studio could not create the table '{0}'. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1317288272"] = "AI Studio konnte die Tabelle „{0}“ nicht erstellen. Den Grund nennt das Protokoll von AI Studio."
 
 -- AI Studio could not write the file '{0}'. The file or its folder may be write-protected, the disk may be full, or another program may use the file.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1392412137"] = "AI Studio konnte die Datei „{0}“ nicht schreiben. Möglicherweise ist die Datei oder ihr Ordner schreibgeschützt, der Datenträger ist voll, oder ein anderes Programm verwendet die Datei."
