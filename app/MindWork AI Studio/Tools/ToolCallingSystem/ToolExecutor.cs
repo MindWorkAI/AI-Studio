@@ -657,8 +657,9 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
 
         foreach (var contentName in implementation.ContentTraceArgumentNames)
         {
-            if (arguments[contentName] is JsonValue value && value.TryGetValue<string>(out var content))
-                arguments[contentName] = ToolCallHistoryNote.DescribeLeftOutContent(content.Length);
+            // Structured content, such as the rows of a table, counts as it was written, cf. ReadArgumentText:
+            if (arguments[contentName] is { } value)
+                arguments[contentName] = ToolCallHistoryNote.DescribeLeftOutContent((value is JsonValue text && text.TryGetValue<string>(out var content) ? content : value.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS)).Length);
         }
 
         return arguments.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS);

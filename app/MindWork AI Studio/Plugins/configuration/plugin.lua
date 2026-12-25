@@ -2049,7 +2049,7 @@ CONFIG["SETTINGS"] = {}
 -- Collection IDs include: mailboxes (search_mails, read_mail, and count_mails; while the mailbox
 -- preview is enabled), mathematics (calculate and compute_symbolically; while the mathematics
 -- preview is enabled), files (find_files, get_file_outline, search_in_file, read_file, read_image,
--- and transcribe_media), create_files (write_file)
+-- and transcribe_media), create_files (write_file and create_document)
 
 -- Disable individual tools or tool collections by their stable ID. The default is an empty set.
 -- Unknown IDs are safely ignored and can be deployed before a future tool is installed.
@@ -2061,6 +2061,10 @@ CONFIG["SETTINGS"] = {}
 -- from their descriptions while DataApp.ImageInputMode is DESCRIBE. Nobody selects it either: it
 -- offers itself whenever a chat has attached images. Disabling it leaves the model with the
 -- descriptions.
+-- describe_document_template tells the model which placeholders a document template has, before it
+-- creates a document from the template. Nobody selects it either: it offers itself whenever a chat
+-- offers create_document and there is a Word template to fill. Disabling it makes the model fill
+-- such templates without knowing their placeholders beforehand.
 -- Disable create_files when the AI must not write any files onto the computers of your users. They
 -- can still export answers themselves.
 -- Users can switch off further tools themselves in the tool settings, e.g., one they never need.
@@ -2384,8 +2388,11 @@ CONFIG["SETTINGS"] = {}
 --
 -- The tools of the collection create_files, which write files, share these settings under the name
 -- files as well: exclusions holds for them, too, so the AI writes no file the list names. Write File,
--- write_file, saves a text, such as source code or Markdown, as a file. The tools write only into the
--- folders the user chooses in a chat and into the one of writeFolder, never into the other folders of
+-- write_file, saves a text, such as source code or Markdown, as a file. Create Document,
+-- create_document, saves a Word document or an OpenDocument text, also from a document template. When
+-- the template does not tell where the text goes, the AI task of DataDocumentTemplateFilling fills it,
+-- with the provider and the minimum confidence set there. The tools write only into the folders the
+-- user chooses in a chat and into the one of writeFolder, never into the other folders of
 -- fixedFolders. They ask the user before every call, whatever DataTools.ToolApprovalMode says. An
 -- allowance for the rest of a chat, where you permit such allowances, covers only new files and
 -- additions to files the AI wrote in the same chat: replacing a file, changing one of the user, and

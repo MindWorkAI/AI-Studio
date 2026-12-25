@@ -20,7 +20,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// <param name="defaultWriteFolder">The write folder which counts while the settings name none, see DefaultWriteFolder; null when there is none.</param>
 /// <param name="linuxPackageType">How AI Studio was packaged, for telling why it cannot write somewhere.</param>
 /// <param name="chatFolders">The full paths of the folders which count instead of those of the chat; null for those of the chat.</param>
-internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<string>? chatFolders = null)
+/// <param name="isStandIn">Whether a folder lives in memory only; null asks the sandbox, see FlatpakSandbox.IsStandIn.</param>
+internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<string>? chatFolders = null, Func<string, bool>? isStandIn = null)
 {
     private const int MAX_PATH_CHARACTERS = 2_000;
     private const int HIGHEST_FREE_NUMBER = 100;
@@ -49,6 +50,12 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// How AI Studio was packaged.
     /// </summary>
     public LinuxPackageType LinuxPackageType => linuxPackageType;
+
+    /// <summary>
+    /// Whether the sandbox of a Flatpak would take a file into a folder and lose it as soon as AI Studio stops.
+    /// </summary>
+    /// <param name="folderPath">The full path of the folder, which need not exist yet.</param>
+    public bool WouldLoseFilesIn(string folderPath) => linuxPackageType is LinuxPackageType.FLATPAK && (isStandIn ?? FlatpakSandbox.IsStandIn)(folderPath);
 
     /// <summary>
     /// Finds the folders the tools may write into.
@@ -90,16 +97,16 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// Where the tools might write if the user had chosen other folders for the chat.
     /// </summary>
     /// <param name="folders">The full paths of the folders.</param>
-    public FileWritingAccess WithChatFolders(IReadOnlyList<string> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders);
+    public FileWritingAccess WithChatFolders(IReadOnlyList<string> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders, isStandIn);
 
     /// <summary>
     /// Finds out what writing a file would do right now.
     /// </summary>
     /// <param name="target">The file.</param>
     /// <param name="mode">What to do when it exists.</param>
-    /// <param name="bytes">How many bytes the call writes.</param>
+    /// <param name="bytes">How many bytes the call writes; null as long as nobody knows, e.g., before a Word document came about. The limit then counts only once the file is written.</param>
     /// <exception cref="ToolExecutionBlockedException">The file exists and has to stay as it is, or it would become too large.</exception>
-    public FileWritePlan Plan(FileWriteTarget target, FileWriteMode mode, long bytes)
+    public FileWritePlan Plan(FileWriteTarget target, FileWriteMode mode, long? bytes)
     {
         var file = new FileInfo(target.PhysicalPath);
         if (!file.Exists)
@@ -124,10 +131,10 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
         }
     }
 
-    private void CheckSize(FileWriteTarget target, long bytes)
+    private void CheckSize(FileWriteTarget target, long? bytes)
     {
-        if (bytes > settings.MaxFileBytes)
-            throw FileWritingRefusals.TooLarge(target, bytes, settings.MaxFileBytes);
+        if (bytes is { } knownBytes && knownBytes > settings.MaxFileBytes)
+            throw FileWritingRefusals.TooLarge(target, knownBytes, settings.MaxFileBytes);
     }
 
     // The system may run the file by the name in the path or by the one a link leads to:

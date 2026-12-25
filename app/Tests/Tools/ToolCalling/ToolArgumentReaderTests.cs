@@ -229,6 +229,53 @@ public sealed class ToolArgumentReaderTests
     [TestCase("""{"content":"Half of an emoji: \ud83d"}""", "'content'")]
     public void AMissingOrBrokenTextIsRefused(string json, string expectedReason) => Assert.That(Refusal(() => ToolArgumentReader.ReadRequiredText(Arguments(json), "content")), Does.Contain(expectedReason));
 
+    [Test]
+    public void NamesComeTrimmedAndTheirValuesExactlyAsTheyAre()
+    {
+        var pairs = ToolArgumentReader.ReadOptionalNamedValues(Arguments("""{"placeholders":[{"name":" meeting.date ","value":" Größe 日本\n"},{"name":"title","value":""}]}"""), "placeholders", "to pass none");
+        var groups = ToolArgumentReader.ReadOptionalNamedValueGroups(Arguments("""{"rows":[{"values":[{"name":"a","value":"1"},{"name":"b","value":"2"}]},{"values":[{"name":"a","value":"3"}]}]}"""), "rows", "to pass none");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(pairs, Is.EqualTo(new NamedArgumentValue[] { new("meeting.date", " Größe 日本\n"), new("title", string.Empty) }));
+            Assert.That(groups.Select(group => string.Join(',', group.Select(pair => pair.Name + pair.Value))), Is.EqualTo(new[] { "a1,b2", "a3" }));
+        }
+    }
+
+    [TestCase("{}")]
+    [TestCase("""{"list":null}""")]
+    [TestCase("""{"list":[]}""")]
+    public void AListOfObjectsMayBeLeftOut(string json)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolArgumentReader.ReadOptionalNamedValues(Arguments(json), "list", "to pass none"), Is.Empty);
+            Assert.That(ToolArgumentReader.ReadOptionalNamedValueGroups(Arguments(json), "list", "to pass none"), Is.Empty);
+        }
+    }
+
+    [TestCase("""{"list":{"title":"x"}}""")]
+    [TestCase("""{"list":["x"]}""")]
+    [TestCase("""{"list":[{"name":"title"}]}""")]
+    [TestCase("""{"list":[{"name":"title","value":null}]}""")]
+    [TestCase("""{"list":[{"name":"title","value":5}]}""")]
+    [TestCase("""{"list":[{"name":" ","value":"x"}]}""")]
+    [TestCase("""{"list":[{"value":"x"}]}""")]
+    [TestCase("""{"list":[{"name":"title","value":"a\u0000b"}]}""")]
+    public void ABrokenNameWithItsValueIsRefused(string json)
+    {
+        var inGroup = json.Replace("""{"list":[""", """{"list":[{"values":[""").Replace("]}", "]}]}");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Refusal(() => ToolArgumentReader.ReadOptionalNamedValues(Arguments(json), "list", "to pass none")), Does.Contain("'list'").And.Contain("Leave it out to pass none"));
+            Assert.That(Refusal(() => ToolArgumentReader.ReadOptionalNamedValueGroups(Arguments(inGroup), "list", "to pass none")), Does.Contain("'list'").And.Contain("Leave it out to pass none"));
+        }
+    }
+
+    [TestCase("""{"list":[{"values":[]}]}""")]
+    [TestCase("""{"list":[{"name":"title","value":"x"}]}""")]
+    public void AGroupWithoutAnyValueIsRefused(string json) => Assert.That(Refusal(() => ToolArgumentReader.ReadOptionalNamedValueGroups(Arguments(json), "list", "to pass none")), Does.Contain("which holds at least one object"));
+
     private static JsonElement Arguments(string json) => JsonSerializer.Deserialize<JsonElement>(json);
 
     /// <summary>

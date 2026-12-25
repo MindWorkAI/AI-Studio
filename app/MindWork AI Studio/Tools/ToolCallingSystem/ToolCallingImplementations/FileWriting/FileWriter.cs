@@ -1,5 +1,4 @@
 using AIStudio.Tools.FileWriting;
-using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
@@ -48,8 +47,7 @@ internal static class FileWriter
             if (plan.Action is not FileWriteAction.CREATE && File.GetAttributes(target.PhysicalPath).HasFlag(FileAttributes.ReadOnly))
                 throw FileWritingRefusals.NotWritable(target, access.LinuxPackageType);
 
-            // The sandbox would take the file and lose it as soon as AI Studio stops:
-            if (access.LinuxPackageType is LinuxPackageType.FLATPAK && FlatpakSandbox.IsStandIn(Path.GetDirectoryName(target.PhysicalPath)!))
+            if (access.WouldLoseFilesIn(Path.GetDirectoryName(target.PhysicalPath)!))
                 throw FileWritingRefusals.NotWritable(target, access.LinuxPackageType);
 
             CreateFolders(Path.GetDirectoryName(target.PhysicalPath), createdFolders);

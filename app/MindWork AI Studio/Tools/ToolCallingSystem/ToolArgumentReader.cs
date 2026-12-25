@@ -332,6 +332,84 @@ internal static class ToolArgumentReader
     }
 
     /// <summary>
+    /// Reads an optional list of names with their values, see NamedArgumentValue.EntrySchema.
+    /// </summary>
+    /// <remarks>
+    /// An empty list says the same as leaving the argument out: there is nothing to name. A name which the model passes
+    /// twice comes back twice, since only the tool knows whether that makes sense.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
+    /// <returns>The pairs in the order the model named them; none when it left the argument out.</returns>
+    /// <exception cref="ArgumentException">The argument is no list, or holds anything but objects with a name and a text as its value.</exception>
+    public static IReadOnlyList<NamedArgumentValue> ReadOptionalNamedValues(JsonElement arguments, string propertyName, string whenLeftOut)
+    {
+        const string EXPECTATION = $"an object with the strings '{NamedArgumentValue.NAME_PROPERTY}', which is not empty, and '{NamedArgumentValue.VALUE_PROPERTY}'";
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            return [];
+
+        if (value.ValueKind is not JsonValueKind.Array)
+            throw InvalidArgument(propertyName, value, "a list of objects", whenLeftOut);
+
+        var pairs = new List<NamedArgumentValue>(value.GetArrayLength());
+        foreach (var item in value.EnumerateArray())
+            pairs.Add(TryReadNamedValue(item, out var pair) ? pair : throw InvalidListValue(propertyName, item, EXPECTATION, whenLeftOut));
+
+        return pairs;
+    }
+
+    /// <summary>
+    /// Reads an optional list of groups of names with their values, see NamedArgumentValue.GroupSchema, such as the rows of a table.
+    /// </summary>
+    /// <remarks>
+    /// An empty list says the same as leaving the argument out, while a group without a single pair is refused: it
+    /// stands for something, but says nothing about it.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
+    /// <returns>The groups in the order the model named them, each with its pairs; none when it left the argument out.</returns>
+    /// <exception cref="ArgumentException">The argument is no list, or holds anything but objects with a list of pairs.</exception>
+    public static IReadOnlyList<IReadOnlyList<NamedArgumentValue>> ReadOptionalNamedValueGroups(JsonElement arguments, string propertyName, string whenLeftOut)
+    {
+        const string GROUP_EXPECTATION = $"an object with the list '{NamedArgumentValue.VALUES_PROPERTY}', which holds at least one object";
+        const string EXPECTATION = $"an object whose list '{NamedArgumentValue.VALUES_PROPERTY}' holds objects with the strings '{NamedArgumentValue.NAME_PROPERTY}', which is not empty, and '{NamedArgumentValue.VALUE_PROPERTY}'";
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            return [];
+
+        if (value.ValueKind is not JsonValueKind.Array)
+            throw InvalidArgument(propertyName, value, "a list of objects", whenLeftOut);
+
+        var groups = new List<IReadOnlyList<NamedArgumentValue>>(value.GetArrayLength());
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind is not JsonValueKind.Object || !item.TryGetProperty(NamedArgumentValue.VALUES_PROPERTY, out var values) || values.ValueKind is not JsonValueKind.Array || values.GetArrayLength() == 0)
+                throw InvalidListValue(propertyName, item, GROUP_EXPECTATION, whenLeftOut);
+
+            var pairs = new List<NamedArgumentValue>(values.GetArrayLength());
+            foreach (var pairItem in values.EnumerateArray())
+                pairs.Add(TryReadNamedValue(pairItem, out var pair) ? pair : throw InvalidListValue(propertyName, pairItem, EXPECTATION, whenLeftOut));
+
+            groups.Add(pairs);
+        }
+
+        return groups;
+    }
+
+    private static bool TryReadNamedValue(JsonElement item, [NotNullWhen(true)] out NamedArgumentValue? pair)
+    {
+        pair = null;
+        if (item.ValueKind is not JsonValueKind.Object
+            || !item.TryGetProperty(NamedArgumentValue.NAME_PROPERTY, out var nameValue) || !TryGetText(nameValue, out var name) || string.IsNullOrWhiteSpace(name)
+            || !item.TryGetProperty(NamedArgumentValue.VALUE_PROPERTY, out var textValue) || !TryGetText(textValue, out var text) || text.Contains('\0'))
+            return false;
+
+        pair = new(name.Trim(), text);
+        return true;
+    }
+
+    /// <summary>
     /// Looks up an argument, treating null the same as leaving it out.
     /// </summary>
     private static bool TryGetArgument(JsonElement arguments, string propertyName, out JsonElement value) =>

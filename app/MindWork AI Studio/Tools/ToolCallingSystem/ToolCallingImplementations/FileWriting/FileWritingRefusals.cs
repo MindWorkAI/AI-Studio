@@ -73,4 +73,22 @@ internal static class FileWritingRefusals
     public static ToolExecutionBlockedException NoTextFormat(string path) => new($"The tool writes plain text only, and a file such as '{path}' holds something else.", FileWritingErrorCodes.UNSUPPORTED_FORMAT);
 
     public static ToolExecutionBlockedException NotText(FileWriteTarget target) => new($"The existing file '{target.DisplayPath}' holds no text in UTF-8, so nothing was added to it.", FileWritingErrorCodes.NOT_TEXT);
+
+    /// <param name="path">The path, as the model knows it.</param>
+    public static ToolExecutionBlockedException NoDocumentFormat(string path) => new($"The tool writes Word documents (.docx) and OpenDocument texts (.odt), and '{path}' is neither.", FileWritingErrorCodes.UNSUPPORTED_FORMAT);
+
+    public static ToolExecutionBlockedException PandocMissing(FileWriteTarget target) => new(string.Format(TB("AI Studio could not create the document '{0}', because this needs an up-to-date version of Pandoc. Pandoc can be installed on the page 'Information'."), target.DisplayPath), FileWritingErrorCodes.PANDOC_MISSING);
+
+    public static ToolExecutionBlockedException NotCreated(FileWriteTarget target) => new(string.Format(TB("AI Studio could not create the document '{0}'. The log of AI Studio tells why."), target.DisplayPath), FileWritingErrorCodes.NOT_CREATED);
+
+    /// <param name="name">The name of the template, as the model wrote it.</param>
+    /// <param name="templates">The templates which the tools can fill.</param>
+    public static ToolExecutionBlockedException UnknownTemplate(string name, IReadOnlyList<NamedDocumentTemplate> templates) => new(
+        templates.Count == 0
+            ? $"There is no document template '{name}', since the settings hold none which the tools can fill."
+            : $"There is no document template '{name}'. The document templates are: {string.Join(", ", templates.Select(template => $"'{template.Name}'"))}.",
+        FileWritingErrorCodes.TEMPLATE_INVALID);
+
+    /// <param name="name">The name of the template.</param>
+    public static ToolExecutionBlockedException UnreadableTemplate(string name) => new(string.Format(TB("AI Studio cannot read the file of the document template '{0}'. The file may be missing, damaged, or too large for this computer."), name), FileWritingErrorCodes.TEMPLATE_INVALID);
 }

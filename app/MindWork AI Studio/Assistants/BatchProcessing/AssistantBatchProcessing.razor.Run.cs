@@ -4,6 +4,7 @@ using System.Globalization;
 using AIStudio.Chat;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.DocumentWriting;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -352,8 +353,8 @@ public partial class AssistantBatchProcessing
                 // the notice would repeat in every row and get in the way of whoever processes the table.
                 //
                 var disclosure = this.DisclosureService.DisclosureOf(aiAnswer);
-                var resultText = AIGeneratedContentDisclosureService.AppendDisclosure(aiAnswer, disclosure);
                 var resultFilePath = Path.Join(resolvedOutputDirectory, this.CreateResultFileName(fileResult.FileName));
+                var request = new DocumentWriteRequest(aiAnswer, disclosure, this.resultFileFormat, resultFilePath);
                 if (this.ResultFilesTemplatePath is { Length: > 0 } templatePath)
                 {
                     // A result file replaces a file of the same name as a whole, so a template there would be lost:
@@ -368,7 +369,7 @@ public partial class AssistantBatchProcessing
                     // tools of this file read tightened its own thread, and filling the template has to respect that:
                     //
                     var fillingOfTheFile = templateFilling is null ? null : templateFilling with { Source = templateFilling.Source.RestrictedBy(answer.Restrictions) };
-                    if (!await this.WriteIntoTemplateAsync(fileResult, templatePath, resultFilePath, resultText, aiAnswer, disclosure, fillingOfTheFile, token))
+                    if (!await this.WriteIntoTemplateAsync(fileResult, templatePath, request, fillingOfTheFile, token))
                     {
                         this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The template changed while the result file was written into it, e.g., because Word saved it."));
                         return;
@@ -380,14 +381,14 @@ public partial class AssistantBatchProcessing
                     // Pandoc reports a failure instead of throwing, because one document which
                     // cannot be converted must not end a run over hundreds of them:
                     //
-                    if (!await PandocExport.ConvertAsync(this.RustService, resultText, resultFilePath, this.resultFileFormat, token))
+                    if ((await DocumentWriter.WriteAsync(request, this.RustService, this.Logger, token)).Outcome is not DocumentWriteOutcome.WRITTEN)
                     {
                         this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("Was not able to convert the answer into the chosen file format."));
                         return;
                     }
                 }
                 else
-                    await File.WriteAllTextAsync(resultFilePath, resultText, this.resultFileFormat.FileEncoding, CancellationToken.None);
+                    await File.WriteAllTextAsync(resultFilePath, AIGeneratedContentDisclosureService.AppendDisclosure(aiAnswer, disclosure), this.resultFileFormat.FileEncoding, CancellationToken.None);
 
                 this.FinishFileResult(fileResult, BatchProcessingFileStatus.DONE, Path.GetFileName(resultFilePath));
             }
@@ -410,8 +411,7 @@ public partial class AssistantBatchProcessing
     /// answer in place of the sample text.
     /// </summary>
     /// <remarks>
-    /// Only Word templates serve a format so far, so the Word writer takes every template, as in DocumentExport. The
-    /// top heading level of the answer becomes the first heading level of the template, read from the answer alone,
+    /// The top heading level of the answer becomes the first heading level of the template, read from the answer alone,
     /// without the notice that AI generated it. The AI task which fills the template never sees that notice, so that
     /// the AI neither places it nor leaves it out; the writer puts it after the answer. When the AI task cannot fill
     /// the template, the result file takes the answer as without it, and the row of the file notes it;
@@ -419,44 +419,32 @@ public partial class AssistantBatchProcessing
     /// cannot write into it, and formulas which stay LaTeX because Pandoc is missing.
     /// </remarks>
     /// <returns>Whether the file was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
-    private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, string resultFilePath, string resultText, string aiAnswer, string disclosure, ResultTemplateFilling? templateFilling, CancellationToken token)
+    private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, DocumentWriteRequest request, ResultTemplateFilling? templateFilling, CancellationToken token)
     {
-        var headingLevels = MarkdownWordConverter.HeadingLevelsOf(aiAnswer);
-        var content = WordContent.Of(aiAnswer, disclosure);
-        List<string> notices = [];
-        if (templateFilling is not null)
-        {
-            var preparation = await this.TemplateFillingService.PrepareAsync(templatePath, content, templateFilling.Source, templateFilling.PromptInjectionScope, null, token);
-            if (preparation.Filling is { } filling)
-            {
-                var filledConversion = await WordFormulaConverter.ConvertAsync(this.RustService, content, filling.Plan, token);
-                var result = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token, filledConversion.Formulas);
-                if (result.Outcome is not WordFillOutcome.FILLED and not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE)
-                    notices.Add(this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent));
-
-                // The AI may be wrong about a part of the answer it left out, and a value may not fit where the template
-                // wants it, so the row of the file names what the result file lacks:
-                notices.AddRange(DocumentExport.NoticesOf(this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), content, result));
-                NoteInTheRow(filledConversion.Outcome);
-                return result.Outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
-            }
-
-            this.Logger.LogWarning("The result file of '{FilePath}' does not fill the template: {Issue}", fileResult.FilePath, preparation.Issue);
-            notices.Add(this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent));
-        }
-
+        var content = WordContent.Of(request.Markdown, request.Disclosure);
         var placeholders = new WordPlaceholderFallbackOptions(this.SettingsManager.ConfigurationData.DocumentTemplateFilling.UnfilledFields, Tools.PluginSystem.I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
-        var conversion = await WordFormulaConverter.ConvertAsync(this.RustService, content, null, token);
-        NoteInTheRow(conversion.Outcome);
-        return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token, placeholders, conversion.Formulas);
+        var template = new DocumentWriteTemplate(templatePath, content, MarkdownWordConverter.HeadingLevelsOf(request.Markdown), placeholders, templateFilling is null ? null : cancellation => this.TemplateFillingService.PrepareAsync(templatePath, content, templateFilling.Source, templateFilling.PromptInjectionScope, null, cancellation));
+        var result = await DocumentWriter.WriteAsync(request with { Template = template }, this.RustService, this.Logger, token);
+        if (result.Outcome is not DocumentWriteOutcome.WRITTEN)
+            return false;
 
-        void NoteInTheRow(WordFormulaOutcome outcome)
+        List<string> notices = [];
+        if (result.LacksItsPlan)
         {
-            if (DocumentExport.FormulaNoticeOf(outcome) is { } formulaNotice)
-                notices.Add(formulaNotice);
-
-            fileResult.Notice = string.Join(' ', notices);
+            this.Logger.LogWarning("The result file of '{FilePath}' does not fill the template: {Issue}, {Outcome}", fileResult.FilePath, result.Preparation?.Issue, result.FillResult?.Outcome);
+            notices.Add(this.NotFilledNoticeOf(result.Preparation?.HoldsPlaceholderOfTheContent is true));
         }
+
+        // The AI may be wrong about a part of the answer it left out, and a value may not fit where the template
+        // wants it, so the row of the file names what the result file lacks:
+        if (result.FillResult is { } fillResult)
+            notices.AddRange(DocumentExport.NoticesOf(this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), content, fillResult));
+
+        if (DocumentExport.FormulaNoticeOf(result.FormulaOutcome) is { } formulaNotice)
+            notices.Add(formulaNotice);
+
+        fileResult.Notice = string.Join(' ', notices);
+        return true;
     }
 
     /// <summary>

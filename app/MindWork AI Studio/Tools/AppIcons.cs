@@ -329,6 +329,9 @@ public static class AppIcons
     /// <summary>Creates a chat template from the current chat.</summary>
     public const string CREATE_CHAT_TEMPLATE = LucideIcons.BOOKMARK_PLUS;
 
+    /// <summary>Stands for the tool with which the AI creates a document, such as a Word file.</summary>
+    public const string CREATE_DOCUMENT = LucideIcons.FILE_TYPE;
+
     /// <summary>Stands for the tools with which the AI creates files on the computer of the user.</summary>
     public const string CREATE_FILES = LucideIcons.FILE_PLUS;
 

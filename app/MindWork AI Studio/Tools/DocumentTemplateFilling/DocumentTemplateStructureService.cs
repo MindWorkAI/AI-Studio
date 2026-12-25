@@ -20,7 +20,7 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// placeholders join the result of the analysis, stored or new. The service keeps nothing of a call itself, so one
 /// instance serves every export at once.
 /// </remarks>
-public sealed class DocumentTemplateStructureService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, DocumentStructureAnalysisOperation operation, PromptInjectionGuardService guardService, ILogger<DocumentTemplateStructureService> logger)
+public sealed class DocumentTemplateStructureService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, IAIOperation<DocumentStructureAnalysisRequest, DocumentStructureAnalysisResult> operation, PromptInjectionGuardService guardService, ILogger<DocumentTemplateStructureService> logger)
 {
     /// <summary>
     /// The providers which may analyze a template, besides the one of the AI task: the one which the chat or
@@ -38,6 +38,13 @@ public sealed class DocumentTemplateStructureService(SettingsManager settingsMan
         FallbackProviderIds = [sourceProviderId, settingsManager.AppDefaultProviderId],
         OwnMinimumConfidenceAppliesToFallbacks = true,
     };
+
+    /// <summary>
+    /// Chooses the provider which would analyze a template, without analyzing anything.
+    /// </summary>
+    /// <param name="sourceProviderId">The ID of the provider which the chat or assistant of the content to export uses, see DocumentExportSource.ProviderId; null or empty for none.</param>
+    /// <returns>The provider, or that there is none.</returns>
+    public AIOperationProviderChoice PreviewProvider(string? sourceProviderId) => providerResolver.Preview(DocumentStructureAnalysisOperation.GetProviderSettings(settingsManager), ConfidenceLevel.NONE, GetProviderOptions(sourceProviderId, settingsManager));
 
     /// <summary>
     /// Reads and analyzes a Word template, or takes the stored analysis of its file.

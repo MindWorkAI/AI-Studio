@@ -27915,6 +27915,51 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI learn what is said in the audio and video files on your computer. The transcription provider from the app settings transcribes them. You confirm every call.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::TRANSCRIBEMEDIATOOL::T614556150::INFORMAL"] = "Lets the AI learn what is said in the audio and video files on your computer. The transcription provider from the app settings transcribes them. You confirm every call."
 
+-- Create Document
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATEDOCUMENTTOOL::T349280994"] = "Create Document"
+
+-- Lets the AI save a text as a Word document or an OpenDocument text on your computer, e.g., a letter or a report, also with your document templates. You confirm every new document and, each time, that one replaces an existing file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATEDOCUMENTTOOL::T3962259959"] = "Lets the AI save a text as a Word document or an OpenDocument text on your computer, e.g., a letter or a report, also with your document templates. You confirm every new document and, each time, that one replaces an existing file."
+
+-- Lets the AI save a text as a Word document or an OpenDocument text on your computer, e.g., a letter or a report, also with your document templates. You confirm every new document and, each time, that one replaces an existing file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATEDOCUMENTTOOL::T3962259959::INFORMAL"] = "Lets the AI save a text as a Word document or an OpenDocument text on your computer, e.g., a letter or a report, also with your document templates. You confirm every new document and, each time, that one replaces an existing file."
+
+-- The file gets its look from the document template '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATEDOCUMENTTOOL::T4121098254"] = "The file gets its look from the document template '{0}'."
+
+-- Describe Document Template
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DESCRIBEDOCUMENTTEMPLATETOOL::T1712317617"] = "Describe Document Template"
+
+-- The AI wants to know which placeholders the document template '{0}' holds.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DESCRIBEDOCUMENTTEMPLATETOOL::T298506978"] = "The AI wants to know which placeholders the document template '{0}' holds."
+
+-- Lets the AI read which placeholders your document templates hold, so that it can fill them when it creates a document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DESCRIBEDOCUMENTTEMPLATETOOL::T489658012"] = "Lets the AI read which placeholders your document templates hold, so that it can fill them when it creates a document."
+
+-- Lets the AI read which placeholders your document templates hold, so that it can fill them when it creates a document.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DESCRIBEDOCUMENTTEMPLATETOOL::T489658012::INFORMAL"] = "Lets the AI read which placeholders your document templates hold, so that it can fill them when it creates a document."
+
+-- None of the configured AI models may see this text and fill the template, so the text takes the place of the sample text of the template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEAITASK::T161194632"] = "None of the configured AI models may see this text and fill the template, so the text takes the place of the sample text of the template."
+
+-- The text takes the place of the sample text of the template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEAITASK::T1937679932"] = "The text takes the place of the sample text of the template."
+
+-- AI Studio sends the text to the model '{0}' of the provider '{1}', which decides what goes where in the template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEAITASK::T2906348584"] = "AI Studio sends the text to the model '{0}' of the provider '{1}', which decides what goes where in the template."
+
+-- AI Studio sends the text to an AI model, which decides what goes where in the template.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEAITASK::T2966177248"] = "AI Studio sends the text to an AI model, which decides what goes where in the template."
+
+-- Unless AI Studio knows the template already, the model '{0}' of the provider '{1}' reads the template before.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEAITASK::T4126601799"] = "Unless AI Studio knows the template already, the model '{0}' of the provider '{1}' reads the template before."
+
+-- AI Studio could not fill the document template '{0}'. Its file may have changed meanwhile, or its placeholders stand where AI Studio cannot fill them. The log of AI Studio tells more.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T1608684426"] = "AI Studio could not fill the document template '{0}'. Its file may have changed meanwhile, or its placeholders stand where AI Studio cannot fill them. The log of AI Studio tells more."
+
+-- AI Studio could not create the document '{0}', because this needs an up-to-date version of Pandoc. Pandoc can be installed on the page 'Information'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1215631468"] = "AI Studio could not create the document '{0}', because this needs an up-to-date version of Pandoc. Pandoc can be installed on the page 'Information'."
+
 -- AI Studio could not write the file '{0}'. The file or its folder may be write-protected, the disk may be full, or another program may use the file.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1392412137"] = "AI Studio could not write the file '{0}'. The file or its folder may be write-protected, the disk may be full, or another program may use the file."
 
@@ -27923,6 +27968,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- AI Studio could not write the file '{0}'. As a Flatpak, it may write only into the default folder for new files and into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2169887544"] = "AI Studio could not write the file '{0}'. As a Flatpak, it may write only into the default folder for new files and into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file."
+
+-- AI Studio cannot read the file of the document template '{0}'. The file may be missing, damaged, or too large for this computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2374247098"] = "AI Studio cannot read the file of the document template '{0}'. The file may be missing, damaged, or too large for this computer."
+
+-- AI Studio could not create the document '{0}'. The log of AI Studio tells why.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2988927895"] = "AI Studio could not create the document '{0}'. The log of AI Studio tells why."
 
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."
@@ -27972,6 +28023,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The folder for new files '{0}' cannot be created right now, because the folder it lies in does not exist.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T820267373"] = "The folder for new files '{0}' cannot be created right now, because the folder it lies in does not exist."
 
+-- The file takes {0} now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T1074036594"] = "The file takes {0} now."
+
 -- The AI wants to add {0} to the end of the file '{1}', which exists already and takes {2}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T1454809369"] = "The AI wants to add {0} to the end of the file '{1}', which exists already and takes {2}."
 
@@ -27998,6 +28052,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The file '{0}' exists already and the AI did not ask to overwrite it, so the tool will refuse the call.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T3856477160"] = "The file '{0}' exists already and the AI did not ask to overwrite it, so the tool will refuse the call."
+
+-- The AI wants to create the file '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T4125788455"] = "The AI wants to create the file '{0}'."
 
 -- The file takes {0} now and will take {1} afterwards.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T433401152"] = "The file takes {0} now and will take {1} afterwards."

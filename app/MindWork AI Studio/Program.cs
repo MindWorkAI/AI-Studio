@@ -244,7 +244,9 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolCollection, FilesToolCollection>();
         builder.Services.AddSingleton(_ => WriteFolder.FindDefault(runtimeInfo.LinuxPackageType));
         builder.Services.AddSingleton<IToolImplementation, WriteFileTool>();
+        builder.Services.AddSingleton<IToolImplementation, CreateDocumentTool>();
         builder.Services.AddSingleton<IToolCollection, FileWritingToolCollection>();
+        builder.Services.AddSingleton<IToolImplementation, DescribeDocumentTemplateTool>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
@@ -305,7 +307,9 @@ internal sealed class Program
         builder.Services.AddSingleton<PluginAuditOperation>();
         builder.Services.AddSingleton<ConversationSummaryOperation>();
         builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
+        builder.Services.AddSingleton<IAIOperation<DocumentStructureAnalysisRequest, DocumentStructureAnalysisResult>>(services => services.GetRequiredService<DocumentStructureAnalysisOperation>());
         builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
+        builder.Services.AddSingleton<IAIOperation<DocumentTemplateFillingRequest, DocumentTemplateFillingResult>>(services => services.GetRequiredService<DocumentTemplateFillingOperation>());
         builder.Services.AddSingleton<ImageDescriptionOperation>();
         builder.Services.AddSingleton<IAIOperation<ImageDescriptionRequest, ImageDescriptionResult>>(services => services.GetRequiredService<ImageDescriptionOperation>());
         builder.Services.AddSingleton<ImageQuestionOperation>();

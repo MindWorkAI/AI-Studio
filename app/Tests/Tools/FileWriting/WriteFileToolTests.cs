@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Tests.Tools.ToolCalling;
+using AIStudio.Tools;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.ToolCallingSystem;
@@ -483,24 +484,22 @@ public sealed class WriteFileToolTests
     [Test]
     public async Task AFlatpakWritesNoFileWhichWouldBeGoneOnceItStops()
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.Ignore("Only on Linux is there a sandbox, and a folder in memory to stand in for its stand-ins.");
-            return;
-        }
-
-        var standIn = Directory.CreateDirectory(Path.Combine("/dev/shm", $"ai-studio-write-file-{Guid.NewGuid():N}", "Ablage")).FullName;
+        // The folder in memory which Linux offers, /dev/shm, lies in /dev, where the tools write nothing anyway. So this one only counts as such; FlatpakSandboxTests checks a real one:
+        var standIn = Directory.CreateDirectory(Path.Combine(this.testRoot, "Ablage")).FullName;
+        var physicalStandIn = PathTools.ResolveLinks(standIn);
         this.chat.SearchFolders.Add(standIn);
-        try
-        {
-            await this.AssertRefusedAsync(Request("Ablage/Unterordner/Bericht.md", TEXT), ToolApprovalRequirement.ALWAYS, FileWritingErrorCodes.NOT_WRITABLE, LinuxPackageType.FLATPAK);
 
-            Assert.That(Directory.GetFileSystemEntries(standIn), Is.Empty);
-        }
-        finally
-        {
-            Directory.Delete(Path.GetDirectoryName(standIn)!, true);
-        }
+        await this.AssertRefusedAsync(Request("Ablage/Unterordner/Bericht.md", TEXT), ToolApprovalRequirement.ALWAYS, FileWritingErrorCodes.NOT_WRITABLE, LinuxPackageType.FLATPAK, IsStandIn);
+        Assert.That(Directory.GetFileSystemEntries(standIn), Is.Empty);
+
+        await this.WriteAsync(Request("Projekte/Bericht.md", TEXT), ToolApprovalRequirement.ALWAYS, LinuxPackageType.FLATPAK, IsStandIn);
+        Assert.That(this.ReadFile("Bericht.md"), Is.EqualTo(TEXT), "Every other folder takes the file.");
+
+        await this.WriteAsync(Request("Ablage/Bericht.md", TEXT), ToolApprovalRequirement.ALWAYS, LinuxPackageType.APP_IMAGE, IsStandIn);
+        Assert.That(File.Exists(Path.Combine(standIn, "Bericht.md")), Is.True, "Outside of a sandbox, such a folder is what the user chose.");
+        return;
+
+        bool IsStandIn(string folderPath) => folderPath.StartsWith(physicalStandIn, StringComparison.Ordinal);
     }
 
     [Test]
@@ -648,14 +647,14 @@ public sealed class WriteFileToolTests
     /// <summary>
     /// Where the tools may write: into the folders of the chat, and into the folder "AI Studio" in the documents of the test home.
     /// </summary>
-    private FileWritingAccess Access(Dictionary<string, string>? settingsValues = null, LinuxPackageType packageType = LinuxPackageType.NOT_APPLICABLE) =>
-        new(FileWritingSettings.Read(settingsValues ?? []), this.chat, this.home, Path.Combine(this.home, "Documents", "AI Studio"), packageType);
+    private FileWritingAccess Access(Dictionary<string, string>? settingsValues = null, LinuxPackageType packageType = LinuxPackageType.NOT_APPLICABLE, Func<string, bool>? isStandIn = null) =>
+        new(FileWritingSettings.Read(settingsValues ?? []), this.chat, this.home, Path.Combine(this.home, "Documents", "AI Studio"), packageType, isStandIn: isStandIn);
 
-    private Task<FileWriteOutcome> WriteAsync(WriteFileRequest request, ToolApprovalRequirement confirmed) => WriteFileTool.WriteAsync(request, this.Access(), confirmed, NullLogger.Instance, CancellationToken.None);
+    private Task<FileWriteOutcome> WriteAsync(WriteFileRequest request, ToolApprovalRequirement confirmed, LinuxPackageType packageType = LinuxPackageType.NOT_APPLICABLE, Func<string, bool>? isStandIn = null) => WriteFileTool.WriteAsync(request, this.Access(packageType: packageType, isStandIn: isStandIn), confirmed, NullLogger.Instance, CancellationToken.None);
 
-    private async Task<string> AssertRefusedAsync(WriteFileRequest request, ToolApprovalRequirement confirmed, string expectedCode, LinuxPackageType packageType = LinuxPackageType.NOT_APPLICABLE)
+    private async Task<string> AssertRefusedAsync(WriteFileRequest request, ToolApprovalRequirement confirmed, string expectedCode, LinuxPackageType packageType = LinuxPackageType.NOT_APPLICABLE, Func<string, bool>? isStandIn = null)
     {
-        var refusal = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await WriteFileTool.WriteAsync(request, this.Access(packageType: packageType), confirmed, NullLogger.Instance, CancellationToken.None));
+        var refusal = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await WriteFileTool.WriteAsync(request, this.Access(packageType: packageType, isStandIn: isStandIn), confirmed, NullLogger.Instance, CancellationToken.None));
         Assert.That(refusal!.ErrorCode, Is.EqualTo(expectedCode), refusal.Message);
         return refusal.Message;
     }

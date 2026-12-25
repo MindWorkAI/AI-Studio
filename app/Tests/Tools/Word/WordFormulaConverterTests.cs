@@ -1,6 +1,5 @@
 using System.IO.Compression;
 
-using AIStudio.Tools;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Word;
 
@@ -88,10 +87,7 @@ public sealed class WordFormulaConverterTests
     [TestCase("Without a formula.", nameof(WordFormulaOutcome.CONVERTED), Description = "Pandoc is not needed then.")]
     public async Task WithoutPandocFormulasStayLatex(string markdown, string expected)
     {
-        // A file which nobody can run stands in for a missing Pandoc, also on a computer which has one:
-        Directory.CreateDirectory(Path.Join(this.folder, "pandoc"));
-        await File.WriteAllTextAsync(Path.Join(this.folder, "pandoc", PandocProcessBuilder.PandocExecutableName), string.Empty);
-        using var rustService = new RustService(new PandocTestRuntime(this.folder));
+        using var rustService = new RustService(PandocTestRuntime.WithoutPandoc(this.folder));
 
         var conversion = await WordFormulaConverter.ConvertAsync(rustService, WordContent.Of(markdown), null, CancellationToken.None);
         using (Assert.EnterMultipleScope())
