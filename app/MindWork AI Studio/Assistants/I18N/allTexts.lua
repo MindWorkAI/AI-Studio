@@ -9016,12 +9016,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1284276020"] = "Compressi
 -- Stop generation
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1317408357"] = "Stop generation"
 
--- To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1380025135"] = "To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again."
-
--- To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1380025135::INFORMAL"] = "To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again."
-
 -- Save chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1516264254"] = "Save chat"
 
@@ -9100,17 +9094,17 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2957125464"] = "Bulleted 
 -- Delete this chat & start a new one.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2991985411"] = "Delete this chat & start a new one."
 
--- To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3002643940"] = "To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again."
-
--- To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3002643940::INFORMAL"] = "To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again."
-
 -- Move Chat to Workspace
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3045856778"] = "Move Chat to Workspace"
 
 -- {0} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3244065777"] = "{0} tokens"
+
+-- To let the AI work with files in them, select one of these tools in the tool selection, then drop them again: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3338100984"] = "To let the AI work with files in them, select one of these tools in the tool selection, then drop them again: {0}."
+
+-- To let the AI work with files in them, select one of these tools in the tool selection, then drop them again: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3338100984::INFORMAL"] = "To let the AI work with files in them, select one of these tools in the tool selection, then drop them again: {0}."
 
 -- Compress this chat: its summary takes the place of the earlier messages.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3531933503"] = "Compress this chat: its summary takes the place of the earlier messages."
@@ -9181,12 +9175,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T636393754"] = "Move the c
 -- Move the chat to a workspace, or to another if it is already in one.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T636393754::INFORMAL"] = "Move the chat to a workspace, or to another if it is already in one."
 
--- To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T66705978"] = "To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again."
-
--- To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T66705978::INFORMAL"] = "To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again."
-
 -- Show your workspaces
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T733672375"] = "Show your workspaces"
 
@@ -9201,6 +9189,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T831965343::INFORMAL"] = "
 
 -- approx. {0} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T857715435"] = "approx. {0} tokens"
+
+-- To let the AI work with files in them, select '{0}' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T96596139"] = "To let the AI work with files in them, select '{0}' in the tool selection, then drop them again."
+
+-- To let the AI work with files in them, select '{0}' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T96596139::INFORMAL"] = "To let the AI work with files in them, select '{0}' in the tool selection, then drop them again."
 
 -- The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1291761356"] = "The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders."
@@ -20749,6 +20743,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2444057400::INFORMAL"] = "This i
 -- Could not open the log file location: {0}
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2533784927"] = "Could not open the log file location: {0}"
 
+-- When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2534704962"] = "When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result."
+
+-- When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2534704962::INFORMAL"] = "When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result."
+
 -- Configuration slot:
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T254943559"] = "Configuration slot:"
 
@@ -26755,6 +26755,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T4261248356"] = "Sources pro
 -- Sources used by tools
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T535360212"] = "Sources used by tools"
 
+-- Inputs
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TABLES::WORKBOOKINPUTSHEET::T2647381688"] = "Inputs"
+
+-- Name
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TABLES::WORKBOOKINPUTSHEET::T266367750"] = "Name"
+
+-- Value
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TABLES::WORKBOOKINPUTSHEET::T3511155050"] = "Value"
+
 -- Account number as its country writes it, e.g., CLABE (MX), CBU or CVU (AR), or CCI (PE)
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1058719092"] = "Account number as its country writes it, e.g., CLABE (MX), CBU or CVU (AR), or CCI (PE)"
 
@@ -27916,8 +27925,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The number of rows below the header is {0}, and the number of columns is {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T100319224"] = "The number of rows below the header is {0}, and the number of columns is {1}."
 
+-- The number of formulas is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2412485"] = "The number of formulas is {0}."
+
 -- The number of new rows is {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2844125177"] = "The number of new rows is {0}."
+
+-- The number of input values, which stand on a sheet of their own, is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2877680669"] = "The number of input values, which stand on a sheet of their own, is {0}."
 
 -- Create Table
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T4031371385"] = "Create Table"
@@ -27925,11 +27940,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to add rows to the table '{0}', but that table has other columns, so nothing will be added. The AI wants to learn the names of these columns to adapt its rows.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T4074757086"] = "The AI wants to add rows to the table '{0}', but that table has other columns, so nothing will be added. The AI wants to learn the names of these columns to adapt its rows."
 
--- Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T505953903"] = "Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one."
+-- Lets the AI save a table as an Excel file with formulas, or as a CSV or TSV file on your computer, and add rows to a CSV or TSV file. AI Studio computes the formulas. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T425922634"] = "Lets the AI save a table as an Excel file with formulas, or as a CSV or TSV file on your computer, and add rows to a CSV or TSV file. AI Studio computes the formulas. You confirm every new file and, each time, every change to an existing one."
 
--- Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T505953903::INFORMAL"] = "Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one."
+-- Lets the AI save a table as an Excel file with formulas, or as a CSV or TSV file on your computer, and add rows to a CSV or TSV file. AI Studio computes the formulas. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T425922634::INFORMAL"] = "Lets the AI save a table as an Excel file with formulas, or as a CSV or TSV file on your computer, and add rows to a CSV or TSV file. AI Studio computes the formulas. You confirm every new file and, each time, every change to an existing one."
+
+-- The number of formulas is {0}, and the file will hold only their results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T515972410"] = "The number of formulas is {0}, and the file will hold only their results."
 
 -- Describe Document Template
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DESCRIBEDOCUMENTTEMPLATETOOL::T1712317617"] = "Describe Document Template"

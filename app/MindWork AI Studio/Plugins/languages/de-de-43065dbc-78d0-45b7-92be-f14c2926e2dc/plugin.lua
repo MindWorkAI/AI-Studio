@@ -9018,12 +9018,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1284276020"] = "Das Kompr
 -- Stop generation
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1317408357"] = "Generierung stoppen"
 
--- To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1380025135"] = "Damit die KI Dateien in diese Ordner schreiben kann, wählen Sie in der Werkzeugauswahl „Dateien erstellen & exportieren“ aus und legen Sie die Ordner dann erneut ab."
-
--- To let the AI write files into them, select 'Create & Export Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1380025135::INFORMAL"] = "Damit die KI Dateien in diese Ordner schreiben kann, wähle in der Werkzeugauswahl „Dateien erstellen & exportieren“ aus und lege die Ordner dann erneut ab."
-
 -- Save chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T1516264254"] = "Chat speichern"
 
@@ -9102,17 +9096,17 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2957125464"] = "Aufzählu
 -- Delete this chat & start a new one.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T2991985411"] = "Diesen Chat löschen & einen neuen beginnen."
 
--- To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3002643940"] = "Damit die KI mit den Dateien darin arbeiten kann, wählen Sie in der Werkzeugauswahl „Dateien finden & lesen“ oder „Dateien erstellen & exportieren“ aus und legen Sie die Ordner dann erneut ab."
-
--- To let the AI work with the files in them, select 'Find & Read Files' or 'Create & Export Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3002643940::INFORMAL"] = "Damit die KI mit den Dateien darin arbeiten kann, wähle in der Werkzeugauswahl „Dateien finden & lesen“ oder „Dateien erstellen & exportieren“ aus und lege die Ordner dann erneut ab."
-
 -- Move Chat to Workspace
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3045856778"] = "Chat in den Arbeitsbereich verschieben"
 
 -- {0} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3244065777"] = "{0} Token"
+
+-- To let the AI work with files in them, select one of these tools in the tool selection, then drop them again: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3338100984"] = "Damit die KI mit den Dateien darin arbeiten kann, wählen Sie in der Werkzeugauswahl eines dieser Werkzeuge aus: {0}. Legen Sie die Ordner dann erneut ab."
+
+-- To let the AI work with files in them, select one of these tools in the tool selection, then drop them again: {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3338100984::INFORMAL"] = "Damit die KI mit den Dateien darin arbeiten kann, wähle in der Werkzeugauswahl eines dieser Werkzeuge aus: {0}. Lege die Ordner dann erneut ab."
 
 -- Compress this chat: its summary takes the place of the earlier messages.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T3531933503"] = "Diesen Chat komprimieren: Seine Zusammenfassung ersetzt die bisherigen Nachrichten."
@@ -9183,12 +9177,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T636393754"] = "Verschiebe
 -- Move the chat to a workspace, or to another if it is already in one.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T636393754::INFORMAL"] = "Verschiebe den Chat in einen Arbeitsbereich oder in einen anderen, falls er sich bereits in einem befindet."
 
--- To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T66705978"] = "Damit die KI darin Dateien finden und lesen kann, wählen Sie in der Werkzeugauswahl „Dateien finden & lesen“ aus und legen Sie die Ordner dann erneut ab."
-
--- To let the AI find and read files in them, select 'Find & Read Files' in the tool selection, then drop them again.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T66705978::INFORMAL"] = "Damit die KI darin Dateien finden und lesen kann, wähle in der Werkzeugauswahl „Dateien finden & lesen“ aus und lege die Ordner dann erneut ab."
-
 -- Show your workspaces
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T733672375"] = "Arbeitsbereiche anzeigen"
 
@@ -9203,6 +9191,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T831965343::INFORMAL"] = "
 
 -- approx. {0} tokens
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T857715435"] = "ca. {0} Token"
+
+-- To let the AI work with files in them, select '{0}' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T96596139"] = "Damit die KI mit den Dateien darin arbeiten kann, wählen Sie in der Werkzeugauswahl „{0}“ aus und legen Sie die Ordner dann erneut ab."
+
+-- To let the AI work with files in them, select '{0}' in the tool selection, then drop them again.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATCOMPONENT::T96596139::INFORMAL"] = "Damit die KI mit den Dateien darin arbeiten kann, wähle in der Werkzeugauswahl „{0}“ aus und lege die Ordner dann erneut ab."
 
 -- The AI may work with the files in the folder '{0}' in this chat. Click here to see or change the folders.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T1291761356"] = "Die KI darf in diesem Chat mit den Dateien im Ordner „{0}“ arbeiten. Klicken Sie hier, um die Ordner anzuzeigen oder zu ändern."
@@ -20751,6 +20745,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2444057400::INFORMAL"] = "Diese 
 -- Could not open the log file location: {0}
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2533784927"] = "Der Speicherort der Protokolldatei konnte nicht geöffnet werden: {0}"
 
+-- When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2534704962"] = "Wenn die KI für Sie eine Tabelle mit Formeln erstellt, prüft und berechnet AI Studio diese mit IronCalc, alles lokal auf Ihrem Rechner. So enthält eine Excel-Datei jede Formel zusammen mit ihrem Ergebnis."
+
+-- When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2534704962::INFORMAL"] = "Wenn die KI für dich eine Tabelle mit Formeln erstellt, prüft und berechnet AI Studio diese mit IronCalc, alles lokal auf deinem Rechner. So enthält eine Excel-Datei jede Formel zusammen mit ihrem Ergebnis."
+
 -- Configuration slot:
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T254943559"] = "Slot der Konfiguration:"
 
@@ -26757,6 +26757,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T4261248356"] = "Von der KI 
 -- Sources used by tools
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SOURCEEXTENSIONS::T535360212"] = "Quellen, die von Werkzeugen verwendet werden"
 
+-- Inputs
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TABLES::WORKBOOKINPUTSHEET::T2647381688"] = "Eingaben"
+
+-- Name
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TABLES::WORKBOOKINPUTSHEET::T266367750"] = "Name"
+
+-- Value
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TABLES::WORKBOOKINPUTSHEET::T3511155050"] = "Wert"
+
 -- Account number as its country writes it, e.g., CLABE (MX), CBU or CVU (AR), or CCI (PE)
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TEMPLATEPLACEHOLDERS::PLACEHOLDERHELP::T1058719092"] = "Kontonummer in der im jeweiligen Land üblichen Schreibweise, z. B. CLABE (MX), CBU oder CVU (AR) oder CCI (PE)"
 
@@ -27918,8 +27927,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The number of rows below the header is {0}, and the number of columns is {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T100319224"] = "Die Anzahl der Zeilen unter der Kopfzeile beträgt {0}, die Anzahl der Spalten {1}."
 
+-- The number of formulas is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2412485"] = "Die Anzahl der Formeln beträgt {0}."
+
 -- The number of new rows is {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2844125177"] = "Die Anzahl der neuen Zeilen beträgt {0}."
+
+-- The number of input values, which stand on a sheet of their own, is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2877680669"] = "Die Anzahl der Eingabewerte, die auf einem eigenen Tabellenblatt stehen, beträgt {0}."
 
 -- Create Table
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T4031371385"] = "Tabelle erstellen"
@@ -27927,11 +27942,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to add rows to the table '{0}', but that table has other columns, so nothing will be added. The AI wants to learn the names of these columns to adapt its rows.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T4074757086"] = "Die KI möchte Zeilen an die Tabelle „{0}“ anhängen, aber diese Tabelle hat andere Spalten. Daher wird nichts angehängt. Die KI möchte die Namen dieser Spalten erfahren, um ihre Zeilen anzupassen."
 
--- Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T505953903"] = "Ermöglicht der KI, eine Tabelle als Excel-, CSV- oder TSV-Datei auf Ihrem Rechner zu speichern und Zeilen an eine CSV- oder TSV-Datei anzuhängen. Sie bestätigen jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
+-- Lets the AI save a table as an Excel file with formulas, or as a CSV or TSV file on your computer, and add rows to a CSV or TSV file. AI Studio computes the formulas. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T425922634"] = "Ermöglicht der KI, eine Tabelle als Excel-Datei mit Formeln oder als CSV- oder TSV-Datei auf Ihrem Rechner zu speichern und Zeilen an eine CSV- oder TSV-Datei anzuhängen. AI Studio berechnet die Formeln. Sie bestätigen jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
 
--- Lets the AI save a table as an Excel, CSV, or TSV file on your computer, and add rows to a CSV or TSV file. You confirm every new file and, each time, every change to an existing one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T505953903::INFORMAL"] = "Ermöglicht der KI, eine Tabelle als Excel-, CSV- oder TSV-Datei auf deinem Rechner zu speichern und Zeilen an eine CSV- oder TSV-Datei anzuhängen. Du bestätigst jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
+-- Lets the AI save a table as an Excel file with formulas, or as a CSV or TSV file on your computer, and add rows to a CSV or TSV file. AI Studio computes the formulas. You confirm every new file and, each time, every change to an existing one.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T425922634::INFORMAL"] = "Ermöglicht der KI, eine Tabelle als Excel-Datei mit Formeln oder als CSV- oder TSV-Datei auf deinem Rechner zu speichern und Zeilen an eine CSV- oder TSV-Datei anzuhängen. AI Studio berechnet die Formeln. Du bestätigst jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."
+
+-- The number of formulas is {0}, and the file will hold only their results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T515972410"] = "Die Anzahl der Formeln beträgt {0}, und die Datei enthält nur deren Ergebnisse."
 
 -- Describe Document Template
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DESCRIBEDOCUMENTTEMPLATETOOL::T1712317617"] = "Dokumentvorlage beschreiben"
