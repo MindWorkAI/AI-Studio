@@ -27,6 +27,16 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
     /// since each round is a text of its own rather than a continuation.
     /// </remarks>
     private const string ROUND_TEXT_SEPARATOR = "\n\n";
+
+    /// <summary>
+    /// How often a round is requested at most when its provider calls the answer unusable.
+    /// </summary>
+    /// <remarks>
+    /// The request itself is fine, so asking again may well succeed. When it does not, further attempts
+    /// rarely help, and the user pays for each of them. The notice in place of the answer names this
+    /// number, cf. ToolCallingMessages.NoUsableAnswer.
+    /// </remarks>
+    private const int MAX_ATTEMPTS_PER_ROUND = 2;
     
     /// <inheritdoc />
     public async IAsyncEnumerable<ContentStreamChunk> RunAsync(
@@ -40,6 +50,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         var toolPassages = new List<SourcePassage>();
         var hasStreamedTextBefore = false;
         var isFirstRound = true;
+        var discardedAttempts = 0;
 
         while (true)
         {
@@ -51,7 +62,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             var finalResponseRequired = finalResponseInstruction is not null;
 
             ToolCallingRound? round = null;
+            string? discardReason = null;
             var roundStreamedText = false;
+
+            // What it takes to undo the round, in case its provider calls the answer unusable once it is out:
+            var earlierRoundsStreamedText = hasStreamedTextBefore;
+            var roundCharacters = 0;
 
             //
             // Every round is a message of its own, which the model may open with thinking. Only the
@@ -70,6 +86,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             // Decided here rather than in the adapters, because every wire format reports its usage
             // per request, and which request this is only the loop knows for all of them alike.
             //
+            // A second attempt at the first round sends the same request again, so what the first
+            // attempt reported stands.
+            //
             var passesOnUsage = isFirstRound;
             isFirstRound = false;
 
@@ -83,6 +102,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 if (streamEvent.Kind is ToolCallingStreamEventKind.ROUND_COMPLETED)
                 {
                     round = streamEvent.Round;
+                    continue;
+                }
+
+                if (streamEvent.Kind is ToolCallingStreamEventKind.ROUND_DISCARDED)
+                {
+                    discardReason = streamEvent.DiscardReason;
                     continue;
                 }
                 
@@ -100,9 +125,55 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 }
 
                 if (NeedsSeparatorBefore(delta, ref roundStreamedText, ref hasStreamedTextBefore))
+                {
+                    roundCharacters += ROUND_TEXT_SEPARATOR.Length;
+                    yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
+                }
+
+                roundCharacters += delta.Content.Length;
+                yield return delta;
+            }
+
+            //
+            // The provider says only at the end that the answer must not be used, when its text is out
+            // already. That text goes away again: left in the answer, it would return to the model with
+            // the next message. Nothing else of the round was used yet, so no tool ran and nothing was
+            // recorded. After a stop, nobody waits for another attempt, and the round ends like any
+            // other which was stopped, see below.
+            //
+            if (discardReason is not null && !token.IsCancellationRequested)
+            {
+                if (roundCharacters > 0)
+                    yield return new ContentStreamChunk(string.Empty, []) { CharactersTakenBack = roundCharacters };
+
+                hasStreamedTextBefore = earlierRoundsStreamedText;
+                discardedAttempts++;
+                if (discardedAttempts < MAX_ATTEMPTS_PER_ROUND)
+                {
+                    logger.LogWarning(
+                        "The provider called the answer of a tool calling round unusable. It is discarded and requested once more. Reason={DiscardReason}, ProviderInstanceName={ProviderInstanceName}, ProviderType={ProviderType}, ModelId={ModelId}",
+                        discardReason,
+                        context.ProviderInstanceName,
+                        context.ProviderType,
+                        context.ModelId);
+
+                    continue;
+                }
+
+                logger.LogError(
+                    "The provider called the answer of a tool calling round unusable on each of {Attempts} attempts. The conversation ends without an answer. Reason={DiscardReason}, ProviderInstanceName={ProviderInstanceName}, ProviderType={ProviderType}, ModelId={ModelId}",
+                    discardedAttempts,
+                    discardReason,
+                    context.ProviderInstanceName,
+                    context.ProviderType,
+                    context.ModelId);
+
+                await context.ResetToolRuntimeStatusAsync();
+                if (hasStreamedTextBefore)
                     yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
 
-                yield return delta;
+                yield return WithoutAnswer(ToolCallingMessages.NoUsableAnswer);
+                yield break;
             }
 
             // What the separator held back, because it might have become a marker, is answer after all:
@@ -133,6 +204,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
                 yield break;
             }
+
+            // Every round gets its attempts anew:
+            discardedAttempts = 0;
             
             // A round which only thought gave no answer, even though its text is not empty:
             var roundAnswered = roundStreamedText || round.TextOutput.HasTextBeyondThinkTags;
