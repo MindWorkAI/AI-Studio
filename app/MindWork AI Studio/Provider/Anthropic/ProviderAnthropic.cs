@@ -15,6 +15,18 @@ namespace AIStudio.Provider.Anthropic;
 public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, new Uri("https://api.anthropic.com/v1/"), ExternalHttpTrustPolicy.SYSTEM_TRUST_ONLY, LOGGER)
 {
     private static readonly ILogger<ProviderAnthropic> LOGGER = Program.LOGGER_FACTORY.CreateLogger<ProviderAnthropic>();
+
+    /// <summary>
+    /// How long an answer may get, as long as the additional API parameters of the provider say nothing else.
+    /// </summary>
+    /// <remarks>
+    /// Anthropic requires a limit for every request, and the thinking of the model counts towards it. Every model which
+    /// Anthropic itself still serves accepts this value; Claude Opus 4.5 and Claude Haiku 4.5 accept no more. Only the
+    /// tokens which a model really writes are charged. See https://platform.claude.com/docs/en/about-claude/models/overview,
+    /// read on 2026-12-26.
+    /// </remarks>
+    private const int DEFAULT_MAX_TOKENS = 64_000;
+
     #region Implementation of IProvider
 
     /// <inheritdoc />
@@ -36,7 +48,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
         
         // Parse the API parameters:
         var apiParameters = this.ParseAdditionalApiParameters("system");
-        var maxTokens = 4_096;
+        var maxTokens = DEFAULT_MAX_TOKENS;
         if (TryPopIntParameter(apiParameters, "max_tokens", out var parsedMaxTokens))
             maxTokens = parsedMaxTokens;
 
