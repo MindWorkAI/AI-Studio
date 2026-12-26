@@ -53,6 +53,12 @@ pub struct ExtractDataQuery {
     /// and `Metadata::PartEnd`.
     #[serde(default, deserialize_with = "deserialize_bool_case_insensitive")]
     pub(super) with_facts: bool,
+
+    /// Whether the app wants the formulas of a workbook as well, see `Metadata::Formulas`. The rows
+    /// hold their results either way. Only a part with its facts can have them, since the app then takes
+    /// no more characters than it asks for, and the formulas count as well.
+    #[serde(default, deserialize_with = "deserialize_bool_case_insensitive")]
+    pub(super) with_formulas: bool,
 }
 
 fn deserialize_bool_case_insensitive<'de, D>(deserializer: D) -> std::result::Result<bool, D::Error>

@@ -12,6 +12,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// <param name="Target">The file.</param>
 /// <param name="Action">What happens to it.</param>
 /// <param name="PreviousBytes">How large it is now; 0 when it does not exist.</param>
+/// <param name="WasByAIAlone">Whether everything in the file so far came from the AI in this chat; true when it does not exist.</param>
 /// <param name="IsByAIAlone">Whether everything in the file will come from the AI in this chat, see WrittenFile.IsByAIAlone.</param>
 /// <param name="Requirement">How firmly the call has to be confirmed.</param>
-internal sealed record FileWritePlan(FileWriteTarget Target, FileWriteAction Action, long PreviousBytes, bool IsByAIAlone, ToolApprovalRequirement Requirement);
+internal sealed record FileWritePlan(FileWriteTarget Target, FileWriteAction Action, long PreviousBytes, bool WasByAIAlone, bool IsByAIAlone, ToolApprovalRequirement Requirement);

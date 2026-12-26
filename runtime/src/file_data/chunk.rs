@@ -2,6 +2,7 @@
 
 use std::pin::Pin;
 use crate::file_data::error::{ExtractionError, ExtractionErrorCode};
+use crate::file_data::formulas::{DefinedName, RowFormulas, SheetFormulas};
 use crate::prompt_injection::Finding as PromptInjectionFinding;
 use futures::Stream;
 use serde::Serialize;
@@ -14,28 +15,28 @@ pub struct Chunk {
     pub metadata: Metadata,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub token_count: Option<usize>,
+
+    /// The formulas of a row of a workbook, on their way through the runtime. The app receives the ones
+    /// of all rows together, see `Metadata::Formulas`.
+    #[serde(skip)]
+    pub(super) formulas: Option<Box<RowFormulas>>,
 }
 
 impl Chunk {
     pub fn new(content: String, metadata: Metadata) -> Self {
-        Chunk { content, stream_id: String::new(), metadata, token_count: None }
+        Chunk { content, stream_id: String::new(), metadata, token_count: None, formulas: None }
     }
 
     /// Creates a chunk which reports a failed extraction. Errors travel through the same
     /// schema as content chunks, so the .NET app is able to deserialize and surface them
     /// instead of silently treating a failure as empty file content.
     pub fn from_error(error: &ExtractionError) -> Self {
-        Chunk {
-            content: String::new(),
-            stream_id: String::new(),
-            metadata: Metadata::Error {
-                code: error.code,
-                message: error.message.clone(),
-                page_number: error.page_number,
-                detected_format: error.detected_format.clone(),
-            },
-            token_count: None,
-        }
+        Chunk::new(String::new(), Metadata::Error {
+            code: error.code,
+            message: error.message.clone(),
+            page_number: error.page_number,
+            detected_format: error.detected_format.clone(),
+        })
     }
 
     pub fn set_stream_id(&mut self, stream_id: &str) { self.stream_id = stream_id.to_string(); }
@@ -57,6 +58,7 @@ impl Chunk {
                 | Metadata::Error { .. }
                 | Metadata::PromptInjection { .. }
                 | Metadata::Facts { .. }
+                | Metadata::Formulas { .. }
                 | Metadata::PartEnd { .. }
                 | Metadata::Document { image: Some(_), .. }
                 | Metadata::Presentation { image: Some(_), .. }
@@ -68,7 +70,10 @@ impl Chunk {
     /// Only prose is split. Everything the filter leaves untouched -- image data, error notices --
     /// is passed on whole: cutting base64 in half would corrupt it, which is exactly the set
     /// `carries_filterable_text` describes.
-    pub(super) fn into_bounded_text_segments(self) -> Vec<Self> {
+    ///
+    /// The formulas of a row go along with its last segment, so that a part which ends inside a long
+    /// row leaves them to the one which reads on there.
+    pub(super) fn into_bounded_text_segments(mut self) -> Vec<Self> {
         if !self.carries_filterable_text() {
             return vec![self];
         }
@@ -78,14 +83,21 @@ impl Chunk {
             return vec![self];
         }
 
-        ranges
+        let formulas = self.formulas.take();
+        let mut segments: Vec<Self> = ranges
             .into_iter()
             .map(|(start, end)| {
                 let mut segment = Chunk::new(self.content[start..end].to_string(), self.metadata.clone());
                 segment.stream_id = self.stream_id.clone();
                 segment
             })
-            .collect()
+            .collect();
+
+        if let Some(last) = segments.last_mut() {
+            last.formulas = formulas;
+        }
+
+        segments
     }
 }
 
@@ -160,6 +172,16 @@ pub enum Metadata {
 
         /// The names of the sheets of a workbook, as the prompt-injection filter left them.
         sheet_names: Option<Vec<String>>,
+    },
+
+    /// The formulas of the rows of a workbook which the app received, behind the last one of them. Sent
+    /// only when the app asks for them, see `ExtractDataQuery::with_formulas`, and only when these rows
+    /// hold any.
+    Formulas {
+        sheets: Vec<SheetFormulas>,
+
+        /// The names which the formulas use, and those which stand behind these names in turn.
+        names: Vec<DefinedName>,
     },
 
     /// Ends a part of a file, when the app asks for the facts, and tells the app how to go on.
@@ -246,7 +268,7 @@ pub(super) fn contains_readable_text(text: &str) -> bool {
 /// Failures and notices tell something about the document, but are no part of it.
 pub(super) fn carries_content(chunk: &Chunk) -> bool {
     match chunk.metadata {
-        Metadata::Error { .. } | Metadata::PromptInjection { .. } | Metadata::Facts { .. } | Metadata::PartEnd { .. } => false,
+        Metadata::Error { .. } | Metadata::PromptInjection { .. } | Metadata::Facts { .. } | Metadata::Formulas { .. } | Metadata::PartEnd { .. } => false,
         _ if chunk.carries_filterable_text() => contains_readable_text(&chunk.content),
         _ => true,
     }
@@ -328,6 +350,8 @@ pub(super) fn bounded_text_segment_ranges(content: &str) -> Vec<(usize, usize)> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
+    use crate::file_data::formulas::{CellFormula, CellPosition, FormulaSource};
 
     /// Base64 image data must never reach the prompt-injection filter. It is not prose, and
     /// the filter's encoded-carrier scan would treat a photo as one enormous carrier and
@@ -371,6 +395,20 @@ mod tests {
         });
 
         assert!(slide.carries_filterable_text());
+    }
+
+    /// A part which ends inside a long row does not hold its formulas: they come with the end of it.
+    #[test]
+    fn the_formulas_of_a_long_row_stay_with_its_last_segment() {
+        let mut row = Chunk::new("x".repeat(2 * MAX_TEXT_SEGMENT_LENGTH_IN_CHARS + 1), Metadata::Spreadsheet { sheet_name: "Daten".to_string(), row_number: 1 });
+        row.formulas = Some(Box::new(RowFormulas {
+            source: Arc::new(FormulaSource { first_column: 0, names: Arc::default() }),
+            cells: vec![CellFormula { position: CellPosition { row: 0, column: 1 }, text: "A1*2".to_string() }],
+            has_hidden: false,
+        }));
+
+        let segments = row.into_bounded_text_segments();
+        assert_eq!(segments.iter().map(|segment| segment.formulas.is_some()).collect::<Vec<_>>(), vec![false, false, true]);
     }
 
     /// Notices are generated by the runtime itself and would only be scanned in circles.

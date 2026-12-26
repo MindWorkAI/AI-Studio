@@ -280,6 +280,7 @@ impl SearchRequest {
             skip_characters: query.skip_characters,
             with_first_line: false,
             with_facts: true,
+            with_formulas: false,
         };
 
         Ok(Self {

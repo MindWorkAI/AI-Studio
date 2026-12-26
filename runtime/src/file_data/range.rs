@@ -16,12 +16,17 @@ pub(super) struct ReadRange {
     pub(super) skip_characters: usize,
     pub(super) with_first_line: bool,
     pub(super) with_facts: bool,
+    pub(super) with_formulas: bool,
 }
 
 impl ReadRange {
     pub(super) fn of(query: &ExtractDataQuery) -> std::result::Result<Self, ExtractionError> {
         if let (Some(from), Some(to)) = (query.from, query.to) && from > to {
             return Err(ExtractionError::new(ExtractionErrorCode::InvalidRequest, format!("The part starts at {from}, behind its end at {to}.")));
+        }
+
+        if query.with_formulas && !query.with_facts {
+            return Err(ExtractionError::new(ExtractionErrorCode::InvalidRequest, "The formulas of a workbook come only together with the facts about it."));
         }
 
         Ok(Self {
@@ -31,6 +36,7 @@ impl ReadRange {
             skip_characters: query.skip_characters,
             with_first_line: query.with_first_line,
             with_facts: query.with_facts,
+            with_formulas: query.with_formulas,
         })
     }
 
@@ -152,7 +158,7 @@ pub(super) fn unit_of(chunk: &Chunk) -> Option<usize> {
         Metadata::Document { page_number, .. } => *page_number,
         Metadata::Presentation { slide_number, .. } => Some(*slide_number as usize),
         Metadata::Error { page_number, .. } => *page_number,
-        Metadata::Image { .. } | Metadata::PromptInjection { .. } | Metadata::Facts { .. } | Metadata::PartEnd { .. } => None,
+        Metadata::Image { .. } | Metadata::PromptInjection { .. } | Metadata::Facts { .. } | Metadata::Formulas { .. } | Metadata::PartEnd { .. } => None,
     }
 }
 

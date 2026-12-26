@@ -101,7 +101,7 @@ pub(super) async fn extract_text_file_of_bytes(file_name: &str, bytes: &[u8]) ->
 
 /// The events of an extraction, in short: `Text <line> <content>`, `Row <sheet> <row> <content>`,
 /// `Page <number>`, `Slide <number>`, `Error <code>`, `PromptInjection <passages>`, `Facts …`,
-/// or `PartEnd …`.
+/// `Formulas …`, or `PartEnd …`.
 pub(super) fn summary_of(events: &[serde_json::Value]) -> Vec<String> {
     events.iter()
         .map(|event| {
@@ -114,6 +114,8 @@ pub(super) fn summary_of(events: &[serde_json::Value]) -> Vec<String> {
                 format!("PromptInjection {}", notice["redacted_count"])
             } else if let Some(facts) = metadata.get("Facts") {
                 format!("Facts {} {} {}", facts["format"].as_str().expect("the facts must name the format"), facts["unit"].as_str().expect("the facts must name the unit"), facts["unit_count"])
+            } else if let Some(formulas) = metadata.get("Formulas") {
+                format!("Formulas {}", summary_of_formulas(formulas))
             } else if let Some(end) = metadata.get("PartEnd") {
                 format!("PartEnd complete={} resume={} more={} last={}", end["is_complete"], end["resume_unit"], end["more_follows"], end["last_unit"])
             } else if let Some(document) = metadata.get("Document") {
@@ -129,6 +131,34 @@ pub(super) fn summary_of(events: &[serde_json::Value]) -> Vec<String> {
             }
         })
         .collect()
+}
+
+/// The formulas of an extraction, in short: `<sheet> from <first column>`, each entry as
+/// `<cells> <formula>`, `hidden` and `incomplete <row>`, and each name as `<name> -> <target>`.
+fn summary_of_formulas(formulas: &serde_json::Value) -> String {
+    let text = |value: &serde_json::Value| value.as_str().expect("a text must be a string").to_string();
+    let mut parts = Vec::new();
+    for sheet in formulas["sheets"].as_array().expect("the formulas must be grouped by sheet") {
+        parts.push(format!("{} from {}", text(&sheet["sheet_name"]), text(&sheet["first_column"])));
+        for entry in sheet["formulas"].as_array().expect("a sheet must list its formulas") {
+            let column = text(&entry["column"]);
+            parts.push(format!("{column}{}:{column}{} {}", entry["first_row"], entry["last_row"], text(&entry["formula"])));
+        }
+
+        if sheet["has_hidden"] == true {
+            parts.push("hidden".to_string());
+        }
+
+        if let Some(row) = sheet["incomplete_row"].as_u64() {
+            parts.push(format!("incomplete {row}"));
+        }
+    }
+
+    for defined in formulas["names"].as_array().expect("the names must be a list") {
+        parts.push(format!("{} -> {}", text(&defined["name"]), text(&defined["target"])));
+    }
+
+    parts.join(" | ")
 }
 
 /// Lines of ten characters each, numbered from 1, such as `line 00001`. With its line break,
@@ -393,6 +423,12 @@ pub(super) fn write_open_document_presentation_of_frames(path: &Path, slides: &[
 /// Writes a minimal XLSX file of the given sheets, each with its name and the XML of its rows.
 /// The shared strings hold "Grüße" at index 0.
 pub(super) fn write_workbook(path: &Path, sheets: &[(&str, &str)]) {
+    write_workbook_with_names(path, sheets, "");
+}
+
+/// Writes a workbook as `write_workbook` does, which defines names of its own, as the XML of
+/// `definedName` elements.
+pub(super) fn write_workbook_with_names(path: &Path, sheets: &[(&str, &str)], names: &str) {
     use zip::CompressionMethod::Deflated;
 
     let sheet_entries: String = sheets.iter().enumerate()
@@ -405,7 +441,7 @@ pub(super) fn write_workbook(path: &Path, sheets: &[(&str, &str)]) {
 
     let content_types = r#"<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>"#;
     let package_relationships = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#;
-    let workbook = format!(r#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>{sheet_entries}</sheets></workbook>"#);
+    let workbook = format!(r#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>{sheet_entries}</sheets><definedNames>{names}</definedNames></workbook>"#);
     let workbook_relationships = format!(r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{sheet_relationships}</Relationships>"#);
     let shared_strings = r#"<?xml version="1.0" encoding="UTF-8"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t>Grüße</t></si></sst>"#;
 

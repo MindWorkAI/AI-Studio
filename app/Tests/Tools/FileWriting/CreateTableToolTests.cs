@@ -420,6 +420,57 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         }
     }
 
+    /// <remarks>
+    /// The user asks for another column, and the tool writes the whole file anew.
+    /// </remarks>
+    [Test]
+    public async Task WhoeverReplacesAnExcelFileLearnsWhatGetsLost()
+    {
+        const string WARNING = "Afterwards, the file will hold only the new table. Everything else in the file gets lost, such as other sheets, charts, and formatting.";
+        this.CreateFile("Alt.xlsx", "alt");
+        this.CreateFile("Alt.csv", "alt");
+
+        var unreadable = await this.DescribeAsync("Alt.xlsx", """[["a","1"]]""", "overwrite");
+        this.runtime.FormulaCounts = [3, 1_200, 0];
+        var counted = await this.DescribeAsync("Alt.xlsx", """[["a","1"]]""", "overwrite");
+        this.runtime.FormulaCounts = [3, null];
+        var partlyCounted = await this.DescribeAsync("Alt.xlsx", """[["a","1"]]""", "overwrite");
+        var created = await this.DescribeAsync("Neu.xlsx", """[["a","1"]]""");
+        var textFile = await this.DescribeAsync("Alt.csv", """[["a","1"]]""", "overwrite");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unreadable, Does.Contain(WARNING).And.Not.Contain("The number of sheets"));
+            Assert.That(counted, Does.Contain($"{WARNING} The number of sheets in the file is [3] now, and the number of its formulas is [{ToolCallValue.Of(1_203).Items[0]}]."));
+            Assert.That(partlyCounted, Does.Contain($"{WARNING} The number of sheets in the file is [2] now.").And.Not.Contain("the number of its formulas"), "A number which leaves out a sheet would reassure the user for no reason.");
+            Assert.That(created, Does.Not.Contain("gets lost"));
+            Assert.That(textFile, Does.Not.Contain("gets lost"), "A text file holds nothing but its table.");
+        }
+    }
+
+    [Test]
+    public async Task TheAIReplacesItsOwnExcelFileWithoutThisWarningUntilSomebodyChangesTheFile()
+    {
+        this.runtime.FormulaCounts = [1];
+        var written = await this.CallAsync("Neu.xlsx", """[["a","1"]]""");
+        this.chat.Blocks.Add(new ContentBlock
+        {
+            ContentType = ContentType.TEXT,
+            Role = ChatRole.AI,
+            Content = new ContentText { ToolInvocations = [written.Trace] },
+        });
+
+        var own = await this.DescribeAsync("Neu.xlsx", """[["b","2"]]""", "overwrite");
+        File.SetLastWriteTimeUtc(this.PathOf("Neu.xlsx"), new DateTime(2026, 12, 24, 12, 0, 0, DateTimeKind.Utc));
+        var changed = await this.DescribeAsync("Neu.xlsx", """[["b","2"]]""", "overwrite");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(own, Does.Contain("The AI wants to overwrite the file").And.Not.Contain("gets lost"), "Everything in the file is in the chat as well.");
+            Assert.That(changed, Does.Contain("Everything else in the file gets lost").And.Contain("the number of its formulas is [1]"));
+        }
+    }
+
     [Test]
     public async Task AnExcelFileHoldsItsFormulasWithTheirResults()
     {

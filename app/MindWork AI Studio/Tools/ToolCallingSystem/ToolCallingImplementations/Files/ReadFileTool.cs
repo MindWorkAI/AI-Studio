@@ -49,7 +49,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, Defaul
     /// <summary>
     /// What the tool does, before the folders it reaches in a request are listed.
     /// </summary>
-    private const string DESCRIPTION = "Read a part of a file on the computer of the user as text: lines of a text, code, or CSV file, pages of a PDF, Word, or OneNote file, slides of a presentation, or rows of a sheet of a workbook. Returns the content of the part, what the file holds in all, such as its number of pages or its sheets, and the arguments which read on where the part ends.";
+    private const string DESCRIPTION = "Read a part of a file on the computer of the user as text: lines of a text, code, or CSV file, pages of a PDF, Word, or OneNote file, slides of a presentation, or rows of a sheet of a workbook. Returns the content of the part, the formulas behind the rows of an Excel file, what the file holds in all, such as its number of pages or its sheets, and the arguments which read on where the part ends.";
 
     /// <summary>
     /// Words the rules the model follows when it reads files.
@@ -69,6 +69,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, Defaul
                 - The result tells what the file holds in all where that is known, such as `page_count`, `slide_count`, or the names of its `sheets`. To read a range of rows of a workbook with several sheets, pass the name of a sheet in `sheet`.
                 - When `has_more` is true, `next` holds the arguments which read on where the part ends. Pass them unchanged, and read on only as far as the request of the user needs it.
                 - In the content, each line or row starts with its number and a colon, which are not part of the file. The pages of a Word file are estimated and may differ from those a word processor shows.
+                - The content of a workbook holds the results of its formulas. The formulas themselves stand in `formulas`, sheet by sheet, when these rows hold any. An entry whose `cells` span several rows is one formula which was copied downwards: it is written as the first of these cells holds it, and its references move along with each row, as in Excel. `first_column` is the column in which every row of the content starts, and `names` tells what the names in the formulas refer to.
                 - Name the file and the part of it which your answer draws on.{webSearchRule}
                 """;
     }
@@ -211,7 +212,9 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, Defaul
         var readable = await FilesToolReading.OpenAsync(transcripts, context, roots, request.File, token);
 
         var room = await this.reading.MeasureRoomAsync(context, token);
-        return await this.reading.ReadAsync(context, request.File, readable, request.Part, room, token);
+
+        // Nobody but this tool reads formulas: attached files, data sources, and the search in files keep to the results.
+        return await this.reading.ReadAsync(context, request.File, readable, request.Part with { WithFormulas = true }, room, token);
     }
 
     /// <summary>

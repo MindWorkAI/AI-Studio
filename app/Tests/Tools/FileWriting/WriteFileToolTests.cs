@@ -62,7 +62,7 @@ public sealed class WriteFileToolTests
         var path = Path.Combine(this.projects, "Berichte", "2026", NAME);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(plan, Is.EqualTo(new FileWritePlan(plan.Target, FileWriteAction.CREATE, 0, true, ToolApprovalRequirement.ALWAYS)));
+            Assert.That(plan, Is.EqualTo(new FileWritePlan(plan.Target, FileWriteAction.CREATE, 0, true, true, ToolApprovalRequirement.ALWAYS)));
             Assert.That(await File.ReadAllBytesAsync(path), Is.EqualTo(Encoding.UTF8.GetBytes(TEXT)), "UTF-8 without a byte order mark, with every space and line break of the model.");
             Assert.That(Directory.GetFileSystemEntries(Path.GetDirectoryName(path)!), Has.Length.EqualTo(1), "No temporary file stays behind.");
             Assert.That(outcome.File.Path, Is.EqualTo(path));

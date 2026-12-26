@@ -27582,6 +27582,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Searching your company's wiki requires a High-confidence provider.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T882060522::INFORMAL"] = "Searching your company's wiki requires a High-confidence provider."
 
+-- Formulas behind these rows
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILEFORMULASDESCRIPTION::T3900485474"] = "Formulas behind these rows"
+
 -- Find & Read Files
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLCOLLECTION::T1144217507"] = "Find & Read Files"
 
@@ -27930,17 +27933,29 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The number of rows below the header is {0}, and the number of columns is {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T100319224"] = "The number of rows below the header is {0}, and the number of columns is {1}."
 
+-- Everything else in the file gets lost, such as other sheets, charts, and formatting.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T1334447760"] = "Everything else in the file gets lost, such as other sheets, charts, and formatting."
+
 -- The number of formulas, which AI Studio computed itself, is {0}, and the file will hold only their results.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T1714949709"] = "The number of formulas, which AI Studio computed itself, is {0}, and the file will hold only their results."
 
 -- The number of input values is {0}, and the file will not hold them.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2590998008"] = "The number of input values is {0}, and the file will not hold them."
 
+-- The number of sheets in the file is {0} now, and the number of its formulas is {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2597706456"] = "The number of sheets in the file is {0} now, and the number of its formulas is {1}."
+
 -- The number of new rows is {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2844125177"] = "The number of new rows is {0}."
 
 -- The number of input values, which stand on a sheet of their own, is {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T2877680669"] = "The number of input values, which stand on a sheet of their own, is {0}."
+
+-- Afterwards, the file will hold only the new table.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T3094776225"] = "Afterwards, the file will hold only the new table."
+
+-- The number of sheets in the file is {0} now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T3423813880"] = "The number of sheets in the file is {0} now."
 
 -- The number of formulas, which AI Studio computed itself, is {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::CREATETABLETOOL::T3631133796"] = "The number of formulas, which AI Studio computed itself, is {0}."

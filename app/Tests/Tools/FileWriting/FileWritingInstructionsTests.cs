@@ -105,6 +105,23 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
         Assert.That(prompt, Does.Contain(string.Join(", ", TableFormulaFunctions.NAMES)), "It would write the whole table once more for a formula which is refused.");
     }
 
+    /// <remarks>
+    /// Whoever asks for another column in an Excel file would otherwise get one whose formulas became fixed numbers.
+    /// </remarks>
+    [Test]
+    public void TheModelReadsTheFormulasOfAnExcelFileBeforeItReplacesTheFile()
+    {
+        var withReadFile = CreateTableTool.BuildSystemPromptInstructions(bringsSharedRules: true, offersMathematics: true, offersReadFile: true);
+        var withoutReadFile = CreateTableTool.BuildSystemPromptInstructions(bringsSharedRules: true, offersMathematics: true, offersReadFile: false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(withReadFile, Does.Contain("read all of it with `read_file`").And.Contain("pass each of its `formulas` as a formula again, never its result"));
+            Assert.That(withReadFile, Does.Contain("Do not replace an Excel file when one of its formulas cannot be carried over").And.Contain("Tell the user which formulas are concerned, and offer to save the table as a new file next to it."));
+            Assert.That(withoutReadFile, Does.Not.Contain("`read_file`").And.Contain("no tool of this chat shows them. Do not replace one which you did not write in this chat"), "A rule about a tool which the model does not get would only confuse it.");
+        }
+    }
+
     [Test]
     public async Task WhoeverAsksForAnExcelFileWithoutTheToolLearnsWhatToSelect()
     {

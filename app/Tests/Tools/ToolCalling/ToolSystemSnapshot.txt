@@ -157,6 +157,7 @@ Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv
 - A CSV or TSV file holds the results of the formulas instead of the formulas themselves, rounded to the decimals of their `format`, and none of the `inputs`. To save the same table in another format, pass the same `columns`, `rows`, and `inputs` with another extension in `path`. Rows which are added to a file hold no formulas and use no `inputs`.
 - The tool computes the formulas and returns their results. When you mention a number of the table in your answer, take it from there.
 - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one table and is always written as a whole.
+- Changing an Excel file, such as adding a column, means replacing it as a whole: its other sheets, charts, and formatting get lost, and so do its formulas, since no tool of this chat shows them. Do not replace one which you did not write in this chat, unless the user says that all of this may get lost, and offer to save the table as a new file next to it instead.
 
 ### describe_document_template
 schema version: 1
@@ -244,7 +245,7 @@ activation: SELECTION
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
 function: read_file, strict=True
-function description: Read a part of a file on the computer of the user as text: lines of a text, code, or CSV file, pages of a PDF, Word, or OneNote file, slides of a presentation, or rows of a sheet of a workbook. Returns the content of the part, what the file holds in all, such as its number of pages or its sheets, and the arguments which read on where the part ends.
+function description: Read a part of a file on the computer of the user as text: lines of a text, code, or CSV file, pages of a PDF, Word, or OneNote file, slides of a presentation, or rows of a sheet of a workbook. Returns the content of the part, the formulas behind the rows of an Excel file, what the file holds in all, such as its number of pages or its sheets, and the arguments which read on where the part ends.
 function parameters: {"type":"object","properties":{"path":{"type":"string","description":"The path of the file: the label of its folder, a slash, and the path inside the folder, with / between the names, as find_files writes it, e.g., ~/Documents/Offer.pdf."},"from":{"type":"integer","description":"Optional first unit to read, counted from 1: a line, a page, a slide, or a row of the sheet named in sheet. Leave it out to start at the beginning."},"to":{"type":"integer","description":"Optional last unit to read, counted as from. Leave it out to read on as far as one part reaches."},"sheet":{"type":"string","description":"Optional name of a sheet of a workbook, as the sheets of an earlier result list it. A workbook with several sheets needs it for from and to. Leave it out to read every sheet from the first on."},"skip_characters":{"type":"integer","description":"Optional number of characters at the start of the part to leave out, as next or a hit of search_in_file gives it. Leave it out otherwise."}},"required":["path"],"additionalProperties":false}
 settings schema: type=object, required=[]
 - exclusions: type=string, title=, group=, secret=False, api key=False, exclusion list=True, folder list=False, folder=False, option source=, enum=[], description=
@@ -260,6 +261,7 @@ Use `read_file` to read a file on the computer of the user, e.g., one which `fin
 - The result tells what the file holds in all where that is known, such as `page_count`, `slide_count`, or the names of its `sheets`. To read a range of rows of a workbook with several sheets, pass the name of a sheet in `sheet`.
 - When `has_more` is true, `next` holds the arguments which read on where the part ends. Pass them unchanged, and read on only as far as the request of the user needs it.
 - In the content, each line or row starts with its number and a colon, which are not part of the file. The pages of a Word file are estimated and may differ from those a word processor shows.
+- The content of a workbook holds the results of its formulas. The formulas themselves stand in `formulas`, sheet by sheet, when these rows hold any. An entry whose `cells` span several rows is one formula which was copied downwards: it is written as the first of these cells holds it, and its references move along with each row, as in Excel. `first_column` is the column in which every row of the content starts, and `names` tells what the names in the formulas refer to.
 - Name the file and the part of it which your answer draws on.
 - Reading files makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you read files.
 
@@ -810,6 +812,7 @@ Use `create_table` to save a table as an Excel file (`.xlsx`), a CSV file (`.csv
 - A CSV or TSV file holds the results of the formulas instead of the formulas themselves, rounded to the decimals of their `format`, and none of the `inputs`. To save the same table in another format, pass the same `columns`, `rows`, and `inputs` with another extension in `path`. Rows which are added to a file hold no formulas and use no `inputs`.
 - The tool computes the formulas and returns their results. When you mention a number of the table in your answer, take it from there.
 - Rows can be added only to CSV and TSV files. Pass a long table in parts there: create the file with the first rows, then add the others with `if_exists` set to `append` and with the same `columns`. An Excel file holds one table and is always written as a whole.
+- Changing an Excel file, such as adding a column, means replacing it as a whole: its other sheets, charts, and formatting get lost, and so do its formulas, since no tool of this chat shows them. Do not replace one which you did not write in this chat, unless the user says that all of this may get lost, and offer to save the table as a new file next to it instead.
 
 ## Tool `describe_document_template`
 Use `describe_document_template` before you fill a document template with `create_document` for the first time in this chat. It tells which placeholders the template holds and what belongs into each one.
@@ -850,6 +853,7 @@ Use `read_file` to read a file on the computer of the user, e.g., one which `fin
 - The result tells what the file holds in all where that is known, such as `page_count`, `slide_count`, or the names of its `sheets`. To read a range of rows of a workbook with several sheets, pass the name of a sheet in `sheet`.
 - When `has_more` is true, `next` holds the arguments which read on where the part ends. Pass them unchanged, and read on only as far as the request of the user needs it.
 - In the content, each line or row starts with its number and a colon, which are not part of the file. The pages of a Word file are estimated and may differ from those a word processor shows.
+- The content of a workbook holds the results of its formulas. The formulas themselves stand in `formulas`, sheet by sheet, when these rows hold any. An entry whose `cells` span several rows is one formula which was copied downwards: it is written as the first of these cells holds it, and its references move along with each row, as in Excel. `first_column` is the column in which every row of the content starts, and `names` tells what the names in the formulas refer to.
 - Name the file and the part of it which your answer draws on.
 - Reading files makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you read files.
 

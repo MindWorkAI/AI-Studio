@@ -263,6 +263,86 @@ public sealed class ReadFileToolTests
     }
 
     [Test]
+    public async Task TheFormulasOfAWorkbookStandNextToTheContent()
+    {
+        this.runtime.SheetHeading = "### ";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\nAda;1\n### Q2 日本\nname;sum\nBob;2");
+
+        var withoutFormulas = (await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""")).JsonContent!;
+        this.runtime.FormulasOfPart = """{"sheets":[{"sheet_name":"Q1 ä","first_column":"B","formulas":[{"column":"C","first_row":2,"last_row":2,"formula":"=1&\" < \""},{"column":"D","first_row":2,"last_row":181,"formula":"=C2*Zins"}],"has_hidden":false,"incomplete_row":null},{"sheet_name":"Q2 日本","first_column":"A","formulas":[],"has_hidden":true,"incomplete_row":null}],"names":[{"name":"Zins","target":"Inputs!$B$2"}]}""";
+        var withFormulas = (await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""")).JsonContent!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.runtime.RequestedParts.Select(query => query["with_formulas"]), Is.All.EqualTo("true"));
+            Assert.That(withoutFormulas["formulas"], Is.Null, "Most workbooks hold no formulas, and the model needs no word about that.");
+            Assert.That(withoutFormulas["issues"], Is.Null);
+            Assert.That(withFormulas["content"]!.GetValue<string>(), Is.EqualTo(withoutFormulas["content"]!.GetValue<string>()));
+            Assert.That(withFormulas["formulas"]!.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS), Is.EqualTo("""{"sheets":[{"sheet":"Q1 ä","first_column":"B","formulas":[{"cells":"C2","formula":"=1&\" < \""},{"cells":"D2:D181","formula":"=C2*Zins"}]}],"names":[{"name":"Zins","refers_to":"Inputs!$B$2"}]}"""));
+            Assert.That(withFormulas["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Is.EqualTo(new[] { "These rows hold formulas which this tool cannot show, in the sheet 'Q2 日本'. The content holds only their results." }));
+        }
+    }
+
+    [Test]
+    public async Task TheUserReadsTheFormulasOfEachSheetBehindItsRows()
+    {
+        this.runtime.SheetHeading = "### ";
+        this.runtime.FormulasOfPart = """{"sheets":[{"sheet_name":"Q1 ä","first_column":"A","formulas":[{"column":"B","first_row":2,"last_row":181,"formula":"=A2*Größe"},{"column":"C","first_row":2,"last_row":2,"formula":"=\"```\""}],"has_hidden":false,"incomplete_row":null},{"sheet_name":"Q2 日本","first_column":"A","formulas":[],"has_hidden":true,"incomplete_row":null}],"names":[{"name":"Größe","target":"Inputs!$B$2"}]}""";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\nAda;1\n### Q2 日本\nname;sum\nBob;2");
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""");
+
+        var content = result.JsonContent!["content"]!.GetValue<string>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Passages, Has.Count.EqualTo(2));
+            Assert.That(result.Passages[0].Text, Does.EndWith("\n\n**Formulas behind these rows**\n\n````\nB2:B181: =A2*Größe\nC2: =\"```\"\nGröße: Inputs!$B$2\n````"), "The dialog shows all the AI received.");
+            Assert.That(content, Does.StartWith(result.Passages[0].Text.Split("\n\n**Formulas")[0]));
+            Assert.That(result.Passages[1].Text, Does.Not.Contain("Formulas behind these rows"));
+        }
+    }
+
+    [Test]
+    public async Task FormulasOnlyBehindRowsWhichCannotBeShownAreNoted()
+    {
+        this.runtime.SheetHeading = "### ";
+        this.runtime.FormulasOfPart = """{"sheets":[{"sheet_name":"Q1 ä","first_column":"A","formulas":[],"has_hidden":true,"incomplete_row":null}],"names":[]}""";
+        await this.WriteFileAsync("Mappe.ods", "### Q1 ä\nname;sum\nAda;1");
+
+        var json = (await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.ods"}""")).JsonContent!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json["formulas"], Is.Null);
+            Assert.That(json["issues"]!.AsArray().Single()!.GetValue<string>(), Does.StartWith("These rows hold formulas which this tool cannot show, in the sheet 'Q1 ä'."));
+        }
+    }
+
+    [Test]
+    public async Task TheFormulasCountAgainstTheRoomOfTheContextWindow()
+    {
+        this.runtime.SheetHeading = "### ";
+        await this.WriteFileAsync("Mappe.xlsx", $"### Plan\n{string.Join('\n', Enumerable.Range(1, 400).Select(row => $"{row};{row * 2}"))}");
+        var formulas = string.Join(',', Enumerable.Range(1, 400).Select(row => $$"""{"column":"B","first_row":{{row}},"last_row":{{row}},"formula":"=A{{row}}*2+{{row * row}}"}"""));
+        this.runtime.FormulasOfPart = $$"""{"sheets":[{"sheet_name":"Plan","first_column":"A","formulas":[{{formulas}}],"has_hidden":false,"incomplete_row":null}],"names":[]}""";
+        var context = this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, KnownWindow(3_000));
+        var room = (await this.contextWindowRoom.MeasureAsync(context, CancellationToken.None)).Tokens!.Value;
+
+        using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""");
+        var result = await this.tool.ExecuteAsync(arguments.RootElement, context);
+
+        var json = result.JsonContent!;
+        var lastRead = json["read"]![0]!["to"]!.GetValue<int>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FakeRuntime.CountTokens(json["content"]!.GetValue<string>() + json["formulas"]!.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS)), Is.LessThanOrEqualTo(room));
+            Assert.That(lastRead, Is.InRange(2, 399));
+            Assert.That(json["formulas"]!["sheets"]![0]!["formulas"]!.AsArray().Last()!["cells"]!.GetValue<string>(), Is.EqualTo($"B{lastRead}"), "The formulas end with the rows they belong to.");
+            Assert.That(NextOf(result)["from"], Is.EqualTo((lastRead + 1).ToString(CultureInfo.InvariantCulture)));
+        }
+    }
+
+    [Test]
     public async Task AWorkbookRefusesARangeWhichNamesNoSheetOrAnUnknownOne()
     {
         this.runtime.SheetHeading = "### ";

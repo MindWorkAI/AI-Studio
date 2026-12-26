@@ -88,22 +88,30 @@ internal static class FilePartText
     }
 
     /// <summary>
-    /// Keeps as much of a part as fits into a number of characters, as Write puts it, and finds where the rest goes on.
+    /// Keeps as much of a part as fits into a number of characters, as the model reads it, and finds where the rest goes on.
     /// </summary>
     /// <remarks>
     /// The part keeps whole units as far as they fit, so that the next part starts at a unit. Only when not even the
     /// first unit fits, it is cut, behind a line break or a space where that keeps enough of it, and the next part
     /// starts inside it. The first line which came along in front of the part stays while it fits, since it usually
-    /// names the columns.
+    /// names the columns.<br/><br/>
+    /// The rows of a workbook keep the formulas behind them, and those of the other rows come with the rest. Only when a
+    /// single row fits, but not together with its formulas, they are left out, and the part notes it: otherwise, no part
+    /// would ever get past that row.
     /// </remarks>
     /// <param name="facts">The facts about the file, with the unit of the part.</param>
     /// <param name="segments">The segments of the part, in order.</param>
     /// <param name="request">The part as it was asked for.</param>
-    /// <param name="maxCharacters">How many characters the content may take as Write puts it.</param>
+    /// <param name="maxCharacters">How many characters the content and the formulas may take together, as Write and FileFormulasDescription put them.</param>
+    /// <param name="formulas">The formulas behind the rows of the part, or null when it has none.</param>
     /// <returns>What was kept, and the request for the rest.</returns>
-    public static KeptFilePart KeepWithin(FileFacts facts, IReadOnlyList<FilePartSegment> segments, FilePartRequest request, int maxCharacters)
+    public static KeptFilePart KeepWithin(FileFacts facts, IReadOnlyList<FilePartSegment> segments, FilePartRequest request, int maxCharacters, FileFormulas? formulas = null)
     {
-        if (Write(facts, segments, request).Length <= maxCharacters)
+        if (LengthOf(segments, formulas) <= maxCharacters)
+            return new KeptFilePart(segments, null, false, formulas);
+
+        // Formulas alone, whose cells the file holds without any results, cannot be cut:
+        if (segments.Count == 0)
             return new KeptFilePart(segments, null, false);
 
         //
@@ -115,7 +123,7 @@ internal static class FilePartText
         while (tooMany - fitting > 1)
         {
             var middle = fitting + (tooMany - fitting) / 2;
-            if (Write(facts, [..segments.Take(middle)], request).Length <= maxCharacters)
+            if (LengthOf([..segments.Take(middle)], FormulasInFrontOf(middle)) <= maxCharacters)
                 fitting = middle;
             else
                 tooMany = middle;
@@ -123,26 +131,39 @@ internal static class FilePartText
 
         var firstLineCount = CountFirstLine(segments, request);
         if (fitting > firstLineCount)
-            return new KeptFilePart([..segments.Take(fitting)], RestFrom(facts, segments, fitting, 0, request), false);
+            return new KeptFilePart([..segments.Take(fitting)], RestFrom(facts, segments, fitting, 0, request), false, FormulasInFrontOf(fitting));
 
         // The first line which came along does not fit even alone, so the part is kept without it:
         if (fitting < firstLineCount)
-            return KeepWithin(facts, [..segments.Skip(firstLineCount)], request, maxCharacters) with { LeftOutFirstLine = true };
+            return KeepWithin(facts, [..segments.Skip(firstLineCount)], request, maxCharacters, formulas?.From(request.From ?? 1)) with { LeftOutFirstLine = true };
 
         // Not even the first unit of the part fits besides the first line, so that unit is cut:
         List<FilePartSegment> kept = [..segments.Take(firstLineCount)];
         var first = segments[firstLineCount];
-        var room = maxCharacters - Write(facts, [..kept, first with { Content = string.Empty }], request).Length;
+        var keptFormulas = FormulasInFrontOf(firstLineCount);
+        var room = maxCharacters - LengthOf([..kept, first with { Content = string.Empty }], keptFormulas);
         var keptCharacters = room > 0 ? CutIndex(first.Content, room) : 0;
 
         // A run of backticks in what is kept lengthens the fence around it:
-        while (keptCharacters > 0 && Write(facts, [..kept, first with { Content = first.Content[..keptCharacters] }], request).Length > maxCharacters)
+        while (keptCharacters > 0 && LengthOf([..kept, first with { Content = first.Content[..keptCharacters] }], keptFormulas) > maxCharacters)
             keptCharacters = CutIndex(first.Content, keptCharacters - 1);
 
         if (keptCharacters > 0)
             kept.Add(first with { Content = first.Content[..keptCharacters] });
 
-        return new KeptFilePart(kept, RestFrom(facts, segments, firstLineCount, keptCharacters, request), false);
+        // The row fits, and only its formulas do not:
+        if (keptCharacters == first.Content.Length && first.Unit is { } row && keptFormulas is not null)
+        {
+            var rest = firstLineCount + 1 < segments.Count ? RestFrom(facts, segments, firstLineCount + 1, 0, request) : null;
+            return new KeptFilePart(kept, rest, false, keptFormulas.WithIncompleteRow(first.SheetName, row));
+        }
+
+        return new KeptFilePart(kept, RestFrom(facts, segments, firstLineCount, keptCharacters, request), false, keptFormulas);
+
+        int LengthOf(IReadOnlyList<FilePartSegment> measured, FileFormulas? measuredFormulas) => Write(facts, measured, request).Length + FileFormulasDescription.Write(measuredFormulas).Length;
+
+        // Only the segments of a workbook, which all have a row, come with formulas:
+        FileFormulas? FormulasInFrontOf(int index) => segments[index].Unit is { } unit ? formulas?.InFrontOf(facts.SheetNames, segments[index].SheetName, unit) : formulas;
     }
 
     /// <summary>

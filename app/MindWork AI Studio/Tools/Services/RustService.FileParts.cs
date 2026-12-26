@@ -12,6 +12,12 @@ namespace AIStudio.Tools.Services;
 public sealed partial class RustService
 {
     /// <summary>
+    /// The most sheets whose formulas are counted at once, which is the most entries the runtime sends of an outline, see
+    /// MAX_OUTLINE_ENTRIES in runtime/src/file_data/outline.rs.
+    /// </summary>
+    private const int MAX_COUNTED_SHEETS = 1_000;
+
+    /// <summary>
     /// Reads a part of a file through the runtime, such as the pages 10 to 12 of a PDF or the rows of one sheet, together
     /// with what the runtime knows about the file and where the part goes on.
     /// </summary>
@@ -23,7 +29,7 @@ public sealed partial class RustService
     /// </remarks>
     /// <param name="path">The full path of the file.</param>
     /// <param name="request">The part to read.</param>
-    /// <param name="maxCharacters">How many characters of content the part holds at most.</param>
+    /// <param name="maxCharacters">How many characters of content the part holds at most; its formulas count against them as well.</param>
     /// <param name="reportingScope">The action the part is read for, or null when it is read for none.</param>
     /// <param name="reportAs">The source to name to the user when the filter removed something, e.g., the recording whose transcript is read; by default, the file itself.</param>
     /// <param name="token">Cancels reading once nobody needs the part anymore.</param>
@@ -42,6 +48,7 @@ public sealed partial class RustService
 
         FileFacts? facts = null;
         FilePartEnd? end = null;
+        FileFormulas? formulas = null;
         var segments = new List<FilePartSegment>();
         var characterCount = 0;
         var failedPages = new List<int>();
@@ -97,6 +104,10 @@ public sealed partial class RustService
                 {
                     case ContentStreamFactsMetadata { Facts: { } sentFacts }:
                         facts = new(sentFacts.Format ?? string.Empty, FileReadUnit.FromRuntimeName(sentFacts.Unit), sentFacts.UnitCount, sentFacts.SheetNames ?? []);
+                        break;
+
+                    case ContentStreamFormulasMetadata { Formulas: { } sentFormulas }:
+                        formulas = sentFormulas;
                         break;
 
                     case ContentStreamPartEndMetadata { PartEnd: { } sentEnd }:
@@ -204,6 +215,7 @@ public sealed partial class RustService
         {
             Facts = facts,
             Segments = segments,
+            Formulas = formulas,
             End = end,
             RestOfPart = RestOfPart(request, facts, end, segments),
             DetectedFormat = detectedFormat,
@@ -255,8 +267,44 @@ public sealed partial class RustService
         ArgumentOutOfRangeException.ThrowIfNegative(skipEntries);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxEntries);
 
-        var requestUri = $"/retrieval/fs/outline?path={Uri.EscapeDataString(path)}&skip_entries={skipEntries.ToString(CultureInfo.InvariantCulture)}&max_entries={maxEntries.ToString(CultureInfo.InvariantCulture)}";
+        var result = await this.RequestOutlineAsync(path, $"/retrieval/fs/outline?path={Uri.EscapeDataString(path)}&skip_entries={skipEntries.ToString(CultureInfo.InvariantCulture)}&max_entries={maxEntries.ToString(CultureInfo.InvariantCulture)}", token);
+        if (result.Outline is { RedactedCount: > 0 } outline)
+        {
+            var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
+            await guardService.ReportAsync(new(reportAs ?? PromptInjectionSource.FileContent(path), outline.Findings, outline.RedactedCount), reportingScope);
+        }
 
+        return result;
+    }
+
+    /// <summary>
+    /// Counts the sheets and the formulas of a workbook, for a user who is about to lose them.
+    /// </summary>
+    /// <remarks>
+    /// The runtime looks through every sheet, which takes a while for a large workbook. The counts are all the caller gets,
+    /// so no name of a sheet reaches a model, and what the prompt injection filter found in the names is not reported.
+    /// </remarks>
+    /// <param name="path">The full path of the workbook.</param>
+    /// <param name="token">Cancels counting once nobody needs the numbers anymore.</param>
+    /// <returns>The numbers, or null when the workbook could not be read or holds more sheets than the runtime lists.</returns>
+    public async Task<WorkbookContent?> CountWorkbookContentAsync(string path, CancellationToken token = default)
+    {
+        var result = await this.RequestOutlineAsync(path, $"/retrieval/fs/outline?path={Uri.EscapeDataString(path)}&max_entries={MAX_COUNTED_SHEETS.ToString(CultureInfo.InvariantCulture)}&with_formula_counts=true", token);
+        if (result.Outline is not { HasMore: false, ParsedUnit: FileReadUnit.ROW } outline)
+            return null;
+
+        return new(outline.Entries.Count, outline.Entries.All(sheet => sheet.FormulaCount is not null) ? outline.Entries.Sum(sheet => sheet.FormulaCount) : null);
+    }
+
+    /// <summary>
+    /// Asks the runtime for the outline of a file.
+    /// </summary>
+    /// <param name="path">The full path of the file, for the log.</param>
+    /// <param name="requestUri">The request.</param>
+    /// <param name="token">Cancels reading once nobody needs the outline anymore.</param>
+    /// <returns>The outline, whose findings nobody reported yet, or why the runtime made none.</returns>
+    private async Task<FileOutline> RequestOutlineAsync(string path, string requestUri, CancellationToken token)
+    {
         //
         // An outline may take a while, e.g. for the sheets of a large workbook, which the runtime looks through cell by
         // cell. Our own timeout bounds it, and the caller's token ends it once nobody needs it:
@@ -307,16 +355,9 @@ public sealed partial class RustService
             return FileOutline.Failed(FileExtractionErrorCode.INTERNAL, e.Message);
         }
 
-        if (outline is null)
-            return FileOutline.Failed(FileExtractionErrorCode.INVALID_RESPONSE, "The runtime sent an empty outline.");
-
-        if (outline.RedactedCount > 0)
-        {
-            var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
-            await guardService.ReportAsync(new(reportAs ?? PromptInjectionSource.FileContent(path), outline.Findings, outline.RedactedCount), reportingScope);
-        }
-
-        return new(outline, FileExtractionErrorCode.NONE, null, null);
+        return outline is null
+            ? FileOutline.Failed(FileExtractionErrorCode.INVALID_RESPONSE, "The runtime sent an empty outline.")
+            : new(outline, FileExtractionErrorCode.NONE, null, null);
     }
 
     /// <summary>
@@ -430,6 +471,9 @@ public sealed partial class RustService
 
         if (request.WithFirstLine)
             requestUri.Append("&with_first_line=true");
+
+        if (request.WithFormulas)
+            requestUri.Append("&with_formulas=true");
 
         return requestUri.ToString();
     }

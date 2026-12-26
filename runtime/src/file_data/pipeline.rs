@@ -226,6 +226,7 @@ fn filtered_events(
         let id_ref = &stream_id;
         let path_ref = &path;
         let with_facts = range.with_facts;
+        let with_formulas = range.with_formulas;
         let mut sanitizer = Some(Sanitizer::new());
         let mut held: VecDeque<(u64, Chunk, Placement)> = VecDeque::new();
         let mut next_chunk_id = 0u64;
@@ -480,6 +481,28 @@ fn filtered_events(
                 ExtractionErrorCode::RangeOutOfBounds,
                 format!("The part starts at {from}, behind the end of the file.", from = tracker.range.first_unit()),
             ), Some(id_ref));
+        }
+
+        //
+        // The formulas of the rows which the app received pass the filter on their own: read between the
+        // rows, they would tear a passage apart which runs across several of them.
+        //
+        if with_formulas && let Some(sanitizer) = sanitizer.as_mut() {
+            let collected = std::mem::take(&mut budget.formulas);
+            match tokio::task::spawn_blocking(move || collected.into_filtered()).await {
+                Ok(Some(filtered)) => {
+                    sanitizer.absorb(filtered.report);
+                    let mut formulas = Chunk::new(String::new(), Metadata::Formulas { sheets: filtered.sheets, names: filtered.names });
+                    formulas.set_stream_id(id_ref);
+                    yield content_event(&formulas, id_ref, path_ref);
+                },
+
+                Ok(None) => {},
+                Err(e) => {
+                    error!("The prompt-injection filter failed while scanning the formulas of '{path_ref}': {e}");
+                    yield error_event(&filter_failed_error(), Some(id_ref));
+                },
+            }
         }
 
         if with_facts && sanitizer.is_some() {
