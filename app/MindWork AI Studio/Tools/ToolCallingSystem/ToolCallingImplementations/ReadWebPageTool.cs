@@ -183,13 +183,22 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     /// <summary>
     /// Reads the address of the page to read, which has to be an absolute HTTP or HTTPS address.
     /// </summary>
+    /// <remarks>
+    /// A model which has no tool for reading files tries the address of a file here, such as file:///…. This is nothing the
+    /// tool allows, rather than a slip in its arguments, so the user reads the reason in the language of the app.
+    /// </remarks>
+    /// <exception cref="ArgumentException">There is no address, or it is an HTTP or HTTPS address which is not valid.</exception>
+    /// <exception cref="ToolExecutionBlockedException">The address is no HTTP or HTTPS address.</exception>
     internal static Uri ReadUrl(JsonElement arguments)
     {
         var urlText = ToolArgumentReader.ReadRequiredString(arguments, URL_ARGUMENT);
-        if (!Uri.TryCreate(urlText, UriKind.Absolute, out var url) || url is not { Scheme: "http" or "https" })
+        if (Uri.TryCreate(urlText, UriKind.Absolute, out var url) && url is { Scheme: "http" or "https" })
+            return url;
+
+        if (urlText.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || urlText.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Argument 'url' must be a valid HTTP or HTTPS URL.");
 
-        return url;
+        throw new ToolExecutionBlockedException(WebPageAccessBlockReason.UNSUPPORTED_SCHEME.Explanation);
     }
 
     public string GetDisplayName() => TB("Read Web Page");

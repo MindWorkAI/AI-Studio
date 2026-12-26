@@ -50,9 +50,20 @@ public sealed class ReadWebPageCallDescriptionTests
         Assert.That(refusal, Does.StartWith("Free address choice is off").And.Not.Contain("made-up"));
     }
 
+    [TestCase("""{"url":"file:///Users/example/Documents/AI%20Studio/Sparpläne%20日本.xlsx"}""", TestName = "The address of a file is refused")]
+    [TestCase("""{"url":"/Users/example/Documents/AI Studio/Sparpläne 日本.xlsx"}""", TestName = "The path of a file is refused")]
     [TestCase("""{"url":"ftp://example.org/file"}""", TestName = "An address other than HTTP or HTTPS is refused")]
     [TestCase("""{"url":"example.org"}""", TestName = "An address without a scheme is refused")]
+    public async Task TheUserReadsWhyAnAddressOtherThanThatOfAWebPageIsRefused(string argumentsJson)
+    {
+        var refusal = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(this.tool, argumentsJson, Context(ANY_ADDRESS));
+
+        Assert.That(refusal, Is.EqualTo("The AI may load only web pages whose address begins with http:// or https://."), "The text has a translation, and it names no address.");
+    }
+
     [TestCase("{}", TestName = "A call without an address is refused")]
+    [TestCase("""{"url":"https://"}""", TestName = "An address without a server is refused")]
+    [TestCase("""{"url":"HTTP://[broken"}""", TestName = "A broken address is refused")]
     public void AddressesWhichTheToolRefusesAreRefusedHereAsWell(string argumentsJson) =>
         Assert.That(async () => await this.tool.DescribeCallAsync(Arguments(argumentsJson), Context()), Throws.ArgumentException);
 }
