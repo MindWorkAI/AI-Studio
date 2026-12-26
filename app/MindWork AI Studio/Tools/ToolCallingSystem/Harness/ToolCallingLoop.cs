@@ -180,8 +180,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             if (thinking.Complete() is { } heldBack)
             {
                 if (NeedsSeparatorBefore(heldBack, ref roundStreamedText, ref hasStreamedTextBefore))
+                {
+                    roundCharacters += ROUND_TEXT_SEPARATOR.Length;
                     yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
+                }
 
+                roundCharacters += heldBack.Content.Length;
                 yield return heldBack;
             }
 
@@ -210,10 +214,42 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             
             // A round which only thought gave no answer, even though its text is not empty:
             var roundAnswered = roundStreamedText || round.TextOutput.HasTextBeyondThinkTags;
-            if (round.Sources.Count > 0)
+            var takesBackText = round.EarlyEnd is { TakesBackText: true };
+            if (round.Sources.Count > 0 && !takesBackText)
             {
                 toolSources.MergeSources(round.Sources);
                 context.CurrentAssistantContent?.KeepWhatTheToolsContributed(WithWhatTheToolsContributed(string.Empty));
+            }
+
+            //
+            // The provider ended the answer before the model was done with it, so no call of this round
+            // runs: a call may be cut off although it reads like a complete one, and a model may decline
+            // right after one. Another attempt would send the same request again and end the same way,
+            // so the conversation ends here. The user reads why below the answer, which keeps its text,
+            // see EarlyAnswerEnd. Only when the model declined, the text of this round goes away.
+            //
+            if (round.EarlyEnd is { } earlyEnd)
+            {
+                // Without the explanation of the provider, which may quote the conversation:
+                logger.LogWarning(
+                    "The provider ended the answer of a tool calling round early. The conversation ends, and no tool of this round runs. Reason={EarlyEndReason}, ProviderReason={ProviderReason}, LeftOutToolCalls={LeftOutToolCalls}, HasText={HasText}, ProviderInstanceName={ProviderInstanceName}, ProviderType={ProviderType}, ModelId={ModelId}",
+                    earlyEnd.Reason,
+                    earlyEnd.ProviderReason,
+                    round.Calls.Count,
+                    roundAnswered,
+                    context.ProviderInstanceName,
+                    context.ProviderType,
+                    context.ModelId);
+
+                await context.ResetToolRuntimeStatusAsync();
+                yield return WithWhatTheToolsContributed(string.Empty) with
+                {
+                    CharactersTakenBack = takesBackText ? roundCharacters : 0,
+                    EndsWithoutAnswer = takesBackText || !roundAnswered,
+                    EarlyEnd = earlyEnd with { LeftOutToolCalls = round.Calls.Count > 0 },
+                };
+
+                yield break;
             }
 
             //

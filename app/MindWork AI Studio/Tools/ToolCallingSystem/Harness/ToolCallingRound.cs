@@ -1,3 +1,5 @@
+using AIStudio.Provider;
+
 namespace AIStudio.Tools.ToolCallingSystem.Harness;
 
 /// <summary>
@@ -11,4 +13,13 @@ namespace AIStudio.Tools.ToolCallingSystem.Harness;
 /// </param>
 /// <param name="Calls">The tool calls the model requested, empty when it answered instead.</param>
 /// <param name="Sources">Sources the provider itself attached, such as those of a provider-native web search.</param>
-public sealed record ToolCallingRound(string TextOutput, IReadOnlyList<ToolCallingRequestedCall> Calls, IReadOnlyList<ISource> Sources);
+public sealed record ToolCallingRound(string TextOutput, IReadOnlyList<ToolCallingRequestedCall> Calls, IReadOnlyList<ISource> Sources)
+{
+    /// <summary>
+    /// Why the provider ended the round before the model was done with it, or null when it did not.
+    /// </summary>
+    /// <remarks>
+    /// The round stays complete otherwise: the loop decides that none of its calls runs, and what happens to its text.
+    /// </remarks>
+    public EarlyAnswerEnd? EarlyEnd { get; init; }
+}
