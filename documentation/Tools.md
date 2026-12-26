@@ -34,12 +34,6 @@ Strict mode is a promise of the host, not of the definition: only a host which b
 
 So the canonical schema is provider-neutral, and the provider that wants something else translates away from it in its own adapter. That is where the next such conversion belongs too — not in the definition.
 
-### Anthropic Limits The Strict Tools Of A Request
-
-Anthropic compiles the schemas of all strict tools of a request into one grammar and refuses the whole request when that gets too large. Up to version 5.5, Claude allows 20 strict tools, 24 optional parameters, and 16 parameters with a union type, counted over all strict tools of the request together. Later models state only a limit of 256 strict tools. The rules of `ClaudeFamily` hold these numbers, and `ModelProfile.StrictTools` answers with them, see [Models.md](Models.md).
-
-People reach the limit easily: together, the tools of the app have more optional parameters than an older Claude allows. `AnthropicStrictToolBudget` therefore goes through the tools in the order they are offered, and a tool which no longer fits goes out with `strict: false`, which does not count. The model then reads the same schema without being bound to it. What becomes of a tool depends only on the tools before it, so the same selection leads to the same request and prompt caching keeps working. The log names the tools which went out without strict mode.
-
 Tool result handling also differs by API, and this is what the adapters exist for.
 
 - **Chat Completions** returns tool calls in `message.tool_calls` and receives results as `role: "tool"` messages, one per result. A missing tool call ID can be supplied by AI Studio, because the ID only has to match between our request and our answer.
@@ -53,6 +47,12 @@ The exception is a provider which rejects the parameter. Hugging Face answers it
 The OpenAI Responses API may continue to return multiple function calls in one response. AI Studio processes those calls sequentially as well; concurrent execution of separate local tool calls is not currently implemented. This does not restrict concurrency used internally by an individual tool.
 
 AI Studio offers no provider-native tools, i.e., tools which the provider runs on its own servers, such as OpenAI's hosted web search. That search used to go along with every Responses API request, whatever the user had selected. Merely offering it cost about 4,300 input tokens per request — in a tool calling loop, per round — and it bypassed the rules our own tools follow: the selection below the message field, and the outbound data restriction of a chat which read a mailbox, see `ToolOutboundData`. Nor did it show up in the tool trace. A provider-native tool belongs into the tool selection instead, as a choice the user makes, so that the selection, the minimum provider confidence, and the outbound data restriction apply to it. Its results never reach AI Studio, though, so the prompt injection filter cannot check them; whoever adds such a tool has to decide how to deal with that.
+
+### Anthropic Limits The Strict Tools Of A Request
+
+Anthropic compiles the schemas of all strict tools of a request into one grammar and refuses the whole request when that gets too large. Up to version 5.5, Claude allows 20 strict tools, 24 optional parameters, and 16 parameters with a union type, counted over all strict tools of the request together. Later models state only a limit of 256 strict tools. The rules of `ClaudeFamily` hold these numbers, and `ModelProfile.StrictTools` answers with them, see [Models.md](Models.md).
+
+People reach the limit easily: together, the tools of the app have more optional parameters than an older Claude allows. `AnthropicStrictToolBudget` therefore goes through the tools in the order they are offered, and a tool which no longer fits goes out with `strict: false`, which does not count. The model then reads the same schema without being bound to it. What becomes of a tool depends only on the tools before it, so the same selection leads to the same request and prompt caching keeps working. The log names the tools which went out without strict mode.
 
 ## Writing A Tool
 
