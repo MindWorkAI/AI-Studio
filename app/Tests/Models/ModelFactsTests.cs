@@ -100,6 +100,18 @@ public sealed class ModelFactsTests
     }
 
     [Test]
+    public void LimitsOfStrictToolsNobodyWroteDownAreUnknown()
+    {
+        StrictToolLimits untouched = default;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(untouched.IsKnown, Is.False);
+            Assert.That(untouched, Is.EqualTo(StrictToolLimits.UNKNOWN));
+        }
+    }
+
+    [Test]
     public void ASystemPromptRoleNobodyWroteDownIsUnknown()
     {
         //

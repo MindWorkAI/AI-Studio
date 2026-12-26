@@ -93,6 +93,14 @@ public readonly record struct ModelProfile
     public ImageLimits Images { get; init; }
 
     /// <summary>
+    /// How much one request may ask of strict mode for tools.
+    /// </summary>
+    /// <remarks>
+    /// Stated by the rules of Claude alone, and unknown for everything else, which is no limit.
+    /// </remarks>
+    public StrictToolLimits StrictTools { get; init; }
+
+    /// <summary>
     /// Which role the system prompt is sent in.
     /// </summary>
     /// <remarks>

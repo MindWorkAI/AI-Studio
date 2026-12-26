@@ -48,6 +48,15 @@ public static class CapabilitySnapshot
     private const string NO_IMAGE_LIMIT = "(unknown)";
 
     /// <summary>
+    /// What a model nobody stated limits of strict tools for is written as.
+    /// </summary>
+    /// <remarks>
+    /// Which is every model but Claude. The app then sends every tool in strict mode which asks for
+    /// it, wherever the host keeps strict mode at all.
+    /// </remarks>
+    private const string NO_STRICT_TOOL_LIMITS = "(unknown)";
+
+    /// <summary>
     /// What a model nobody named a tokenizer for is written as.
     /// </summary>
     /// <remarks>
@@ -84,8 +93,9 @@ public static class CapabilitySnapshot
         #
         # Columns are provider, model ID as the provider reports it, the capabilities sorted by
         # name, what the model is made for, its context window in tokens, how many images it
-        # accepts, which tokenizer it uses, and which role its system prompt is sent in. The ID
-        # stands here unchanged, so a line may well carry leading or trailing spaces.
+        # accepts, which tokenizer it uses, which role its system prompt is sent in, and what its
+        # vendor allows all strict tools of a request together. The ID stands here unchanged, so a
+        # line may well carry leading or trailing spaces.
         #
         # A system prompt role written as "(unknown)" leaves the choice to the provider. Only the
         # rules of OpenAI's own line state one, because only OpenAI's cloud asks the question.
@@ -94,6 +104,9 @@ public static class CapabilitySnapshot
         # That is a gap, not a claim: the app then shows a person how many tokens their conversation
         # uses without telling them what it may grow to, and it stops nobody from attaching a
         # hundred pictures to a model which may well take them.
+        #
+        # The limits of strict tools are stated for Claude alone, because only Anthropic refuses a
+        # request beyond them.
         #
         # Every model of the corpus stands here, the ones the audit found a wrong answer for
         # included. While the old rules still stood those were kept out, so that a known-wrong
@@ -158,7 +171,7 @@ public static class CapabilitySnapshot
     private static string Line(CorpusEntry entry)
     {
         var profile = entry.Provider.GetModelProfile(new Model(entry.ModelId, null));
-        return $"{entry.Provider} | {entry.ModelId} | {Describe(RebuiltRules.AsCapabilities(profile))} | {profile.Kind} | {Describe(profile.Context)} | {Describe(profile.Images)} | {Describe(profile.Tokenizer)} | {Describe(profile.SystemPromptRole)}";
+        return $"{entry.Provider} | {entry.ModelId} | {Describe(RebuiltRules.AsCapabilities(profile))} | {profile.Kind} | {Describe(profile.Context)} | {Describe(profile.Images)} | {Describe(profile.Tokenizer)} | {Describe(profile.SystemPromptRole)} | {Describe(profile.StrictTools)}";
     }
 
     /// <summary>
@@ -201,6 +214,29 @@ public static class CapabilitySnapshot
 
         if (limits.MaxPerRequest is { } perRequest)
             parts.Add($"{perRequest.ToString(CultureInfo.InvariantCulture)} per request");
+
+        return string.Join(", ", parts);
+    }
+
+    /// <summary>
+    /// Writes the limits of strict tools the way a snapshot line does.
+    /// </summary>
+    /// <param name="limits">The limits to write.</param>
+    /// <returns>Every limit somebody stated, or a marker when nobody stated any.</returns>
+    public static string Describe(StrictToolLimits limits)
+    {
+        if (!limits.IsKnown)
+            return NO_STRICT_TOOL_LIMITS;
+
+        var parts = new List<string>(3);
+        if (limits.MaxTools is { } tools)
+            parts.Add($"{tools.ToString(CultureInfo.InvariantCulture)} strict tools");
+
+        if (limits.MaxOptionalParameters is { } optionalParameters)
+            parts.Add($"{optionalParameters.ToString(CultureInfo.InvariantCulture)} optional parameters");
+
+        if (limits.MaxUnionParameters is { } unionParameters)
+            parts.Add($"{unionParameters.ToString(CultureInfo.InvariantCulture)} union parameters");
 
         return string.Join(", ", parts);
     }

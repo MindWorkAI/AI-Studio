@@ -71,7 +71,10 @@ public static class ModelCorpus
     [
         new(ANTHROPIC, "claude-mythos-5", NAMED_BY_A_RULE),
         new(ANTHROPIC, "claude-fable-5-1", NAMED_BY_A_RULE),
+        new(ANTHROPIC, "claude-opus-5-6", NAMED_BY_A_RULE),
+        new(ANTHROPIC, "claude-opus-5-5", NAMED_BY_A_RULE),
         new(ANTHROPIC, "claude-opus-5", NAMED_BY_A_RULE),
+        new(ANTHROPIC, "claude-sonnet-5-6", NAMED_BY_A_RULE),
         new(ANTHROPIC, "claude-sonnet-5", ON_THE_MANUAL_TEST_LIST),
         new(ANTHROPIC, "claude-haiku-4-5-20251001", NAMED_BY_A_RULE),
         new(ANTHROPIC, "claude-opus-4-0", BUILT_INTO_THE_APP),

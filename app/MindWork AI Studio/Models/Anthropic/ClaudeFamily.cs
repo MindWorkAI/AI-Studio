@@ -43,6 +43,26 @@ public sealed class ClaudeFamily : ModelFamily
     /// </summary>
     private const int IMAGES_PER_REQUEST_OTHERWISE = 600;
 
+    /// <summary>
+    /// How many tools of one request may be strict up to version 5.5.
+    /// </summary>
+    private const int STRICT_TOOLS_UP_TO_5_5 = 20;
+
+    /// <summary>
+    /// How many optional parameters all strict tools of one request may have up to version 5.5.
+    /// </summary>
+    private const int OPTIONAL_PARAMETERS_UP_TO_5_5 = 24;
+
+    /// <summary>
+    /// How many parameters with a union type all strict tools of one request may have up to version 5.5.
+    /// </summary>
+    private const int UNION_PARAMETERS_UP_TO_5_5 = 16;
+
+    /// <summary>
+    /// How many tools of one request may be strict after version 5.5.
+    /// </summary>
+    private const int STRICT_TOOLS_AFTER_5_5 = 256;
+
     /// <inheritdoc />
     public override ModelVendor Vendor => ModelVendor.ANTHROPIC;
 
@@ -53,7 +73,9 @@ public sealed class ClaudeFamily : ModelFamily
     public override IReadOnlyList<ModelSource> FurtherSources =>
     [
         new("https://platform.claude.com/docs/en/build-with-claude/vision", new DateOnly(2026, 9, 12), "The vision page gives the image limit as a rule rather than as a number per model: 100 images per request on the API for models with a 200k-token context window, 600 per request for all other models. The 20 it also names belongs to claude.ai, not to the API."),
-        new("https://platform.claude.com/docs/en/build-with-claude/token-counting", new DateOnly(2026, 9, 12), "Anthropic publishes no tokenizer file at all; they count through the /v1/messages/count_tokens endpoint instead. The same page warns that Claude 4.7 and later use a newer tokenizer, on which the same text counts roughly 30 percent higher -- so AI Studio's built-in estimate is further off for those models than for the older ones.")
+        new("https://platform.claude.com/docs/en/build-with-claude/token-counting", new DateOnly(2026, 9, 12), "Anthropic publishes no tokenizer file at all; they count through the /v1/messages/count_tokens endpoint instead. The same page warns that Claude 4.7 and later use a newer tokenizer, on which the same text counts roughly 30 percent higher -- so AI Studio's built-in estimate is further off for those models than for the older ones."),
+        new("https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models", new DateOnly(2026, 12, 26), "For Claude Mythos Preview and every model with a version number of 5.5 or lower, a request may hold 20 strict tools, 24 optional parameters, and 16 parameters with a union type, counted over all its strict tools. The version number decides, not the release: Claude Fable 5.2 has these limits as well."),
+        new("https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules", new DateOnly(2026, 12, 26), "For the models after version 5.5, the only number stated is 256 strict tools per request. A schema may still be too complex to compile, but the page gives no number for that.")
     ];
 
     /// <inheritdoc />
@@ -82,11 +104,16 @@ public sealed class ClaudeFamily : ModelFamily
         // models" for the rest. So the fallback carries it, and the generations which got the larger
         // window say so one by one below.
         //
+        // The limits of strict tools stand here as well, although Anthropic lifted most of them after
+        // version 5.5: a request beyond them fails, while a tool which goes out without strict mode
+        // still works. A Claude nobody has written a rule for yet is therefore safe with the tight ones.
+        //
         builder.Rule("claude").AsSegment()
             .Capabilities(TEXT_INPUT | MULTIPLE_IMAGE_INPUT | TEXT_OUTPUT | FUNCTION_CALLING)
             .Apis(CHAT_COMPLETION_API)
             .ContextWindow(STANDARD_WINDOW)
-            .Tokenizer(TokenizerKind.PROVIDER_API, "/v1/messages/count_tokens");
+            .Tokenizer(TokenizerKind.PROVIDER_API, "/v1/messages/count_tokens")
+            .StrictTools(STRICT_TOOLS_UP_TO_5_5, OPTIONAL_PARAMETERS_UP_TO_5_5, UNION_PARAMETERS_UP_TO_5_5);
 
         //
         // The 3.x models say nothing beyond the shape above, so nothing is written for them: the
@@ -119,6 +146,12 @@ public sealed class ClaudeFamily : ModelFamily
             .ContextWindow(LARGE_WINDOW);
 
         builder.Rule("claude-sonnet-5").AsPrefix().InheritsFrom("claude-opus-5");
+
+        // From 5.6 on, only the number of strict tools is limited:
+        builder.Rule("claude-opus-5-6").AsPrefix().InheritsFrom("claude-opus-5")
+            .StrictTools(STRICT_TOOLS_AFTER_5_5);
+
+        builder.Rule("claude-sonnet-5-6").AsPrefix().InheritsFrom("claude-opus-5-6");
 
         // Fable 5 and Mythos 5 always think, and there is no switch for it:
         builder.Rule("claude-fable-5").AsPrefix().InheritsFrom("claude")
