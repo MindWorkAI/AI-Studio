@@ -291,7 +291,7 @@ public sealed class ConfluenceSearchTool(WebPageRetrievalService webPageRetrieva
         }
         catch (WebPageAccessBlockedException exception)
         {
-            throw new ToolExecutionBlockedException(exception.Message);
+            throw new ToolExecutionBlockedException(exception.Reason.Explanation);
         }
 
         var page = retrievedPage.Page;

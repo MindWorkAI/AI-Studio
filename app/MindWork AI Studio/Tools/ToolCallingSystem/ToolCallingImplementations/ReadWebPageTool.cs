@@ -821,7 +821,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         }
         catch (WebPageAccessBlockedException exception)
         {
-            throw new ToolExecutionBlockedException(exception.Message);
+            throw new ToolExecutionBlockedException(exception.Reason.Explanation);
         }
 
         return await this.CompleteRetrievalAsync(retrievedPage, context, reportingScope, maxContentCharacters, configuredWiki, attachedDocuments, documentRoom, token);
