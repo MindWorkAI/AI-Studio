@@ -7540,10 +7540,10 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTANALYSISPROGRESSVIEW::T
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTANALYSISPROGRESSVIEW::T697638314"] = "Extern"
 
 -- The research with the selected tools failed: {0} The SWOT analysis continues without it.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTSHAREDRESEARCH::T1305620044"] = "Die Recherche mit den ausgewählten Tools ist fehlgeschlagen: {0}. Die SWOT-Analyse wird ohne diese Tools fortgesetzt."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTSHAREDRESEARCH::T1305620044"] = "Die Recherche mit den ausgewählten Werkzeugen ist fehlgeschlagen: {0} Die SWOT-Analyse wird ohne diese Recherche fortgesetzt."
 
 -- The research with the selected tools is incomplete: {0} The SWOT analysis continues with what the AI had found until then.
-UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTSHAREDRESEARCH::T8776773"] = "Die Recherche mit den ausgewählten Tools ist unvollständig: {0} Die SWOT-Analyse wird mit den bis dahin von der KI gefundenen Informationen fortgesetzt."
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTSHAREDRESEARCH::T8776773"] = "Die Recherche mit den ausgewählten Werkzeugen ist unvollständig: {0} Die SWOT-Analyse wird mit dem fortgesetzt, was die KI bis dahin gefunden hat."
 
 -- Find synonyms for the following word or phrase:
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SYNONYM::ASSISTANTSYNONYMS::T1793532807"] = "Finde Synonyme für das folgende Wort oder die folgende Phrase:"
