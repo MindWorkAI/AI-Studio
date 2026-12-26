@@ -49,7 +49,7 @@ public sealed class WriteFileTool(ToolSettingsService toolSettingsService, Defau
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredString(FileWritingToolCalls.PATH_ARGUMENT, "The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the file extension, e.g., Reports/2026/Summary.md for the folder Reports.")
                 .RequiredString(CONTENT_ARGUMENT, "The text to write, exactly as it should stand in the file. It may be empty for a new file.")
-                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces its whole content, which cannot be undone; {FileWritingToolCalls.APPEND} adds the text to its end.", FileWritingToolCalls.GROWING_FILE_VALUES)
+                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces its whole content, which cannot be undone, and works only after you read the file as it is now; {FileWritingToolCalls.APPEND} adds the text to its end.", FileWritingToolCalls.GROWING_FILE_VALUES)
                 .Build(),
         },
     };

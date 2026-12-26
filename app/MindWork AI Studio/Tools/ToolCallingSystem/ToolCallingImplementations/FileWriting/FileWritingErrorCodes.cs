@@ -16,6 +16,11 @@ internal static class FileWritingErrorCodes
     public const string EXISTS = "EXISTS";
 
     /// <summary>
+    /// The call would replace a file whose content the AI does not know as it is now.
+    /// </summary>
+    public const string NOT_READ = "NOT_READ";
+
+    /// <summary>
     /// The file would become larger than the settings allow.
     /// </summary>
     public const string TOO_LARGE = "TOO_LARGE";

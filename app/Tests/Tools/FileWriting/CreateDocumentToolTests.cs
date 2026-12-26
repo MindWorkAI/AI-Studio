@@ -40,6 +40,7 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
     private string testRoot = string.Empty;
     private string writeFolder = string.Empty;
     private ChatThread chat = null!;
+    private KnownFileContents known = null!;
     private RustService pandocService = null!;
 
     [SetUp]
@@ -48,6 +49,7 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
         this.testRoot = Directory.CreateTempSubdirectory("ai-studio-create-document-").FullName;
         this.writeFolder = Path.Combine(this.testRoot, "Ablage");
         this.chat = new ChatThread();
+        this.known = new KnownFileContents();
         this.pandocService = new RustService(new PandocTestRuntime());
         this.SettingsManager.ConfigurationData.Tools.Settings[FilesToolSettingsFields.OWNER_ID] = new(StringComparer.Ordinal)
         {
@@ -115,6 +117,7 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
     {
         await this.IgnoreWithoutPandocAsync();
         await this.WriteExistingAsync("Alt.docx");
+        this.known.AddReadFile(Path.Combine(this.writeFolder, "Alt.docx"));
 
         var outcome = await this.CallAsync("Ablage/Alt.docx", MARKDOWN, FileWritingToolCalls.OVERWRITE);
         var untouchedText = await File.ReadAllTextAsync(Path.Combine(this.writeFolder, "Alt.docx"));
@@ -152,7 +155,7 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
     public async Task AnyOtherTypeOfFileIsRefused(string fileName)
     {
         var outcome = await this.CallAsync($"Ablage/{fileName}", MARKDOWN);
-        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.CreateTool(), ArgumentsOf($"Ablage/{fileName}", MARKDOWN), DescribedToolCall.Context(chatThread: this.chat));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.CreateTool(), ArgumentsOf($"Ablage/{fileName}", MARKDOWN), DescribedToolCall.Context(chatThread: this.chat, knownFileContents: this.known));
 
         using (Assert.EnterMultipleScope())
         {
@@ -198,6 +201,23 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
         }
     }
 
+    [Test]
+    public async Task ADocumentTheAIHasNotReadStaysAsItIs()
+    {
+        await this.WriteExistingAsync("Alt.docx");
+        using var service = new RustService(PandocTestRuntime.WithoutPandoc(this.testRoot));
+
+        var beforehand = await DescribedToolCall.RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(this.CreateTool(), ArgumentsOf("Ablage/Alt.docx", MARKDOWN, FileWritingToolCalls.OVERWRITE), DescribedToolCall.Context(chatThread: this.chat, knownFileContents: this.known));
+        var outcome = await this.CallAsync("Ablage/Alt.docx", MARKDOWN, FileWritingToolCalls.OVERWRITE, ToolApprovalRequirement.EVERY_CALL, service);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(beforehand, Does.StartWith("The AI has not read the file 'Ablage/Alt.docx' as it is now"));
+            Assert.That(CodeOf(outcome), Is.EqualTo(FileWritingErrorCodes.NOT_READ), "Otherwise, the missing Pandoc would show first.");
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(this.writeFolder, "Alt.docx")), Is.EqualTo("alt"));
+        }
+    }
+
     [TestCase("")]
     [TestCase(" \n\t")]
     public async Task ADocumentWithoutAnyTextIsRefused(string content) => Assert.That((await this.CallAsync("Ablage/Leer.docx", content)).Content, Does.Contain("Argument 'content' is empty"));
@@ -209,13 +229,14 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
     public async Task TheConfirmationNamesTheFileButNoSizeItWouldHaveToGuess()
     {
         await this.WriteExistingAsync("Alt.docx");
+        this.known.AddReadFile(Path.Combine(this.writeFolder, "Alt.docx"));
         var folder = Path.Combine(this.writeFolder, "Neu");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(await this.DescribeAsync("Ablage/Neu/Bericht.docx"), Is.EqualTo($"The AI wants to create the file '[{Path.Combine(folder, "Bericht.docx")}]'. The folder '[{folder}]' does not exist yet, so it will be created."));
             Assert.That(await this.DescribeAsync("Ablage/Alt.docx", FileWritingToolCalls.OVERWRITE), Does.StartWith($"The AI wants to overwrite the file '[{Path.Combine(this.writeFolder, "Alt.docx")}]'. The file takes [").And.EndWith("] now. Its previous content cannot be restored."));
-            Assert.That(await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.CreateTool(), ArgumentsOf("Ablage/Alt.docx", MARKDOWN), DescribedToolCall.Context(chatThread: this.chat)), Does.Contain("'Ablage/Alt (2).docx'"), "The model learns a free name without anybody being asked.");
+            Assert.That(await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.CreateTool(), ArgumentsOf("Ablage/Alt.docx", MARKDOWN), DescribedToolCall.Context(chatThread: this.chat, knownFileContents: this.known)), Does.Contain("'Ablage/Alt (2).docx'"), "The model learns a free name without anybody being asked.");
         }
     }
 
@@ -223,8 +244,9 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
     public async Task ReplacingADocumentAsksEachTime()
     {
         await this.WriteExistingAsync("Alt.docx");
+        this.known.AddReadFile(Path.Combine(this.writeFolder, "Alt.docx"));
         var tool = this.CreateTool();
-        var context = DescribedToolCall.Context(chatThread: this.chat);
+        var context = DescribedToolCall.Context(chatThread: this.chat, knownFileContents: this.known);
 
         using (Assert.EnterMultipleScope())
         {
@@ -260,11 +282,11 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
 
     private CreateDocumentTool CreateTool(RustService? rustService = null) => new(this.SettingsManager, this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), new AIGeneratedContentDisclosureService(this.SettingsManager), null!, null!, rustService ?? this.pandocService, NullLogger<CreateDocumentTool>.Instance);
 
-    private async Task<string> DescribeAsync(string path, string? ifExists = null) => DescribedToolCall.Show(await this.CreateTool().DescribeCallAsync(DescribedToolCall.Arguments(ArgumentsOf(path, MARKDOWN, ifExists)), DescribedToolCall.Context(chatThread: this.chat)));
+    private async Task<string> DescribeAsync(string path, string? ifExists = null) => DescribedToolCall.Show(await this.CreateTool().DescribeCallAsync(DescribedToolCall.Arguments(ArgumentsOf(path, MARKDOWN, ifExists)), DescribedToolCall.Context(chatThread: this.chat, knownFileContents: this.known)));
 
     private Task<ToolCallOutcome> CallAsync(string path, string content, string? ifExists = null, ToolApprovalRequirement confirmed = ToolApprovalRequirement.ALWAYS, RustService? rustService = null)
     {
         var tool = this.CreateTool(rustService);
-        return this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, ArgumentsOf(path, content, ifExists), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed);
+        return this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, ArgumentsOf(path, content, ifExists), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed, knownFileContents: this.known);
     }
 }

@@ -116,9 +116,9 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(withReadFile, Does.Contain("read all of it with `read_file`").And.Contain("pass each of its `formulas` as a formula again, never its result"));
+            Assert.That(withReadFile, Does.Contain("read all of it with `read_file`, also one you wrote yourself").And.Contain("pass each of its `formulas` as a formula again, never its result"));
             Assert.That(withReadFile, Does.Contain("Do not replace an Excel file when one of its formulas cannot be carried over").And.Contain("Tell the user which formulas are concerned, and offer to save the table as a new file next to it."));
-            Assert.That(withoutReadFile, Does.Not.Contain("`read_file`").And.Contain("no tool of this chat shows them. Do not replace one which you did not write in this chat"), "A rule about a tool which the model does not get would only confuse it.");
+            Assert.That(withoutReadFile, Does.Not.Contain("`read_file`").And.Contain("no tool of this chat shows what such a file holds now. So replace only one which you wrote in this very answer."), "A rule about a tool which the model does not get would only confuse it.");
         }
     }
 

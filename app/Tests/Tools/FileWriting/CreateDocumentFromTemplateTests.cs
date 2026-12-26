@@ -51,6 +51,7 @@ public sealed class CreateDocumentFromTemplateTests : ToolRegistryTestBase
     private string writeFolder = string.Empty;
     private string minutesPath = string.Empty;
     private ChatThread chat = null!;
+    private KnownFileContents known = null!;
     private RustService rustService = null!;
 
     [SetUp]
@@ -59,6 +60,7 @@ public sealed class CreateDocumentFromTemplateTests : ToolRegistryTestBase
         this.testFolder = Directory.CreateDirectory(Path.Join(TestHost.DATA_DIRECTORY, $"create from template größe 日本 {Guid.NewGuid():N}")).FullName;
         this.writeFolder = Path.Join(this.testFolder, "Ablage");
         this.chat = new ChatThread();
+        this.known = new KnownFileContents();
         this.rustService = new RustService(PandocTestRuntime.WithoutPandoc(this.testFolder));
         this.SettingsManager.ConfigurationData.App.AddAIGeneratedContentDisclosure = false;
         this.SettingsManager.ConfigurationData.Tools.Settings[FilesToolSettingsFields.OWNER_ID] = new(StringComparer.Ordinal)
@@ -399,12 +401,14 @@ public sealed class CreateDocumentFromTemplateTests : ToolRegistryTestBase
 
     private CreateDocumentTool CreateTool() => new(this.SettingsManager, this.CreateToolSettingsService(), new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), new AIGeneratedContentDisclosureService(this.SettingsManager), null!, null!, this.rustService, NullLogger<CreateDocumentTool>.Instance);
 
-    private Task<ToolCallOutcome> CallAsync(JsonObject arguments, string? ifExists = null)
+    private async Task<ToolCallOutcome> CallAsync(JsonObject arguments, string? ifExists = null)
     {
         if (ifExists is not null)
             arguments["if_exists"] = ifExists;
 
         var tool = this.CreateTool();
-        return this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, arguments.ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.EVERY_CALL);
+        var outcome = await this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, arguments.ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.EVERY_CALL, knownFileContents: this.known);
+        this.known.AddFinishedCall(outcome.KnownFileContents);
+        return outcome;
     }
 }

@@ -5,6 +5,7 @@ using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Tables;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
@@ -61,6 +62,14 @@ internal static class FileWritingRefusals
     public static ToolExecutionBlockedException Exists(FileWriteTarget target, string? freePath) => new(
         freePath is null ? $"The file '{target.DisplayPath}' exists already." : $"The file '{target.DisplayPath}' exists already. No file exists at '{freePath}'.",
         FileWritingErrorCodes.EXISTS);
+
+    /// <param name="target">The file.</param>
+    /// <param name="isReadingOffered">Whether the AI can read files in this chat.</param>
+    public static ToolExecutionBlockedException NotRead(FileWriteTarget target, bool isReadingOffered) => new(
+        isReadingOffered
+            ? string.Format(TB("The AI has not read the file '{0}' as it is now, so AI Studio did not overwrite it. Otherwise, changes to the file could get lost."), target.DisplayPath)
+            : string.Format(TB("The AI has not read the file '{0}' as it is now, so AI Studio did not overwrite it. Otherwise, changes to the file could get lost. The AI cannot read files in this chat, because '{1}' is not selected or not available."), target.DisplayPath, new FilesToolCollection().GetDisplayName()),
+        FileWritingErrorCodes.NOT_READ);
 
     /// <param name="target">The file.</param>
     /// <param name="bytes">How large the file would become.</param>

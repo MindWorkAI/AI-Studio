@@ -28,6 +28,7 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
     private string testRoot = string.Empty;
     private string writeFolder = string.Empty;
     private ChatThread chat = null!;
+    private KnownFileContents known = null!;
 
     [SetUp]
     public void CreateTestRoot()
@@ -35,6 +36,7 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
         this.testRoot = Directory.CreateTempSubdirectory("ai-studio-write-file-calls-").FullName;
         this.writeFolder = Path.Combine(this.testRoot, "Ablage");
         this.chat = new ChatThread();
+        this.known = new KnownFileContents();
         this.SettingsManager.ConfigurationData.Tools.Settings[FilesToolSettingsFields.OWNER_ID] = new(StringComparer.Ordinal)
         {
             ["searchScope"] = nameof(FileSearchScope.CHAT_FOLDERS_ONLY),
@@ -78,11 +80,35 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
         }
     }
 
+    [TestCase(true, "The AI has not read the file 'Ablage/Notiz.md' as it is now, so AI Studio did not overwrite it. Otherwise, changes to the file could get lost.")]
+    [TestCase(false, "The AI has not read the file 'Ablage/Notiz.md' as it is now, so AI Studio did not overwrite it. Otherwise, changes to the file could get lost. The AI cannot read files in this chat, because 'Find & Read Files' is not selected or not available.")]
+    public async Task TheRefusalSaysWhetherTheAICanReadTheFile(bool isReadingOffered, string expectedMessage)
+    {
+        Directory.CreateDirectory(this.writeFolder);
+        await File.WriteAllTextAsync(Path.Combine(this.writeFolder, "Notiz.md"), "alt");
+        var tool = this.CreateTool();
+        var readFile = new TestTool(Definition(ToolSelectionRules.READ_FILE_TOOL_ID));
+        (ToolDefinition, IToolImplementation)[] offered = isReadingOffered ? [(tool.GetDefinition(), tool), (readFile.GetDefinition(), readFile)] : [(tool.GetDefinition(), tool)];
+
+        var outcome = await this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.WRITE_FILE_TOOL_ID, """{"path":"Ablage/Notiz.md","content":"neu","if_exists":"overwrite"}""", offered, new NoProvider(), this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.EVERY_CALL);
+
+        var error = JsonNode.Parse(outcome.Content)!["error"]!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.BLOCKED));
+            Assert.That(error["code"]!.GetValue<string>(), Is.EqualTo(FileWritingErrorCodes.NOT_READ));
+            Assert.That(error["message"]!.GetValue<string>(), Is.EqualTo(expectedMessage));
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(this.writeFolder, "Notiz.md")), Is.EqualTo("alt"));
+        }
+    }
+
     [Test]
     public async Task TheConfirmationAsksAsFirmlyAsTheCallDemands()
     {
         Directory.CreateDirectory(this.writeFolder);
         await File.WriteAllTextAsync(Path.Combine(this.writeFolder, "Notiz.md"), "alt");
+        await File.WriteAllTextAsync(Path.Combine(this.writeFolder, "Ungelesen.md"), "alt");
+        this.known.AddReadFile(Path.Combine(this.writeFolder, "Notiz.md"));
         var tool = this.CreateTool();
         var executor = this.CreateToolExecutor();
 
@@ -93,10 +119,11 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
                      """{"path":"Ablage/Notiz.md","content":"a","if_exists":"overwrite"}""",
                      """{"path":"Ablage/Notiz.md","content":"a"}""",
                      """{"path":"Ablage/Start.bat","content":"a"}""",
+                     """{"path":"Ablage/Ungelesen.md","content":"a","if_exists":"overwrite"}""",
                  })
-            requirements.Add(await executor.GetCallApprovalRequirementAsync(tool.GetDefinition(), tool, arguments, this.chat, new NoProvider(), new KnownFileContents(), CancellationToken.None));
+            requirements.Add(await executor.GetCallApprovalRequirementAsync(tool.GetDefinition(), tool, arguments, this.chat, new NoProvider(), this.known, CancellationToken.None));
 
-        Assert.That(requirements, Is.EqualTo(new[] { ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.EVERY_CALL, ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.EVERY_CALL }), "The third call is refused anyway, so it touches nothing.");
+        Assert.That(requirements, Is.EqualTo(new[] { ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.EVERY_CALL, ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.EVERY_CALL, ToolApprovalRequirement.ALWAYS }), "The third and the last call are refused anyway, so they touch nothing.");
     }
 
     [Test]

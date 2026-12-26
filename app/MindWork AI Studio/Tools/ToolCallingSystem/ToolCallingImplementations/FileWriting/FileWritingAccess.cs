@@ -22,7 +22,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// <param name="chatFolders">The folders which count instead of those of the chat; null for those of the chat.</param>
 /// <param name="isStandIn">Whether a folder lives in memory only; null asks the sandbox, see FlatpakSandbox.IsStandIn.</param>
 /// <param name="knownContents">What the AI knows of the files in this answer; null when it knows none.</param>
-internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<ChatFolder>? chatFolders = null, Func<string, bool>? isStandIn = null, KnownFileContents? knownContents = null)
+/// <param name="isReadingOffered">Whether the AI can read files in this chat, for telling how it may get to know one.</param>
+internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<ChatFolder>? chatFolders = null, Func<string, bool>? isStandIn = null, KnownFileContents? knownContents = null, bool isReadingOffered = true)
 {
     private const int MAX_PATH_CHARACTERS = 2_000;
     private const int HIGHEST_FREE_NUMBER = 100;
@@ -98,15 +99,21 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// Where the tools might write if the user had chosen other folders for the chat.
     /// </summary>
     /// <param name="folders">The folders, each with what the AI may do there.</param>
-    public FileWritingAccess WithChatFolders(IReadOnlyList<ChatFolder> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders, isStandIn, knownContents);
+    public FileWritingAccess WithChatFolders(IReadOnlyList<ChatFolder> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders, isStandIn, knownContents, isReadingOffered);
 
     /// <summary>
     /// Finds out what writing a file would do right now.
     /// </summary>
+    /// <remarks>
+    /// A model writes a file anew from what it remembers, which is its own answer at best. So nobody replaces a file which
+    /// the AI has not read as it is now, not even one it wrote itself in an earlier answer: the user may have changed it
+    /// since. A file read only in part may be replaced, since a long one may never fit into the context window as a whole,
+    /// but the confirmation says so, see FileWritingToolCalls.Describe. Adding to a file loses nothing.
+    /// </remarks>
     /// <param name="target">The file.</param>
     /// <param name="mode">What to do when it exists.</param>
     /// <param name="bytes">How many bytes the call writes; null as long as nobody knows, e.g., before a Word document came about. The limit then counts only once the file is written.</param>
-    /// <exception cref="ToolExecutionBlockedException">The file exists and has to stay as it is, or it would become too large.</exception>
+    /// <exception cref="ToolExecutionBlockedException">The file exists and has to stay as it is, the AI has not read it, or it would become too large.</exception>
     public FileWritePlan Plan(FileWriteTarget target, FileWriteMode mode, long? bytes)
     {
         var file = new FileInfo(target.PhysicalPath);
@@ -122,6 +129,9 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
         {
             case FileWriteMode.OVERWRITE:
                 this.CheckSize(target, bytes);
+                if (KnownFileContents.KnowledgeOf(knownParts) is FileContentKnowledge.NONE)
+                    throw FileWritingRefusals.NotRead(target, isReadingOffered);
+
                 return new(target, FileWriteAction.OVERWRITE, file.Length, wasByAIAlone, true, ToolApprovalRequirement.EVERY_CALL) { KnownParts = knownParts };
 
             case FileWriteMode.APPEND:
@@ -131,6 +141,16 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
             default:
                 throw FileWritingRefusals.Exists(target, FindFreePath(target));
         }
+    }
+
+    /// <summary>
+    /// Whether the AI knows at least a part of a file as it is now, or there is nothing to know, see Plan.
+    /// </summary>
+    /// <param name="target">The file, which need not exist.</param>
+    public bool KnowsContentOf(FileWriteTarget target)
+    {
+        var file = new FileInfo(target.PhysicalPath);
+        return !file.Exists || KnownFileContents.KnowledgeOf(this.FindKnownParts(file, FileWriteMode.OVERWRITE)) is not FileContentKnowledge.NONE;
     }
 
     /// <summary>

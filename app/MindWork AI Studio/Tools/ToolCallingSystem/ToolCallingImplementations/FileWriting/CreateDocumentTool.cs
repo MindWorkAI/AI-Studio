@@ -119,7 +119,7 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
                 .OptionalObjectArray(ROWS_ARGUMENT, "Optional, only for a prepared template: the rows of its tables which repeat for each entry, in their order, e.g., one for each agenda item.", NamedArgumentValue.GroupSchema("The placeholders of the row, all of the same kind of entry, e.g., agendaItem.title and agendaItem.content.", valueSchema));
         }
 
-        parameters.OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces it as a whole, which cannot be undone.", FileWritingToolCalls.WHOLE_FILE_VALUES);
+        parameters.OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces it as a whole, which cannot be undone, and works only after you read the document as it is now.", FileWritingToolCalls.WHOLE_FILE_VALUES);
         return new()
         {
             Name = ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID,

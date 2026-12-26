@@ -81,9 +81,8 @@ internal static class FileWritingToolCalls
     /// <param name="toolSettingsService">Reads the settings of the tools.</param>
     /// <param name="chatThread">The chat.</param>
     /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
-    /// <param name="knownContents">What the AI knows of the files in this answer; null where no call is at stake.</param>
-    public static async Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ChatThread chatThread, DefaultWriteFolder defaultWriteFolder, KnownFileContents? knownContents = null) =>
-        new(await FileWritingSettings.LoadAsync(toolSettingsService), chatThread, FolderList.HomeFolder, defaultWriteFolder.FullPath, defaultWriteFolder.LinuxPackageType, knownContents: knownContents);
+    public static Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ChatThread chatThread, DefaultWriteFolder defaultWriteFolder) =>
+        LoadAccessAsync(toolSettingsService, chatThread, defaultWriteFolder, new KnownFileContents(), []);
 
     /// <summary>
     /// Finds out where the tools may write right now, for a call which is about to be confirmed.
@@ -92,7 +91,7 @@ internal static class FileWritingToolCalls
     /// <param name="context">What the call is described with.</param>
     /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
     public static Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ToolCallDescriptionContext context, DefaultWriteFolder defaultWriteFolder) =>
-        LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder, context.KnownFileContents);
+        LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder, context.KnownFileContents, context.OfferedToolDefinitions);
 
     /// <summary>
     /// Finds out where the tools may write right now, for a call which runs.
@@ -101,7 +100,10 @@ internal static class FileWritingToolCalls
     /// <param name="context">The call.</param>
     /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
     public static Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ToolExecutionContext context, DefaultWriteFolder defaultWriteFolder) =>
-        LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder, context.KnownFileContents);
+        LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder, context.KnownFileContents, context.OfferedToolDefinitions);
+
+    private static async Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ChatThread chatThread, DefaultWriteFolder defaultWriteFolder, KnownFileContents knownContents, IReadOnlyList<ToolDefinition> offeredToolDefinitions) =>
+        new(await FileWritingSettings.LoadAsync(toolSettingsService), chatThread, FolderList.HomeFolder, defaultWriteFolder.FullPath, defaultWriteFolder.LinuxPackageType, knownContents: knownContents, isReadingOffered: offeredToolDefinitions.Any(definition => definition.Id is ToolSelectionRules.READ_FILE_TOOL_ID));
 
     /// <summary>
     /// Lists the folders the model may write into in the description of a function, by their labels.
@@ -150,6 +152,7 @@ internal static class FileWritingToolCalls
             [
                 new(TB("The AI wants to overwrite the file '{0}'."), [path]),
                 new(TB("The file takes {0} now and will take {1} afterwards."), [SizeOf(plan.PreviousBytes), SizeOf(bytes)]),
+                ..DescribeKnowledge(plan),
                 new(TB("Its previous content cannot be restored.")),
             ],
 
@@ -177,10 +180,21 @@ internal static class FileWritingToolCalls
             [
                 new(TB("The AI wants to overwrite the file '{0}'."), [path]),
                 new(TB("The file takes {0} now."), [SizeOf(plan.PreviousBytes)]),
+                ..DescribeKnowledge(plan),
                 new(TB("Its previous content cannot be restored.")),
             ];
 
         return [..sentences, ..DescribePlace(plan.Target)];
+    }
+
+    /// <summary>
+    /// Says that the AI is about to replace more than it has read. A file it has not read at all never gets here, see
+    /// FileWritingAccess.Plan.
+    /// </summary>
+    private static IEnumerable<ToolCallSentence> DescribeKnowledge(FileWritePlan plan)
+    {
+        if (KnownFileContents.KnowledgeOf(plan.KnownParts) is FileContentKnowledge.PART)
+            yield return new(TB("The AI has read only a part of the file, so it does not know everything that gets lost."));
     }
 
     /// <summary>
@@ -276,6 +290,10 @@ internal static class FileWritingToolCalls
 
         if (mode is FileWriteMode.REFUSE && target.Exists)
             return ToolCallAdjustmentResult.Refused(string.Format(TB("The folder '{0}' already contains a file named '{1}', and the AI did not ask to overwrite it."), folder, fileName));
+
+        // Before the folder joins the chat, since the call would be refused there:
+        if (mode is FileWriteMode.OVERWRITE && !access.KnowsContentOf(target))
+            return ToolCallAdjustmentResult.Refused(string.Format(TB("The folder '{0}' already contains a file named '{1}'. The AI has not read that file, so it cannot overwrite it."), folder, fileName));
 
         if (needsRight)
             ChatSearchFolders.Allow(access.ChatThread.Folders, folder, ChatFolderAccess.READ_AND_WRITE);
