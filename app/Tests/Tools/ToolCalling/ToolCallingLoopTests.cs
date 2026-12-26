@@ -766,7 +766,7 @@ public sealed class ToolCallingLoopTests
         public IReadOnlyList<string> RecordedRequestTexts => [];
 
         /// <inheritdoc />
-        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
         {
             this.RequestedRounds++;
             await Task.Yield();

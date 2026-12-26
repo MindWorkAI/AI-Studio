@@ -28,7 +28,7 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
     public IReadOnlyList<string> RecordedRequestTexts => this.recordedRequestTexts;
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+    public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
     {
         // The answer of the previous round was recorded, if at all. From here on, there is none until this round has one:
         this.lastResponse = null;
@@ -54,7 +54,7 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
 
             MaxTokens = maxTokens,
             Stream = true,
-            Tools = includeTools && offeredTools.Count > 0 ? offeredTools : null,
+            Tools = mayCallTools && offeredTools.Count > 0 ? offeredTools : null,
             AdditionalApiParameters = apiParameters,
         };
 
