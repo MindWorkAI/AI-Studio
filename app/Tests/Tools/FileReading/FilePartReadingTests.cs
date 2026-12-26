@@ -350,6 +350,25 @@ public sealed class FilePartReadingTests
     }
 
     [Test]
+    public async Task TheSheetsAndTheFormulasOfAWorkbookAreCounted()
+    {
+        var path = await this.WriteFileAsync("a workbook");
+
+        var unreadable = await this.rustService.CountWorkbookContentAsync(path);
+        this.runtime.FormulaCounts = [2, 0, 181];
+        var counted = await this.rustService.CountWorkbookContentAsync(path);
+        this.runtime.FormulaCounts = [2, null];
+        var partlyCounted = await this.rustService.CountWorkbookContentAsync(path);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unreadable, Is.Null);
+            Assert.That(counted, Is.EqualTo(new WorkbookContent(SheetCount: 3, FormulaCount: 183)));
+            Assert.That(partlyCounted, Is.EqualTo(new WorkbookContent(SheetCount: 2, FormulaCount: null)), "A sum which leaves out a sheet would be too low.");
+        }
+    }
+
+    [Test]
     public async Task ASearchAsksForThePhrasesAndThePartAndReportsWhatTheFilterRemoved()
     {
         var path = await this.WriteFileAsync(TEXT_IN_SEVERAL_SCRIPTS);

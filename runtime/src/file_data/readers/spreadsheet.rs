@@ -15,7 +15,9 @@ use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 use unicode_normalization::UnicodeNormalization;
 
-use formulas::{FormulaRows, MarkedRows, rows_with_formulas, SheetFormulas};
+pub(in crate::file_data) use formulas::FormulaRows;
+
+use formulas::{MarkedRows, rows_with_formulas, SheetFormulas};
 
 /// Classifies a spreadsheet failure, so an unreadable file, e.g. on a network share which went
 /// away, is not reported as a corrupt workbook.

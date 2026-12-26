@@ -112,19 +112,19 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
         if (!file.Exists)
         {
             this.CheckSize(target, bytes);
-            return new(target, FileWriteAction.CREATE, 0, true, IsLaunchable(target) ? ToolApprovalRequirement.EVERY_CALL : ToolApprovalRequirement.ALWAYS);
+            return new(target, FileWriteAction.CREATE, 0, true, true, IsLaunchable(target) ? ToolApprovalRequirement.EVERY_CALL : ToolApprovalRequirement.ALWAYS);
         }
 
+        var wasByAIAlone = chatThread.WroteAlone(target, file);
         switch (mode)
         {
             case FileWriteMode.OVERWRITE:
                 this.CheckSize(target, bytes);
-                return new(target, FileWriteAction.OVERWRITE, file.Length, true, ToolApprovalRequirement.EVERY_CALL);
+                return new(target, FileWriteAction.OVERWRITE, file.Length, wasByAIAlone, true, ToolApprovalRequirement.EVERY_CALL);
 
             case FileWriteMode.APPEND:
                 this.CheckSize(target, file.Length + bytes);
-                var isByAIAlone = chatThread.WroteAlone(target, file);
-                return new(target, FileWriteAction.APPEND, file.Length, isByAIAlone, isByAIAlone && !IsLaunchable(target) ? ToolApprovalRequirement.ALWAYS : ToolApprovalRequirement.EVERY_CALL);
+                return new(target, FileWriteAction.APPEND, file.Length, wasByAIAlone, wasByAIAlone, wasByAIAlone && !IsLaunchable(target) ? ToolApprovalRequirement.ALWAYS : ToolApprovalRequirement.EVERY_CALL);
 
             default:
                 throw FileWritingRefusals.Exists(target, FindFreePath(target));

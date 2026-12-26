@@ -100,6 +100,12 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public string? FormulasOfPart { get; set; }
 
     /// <summary>
+    /// How many formulas each sheet of every workbook holds, null for a sheet which the runtime cannot look through, or
+    /// null when no file is a workbook. The test runtime sends them when the app asks to count formulas.
+    /// </summary>
+    public IReadOnlyList<int?>? FormulaCounts { get; set; }
+
+    /// <summary>
     /// Whether a part of a file goes beyond the character limit of the app, as a broken runtime would send it.
     /// </summary>
     public bool IgnoresCharacterLimit { get; set; }
@@ -185,6 +191,11 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 this.readFiles.Enqueue(outlinePath);
                 if (!File.Exists(outlinePath))
                     return new HttpResponseMessage(HttpStatusCode.UnprocessableEntity) { Content = new StringContent(JsonSerializer.Serialize(new { code = "FILE_NOT_FOUND", message = "The file does not exist." }), Encoding.UTF8, "application/json") };
+
+                if (outlineQuery["with_formula_counts"] == "true")
+                    return this.FormulaCounts is { } formulaCounts
+                        ? Answer(JsonSerializer.Serialize(new { format = "xlsx", unit = "row", entries = formulaCounts.Select((count, index) => new { title = $"Blatt {index + 1}", level = 1, formula_count = count }), has_more = false, findings = Array.Empty<object>(), redacted_count = 0 }), "application/json")
+                        : new HttpResponseMessage(HttpStatusCode.UnprocessableEntity) { Content = new StringContent(JsonSerializer.Serialize(new { code = "NOT_A_VALID_SPREADSHEET", message = "The spreadsheet could not be opened." }), Encoding.UTF8, "application/json") };
 
                 return Answer(this.OutlineOf(await File.ReadAllTextAsync(outlinePath, cancellationToken), outlineQuery), "application/json");
 

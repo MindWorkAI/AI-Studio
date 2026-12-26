@@ -41,6 +41,11 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     /// </summary>
     private const string WITHOUT_SHEET = "to name the sheet after the file";
 
+    /// <summary>
+    /// How long counting what a replaced Excel file holds may keep the user waiting for the confirmation.
+    /// </summary>
+    private static readonly TimeSpan COUNTING_TIMEOUT = TimeSpan.FromSeconds(10);
+
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(CreateTableTool).Namespace, nameof(CreateTableTool));
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(CreateTableTool).Namespace, nameof(CreateTableTool));
@@ -320,7 +325,10 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
 
         // How large an Excel file becomes shows only once it is complete:
         if (TableFileFormat.OfPath(request.Path) is TableFileFormat.XLSX)
-            return new([..FileWritingToolCalls.DescribeWithoutSize(access.Plan(target, request.Mode, bytes: null)), ..DescribeTable(request.Table, isAppended: false, isWorkbook: true)]);
+        {
+            var workbookPlan = access.Plan(target, request.Mode, bytes: null);
+            return new([..FileWritingToolCalls.DescribeWithoutSize(workbookPlan), ..await this.DescribeReplacedWorkbookAsync(workbookPlan, token), ..DescribeTable(request.Table, isAppended: false, isWorkbook: true)]);
+        }
 
         var plan = await PlanAsync(request, table, target, access, ietfTag, logger, token);
         if (plan.OtherColumns is { } otherColumns)
@@ -330,6 +338,43 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
 
         var filePlan = access.Plan(target, request.Mode, plan.Bytes);
         return new([..FileWritingToolCalls.Describe(filePlan, plan.Bytes), ..DescribeTable(request.Table, isAppended: plan.FollowedBytes > 0, isWorkbook: false)]);
+    }
+
+    /// <summary>
+    /// Says what gets lost with an Excel file which the AI replaces, unless the AI wrote the whole file in this chat.
+    /// </summary>
+    /// <remarks>
+    /// Whoever asks for another column in an Excel file expects the file to stay as it is otherwise. This tool writes a file
+    /// anew, though, with one table and nothing else, so the user learns how much is at stake. The model learns nothing of it.
+    /// </remarks>
+    /// <param name="plan">What the call will do.</param>
+    /// <param name="token">The cancellation token of the call.</param>
+    private async Task<IReadOnlyList<ToolCallSentence>> DescribeReplacedWorkbookAsync(FileWritePlan plan, CancellationToken token)
+    {
+        if (plan.Action is not FileWriteAction.OVERWRITE || plan.WasByAIAlone)
+            return [];
+
+        List<ToolCallSentence> sentences =
+        [
+            new(TB("Afterwards, the file will hold only the new table.")),
+            new(TB("Everything else in the file gets lost, such as other sheets, charts, and formatting.")),
+        ];
+
+        //
+        // The runtime looks through the whole file. The user would rather read the question than wait for the numbers of a
+        // huge file, and a file which nobody can read has none:
+        //
+        using var timeoutTokenSource = new CancellationTokenSource(COUNTING_TIMEOUT);
+        using var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(timeoutTokenSource.Token, token);
+        var content = await rustService.CountWorkbookContentAsync(plan.Target.PhysicalPath, cancellationTokenSource.Token);
+        token.ThrowIfCancellationRequested();
+
+        if (content is { FormulaCount: { } formulaCount })
+            sentences.Add(new(TB("The number of sheets in the file is {0} now, and the number of its formulas is {1}."), [ToolCallValue.Of(content.SheetCount), ToolCallValue.Of(formulaCount)]));
+        else if (content is not null)
+            sentences.Add(new(TB("The number of sheets in the file is {0} now."), [ToolCallValue.Of(content.SheetCount)]));
+
+        return sentences;
     }
 
     private async Task<ToolExecutionResult> CreateWorkbookAsync(CreateTableRequest request, ComputedTable table, FileWriteTarget target, FileWritingAccess access, ToolExecutionContext context, CancellationToken token)

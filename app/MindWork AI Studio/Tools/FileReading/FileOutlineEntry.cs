@@ -33,4 +33,11 @@ public sealed class FileOutlineEntry
     /// </summary>
     [JsonPropertyName("last_unit")]
     public int? LastUnit { get; set; }
+
+    /// <summary>
+    /// How many cells of a sheet hold a formula, or null when nobody asked for it or the runtime could not count them, see
+    /// RustService.CountWorkbookContentAsync.
+    /// </summary>
+    [JsonPropertyName("formula_count")]
+    public int? FormulaCount { get; set; }
 }
