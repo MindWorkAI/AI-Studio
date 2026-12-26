@@ -85,6 +85,7 @@ internal static class ToolResultHostFilter
             RequiredOutboundDataRestriction = result.RequiredOutboundDataRestriction,
             WebAddressesCountAsGiven = result.WebAddressesCountAsGiven,
             WrittenFiles = result.WrittenFiles,
+            KnownFileContents = result.KnownFileContents,
             ComputedFormulas = result.ComputedFormulas,
         };
     }

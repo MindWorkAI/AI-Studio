@@ -774,7 +774,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
 
         var requirements = new List<ToolApprovalRequirement>();
         foreach (var arguments in new[] { Arguments("Neu.csv", "[]"), Arguments("Alt.csv", """[["a","1"]]""", "append"), Arguments("Alt.csv", "[]", "overwrite") })
-            requirements.Add(await executor.GetCallApprovalRequirementAsync(tool.GetDefinition(), tool, arguments.ToJsonString(), this.chat, new NoProvider(), CancellationToken.None));
+            requirements.Add(await executor.GetCallApprovalRequirementAsync(tool.GetDefinition(), tool, arguments.ToJsonString(), this.chat, new NoProvider(), new KnownFileContents(), CancellationToken.None));
 
         Assert.That(requirements, Is.EqualTo(new[] { ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.EVERY_CALL, ToolApprovalRequirement.EVERY_CALL }));
     }

@@ -165,6 +165,50 @@ public sealed class ReadFileToolTests
     }
 
     [Test]
+    public async Task AFileReadInPartsIsKnownAsAWhole()
+    {
+        var path = await this.WriteFileAsync("Lang.txt", string.Join('\n', Enumerable.Range(1, 5).Select(number => new string((char)('a' + number), 300))));
+        var settings = new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["maxCharactersPerRead"] = "1000" };
+        var known = new KnownFileContents();
+
+        var first = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Lang.txt"}""", settings);
+        var next = NextOf(first);
+        known.Add(first.KnownFileContents);
+        known.EndRound();
+        var afterTheFirstPart = KnownFileContents.KnowledgeOf(known.FindParts(FileState.Read(path)!));
+        var second = await this.ReadAsync(new JsonObject { ["path"] = next["path"], ["from"] = int.Parse(next["from"], CultureInfo.InvariantCulture), ["skip_characters"] = int.Parse(next["skip_characters"], CultureInfo.InvariantCulture) }.ToJsonString(), settings);
+        known.Add(second.KnownFileContents);
+        known.EndRound();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(afterTheFirstPart, Is.EqualTo(FileContentKnowledge.PART));
+            Assert.That(KnownFileContents.KnowledgeOf(known.FindParts(FileState.Read(path)!)), Is.EqualTo(FileContentKnowledge.WHOLE));
+        }
+    }
+
+    [Test]
+    public async Task AWorkbookReadSheetBySheetIsKnownAsAWhole()
+    {
+        this.runtime.SheetHeading = "### ";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\nAda;1\n### Q2 日本\nname;sum\nBob;2");
+
+        var whole = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""");
+        var lastSheet = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","sheet":"Q2 日本"}""");
+        var firstSheet = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","sheet":"Q1 a{{"\u0308"}}"}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(KnowledgeOf(whole), Is.EqualTo(FileContentKnowledge.WHOLE));
+            Assert.That(KnowledgeOf(lastSheet), Is.EqualTo(FileContentKnowledge.PART));
+            Assert.That(KnowledgeOf(firstSheet), Is.EqualTo(FileContentKnowledge.PART));
+            Assert.That(KnowledgeOf(lastSheet, firstSheet), Is.EqualTo(FileContentKnowledge.WHOLE));
+        }
+
+        static FileContentKnowledge KnowledgeOf(params ToolExecutionResult[] results) => KnownFileContents.KnowledgeOf([..results.SelectMany(result => result.KnownFileContents).SelectMany(content => content.Parts)]);
+    }
+
+    [Test]
     public async Task PagesComeWithHeadingsAndThePageCount()
     {
         this.runtime.PageBreak = "\f";

@@ -94,7 +94,7 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
                      """{"path":"Ablage/Notiz.md","content":"a"}""",
                      """{"path":"Ablage/Start.bat","content":"a"}""",
                  })
-            requirements.Add(await executor.GetCallApprovalRequirementAsync(tool.GetDefinition(), tool, arguments, this.chat, new NoProvider(), CancellationToken.None));
+            requirements.Add(await executor.GetCallApprovalRequirementAsync(tool.GetDefinition(), tool, arguments, this.chat, new NoProvider(), new KnownFileContents(), CancellationToken.None));
 
         Assert.That(requirements, Is.EqualTo(new[] { ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.EVERY_CALL, ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.EVERY_CALL }), "The third call is refused anyway, so it touches nothing.");
     }

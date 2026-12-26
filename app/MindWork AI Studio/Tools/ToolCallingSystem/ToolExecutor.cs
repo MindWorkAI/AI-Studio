@@ -8,6 +8,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
@@ -171,10 +172,11 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <param name="chatThread">The chat the call was made in.</param>
     /// <param name="provider">The provider the call came from.</param>
     /// <param name="runnableTools">The tools offered in the request of the call.</param>
+    /// <param name="knownFileContents">What the model knows of the files of the user in this answer.</param>
     /// <param name="recordInto">The answer which lists what the filter removed from the message of a refusal, or null.</param>
     /// <param name="token">The cancellation token of the request.</param>
     /// <returns>The call for the confirmation, or its refusal.</returns>
-    public async Task<ToolCallProposal> ProposeCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ToolApprovalRequirement requirement, ChatThread chatThread, IProvider provider, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools, IPromptInjectionRecorder? recordInto, CancellationToken token)
+    public async Task<ToolCallProposal> ProposeCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ToolApprovalRequirement requirement, ChatThread chatThread, IProvider provider, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools, KnownFileContents knownFileContents, IPromptInjectionRecorder? recordInto, CancellationToken token)
     {
         JsonDocument document;
         try
@@ -196,7 +198,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             try
             {
                 CheckMayRun(implementation, chatThread);
-                context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, runnableTools, reportingScope);
+                context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, runnableTools, knownFileContents, reportingScope);
                 description = await implementation.DescribeCallAsync(document.RootElement, context, token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -288,9 +290,10 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <param name="argumentsJson">The arguments of the call.</param>
     /// <param name="chatThread">The chat the call was made in.</param>
     /// <param name="provider">The provider the call came from.</param>
+    /// <param name="knownFileContents">What the model knows of the files of the user in this answer.</param>
     /// <param name="token">The cancellation token of the request.</param>
     /// <returns>The requirement of the call.</returns>
-    public async Task<ToolApprovalRequirement> GetCallApprovalRequirementAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ChatThread chatThread, IProvider provider, CancellationToken token)
+    public async Task<ToolApprovalRequirement> GetCallApprovalRequirementAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ChatThread chatThread, IProvider provider, KnownFileContents knownFileContents, CancellationToken token)
     {
         var requirement = implementation.ApprovalRequirement;
         if (requirement is not ToolApprovalRequirement.ALWAYS)
@@ -299,7 +302,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
-            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, runnableTools: []);
+            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, runnableTools: [], knownFileContents);
             return ToolApprovalRules.StricterOf(requirement, await implementation.GetCallApprovalRequirementAsync(document.RootElement, context, token));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -320,7 +323,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <summary>
     /// What a tool needs to describe a call, to say what the user may change about it, or whether it has to be confirmed by itself.
     /// </summary>
-    private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools, PromptInjectionReportingScope? reportingScope = null)
+    private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools, KnownFileContents knownFileContents, PromptInjectionReportingScope? reportingScope = null)
     {
         var settingsManager = Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
         return new ToolCallDescriptionContext
@@ -330,6 +333,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
             MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
             OfferedToolDefinitions = runnableTools.Select(tool => tool.Definition).ToList(),
+            KnownFileContents = knownFileContents,
             SettingsManager = settingsManager,
             SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
             PromptInjectionScope = reportingScope,
@@ -385,6 +389,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         Action<ToolProgress>? reportProgress = null,
         IPromptInjectionRecorder? recordInto = null,
         ToolApprovalRequirement confirmedRequirement = ToolApprovalRequirement.BY_MODE,
+        KnownFileContents? knownFileContents = null,
         CancellationToken token = default)
     {
         var runnableTool = runnableTools.FirstOrDefault(x => x.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
@@ -461,6 +466,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 Provider = provider,
                 ProviderSettings = providerSettings ?? AIStudio.Settings.Provider.NONE,
                 OfferedToolDefinitions = runnableTools.Select(tool => tool.Definition).ToList(),
+                KnownFileContents = knownFileContents ?? new(),
                 ToolCallId = toolCallId,
                 SettingsManager = settingsManager,
                 SettingsValues = settingsValues,
@@ -508,6 +514,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 Passages = result.Passages,
                 ReturnedWebAddresses = result.WebAddressesCountAsGiven ? FindReturnedWebAddresses(result, document.RootElement) : [],
                 Attachments = result.Attachments,
+                KnownFileContents = result.KnownFileContents,
             };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

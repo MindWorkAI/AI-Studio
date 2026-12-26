@@ -193,7 +193,7 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
     /// <inheritdoc />
     public async ValueTask<ToolApprovalRequirement> GetCallApprovalRequirementAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
         var request = ReadRequest(arguments);
         return Plan(request, this.FindTemplate(request), access).Requirement;
     }
@@ -206,7 +206,7 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
     {
         var request = ReadRequest(arguments);
         var template = this.FindTemplate(request);
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
         var sentences = FileWritingToolCalls.DescribeWithoutSize(Plan(request, template, access));
         if (template is null)
             return new(sentences);
@@ -222,14 +222,14 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
     public async ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
         return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, request.Mode, access);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
 
         // Whether the file may be written at all shows before the document comes about, which takes a while:
         var template = this.FindTemplate(request);
@@ -256,6 +256,7 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
         {
             JsonContent = result,
             WrittenFiles = [outcome.File],
+            KnownFileContents = outcome.KnownContents,
 
             // The issues quote the text of the document, and the model which wrote it must not vouch for an address in it:
             WebAddressesCountAsGiven = false,

@@ -4,6 +4,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.FileWriting;
 
 namespace AIStudio.Tools.ToolCallingSystem.Harness;
 
@@ -64,6 +65,11 @@ public sealed class ToolCallingLoopContext
     public ToolApprovalPolicy ToolApproval { get; init; } = ToolApprovalPolicy.DEFAULT;
 
     /// <summary>
+    /// What the model knows of the files of the user in the answer of this run, so that no tool replaces one it has not read.
+    /// </summary>
+    public KnownFileContents KnownFileContents { get; } = new();
+
+    /// <summary>
     /// Asks the user to confirm a tool call, when it needs confirmation.
     /// </summary>
     /// <remarks>
@@ -97,7 +103,7 @@ public sealed class ToolCallingLoopContext
             return ToolCallApproval.NOT_NEEDED;
 
         var collectionId = this.ToolApproval.GetCollectionId(definition.Id);
-        var requirement = await this.ToolExecutor.GetCallApprovalRequirementAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, token);
+        var requirement = await this.ToolExecutor.GetCallApprovalRequirementAsync(definition, implementation, argumentsJson, this.ChatThread, this.Provider, this.KnownFileContents, token);
         var isToolAllowed = ToolApprovalRules.MayApproveForWholeChat(this.ToolApproval, implementation) && this.IsAllowedForWholeChat(definition.Id, collectionId, implementation);
         if (isToolAllowed && ToolApprovalRules.MayApproveForWholeChat(this.ToolApproval, requirement))
         {
@@ -109,7 +115,7 @@ public sealed class ToolCallingLoopContext
             return isToolAllowed ? ToolCallApproval.NOBODY_TO_CONFIRM_THIS_CALL : ToolCallApproval.NOBODY_TO_CONFIRM;
 
         // A question about a call which its tool refuses would only cost the user a click, so the model learns it right away:
-        var proposal = await this.ToolExecutor.ProposeCallAsync(definition, implementation, argumentsJson, requirement, this.ChatThread, this.Provider, this.RunnableTools, this.CurrentAssistantContent, token);
+        var proposal = await this.ToolExecutor.ProposeCallAsync(definition, implementation, argumentsJson, requirement, this.ChatThread, this.Provider, this.RunnableTools, this.KnownFileContents, this.CurrentAssistantContent, token);
         if (proposal.IsRefused)
             return ToolCallApproval.RefusedByTool(proposal.Refusal);
 
@@ -120,8 +126,8 @@ public sealed class ToolCallingLoopContext
             Call = proposal.Call,
             ProposeChangedCallAsync = async changedArgumentsJson =>
             {
-                var changedRequirement = await this.ToolExecutor.GetCallApprovalRequirementAsync(definition, implementation, changedArgumentsJson, this.ChatThread, this.Provider, token);
-                return await this.ToolExecutor.ProposeCallAsync(definition, implementation, changedArgumentsJson, changedRequirement, this.ChatThread, this.Provider, this.RunnableTools, this.CurrentAssistantContent, token);
+                var changedRequirement = await this.ToolExecutor.GetCallApprovalRequirementAsync(definition, implementation, changedArgumentsJson, this.ChatThread, this.Provider, this.KnownFileContents, token);
+                return await this.ToolExecutor.ProposeCallAsync(definition, implementation, changedArgumentsJson, changedRequirement, this.ChatThread, this.Provider, this.RunnableTools, this.KnownFileContents, this.CurrentAssistantContent, token);
             },
             Policy = this.ToolApproval,
         };

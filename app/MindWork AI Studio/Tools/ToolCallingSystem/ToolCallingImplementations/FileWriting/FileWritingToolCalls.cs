@@ -81,8 +81,27 @@ internal static class FileWritingToolCalls
     /// <param name="toolSettingsService">Reads the settings of the tools.</param>
     /// <param name="chatThread">The chat.</param>
     /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
-    public static async Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ChatThread chatThread, DefaultWriteFolder defaultWriteFolder) =>
-        new(await FileWritingSettings.LoadAsync(toolSettingsService), chatThread, FolderList.HomeFolder, defaultWriteFolder.FullPath, defaultWriteFolder.LinuxPackageType);
+    /// <param name="knownContents">What the AI knows of the files in this answer; null where no call is at stake.</param>
+    public static async Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ChatThread chatThread, DefaultWriteFolder defaultWriteFolder, KnownFileContents? knownContents = null) =>
+        new(await FileWritingSettings.LoadAsync(toolSettingsService), chatThread, FolderList.HomeFolder, defaultWriteFolder.FullPath, defaultWriteFolder.LinuxPackageType, knownContents: knownContents);
+
+    /// <summary>
+    /// Finds out where the tools may write right now, for a call which is about to be confirmed.
+    /// </summary>
+    /// <param name="toolSettingsService">Reads the settings of the tools.</param>
+    /// <param name="context">What the call is described with.</param>
+    /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
+    public static Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ToolCallDescriptionContext context, DefaultWriteFolder defaultWriteFolder) =>
+        LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder, context.KnownFileContents);
+
+    /// <summary>
+    /// Finds out where the tools may write right now, for a call which runs.
+    /// </summary>
+    /// <param name="toolSettingsService">Reads the settings of the tools.</param>
+    /// <param name="context">The call.</param>
+    /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
+    public static Task<FileWritingAccess> LoadAccessAsync(ToolSettingsService toolSettingsService, ToolExecutionContext context, DefaultWriteFolder defaultWriteFolder) =>
+        LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder, context.KnownFileContents);
 
     /// <summary>
     /// Lists the folders the model may write into in the description of a function, by their labels.

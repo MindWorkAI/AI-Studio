@@ -239,7 +239,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         Exception error = status is ToolInvocationTraceStatus.BLOCKED ? new ToolExecutionBlockedException(message, SUSPICIOUS_PASSAGE) : new ArgumentException(message);
         var tool = new TestTool(Definition()) { Describe = (_, _) => throw error, ResultFiltering = ToolResultFiltering.BY_HOST };
 
-        var proposal = await this.CreateToolExecutor(rustService).ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], answer, CancellationToken.None);
+        var proposal = await this.CreateToolExecutor(rustService).ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], new KnownFileContents(), answer, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -263,7 +263,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             },
         };
 
-        await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], answer, CancellationToken.None);
+        await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], new KnownFileContents(), answer, CancellationToken.None);
 
         Assert.That(seenScope?.Recorder, Is.SameAs(answer), "What the tool removes would never show up below the answer.");
     }
@@ -492,11 +492,12 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     [TestCase(ToolResultFiltering.NONE)]
     [TestCase(ToolResultFiltering.BY_TOOL)]
     [TestCase(ToolResultFiltering.BY_HOST)]
-    public async Task TheTraceKeepsTheFilesTheToolWroteAndWhatAIStudioComputed(ToolResultFiltering filtering)
+    public async Task TheOutcomeKeepsTheFilesTheToolWroteAndWhatAIStudioComputed(ToolResultFiltering filtering)
     {
         using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
         var file = new WrittenFile { Path = "/home/user/Projekte/Notiz.md", SizeBytes = 42, LastWriteUtc = DateTimeOffset.UnixEpoch, IsByAIAlone = true };
-        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "Written.", WrittenFiles = [file], ComputedFormulas = 67 }) { ResultFiltering = filtering };
+        var known = new KnownFileContent(new FileState(file.Path, file.SizeBytes, DateTime.UnixEpoch), [KnownFilePart.WHOLE_FILE]);
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "Written.", WrittenFiles = [file], KnownFileContents = [known], ComputedFormulas = 67 }) { ResultFiltering = filtering };
 
         var outcome = await this.ExecuteFiltered(tool, runtime);
 
@@ -504,6 +505,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         {
             Assert.That(outcome.Trace.WrittenFiles, Is.EqualTo(new[] { file }), "The user has to find the file, whoever filters the result.");
             Assert.That(outcome.Trace.ComputedFormulas, Is.EqualTo(67));
+            Assert.That(outcome.KnownFileContents, Is.EqualTo(new[] { known }), "Otherwise, the AI could not change the file any further.");
         }
     }
 
@@ -872,7 +874,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         };
 
         var thread = new ChatThread();
-        var proposal = await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", ToolApprovalRequirement.ALWAYS, thread, new NoProvider(), [(tool.GetDefinition(), tool)], null, CancellationToken.None);
+        var proposal = await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", ToolApprovalRequirement.ALWAYS, thread, new NoProvider(), [(tool.GetDefinition(), tool)], new KnownFileContents(), null, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -1035,7 +1037,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     /// Prepares a call of the test tool for its confirmation.
     /// </summary>
     private Task<ToolCallProposal> Propose(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null, CancellationToken token = default) =>
-        this.CreateToolExecutor(logger: logger).ProposeCallAsync(tool.GetDefinition(), tool, argumentsJson, ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], null, token);
+        this.CreateToolExecutor(logger: logger).ProposeCallAsync(tool.GetDefinition(), tool, argumentsJson, ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], new KnownFileContents(), null, token);
 
     /// <summary>
     /// Describes a call of the test tool which the user is asked about.

@@ -33,6 +33,7 @@ public sealed class WriteFileToolTests
     private string home = string.Empty;
     private string projects = string.Empty;
     private ChatThread chat = null!;
+    private KnownFileContents known = null!;
 
     [SetUp]
     public void CreateTestRoot()
@@ -42,6 +43,7 @@ public sealed class WriteFileToolTests
         Directory.CreateDirectory(Path.Combine(this.home, "Documents"));
         this.projects = Directory.CreateDirectory(Path.Combine(this.testRoot, "Projekte")).FullName;
         this.chat = new ChatThread { Folders = [ChatFolders.ReadAndWrite(this.projects)] };
+        this.known = new KnownFileContents();
     }
 
     [TearDown]
@@ -80,6 +82,24 @@ public sealed class WriteFileToolTests
         var result = FileWritingToolCalls.DescribeResult(outcome);
 
         Assert.That(JsonNode.DeepEquals(result, new JsonObject { ["path"] = $"Projekte/{NAME}", ["action"] = "created", ["bytes"] = Encoding.UTF8.GetByteCount(TEXT) }), Is.True, result.ToJsonString());
+    }
+
+    [Test]
+    public async Task TheAIKnowsWhatItWroteAndNothingItOnlyAddedTo()
+    {
+        this.CreateFile("Vom Nutzer.md", "Vom Nutzer.");
+
+        this.Learn(await this.WriteAsync(Request("Projekte/Neu.md", "Eins."), ToolApprovalRequirement.ALWAYS));
+        var created = this.KnowledgeOf("Neu.md");
+        this.Learn(await this.WriteAsync(Request("Projekte/Neu.md", "Zwei.", FileWriteMode.APPEND), ToolApprovalRequirement.EVERY_CALL));
+        this.Learn(await this.WriteAsync(Request("Projekte/Vom Nutzer.md", "Zwei.", FileWriteMode.APPEND), ToolApprovalRequirement.EVERY_CALL));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(created, Is.EqualTo(FileContentKnowledge.WHOLE));
+            Assert.That(this.KnowledgeOf("Neu.md"), Is.EqualTo(FileContentKnowledge.WHOLE), "The first text and the second one are from the AI.");
+            Assert.That(this.KnowledgeOf("Vom Nutzer.md"), Is.EqualTo(FileContentKnowledge.NONE), "The AI never saw what stood in the file before.");
+        }
     }
 
     [Test]
@@ -707,7 +727,18 @@ public sealed class WriteFileToolTests
     /// Where the tools may write: into the folders of the chat, and into the folder "AI Studio" in the documents of the test home.
     /// </summary>
     private FileWritingAccess Access(Dictionary<string, string>? settingsValues = null, LinuxPackageType packageType = LinuxPackageType.NOT_APPLICABLE, Func<string, bool>? isStandIn = null) =>
-        new(FileWritingSettings.Read(settingsValues ?? []), this.chat, this.home, Path.Combine(this.home, "Documents", "AI Studio"), packageType, isStandIn: isStandIn);
+        new(FileWritingSettings.Read(settingsValues ?? []), this.chat, this.home, Path.Combine(this.home, "Documents", "AI Studio"), packageType, isStandIn: isStandIn, knownContents: this.known);
+
+    /// <summary>
+    /// Ends a round in which the AI made a call, as the loop does, so that it knows what the call let it know.
+    /// </summary>
+    private void Learn(FileWriteOutcome outcome)
+    {
+        this.known.Add(outcome.KnownContents);
+        this.known.EndRound();
+    }
+
+    private FileContentKnowledge KnowledgeOf(string name) => KnownFileContents.KnowledgeOf(this.known.FindParts(FileState.Read(Path.Combine(this.projects, name))!));
 
     private Task<FileWriteOutcome> WriteAsync(WriteFileRequest request, ToolApprovalRequirement confirmed, LinuxPackageType packageType = LinuxPackageType.NOT_APPLICABLE, Func<string, bool>? isStandIn = null) => WriteFileTool.WriteAsync(request, this.Access(packageType: packageType, isStandIn: isStandIn), confirmed, NullLogger.Instance, CancellationToken.None);
 

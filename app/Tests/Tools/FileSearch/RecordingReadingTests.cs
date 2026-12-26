@@ -122,6 +122,7 @@ public sealed class RecordingReadingTests
             Assert.That(passage.StartLine, Is.Null, "The lines of the transcript would point nowhere.");
             Assert.That(passage.Text, Does.Contain("Guten Tag."));
             Assert.That(result.Passages.GetPassagesOf(result.Sources[0]), Has.Count.EqualTo(1));
+            Assert.That(result.KnownFileContents, Is.Empty, "Whoever read what was said does not know the recording.");
         }
     }
 

@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -45,6 +46,11 @@ public sealed class ToolCallDescriptionContext
     /// For a tool which refuses the call because another one does this, such as Read File for an image.
     /// </remarks>
     public IReadOnlyList<ToolDefinition> OfferedToolDefinitions { get; init; } = [];
+
+    /// <summary>
+    /// What the model knows of the files of the user in this answer, see ToolExecutionContext.KnownFileContents.
+    /// </summary>
+    public KnownFileContents KnownFileContents { get; init; } = new();
 
     public required SettingsManager SettingsManager { get; init; }
 

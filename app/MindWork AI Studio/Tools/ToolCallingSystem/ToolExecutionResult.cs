@@ -112,6 +112,15 @@ public sealed class ToolExecutionResult
     public IReadOnlyList<WrittenFile> WrittenFiles { get; init; } = [];
 
     /// <summary>
+    /// What the call lets the model know of the files of the user, because it read or wrote them.
+    /// </summary>
+    /// <remarks>
+    /// Kept only until the answer ends, see Tools.FileWriting.KnownFileContents. A tool which returns the content of a file
+    /// says so here, unless it returns something else in its place, such as the transcript of a recording.
+    /// </remarks>
+    public IReadOnlyList<KnownFileContent> KnownFileContents { get; init; } = [];
+
+    /// <summary>
     /// How many formulas of a table AI Studio computed for the call.
     /// </summary>
     /// <remarks>

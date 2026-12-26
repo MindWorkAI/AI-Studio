@@ -176,7 +176,7 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     public async ValueTask<ToolApprovalRequirement> GetCallApprovalRequirementAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
         return access.Plan(ResolveTarget(request, access), request.Mode, bytes: null).Requirement;
     }
 
@@ -187,7 +187,7 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
         return await this.DescribeRequestAsync(request, access, I18N.I.Culture.Name, context.PromptInjectionScope, token);
     }
 
@@ -195,14 +195,14 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     public async ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
         return FileWritingToolCalls.OfferOtherFolder(arguments.GetRawText(), request.Path, request.Mode, access);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
+        var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
         var target = ResolveTarget(request, access);
         var table = await this.ComputeAsync(request, target, access, I18N.I.Culture.Name, token);
         if (TableFileFormat.OfPath(request.Path) is TableFileFormat.XLSX)
@@ -409,6 +409,7 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         {
             JsonContent = result,
             WrittenFiles = [outcome.File],
+            KnownFileContents = outcome.KnownContents,
             ComputedFormulas = request.Table.CountFormulas(),
         };
     }

@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -59,6 +60,11 @@ public sealed record ToolCallOutcome(string Content, ToolInvocationTrace Trace)
     /// The files the question of the answer gets once the answer ends, see ToolExecutionResult.Attachments.
     /// </summary>
     public IReadOnlyList<ManagedAttachment> Attachments { get; init; } = [];
+
+    /// <summary>
+    /// What the model knows of the files of the user once it read the result, see ToolExecutionResult.KnownFileContents.
+    /// </summary>
+    public IReadOnlyList<KnownFileContent> KnownFileContents { get; init; } = [];
 
     /// <summary>
     /// How many characters of the result count against ToolSelectionRules.MAX_TOOL_RESULT_CHARACTERS.

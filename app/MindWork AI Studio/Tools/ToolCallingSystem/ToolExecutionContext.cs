@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -42,6 +43,15 @@ public sealed class ToolExecutionContext
     /// The tools offered in the request of the call, whose schemas take their share of the context window.
     /// </summary>
     public IReadOnlyList<ToolDefinition> OfferedToolDefinitions { get; init; } = [];
+
+    /// <summary>
+    /// What the model knows of the files of the user in this answer, because earlier calls read or wrote them.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which replaces a file. A tool reads it only; what its own call lets the model know goes back through
+    /// ToolExecutionResult.KnownFileContents.
+    /// </remarks>
+    public KnownFileContents KnownFileContents { get; init; } = new();
 
     public string ToolCallId { get; init; } = string.Empty;
 

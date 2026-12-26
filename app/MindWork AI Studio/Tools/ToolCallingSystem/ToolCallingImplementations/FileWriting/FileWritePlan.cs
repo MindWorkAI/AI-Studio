@@ -15,4 +15,13 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// <param name="WasByAIAlone">Whether everything in the file so far came from the AI in this chat; true when it does not exist.</param>
 /// <param name="IsByAIAlone">Whether everything in the file will come from the AI in this chat, see WrittenFile.IsByAIAlone.</param>
 /// <param name="Requirement">How firmly the call has to be confirmed.</param>
-internal sealed record FileWritePlan(FileWriteTarget Target, FileWriteAction Action, long PreviousBytes, bool WasByAIAlone, bool IsByAIAlone, ToolApprovalRequirement Requirement);
+internal sealed record FileWritePlan(FileWriteTarget Target, FileWriteAction Action, long PreviousBytes, bool WasByAIAlone, bool IsByAIAlone, ToolApprovalRequirement Requirement)
+{
+    /// <summary>
+    /// The parts of the file, as it is now, which the AI knows, see KnownFileContents; none when it does not exist.
+    /// </summary>
+    /// <remarks>
+    /// For a call which adds to the file, they include what other calls of the same round let the AI know.
+    /// </remarks>
+    public IReadOnlyList<KnownFilePart> KnownParts { get; init; } = [];
+}

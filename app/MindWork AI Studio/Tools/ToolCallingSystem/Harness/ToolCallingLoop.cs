@@ -294,6 +294,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                             progress.Report,
                             context.CurrentAssistantContent,
                             approval.ConfirmedRequirement,
+                            context.KnownFileContents,
                             token);
                     }
 
@@ -303,6 +304,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     var resultForModel = changedArgumentsJson is null ? outcome.Content : ToolApprovalRules.WithArgumentsChangedByUser(ToolExecutor.DescribeChangedArguments(changedArgumentsJson, implementation), outcome.Content);
                     toolResultCharacterCount += outcome.ResultBudgetCharacters + resultForModel.Length - outcome.Content.Length;
                     context.KeepAttachmentsFromTools(outcome.Attachments);
+                    context.KnownFileContents.Add(outcome.KnownFileContents);
                     context.ChatThread.RequireProviderConfidence(outcome.RequiredProviderConfidence);
                     context.ChatThread.RequireDataSecurity(outcome.RequiredDataSecurity);
                     context.ChatThread.RequireOutboundDataRestriction(outcome.RequiredOutboundDataRestriction);
@@ -318,6 +320,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     adapter.RecordToolResult(call.CallId, resultForModel, outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS);
                     await context.PublishPendingToolConversationAsync(adapter);
                 }
+
+                // Only now does the model read the results, so only the calls of its next round can build on them:
+                context.KnownFileContents.EndRound();
             }
             finally
             {

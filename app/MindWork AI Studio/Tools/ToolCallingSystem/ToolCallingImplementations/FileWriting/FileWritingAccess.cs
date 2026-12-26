@@ -21,7 +21,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// <param name="linuxPackageType">How AI Studio was packaged, for telling why it cannot write somewhere.</param>
 /// <param name="chatFolders">The folders which count instead of those of the chat; null for those of the chat.</param>
 /// <param name="isStandIn">Whether a folder lives in memory only; null asks the sandbox, see FlatpakSandbox.IsStandIn.</param>
-internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<ChatFolder>? chatFolders = null, Func<string, bool>? isStandIn = null)
+/// <param name="knownContents">What the AI knows of the files in this answer; null when it knows none.</param>
+internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<ChatFolder>? chatFolders = null, Func<string, bool>? isStandIn = null, KnownFileContents? knownContents = null)
 {
     private const int MAX_PATH_CHARACTERS = 2_000;
     private const int HIGHEST_FREE_NUMBER = 100;
@@ -97,7 +98,7 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// Where the tools might write if the user had chosen other folders for the chat.
     /// </summary>
     /// <param name="folders">The folders, each with what the AI may do there.</param>
-    public FileWritingAccess WithChatFolders(IReadOnlyList<ChatFolder> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders, isStandIn);
+    public FileWritingAccess WithChatFolders(IReadOnlyList<ChatFolder> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders, isStandIn, knownContents);
 
     /// <summary>
     /// Finds out what writing a file would do right now.
@@ -116,19 +117,35 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
         }
 
         var wasByAIAlone = chatThread.WroteAlone(target, file);
+        var knownParts = this.FindKnownParts(file, mode);
         switch (mode)
         {
             case FileWriteMode.OVERWRITE:
                 this.CheckSize(target, bytes);
-                return new(target, FileWriteAction.OVERWRITE, file.Length, wasByAIAlone, true, ToolApprovalRequirement.EVERY_CALL);
+                return new(target, FileWriteAction.OVERWRITE, file.Length, wasByAIAlone, true, ToolApprovalRequirement.EVERY_CALL) { KnownParts = knownParts };
 
             case FileWriteMode.APPEND:
                 this.CheckSize(target, file.Length + bytes);
-                return new(target, FileWriteAction.APPEND, file.Length, wasByAIAlone, wasByAIAlone, wasByAIAlone && !IsLaunchable(target) ? ToolApprovalRequirement.ALWAYS : ToolApprovalRequirement.EVERY_CALL);
+                return new(target, FileWriteAction.APPEND, file.Length, wasByAIAlone, wasByAIAlone, wasByAIAlone && !IsLaunchable(target) ? ToolApprovalRequirement.ALWAYS : ToolApprovalRequirement.EVERY_CALL) { KnownParts = knownParts };
 
             default:
                 throw FileWritingRefusals.Exists(target, FindFreePath(target));
         }
+    }
+
+    /// <summary>
+    /// Finds the parts of a file which the AI knows as the file is now. An empty file has nothing to know.
+    /// </summary>
+    private IReadOnlyList<KnownFilePart> FindKnownParts(FileInfo file, FileWriteMode mode)
+    {
+        if (file.Length is 0)
+            return [KnownFilePart.WHOLE_FILE];
+
+        if (knownContents is null)
+            return [];
+
+        var state = new FileState(file.FullName, file.Length, file.LastWriteTimeUtc);
+        return mode is FileWriteMode.APPEND ? knownContents.FindPartsAfterThisRound(state) : knownContents.FindParts(state);
     }
 
     private void CheckSize(FileWriteTarget target, long? bytes)

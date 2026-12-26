@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 
@@ -86,6 +87,9 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
         if (room.Tokens is { } roomTokens)
             maxCharacters = (int)Math.Min(maxCharacters, (long)roomTokens * MOST_CHARACTERS_PER_TOKEN);
 
+        // Before it is read, so that a change while it is read counts as one the model has not seen:
+        var state = readable.IsTranscript ? null : FileState.Read(file.FullPath);
+
         string shownPath;
         FilePart part;
         var partRequest = request;
@@ -127,8 +131,37 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
             Sources = [FilePassages.SourceOf(shownPath, file.FullPath, facts, ranges.Count > 0 ? ranges[0].From : null)],
             Passages = [..sections.Select(section => FilePassages.PassageOf(shownPath, file.FullPath, facts, section.Range, section.Text + FileFormulasDescription.WriteForUser(kept.Formulas, section.Range?.Sheet)))],
             RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(readable.DataSources, context),
-            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(readable.DataSources, context)
+            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(readable.DataSources, context),
+            KnownFileContents = state is not null && FindPosition(facts, partRequest) is { } from ? [new(state, [PartOf(facts, from, next)])] : [],
         };
+    }
+
+    /// <summary>
+    /// The part of the file which the model knows once it read the result.
+    /// </summary>
+    /// <param name="facts">The facts about the file.</param>
+    /// <param name="from">Where the part begins.</param>
+    /// <param name="next">The part which follows, or null when the file ends with this one.</param>
+    private static KnownFilePart PartOf(FileFacts facts, FilePosition from, FilePartRequest? next) => new(from, next is null ? null : FindPosition(facts, next) ?? from);
+
+    /// <summary>
+    /// The place in the file where a part begins, or null when the file has no such sheet.
+    /// </summary>
+    /// <param name="facts">The facts about the file.</param>
+    /// <param name="request">The part.</param>
+    private static FilePosition? FindPosition(FileFacts facts, FilePartRequest request)
+    {
+        var sheetIndex = request.Sheet is { } sheet ? FindSheet(facts, sheet) : 0;
+        return sheetIndex < 0 ? null : new(sheetIndex, request.From ?? 1, request.SkipCharacters);
+    }
+
+    /// <summary>
+    /// The place of a sheet in its workbook, counted from 0, or -1 when there is none of this name.
+    /// </summary>
+    private static int FindSheet(FileFacts facts, string sheet)
+    {
+        var normalizedSheet = sheet.Normalize(NormalizationForm.FormC);
+        return facts.SheetNames.ToList().FindIndex(name => string.Equals(name.Normalize(NormalizationForm.FormC), normalizedSheet, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -201,8 +234,7 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
         if (request.Sheet is not { } sheet)
             return null;
 
-        var normalizedSheet = sheet.Normalize(NormalizationForm.FormC);
-        var index = facts.SheetNames.ToList().FindIndex(name => string.Equals(name.Normalize(NormalizationForm.FormC), normalizedSheet, StringComparison.Ordinal));
+        var index = FindSheet(facts, sheet);
         return index >= 0 && index + 1 < facts.SheetNames.Count ? new FilePartRequest(Sheet: facts.SheetNames[index + 1]) : null;
     }
 

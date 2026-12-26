@@ -76,6 +76,9 @@ internal static class FileWriter
             throw FileWritingRefusals.NotWritable(target, access.LinuxPackageType);
         }
 
+        // Whoever adds to a file knows as much of it as before; anything else leaves only what the AI wrote:
+        var knownParts = plan.Action is FileWriteAction.APPEND ? plan.KnownParts : [KnownFilePart.WHOLE_FILE];
+        IReadOnlyList<KnownFileContent> knownContents = knownParts.Count > 0 && FileState.Read(target.PhysicalPath) is { } state ? [new(state, knownParts)] : [];
         var file = new FileInfo(target.PhysicalPath);
         return new(plan, new WrittenFile
         {
@@ -83,7 +86,7 @@ internal static class FileWriter
             SizeBytes = file.Exists ? file.Length : plan.PreviousBytes + bytes,
             LastWriteUtc = file.LastWriteTimeUtc,
             IsByAIAlone = plan.IsByAIAlone,
-        });
+        }, knownContents);
     }
 
     /// <summary>
