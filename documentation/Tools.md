@@ -60,7 +60,9 @@ An answer may call only so many tools, and their results may have only so many c
 
 **For Claude, the final request only adds to the one before.** Models such as Claude Opus 5.6 bind their thinking to the system prompt, the tools, and all messages before it. The thinking of the earlier rounds has to go back with every request, and the API refuses it with "bound to a different conversation" once any of these changed. So the system prompt and the tools stay as they are, `tool_choice` with the type `none` forbids the calls, and the instruction follows as a message of the user behind the results. Anthropic does not check the tool choice, recommends this way of turning tools off, and offers it for every model, so older ones get the same request. A tool choice from the additional API parameters of the provider holds until then and is left out of the final request.
 
-Chat Completions still get the instruction at the end of the system prompt and no tools: we know of no provider which checks earlier rounds there.
+**The Responses API gets the same kind of request**, with `tool_choice` set to `none` and the instruction as a last message in the role of the system prompt. OpenAI refuses nothing here, but from GPT-6.2 on, it silently drops the reasoning items behind a changed message or changed tools, see https://developers.openai.com/api/docs/guides/keep-prefix-unchanged. The model then has to answer without what it worked out before. OpenAI names the tool choice as the way to restrict the tools, but does not say in so many words that `none` keeps the reasoning.
+
+**Chat Completions** still get the instruction at the end of the system prompt and no tools: we know of no provider which checks earlier rounds there.
 
 ### Answers Which Claude Calls Unusable
 
