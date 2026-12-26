@@ -15,6 +15,11 @@ public record ChatCompletionChoice(int Index, ChatCompletionDelta Delta)
     public int Index { get; set; } = Index;
     public ChatCompletionDelta Delta { get; set; } = Delta;
 
+    /// <summary>
+    /// Why the model stopped, set on the last line of the choice.
+    /// </summary>
+    public string? FinishReason { get; set; }
+
     public ChatCompletionChoice() : this(0, new())
     {
     }

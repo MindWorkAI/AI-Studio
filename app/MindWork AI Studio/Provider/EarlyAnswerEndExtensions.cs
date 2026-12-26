@@ -22,7 +22,7 @@ public static class EarlyAnswerEndExtensions
         {
             var message = earlyEnd.Reason switch
             {
-                EarlyAnswerEndReason.OUTPUT_LIMIT when hasText => TA("This answer is incomplete, because it reached the maximum length of an answer. Ask the AI to continue, or ask for less at once."),
+                EarlyAnswerEndReason.OUTPUT_LIMIT when hasText => TA("This answer is incomplete, because it reached the maximum length of an answer. Ask the AI to continue, or ask for less at once. If this happens again, start a new conversation."),
                 EarlyAnswerEndReason.OUTPUT_LIMIT => TA("The AI reached the maximum length of an answer before it wrote anything, for example, because it was thinking for a long time. Ask for less at once, or choose another model."),
 
                 EarlyAnswerEndReason.CONTEXT_WINDOW when hasText => TA("This answer is incomplete, because the conversation fills the context window of the model. Start a new conversation, or choose a model which reads more at once."),

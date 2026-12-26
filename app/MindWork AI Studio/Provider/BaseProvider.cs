@@ -1266,12 +1266,15 @@ public abstract class BaseProvider : IProvider, ISecretId
                     continue;
                 }
 
+                // The same line may say why the answer ended early, which only the type of the delta lines knows:
+                var earlyEnd = ReadEarlyEnd<TDelta>(serverSentEvent.Data);
+
                 // Skip empty responses:
-                if (!providerResponse.ContainsSources())
+                if (!providerResponse.ContainsSources() && earlyEnd is null)
                     continue;
 
                 // Yield the response:
-                yield return new(string.Empty, providerResponse.GetSources());
+                yield return new(string.Empty, providerResponse.GetSources()) { EarlyEnd = earlyEnd };
             }
             
             //
@@ -1316,6 +1319,24 @@ public abstract class BaseProvider : IProvider, ISecretId
                 // Yield the response:
                 yield return providerResponse.GetContent();
             }
+        }
+    }
+
+    /// <summary>
+    /// Reads why the answer ended early from a line which was read as something else already.
+    /// </summary>
+    /// <param name="data">The payload of the line.</param>
+    /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
+    /// <returns>The early end, or null when the line states none.</returns>
+    private static EarlyAnswerEnd? ReadEarlyEnd<TDelta>(string data) where TDelta : IResponseStreamLine
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<TDelta>(data, JSON_SERIALIZER_OPTIONS)?.GetEarlyEnd();
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 

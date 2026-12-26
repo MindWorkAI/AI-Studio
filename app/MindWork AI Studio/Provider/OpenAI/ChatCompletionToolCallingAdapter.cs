@@ -97,7 +97,10 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
             preparedCalls
                 .Select(x => new ToolCallingRequestedCall(x.ToolCall.Id!, x.ToolCall.Function!.Name!, x.ToolCall.Function!.Arguments!, x.IsValid))
                 .ToList(),
-            []));
+            [])
+        {
+            EarlyEnd = accumulator.EarlyEnd,
+        });
     }
 
     /// <inheritdoc />
