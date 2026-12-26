@@ -1,7 +1,11 @@
+using AIStudio.Provider;
+
 namespace AIStudio.Assistants.SWOTAnalysis;
 
 internal static class SwotSharedResearch
 {
+    private static string TB(string fallbackEN) => Tools.PluginSystem.I18N.I.T(fallbackEN, typeof(SwotSharedResearch).Namespace, nameof(SwotSharedResearch));
+
     public static string BuildSystemPrompt(string outputLanguageInstruction) =>
         $"""
          You gather additional evidence once for four later parts of a SWOT analysis. Use the available tools when
@@ -35,4 +39,38 @@ internal static class SwotSharedResearch
 
          {SwotAnalysisPromptInput.BuildSections(analysisSubject, analysisGoal, analysisFocus, contextualKnowledge)}
          """;
+
+    /// <summary>
+    /// The research as the later requests of the analysis read it.
+    /// </summary>
+    /// <remarks>
+    /// Research which ended early still holds evidence, so the analysis uses it. Its last statement may be broken off,
+    /// however, e.g., in the middle of a number, and only the model which reads it can leave that statement out.
+    /// </remarks>
+    /// <param name="research">The answer of the model which did the research.</param>
+    /// <param name="earlyEnd">Why the provider ended the answer early, or null when it did not.</param>
+    /// <returns>The research; empty when the answer holds no text.</returns>
+    public static string BuildContext(string research, EarlyAnswerEnd? earlyEnd)
+    {
+        if (string.IsNullOrWhiteSpace(research))
+            return string.Empty;
+
+        return earlyEnd is null
+            ? research.Trim()
+            : $"""
+               {research.Trim()}
+
+               [The research ended here before it was complete. Do not rely on its last statement when it is broken
+               off, and do not take missing evidence as a finding.]
+               """;
+    }
+
+    /// <summary>
+    /// Tells the user why the research ended early, and what the analysis makes of it.
+    /// </summary>
+    /// <param name="reason">Why the provider ended the answer early.</param>
+    /// <param name="hasText">Whether the research holds any text.</param>
+    public static string DescribeEarlyEnd(EarlyAnswerEndReason reason, bool hasText) => string.Format(hasText
+        ? TB("The research with the selected tools is incomplete: {0} The SWOT analysis continues with what the AI had found until then.")
+        : TB("The research with the selected tools failed: {0} The SWOT analysis continues without it."), reason.ResultFailure);
 }
