@@ -79,9 +79,9 @@ public sealed class RecordingReadingTests
 
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         var contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
-        this.readFile = new ReadFileTool(null!, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
-        this.searchInFile = new SearchInFileTool(null!, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<SearchInFileTool>.Instance);
-        this.fileOutline = new GetFileOutlineTool(null!, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<GetFileOutlineTool>.Instance);
+        this.readFile = new ReadFileTool(null!, null!, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
+        this.searchInFile = new SearchInFileTool(null!, null!, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<SearchInFileTool>.Instance);
+        this.fileOutline = new GetFileOutlineTool(null!, null!, this.rustService, this.transcripts, contextWindowRoom, guardService, NullLogger<GetFileOutlineTool>.Instance);
     }
 
     [TearDown]
@@ -193,7 +193,7 @@ public sealed class RecordingReadingTests
         this.settingsManager.ConfigurationData.TranscriptionProviders.Add(new TranscriptionProvider { Id = "whisper", Name = "Whisper", UsedLLMProvider = LLMProviders.SELF_HOSTED, IsSelfHosted = true });
         this.settingsManager.ConfigurationData.App.UseTranscriptionProvider = isProviderChosen ? "whisper" : string.Empty;
         if (isTranscribingOffered)
-            this.offeredTools = [new TranscribeMediaTool(null!, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance).GetDefinition()];
+            this.offeredTools = [new TranscribeMediaTool(null!, null!, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance).GetDefinition()];
 
         const string PATH_ONLY = $$"""{"path":"{{FOLDER}}/Interview.mp3"}""";
 
@@ -278,7 +278,7 @@ public sealed class RecordingReadingTests
         return (await this.readFile.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
             SettingsManager = this.settingsManager,
-            ChatThread = new ChatThread { SearchFolders = [this.recordings] },
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.recordings)] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,
             SettingsValues = CHAT_FOLDERS_ONLY
@@ -301,7 +301,7 @@ public sealed class RecordingReadingTests
     private ToolExecutionContext Context(IToolImplementation tool, ConfidenceLevel providerConfidence) => new()
     {
         Definition = tool.GetDefinition(),
-        ChatThread = new ChatThread { SearchFolders = [this.recordings] },
+        ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.recordings)] },
         Provider = new NoProvider(),
         ProviderSettings = AIStudio.Settings.Provider.NONE,
         OfferedToolDefinitions = this.offeredTools,

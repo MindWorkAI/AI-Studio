@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
@@ -26,7 +27,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// The result is the beginning of the transcript, read through the filter of the runtime as every other file, and the
 /// arguments with which Read File reads on, see FilePartReading.
 /// </remarks>
-public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<TranscribeMediaTool> logger) : IToolImplementation
+public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<TranscribeMediaTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(TranscribeMediaTool).Namespace, nameof(TranscribeMediaTool));
 
@@ -106,7 +107,7 @@ public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService,
         if (transcripts.GetUsableProvider(restrictions) is null)
             return null;
 
-        return await FilesToolReading.ResolveFunctionAsync(toolSettingsService, definition, context);
+        return await FilesToolReading.ResolveFunctionAsync(toolSettingsService, defaultWriteFolder, definition, context);
     }
 
     /// <inheritdoc />
@@ -153,9 +154,9 @@ public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService,
     /// has a transcript already shows only once it read the whole recording, so the confirmation says what happens in
     /// either case instead of keeping the user waiting for it.
     /// </remarks>
-    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var recording = ReadRecording(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var recording = ReadRecording(arguments, await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context), FilesToolSettings.ReadExclusions(context.SettingsValues));
         var dataSources = FilesToolReading.DataSourcesOf(context, recording);
         var provider = transcripts.GetUsableProvider(FilesToolReading.RestrictionsOf(context.ChatThread, context.MinimumProviderConfidence, dataSources));
 
@@ -172,12 +173,12 @@ public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService,
             sentences.Add(new ToolCallSentence(TB("When AI Studio already has a transcript of this recording, it uses that one and sends nothing.")));
         }
 
-        return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(sentences));
+        return new ToolCallDescription(sentences);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        var roots = FilesToolReading.RootsOf(context);
+        var roots = await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context);
         var exclusions = FilesToolSettings.ReadExclusions(context.SettingsValues);
         var recording = ReadRecording(arguments, roots, exclusions);
         var dataSources = FilesToolReading.DataSourcesOf(context, recording);

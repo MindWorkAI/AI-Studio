@@ -9,11 +9,14 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -71,7 +74,7 @@ public sealed class ReadFileToolTests
 
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         this.contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
-        this.tool = new ReadFileTool(null!, this.rustService, null!, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
+        this.tool = new ReadFileTool(null!, null!, this.rustService, null!, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
     }
 
     [TearDown]
@@ -409,7 +412,7 @@ public sealed class ReadFileToolTests
     {
         await this.WriteFileAsync("Notizen.txt", Lines(3));
         var question = new ContentText { Text = new string('q', 8_000) };
-        var chat = new ChatThread { SearchFolders = [this.projects], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.projects)], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
         var context = this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, KnownWindow(1_000), chat);
 
         using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Notizen.txt"}""");
@@ -461,7 +464,7 @@ public sealed class ReadFileToolTests
     [Test]
     public void TheModelLearnsTheFoldersByTheirLabels()
     {
-        var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, this.testRoot);
+        var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, this.testRoot);
 
         var function = FilesToolReading.DescribeFolders(this.tool.GetDefinition().Function, roots.Roots);
 
@@ -491,23 +494,45 @@ public sealed class ReadFileToolTests
         return path;
     }
 
+    [Test]
+    public async Task AFileInTheFolderForNewFilesIsReadWhileTheRequestMayWriteIntoIt()
+    {
+        var writeFolder = Directory.CreateDirectory(Path.Combine(this.testRoot, "Ablage")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(writeFolder, "Umsatz.txt"), "Berlin: 1.200 €");
+        this.settingsManager.ConfigurationData.Tools.Settings[FilesToolSettingsFields.OWNER_ID] = new(CHAT_FOLDERS_ONLY) { [FileWritingSettings.WRITE_FOLDER_SETTING] = writeFolder };
+        var toolSettingsService = new ToolSettingsService(this.settingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance);
+        var guardService = this.serviceProvider.GetRequiredService<PromptInjectionGuardService>();
+        var readFile = new ReadFileTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), this.rustService, null!, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
+        var writeFile = new WriteFileTool(null!, null!, NullLogger<WriteFileTool>.Instance).GetDefinition();
+        var arguments = DescribedToolCall.Arguments("""{"path":"Ablage/Umsatz.txt"}""");
+
+        var result = await readFile.ExecuteAsync(arguments, this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, offeredTools: [writeFile]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.JsonContent!["content"]!.GetValue<string>(), Does.Contain("Berlin: 1.200 €"), "The user asks about the file which the AI just wrote.");
+            Assert.That(async () => await readFile.ExecuteAsync(arguments, this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH)), Throws.ArgumentException, "Without a tool which writes, only the folders for reading count.");
+        }
+    }
+
     private async Task<ToolExecutionResult> ReadAsync(string json, IReadOnlyDictionary<string, string>? settingsValues = null, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH)
     {
         using var arguments = JsonDocument.Parse(json);
         return await this.tool.ExecuteAsync(arguments.RootElement, this.Context(settingsValues ?? CHAT_FOLDERS_ONLY, providerConfidence));
     }
 
-    private ToolExecutionContext Context(IReadOnlyDictionary<string, string> settingsValues, ConfidenceLevel providerConfidence, AIStudio.Settings.Provider? provider = null, ChatThread? chat = null) => new()
+    private ToolExecutionContext Context(IReadOnlyDictionary<string, string> settingsValues, ConfidenceLevel providerConfidence, AIStudio.Settings.Provider? provider = null, ChatThread? chat = null, IReadOnlyList<ToolDefinition>? offeredTools = null) => new()
     {
         Definition = this.tool.GetDefinition(),
-        ChatThread = chat ?? new ChatThread { SearchFolders = [this.projects] },
+        ChatThread = chat ?? new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
         Provider = new NoProvider(),
         ProviderSettings = provider ?? AIStudio.Settings.Provider.NONE,
         SettingsManager = this.settingsManager,
         SettingsValues = settingsValues,
         MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
-        ProviderConfidence = providerConfidence
+        ProviderConfidence = providerConfidence,
+        OfferedToolDefinitions = offeredTools ?? []
     };
 
-    private ToolCallDescriptionContext DescriptionContext(ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH) => DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, providerConfidence, this.settingsManager);
+    private ToolCallDescriptionContext DescriptionContext(ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH) => DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, providerConfidence, this.settingsManager);
 }

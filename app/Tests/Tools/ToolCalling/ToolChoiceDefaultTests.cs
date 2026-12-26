@@ -22,7 +22,7 @@ public sealed class ToolChoiceDefaultTests
     [Test]
     public void FindFilesNamesTheDefaultsItReads()
     {
-        var tool = new FindFilesTool(null!, null!, NullLogger<FindFilesTool>.Instance);
+        var tool = new FindFilesTool(null!, null!, null!, NullLogger<FindFilesTool>.Instance);
 
         using (Assert.EnterMultipleScope())
         {

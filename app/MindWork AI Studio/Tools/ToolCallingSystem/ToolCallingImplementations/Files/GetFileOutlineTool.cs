@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
@@ -20,7 +21,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// with Read File instead of the whole file. A long outline comes in pages, without state, as "Paging Without State" in
 /// documentation/Tools.md describes. The file is named, checked, and confirmed as for Read File, see FilesToolReading.
 /// </remarks>
-public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<GetFileOutlineTool> logger) : IToolImplementation
+public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<GetFileOutlineTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(GetFileOutlineTool).Namespace, nameof(GetFileOutlineTool));
 
@@ -103,7 +104,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
     };
 
     /// <inheritdoc />
-    public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) => FilesToolReading.ResolveFunctionAsync(toolSettingsService, definition, context);
+    public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) => FilesToolReading.ResolveFunctionAsync(toolSettingsService, defaultWriteFolder, definition, context);
 
     /// <inheritdoc />
     public async ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
@@ -148,9 +149,9 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
     /// <remarks>
     /// Names the file by its full path: the user confirms the call, and the model never sees it.
     /// </remarks>
-    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var request = ReadRequest(arguments, await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context), FilesToolSettings.ReadExclusions(context.SettingsValues));
         FilesToolReading.CheckReadable(context, request.File);
 
         var path = ToolCallValue.OfPath(request.File.FullPath);
@@ -162,13 +163,14 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
         ];
 
         FilesToolReading.AddTranscriptNote(sentences, request.File);
-        return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription(sentences));
+        return new ToolCallDescription(sentences);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
-        var readable = await FilesToolReading.OpenAsync(transcripts, context, request.File, token);
+        var roots = await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context);
+        var request = ReadRequest(arguments, roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var readable = await FilesToolReading.OpenAsync(transcripts, context, roots, request.File, token);
         var room = await contextWindowRoom.MeasureAsync(context, token);
         if (room.Tokens < LEAST_ROOM_TOKENS)
             throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());

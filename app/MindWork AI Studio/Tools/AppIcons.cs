@@ -554,6 +554,12 @@ public static class AppIcons
     /// <summary>Opens a folder or shows a file in the file manager of the system, also in messages about it.</summary>
     public const string FOLDER_OPEN = LucideIcons.FOLDER_OPEN;
 
+    /// <summary>Marks a folder of a chat in which the AI reads and writes files.</summary>
+    public const string FOLDER_READ_AND_WRITE = LucideIcons.PENCIL;
+
+    /// <summary>Marks a folder of a chat in which the AI only reads files.</summary>
+    public const string FOLDER_READ_ONLY = LucideIcons.EYE;
+
     /// <summary>Formats the selected text in bold.</summary>
     public const string FORMAT_BOLD = LucideIcons.LETTER_B;
 

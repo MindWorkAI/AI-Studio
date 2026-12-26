@@ -8,6 +8,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
@@ -52,13 +53,14 @@ internal static class FilesToolReading
     /// which can only fail.
     /// </remarks>
     /// <param name="toolSettingsService">Reads the settings of the Files tools.</param>
+    /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
     /// <param name="definition">The definition of the tool.</param>
     /// <param name="context">The request.</param>
     /// <returns>The function to offer, or null to leave the tool out.</returns>
-    public static async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolSettingsService toolSettingsService, ToolDefinition definition, ToolResolutionContext context)
+    public static async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, ToolDefinition definition, ToolResolutionContext context)
     {
         var settingsValues = await toolSettingsService.GetSettingsAsync(definition);
-        var roots = FilesRoots.Resolve(settingsValues, context.ChatThread, FolderList.HomeFolder);
+        var roots = await FilesRoots.ResolveAsync(toolSettingsService, defaultWriteFolder, settingsValues, context);
         return roots.Roots.Count == 0 ? null : DescribeFolders(definition.Function, roots.Roots);
     }
 
@@ -100,27 +102,26 @@ internal static class FilesToolReading
     /// The user may have changed the folders of the chat or the settings since the tools were offered, or a folder may be
     /// gone.
     /// </remarks>
+    /// <param name="toolSettingsService">Reads the settings of the tools which write files.</param>
+    /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
     /// <param name="context">The call.</param>
     /// <returns>The folders, at least one.</returns>
     /// <exception cref="ToolExecutionBlockedException">No folder can be reached.</exception>
-    public static IReadOnlyList<FileSearchRoot> RootsOf(ToolExecutionContext context) => RootsOf(context.SettingsValues, context.ChatThread);
+    public static async Task<IReadOnlyList<FileSearchRoot>> RootsOfAsync(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, ToolExecutionContext context) => AtLeastOneOf(await FilesRoots.ResolveAsync(toolSettingsService, defaultWriteFolder, context));
 
     /// <summary>
     /// Finds the folders for the confirmation of a call, and refuses the call as its run would.
     /// </summary>
+    /// <param name="toolSettingsService">Reads the settings of the tools which write files.</param>
+    /// <param name="defaultWriteFolder">The write folder which counts while the settings name none.</param>
     /// <param name="context">What the call would run with.</param>
     /// <returns>The folders, at least one.</returns>
     /// <exception cref="ToolExecutionBlockedException">No folder can be reached.</exception>
-    public static IReadOnlyList<FileSearchRoot> RootsOf(ToolCallDescriptionContext context) => RootsOf(context.SettingsValues, context.ChatThread);
+    public static async Task<IReadOnlyList<FileSearchRoot>> RootsOfAsync(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, ToolCallDescriptionContext context) => AtLeastOneOf(await FilesRoots.ResolveAsync(toolSettingsService, defaultWriteFolder, context));
 
-    private static IReadOnlyList<FileSearchRoot> RootsOf(IReadOnlyDictionary<string, string> settingsValues, ChatThread chatThread)
-    {
-        var roots = FilesRoots.Resolve(settingsValues, chatThread, FolderList.HomeFolder);
-        if (roots.Roots.Count == 0)
-            throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be reached right now, so AI Studio did not read the file."));
-
-        return roots.Roots;
-    }
+    private static IReadOnlyList<FileSearchRoot> AtLeastOneOf(FileSearchRootSet roots) => roots.Roots.Count > 0
+        ? roots.Roots
+        : throw new ToolExecutionBlockedException(TB("None of the folders chosen in this chat can be reached right now, so AI Studio did not read the file."));
 
     /// <summary>
     /// Reads the path the model passed, and finds the file it names.
@@ -216,19 +217,20 @@ internal static class FilesToolReading
     /// </remarks>
     /// <param name="transcripts">Finds the transcripts of recordings.</param>
     /// <param name="context">The call.</param>
+    /// <param name="roots">The folders the tools reach, see RootsOfAsync.</param>
     /// <param name="file">The file the model named.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>What to read.</returns>
     /// <exception cref="ToolExecutionBlockedException">The provider may not see the data sources which hold the file.</exception>
     /// <exception cref="FileUnreadableException">The file is an image, or a recording without a transcript.</exception>
-    public static async Task<ReadableFile> OpenAsync(FileTranscriptService transcripts, ToolExecutionContext context, FileSearchFile file, CancellationToken token)
+    public static async Task<ReadableFile> OpenAsync(FileTranscriptService transcripts, ToolExecutionContext context, IReadOnlyList<FileSearchRoot> roots, FileSearchFile file, CancellationToken token)
     {
         RefuseImage(context.SettingsManager, context.OfferedToolDefinitions, file);
         var dataSources = DataSourcesOf(context, file);
         if (!PersistentMediaTranscript.IsMediaPath(file.FullPath))
             return new ReadableFile(file.FullPath, false, dataSources);
 
-        var transcript = await transcripts.FindAsync(file, RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues), token);
+        var transcript = await transcripts.FindAsync(file, roots, FilesToolSettings.ReadExclusions(context.SettingsValues), token);
         return ReadableTranscriptOf(context, file, transcript, token);
     }
 

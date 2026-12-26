@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
+using AIStudio.Tests.Tools.FileSearch;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.FileWriting;
@@ -40,7 +41,7 @@ public sealed class WriteFileToolTests
         this.home = Directory.CreateDirectory(Path.Combine(this.testRoot, "home")).FullName;
         Directory.CreateDirectory(Path.Combine(this.home, "Documents"));
         this.projects = Directory.CreateDirectory(Path.Combine(this.testRoot, "Projekte")).FullName;
-        this.chat = new ChatThread { SearchFolders = [this.projects] };
+        this.chat = new ChatThread { Folders = [ChatFolders.ReadAndWrite(this.projects)] };
     }
 
     [TearDown]
@@ -487,7 +488,7 @@ public sealed class WriteFileToolTests
         // The folder in memory which Linux offers, /dev/shm, lies in /dev, where the tools write nothing anyway. So this one only counts as such; FlatpakSandboxTests checks a real one:
         var standIn = Directory.CreateDirectory(Path.Combine(this.testRoot, "Ablage")).FullName;
         var physicalStandIn = PathTools.ResolveLinks(standIn);
-        this.chat.SearchFolders.Add(standIn);
+        this.chat.Folders.Add(ChatFolders.ReadAndWrite(standIn));
 
         await this.AssertRefusedAsync(Request("Ablage/Unterordner/Bericht.md", TEXT), ToolApprovalRequirement.ALWAYS, FileWritingErrorCodes.NOT_WRITABLE, LinuxPackageType.FLATPAK, IsStandIn);
         Assert.That(Directory.GetFileSystemEntries(standIn), Is.Empty);
@@ -542,7 +543,7 @@ public sealed class WriteFileToolTests
         var function = new WriteFileTool(null!, null!, NullLogger<WriteFileTool>.Instance).GetDefinition().Function;
 
         var offered = FileWritingToolCalls.DescribeFolders(function, this.Access().Roots);
-        this.chat.SearchFolders.Clear();
+        this.chat.Folders.Clear();
         var withoutFolders = FileWritingToolCalls.DescribeFolders(function, new FileWritingAccess(FileWritingSettings.Read(new Dictionary<string, string>()), this.chat, this.home, null, LinuxPackageType.FLATPAK).Roots);
 
         using (Assert.EnterMultipleScope())
@@ -568,8 +569,48 @@ public sealed class WriteFileToolTests
         {
             Assert.That(adjustment.Folders, Is.EqualTo(new[] { this.projects }), "The dialog opens at the nearest folder which exists.");
             Assert.That(changed, Is.EqualTo(new WriteFileRequest("Ablage/Bericht.md", TEXT, FileWriteMode.OVERWRITE)));
-            Assert.That(this.chat.SearchFolders, Is.EqualTo(new[] { this.projects, other }), "The folder shows in the tool selection, where the user can remove it again.");
+            Assert.That(this.chat.Folders, Is.EqualTo(new[] { ChatFolders.ReadAndWrite(this.projects), ChatFolders.ReadAndWrite(other) }), "The folder shows in the tool selection, where the user can remove it again.");
             Assert.That(this.Access().ResolveTarget(changed.Path).FullPath, Is.EqualTo(Path.Combine(other, "Bericht.md")));
+        }
+    }
+
+    [Test]
+    public async Task AFolderForReadingOnlyTakesNoFileUntilTheUserChoosesItOnTheConfirmation()
+    {
+        var sources = Directory.CreateDirectory(Path.Combine(this.testRoot, "Quellen ä 日本")).FullName;
+        this.chat.Folders.Add(ChatFolders.Read(sources));
+
+        var refusal = await this.AssertRefusedAsync(Request("Quellen ä 日本/Bericht.md", TEXT), ToolApprovalRequirement.ALWAYS, FileWritingErrorCodes.PATH_NOT_ALLOWED);
+        Assert.That(refusal, Does.Contain("may be read, but not written into").And.Contain("'Projekte'"), "The model learns where its files may go.");
+        Assert.That(Directory.GetFileSystemEntries(sources), Is.Empty);
+
+        var adjustment = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/Bericht.md","content":"a"}""", "Projekte/Bericht.md", FileWriteMode.REFUSE, this.Access())!;
+        var result = await adjustment.ApplyAsync(sources);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(JsonNode.Parse(result.ArgumentsJson!)!["path"]!.GetValue<string>(), Is.EqualTo("Quellen ä 日本/Bericht.md"));
+            Assert.That(this.chat.Folders, Is.EqualTo(new[] { ChatFolders.ReadAndWrite(this.projects), ChatFolders.ReadAndWrite(sources) }), "The folder keeps its place in the list and is opened for writing.");
+        }
+
+        await this.WriteAsync(Request("Quellen ä 日本/Bericht.md", TEXT), ToolApprovalRequirement.ALWAYS);
+        Assert.That(File.Exists(Path.Combine(sources, "Bericht.md")), Is.True);
+    }
+
+    [Test]
+    public async Task AFolderForReadingOnlyStaysSoWhenTheFileCannotGoThere()
+    {
+        var sources = Directory.CreateDirectory(Path.Combine(this.testRoot, "Quellen")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(sources, "Bericht.md"), "Vom Nutzer");
+        this.chat.Folders.Add(ChatFolders.Read(sources));
+        var adjustment = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/Bericht.md","content":"a"}""", "Projekte/Bericht.md", FileWriteMode.REFUSE, this.Access())!;
+
+        var result = await adjustment.ApplyAsync(sources);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.RefusalMessage, Is.Not.Null);
+            Assert.That(this.chat.Folders, Is.EqualTo(new[] { ChatFolders.ReadAndWrite(this.projects), ChatFolders.Read(sources) }));
         }
     }
 
@@ -584,7 +625,7 @@ public sealed class WriteFileToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(JsonNode.Parse(result.ArgumentsJson!)!["path"]!.GetValue<string>(), Is.EqualTo("Projekte/Berichte/2026/Bericht.md"));
-            Assert.That(this.chat.SearchFolders, Is.EqualTo(new[] { this.projects }));
+            Assert.That(this.chat.Folders, Is.EqualTo(new[] { ChatFolders.ReadAndWrite(this.projects) }));
         }
     }
 
@@ -602,7 +643,7 @@ public sealed class WriteFileToolTests
         {
             Assert.That(excluded.RefusalMessage, Does.Contain("Finanzen"));
             Assert.That(missing.RefusalMessage, Does.Contain("Weg"));
-            Assert.That(this.chat.SearchFolders, Is.EqualTo(new[] { this.projects }));
+            Assert.That(this.chat.Folders, Is.EqualTo(new[] { ChatFolders.ReadAndWrite(this.projects) }));
         }
     }
 
@@ -620,7 +661,7 @@ public sealed class WriteFileToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.RefusalMessage, isRefused ? Is.EqualTo($"The folder '{archive}' already contains a file named 'Bericht.md', and the AI did not ask to overwrite it.") : Is.Null);
-            Assert.That(this.chat.SearchFolders, Is.EqualTo(isRefused ? new[] { this.projects } : [this.projects, archive]), "The AI must not reach a folder because of a change which never came about.");
+            Assert.That(this.chat.Folders.Select(folder => folder.Path), Is.EqualTo(isRefused ? new[] { this.projects } : [this.projects, archive]), "The AI must not reach a folder because of a change which never came about.");
         }
     }
 

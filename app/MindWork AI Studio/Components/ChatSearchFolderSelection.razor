@@ -1,37 +1,52 @@
-@using AIStudio.Tools.FileSearch
 @inherits MSGComponentBase
 
 @*
     The folders belong to the tools which read or write files, so they sit right below the row of these
     tools and share one frame: it shows what the tools reach in this chat, the folders of the settings
-    included. The frame takes dropped folders as well, and marks itself while a path hovers over it.
+    first. The frame takes dropped folders as well, and marks itself while a path hovers over it.
 *@
 <PathDropZone IdPrefix="chat-search-folders" Frameless="@true" Disabled="@this.CannotAddFolders" OnPathsDropped="@this.PathsDroppedAsync" Context="isDropTarget">
     <div class="border-dashed border rounded-lg pa-2 @this.Class" style="@(isDropTarget ? PathDropZone.FIELD_HIGHLIGHT_STYLE : string.Empty)">
-        @if (this.ShowsReading)
+        @foreach (var folder in this.foldersOfSettings)
         {
-            <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Class="mb-1">@this.ReadingExplanation</MudJustifiedText>
-        }
-        @if (this.WritesFiles)
-        {
-            <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Class="mb-1">@this.WritingExplanation</MudJustifiedText>
+            <MudStack @key="@($"settings:{folder.Path}")" Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudIcon Icon="@AppIcons.FOLDER" Size="Size.Small" Color="Color.Default" />
+                <MudTooltip Text="@folder.Path">
+                    <MudText Typo="Typo.body2">@this.GetName(folder)</MudText>
+                </MudTooltip>
+                <MudTooltip Text="@TA("This folder comes from the settings of the tools and counts in every chat.")">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@T("Setting")</MudText>
+                </MudTooltip>
+                <MudSpacer />
+                <MudIcon Icon="@GetAccessIcon(folder)" Size="Size.Small" Color="Color.Default" />
+                <MudText Typo="Typo.caption">@this.GetAccessName(folder)</MudText>
+            </MudStack>
         }
         @foreach (var folder in this.Folders)
         {
-            <MudStack @key="folder" Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                <MudIcon Icon="@AppIcons.FOLDER" Size="Size.Small" Color="@(this.GetIssue(folder) is null ? Color.Info : Color.Warning)" />
-                <MudTooltip Text="@folder">
-                    <MudText Typo="Typo.body2">@FileSearchRoots.NameOf(folder)</MudText>
+            <MudStack @key="@($"chat:{folder.Path}")" Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                <MudIcon Icon="@AppIcons.FOLDER" Size="Size.Small" Color="@(this.GetIssue(folder.Path) is null ? Color.Info : Color.Warning)" />
+                <MudTooltip Text="@folder.Path">
+                    <MudText Typo="Typo.body2">@this.GetName(folder)</MudText>
                 </MudTooltip>
-                @if (this.GetIssue(folder) is { } issue)
+                @if (this.GetIssue(folder.Path) is { } issue)
                 {
                     <MudText Typo="Typo.caption" Color="Color.Warning">@issue</MudText>
                 }
                 <MudSpacer />
+                <MudTooltip Text="@this.GetAccessTooltip(folder)">
+                    <MudButton StartIcon="@GetAccessIcon(folder)" Size="Size.Small" Variant="Variant.Text" Disabled="@this.Disabled" OnClick="@(async () => await this.ToggleAccessAsync(folder))">
+                        @this.GetAccessName(folder)
+                    </MudButton>
+                </MudTooltip>
                 <MudTooltip Text="@T("Remove folder")">
                     <MudIconButton Icon="@AppIcons.REMOVE" Size="Size.Small" Disabled="@this.Disabled" OnClick="@(async () => await this.RemoveFolderAsync(folder))" />
                 </MudTooltip>
             </MudStack>
+        }
+        @if (this.Hint is { } hint)
+        {
+            <MudJustifiedText Typo="Typo.caption" HtmlTag="div" Class="mt-1">@hint</MudJustifiedText>
         }
         <MudButton StartIcon="@AppIcons.ADD" Size="Size.Small" Variant="Variant.Text" Class="mt-1" Disabled="@this.CannotAddFolders()" OnClick="@this.SelectFolderAsync">
             @T("Add folder")

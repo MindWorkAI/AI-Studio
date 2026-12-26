@@ -119,9 +119,9 @@ public partial class ChatComponent : MSGComponentBase
     private DataSourceOptions earlyDataSourceOptions = new();
 
     /// <summary>
-    /// The folders the Files tools reach, chosen before the chat has a thread, see CurrentSearchFolders.
+    /// The folders the user chose before the chat had a thread, see CurrentSearchFolders.
     /// </summary>
-    private List<string> earlySearchFolders = [];
+    private List<ChatFolder> earlySearchFolders = [];
     private DataSourceOptions lastAppliedAutomaticDataSourceOptions = new();
     private Profile currentProfile = Profile.NO_PROFILE;
     private ChatTemplate currentChatTemplate = ChatTemplate.NO_CHAT_TEMPLATE;
@@ -2110,9 +2110,9 @@ public partial class ChatComponent : MSGComponentBase
     /// <summary>
     /// The folders the user chose for this chat: those of its thread, or those chosen before it has one.
     /// </summary>
-    private IReadOnlyList<string> CurrentSearchFolders => this.ChatThread?.SearchFolders ?? this.earlySearchFolders;
+    private IReadOnlyList<ChatFolder> CurrentSearchFolders => this.ChatThread?.Folders ?? this.earlySearchFolders;
 
-    private async Task SearchFoldersChanged(List<string> updatedFolders)
+    private async Task SearchFoldersChanged(List<ChatFolder> updatedFolders)
     {
         if (this.ChatThread is null)
         {
@@ -2120,7 +2120,7 @@ public partial class ChatComponent : MSGComponentBase
             return;
         }
 
-        this.ChatThread.SearchFolders = updatedFolders;
+        this.ChatThread.Folders = updatedFolders;
         await this.StoreChangeOfThreadAsync();
     }
 
@@ -2130,7 +2130,7 @@ public partial class ChatComponent : MSGComponentBase
     private void StartWithoutSearchFolders()
     {
         this.earlySearchFolders = [];
-        this.ChatThread?.SearchFolders = [];
+        this.ChatThread?.Folders = [];
     }
 
     /// <summary>
@@ -2180,7 +2180,7 @@ public partial class ChatComponent : MSGComponentBase
     private async Task AddDroppedSearchFoldersAsync(IReadOnlyList<string> droppedFolders)
     {
         var settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
-        var additions = ChatSearchFolders.Add(this.CurrentSearchFolders, droppedFolders, FolderList.HomeFolder, settings.Exclusions);
+        var additions = ChatSearchFolders.Add(this.CurrentSearchFolders, droppedFolders, ChatSearchFolders.DefaultAccess(this.WritesFiles), FolderList.HomeFolder, settings.Exclusions);
         await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
         if (additions.Added.Count > 0)
             await this.SearchFoldersChanged([..additions.Folders]);
@@ -3350,7 +3350,7 @@ public partial class ChatComponent : MSGComponentBase
         SelectedProfile = this.currentProfile.Id,
         SelectedChatTemplate = this.currentChatTemplate.Id,
         SelectedToolIds = [..this.selectedToolIds],
-        SearchFolders = [..this.earlySearchFolders],
+        Folders = [..this.earlySearchFolders],
         SystemPrompt = SystemPrompts.DEFAULT,
         WorkspaceId = workspaceId,
         ChatId = Guid.NewGuid(),

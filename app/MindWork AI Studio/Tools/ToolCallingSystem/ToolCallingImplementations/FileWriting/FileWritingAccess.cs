@@ -19,9 +19,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
 /// <param name="defaultWriteFolder">The write folder which counts while the settings name none, see DefaultWriteFolder; null when there is none.</param>
 /// <param name="linuxPackageType">How AI Studio was packaged, for telling why it cannot write somewhere.</param>
-/// <param name="chatFolders">The full paths of the folders which count instead of those of the chat; null for those of the chat.</param>
+/// <param name="chatFolders">The folders which count instead of those of the chat; null for those of the chat.</param>
 /// <param name="isStandIn">Whether a folder lives in memory only; null asks the sandbox, see FlatpakSandbox.IsStandIn.</param>
-internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<string>? chatFolders = null, Func<string, bool>? isStandIn = null)
+internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread chatThread, string? homeFolder, string? defaultWriteFolder, LinuxPackageType linuxPackageType, IReadOnlyList<ChatFolder>? chatFolders = null, Func<string, bool>? isStandIn = null)
 {
     private const int MAX_PATH_CHARACTERS = 2_000;
     private const int HIGHEST_FREE_NUMBER = 100;
@@ -29,7 +29,7 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// <summary>
     /// The folders, as they were when the call began.
     /// </summary>
-    public FileWriteRootSet Roots { get; } = ResolveRoots(settings, chatFolders ?? chatThread.SearchFolders, homeFolder, defaultWriteFolder, chatThread.RuntimeFileWriteScope);
+    public FileWriteRootSet Roots { get; } = ResolveRoots(settings, chatFolders ?? chatThread.Folders, homeFolder, defaultWriteFolder, chatThread.RuntimeFileWriteScope);
 
     /// <summary>
     /// The settings of the tools.
@@ -61,11 +61,11 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// Finds the folders the tools may write into.
     /// </summary>
     /// <param name="settings">The settings of the tools.</param>
-    /// <param name="chatFolders">The folders the user chose for the chat, as full paths.</param>
+    /// <param name="chatFolders">The folders the user chose for the chat.</param>
     /// <param name="homeFolder">The home folder of the user, or null when there is none.</param>
     /// <param name="defaultWriteFolder">The write folder which counts while the settings name none; null when there is none.</param>
     /// <param name="scope">The limits of the work behind the chat; null when it has none.</param>
-    public static FileWriteRootSet ResolveRoots(FileWritingSettings settings, IReadOnlyList<string> chatFolders, string? homeFolder, string? defaultWriteFolder, FileWriteScope? scope = null) =>
+    public static FileWriteRootSet ResolveRoots(FileWritingSettings settings, IReadOnlyList<ChatFolder> chatFolders, string? homeFolder, string? defaultWriteFolder, FileWriteScope? scope = null) =>
         FileWriteRoots.Resolve(homeFolder, FolderList.Resolve(settings.Files.FixedFolders, homeFolder), chatFolders, WriteFolder.Resolve(settings.WriteFolderEntry, defaultWriteFolder, homeFolder), settings.Files.Exclusions, scope);
 
     /// <summary>
@@ -96,8 +96,8 @@ internal sealed class FileWritingAccess(FileWritingSettings settings, ChatThread
     /// <summary>
     /// Where the tools might write if the user had chosen other folders for the chat.
     /// </summary>
-    /// <param name="folders">The full paths of the folders.</param>
-    public FileWritingAccess WithChatFolders(IReadOnlyList<string> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders, isStandIn);
+    /// <param name="folders">The folders, each with what the AI may do there.</param>
+    public FileWritingAccess WithChatFolders(IReadOnlyList<ChatFolder> folders) => new(settings, chatThread, homeFolder, defaultWriteFolder, linuxPackageType, folders, isStandIn);
 
     /// <summary>
     /// Finds out what writing a file would do right now.

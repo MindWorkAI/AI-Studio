@@ -1,5 +1,6 @@
 using System.Text;
 
+using AIStudio.Tests.Tools.FileSearch;
 using AIStudio.Tools;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.FileWriting;
@@ -84,6 +85,90 @@ public sealed class FileWriteRootsTests
         {
             Assert.That(roots.WritableRoots.Select(root => root.FolderPath), Is.EqualTo(new[] { projects }));
             Assert.That(roots.WriteFolder?.FolderPath, Is.EqualTo(projects));
+        }
+    }
+
+    [Test]
+    public void AFolderOfTheChatForReadingOnlyIsKnownButNotWrittenInto()
+    {
+        var reading = this.CreateFolder("elsewhere", "Quellen ä 日本");
+        var writing = this.CreateFolder("elsewhere", "Projekte");
+        var roots = this.ResolveChatFolders([ChatFolders.Read(reading), ChatFolders.ReadAndWrite(writing)], null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(roots.KnownRoots.Select(root => root.Label), Is.EqualTo(new[] { "~", "Quellen ä 日本", "Projekte" }));
+            Assert.That(roots.WritableRoots.Select(root => root.Label), Is.EqualTo(new[] { "Projekte" }));
+            Assert.That(this.IssueOf(roots, "Quellen ä 日本/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.READ_ONLY_FOLDER));
+            Assert.That(this.IssueOf(roots, "Quellen ä 日本/neu/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.READ_ONLY_FOLDER));
+            Assert.That(this.IssueOf(roots, "Projekte/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.NONE));
+        }
+    }
+
+    [Test]
+    public void TheInnermostFolderOfTheChatDecides()
+    {
+        var outer = this.CreateFolder("elsewhere", "Projekte");
+        var middle = this.CreateFolder("elsewhere", "Projekte", "Quellen");
+        var inner = this.CreateFolder("elsewhere", "Projekte", "Quellen", "Entwürfe");
+        var roots = this.ResolveChatFolders([ChatFolders.ReadAndWrite(outer), ChatFolders.Read(middle), ChatFolders.ReadAndWrite(inner)], null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.IssueOf(roots, "Projekte/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.NONE));
+            Assert.That(this.IssueOf(roots, "Projekte/Quellen/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.READ_ONLY_FOLDER), "The label of the folder around it is no way in.");
+            Assert.That(this.IssueOf(roots, "Quellen/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.READ_ONLY_FOLDER));
+            Assert.That(this.IssueOf(roots, "Projekte/Quellen/Entwürfe/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.NONE));
+            Assert.That(roots.FindWritableRoot(Path.Combine(outer, "Berichte"))?.FolderPath, Is.EqualTo(outer));
+            Assert.That(roots.FindWritableRoot(Path.Combine(middle, "Archiv")), Is.Null);
+            Assert.That(roots.FindWritableRoot(inner)?.FolderPath, Is.EqualTo(inner));
+        }
+    }
+
+    [Test]
+    public void ALinkIsNoWayIntoAFolderForReadingOnly()
+    {
+        var writing = this.CreateFolder("elsewhere", "Projekte");
+        var reading = this.CreateFolder("elsewhere", "Projekte", "Quellen");
+        CreateLinkOrIgnore(() => Directory.CreateSymbolicLink(Path.Combine(writing, "Abkürzung"), reading));
+        var roots = this.ResolveChatFolders([ChatFolders.ReadAndWrite(writing), ChatFolders.Read(reading)], null);
+
+        Assert.That(this.IssueOf(roots, "Projekte/Abkürzung/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.READ_ONLY_FOLDER));
+    }
+
+    [Test]
+    public void TheWriteFolderIsNotWrittenIntoWhileTheChatOnlyReadsIt()
+    {
+        var folder = this.CreateFolder("elsewhere", "Ablage");
+        var closed = this.ResolveChatFolders([ChatFolders.Read(folder)], this.WriteFolderAt("elsewhere", "Ablage"));
+        var around = this.ResolveChatFolders([ChatFolders.Read(this.CreateFolder("elsewhere"))], this.WriteFolderAt("elsewhere", "Ablage"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(closed.WritableRoots, Is.Empty, "What the user chose for this chat comes before the settings.");
+            Assert.That(this.IssueOf(closed, "Ablage/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.READ_ONLY_FOLDER));
+            Assert.That(this.IssueOf(around, "elsewhere/Ablage/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.NONE), "A folder around the write folder does not close it.");
+            Assert.That(this.IssueOf(around, "elsewhere/Notiz.md"), Is.EqualTo(FileWriteTargetIssue.READ_ONLY_FOLDER));
+        }
+    }
+
+    [Test]
+    public void TheListOfAChatBeginsWithTheFoldersOfTheSettings()
+    {
+        this.CreateFolder("home", "Documents");
+        var writeFolder = this.WriteFolderAt("home", "Documents", "AI Studio");
+        var writeFolderPath = Path.Combine(this.homeFolder, "Documents", "AI Studio");
+        var projects = ChatFolders.ReadAndWrite(this.CreateFolder("elsewhere", "Projekte"));
+        var roots = this.ResolveChatFolders([projects], writeFolder);
+        var chosenHome = ChatFolders.ReadAndWrite(this.homeFolder);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(roots.FindFoldersOfSettings(readsFiles: true, writesFiles: true, [projects]), Is.EqualTo(new[] { ChatFolders.Read(this.homeFolder), ChatFolders.ReadAndWrite(writeFolderPath) }));
+            Assert.That(roots.FindFoldersOfSettings(readsFiles: true, writesFiles: false, [projects]), Is.EqualTo(new[] { ChatFolders.Read(this.homeFolder) }));
+            Assert.That(roots.FindFoldersOfSettings(readsFiles: false, writesFiles: true, [projects]), Is.EqualTo(new[] { ChatFolders.ReadAndWrite(writeFolderPath) }));
+            Assert.That(this.ResolveChatFolders([chosenHome], writeFolder).FindFoldersOfSettings(readsFiles: true, writesFiles: true, [chosenHome]), Is.EqualTo(new[] { ChatFolders.ReadAndWrite(writeFolderPath) }), "The home folder shows once, with the right it has in the chat.");
+            Assert.That(this.ResolveChatFolders([], this.WriteFolderAt("home")).FindFoldersOfSettings(readsFiles: true, writesFiles: true, []), Is.EqualTo(new[] { ChatFolders.ReadAndWrite(this.homeFolder) }), "A fixed folder which is the write folder as well shows once.");
         }
     }
 
@@ -349,7 +434,15 @@ public sealed class FileWriteRootsTests
         return target;
     }
 
-    private FileWriteRootSet Resolve(IReadOnlyList<string> chatFolders, FolderListEntry? writeFolder, IReadOnlyList<string>? exclusions = null) =>
+    private FileWriteTargetIssue IssueOf(FileWriteRootSet roots, string path)
+    {
+        FileWriteRoots.TryResolveTarget(roots, path, [], this.homeFolder, out _, out var issue);
+        return issue;
+    }
+
+    private FileWriteRootSet Resolve(IReadOnlyList<string> chatFolders, FolderListEntry? writeFolder, IReadOnlyList<string>? exclusions = null) => this.ResolveChatFolders([..chatFolders.Select(ChatFolders.ReadAndWrite)], writeFolder, exclusions);
+
+    private FileWriteRootSet ResolveChatFolders(IReadOnlyList<ChatFolder> chatFolders, FolderListEntry? writeFolder, IReadOnlyList<string>? exclusions = null) =>
         FileWriteRoots.Resolve(this.homeFolder, FolderList.Resolve([FolderList.HOME_FOLDER], this.homeFolder), chatFolders, writeFolder, exclusions ?? []);
 
     private FolderListEntry? WriteFolderAt(params string[] names) => WriteFolder.Resolve(Path.Combine([this.testRoot, ..names]), null, this.homeFolder);
