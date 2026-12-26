@@ -16941,6 +16941,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T3904244586"] = "Modellfähi
 -- Images
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T401363915"] = "Bilder"
 
+-- The selected model '{0}' is no longer available from this provider. Please select another model.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T4036720430"] = "Das ausgewählte Modell „{0}“ ist bei diesem Anbieter nicht mehr verfügbar. Bitte wählen Sie ein anderes Modell aus."
+
+-- The selected model '{0}' is no longer available from this provider. Please select another model.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T4036720430::INFORMAL"] = "Das ausgewählte Modell „{0}“ ist bei diesem Anbieter nicht mehr verfügbar. Bitte wähle ein anderes Modell aus."
+
 -- Context window in tokens
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T4083607555"] = "Kontextfenster in Token"
 
@@ -16973,6 +16979,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T504465522::INFORMAL"] = "Wi
 
 -- Always reasoning
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T641757736"] = "Immer schlussfolgernd (Denken)"
+
+-- The selected model '{0}' is no longer available from this provider. Your organization manages this provider, so please contact your IT department.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T708720945"] = "Das ausgewählte Modell „{0}“ ist bei diesem Anbieter nicht mehr verfügbar. Da dieser Anbieter von Ihrer Organisation verwaltet wird, wenden Sie sich bitte an Ihre IT-Abteilung."
+
+-- The selected model '{0}' is no longer available from this provider. Your organization manages this provider, so please contact your IT department.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T708720945::INFORMAL"] = "Das ausgewählte Modell „{0}“ ist bei diesem Anbieter nicht mehr verfügbar. Da dieser Anbieter von deiner Organisation verwaltet wird, wende dich bitte an deine IT-Abteilung."
 
 -- Host
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T808120719"] = "Host"

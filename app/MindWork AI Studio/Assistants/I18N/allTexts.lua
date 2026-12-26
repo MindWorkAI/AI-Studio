@@ -16939,6 +16939,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T3904244586"] = "Override Mo
 -- Images
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T401363915"] = "Images"
 
+-- The selected model '{0}' is no longer available from this provider. Please select another model.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T4036720430"] = "The selected model '{0}' is no longer available from this provider. Please select another model."
+
+-- The selected model '{0}' is no longer available from this provider. Please select another model.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T4036720430::INFORMAL"] = "The selected model '{0}' is no longer available from this provider. Please select another model."
+
 -- Context window in tokens
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T4083607555"] = "Context window in tokens"
 
@@ -16971,6 +16977,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T504465522::INFORMAL"] = "We
 
 -- Always reasoning
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T641757736"] = "Always reasoning"
+
+-- The selected model '{0}' is no longer available from this provider. Your organization manages this provider, so please contact your IT department.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T708720945"] = "The selected model '{0}' is no longer available from this provider. Your organization manages this provider, so please contact your IT department."
+
+-- The selected model '{0}' is no longer available from this provider. Your organization manages this provider, so please contact your IT department.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T708720945::INFORMAL"] = "The selected model '{0}' is no longer available from this provider. Your organization manages this provider, so please contact your IT department."
 
 -- Host
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::PROVIDERDIALOG::T808120719"] = "Host"

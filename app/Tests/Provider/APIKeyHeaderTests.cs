@@ -122,8 +122,11 @@ public sealed partial class APIKeyHeaderTests
         var provider = createProvider();
         var result = await provider.GetTextModels($"sk-proj{ZERO_WIDTH_SPACE}AbC123");
 
-        // Anthropic adds the models it knows anyway, so only the reason tells:
-        Assert.That(result.FailureReason, Is.EqualTo(ModelLoadFailureReason.INVALID_API_KEY_CHARACTERS));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.FailureReason, Is.EqualTo(ModelLoadFailureReason.INVALID_API_KEY_CHARACTERS));
+            Assert.That(result.Models, Is.Empty, "A model which the provider did not report itself may be retired there, so none is offered on our own account.");
+        }
     }
 
     private static IEnumerable<TestCaseData> ProvidersWhichEmbed()
