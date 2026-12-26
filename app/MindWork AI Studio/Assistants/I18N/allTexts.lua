@@ -7537,6 +7537,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTANALYSISPROGRESSVIEW::T
 -- External
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTANALYSISPROGRESSVIEW::T697638314"] = "External"
 
+-- The research with the selected tools failed: {0} The SWOT analysis continues without it.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTSHAREDRESEARCH::T1305620044"] = "The research with the selected tools failed: {0} The SWOT analysis continues without it."
+
+-- The research with the selected tools is incomplete: {0} The SWOT analysis continues with what the AI had found until then.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTSHAREDRESEARCH::T8776773"] = "The research with the selected tools is incomplete: {0} The SWOT analysis continues with what the AI had found until then."
+
 -- Find synonyms for the following word or phrase:
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SYNONYM::ASSISTANTSYNONYMS::T1793532807"] = "Find synonyms for the following word or phrase:"
 
