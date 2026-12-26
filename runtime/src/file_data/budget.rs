@@ -1,8 +1,9 @@
 //! The number of characters the app takes at most, see `CharacterBudget`.
 
 use std::num::NonZeroUsize;
-use crate::file_data::chunk::{carries_content, Chunk, contains_readable_text};
+use crate::file_data::chunk::{carries_content, Chunk, contains_readable_text, Metadata};
 use crate::file_data::error::{ExtractionError, ExtractionErrorCode};
+use crate::file_data::formulas::{FormulaCollector, RowFormulas};
 use crate::file_data::range::ResumePoint;
 
 /// How many characters of a document the app takes at most, counted as the app counts them.
@@ -36,11 +37,14 @@ pub(super) struct CharacterBudget {
 
     /// Where the first chunk with content which found no room lies.
     pub(super) first_left_out: ResumePoint,
+
+    /// The formulas of the rows which passed. They count as well, see `admit_formulas`.
+    pub(super) formulas: FormulaCollector,
 }
 
 impl CharacterBudget {
     pub(super) fn new(limit: Option<NonZeroUsize>, keeps_to_limit: bool) -> Self {
-        Self { limit, keeps_to_limit, spent: 0, left_out_content: false, first_left_out: ResumePoint::default() }
+        Self { limit, keeps_to_limit, spent: 0, left_out_content: false, first_left_out: ResumePoint::default(), formulas: FormulaCollector::default() }
     }
 
     /// Whether the app has all it takes. Never without a limit.
@@ -62,8 +66,12 @@ impl CharacterBudget {
     /// Once the budget is spent, the chunks after are left out. Without a limit, all of them pass,
     /// and nothing is counted. A budget which keeps to its limit cuts the chunk which crosses it,
     /// see `keeps_to_limit`.
-    pub(super) fn admit(&mut self, chunks: Vec<Chunk>) -> Vec<Chunk> {
+    pub(super) fn admit(&mut self, mut chunks: Vec<Chunk>) -> Vec<Chunk> {
         let Some(limit) = self.limit else {
+            for chunk in &mut chunks {
+                self.take_formulas_which_fit(chunk, usize::MAX);
+            }
+
             return chunks;
         };
 
@@ -83,20 +91,30 @@ impl CharacterBudget {
             let room = limit.get() - self.spent;
             let length = chunk.content.encode_utf16().count();
             if length <= room {
-                self.spent += length;
-                admitted.push(chunk);
+                if self.admit_formulas(&mut chunk, room - length) {
+                    self.spent += length;
+                    admitted.push(chunk);
+                } else {
+                    self.spent = limit.get();
+                }
+
                 continue;
             }
 
             //
             // Nothing may follow the cut, not even a short chunk which would still fit: the app
             // goes on behind what it received of the unit of this chunk, and would miss the rest.
+            // The formulas of a row which is cut come with its rest.
             //
             let rest = chunk.content.split_off(cut_index_within(&chunk.content, room));
             self.spent = limit.get();
-            if contains_readable_text(&rest) && !self.left_out_content {
-                self.left_out_content = true;
-                self.first_left_out = ResumePoint::of(&chunk);
+            if contains_readable_text(&rest) {
+                if !self.left_out_content {
+                    self.left_out_content = true;
+                    self.first_left_out = ResumePoint::of(&chunk);
+                }
+            } else {
+                self.take_formulas_which_fit(&mut chunk, 0);
             }
 
             if !chunk.content.is_empty() {
@@ -107,12 +125,54 @@ impl CharacterBudget {
         admitted
     }
 
+    /// Counts the formulas of a row whose text fits, with the room the text leaves.
+    ///
+    /// Returns `false` when they do not fit. The part then ends in front of the row, so that the app
+    /// receives the formulas of every row it receives. Only the first row of a part passes without them,
+    /// and the app learns that some are missing: otherwise, no part could ever get past that row.
+    fn admit_formulas(&mut self, chunk: &mut Chunk, room: usize) -> bool {
+        if self.spent == 0 {
+            self.spent = self.take_formulas_which_fit(chunk, room);
+            return true;
+        }
+
+        let Some((sheet_name, _, formulas)) = formulas_of(chunk) else {
+            return true;
+        };
+
+        if let Some(cost) = self.formulas.take(&sheet_name, formulas, room) {
+            self.spent += cost;
+            return true;
+        }
+
+        if !self.left_out_content {
+            self.left_out_content = true;
+            self.first_left_out = ResumePoint::of(chunk);
+        }
+
+        false
+    }
+
+    /// Takes the formulas of a row as far as they fit, and returns how many characters they take.
+    fn take_formulas_which_fit(&mut self, chunk: &mut Chunk, room: usize) -> usize {
+        formulas_of(chunk).map_or(0, |(sheet_name, row_number, formulas)| self.formulas.take_what_fits(&sheet_name, row_number, formulas, room))
+    }
+
     /// Notes a chunk which the app does not receive, for the unit where the part goes on.
     fn note_left_out(&mut self, chunk: &Chunk) {
         if carries_content(chunk) && !self.left_out_content {
             self.left_out_content = true;
             self.first_left_out = ResumePoint::of(chunk);
         }
+    }
+}
+
+/// Takes the formulas off a row, with the name of its sheet and its number, if it carries any.
+fn formulas_of(chunk: &mut Chunk) -> Option<(String, usize, RowFormulas)> {
+    let formulas = chunk.formulas.take()?;
+    match &chunk.metadata {
+        Metadata::Spreadsheet { sheet_name, row_number } => Some((sheet_name.clone(), *row_number, *formulas)),
+        _ => None,
     }
 }
 
@@ -153,7 +213,6 @@ pub(super) fn content_shortened_notice() -> ExtractionError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::file_data::chunk::Metadata;
 
     /// The budget never counts more than the app does: UTF-16 units and a line break per chunk of
     /// text, and nothing for what is no text or nothing but whitespace.

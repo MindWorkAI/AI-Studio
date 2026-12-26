@@ -1,15 +1,21 @@
 //! Reading workbooks row by row, each row as a line of CSV.
 
+mod formulas;
+
 use std::ops::ControlFlow;
+use std::sync::Arc;
 use crate::file_data::chunk::{Chunk, ChunkStream, Metadata, readable_character_count, ReadUnit, Result};
 use crate::file_data::error::{classify_io_error, ExtractionError, ExtractionErrorCode};
+use crate::file_data::formulas::{CellPosition, DefinedNames};
 use crate::file_data::range::{LeadIn, ReadRange};
 use crate::prompt_injection::{CONTEXT_BYTES, sanitize_text_as, TextKind};
-use calamine::{Data, DataRef, Error as CalamineError, open_workbook_auto, Reader, Sheets, Xlsb, Xlsx, XlsxError};
+use calamine::{Data, DataRef, Error as CalamineError, open_workbook_auto, Reader, Sheets, Xlsb, Xlsx, XlsxError, XlsxFormulaMetadata};
 use log::{debug, warn};
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 use unicode_normalization::UnicodeNormalization;
+
+use formulas::{FormulaRows, MarkedRows, rows_with_formulas, SheetFormulas};
 
 /// Classifies a spreadsheet failure, so an unreadable file, e.g. on a network share which went
 /// away, is not reported as a corrupt workbook.
@@ -48,11 +54,31 @@ struct SheetSender<'a> {
 
     /// The number of the last row sent, 0 before the first one.
     last_row_number: usize,
+
+    /// The names of the workbook, when the app asks for its formulas.
+    names: Option<Arc<DefinedNames>>,
+
+    /// The formulas of the sheet, from the moment its first row is read.
+    formulas: Option<SheetFormulas>,
 }
 
 impl<'a> SheetSender<'a> {
     fn new(tx: &'a mpsc::Sender<Result<Chunk>>, sheet_name: &'a str, shown_name: &'a str, range: &'a ReadRange) -> Self {
-        Self { tx, sheet_name, shown_name, range, lead_in: LeadIn::default(), number_of_characters: 0, number_of_rows: 0, last_row_number: 0 }
+        Self { tx, sheet_name, shown_name, range, lead_in: LeadIn::default(), number_of_characters: 0, number_of_rows: 0, last_row_number: 0, names: None, formulas: None }
+    }
+
+    /// Lets the formulas of the sheet go along with its rows, when the app asks for them. `hidden` are
+    /// the rows which hold some that cannot be shown.
+    fn expect_formulas(&mut self, layout: SheetLayout, hidden: MarkedRows) {
+        self.formulas = self.names.clone().map(|names| SheetFormulas::new(names, layout, hidden));
+    }
+
+    /// Notes the formula of a cell until its row is sent.
+    fn note_formula(&mut self, position: CellPosition, formula: XlsxFormulaMetadata, first_row_index: u32) {
+        let is_wanted = self.use_of_row(position.row, first_row_index) == RowUse::Send && !self.range.is_behind(position.row as usize + 1);
+        if let Some(formulas) = &mut self.formulas {
+            formulas.note(position, formula, is_wanted);
+        }
     }
 
     /// What becomes of the row of the given index, counted from 0 as calamine counts. The app takes
@@ -110,12 +136,14 @@ impl<'a> SheetSender<'a> {
         self.use_of_row(last_row_index, first_row_index) != RowUse::Skip || self.send(String::new(), last_row_index as usize + 1)
     }
 
+    /// A chunk of the sheet.
+    fn chunk_of(&self, content: String, row_number: usize) -> Chunk {
+        Chunk::new(content, Metadata::Spreadsheet { sheet_name: self.shown_name.to_string(), row_number })
+    }
+
     /// Sends a chunk of the sheet, and returns `false` once nobody listens anymore.
     fn send(&self, content: String, row_number: usize) -> bool {
-        self.tx.blocking_send(Ok(Chunk::new(content, Metadata::Spreadsheet {
-            sheet_name: self.shown_name.to_string(),
-            row_number,
-        }))).is_ok()
+        self.tx.blocking_send(Ok(self.chunk_of(content, row_number))).is_ok()
     }
 
     /// Row 0 is the fence in front of the first row.
@@ -148,7 +176,9 @@ impl<'a> SheetSender<'a> {
         // first row.
         //
         self.last_row_number = row_index as usize + 1;
-        self.send(cells.join(","), self.last_row_number)
+        let mut chunk = self.chunk_of(cells.join(","), self.last_row_number);
+        chunk.formulas = self.formulas.as_mut().and_then(|formulas| formulas.of_row(row_index, self.range));
+        self.tx.blocking_send(Ok(chunk)).is_ok()
     }
 }
 
@@ -177,10 +207,19 @@ enum SheetOutcome {
 /// Takes the position of a cell, as row and column counted from 0, and its value. Breaks to stop.
 type CellVisitor<'a> = dyn FnMut((u32, u32), &DataRef<'_>) -> ControlFlow<()> + 'a;
 
+/// Takes what a `CellVisitor` takes, and the formula of the cell, if it holds one.
+type FormulaCellVisitor<'a> = dyn FnMut((u32, u32), &DataRef<'_>, Option<XlsxFormulaMetadata>) -> ControlFlow<()> + 'a;
+
 /// A workbook whose sheets can be read cell by cell, without holding all cells of a sheet.
-pub(in crate::file_data) trait CellByCellWorkbook {
+pub(in crate::file_data) trait CellByCellWorkbook: FormulaRows {
     /// Hands each cell of a sheet to `visit`, in the order the file stores them, until `visit` breaks.
     fn visit_cells(&mut self, sheet_name: &str, visit: &mut CellVisitor<'_>) -> std::result::Result<(), CalamineError>;
+
+    /// Hands each cell to `visit` as `visit_cells` does, with the text of its formula. Returns `None`
+    /// for a format which stores no formula as text.
+    fn visit_cells_with_formulas(&mut self, _sheet_name: &str, _visit: &mut FormulaCellVisitor<'_>) -> Option<std::result::Result<(), CalamineError>> {
+        None
+    }
 }
 
 impl<RS: std::io::Read + std::io::Seek> CellByCellWorkbook for Xlsx<RS> {
@@ -201,6 +240,26 @@ impl<RS: std::io::Read + std::io::Seek> CellByCellWorkbook for Xlsx<RS> {
         }
 
         Ok(())
+    }
+
+    fn visit_cells_with_formulas(&mut self, sheet_name: &str, visit: &mut FormulaCellVisitor<'_>) -> Option<std::result::Result<(), CalamineError>> {
+        let mut cells = match self.worksheet_cells_reader(sheet_name) {
+            Ok(cells) => cells,
+            Err(XlsxError::NotAWorksheet(_)) => return Some(Ok(())),
+            Err(error) => return Some(Err(CalamineError::Xlsx(error))),
+        };
+
+        loop {
+            let cell = match cells.next_cell_with_formula_metadata() {
+                Ok(Some(cell)) => cell,
+                Ok(None) => return Some(Ok(())),
+                Err(error) => return Some(Err(CalamineError::Xlsx(error))),
+            };
+
+            if visit(cell.pos, &cell.value, cell.formula).is_break() {
+                return Some(Ok(()));
+            }
+        }
     }
 }
 
@@ -243,21 +302,55 @@ pub(in crate::file_data) struct SheetLayout {
 /// Finds the bounds of a sheet as `worksheet_range` of calamine does, `None` for a sheet without
 /// any cell with content.
 pub(in crate::file_data) fn sheet_layout(workbook: &mut dyn CellByCellWorkbook, sheet_name: &str) -> std::result::Result<Option<SheetLayout>, CalamineError> {
-    let mut layout: Option<SheetLayout> = None;
-    let mut previous_position = None;
-
+    let mut finder = LayoutFinder::default();
     workbook.visit_cells(sheet_name, &mut |position, value| {
+        finder.add(position, value);
+        ControlFlow::Continue(())
+    })?;
+
+    Ok(finder.layout)
+}
+
+/// Finds the bounds of a sheet as `sheet_layout` does, reading the formulas of its cells on the way.
+///
+/// Returns `None` when the formulas cannot be read: the format stores none as text, or calamine fails at
+/// one of them, which must not cost the app the rows of the sheet.
+fn sheet_layout_with_formulas(workbook: &mut dyn CellByCellWorkbook, sheet_name: &str) -> Option<SheetLayout> {
+    let mut finder = LayoutFinder::default();
+    let result = workbook.visit_cells_with_formulas(sheet_name, &mut |position, value, _| {
+        finder.add(position, value);
+        ControlFlow::Continue(())
+    })?;
+
+    match result {
+        Ok(()) => finder.layout,
+        Err(e) => {
+            warn!("The formulas of the sheet '{sheet_name}' could not be read: {e}");
+            None
+        },
+    }
+}
+
+/// Finds the bounds of a sheet from its cells, in the order of the file.
+#[derive(Default)]
+struct LayoutFinder {
+    layout: Option<SheetLayout>,
+    previous_position: Option<(u32, u32)>,
+}
+
+impl LayoutFinder {
+    fn add(&mut self, position: (u32, u32), value: &DataRef<'_>) {
         // calamine leaves empty cells out, so they do not widen the sheet either:
         if matches!(value, DataRef::Empty) {
-            return ControlFlow::Continue(());
+            return;
         }
 
         // A cell at the same position twice counts as out of order, too: calamine keeps the later one.
-        let in_order = previous_position.is_none_or(|previous| position > previous);
-        previous_position = Some(position);
+        let in_order = self.previous_position.is_none_or(|previous| position > previous);
+        self.previous_position = Some(position);
 
         let (row, column) = position;
-        layout = Some(match layout {
+        self.layout = Some(match self.layout {
             None => SheetLayout { first_row: row, last_row: row, first_column: column, last_column: column, in_order },
             Some(layout) => SheetLayout {
                 first_row: layout.first_row.min(row),
@@ -267,25 +360,27 @@ pub(in crate::file_data) fn sheet_layout(workbook: &mut dyn CellByCellWorkbook, 
                 in_order: layout.in_order && in_order,
             },
         });
-
-        ControlFlow::Continue(())
-    })?;
-
-    Ok(layout)
+    }
 }
 
-/// Sends the rows of a sheet whose cells the file stores row by row, one row at a time.
+/// Sends the rows of a sheet whose cells the file stores row by row, one row at a time, and their
+/// formulas with them when `with_formulas` is set.
 ///
 /// Every row spans all columns of the sheet, and the empty rows in between are sent as well, exactly
 /// as `Range::rows` of calamine yields them. Returns `false` once nobody listens anymore.
-fn send_rows_in_order(workbook: &mut dyn CellByCellWorkbook, layout: SheetLayout, sheet: &mut SheetSender<'_>) -> std::result::Result<bool, CalamineError> {
+fn send_rows_in_order(workbook: &mut dyn CellByCellWorkbook, layout: SheetLayout, sheet: &mut SheetSender<'_>, with_formulas: bool) -> std::result::Result<bool, CalamineError> {
     let width = (layout.last_column - layout.first_column) as usize + 1;
     let mut row = vec![String::new(); width];
     let mut row_index = layout.first_row;
     let mut listening = true;
 
     let sheet_name = sheet.sheet_name;
-    workbook.visit_cells(sheet_name, &mut |(cell_row, cell_column), value| {
+    let mut visit = |(cell_row, cell_column): (u32, u32), value: &DataRef<'_>, formula: Option<XlsxFormulaMetadata>| {
+        // The file may hold no result for a formula, so it is noted ahead of the check for an empty cell:
+        if let Some(formula) = formula {
+            sheet.note_formula(CellPosition { row: cell_row, column: cell_column }, formula, layout.first_row);
+        }
+
         if matches!(value, DataRef::Empty) {
             return ControlFlow::Continue(());
         }
@@ -312,7 +407,13 @@ fn send_rows_in_order(workbook: &mut dyn CellByCellWorkbook, layout: SheetLayout
         }
 
         ControlFlow::Continue(())
-    })?;
+    };
+
+    let cells_with_formulas = if with_formulas { workbook.visit_cells_with_formulas(sheet_name, &mut visit) } else { None };
+    match cells_with_formulas {
+        Some(result) => result?,
+        None => workbook.visit_cells(sheet_name, &mut |position, value| visit(position, value, None))?,
+    }
 
     // The last row, which no further cell completed:
     while listening && row_index <= layout.last_row {
@@ -330,7 +431,8 @@ fn send_rows_in_order(workbook: &mut dyn CellByCellWorkbook, layout: SheetLayout
 /// Returns `None` when the sheet has to be read as a whole instead: its file stores the cells out of
 /// order, which calamine allows for, or it holds no cell with content, which costs nothing either.
 fn send_sheet_row_by_row(workbook: &mut dyn CellByCellWorkbook, sheet: &mut SheetSender<'_>) -> Option<SheetOutcome> {
-    let layout = match sheet_layout(workbook, sheet.sheet_name) {
+    let layout_with_formulas = if sheet.names.is_some() { sheet_layout_with_formulas(workbook, sheet.sheet_name) } else { None };
+    let layout = match layout_with_formulas.map_or_else(|| sheet_layout(workbook, sheet.sheet_name), |layout| Ok(Some(layout))) {
         Ok(Some(layout)) if layout.in_order => layout,
         Ok(Some(_)) => {
             debug!("The file stores the cells of the sheet '{name}' out of order, so the sheet is read as a whole.", name = sheet.sheet_name);
@@ -341,11 +443,17 @@ fn send_sheet_row_by_row(workbook: &mut dyn CellByCellWorkbook, sheet: &mut Shee
         Err(e) => return Some(SheetOutcome::Failed(e)),
     };
 
+    let with_formulas = layout_with_formulas.is_some();
+    if sheet.names.is_some() {
+        let hidden = if with_formulas { MarkedRows::default() } else { rows_with_formulas(workbook, sheet.sheet_name, sheet.range) };
+        sheet.expect_formulas(layout, hidden);
+    }
+
     if !sheet.open_fence() {
         return Some(SheetOutcome::NobodyListens);
     }
 
-    let rows = send_rows_in_order(workbook, layout, sheet);
+    let rows = send_rows_in_order(workbook, layout, sheet, with_formulas);
     Some(match rows {
         Ok(false) => SheetOutcome::NobodyListens,
         Ok(true) if sheet.close_fence() => SheetOutcome::Sent,
@@ -363,6 +471,11 @@ fn send_whole_sheet<RS: std::io::Read + std::io::Seek>(workbook: &mut Sheets<RS>
         Ok(range) => range,
         Err(e) => return SheetOutcome::Failed(e),
     };
+
+    if sheet.names.is_some() && let (Some((first_row, first_column)), Some((last_row, last_column))) = (range.start(), range.end()) {
+        let hidden = rows_with_formulas(workbook, sheet.sheet_name, sheet.range);
+        sheet.expect_formulas(SheetLayout { first_row, last_row, first_column, last_column, in_order: false }, hidden);
+    }
 
     if !sheet.open_fence() {
         return SheetOutcome::NobodyListens;
@@ -495,6 +608,7 @@ pub(in crate::file_data) async fn stream_spreadsheet_as_csv(file_path: &str, ran
             },
         };
 
+        let names = range.with_formulas.then(|| Arc::new(DefinedNames::of(workbook.defined_names())));
         let mut number_of_sheets = 0;
         let mut number_of_rows = 0;
         let mut number_of_characters = 0;
@@ -503,6 +617,7 @@ pub(in crate::file_data) async fn stream_spreadsheet_as_csv(file_path: &str, ran
             let sheet_name = &sheet_names[index];
             let shown_name = &shown_names[index];
             let mut sheet = SheetSender::new(&tx, sheet_name, shown_name, &range);
+            sheet.names = names.clone();
 
             //
             // XLSX and XLSB sheets are read row by row. calamine would gather all cells of a sheet

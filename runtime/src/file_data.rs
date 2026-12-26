@@ -10,11 +10,13 @@
 //! - `readers`: one module for each kind of file.
 //! - `pipeline` and `budget`: the way from a reader to the app, through the filter, up to the number of
 //!   characters the app takes.
+//! - `formulas`: the formulas of a workbook, which come along only when the app asks for them.
 //! - `outline` and `search`: the other two routes, which use the same readers.
 
 mod budget;
 mod chunk;
 mod error;
+mod formulas;
 pub mod outline;
 pub mod phrases;
 mod pipeline;
