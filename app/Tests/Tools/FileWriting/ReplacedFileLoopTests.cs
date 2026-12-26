@@ -170,7 +170,7 @@ public sealed class ReplacedFileLoopTests : ToolRegistryTestBase
         public IReadOnlyList<string> RecordedRequestTexts => [];
 
         /// <inheritdoc />
-        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
         {
             await Task.Yield();
             var toolIds = this.round < rounds.Length ? rounds[this.round] : [];

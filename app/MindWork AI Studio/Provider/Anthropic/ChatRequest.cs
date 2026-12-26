@@ -23,14 +23,24 @@ public record struct ChatRequest(
 )
 {
     /// <summary>
-    /// The tools the model may call, or null when it should answer without them.
+    /// The tools of the conversation, or null when it has none.
     /// </summary>
     /// <remarks>
     /// Omitted from the request when null: sending an empty list is not the same as sending no
-    /// tools at all, and the final round of a tool conversation has to offer none.
+    /// tools at all. The final round of a tool conversation still sends its tools, see <see cref="ToolChoice"/>.
     /// </remarks>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IList<AnthropicTool>? Tools { get; set; }
+
+    /// <summary>
+    /// Whether the model may call the tools, or null to leave that to the model.
+    /// </summary>
+    /// <remarks>
+    /// The way to forbid tool calls in a running conversation: newer models check the thinking of earlier
+    /// rounds against the tools it came with, but not against this choice. It only goes along with tools.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AnthropicToolChoice? ToolChoice { get; set; }
 
     //
     // Attention: The "required" modifier is not supported for [JsonExtensionData], and neither is init: the source

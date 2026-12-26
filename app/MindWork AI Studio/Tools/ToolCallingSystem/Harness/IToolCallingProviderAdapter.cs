@@ -25,10 +25,14 @@ public interface IToolCallingProviderAdapter
     /// reaches them through the deltas, and through them only.
     /// </remarks>
     /// <param name="finalResponseInstruction">
-    /// When set, the instruction telling the model that no more tools are available. The adapter
-    /// appends it to the system prompt for this round only.
+    /// When set, the instruction telling the model that no more tools are available. It belongs to
+    /// the request of this round only. The adapter decides where it goes: a provider which checks
+    /// the thinking of earlier rounds against the system prompt gets it as a message at the end.
     /// </param>
-    /// <param name="includeTools">Whether the tools may be offered in this round.</param>
+    /// <param name="mayCallTools">
+    /// Whether the model may call tools in this round. When it may not, the adapter decides whether
+    /// the request leaves the tools out or keeps them and forbids their use.
+    /// </param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>
     /// The events of this round: any number of TEXT_DELTA events, closed by one ROUND_COMPLETED
@@ -49,7 +53,7 @@ public interface IToolCallingProviderAdapter
     /// a provider may refuse one whose tools or system prompt changed after the model thought about
     /// them.
     /// </returns>
-    public IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, CancellationToken token = default);
+    public IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, CancellationToken token = default);
 
     /// <summary>
     /// Records the model's turn from the round just executed, so that the next round sees it.

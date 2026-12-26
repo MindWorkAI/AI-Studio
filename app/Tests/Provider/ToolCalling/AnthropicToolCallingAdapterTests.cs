@@ -4,6 +4,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
 using AIStudio.Provider.OpenAI;
+using AIStudio.Tests.Serialization;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
@@ -12,8 +13,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AIStudio.Tests.Provider.ToolCalling;
 
 /// <summary>
-/// Checks what a round of a tool calling conversation with Anthropic passes on about its cost, and that nothing of an
-/// answer is used which Anthropic itself calls unusable.
+/// Checks what a round of a tool calling conversation with Anthropic passes on about its cost, that nothing of an
+/// answer is used which Anthropic itself calls unusable, and that the final round leaves the conversation unchanged.
 /// </summary>
 /// <remarks>
 /// Every round is a request of its own, and every one of them states at its start what it carried.
@@ -26,6 +27,7 @@ public sealed class AnthropicToolCallingAdapterTests
 {
     private const string MESSAGE_START = """{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"usage":{"input_tokens":1200,"output_tokens":1}}}""";
     private const string MESSAGE_STOP = """{"type":"message_stop"}""";
+    private const string FINAL_INSTRUCTION = "No more tools are available. Provide the best possible final answer.";
     private const string SCHEMA_ENFORCEMENT_FAILED = """{"type":"message_delta","delta":{"stop_reason":"schema_enforcement_failed","stop_sequence":null,"stop_details":null},"usage":{"output_tokens":20}}""";
 
     /// <summary>
@@ -261,6 +263,151 @@ public sealed class AnthropicToolCallingAdapterTests
         }
     }
 
+    [Test]
+    public async Task TheFinalRoundOnlyAddsToTheRequestBefore()
+    {
+        //
+        // The thinking of the round before goes back as well, and newer models refuse it once the system prompt, the
+        // tools, or an earlier message changed. So the request before has to be found in the final one, part by part.
+        //
+        var requests = new List<string>();
+        var adapter = RecordingAdapter(requests, OfferedTools(), [], TOOL_ROUND, TOOL_ROUND, ANSWER_ROUND);
+        await RunToolRound(adapter);
+        await RunToolRound(adapter);
+        await Events(adapter, FINAL_INSTRUCTION);
+
+        using var requestBefore = JsonDocument.Parse(requests[1]);
+        using var finalRequest = JsonDocument.Parse(requests[2]);
+        var before = requestBefore.RootElement;
+        var final = finalRequest.RootElement;
+        var messagesBefore = before.GetProperty("messages").EnumerateArray().Select(message => message.GetRawText()).ToList();
+        var finalMessages = final.GetProperty("messages").EnumerateArray().ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(final.GetProperty("system").GetRawText(), Is.EqualTo(before.GetProperty("system").GetRawText()));
+            Assert.That(final.GetProperty("tools").GetRawText(), Is.EqualTo(before.GetProperty("tools").GetRawText()));
+            Assert.That(final.GetProperty("tools").GetArrayLength(), Is.EqualTo(1));
+            Assert.That(finalMessages.Take(messagesBefore.Count).Select(message => message.GetRawText()), Is.EqualTo(messagesBefore));
+            Assert.That(before.TryGetProperty("tool_choice", out _), Is.False, "As long as the model may call tools, the choice is its own.");
+            Assert.That(final.GetProperty("tool_choice").GetRawText(), Is.EqualTo("""{"type":"none"}"""));
+        }
+
+        //
+        // What is new: the turn of the model with its thinking, the results, and behind them the instruction. Anthropic
+        // refuses text which stands before the results.
+        //
+        var added = finalMessages.Skip(messagesBefore.Count).ToList();
+        Assert.That(added.Select(message => message.GetProperty("role").GetString()), Is.EqualTo(new[] { "assistant", "user", "user" }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(added[0].GetRawText(), Does.Contain("c3ludGhldGlj"), "Without the thinking, this test would check nothing.");
+            Assert.That(added[1].GetProperty("content").EnumerateArray().Select(block => block.GetProperty("type").GetString()), Is.All.EqualTo("tool_result"));
+            Assert.That(added[2].GetProperty("content").GetString(), Is.EqualTo(FINAL_INSTRUCTION));
+        }
+    }
+
+    [Test]
+    public async Task TheToolChoiceOfTheProviderSettingsHoldsUntilTheFinalRound()
+    {
+        //
+        // Somebody set a tool choice in the additional API parameters, e.g., to get one call at a time. Next to ours, the
+        // final request would name it twice.
+        //
+        var requests = new List<string>();
+        var apiParameters = new Dictionary<string, object>
+        {
+            ["tool_choice"] = new Dictionary<string, object> { ["type"] = "auto", ["disable_parallel_tool_use"] = true },
+            ["top_k"] = 40,
+        };
+
+        var adapter = RecordingAdapter(requests, OfferedTools(), apiParameters, TOOL_ROUND, ANSWER_ROUND);
+        await RunToolRound(adapter);
+        await Events(adapter, FINAL_INSTRUCTION);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolChoices(requests[0]), Is.EqualTo(new[] { """{"type":"auto","disable_parallel_tool_use":true}""" }));
+            Assert.That(ToolChoices(requests[1]), Is.EqualTo(new[] { """{"type":"none"}""" }));
+            Assert.That(requests[1], Does.Contain("\"top_k\":40"), "The other parameters stay.");
+            Assert.That(apiParameters, Has.Count.EqualTo(2), "The parameters of the caller stay as they are.");
+        }
+    }
+
+    [Test]
+    public async Task ASecondAttemptAtTheFinalRoundSendsTheSameRequest()
+    {
+        var requests = new List<string>();
+        var adapter = RecordingAdapter(requests, OfferedTools(), [], TOOL_ROUND, Unusable(TEXT_BLOCK), ANSWER_ROUND);
+        await RunToolRound(adapter);
+        await Events(adapter, FINAL_INSTRUCTION);
+        await Events(adapter, FINAL_INSTRUCTION);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(requests, Has.Count.EqualTo(3));
+            Assert.That(requests[1], Does.Contain(FINAL_INSTRUCTION));
+            Assert.That(requests[2], Is.EqualTo(requests[1]), "The instruction must not add up.");
+        }
+    }
+
+    [Test]
+    public async Task WithoutToolsThereIsNothingToForbid()
+    {
+        // Anthropic refuses a tool choice without tools:
+        var requests = new List<string>();
+        await Events(RecordingAdapter(requests, ANSWER_ROUND), FINAL_INSTRUCTION);
+
+        Assert.That(requests[0], Does.Not.Contain("tool_choice").And.Not.Contain("\"tools\""));
+    }
+
+    [Test]
+    public async Task TheLoopGetsTheFinalAnswerOnceTheToolCallsAreUsedUp()
+    {
+        //
+        // The loop and the adapter together, from the first call to the answer after the last one.
+        //
+        var requests = new List<string>();
+        var adapter = RecordingAdapter(requests, OfferedTools(), [], [..Enumerable.Repeat(TOOL_ROUND, ToolSelectionRules.MAX_TOOL_CALLS), ANSWER_ROUND]);
+        var answer = new ContentText { InitialRemoteWait = true };
+        var loop = new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance);
+        await foreach (var chunk in loop.RunAsync(adapter, LoopContext()))
+            answer.ApplyStreamChunk(chunk, "claude-test", 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(requests, Has.Count.EqualTo(ToolSelectionRules.MAX_TOOL_CALLS + 1));
+            Assert.That(requests.SkipLast(1), Has.None.Contains("tool_choice"));
+            Assert.That(ToolChoices(requests[^1]), Is.EqualTo(new[] { """{"type":"none"}""" }));
+            Assert.That(requests[^1], Does.Contain(ToolSelectionRules.GetMaxToolCallsFinalResponseInstruction()));
+            Assert.That(answer.Text, Is.EqualTo("It is sunny."));
+        }
+    }
+
+    /// <summary>
+    /// Every tool choice a request names, which must never be more than one.
+    /// </summary>
+    private static List<string> ToolChoices(string request)
+    {
+        using var json = JsonDocument.Parse(request);
+        return json.RootElement.EnumerateObject().Where(property => property.NameEquals("tool_choice")).Select(property => property.Value.GetRawText()).ToList();
+    }
+
+    /// <summary>
+    /// The tools a request offers: a single one, the web search which the rounds above call.
+    /// </summary>
+    private static List<AnthropicTool> OfferedTools() => [ProviderToolAdapters.ToAnthropicTool(JsonSampleRequests.Tool())];
+
+    /// <summary>
+    /// Runs a round which calls a tool, and records the call and its result, as the loop does it.
+    /// </summary>
+    private static async Task RunToolRound(AnthropicToolCallingAdapter adapter)
+    {
+        await Events(adapter);
+        adapter.RecordAssistantTurn();
+        adapter.RecordToolResult("toolu_1", "Sunny, 24 degrees.");
+    }
+
     /// <summary>
     /// Builds the stream of an answer which failed its schema.
     /// </summary>
@@ -270,10 +417,12 @@ public sealed class AnthropicToolCallingAdapterTests
     /// <summary>
     /// Runs the next round and returns all its events.
     /// </summary>
-    private static async Task<List<ToolCallingStreamEvent>> Events(AnthropicToolCallingAdapter adapter)
+    /// <param name="adapter">The adapter which runs it.</param>
+    /// <param name="finalResponseInstruction">The instruction of the final round, in which the model may call no more tools; null for every other round.</param>
+    private static async Task<List<ToolCallingStreamEvent>> Events(AnthropicToolCallingAdapter adapter, string? finalResponseInstruction = null)
     {
         var events = new List<ToolCallingStreamEvent>();
-        await foreach (var streamEvent in adapter.ExecuteRoundAsync(null, true))
+        await foreach (var streamEvent in adapter.ExecuteRoundAsync(finalResponseInstruction, finalResponseInstruction is null))
             events.Add(streamEvent);
 
         return events;
@@ -317,10 +466,19 @@ public sealed class AnthropicToolCallingAdapterTests
     /// </summary>
     /// <param name="requests">Gets the JSON of every request.</param>
     /// <param name="rounds">The payloads of each round.</param>
-    private static AnthropicToolCallingAdapter RecordingAdapter(List<string> requests, params string[][] rounds)
+    private static AnthropicToolCallingAdapter RecordingAdapter(List<string> requests, params string[][] rounds) => RecordingAdapter(requests, [], [], rounds);
+
+    /// <summary>
+    /// Builds an adapter which offers tools, and whose requests are answered and kept in the same way.
+    /// </summary>
+    /// <param name="requests">Gets the JSON of every request.</param>
+    /// <param name="offeredTools">The tools of the conversation.</param>
+    /// <param name="apiParameters">The additional API parameters from the settings of the provider.</param>
+    /// <param name="rounds">The payloads of each round.</param>
+    private static AnthropicToolCallingAdapter RecordingAdapter(List<string> requests, List<AnthropicTool> offeredTools, Dictionary<string, object> apiParameters, params string[][] rounds)
     {
         var nextRound = 0;
-        return new(new Model("claude-test", null), [new TextMessage("How is the weather?", "user")], "You are a helpful assistant.", 1024, new Dictionary<string, object>(), [], (request, streamEnd, token) =>
+        return new(new Model("claude-test", null), [new TextMessage("How is the weather?", "user")], "You are a helpful assistant.", 1024, apiParameters, offeredTools, (request, streamEnd, token) =>
         {
             requests.Add(JsonSerializer.Serialize(request, ProviderJsonOptions.OPTIONS));
             return ScriptedStream.Lines(rounds[nextRound++], streamEnd, token);

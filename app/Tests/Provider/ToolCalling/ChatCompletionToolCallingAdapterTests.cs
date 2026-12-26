@@ -87,7 +87,7 @@ public sealed class ChatCompletionToolCallingAdapterTests
     [Test]
     public async Task ARoundWhichOffersToolsAsksForOneCallAtATime()
     {
-        Assert.That(await SentRequest(mayAskForSequentialToolCalls: true, includeTools: true), Does.Contain("\"parallel_tool_calls\":false"));
+        Assert.That(await SentRequest(mayAskForSequentialToolCalls: true, mayCallTools: true), Does.Contain("\"parallel_tool_calls\":false"));
     }
 
     [Test]
@@ -97,13 +97,13 @@ public sealed class ChatCompletionToolCallingAdapterTests
         // Hugging Face answers the question with a bad request. Its models may then ask for several
         // calls at once, which the loop works through one by one anyway.
         //
-        Assert.That(await SentRequest(mayAskForSequentialToolCalls: false, includeTools: true), Does.Not.Contain("parallel_tool_calls"));
+        Assert.That(await SentRequest(mayAskForSequentialToolCalls: false, mayCallTools: true), Does.Not.Contain("parallel_tool_calls"));
     }
 
     [Test]
     public async Task ARoundWithoutToolsDoesNotAskAboutToolCalls()
     {
-        Assert.That(await SentRequest(mayAskForSequentialToolCalls: true, includeTools: false), Does.Not.Contain("parallel_tool_calls"));
+        Assert.That(await SentRequest(mayAskForSequentialToolCalls: true, mayCallTools: false), Does.Not.Contain("parallel_tool_calls"));
     }
 
     [Test]
@@ -183,11 +183,11 @@ public sealed class ChatCompletionToolCallingAdapterTests
     /// <summary>
     /// Runs one round and returns the request it sent, as it goes over the wire.
     /// </summary>
-    private static async Task<string> SentRequest(bool mayAskForSequentialToolCalls, bool includeTools)
+    private static async Task<string> SentRequest(bool mayAskForSequentialToolCalls, bool mayCallTools)
     {
         ChatCompletionAPIRequest? sent = null;
         var adapter = Adapter(mayAskForSequentialToolCalls, request => sent = request, ["[DONE]"]);
-        await foreach (var _ in adapter.ExecuteRoundAsync(null, includeTools))
+        await foreach (var _ in adapter.ExecuteRoundAsync(null, mayCallTools))
         {
         }
 

@@ -30,18 +30,17 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> b
     private readonly IList<object> offeredTools = runnableTools.Select(x => (object)ProviderToolAdapters.ToResponsesTool(x.Definition)).ToList();
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+    public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
     {
-        var requestInput = new List<object>(baseInput);
-        if (finalResponseInstruction is not null && requestInput.FirstOrDefault() is TextMessage systemPrompt)
-        {
-            requestInput[0] = systemPrompt with
-            {
-                Content = $"{systemPrompt.Content}\n\n{finalResponseInstruction}",
-            };
-        }
-
-        requestInput.AddRange(this.internalItems);
+        //
+        // The final round only adds to the request of the round before. Newer models drop the reasoning items of the
+        // earlier rounds, without any error, once the tools or an earlier message changed. So the tools stay, and the
+        // tool choice forbids their use. The instruction stands at the end, in the role of the system prompt. It
+        // belongs to this request alone, so that a second attempt does not carry it twice.
+        //
+        List<object> requestInput = [..baseInput, ..this.internalItems];
+        if (finalResponseInstruction is not null)
+            requestInput.Add(new TextMessage(finalResponseInstruction, baseInput.FirstOrDefault() is TextMessage systemPrompt ? systemPrompt.Role : "developer"));
 
         var request = new ResponsesAPIRequest
         {
@@ -49,8 +48,14 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> b
             Input = requestInput,
             Stream = true,
             Store = false,
-            Tools = includeTools ? this.offeredTools : [],
-            AdditionalApiParameters = apiParameters,
+            Tools = this.offeredTools,
+            ToolChoice = !mayCallTools && this.offeredTools.Count > 0 ? "none" : null,
+
+            // A tool choice from the settings of the provider holds only while the model may call tools. From a copy,
+            // because the parameters serve every round:
+            AdditionalApiParameters = mayCallTools
+                ? apiParameters
+                : AdditionalApiParametersParser.RemoveKeys(new Dictionary<string, object>(apiParameters), ["tool_choice"]),
         };
 
         //
