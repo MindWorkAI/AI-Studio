@@ -55,4 +55,28 @@ public sealed class ModelComparisonProviderAdapterTests
             }
         });
     }
+
+    [Test]
+    public async Task AModelWhoseAnswerEndedEarlyDidNotAnswer([Values] EarlyAnswerEndReason reason)
+    {
+        var runner = new ModelComparisonRunner(NullLogger.Instance, Task.FromResult);
+        var result = await runner.RunAsync(
+            Participant(new("The first half", []), new(string.Empty, []) { EarlyEnd = EarlyAnswerEnd.Of(reason, "synthetic_reason") }),
+            Participant(new ContentStreamChunk("A whole ", []), new ContentStreamChunk("answer.", [])),
+            new("The document.", "Summarize it."), CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.First.Completed, Is.False, "Half an answer would lose the vote for a reason which says nothing about the model.");
+            Assert.That(result.Second.Completed, Is.True);
+            Assert.That(result.Second.Text, Is.EqualTo("A whole answer."));
+            Assert.That(result.BothCompleted, Is.False, "So there is nothing to vote on.");
+        }
+    }
+
+    private static ModelComparisonParticipant Participant(params ContentStreamChunk[] chunks) => new()
+    {
+        Label = "A model",
+        Ask = (_, token) => ModelComparisonProviderAdapter.ReadTextAsync(chunks.ToAsyncEnumerable(), token),
+    };
 }

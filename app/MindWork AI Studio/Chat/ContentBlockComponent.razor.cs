@@ -502,6 +502,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
                 hash.Add(text.IsThinking);
+                hash.Add(text.EarlyEnd);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
                 hash.Add(text.ToolRuntimeStatus.Progress);

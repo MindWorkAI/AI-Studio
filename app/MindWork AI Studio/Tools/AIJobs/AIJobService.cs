@@ -565,8 +565,9 @@ public sealed class AIJobService(SettingsManager settingsManager, AttachedImageS
         if (request is null)
             return;
 
+        // An answer without text stays when it tells the user why there is none:
         var aiText = request.AIText;
-        if (!string.IsNullOrWhiteSpace(aiText.Text))
+        if (!aiText.IsEmptyAnswer)
             return;
 
         var aiBlock = request.ChatThread.Blocks

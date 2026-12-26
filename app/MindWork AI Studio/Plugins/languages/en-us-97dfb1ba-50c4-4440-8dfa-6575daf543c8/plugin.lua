@@ -1551,6 +1551,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFORMSECTIONEXTENSIONS:
 -- What matters to me
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLFORMSECTIONEXTENSIONS::T840264968"] = "What matters to me"
 
+-- Please try again, or try another provider.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLHIDDENREQUEST::T2551790640"] = "Please try again, or try another provider."
+
+-- Please try again, or try another provider.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLHIDDENREQUEST::T2551790640::INFORMAL"] = "Please try again, or try another provider."
+
 -- If you state in the event details that the event is not public, the lab never researches it on the web.
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::BEYONDFACTSLAB::BFLINTRODUCTION::T1053099788"] = "If you state in the event details that the event is not public, the lab never researches it on the web."
 
@@ -7533,6 +7539,12 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTANALYSISPROGRESSVIEW::T
 -- External
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTANALYSISPROGRESSVIEW::T697638314"] = "External"
 
+-- The research with the selected tools failed: {0} The SWOT analysis continues without it.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTSHAREDRESEARCH::T1305620044"] = "The research with the selected tools failed: {0} The SWOT analysis continues without it."
+
+-- The research with the selected tools is incomplete: {0} The SWOT analysis continues with what the AI had found until then.
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SWOTANALYSIS::SWOTSHAREDRESEARCH::T8776773"] = "The research with the selected tools is incomplete: {0} The SWOT analysis continues with what the AI had found until then."
+
 -- Find synonyms for the following word or phrase:
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::SYNONYM::ASSISTANTSYNONYMS::T1793532807"] = "Find synonyms for the following word or phrase:"
 
@@ -10551,6 +10563,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130"] 
 -- Manage your templates
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DOCUMENTTEMPLATESELECTION::T3058934130::INFORMAL"] = "Manage your templates"
 
+-- The provider gives this reason: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EARLYANSWERENDNOTICE::T897774573"] = "The provider gives this reason: {0}"
+
 -- Sections left unchanged because the AI model gave no usable answer for them: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::EDITEDDOCUMENTSUMMARY::T1474806928"] = "Sections left unchanged because the AI model gave no usable answer for them: {0}"
 
@@ -11213,6 +11228,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::READWEBCONTENT::T2247340324"] = "Your org
 
 -- Your organization does not allow the selected model. Please select another model, or configure an eligible one in the app settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::READWEBCONTENT::T2247340324::INFORMAL"] = "Your organization does not allow the selected model. Please select another model, or configure an eligible one in the app settings."
+
+-- The content was loaded, but not cleaned: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::READWEBCONTENT::T2378198827"] = "The content was loaded, but not cleaned: {0}"
 
 -- Loads the content from your URL. Does not work when the content is hidden behind a paywall.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::READWEBCONTENT::T2672192696"] = "Loads the content from your URL. Does not work when the content is hidden behind a paywall."
@@ -21689,6 +21707,66 @@ UI_TEXT_CONTENT["AISTUDIO::PROVIDER::CONFIDENCELEVELEXTENSIONS::T3424652889"] = 
 
 -- Very Low
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::CONFIDENCELEVELEXTENSIONS::T786675843"] = "Very Low"
+
+-- The answer reached its maximum length before it was complete.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T114404702"] = "The answer reached its maximum length before it was complete."
+
+-- The AI declined to answer. Rephrase your request, or choose another model. As long as the request stays in the conversation, the same model will probably decline again.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T158263245"] = "The AI declined to answer. Rephrase your request, or choose another model. As long as the request stays in the conversation, the same model will probably decline again."
+
+-- The AI declined to answer. Rephrase your request, or choose another model. As long as the request stays in the conversation, the same model will probably decline again.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T158263245::INFORMAL"] = "The AI declined to answer. Rephrase your request, or choose another model. As long as the request stays in the conversation, the same model will probably decline again."
+
+-- The provider ended this answer early, so it may be incomplete. Send your request again, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T185995879"] = "The provider ended this answer early, so it may be incomplete. Send your request again, or choose another model."
+
+-- The provider ended this answer early, so it may be incomplete. Send your request again, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T185995879::INFORMAL"] = "The provider ended this answer early, so it may be incomplete. Send your request again, or choose another model."
+
+-- AI Studio did not run the tools which the AI requested last.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T2276845600"] = "AI Studio did not run the tools which the AI requested last."
+
+-- The content filter of the provider stopped this answer. Rephrase your request, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T2770978561"] = "The content filter of the provider stopped this answer. Rephrase your request, or choose another model."
+
+-- The content filter of the provider stopped this answer. Rephrase your request, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T2770978561::INFORMAL"] = "The content filter of the provider stopped this answer. Rephrase your request, or choose another model."
+
+-- The AI could not answer, because the conversation fills the context window of the model. Start a new conversation, or choose a model which reads more at once.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T3010328644"] = "The AI could not answer, because the conversation fills the context window of the model. Start a new conversation, or choose a model which reads more at once."
+
+-- The AI could not answer, because the conversation fills the context window of the model. Start a new conversation, or choose a model which reads more at once.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T3010328644::INFORMAL"] = "The AI could not answer, because the conversation fills the context window of the model. Start a new conversation, or choose a model which reads more at once."
+
+-- This answer is incomplete, because it reached the maximum length of an answer. Ask the AI to continue, or ask for less at once. If this happens again, start a new conversation.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T307693573"] = "This answer is incomplete, because it reached the maximum length of an answer. Ask the AI to continue, or ask for less at once. If this happens again, start a new conversation."
+
+-- This answer is incomplete, because it reached the maximum length of an answer. Ask the AI to continue, or ask for less at once. If this happens again, start a new conversation.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T307693573::INFORMAL"] = "This answer is incomplete, because it reached the maximum length of an answer. Ask the AI to continue, or ask for less at once. If this happens again, start a new conversation."
+
+-- The AI reached the maximum length of an answer before it wrote anything, for example, because it was thinking for a long time. Ask for less at once, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T3158197225"] = "The AI reached the maximum length of an answer before it wrote anything, for example, because it was thinking for a long time. Ask for less at once, or choose another model."
+
+-- The AI reached the maximum length of an answer before it wrote anything, for example, because it was thinking for a long time. Ask for less at once, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T3158197225::INFORMAL"] = "The AI reached the maximum length of an answer before it wrote anything, for example, because it was thinking for a long time. Ask for less at once, or choose another model."
+
+-- The provider ended the answer before it was complete.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T3853144910"] = "The provider ended the answer before it was complete."
+
+-- This answer is incomplete, because the conversation fills the context window of the model. Start a new conversation, or choose a model which reads more at once.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T3900085339"] = "This answer is incomplete, because the conversation fills the context window of the model. Start a new conversation, or choose a model which reads more at once."
+
+-- This answer is incomplete, because the conversation fills the context window of the model. Start a new conversation, or choose a model which reads more at once.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T3900085339::INFORMAL"] = "This answer is incomplete, because the conversation fills the context window of the model. Start a new conversation, or choose a model which reads more at once."
+
+-- The context window of the model was full before the answer was complete.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T4020867446"] = "The context window of the model was full before the answer was complete."
+
+-- The content filter of the provider stopped the answer.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T4074708200"] = "The content filter of the provider stopped the answer."
+
+-- The AI declined to answer.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::EARLYANSWERENDEXTENSIONS::T768721913"] = "The AI declined to answer."
 
 -- Hetzner refuses further requests, because your inference token has reached its spending limit for this month. You can raise the limit of the token in the Hetzner Console.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::HETZNER::PROVIDERHETZNER::T846313082"] = "Hetzner refuses further requests, because your inference token has reached its spending limit for this month. You can raise the limit of the token in the Hetzner Console."

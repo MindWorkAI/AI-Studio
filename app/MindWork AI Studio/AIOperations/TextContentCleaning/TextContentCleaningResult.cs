@@ -1,3 +1,5 @@
+using AIStudio.Provider;
+
 namespace AIStudio.AIOperations.TextContentCleaning;
 
 /// <summary>
@@ -5,4 +7,5 @@ namespace AIStudio.AIOperations.TextContentCleaning;
 /// </summary>
 /// <param name="Markdown">The cleaned page, or the page as it came when it could not be cleaned.</param>
 /// <param name="IsCleaned">Whether a model cleaned the page.</param>
-public sealed record TextContentCleaningResult(string Markdown, bool IsCleaned);
+/// <param name="EarlyEnd">Why the provider ended the answer with the cleaned page early, so that the page stays as it came; null when it did not.</param>
+public sealed record TextContentCleaningResult(string Markdown, bool IsCleaned, EarlyAnswerEnd? EarlyEnd = null);

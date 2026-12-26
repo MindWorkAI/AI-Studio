@@ -306,6 +306,11 @@
                             <ToolApprovalNotices Invocations="@this.GetToolInvocations()"/>
                         }
 
+                        @if (this.Role is ChatRole.AI && !this.Content.IsStreaming && textContent.EarlyEnd is { } earlyEnd)
+                        {
+                            <EarlyAnswerEndNotice EarlyEnd="@earlyEnd" HasText="@(!string.IsNullOrWhiteSpace(textContent.Text))"/>
+                        }
+
                         @if (this.Role is ChatRole.AI && textContent.PendingToolApproval is { IsAnswered: false } approval)
                         {
                             <ToolCallApproval Request="@approval" Class="@GetToolCallApprovalClass(textContent)" Answered="@this.StateHasChanged"/>

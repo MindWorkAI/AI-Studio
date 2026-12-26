@@ -99,9 +99,12 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// A summary which grew beyond its tolerance is shortened by the AI in one request of its own, after a part
     /// as well as at the end, see ConversationSummaryBudget.IsTooLong. What comes back is taken as it is: a
     /// second round would cost another request and could not promise more, and the notice before sending tells
-    /// the user when the new chat is still too long. A summary which the provider cut off, e.g., because it
-    /// reached the most tokens the model writes at once, cannot be told apart from a complete one, since the
-    /// providers do not report why an answer ended.
+    /// the user when the new chat is still too long.
+    /// </para>
+    /// <para>
+    /// A summary which the provider cut off, e.g., because it reached the most tokens the model writes at once,
+    /// ends the work with the reason: it may read like a finished one, and the new chat would lack the rest
+    /// without anybody noticing. When only the shortening was cut off, the longer summary stays, which is complete.
     /// </para>
     /// </remarks>
     public override async Task<ConversationSummaryResult> RunAsync(ConversationSummaryRequest request, AIOperationContext context, CancellationToken token = default)
@@ -183,11 +186,16 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
                 request.Progress?.Report(new(ConversationSummaryStep.SUMMARIZING, part, isLastPart ? part : Math.Max(part + 1, expectedParts)));
 
                 var summaryRequest = ConversationSummaryPrompts.BuildRequest(conversation.Text, part, isLastPart, summary, request.Focus, maxWords);
-                summary = await this.RequestSummaryAsync(request, context, summaryRequest, token);
+                var answer = await this.RequestSummaryAsync(request, context, summaryRequest, token);
                 token.ThrowIfCancellationRequested();
 
-                if (string.IsNullOrWhiteSpace(summary))
+                if (answer.EarlyEnd is { } earlyEnd)
+                    return ConversationSummaryResult.Failed(string.Format(TB("The chat could not be summarized: {0}"), earlyEnd.Reason.ResultFailure));
+
+                if (answer.IsEmpty)
                     return ConversationSummaryResult.Failed(TA("The AI did not write a summary. Please check the messages about the provider, and try again."));
+
+                summary = answer.Text;
 
                 // Without any known window, there is nothing to measure the summary against:
                 if (tokensForTheSummary > 0)
@@ -199,10 +207,10 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
                         var shortened = await this.RequestSummaryAsync(request, context, ConversationSummaryPrompts.BuildShorteningRequest(summary, maxWords), token);
                         token.ThrowIfCancellationRequested();
 
-                        // An empty answer shortens nothing, so the longer summary is still better than none:
-                        if (!string.IsNullOrWhiteSpace(shortened))
+                        // An empty or incomplete answer shortens nothing, so the longer summary is still the better one:
+                        if (shortened is { IsEmpty: false, EarlyEnd: null })
                         {
-                            summary = shortened;
+                            summary = shortened.Text;
                             summaryTokens = (await this.CountAsync(provider, summary, token)).Tokens;
                         }
                     }
@@ -343,10 +351,10 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// The request is a thread of its own, which nobody sees and nothing stores. It runs without
     /// tools and data sources, and it demands of the provider what the chat demands.
     /// </remarks>
-    /// <returns>The summary without the thinking of the model, or an empty string when the provider did not answer.</returns>
-    private async Task<string> RequestSummaryAsync(ConversationSummaryRequest request, AIOperationContext context, string summaryRequest, CancellationToken token)
+    /// <returns>The answer with the summary, without the thinking of the model.</returns>
+    private async Task<AIOperationAnswer> RequestSummaryAsync(ConversationSummaryRequest request, AIOperationContext context, string summaryRequest, CancellationToken token)
     {
-        var answer = await this.AskAsync(request, context, ConversationSummaryPrompts.SYSTEM_PROMPT, summaryRequest, token, request.SourceChat.CaptureRestrictions());
-        return answer?.RemoveThinkTags().Trim() ?? string.Empty;
+        var answer = await this.AskForAnswerAsync(request, context, ConversationSummaryPrompts.SYSTEM_PROMPT, summaryRequest, token, request.SourceChat.CaptureRestrictions());
+        return answer with { Text = answer.Text.RemoveThinkTags().Trim() };
     }
 }

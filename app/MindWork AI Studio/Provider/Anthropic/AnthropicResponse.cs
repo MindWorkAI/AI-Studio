@@ -7,12 +7,12 @@ namespace AIStudio.Provider.Anthropic;
 /// </summary>
 public sealed record AnthropicResponse
 {
-    /// <summary>
-    /// The stop reason of an answer which does not match the schema of a strict tool or of the output format.
-    /// </summary>
-    private const string STOP_REASON_SCHEMA_ENFORCEMENT_FAILED = "schema_enforcement_failed";
-
     public string StopReason { get; init; } = string.Empty;
+
+    /// <summary>
+    /// What Anthropic says about the stop reason, which it does for a refusal.
+    /// </summary>
+    public AnthropicStopDetails? StopDetails { get; init; }
 
     /// <summary>
     /// Whether Anthropic could not hold the model to the schema of a strict tool or of the output format.
@@ -22,7 +22,7 @@ public sealed record AnthropicResponse
     /// is not safe to run. The answer must not go back to the model either. Models released after Claude 5.5 may end
     /// this way, with the HTTP status 200.
     /// </remarks>
-    public bool FailedSchemaEnforcement => this.StopReason.Equals(STOP_REASON_SCHEMA_ENFORCEMENT_FAILED, StringComparison.Ordinal);
+    public bool FailedSchemaEnforcement => this.StopReason.Equals(AnthropicStopReason.SCHEMA_ENFORCEMENT_FAILED, StringComparison.Ordinal);
 
     public IList<JsonElement> Content { get; init; } = [];
 

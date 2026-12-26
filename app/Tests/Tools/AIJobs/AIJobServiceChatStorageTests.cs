@@ -171,6 +171,23 @@ public sealed class AIJobServiceChatStorageTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AnAnswerWithoutTextStaysOnlyWhenItSaysWhy(bool saysWhy)
+    {
+        var chat = NewChat("What is the capital of France?");
+
+        await this.AnswerAsync(chat, WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY, aiText => aiText.EarlyEnd = saysWhy ? EarlyAnswerEnd.Of(EarlyAnswerEndReason.REFUSAL, "refusal") : null);
+
+        var stored = await ReadStoredChatAsync(chat);
+        ChatRole[] expectedRoles = saysWhy ? [ChatRole.USER, ChatRole.AI] : [ChatRole.USER];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stored.Blocks.Select(block => block.Role), Is.EqualTo(expectedRoles));
+            Assert.That((stored.Blocks[^1].Content as ContentText)?.EarlyEnd?.Reason, Is.EqualTo(saysWhy ? EarlyAnswerEndReason.REFUSAL : null));
+        }
+    }
+
     [Test]
     public async Task StoppingTheAnswerKeepsTheDocument()
     {

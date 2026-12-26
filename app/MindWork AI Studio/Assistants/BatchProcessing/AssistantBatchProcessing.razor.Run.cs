@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 
 using AIStudio.Chat;
+using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.DocumentWriting;
@@ -333,6 +334,16 @@ public partial class AssistantBatchProcessing
         if (input.Value is { ImageText: null, Image.Exists: false })
         {
             this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The image was no longer available while the model was asked about it."));
+            return;
+        }
+
+        //
+        // An answer which its provider ended early is incomplete, although it may read like a finished one. In the
+        // results table, nobody would notice, and continuing the run later would skip the document:
+        //
+        if (aiText.EarlyEnd is { } earlyEnd)
+        {
+            this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, earlyEnd.Reason.ResultFailure);
             return;
         }
 

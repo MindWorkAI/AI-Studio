@@ -266,7 +266,9 @@ public sealed class BflStoryTeller(BeyondFactsLabStore store, BflConversationSer
             return null;
 
         var trace = BflResearch.Of(string.Empty, answer.ToolInvocations, answer.Sources, [], DateTimeOffset.UtcNow);
-        var found = answer.EndedWithoutAnswer ? null : BflStoryAnswer.ReadLiterature(answer.Text);
+
+        // An answer which ended early may lack a part of what it found, so the lab writes a scene, as when the search finds nothing:
+        var found = answer.EndedWithoutAnswer || answer.EarlyEnd is not null ? null : BflStoryAnswer.ReadLiterature(answer.Text);
         var verified = found is null ? null : BflStoryVerification.Verify(found, hidden.RuntimeWebAddressesFromTools, answer.ToolInvocations);
         if (found is not null && verified is null)
             logger.LogInformation("The BeyondFacts Lab could not check the source the search for literature found, so it writes a scene.");

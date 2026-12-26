@@ -208,7 +208,8 @@ public sealed partial class BflResearchRunner(BeyondFactsLabStore store, BflConv
                 return;
             }
 
-            // A notice of the app in place of the answer is no research, and the earlier one stays:
+            // Neither an incomplete answer nor a notice of the app in its place is a research, and the earlier one stays:
+            BflHiddenRequest.ThrowIfEndedEarly(answer, cancellation.Token);
             if (answer.EndedWithoutAnswer)
             {
                 logger.LogWarning("The agent of the research '{Location}' of the BeyondFacts Lab used up its tools without an answer.", location.Key);

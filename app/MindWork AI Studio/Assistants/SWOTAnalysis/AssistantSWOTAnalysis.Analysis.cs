@@ -236,17 +236,24 @@ public partial class AssistantSWOTAnalysis
         var request = SwotSharedResearch.BuildUserRequest(this.inputText, this.analysisGoal, this.importantAspects, contextualKnowledge);
         var thread = this.CreatePrivateThread($"{this.Title} - Shared Research", SwotSharedResearch.BuildSystemPrompt(this.OutputLanguageInstruction), runnableToolIds);
 
+        EarlyAnswerEnd? earlyEnd = null;
         try
         {
             var answer = await this.AskInPrivateThreadAsync(thread, request, contextualKnowledge, token);
             if (token.IsCancellationRequested)
                 return string.Empty;
 
+            earlyEnd = answer.EarlyEnd;
             if (!string.IsNullOrWhiteSpace(answer.Text))
             {
                 this.sharedResearchAnswer = answer;
                 this.sharedResearchChatId = thread.ChatId;
-                return answer.Text.Trim();
+
+                // Nobody sees the research itself, so the user would not notice what the analysis lacks:
+                if (earlyEnd is not null)
+                    await this.MessageBus.SendWarning(new(AppIcons.PROVIDER_ERROR, SwotSharedResearch.DescribeEarlyEnd(earlyEnd.Reason, hasText: true)));
+
+                return SwotSharedResearch.BuildContext(answer.Text, earlyEnd);
             }
 
             this.Logger.LogWarning("The shared research for the SWOT analysis returned no usable content.");
@@ -271,7 +278,9 @@ public partial class AssistantSWOTAnalysis
 
         await this.MessageBus.SendWarning(new(
             AppIcons.PROVIDER_ERROR,
-            T("The research with the selected tools failed. The SWOT analysis continues without it.")));
+            earlyEnd is null
+                ? T("The research with the selected tools failed. The SWOT analysis continues without it.")
+                : SwotSharedResearch.DescribeEarlyEnd(earlyEnd.Reason, hasText: false)));
         return string.Empty;
     }
 

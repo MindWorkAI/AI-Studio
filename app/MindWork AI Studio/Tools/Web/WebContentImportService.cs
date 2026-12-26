@@ -1,6 +1,7 @@
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.TextContentCleaning;
 using AIStudio.Components;
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.Imports;
 using AIStudio.Tools.Security;
@@ -223,6 +224,9 @@ public sealed class WebContentImportService(
 
             reportStep(ReadWebContentSteps.CLEANING);
             var cleaningResult = await textContentCleaning.RunAsync(cleaningRequest, new(choice.Provider));
+            if (cleaningResult.EarlyEnd is { } earlyEnd)
+                return new(request.Url, cleaningResult.Markdown, WebContentImportIssue.NOT_CLEANED_INCOMPLETE_ANSWER, earlyEnd.Reason.ResultFailure);
+
             return new(request.Url, cleaningResult.Markdown, cleaningResult.IsCleaned ? WebContentImportIssue.NONE : WebContentImportIssue.NOT_CLEANED_NO_ANSWER);
         }
         catch (WebPageHttpErrorException exception)

@@ -1,0 +1,15 @@
+@using AIStudio.Provider
+@inherits MSGComponentBase
+
+<MudAlert Dense="@true" Severity="@this.Severity" Variant="Variant.Outlined" Class="mt-4">
+    <MudJustifiedText Typo="Typo.body2">
+        @this.EarlyEnd.ToUserMessage(this.HasText)
+    </MudJustifiedText>
+    @if (this.EarlyEnd.Explanation.Length > 0)
+    {
+        @* Written by the provider, so it is shown as plain text, never as Markdown. *@
+        <MudJustifiedText Typo="Typo.body2" Class="mt-2">
+            @string.Format(T("The provider gives this reason: {0}"), this.EarlyEnd.Explanation)
+        </MudJustifiedText>
+    }
+</MudAlert>

@@ -68,8 +68,8 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     public bool IsThinking => this.IsStreaming && (this.isReasoning || !this.hasReadableText);
 
     /// <summary>
-    /// Tells whether the model ended its turn without an answer, so that the text holds a notice of the app rather
-    /// than a word of the model, see ContentStreamChunk.EndsWithoutAnswer.
+    /// Tells whether the model ended its turn without an answer, so that the text holds no more than a notice of the
+    /// app or what the model wrote before its tools ran, see ContentStreamChunk.EndsWithoutAnswer.
     /// </summary>
     /// <remarks>
     /// Only for whoever uses the answer right away, such as an agent which stores it as a result. A stored chat no
@@ -77,6 +77,21 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     /// </remarks>
     [JsonIgnore]
     public bool EndedWithoutAnswer { get; set; }
+
+    /// <summary>
+    /// Why the provider ended this answer before the model was done with it, or null when it did not.
+    /// </summary>
+    /// <remarks>
+    /// Stored with the answer, so that a text which is cut off still says so after the chat was loaded again. Meant for
+    /// the user alone: it stays out of the text, and with it out of every request, copy, and export.
+    /// </remarks>
+    public EarlyAnswerEnd? EarlyEnd { get; set; }
+
+    /// <summary>
+    /// Whether a finished answer holds nothing for the user, neither a text nor the reason why there is none.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsEmptyAnswer => string.IsNullOrWhiteSpace(this.Text) && this.EarlyEnd is null;
 
     /// <inheritdoc />
     [JsonIgnore]
@@ -531,6 +546,9 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
         if (chunk.EndsWithoutAnswer)
             this.EndedWithoutAnswer = true;
 
+        if (chunk.EarlyEnd is not null)
+            this.EarlyEnd = chunk.EarlyEnd;
+
         if (chunk.Sources.Count > 0 || chunk.Passages.Count > 0)
             this.AddSources(chunk.Sources, chunk.Passages);
 
@@ -800,6 +818,7 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
         InitialRemoteWait = this.InitialRemoteWait,
         IsStreaming = this.IsStreaming,
         EndedWithoutAnswer = this.EndedWithoutAnswer,
+        EarlyEnd = this.EarlyEnd is null ? null : this.EarlyEnd with { },
         Sources = [..this.Sources],
         SourcePassages = [..this.SourcePassages],
         PromptInjections = [..this.PromptInjections],

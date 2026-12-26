@@ -37,6 +37,12 @@ operation which selects data sources lives in `DataSourceChoice/`.
   `ChatThread.RuntimeImagesAreNative`, and nothing else may, see "Attached Images" in `documentation/Tools.md`.
   So an operation gets images only when its task is to turn them into text, and its caller lets the prompt
   injection filter read that text before another model does, as `ImageDescriptionService` does.
+- **`AskAsync` or `AskForAnswerAsync`** - an operation whose answer is JSON uses `AskAsync`, which returns the text
+  alone: JSON which the provider cut off cannot be read, so the check of the answer refuses it anyway. An operation
+  whose answer is plain text, such as the summary of a chat or a cleaned web page, uses `AskForAnswerAsync` and checks
+  `AIOperationAnswer.EarlyEnd` before it takes the text for a result, since a cut-off text reads like a finished one.
+  It tells the user the reason with `EarlyAnswerEndReason.ResultFailure`. See "Answers Which End Early" in
+  `documentation/Tools.md`.
 - **`AIOperationContext`** - what a call runs with apart from its request, the provider above all. An operation
   which filters content by itself, such as the descriptions of data sources, does so within its `ReportingScope`, so
   that the answer of the chat lists what was removed.
@@ -104,4 +110,5 @@ whatever its type says, so a check refuses null where it expects an entry rather
 
 The tests live in `app/Tests/AIOperations/`: the choice as a table (`AIOperationProviderChoiceTests`), the
 resolver on real settings (`AIOperationProviderResolverTests`), the statelessness of all operations, and per
-operation the options its callers pass (`<Name>ProviderTests`).
+operation the options its callers pass (`<Name>ProviderTests`). `ScriptedChatServer` plays a self-hosted provider which
+streams the answers a test tells it to, so that a whole operation runs, as in `IncompleteAnswersTests`.

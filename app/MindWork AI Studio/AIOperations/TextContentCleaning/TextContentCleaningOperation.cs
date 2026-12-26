@@ -50,15 +50,24 @@ public sealed class TextContentCleaningOperation(ILogger<TextContentCleaningOper
     /// </summary>
     public override ConfidenceLevel GetRequiredConfidence(TextContentCleaningRequest request) => ConfidenceLevel.NONE;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Asks the model for the main content of the page.
+    /// </summary>
+    /// <remarks>
+    /// When the provider cuts the answer off, the page stays as it came: it holds everything, while nobody would notice
+    /// what the cleaned one lacks.
+    /// </remarks>
     public override async Task<TextContentCleaningResult> RunAsync(TextContentCleaningRequest request, AIOperationContext context, CancellationToken token = default)
     {
         var uncleaned = new TextContentCleaningResult(request.Markdown, false);
         if (string.IsNullOrWhiteSpace(request.Markdown) || string.IsNullOrWhiteSpace(request.SourceUrl))
             return uncleaned;
 
-        var answer = await this.AskAsync(request, context, $"{JOB_DESCRIPTION} `{request.SourceUrl}`.", request.Markdown, token);
-        return answer is null ? uncleaned : new TextContentCleaningResult(answer, true);
+        var answer = await this.AskForAnswerAsync(request, context, $"{JOB_DESCRIPTION} `{request.SourceUrl}`.", request.Markdown, token);
+        if (answer.EarlyEnd is not null)
+            return uncleaned with { EarlyEnd = answer.EarlyEnd };
+
+        return answer.IsEmpty ? uncleaned : new TextContentCleaningResult(answer.Text, true);
     }
 
     #endregion

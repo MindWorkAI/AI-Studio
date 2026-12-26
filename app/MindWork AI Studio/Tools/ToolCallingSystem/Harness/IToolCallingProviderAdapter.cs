@@ -40,6 +40,9 @@ public interface IToolCallingProviderAdapter
     /// <see cref="ServerSentEventStreamEnd"/>, never from whatever arrived before the stream was cut
     /// off. Such a round would have the loop report a model which said nothing, or run a call which
     /// the user no longer wants.<br/><br/>
+    /// When the provider ended the answer before the model was done with it, e.g., at the maximum
+    /// length, the outcome says so in ToolCallingRound.EarlyEnd. The adapter still hands over every
+    /// call it received, also one which looks complete: the loop runs none of them.<br/><br/>
     /// ROUND_DISCARDED says that the provider closed the stream but called its answer unusable. The
     /// adapter then forgets that answer, so that nothing of it is ever sent back, and the loop may
     /// ask for the round once more with the same arguments. That has to send the very same request:
