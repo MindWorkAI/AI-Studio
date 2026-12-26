@@ -88,6 +88,8 @@ The user reads the reason in a notice below the answer. It is not part of the te
 
 With tools, the adapter names the reason in `ToolCallingRound.EarlyEnd` and still hands over all calls, and `ToolCallingLoop` decides what follows, for all wire formats alike. Without tools, the line of the stream names it through `IResponseStreamLine.GetEarlyEnd`, and `ContentStreamExtensions.WithEarlyEndLast` moves it behind the last text. Both write a warning into the log. `EndsWithoutAnswer` is set as well when no answer is left, so that code which stores the answer as a result notices it.
 
+**Whoever stores an answer as a result asks for `ContentText.EarlyEnd`**, since an incomplete answer may read like a finished one, and nobody sees the notice there. `EarlyAnswerEndReason.ResultFailure` says why in one sentence. In a batch run, the file fails with this sentence, so continuing the run processes it again. The hidden requests of the BeyondFacts Lab fail with it as well, and what the lab stored before stays, see `BflHiddenRequest.ThrowIfEndedEarly`. In a model comparison, the model counts as one which did not answer. The AI operations do not ask for it yet, since `AIOperationBase.AskAsync` hands on the text alone. Those which read JSON refuse a cut-off answer anyway, and so do the segments of a document. A summary which compresses a chat and a cleaned web page are plain text, however, so they may be incomplete without anybody noticing.
+
 ## Writing A Tool
 
 User-visible names, descriptions, and icons come from the implementation's own members, never from the definition — only those can be translated.

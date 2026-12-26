@@ -79,6 +79,15 @@ public enum ProviderRequestFailureReason
     INVALID_RESPONSE,
 
     /// <summary>
+    /// The provider ended the answer before the model was done with it, where only a complete answer is of use.
+    /// </summary>
+    /// <remarks>
+    /// Wherever the user reads the answer itself, this is no failure: the answer stays as far as it got, with a notice
+    /// below it, see EarlyAnswerEnd.
+    /// </remarks>
+    ANSWER_ENDED_EARLY,
+
+    /// <summary>
     /// The request failed and we were not able to tell why.
     /// </summary>
     /// <remarks>

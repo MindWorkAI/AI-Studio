@@ -37,4 +37,24 @@ public static class EarlyAnswerEndExtensions
             return earlyEnd.LeftOutToolCalls ? $"{message} {TB("AI Studio did not run the tools which the AI requested last.")}" : message;
         }
     }
+
+    extension(EarlyAnswerEndReason reason)
+    {
+        /// <summary>
+        /// Says why an answer is no result, for a place which needs the whole answer and shows no conversation, such as
+        /// the row of a file in a batch run.
+        /// </summary>
+        /// <remarks>
+        /// One sentence without any advice: what the user can do depends on the place.
+        /// </remarks>
+        public string ResultFailure => reason switch
+        {
+            EarlyAnswerEndReason.OUTPUT_LIMIT => TB("The answer reached its maximum length before it was complete."),
+            EarlyAnswerEndReason.CONTEXT_WINDOW => TB("The context window of the model was full before the answer was complete."),
+            EarlyAnswerEndReason.REFUSAL => TB("The AI declined to answer."),
+            EarlyAnswerEndReason.CONTENT_FILTER => TB("The content filter of the provider stopped the answer."),
+
+            _ => TB("The provider ended the answer before it was complete."),
+        };
+    }
 }

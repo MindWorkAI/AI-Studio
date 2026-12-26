@@ -100,8 +100,8 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// as well as at the end, see ConversationSummaryBudget.IsTooLong. What comes back is taken as it is: a
     /// second round would cost another request and could not promise more, and the notice before sending tells
     /// the user when the new chat is still too long. A summary which the provider cut off, e.g., because it
-    /// reached the most tokens the model writes at once, cannot be told apart from a complete one, since the
-    /// providers do not report why an answer ended.
+    /// reached the most tokens the model writes at once, cannot be told apart from a complete one here, since
+    /// AskAsync hands on the text alone, without ContentText.EarlyEnd.
     /// </para>
     /// </remarks>
     public override async Task<ConversationSummaryResult> RunAsync(ConversationSummaryRequest request, AIOperationContext context, CancellationToken token = default)

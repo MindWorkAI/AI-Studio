@@ -107,7 +107,28 @@ public static class ModelComparisonProviderAdapter
             Content = new ContentText(),
         });
 
-        await foreach (var chunk in provider.StreamChatCompletion(providerSettings.Model, chatThread, settingsManager, token).ConfigureAwait(false))
+        await foreach (var text in ReadTextAsync(provider.StreamChatCompletion(providerSettings.Model, chatThread, settingsManager, token), token).ConfigureAwait(false))
+            yield return text;
+    }
+
+    /// <summary>
+    /// Reads the text of an answer, and fails when the provider ended the answer before the model was done with it.
+    /// </summary>
+    /// <remarks>
+    /// An incomplete answer would lose a vote for a reason which says nothing about the model. The run treats it like a
+    /// model which did not answer. The user does not read the reason there, since it may tell which model it was.
+    /// </remarks>
+    /// <param name="answer">The answer as it streams in.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The text, piece by piece.</returns>
+    internal static async IAsyncEnumerable<string> ReadTextAsync(IAsyncEnumerable<ContentStreamChunk> answer, [EnumeratorCancellation] CancellationToken token)
+    {
+        await foreach (var chunk in answer.WithCancellation(token).ConfigureAwait(false))
+        {
+            if (chunk.EarlyEnd is { } earlyEnd)
+                throw new InvalidOperationException($"The provider ended the answer early, so it is incomplete. Reason={earlyEnd.Reason}.");
+
             yield return chunk.Content;
+        }
     }
 }
