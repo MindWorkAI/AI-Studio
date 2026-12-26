@@ -1,5 +1,8 @@
+using System.Text.Json;
+
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Provider.OpenAI;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
@@ -46,6 +49,23 @@ internal static class ScriptedAnswer
     /// <typeparam name="TAnnotation">The type of the lines which carry sources.</typeparam>
     public static Task<ContentText> WithoutToolsAsync<TDelta, TAnnotation>(params string[] data) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
         => FinishedAsync(BaseProvider.ReadChatCompletionStream<TDelta, TAnnotation>(ScriptedStream.Lines(data, new())));
+
+    /// <summary>
+    /// Reads the answer of a request without tools, sent to the Responses API, which announces every payload by its event.
+    /// </summary>
+    /// <param name="data">The payloads of the stream, each with its type.</param>
+    public static Task<ContentText> WithoutToolsByResponsesAsync(params string[] data)
+        => FinishedAsync(BaseProvider.ReadResponsesStream<ResponsesDeltaStreamLine, ResponsesAnnotationStreamLine>(AnnouncedLines(data)));
+
+    private static async IAsyncEnumerable<ServerSentEvent> AnnouncedLines(string[] data)
+    {
+        await foreach (var serverSentEvent in ScriptedStream.Lines(data, new()))
+        {
+            using var payload = JsonDocument.Parse(serverSentEvent.Data);
+            yield return new ServerSentEvent($"event: {payload.RootElement.GetProperty("type").GetString()}", string.Empty);
+            yield return serverSentEvent;
+        }
+    }
 
     /// <summary>
     /// Takes the raw chunks of an answer through what BaseProvider does with them before they leave.

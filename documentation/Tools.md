@@ -70,18 +70,19 @@ A provider may end an answer before the model was done with it: because the answ
 
 The user reads the reason in a notice below the answer. It is not part of the text: there, it would go back to the model with the next message, and it would end up in whatever AI Studio reads from the answer, such as JSON or the segments of a document. `EarlyAnswerEnd` holds the reason, `ContentText.EarlyEnd` stores it with the chat, and `EarlyAnswerEndNotice` shows it.
 
-| Reason | Claude calls it | Chat Completions call it | What happens to the text |
-|---|---|---|---|
-| `OUTPUT_LIMIT` | `max_tokens` | `length` | It stays. |
-| `CONTEXT_WINDOW` | `model_context_window_exceeded` | `model_length` (Mistral), `model_context_window_exceeded` (Z.ai) | It stays. |
-| `REFUSAL` | `refusal` | – | The text of this round goes away, that of earlier rounds stays. |
-| `CONTENT_FILTER` | – | `content_filter`, `sensitive` (Z.ai) | It stays. |
-| `OTHER` | everything else but `end_turn`, `stop_sequence`, and `tool_use` | `error`, `aborted`, and others, see `ChatCompletionFinishReason` | It stays. |
+| Reason | Claude calls it | Chat Completions call it | The Responses API calls it | What happens to the text |
+|---|---|---|---|---|
+| `OUTPUT_LIMIT` | `max_tokens` | `length` | `max_output_tokens` | It stays. |
+| `CONTEXT_WINDOW` | `model_context_window_exceeded` | `model_length` (Mistral), `model_context_window_exceeded` (Z.ai) | – | It stays. |
+| `REFUSAL` | `refusal` | – | – | The text of this round goes away, that of earlier rounds stays. |
+| `CONTENT_FILTER` | – | `content_filter`, `sensitive` (Z.ai) | `content_filter` | It stays. |
+| `OTHER` | everything else but `end_turn`, `stop_sequence`, and `tool_use` | `error`, `aborted`, and others, see `ChatCompletionFinishReason` | every other incomplete response | It stays. |
 
 - **A refusal takes its text back**, because Anthropic asks to discard it. The same request to the same model would be declined again. Anthropic may explain the refusal; the notice quotes this explanation as plain text. Somebody else wrote it, so it never goes to a model, and it is not in the log, since it may quote the conversation.
 - **Claude's tools run only when the answer ended with `tool_use`**, as Anthropic asks for. A call in an answer which ended with any other reason does not run, not even at `end_turn`. A gateway which names no reason at all says nothing about the call, so it runs.
 - **With Chat Completions, only the listed reasons hold the tools back.** Many servers speak this API: some name a reason of their own or none, and Google ends an answer with `stop` although it asks for tools. Add a reason to `ChatCompletionFinishReason` when a provider documents one which means that the answer is incomplete.
 - **`length` may also mean that the context window is full.** A server without a separate limit for the answer, such as vLLM, says so, and LiteLLM translates other reasons into it. It also turns a refusal of Claude into `content_filter`, so its text stays there.
+- **The Responses API closes an incomplete response with an event of its own**, `response.incomplete`. It repeats everything the model wrote until then, calls included. AI Studio reads the finished items of a stream instead only when no closing event came at all, as some gateways do it. A response which failed raises an error which the user reads instead of an answer.
 - **A stop by the user comes first.** Then there is no notice, whatever the provider said.
 
 With tools, the adapter names the reason in `ToolCallingRound.EarlyEnd` and still hands over all calls, and `ToolCallingLoop` decides what follows, for all wire formats alike. Without tools, the line of the stream names it through `IResponseStreamLine.GetEarlyEnd`, and `ContentStreamExtensions.WithEarlyEndLast` moves it behind the last text. Both write a warning into the log. `EndsWithoutAnswer` is set as well when no answer is left, so that code which stores the answer as a result notices it.

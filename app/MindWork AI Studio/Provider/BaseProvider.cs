@@ -1344,7 +1344,8 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// Streams the chat completion from the provider using the Responses API.
     /// </summary>
     /// <remarks>
-    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator.
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator. When the
+    /// provider ended the answer early, the last chunk says why, cf. ContentStreamExtensions.
     /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
@@ -1353,30 +1354,37 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
     protected IAsyncEnumerable<ContentStreamChunk> StreamResponsesInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
-        => InlineThinkingSeparator.SeparateAsync(this.ReadResponsesStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token);
+        => InlineThinkingSeparator.SeparateAsync(ReadResponsesStream<TDelta, TAnnotation>(this.ReadServerSentEventsAsync(providerName, "responses call", requestBuilder, streamEnd: null, token), token), token).WithEarlyEndLast(this.logger, this.InstanceName, this.Provider, token);
 
     /// <summary>
     /// Reads the chat completion from the provider using the Responses API, as the provider sends it.
     /// </summary>
-    /// <param name="providerName">The name of the provider.</param>
-    /// <param name="requestBuilder">A function that builds the request.</param>
+    /// <param name="serverSentEvents">The events of the stream, cf. ReadServerSentEventsAsync.</param>
     /// <param name="token">The cancellation token to use.</param>
     /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
-    private async IAsyncEnumerable<ContentStreamChunk> ReadResponsesStream<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+    internal static async IAsyncEnumerable<ContentStreamChunk> ReadResponsesStream<TDelta, TAnnotation>(IAsyncEnumerable<ServerSentEvent> serverSentEvents, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
     {
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
         
         var isCompleted = false;
-        await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "responses call", requestBuilder, streamEnd: null, token))
+        var isIncomplete = false;
+        await foreach (var serverSentEvent in serverSentEvents.WithCancellation(token))
         {
             // Check if the line announces the end of the stream. This one is read off the raw
             // line rather than off a payload, because it has none:
             if (serverSentEvent.Line.StartsWith("event: response.completed", StringComparison.InvariantCulture))
             {
                 isCompleted = true;
+                continue;
+            }
+
+            // A response which the model did not finish ends with an event of its own:
+            if (serverSentEvent.Line.StartsWith("event: response.incomplete", StringComparison.InvariantCulture))
+            {
+                isIncomplete = true;
                 continue;
             }
             
@@ -1386,23 +1394,26 @@ public abstract class BaseProvider : IProvider, ISecretId
 
             //
             // The payload after the announcement is the whole response, and the only line which
-            // states what the request cost. The stream ends here whether that can be read or not,
-            // which keeps the end independent of how a gateway orders the fields of the payload.
+            // states what the request cost and why the response is incomplete. The stream ends here
+            // whether that can be read or not, which keeps the end independent of how a gateway
+            // orders the fields of the payload.
             //
-            if (isCompleted)
+            if (isCompleted || isIncomplete)
             {
-                var usage = TokenUsage.UNKNOWN;
+                ResponsesCompletedStreamLine? closingLine = null;
                 try
                 {
-                    usage = JsonSerializer.Deserialize<ResponsesCompletedStreamLine>(serverSentEvent.Data, JSON_SERIALIZER_OPTIONS)?.GetUsage() ?? TokenUsage.UNKNOWN;
+                    closingLine = JsonSerializer.Deserialize<ResponsesCompletedStreamLine>(serverSentEvent.Data, JSON_SERIALIZER_OPTIONS);
                 }
                 catch
                 {
-                    // Invalid JSON data states nothing, and the answer is complete either way.
+                    // Invalid JSON data states nothing. Whether the answer is complete, the announcement said already.
                 }
 
-                if (usage.IsKnown)
-                    yield return new(string.Empty, [], Usage: usage);
+                var usage = closingLine?.GetUsage() ?? TokenUsage.UNKNOWN;
+                var earlyEnd = ResponsesIncompleteReason.ToEarlyAnswerEnd(closingLine?.Response, isIncomplete);
+                if (usage.IsKnown || earlyEnd is not null)
+                    yield return new(string.Empty, [], Usage: usage) { EarlyEnd = earlyEnd };
 
                 yield break;
             }

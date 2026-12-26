@@ -87,7 +87,10 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> b
                     !string.IsNullOrWhiteSpace(call.Name) && ToolExecutor.IsValidArgumentsJson(call.Arguments)))
                 .ToList(),
             
-            response.GetSources()));
+            response.GetSources())
+        {
+            EarlyEnd = accumulator.EarlyEnd,
+        });
     }
 
     /// <inheritdoc />
