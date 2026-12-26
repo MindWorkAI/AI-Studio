@@ -74,6 +74,8 @@ public sealed class ClaudeFamily : ModelFamily
     [
         new("https://platform.claude.com/docs/en/build-with-claude/vision", new DateOnly(2026, 9, 12), "The vision page gives the image limit as a rule rather than as a number per model: 100 images per request on the API for models with a 200k-token context window, 600 per request for all other models. The 20 it also names belongs to claude.ai, not to the API."),
         new("https://platform.claude.com/docs/en/build-with-claude/token-counting", new DateOnly(2026, 9, 12), "Anthropic publishes no tokenizer file at all; they count through the /v1/messages/count_tokens endpoint instead. The same page warns that Claude 4.7 and later use a newer tokenizer, on which the same text counts roughly 30 percent higher -- so AI Studio's built-in estimate is further off for those models than for the older ones."),
+        new("https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration", new DateOnly(2026, 12, 26), "A table of what each model does without a thinking field and with each type. Opus 5.5, Opus 5.6, and Sonnet 5.6 refuse to turn thinking off, just as Fable and Mythos do. Sonnet 5.5 refuses the type \"disabled\" as well, but takes \"between_tools\" instead, which turns off the thinking before the answer. Haiku 5.5 thinks by default and takes \"disabled\" up to high effort."),
+        new("https://platform.claude.com/docs/en/models/overview", new DateOnly(2026, 12, 26), "The table of all models, to which the context window page refers for the numbers by now. Claude Haiku 5.5 has the 1M window, Claude Haiku 4.5 keeps 200k."),
         new("https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models", new DateOnly(2026, 12, 26), "For Claude Mythos Preview and every model with a version number of 5.5 or lower, a request may hold 20 strict tools, 24 optional parameters, and 16 parameters with a union type, counted over all its strict tools. The version number decides, not the release: Claude Fable 5.2 has these limits as well."),
         new("https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules", new DateOnly(2026, 12, 26), "For the models after version 5.5, the only number stated is 256 strict tools per request. A schema may still be too complex to compile, but the page gives no number for that.")
     ];
@@ -140,15 +142,24 @@ public sealed class ClaudeFamily : ModelFamily
         builder.Rule("claude-opus-4-8").AsPrefix().InheritsFrom("claude-opus-4").ContextWindow(LARGE_WINDOW);
         builder.Rule("claude-sonnet-4-6").AsPrefix().InheritsFrom("claude-opus-4").ContextWindow(LARGE_WINDOW);
 
-        // Opus 5 and Sonnet 5 think adaptively unless thinking is turned off:
+        // Opus 5, Sonnet 5, and Haiku 5.5 think adaptively unless thinking is turned off:
         builder.Rule("claude-opus-5").AsPrefix().InheritsFrom("claude")
             .Reasoning(ReasoningSupport.ON_BY_DEFAULT)
             .ContextWindow(LARGE_WINDOW);
 
         builder.Rule("claude-sonnet-5").AsPrefix().InheritsFrom("claude-opus-5");
 
+        builder.Rule("claude-haiku-5-5").AsPrefix().InheritsFrom("claude-opus-5");
+
+        //
+        // From Opus 5.5 on, there is no switch for it any more. Sonnet 5.5 is not named here, because it
+        // still has one, although under another name than the models before it.
+        //
+        builder.Rule("claude-opus-5-5").AsPrefix().InheritsFrom("claude-opus-5")
+            .Reasoning(ReasoningSupport.ALWAYS);
+
         // From 5.6 on, only the number of strict tools is limited:
-        builder.Rule("claude-opus-5-6").AsPrefix().InheritsFrom("claude-opus-5")
+        builder.Rule("claude-opus-5-6").AsPrefix().InheritsFrom("claude-opus-5-5")
             .StrictTools(STRICT_TOOLS_AFTER_5_5);
 
         builder.Rule("claude-sonnet-5-6").AsPrefix().InheritsFrom("claude-opus-5-6");
