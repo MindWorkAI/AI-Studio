@@ -30,9 +30,13 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
     /// <inheritdoc />
     public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
     {
+        // The answer of the previous round was recorded, if at all. From here on, there is none until this round has one:
+        this.lastResponse = null;
+
         //
         // The results of the previous round are flushed here rather than when they were recorded:
         // they all belong in one user message, and only now is it certain that no more are coming.
+        // A second attempt at a round finds them in place already and sends the same messages again.
         //
         if (this.pendingToolResults.Count > 0)
         {
@@ -76,6 +80,16 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
         var response = accumulator.Build();
         if (response is null)
             yield break;
+
+        //
+        // Not even a call whose block was closed may run, and nothing of the answer may go back, so it
+        // is not kept. The loop decides whether to ask again:
+        //
+        if (response.FailedSchemaEnforcement)
+        {
+            yield return ToolCallingStreamEvent.RoundDiscarded(response.StopReason);
+            yield break;
+        }
 
         this.lastResponse = response;
         yield return ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(

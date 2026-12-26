@@ -46,6 +46,16 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     public bool EndsWithoutAnswer { get; init; }
 
     /// <summary>
+    /// How many characters at the end of the text streamed so far this chunk takes back, before its own content follows.
+    /// </summary>
+    /// <remarks>
+    /// The text of an answer goes out while the model still writes it, and a provider may say only at the end that the
+    /// answer is unusable. The tool calling loop then takes back what the user read of it, cf. ToolCallingLoop. Counted
+    /// from the end, so that the text of earlier rounds stays without anybody knowing how long it is.
+    /// </remarks>
+    public int CharactersTakenBack { get; init; }
+
+    /// <summary>
     /// Implicit conversion to string.
     /// </summary>
     /// <param name="chunk">The content stream chunk.</param>

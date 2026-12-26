@@ -16,4 +16,9 @@ public enum ToolCallingStreamEventKind
     /// The round is over and the event carries its outcome.
     /// </summary>
     ROUND_COMPLETED,
+
+    /// <summary>
+    /// The round is over, but its provider said that the answer must not be used.
+    /// </summary>
+    ROUND_DISCARDED,
 }

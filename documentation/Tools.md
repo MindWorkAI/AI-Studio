@@ -54,6 +54,16 @@ Anthropic compiles the schemas of all strict tools of a request into one grammar
 
 People reach the limit easily: together, the tools of the app have more optional parameters than an older Claude allows. `AnthropicStrictToolBudget` therefore goes through the tools in the order they are offered, and a tool which no longer fits goes out with `strict: false`, which does not count. The model then reads the same schema without being bound to it. What becomes of a tool depends only on the tools before it, so the same selection leads to the same request and prompt caching keeps working. The log names the tools which went out without strict mode.
 
+### Answers Which Claude Calls Unusable
+
+Strict mode does not guarantee that a call fits its schema. When Claude cannot hold an answer to the schema, models released after version 5.5 end it with the stop reason `schema_enforcement_failed`, although the request was fine and gets billed. Nothing of such an answer may be used: a call may be cut off or missing, and even one which looks complete is not safe to run. Anthropic also asks to keep the answer out of the conversation.
+
+`AnthropicToolCallingAdapter` therefore reports such a round as `ROUND_DISCARDED` and forgets its answer, so no tool runs and nothing goes back to Claude. `ToolCallingLoop` takes back the text the user already read of that round, while the text of earlier rounds stays, and requests the round once more. The second request is the same as the first, strict tools included: newer models check the thinking of earlier rounds against the system prompt and the tools it came with, and refuse a request in which those changed. The second attempt does not count towards the limit of tool calls. When it fails as well, a notice takes the place of the answer. The log holds a warning for the first attempt and an error for the second one, both with the stop reason.
+
+Another provider which marks its answers like this only has to report `ROUND_DISCARDED` from its adapter.
+
+Without tools, an answer can only end this way when somebody sets `output_config.format` in the additional API parameters of a provider, since AI Studio never sends it. No tool runs there, so AI Studio shows what arrived and does not look at the stop reason.
+
 ## Writing A Tool
 
 User-visible names, descriptions, and icons come from the implementation's own members, never from the definition — only those can be translated.

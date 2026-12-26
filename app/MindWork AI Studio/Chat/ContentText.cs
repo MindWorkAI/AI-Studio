@@ -489,7 +489,8 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
 
     /// <summary>
     /// Adds what one chunk of the stream brings to this answer: its text, its sources together with
-    /// their passages, and what the provider says the request cost.
+    /// their passages, and what the provider says the request cost. A chunk may also take back text
+    /// which arrived before it.
     /// </summary>
     /// <remarks>
     /// The chat and the job service both write answers from a stream, and they used to do so step
@@ -511,9 +512,19 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
         else if (!string.IsNullOrEmpty(chunk.Content))
             this.isReasoning = false;
 
+        //
+        // An unusable part of the answer goes away before its replacement arrives. It may have been all there was to
+        // read, so that the model thinks again as far as the user can tell:
+        //
+        if (chunk.CharactersTakenBack > 0)
+        {
+            this.Text = this.Text[..Math.Max(0, this.Text.Length - chunk.CharactersTakenBack)];
+            this.hasReadableText = false;
+        }
+
         this.Text += chunk;
 
-        // The text only grows while it streams, so once there is something to read, there always is:
+        // Apart from what was taken back, the text only grows while it streams, so once there is something to read, there always is:
         if (!this.hasReadableText)
             this.hasReadableText = this.Text.HasTextBeyondThinkTags;
 

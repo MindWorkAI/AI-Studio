@@ -32,14 +32,19 @@ public interface IToolCallingProviderAdapter
     /// <param name="token">The cancellation token.</param>
     /// <returns>
     /// The events of this round: any number of TEXT_DELTA events, closed by one ROUND_COMPLETED
-    /// event carrying the outcome. A stream which ends without that closing event is a failed
-    /// round: its request failed, or a stop, a timeout, or a broken connection cut off its stream.
-    /// It ends the loop without an error message, because the user has already been told what went
-    /// wrong, and a stop is no error.<br/><br/>
+    /// event carrying the outcome, or by one ROUND_DISCARDED event. A stream which ends without
+    /// such a closing event is a failed round: its request failed, or a stop, a timeout, or a broken
+    /// connection cut off its stream. It ends the loop without an error message, because the user
+    /// has already been told what went wrong, and a stop is no error.<br/><br/>
     /// An adapter therefore completes a round only from a stream which the provider closed, cf.
     /// <see cref="ServerSentEventStreamEnd"/>, never from whatever arrived before the stream was cut
     /// off. Such a round would have the loop report a model which said nothing, or run a call which
-    /// the user no longer wants.
+    /// the user no longer wants.<br/><br/>
+    /// ROUND_DISCARDED says that the provider closed the stream but called its answer unusable. The
+    /// adapter then forgets that answer, so that nothing of it is ever sent back, and the loop may
+    /// ask for the round once more with the same arguments. That has to send the very same request:
+    /// a provider may refuse one whose tools or system prompt changed after the model thought about
+    /// them.
     /// </returns>
     public IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, CancellationToken token = default);
 
