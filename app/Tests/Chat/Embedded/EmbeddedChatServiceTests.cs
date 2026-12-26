@@ -123,6 +123,27 @@ public sealed class EmbeddedChatServiceTests
     }
 
     [Test]
+    public async Task AnAnswerWhichOnlySaysWhyThereIsNoneStays()
+    {
+        var store = new InMemoryEmbeddedChatStore();
+        var chatId = Guid.NewGuid();
+        var service = this.CreateService((_, answer, _, _) =>
+        {
+            answer.EarlyEnd = EarlyAnswerEnd.Of(EarlyAnswerEndReason.REFUSAL, "refusal");
+            return Task.CompletedTask;
+        });
+
+        var conversation = await service.GetAsync(store, COMPONENT, chatId, () => new ChatThread());
+        await service.SendAsync(chatId, this.Request("A question."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(store.StoredBlocks(chatId).Select(block => block.Role), Is.EqualTo(new[] { ChatRole.USER, ChatRole.AI }));
+            Assert.That(conversation.HasAnswer, Is.False, "The model answered nothing, so there is nothing to go on with.");
+        }
+    }
+
+    [Test]
     public async Task ARefusedPreparationSendsNothing()
     {
         var store = new InMemoryEmbeddedChatStore();

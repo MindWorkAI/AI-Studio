@@ -56,6 +56,15 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     public int CharactersTakenBack { get; init; }
 
     /// <summary>
+    /// Why the provider ended the answer before the model was done with it, or null when it did not.
+    /// </summary>
+    /// <remarks>
+    /// Comes with the last chunk of an answer at most. The user reads about it below the answer, never in its text,
+    /// see EarlyAnswerEnd.
+    /// </remarks>
+    public EarlyAnswerEnd? EarlyEnd { get; init; }
+
+    /// <summary>
     /// Implicit conversion to string.
     /// </summary>
     /// <param name="chunk">The content stream chunk.</param>
