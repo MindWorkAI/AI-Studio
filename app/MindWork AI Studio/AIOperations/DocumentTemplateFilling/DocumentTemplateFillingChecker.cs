@@ -121,9 +121,9 @@ internal static class DocumentTemplateFillingChecker
             if (!named.Add(target.Meaning.Id))
                 return DocumentTemplateFillingResult.NotAnswered($"The AI filled the slot {target.Meaning.Id} twice.");
 
-            var fill = FillOf(value, target.Meaning, target.Slot, culture, placements, out var issue);
+            var fill = FillOf(value, target.Meaning, target.Slot, culture, placements, out var issue, out var valueIssue);
             if (issue is not null)
-                return DocumentTemplateFillingResult.NotAnswered(issue);
+                return DocumentTemplateFillingResult.NotAnswered(issue, valueIssue);
 
             // A placeholder may stand at several places, e.g., the date of a meeting in the text and in a header:
             if (fill is not null)
@@ -145,9 +145,9 @@ internal static class DocumentTemplateFillingChecker
             if (collections.ContainsKey(collection.Id))
                 return DocumentTemplateFillingResult.NotAnswered($"The AI filled the collection {collection.Id} twice.");
 
-            var fill = CollectionFillOf(answer, collection, request.Outline, outlineSlots, culture, placements, out var issue);
+            var fill = CollectionFillOf(answer, collection, request.Outline, outlineSlots, culture, placements, out var issue, out var valueIssue);
             if (fill is null)
-                return DocumentTemplateFillingResult.NotAnswered(issue ?? $"The AI filled the collection {collection.Id} in a way which does not fit it.");
+                return DocumentTemplateFillingResult.NotAnswered(issue ?? $"The AI filled the collection {collection.Id} in a way which does not fit it.", valueIssue);
 
             collections[collection.Id] = fill;
         }
@@ -287,9 +287,10 @@ internal static class DocumentTemplateFillingChecker
     /// out stays empty in its copy of the row, e.g., the tasks of an agenda item which has none.
     /// </remarks>
     /// <returns>The entries; null when they do not fit, which the issue tells.</returns>
-    private static WordCollectionFill? CollectionFillOf(FilledCollectionAnswer answer, DocumentCollection collection, WordTemplateOutline outline, IReadOnlyDictionary<string, WordOutlineSlot> outlineSlots, CultureInfo culture, ContentPlacements placements, out string? issue)
+    private static WordCollectionFill? CollectionFillOf(FilledCollectionAnswer answer, DocumentCollection collection, WordTemplateOutline outline, IReadOnlyDictionary<string, WordOutlineSlot> outlineSlots, CultureInfo culture, ContentPlacements placements, out string? issue, out SlotValueIssue? valueIssue)
     {
         issue = null;
+        valueIssue = null;
         // The row may lie behind the blocks which the outline lists:
         if (WordOutlineBlock.IndexOfId(collection.Block) is not { } block || block >= outline.Blocks.Count + (outline.OmittedBlocks ?? 0) || collection.Fields.Any(field => field.SlotIds.Count is 0 || !outlineSlots.ContainsKey(field.SlotIds[0])))
         {
@@ -338,7 +339,7 @@ internal static class DocumentTemplateFillingChecker
                 }
 
                 var meaning = new DocumentSlotMeaning { Id = field.Name, Role = DocumentSlotRole.VALUE, Meaning = field.Meaning, ValueType = field.ValueType };
-                var fill = FillOf(value, meaning, outlineSlots[field.SlotIds[0]], culture, placements, out issue);
+                var fill = FillOf(value, meaning, outlineSlots[field.SlotIds[0]], culture, placements, out issue, out valueIssue);
                 if (issue is not null)
                     return null;
 
@@ -390,10 +391,18 @@ internal static class DocumentTemplateFillingChecker
     /// <summary>
     /// Checks what the model wrote into one slot.
     /// </summary>
+    /// <param name="answer">What the model wrote.</param>
+    /// <param name="meaning">What the slot means.</param>
+    /// <param name="slot">The slot in the template.</param>
+    /// <param name="culture">The culture of the document.</param>
+    /// <param name="placements">Where the blocks of the content went so far.</param>
+    /// <param name="issue">Why it does not fit, for the model; null when it does.</param>
+    /// <param name="valueIssue">The same for whoever tells the user, when the value itself is the reason; null otherwise.</param>
     /// <returns>What goes into the slot; null when it stays unfilled, or when the value does not fit, which the issue tells.</returns>
-    private static WordSlotFill? FillOf(FilledSlotAnswer answer, DocumentSlotMeaning meaning, WordOutlineSlot slot, CultureInfo culture, ContentPlacements placements, out string? issue)
+    private static WordSlotFill? FillOf(FilledSlotAnswer answer, DocumentSlotMeaning meaning, WordOutlineSlot slot, CultureInfo culture, ContentPlacements placements, out string? issue, out SlotValueIssue? valueIssue)
     {
         issue = null;
+        valueIssue = null;
         var id = meaning.Id;
         var value = (answer.Value ?? string.Empty).ReplaceLineEndings("\n").Trim();
         var blocks = answer.Blocks ?? [];
@@ -422,6 +431,24 @@ internal static class DocumentTemplateFillingChecker
         if (value.Length is 0)
             return null;
 
+        var fill = FillWithValue(value, meaning, slot, culture, out valueIssue);
+        issue = valueIssue?.DescribeForAI();
+        return fill;
+    }
+
+    /// <summary>
+    /// Checks a value for a slot which takes one, and writes it as the slot shows it.
+    /// </summary>
+    /// <param name="value">The value, which is not empty.</param>
+    /// <param name="meaning">What the slot means.</param>
+    /// <param name="slot">The slot in the template.</param>
+    /// <param name="culture">The culture of the document.</param>
+    /// <param name="issue">Why the value does not fit; null when it does.</param>
+    /// <returns>What goes into the slot; null when the value does not fit.</returns>
+    private static WordSlotFill? FillWithValue(string value, DocumentSlotMeaning meaning, WordOutlineSlot slot, CultureInfo culture, out SlotValueIssue? issue)
+    {
+        issue = null;
+        var id = meaning.Id;
         switch (meaning.ValueType)
         {
             case DocumentValueType.CHECKBOX:
@@ -431,13 +458,13 @@ internal static class DocumentTemplateFillingChecker
                 if (UNCHECKED.Contains(value, StringComparer.OrdinalIgnoreCase))
                     return new WordSlotFill(string.Empty, false, null, []);
 
-                issue = $"The AI gave the check box {id} a value other than true or false.";
+                issue = new SlotValueIssue(SlotValueIssueKind.NEITHER_TRUE_NOR_FALSE, id);
                 return null;
 
             case DocumentValueType.DATE:
                 if (!DateOnly.TryParseExact(value, ISO_DATE, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
                 {
-                    issue = $"The AI gave the slot {id} a date which is not of the form YYYY-MM-DD.";
+                    issue = new SlotValueIssue(SlotValueIssueKind.NO_DATE, id);
                     return null;
                 }
 
@@ -455,7 +482,7 @@ internal static class DocumentTemplateFillingChecker
                 var choice = slot.Choices?.FirstOrDefault(candidate => string.Equals(candidate.Trim().Normalize(NormalizationForm.FormC), normalized, StringComparison.OrdinalIgnoreCase));
                 if (choice is null && slot.Type is DROPDOWN)
                 {
-                    issue = $"The AI chose a value for the slot {id} which its list does not offer.";
+                    issue = new SlotValueIssue(SlotValueIssueKind.NOT_IN_LIST, id);
                     return null;
                 }
 
@@ -465,7 +492,7 @@ internal static class DocumentTemplateFillingChecker
             case DocumentValueType.TIME:
                 if (!TimeOnly.TryParseExact(value, TIME_FORMATS, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
                 {
-                    issue = $"The AI gave the slot {id} a time which is not of the form HH:mm.";
+                    issue = new SlotValueIssue(SlotValueIssueKind.NO_TIME, id);
                     return null;
                 }
 
@@ -476,7 +503,7 @@ internal static class DocumentTemplateFillingChecker
                 break;
 
             case DocumentValueType.NUMBER when !value.Any(char.IsDigit):
-                issue = $"The AI gave the slot {id} a number which holds no digit.";
+                issue = new SlotValueIssue(SlotValueIssueKind.NO_NUMBER, id);
                 return null;
 
             case DocumentValueType.TEXT or DocumentValueType.NUMBER:
@@ -490,7 +517,7 @@ internal static class DocumentTemplateFillingChecker
 
         if (slot.MaxLength is { } maxLength && value.Length > maxLength)
         {
-            issue = $"The AI wrote {value.Length} characters into the slot {id}, which takes {maxLength} at most.";
+            issue = new SlotValueIssue(SlotValueIssueKind.TOO_LONG, id, value.Length, maxLength);
             return null;
         }
 
@@ -498,7 +525,7 @@ internal static class DocumentTemplateFillingChecker
         var slotLines = slot.Lines ?? 1;
         if (slot.HasFixedLines && lines > slotLines)
         {
-            issue = $"The AI wrote {lines} lines into the slot {id}, which has room for {slotLines} only.";
+            issue = new SlotValueIssue(SlotValueIssueKind.TOO_MANY_LINES, id, lines, slotLines);
             return null;
         }
 

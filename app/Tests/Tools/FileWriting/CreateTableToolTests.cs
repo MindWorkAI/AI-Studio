@@ -182,7 +182,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That((string?)error["code"], Is.EqualTo(FileWritingErrorCodes.TABLE_MISMATCH));
-            Assert.That((string?)error["message"], Does.Contain($"The columns of the file are 'Preis €', 'Artikel', '{FakeRuntime.REDACTION_MARKER}'.").And.Contain("The columns of the new rows are 'Artikel', 'Preis €'."));
+            Assert.That((string?)error["message"], Does.Contain($"The columns of the file are: 'Preis €', 'Artikel', '{FakeRuntime.REDACTION_MARKER}'.").And.Contain("The columns of the new rows are: 'Artikel', 'Preis €'."));
             Assert.That(outcome.Content, Does.Not.Contain(SUSPICIOUS_COLUMN).And.Not.Contain(this.testRoot));
             Assert.That(this.runtime.FilteredKinds, Is.EqualTo(new[] { "names" }));
             Assert.That(await File.ReadAllTextAsync(this.PathOf("Alt.csv")), Is.EqualTo(existing));
@@ -199,7 +199,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         var message = (string?)JsonNode.Parse(outcome.Content)!["error"]!["message"];
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(message, Does.Contain("'Spalte 50 ").And.Not.Contain("Spalte 51").And.Contain(", and 10 more."));
+            Assert.That(message, Does.Contain("'Spalte 50 ").And.Not.Contain("Spalte 51").And.Contain("The file has 60 columns. The first ones are: "));
             Assert.That(message, Has.Length.LessThan(50 * 220 + 500));
         }
     }
@@ -215,7 +215,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(outcome.Content, Does.Contain(FileWritingErrorCodes.TABLE_MISMATCH).And.Contain("since it lies in a data source of the user").And.Not.Contain("Geheimer"));
+            Assert.That(outcome.Content, Does.Contain(FileWritingErrorCodes.TABLE_MISMATCH).And.Contain("since the file belongs to a data source").And.Not.Contain("Geheimer"));
             Assert.That(beforehand, Is.EqualTo((string?)JsonNode.Parse(outcome.Content)!["error"]!["message"]), "The AI learns nothing, so there is nothing to ask about.");
         }
     }
@@ -237,7 +237,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(beforehand, Does.Contain($"The columns of the file are 'Name', '{FakeRuntime.REDACTION_MARKER}'."), "The AI wrote these names itself in this chat, but they pass the filter all the same.");
+            Assert.That(beforehand, Does.Contain($"The columns of the file are: 'Name', '{FakeRuntime.REDACTION_MARKER}'."), "The AI wrote these names itself in this chat, but they pass the filter all the same.");
             Assert.That(changed, Does.Contain("The AI wants to learn the names of these columns"), "Since the user changed the file, the AI may not know the columns any more.");
         }
     }

@@ -682,7 +682,7 @@ public sealed class WriteFileToolTests
         this.chat.Folders.Add(ChatFolders.Read(sources));
 
         var refusal = await this.AssertRefusedAsync(Request("Quellen ä 日本/Bericht.md", TEXT), ToolApprovalRequirement.ALWAYS, FileWritingErrorCodes.PATH_NOT_ALLOWED);
-        Assert.That(refusal, Does.Contain("may be read, but not written into").And.Contain("'Projekte'"), "The model learns where its files may go.");
+        Assert.That(refusal, Does.Contain("which the AI may read, but not write into").And.Contain("'Projekte'"), "The model learns where its files may go.");
         Assert.That(Directory.GetFileSystemEntries(sources), Is.Empty);
 
         var adjustment = FileWritingToolCalls.OfferOtherFolder("""{"path":"Projekte/Bericht.md","content":"a"}""", "Projekte/Bericht.md", FileWriteMode.REFUSE, this.Access())!;

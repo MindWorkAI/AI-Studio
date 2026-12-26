@@ -430,7 +430,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 ToolName = toolName,
                 ToolCallId = toolCallId,
                 Status = ToolInvocationTraceStatus.BLOCKED,
-                StatusMessage = "Tool is not available in the current context.",
+                StatusMessage = TB("The tool is not available here."),
                 Arguments = formattedArguments,
                 ArgumentsJson = traceArgumentsJson,
                 Result = error,

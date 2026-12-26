@@ -64,7 +64,7 @@ internal sealed class PreparedTemplatePlanner(string templateName, WordTemplateO
         var result = DocumentTemplateFillingChecker.Check(answer, request);
         return result.Plan is { } plan
             ? new(parts.Markdown, joined, plan, DocumentTemplateFillingChecker.CultureOf(request), this.IssuesOf(plan, collections, usesToday))
-            : throw DocumentTemplateRefusals.DoesNotFit(templateName, result.Reason);
+            : throw DocumentTemplateRefusals.DoesNotFit(templateName, result);
     }
 
     private IEnumerable<FilledSlotAnswer> ValuesOf(IReadOnlyList<NamedArgumentValue> placeholders, MarkdownParts parts)
