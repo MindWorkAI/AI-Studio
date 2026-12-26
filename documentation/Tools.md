@@ -34,6 +34,12 @@ Strict mode is a promise of the host, not of the definition: only a host which b
 
 So the canonical schema is provider-neutral, and the provider that wants something else translates away from it in its own adapter. That is where the next such conversion belongs too — not in the definition.
 
+### Anthropic Limits The Strict Tools Of A Request
+
+Anthropic compiles the schemas of all strict tools of a request into one grammar and refuses the whole request when that gets too large. Up to version 5.5, Claude allows 20 strict tools, 24 optional parameters, and 16 parameters with a union type, counted over all strict tools of the request together. Later models state only a limit of 256 strict tools. The rules of `ClaudeFamily` hold these numbers, and `ModelProfile.StrictTools` answers with them, see [Models.md](Models.md).
+
+People reach the limit easily: together, the tools of the app have more optional parameters than an older Claude allows. `AnthropicStrictToolBudget` therefore goes through the tools in the order they are offered, and a tool which no longer fits goes out with `strict: false`, which does not count. The model then reads the same schema without being bound to it. What becomes of a tool depends only on the tools before it, so the same selection leads to the same request and prompt caching keeps working. The log names the tools which went out without strict mode.
+
 Tool result handling also differs by API, and this is what the adapters exist for.
 
 - **Chat Completions** returns tool calls in `message.tool_calls` and receives results as `role: "tool"` messages, one per result. A missing tool call ID can be supplied by AI Studio, because the ID only has to match between our request and our answer.
@@ -53,6 +59,8 @@ AI Studio offers no provider-native tools, i.e., tools which the provider runs o
 User-visible names, descriptions, and icons come from the implementation's own members, never from the definition — only those can be translated.
 
 Use stable lower-case IDs with underscores, and keep `Id`, `ImplementationKey`, and `Function.Name` identical unless there is a clear compatibility reason not to. Give every argument and setting name a constant that the schema and the reading code share: the two then cannot drift apart.
+
+Give a tool as few optional arguments as possible. Each one counts against the limit of Anthropic for the whole request, see "Anthropic Limits The Strict Tools Of A Request", so a tool with many of them costs itself or the tools behind it their strict mode. An argument the model always has an answer for is better required. List the required arguments first: Claude up to version 5.5 may skip an optional one which stands before a required one. Say limits such as a smallest value or a longest list in the description and check them in the tool, because Anthropic refuses keywords such as `minimum` and `maxItems` in a strict schema. `ToolSystemInvarianceTests` checks the order and the keywords for the tools of the app, and that none of them exceeds the limits on its own.
 
 An argument which holds a list of named values, such as the placeholders of a document template, is a list of objects with a `name` and a `value`, never an object whose properties the model makes up: strict mode allows no such object. `NamedArgumentValue.EntrySchema` and `GroupSchema` describe such a list, `ToolParameterSchemaBuilder.OptionalObjectArray` adds it, and `ToolArgumentReader.ReadOptionalNamedValues` and `ReadOptionalNamedValueGroups` read it. Every property of such an object is required.
 
