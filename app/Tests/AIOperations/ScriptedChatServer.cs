@@ -1,0 +1,87 @@
+using System.Collections.Concurrent;
+using System.Text;
+using System.Text.Json;
+
+using AIStudio.Provider;
+using AIStudio.Provider.SelfHosted;
+using AIStudio.Settings;
+
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
+namespace AIStudio.Tests.AIOperations;
+
+/// <summary>
+/// Plays a self-hosted provider on this computer, which streams the answers a test tells it to.
+/// </summary>
+/// <remarks>
+/// An AI operation creates its provider itself, so a test can only play the other end of the line. The answers take the
+/// whole way through the app: the reader of the stream, the message, and the base of the AI operations.
+/// </remarks>
+internal sealed class ScriptedChatServer : IAsyncDisposable
+{
+    private const string MODEL_ID = "test-model";
+
+    private readonly ConcurrentQueue<string> answers = new();
+    private readonly WebApplication app;
+    private int requestCount;
+
+    private ScriptedChatServer()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+
+        this.app = builder.Build();
+        this.app.MapGet("/v1/models", () => Results.Text(JsonSerializer.Serialize(new { @object = "list", data = new[] { new { id = MODEL_ID, @object = "model" } } }), "application/json"));
+        this.app.MapPost("/v1/chat/completions", () =>
+        {
+            Interlocked.Increment(ref this.requestCount);
+            return this.answers.TryDequeue(out var answer) ? Results.Text(answer, "text/event-stream") : Results.NotFound();
+        });
+    }
+
+    /// <summary>
+    /// How many chat requests arrived.
+    /// </summary>
+    public int RequestCount => Volatile.Read(ref this.requestCount);
+
+    public static async Task<ScriptedChatServer> StartAsync()
+    {
+        var server = new ScriptedChatServer();
+        await server.app.StartAsync();
+        return server;
+    }
+
+    /// <summary>
+    /// Prepares the answer to the next chat request.
+    /// </summary>
+    /// <param name="text">The text of the answer, which may be empty.</param>
+    /// <param name="finishReason">Why the answer ends, as the provider names it.</param>
+    public void Answers(string text, string finishReason = "stop")
+    {
+        var stream = new StringBuilder();
+        if (text.Length > 0)
+            stream.Append(LineOf(text, null));
+
+        stream.Append(LineOf(string.Empty, finishReason));
+        stream.Append("data: [DONE]\n\n");
+        this.answers.Enqueue(stream.ToString());
+    }
+
+    /// <summary>
+    /// The provider settings which lead to this server.
+    /// </summary>
+    /// <param name="contextWindowTokens">The context window of the model, or null when nobody knows it.</param>
+    public AIStudio.Settings.Provider CreateProviderSettings(int? contextWindowTokens = null) => new(1, Guid.NewGuid().ToString(), "Scripted", LLMProviders.SELF_HOSTED, new(MODEL_ID, null), IsSelfHosted: true, Hostname: this.app.Urls.Single(), Host: Host.VLLM)
+    {
+        CapabilityOverrides = new ProviderCapabilityOverrides { ContextWindowTokens = contextWindowTokens },
+    };
+
+    public ValueTask DisposeAsync() => this.app.DisposeAsync();
+
+    private static string LineOf(string text, string? finishReason) =>
+        $"data: {JsonSerializer.Serialize(new { id = "answer", @object = "chat.completion.chunk", created = 0, model = MODEL_ID, choices = new[] { new { index = 0, delta = new { content = text }, finish_reason = finishReason } } })}\n\n";
+}

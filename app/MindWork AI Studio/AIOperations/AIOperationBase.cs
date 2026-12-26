@@ -36,9 +36,34 @@ public abstract class AIOperationBase<TRequest, TResult>(ILogger logger, Setting
     #endregion
 
     /// <summary>
+    /// Sends one request whose answer is JSON to the provider of the context and waits for the whole answer.
+    /// </summary>
+    /// <remarks>
+    /// It leaves out whether the provider ended the answer early: JSON which was cut off cannot be read, so whoever
+    /// reads it notices anyway. An operation whose answer is plain text uses AskForAnswerAsync, which also explains
+    /// how the request is sent.
+    /// </remarks>
+    /// <param name="request">The request, for the confidence its content requires.</param>
+    /// <param name="context">What the call runs with, the provider above all.</param>
+    /// <param name="systemPrompt">The system prompt.</param>
+    /// <param name="userPrompt">The user prompt.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <param name="restrictions">The restrictions of the chat the content of the request comes from, or null when it comes from none.</param>
+    /// <param name="images">The images the model has to see along with the user prompt, or null when there are none.</param>
+    /// <returns>The text of the answer, or null when the provider must not see the request, cannot read its images, or did not answer.</returns>
+    protected async Task<string?> AskAsync(TRequest request, AIOperationContext context, string systemPrompt, string userPrompt, CancellationToken token, ChatRestrictions? restrictions = null, IReadOnlyList<FileAttachmentImage>? images = null)
+    {
+        var answer = await this.AskForAnswerAsync(request, context, systemPrompt, userPrompt, token, restrictions, images);
+        return answer.IsEmpty ? null : answer.Text;
+    }
+
+    /// <summary>
     /// Sends one request to the provider of the context and waits for the whole answer.
     /// </summary>
     /// <remarks>
+    /// Plain text which was cut off may read like a finished one. An operation whose answer is plain text therefore
+    /// asks for AIOperationAnswer.EarlyEnd before it takes the text for a result.<br/><br/>
+    ///
     /// The provider is checked once more right before: the organization must not have prohibited it, and it
     /// has to reach the global minimum and the confidence the content of the request requires. The minimum
     /// of the operation itself is not checked here, because a caller may exempt a fallback from it.<br/><br/>
@@ -59,17 +84,17 @@ public abstract class AIOperationBase<TRequest, TResult>(ILogger logger, Setting
     /// <param name="token">The cancellation token.</param>
     /// <param name="restrictions">The restrictions of the chat the content of the request comes from, or null when it comes from none.</param>
     /// <param name="images">The images the model has to see along with the user prompt, or null when there are none.</param>
-    /// <returns>The text of the answer, or null when the provider must not see the request, cannot read its images, or did not answer.</returns>
-    protected async Task<string?> AskAsync(TRequest request, AIOperationContext context, string systemPrompt, string userPrompt, CancellationToken token, ChatRestrictions? restrictions = null, IReadOnlyList<FileAttachmentImage>? images = null)
+    /// <returns>The answer; without a text and a reason when the provider must not see the request, cannot read its images, or did not answer.</returns>
+    protected async Task<AIOperationAnswer> AskForAnswerAsync(TRequest request, AIOperationContext context, string systemPrompt, string userPrompt, CancellationToken token, ChatRestrictions? restrictions = null, IReadOnlyList<FileAttachmentImage>? images = null)
     {
         var provider = context.Provider;
         if (!this.MayAsk(provider, request))
-            return null;
+            return AIOperationAnswer.NONE;
 
         if (images is { Count: > 0 } && !provider.SupportsImageInput())
         {
             this.Logger.LogWarning("The AI operation '{OperationId}' has images for the model, but the model '{ModelId}' of the provider '{ProviderName}' reads none.", this.Id, provider.Model.Id, provider.InstanceName);
-            return null;
+            return AIOperationAnswer.NONE;
         }
 
         var thread = new ChatThread
@@ -120,12 +145,9 @@ public abstract class AIOperationBase<TRequest, TResult>(ILogger logger, Setting
         // Awaiting this line waits for the entire content to be streamed:
         await answer.CreateFromProviderAsync(provider.CreateProvider(), provider.Model, prompt, thread, token);
         if (string.IsNullOrWhiteSpace(answer.Text))
-        {
             this.Logger.LogWarning($"The AI operation '{this.Id}' got no answer from the provider '{provider.InstanceName}'.");
-            return null;
-        }
 
-        return answer.Text;
+        return new(answer.Text, answer.EarlyEnd);
     }
 
     private bool MayAsk(Settings.Provider provider, TRequest request)

@@ -21,6 +21,12 @@ public enum WebContentImportIssue
     NOT_CLEANED_NO_ANSWER,
 
     /// <summary>
+    /// The content arrived, but uncleaned, since the provider ended the answer of the content cleaner early, see
+    /// WebContentImportResult.ErrorMessage.
+    /// </summary>
+    NOT_CLEANED_INCOMPLETE_ANSWER,
+
+    /// <summary>
     /// The content could not be loaded, see WebContentImportResult.ErrorMessage.
     /// </summary>
     LOAD_FAILED,
