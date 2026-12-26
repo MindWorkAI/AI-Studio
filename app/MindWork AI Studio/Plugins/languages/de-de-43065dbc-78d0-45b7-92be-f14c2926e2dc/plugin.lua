@@ -11223,6 +11223,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::READWEBCONTENT::T2247340324"] = "Ihre Org
 -- Your organization does not allow the selected model. Please select another model, or configure an eligible one in the app settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::READWEBCONTENT::T2247340324::INFORMAL"] = "Deine Organisation erlaubt das ausgewählte Modell nicht. Bitte wähle ein anderes Modell aus oder konfiguriere in den App-Einstellungen ein zugelassenes Modell."
 
+-- The content was loaded, but not cleaned: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::READWEBCONTENT::T2378198827"] = "Der Inhalt wurde geladen, aber nicht bereinigt: {0}"
+
 -- Loads the content from your URL. Does not work when the content is hidden behind a paywall.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::READWEBCONTENT::T2672192696"] = "Lädt den Inhalt von der übergebenen URL. Funktioniert nicht, wenn der Inhalt hinter einer Paywall verborgen ist."
 
