@@ -27411,6 +27411,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::HARNESS::TOOLCALLINGMESSAGE
 -- The model did not return a final answer after completing the available tool calls.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::HARNESS::TOOLCALLINGMESSAGES::T3613099681"] = "Das Modell hat nach den verfügbaren Werkzeugaufrufen keine abschließende Antwort gegeben."
 
+-- The model did not return a usable answer, not even on a second attempt: its provider reported that the answer did not match the required format. Send your message again, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::HARNESS::TOOLCALLINGMESSAGES::T3746789400"] = "Das Modell hat keine brauchbare Antwort geliefert, auch beim zweiten Versuch nicht: Der Anbieter meldete, dass die Antwort nicht dem erforderlichen Format entsprach. Senden Sie Ihre Nachricht erneut oder wählen Sie ein anderes Modell."
+
+-- The model did not return a usable answer, not even on a second attempt: its provider reported that the answer did not match the required format. Send your message again, or choose another model.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::HARNESS::TOOLCALLINGMESSAGES::T3746789400::INFORMAL"] = "Das Modell hat keine brauchbare Antwort geliefert, auch beim zweiten Versuch nicht: Der Anbieter meldete, dass die Antwort nicht dem erforderlichen Format entsprach. Sende deine Nachricht erneut oder wähle ein anderes Modell."
+
 -- The model completed the tool call but did not return a final answer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::HARNESS::TOOLCALLINGMESSAGES::T54566803"] = "Das Modell hat den Werkzeugaufruf abgeschlossen, aber keine abschließende Antwort gegeben."
 
