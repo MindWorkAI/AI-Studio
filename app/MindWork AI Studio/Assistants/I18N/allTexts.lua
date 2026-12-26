@@ -27997,11 +27997,107 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Unless AI Studio knows the template already, the model '{0}' of the provider '{1}' reads the template before.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEAITASK::T4126601799"] = "Unless AI Studio knows the template already, the model '{0}' of the provider '{1}' reads the template before."
 
+-- The placeholders of the document template are: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T1163824793"] = "The placeholders of the document template are: {0}."
+
+-- The value for the placeholder '{0}' of the document template '{1}' is no date of the form YYYY-MM-DD.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T1560842083"] = "The value for the placeholder '{0}' of the document template '{1}' is no date of the form YYYY-MM-DD."
+
 -- AI Studio could not fill the document template '{0}'. Its file may have changed meanwhile, or its placeholders stand where AI Studio cannot fill them. The log of AI Studio tells more.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T1608684426"] = "AI Studio could not fill the document template '{0}'. Its file may have changed meanwhile, or its placeholders stand where AI Studio cannot fill them. The log of AI Studio tells more."
 
+-- A document from the document template '{0}' is a Word document (.docx), and '{1}' is none.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T1929376344"] = "A document from the document template '{0}' is a Word document (.docx), and '{1}' is none."
+
+-- The placeholder '{0}' stands in no row which repeats, so its value belongs into '{1}', not into '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T1993459090"] = "The placeholder '{0}' stands in no row which repeats, so its value belongs into '{1}', not into '{2}'."
+
+-- The call contains nothing for the document template '{0}': '{1}' is empty, and there is no value for a placeholder either.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T2090828032"] = "The call contains nothing for the document template '{0}': '{1}' is empty, and there is no value for a placeholder either."
+
+-- The value for the placeholder '{0}' of the document template '{1}' has {2} lines, but there is room for {3} only.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T2157171721"] = "The value for the placeholder '{0}' of the document template '{1}' has {2} lines, but there is room for {3} only."
+
+-- The placeholder '{0}' takes the text of the argument '{0}', not a value of '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T2318671085"] = "The placeholder '{0}' takes the text of the argument '{0}', not a value of '{1}'."
+
+-- The call gives the placeholder '{0}' two values in row {1} of '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T2320969859"] = "The call gives the placeholder '{0}' two values in row {1} of '{2}'."
+
+-- The values do not fit the document template '{0}': {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T234060698"] = "The values do not fit the document template '{0}': {1}"
+
+-- The call gives the placeholder '{0}' two values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T2358107960"] = "The call gives the placeholder '{0}' two values."
+
+-- The placeholders of its rows which repeat are: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T2445472810"] = "The placeholders of its rows which repeat are: {0}."
+
+-- The file '{0}' is the document template '{1}' itself, which the document would replace.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T2768234094"] = "The file '{0}' is the document template '{1}' itself, which the document would replace."
+
+-- The placeholders of the document template '{0}' do not say where the text of the document goes. AI Studio then fills it from '{1}' alone and takes neither '{2}' nor '{3}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T3063992250"] = "The placeholders of the document template '{0}' do not say where the text of the document goes. AI Studio then fills it from '{1}' alone and takes neither '{2}' nor '{3}'."
+
+-- The document template has no placeholder outside of rows which repeat.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T3251524506"] = "The document template has no placeholder outside of rows which repeat."
+
+-- The value for the placeholder '{0}' of the document template '{1}' is none of those which its list offers.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T3397953840"] = "The value for the placeholder '{0}' of the document template '{1}' is none of those which its list offers."
+
+-- The value for the placeholder '{0}' of the document template '{1}' has {2} characters, but there is room for {3} only.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T3424849992"] = "The value for the placeholder '{0}' of the document template '{1}' has {2} characters, but there is room for {3} only."
+
+-- The document template '{0}' has no placeholder '{1}', so the text in '{1}' has no place in it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T3530940534"] = "The document template '{0}' has no placeholder '{1}', so the text in '{1}' has no place in it."
+
+-- The document template '{0}' has no placeholder '{1}' which the AI can fill.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T3685717929"] = "The document template '{0}' has no placeholder '{1}' which the AI can fill."
+
+-- The Markdown for the placeholder '{0}' of the document template '{1}' never closes something, e.g., a code block or a formula, which would swallow the text of the next placeholder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T3792095517"] = "The Markdown for the placeholder '{0}' of the document template '{1}' never closes something, e.g., a code block or a formula, which would swallow the text of the next placeholder."
+
+-- AI Studio fills the placeholder '{0}' itself, so it takes no value.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T4061211435"] = "AI Studio fills the placeholder '{0}' itself, so it takes no value."
+
+-- The Markdown for the placeholder '{0}' of the document template '{1}' cannot be read, e.g., because it nests lists or quotes too deeply.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T4132371776"] = "The Markdown for the placeholder '{0}' of the document template '{1}' cannot be read, e.g., because it nests lists or quotes too deeply."
+
+-- Row {0} of '{1}' mixes placeholders of '{2}' and of '{3}', but a row contains those of one kind of entry only.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T4266560203"] = "Row {0} of '{1}' mixes placeholders of '{2}' and of '{3}', but a row contains those of one kind of entry only."
+
+-- Row {0} of '{1}' contains no value at all.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T4276196346"] = "Row {0} of '{1}' contains no value at all."
+
+-- The document template has no row which repeats.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T511455617"] = "The document template has no row which repeats."
+
+-- The value for the placeholder '{0}' of the document template '{1}' is no time of the form HH:mm.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T578644418"] = "The value for the placeholder '{0}' of the document template '{1}' is no time of the form HH:mm."
+
+-- The value for the check box '{0}' of the document template '{1}' is neither true nor false.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T639759029"] = "The value for the check box '{0}' of the document template '{1}' is neither true nor false."
+
+-- The value for the placeholder '{0}' of the document template '{1}' should be a number, but contains no digit.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T728067008"] = "The value for the placeholder '{0}' of the document template '{1}' should be a number, but contains no digit."
+
+-- The placeholder '{0}' stands in a row which repeats for each entry, so its values belong into '{1}', not into '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::DOCUMENTTEMPLATEREFUSALS::T962648162"] = "The placeholder '{0}' stands in a row which repeats for each entry, so its values belong into '{1}', not into '{2}'."
+
+-- The path '{0}' lies in a folder of AI Studio or of the operating system, into which the AI must not write.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1044552621"] = "The path '{0}' lies in a folder of AI Studio or of the operating system, into which the AI must not write."
+
+-- The AI is writing the file '{0}' with another tool call right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T115055300"] = "The AI is writing the file '{0}' with another tool call right now."
+
 -- AI Studio could not create the document '{0}', because this needs an up-to-date version of Pandoc. Pandoc can be installed on the page 'Information'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1215631468"] = "AI Studio could not create the document '{0}', because this needs an up-to-date version of Pandoc. Pandoc can be installed on the page 'Information'."
+
+-- The existing file '{0}' contains no text in the encoding UTF-8, so nothing was added to it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1251884429"] = "The existing file '{0}' contains no text in the encoding UTF-8, so nothing was added to it."
+
+-- The AI may write only a limited number and size of files here, and the file '{0}' does not fit into what is left of it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1256619018"] = "The AI may write only a limited number and size of files here, and the file '{0}' does not fit into what is left of it."
 
 -- AI Studio could not create the table '{0}'. The log of AI Studio tells why.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1317288272"] = "AI Studio could not create the table '{0}'. The log of AI Studio tells why."
@@ -28012,14 +28108,95 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- None of the folders into which the AI may write can be reached right now, so AI Studio wrote no file.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1483154409"] = "None of the folders into which the AI may write can be reached right now, so AI Studio wrote no file."
 
+-- The columns of the file are: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1623837215"] = "The columns of the file are: {0}."
+
+-- There is no document template named '{0}'. The AI can fill these document templates: {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T1716316734"] = "There is no document template named '{0}'. The AI can fill these document templates: {1}."
+
+-- The path '{0}' is hidden, or excluded in the settings of the tools, so the AI cannot reach it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T172032798"] = "The path '{0}' is hidden, or excluded in the settings of the tools, so the AI cannot reach it."
+
 -- AI Studio could not write the file '{0}'. As a Flatpak, it may write only into the default folder for new files and into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2169887544"] = "AI Studio could not write the file '{0}'. As a Flatpak, it may write only into the default folder for new files and into folders which were chosen through the folder dialog. Otherwise, the disk may be full, or another program may use the file."
+
+-- The existing table '{0}' has other columns than the new rows, or the same ones in another order, so nothing was added to it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2344442276"] = "The existing table '{0}' has other columns than the new rows, or the same ones in another order, so nothing was added to it."
+
+-- The path '{0}' does not begin with one of the folders into which the AI may write: {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2351740592"] = "The path '{0}' does not begin with one of the folders into which the AI may write: {1}."
 
 -- AI Studio cannot read the file of the document template '{0}'. The file may be missing, damaged, or too large for this computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2374247098"] = "AI Studio cannot read the file of the document template '{0}'. The file may be missing, damaged, or too large for this computer."
 
+-- The tool writes Word documents (.docx) and OpenDocument texts (.odt), and '{0}' is neither.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2387653201"] = "The tool writes Word documents (.docx) and OpenDocument texts (.odt), and '{0}' is neither."
+
+-- The AI has not read the file '{0}' as it is now, so AI Studio did not overwrite it. Otherwise, changes to the file could get lost. The AI cannot read files in this chat, because '{1}' is not selected or not available.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2393969135"] = "The AI has not read the file '{0}' as it is now, so AI Studio did not overwrite it. Otherwise, changes to the file could get lost. The AI cannot read files in this chat, because '{1}' is not selected or not available."
+
+-- The file '{0}' was created or changed after the call was confirmed, so the confirmation no longer covers it. The file stayed as it is.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2602048072"] = "The file '{0}' was created or changed after the call was confirmed, so the confirmation no longer covers it. The file stayed as it is."
+
+-- The file '{0}' exists already, but '{1}' does not exist yet.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T271456875"] = "The file '{0}' exists already, but '{1}' does not exist yet."
+
+-- The tool writes plain text only, and a file such as '{0}' contains something else.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T279217642"] = "The tool writes plain text only, and a file such as '{0}' contains something else."
+
 -- AI Studio could not create the document '{0}'. The log of AI Studio tells why.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T2988927895"] = "AI Studio could not create the document '{0}'. The log of AI Studio tells why."
+
+-- The file '{0}' exists already.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3048998574"] = "The file '{0}' exists already."
+
+-- The path '{0}' leads outside of its folder through a link, which AI Studio does not follow.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3086769952"] = "The path '{0}' leads outside of its folder through a link, which AI Studio does not follow."
+
+-- The path '{0}' names a folder, not a file.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3167024800"] = "The path '{0}' names a folder, not a file."
+
+-- The path '{0}' leads through a file as if it were a folder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3420475254"] = "The path '{0}' leads through a file as if it were a folder."
+
+-- In the path '{0}', the part behind the name of the folder names no place inside that folder: it is absolute, contains '..', or begins with '~'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3452661209"] = "In the path '{0}', the part behind the name of the folder names no place inside that folder: it is absolute, contains '..', or begins with '~'."
+
+-- There is no document template named '{0}', since the settings contain none which the AI can fill.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3602692487"] = "There is no document template named '{0}', since the settings contain none which the AI can fill."
+
+-- The AI has not read the file '{0}' as it is now, so AI Studio did not overwrite it. Otherwise, changes to the file could get lost.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3741260839"] = "The AI has not read the file '{0}' as it is now, so AI Studio did not overwrite it. Otherwise, changes to the file could get lost."
+
+-- The path '{0}' lies in a folder which the AI may read, but not write into. The AI may write into these folders: {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3750075022"] = "The path '{0}' lies in a folder which the AI may read, but not write into. The AI may write into these folders: {1}."
+
+-- The path '{0}' contains a name which not every system accepts: it contains one of the characters < > : " | ? *, ends with a dot or a space, or is reserved for a device, such as CON.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3753539754"] = "The path '{0}' contains a name which not every system accepts: it contains one of the characters < > : \" | ? *, ends with a dot or a space, or is reserved for a device, such as CON."
+
+-- The existing table '{0}' ends in the middle of a field, whose closing quote is missing. New rows would become a part of that field, so nothing was added.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3801223750"] = "The existing table '{0}' ends in the middle of a field, whose closing quote is missing. New rows would become a part of that field, so nothing was added."
+
+-- The file '{0}' would take {1}, but the settings of the tools allow at most {2}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T3845720292"] = "The file '{0}' would take {1}, but the settings of the tools allow at most {2}."
+
+-- The new rows have {0} columns. The first ones are: {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T4159882685"] = "The new rows have {0} columns. The first ones are: {1}."
+
+-- The tool writes tables as Excel files (.xlsx), CSV files (.csv), and TSV files (.tsv), and '{0}' is none of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T441852688"] = "The tool writes tables as Excel files (.xlsx), CSV files (.csv), and TSV files (.tsv), and '{0}' is none of them."
+
+-- The file has {0} columns. The first ones are: {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T467070676"] = "The file has {0} columns. The first ones are: {1}."
+
+-- The columns of the new rows are: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T701036310"] = "The columns of the new rows are: {0}."
+
+-- The columns of the file are not named here, since the file belongs to a data source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T714089603"] = "The columns of the file are not named here, since the file belongs to a data source."
+
+-- The name of the file '{0}' is too long.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGREFUSALS::T840695325"] = "The name of the file '{0}' is too long."
 
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."
@@ -28096,6 +28273,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The path leads through a link, so the file really lies at '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T3315245426"] = "The path leads through a link, so the file really lies at '{0}'."
 
+-- The AI has read only a part of the file, so it does not know everything that gets lost.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T3441541879"] = "The AI has read only a part of the file, so it does not know everything that gets lost."
+
 -- The AI wants to create the file '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T4125788455"] = "The AI wants to create the file '{0}'."
 
@@ -28107,6 +28287,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The folder '{0}' already contains a file named '{1}', and the AI did not ask to overwrite it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T605289460"] = "The folder '{0}' already contains a file named '{1}', and the AI did not ask to overwrite it."
+
+-- The folder '{0}' already contains a file named '{1}'. The AI has not read that file, so it cannot overwrite it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCALLS::T946974005"] = "The folder '{0}' already contains a file named '{1}'. The AI has not read that file, so it cannot overwrite it."
 
 -- Lets the AI save its results as files on your computer, in the folders you choose for a chat or in the folder for new files. You confirm every new file and, each time, every change to an existing one.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCOLLECTION::T3007641942"] = "Lets the AI save its results as files on your computer, in the folders you choose for a chat or in the folder for new files. You confirm every new file and, each time, every change to an existing one."
@@ -28810,6 +28993,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T2717826817"]
 -- Length in characters: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T3217868012"] = "Length in characters: {0}"
 
+-- The tool is not available here.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T4206096264"] = "The tool is not available here."
+
 -- This tool is no longer available, so AI Studio did not run it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLEXECUTOR::T494528326"] = "This tool is no longer available, so AI Studio did not run it."
 
@@ -29298,6 +29484,24 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::PROVIDERVALIDATION::T818893091"] =
 
 -- Please select a model.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::VALIDATION::PROVIDERVALIDATION::T818893091::INFORMAL"] = "Please select a model."
+
+-- The AI may load only web pages whose address begins with http:// or https://.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WEB::WEBPAGEACCESSBLOCKREASONEXTENSIONS::T2462251429"] = "The AI may load only web pages whose address begins with http:// or https://."
+
+-- The address leads to this computer, where the AI may not load any web page.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WEB::WEBPAGEACCESSBLOCKREASONEXTENSIONS::T2485137718"] = "The address leads to this computer, where the AI may not load any web page."
+
+-- The address leads to this computer or to a part of the network which holds no web pages, so the AI may not load it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WEB::WEBPAGEACCESSBLOCKREASONEXTENSIONS::T2866036959"] = "The address leads to this computer or to a part of the network which holds no web pages, so the AI may not load it."
+
+-- The web page lies in a private network. The AI may load such a page only from the allowed private hosts configured in AI Studio, and this one is none of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WEB::WEBPAGEACCESSBLOCKREASONEXTENSIONS::T3118549980"] = "The web page lies in a private network. The AI may load such a page only from the allowed private hosts configured in AI Studio, and this one is none of them."
+
+-- The web page was not loaded because private or VPN web pages require a High-confidence provider.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WEB::WEBPAGEACCESSBLOCKREASONEXTENSIONS::T3856267430"] = "The web page was not loaded because private or VPN web pages require a High-confidence provider."
+
+-- AI Studio must not load this web page for the AI.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WEB::WEBPAGEACCESSBLOCKREASONEXTENSIONS::T585916862"] = "AI Studio must not load this web page for the AI."
 
 -- Are you sure you want to delete the chat '{0}' in the workspace '{1}'?
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1016188706"] = "Are you sure you want to delete the chat '{0}' in the workspace '{1}'?"
