@@ -9219,23 +9219,44 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T3471819954"] = 
 -- The AI may work with the files in {0} folders in this chat. Click here to see or change them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSBUTTON::T3471819954::INFORMAL"] = "Die KI darf in diesem Chat mit den Dateien in {0} Ordnern arbeiten. Klicke hier, um die Ordner anzuzeigen oder zu ändern."
 
--- The AI finds and reads files in your home folder and the folders below.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1059526938"] = "Die KI findet und liest Dateien in Ihrem Benutzerordner und in den folgenden Ordnern."
+-- Read
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1326182373"] = "Lesen"
 
--- The AI finds and reads files in your home folder and the folders below.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1059526938::INFORMAL"] = "Die KI findet und liest Dateien in deinem Benutzerordner und in den folgenden Ordnern."
+-- The AI cannot write files yet. Let it write into one of the folders above, or add another one for the files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1400247224"] = "Die KI kann noch keine Dateien schreiben. Erlauben Sie ihr, in einen der obigen Ordner zu schreiben, oder fügen Sie einen weiteren Ordner für Dateien hinzu."
+
+-- The AI cannot write files yet. Let it write into one of the folders above, or add another one for the files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1400247224::INFORMAL"] = "Die KI kann noch keine Dateien schreiben. Erlaube ihr, in einen der obigen Ordner zu schreiben, oder füge einen weiteren Ordner für Dateien hinzu."
+
+-- The AI cannot find or read files yet, because no folder is available. Add a folder which holds your files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1471427577"] = "Die KI kann noch keine Dateien finden oder lesen, da kein Ordner verfügbar ist. Fügen Sie einen Ordner hinzu, in dem sich Ihre Dateien befinden."
+
+-- The AI cannot find or read files yet, because no folder is available. Add a folder which holds your files.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1471427577::INFORMAL"] = "Die KI kann noch keine Dateien finden oder lesen, da kein Ordner verfügbar ist. Füge einen Ordner hinzu, in dem sich deine Dateien befinden."
 
 -- Select a folder in which the AI may find, read, and write files
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1618558682"] = "Ordner auswählen, in dem die KI Dateien finden, lesen und schreiben darf"
 
+-- The AI may find and read the files in this folder, but not write into it. Click here to let it write files there as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1743753249"] = "Die KI kann Dateien in diesem Ordner finden und lesen, aber keine Dateien darin speichern. Klicken Sie hier, damit sie dort auch Dateien speichern kann."
+
+-- The AI may find and read the files in this folder, but not write into it. Click here to let it write files there as well.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T1743753249::INFORMAL"] = "Die KI kann Dateien in diesem Ordner finden und lesen, aber keine Dateien darin speichern. Klick hier, damit sie dort auch Dateien speichern kann."
+
+-- The AI may find and read the files in this folder and write files into it. Click here to let it only read them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2007147621"] = "Die KI darf Dateien in diesem Ordner suchen und lesen sowie Dateien darin speichern. Klicken Sie hier, um ihr nur Lesezugriff zu gewähren."
+
+-- The AI may find and read the files in this folder and write files into it. Click here to let it only read them.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2007147621::INFORMAL"] = "Die KI darf Dateien in diesem Ordner suchen und lesen sowie Dateien darin speichern. Klicke hier, um ihr nur Lesezugriff zu gewähren."
+
 -- Select a folder whose files the AI may find and read
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2255807099"] = "Ordner auswählen, dessen Dateien die KI finden und lesen darf"
 
--- The AI writes files into the folders below and into the folder '{0}'.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2399030304"] = "Die KI schreibt Dateien in die folgenden Ordner und in den Ordner „{0}“."
+-- Setting
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2292151627"] = "Einstellung"
 
--- The AI finds and reads files only in the folders below.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2690500763"] = "Die KI findet und liest Dateien nur in den folgenden Ordnern."
+-- Read & write
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2499889000"] = "Lesen & Schreiben"
 
 -- Select a folder into which the AI may write files
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T2742785713"] = "Ordner auswählen, in den die KI Dateien schreiben darf"
@@ -9246,44 +9267,14 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3074043127"] 
 -- The AI cannot write files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Add a folder for the files.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3074043127::INFORMAL"] = "Die KI kann noch keine Dateien schreiben, weil AI Studio als Flatpak nur in Ordner schreiben darf, die du über den Dialog zur Ordnerauswahl auswählst. Füge einen Ordner für die Dateien hinzu."
 
--- The AI writes files only into the folders below.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3124168352"] = "Die KI schreibt Dateien nur in die folgenden Ordner."
-
 -- Not available right now
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3146699123"] = "Derzeit nicht verfügbar"
-
--- The AI writes files into the folder '{0}'. Add a folder to let it write there as well.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3179049136"] = "Die KI schreibt Dateien in den Ordner „{0}“. Fügen Sie einen Ordner hinzu, damit sie auch dorthin schreiben kann."
-
--- The AI writes files into the folder '{0}'. Add a folder to let it write there as well.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3179049136::INFORMAL"] = "Die KI schreibt Dateien in den Ordner „{0}“. Füge einen Ordner hinzu, damit sie auch dorthin schreiben kann."
-
--- The AI finds and reads files in the fixed folders from the settings of 'Find & Read Files': {0}. Add a folder to reach another one as well.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3224528684"] = "Die KI findet und liest Dateien in den festen Ordnern aus den Einstellungen von „Dateien finden & lesen“: {0}. Fügen Sie einen Ordner hinzu, damit sie auch einen weiteren erreicht."
-
--- The AI finds and reads files in the fixed folders from the settings of 'Find & Read Files': {0}. Add a folder to reach another one as well.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3224528684::INFORMAL"] = "Die KI findet und liest Dateien in den festen Ordnern aus den Einstellungen von „Dateien finden & lesen“: {0}. Füge einen Ordner hinzu, damit sie auch einen weiteren erreicht."
-
--- The settings of 'Find & Read Files' allow only the folders you choose here. Add a folder so that the AI can find and read files.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3521840980"] = "Die Einstellungen von „Dateien finden & lesen“ erlauben nur die Ordner, die Sie hier auswählen. Fügen Sie einen Ordner hinzu, damit die KI Dateien finden und lesen kann."
-
--- The settings of 'Find & Read Files' allow only the folders you choose here. Add a folder so that the AI can find and read files.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3521840980::INFORMAL"] = "Die Einstellungen von „Dateien finden & lesen“ erlauben nur die Ordner, die du hier auswählst. Füge einen Ordner hinzu, damit die KI Dateien finden und lesen kann."
 
 -- The AI cannot write files yet, because there is no folder for new files. Add a folder for them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3593290003"] = "Die KI kann noch keine Dateien schreiben, weil es keinen Ordner für neue Dateien gibt. Fügen Sie einen Ordner dafür hinzu."
 
 -- The AI cannot write files yet, because there is no folder for new files. Add a folder for them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3593290003::INFORMAL"] = "Die KI kann noch keine Dateien schreiben, weil es keinen Ordner für neue Dateien gibt. Füge einen Ordner dafür hinzu."
-
--- The AI finds and reads files in the folders below and in the fixed folders from the settings of 'Find & Read Files': {0}.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3617750572"] = "Die KI findet und liest Dateien in den folgenden Ordnern und in den festen Ordnern aus den Einstellungen von „Dateien finden & lesen“: {0}."
-
--- The AI finds and reads files in your home folder. Add a folder to reach beyond it as well, such as another drive.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3623178550"] = "Die KI findet und liest Dateien in Ihrem Benutzerordner. Fügen Sie einen Ordner hinzu, damit sie auch Dateien außerhalb davon erreicht, z. B. auf einem anderen Laufwerk."
-
--- The AI finds and reads files in your home folder. Add a folder to reach beyond it as well, such as another drive.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3623178550::INFORMAL"] = "Die KI findet und liest Dateien in deinem Benutzerordner. Füge einen Ordner hinzu, damit sie auch Dateien außerhalb davon erreicht, z. B. auf einem anderen Laufwerk."
 
 -- Excluded in the tool settings
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3690206578"] = "In den Werkzeugeinstellungen ausgeschlossen"
@@ -9293,6 +9284,15 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T3732126600"] 
 
 -- Remove folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T4233159539"] = "Ordner entfernen"
+
+-- Home folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T816713106"] = "Persönlicher Ordner"
+
+-- This folder comes from the settings of the tools and counts in every chat.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T98514518"] = "Dieser Ordner stammt aus den Tool-Einstellungen und wird in jedem Chat mitgezählt."
+
+-- This folder comes from the settings of the tools and counts in every chat.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATSEARCHFOLDERSELECTION::T98514518::INFORMAL"] = "Dieser Ordner stammt aus den Tool-Einstellungen und wird in jedem Chat mitgezählt."
 
 -- Create template from current chat
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::CHATTEMPLATESELECTION::T1112722156"] = "Vorlage aus aktuellem Chat erstellen"
@@ -27609,12 +27609,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The fixed folder '{0}' is out of reach for the AI. {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1547081877"] = "Der feste Ordner „{0}“ ist für die KI nicht erreichbar. {1}"
 
--- (Optional) In which folders the AI may find and read files. By default, these are the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit the AI to the folders you choose in the chat. Either way, you confirm every call before it runs.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1894046092"] = "(Optional) In welchen Ordnern die KI Dateien finden und lesen darf. Standardmäßig sind das die festen Ordner unten – sofern Sie sie nicht ändern, ist das Ihr Benutzerordner – zusammen mit den Ordnern, die Sie im Chat auswählen, z. B. einem Laufwerk außerhalb Ihres Benutzerordners. Sie können die KI auch auf die Ordner beschränken, die Sie im Chat auswählen. In beiden Fällen bestätigen Sie jeden Aufruf, bevor er läuft."
-
--- (Optional) In which folders the AI may find and read files. By default, these are the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit the AI to the folders you choose in the chat. Either way, you confirm every call before it runs.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1894046092::INFORMAL"] = "(Optional) In welchen Ordnern die KI Dateien finden und lesen darf. Standardmäßig sind das die festen Ordner unten – sofern du sie nicht änderst, ist das dein Benutzerordner – zusammen mit den Ordnern, die du im Chat auswählst, z. B. einem Laufwerk außerhalb deines Benutzerordners. Du kannst die KI auch auf die Ordner beschränken, die du im Chat auswählst. In beiden Fällen bestätigst du jeden Aufruf, bevor er läuft."
-
 -- Folders the AI Reaches
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T1971575946"] = "Für die KI erreichbare Ordner"
 
@@ -27632,6 +27626,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- (Optional) How many characters of a file the AI reads at most in one call, from {0} to {1}. A larger file takes several calls, each of which you confirm. When the context window of the model has less room left, the AI reads less.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T2377012466::INFORMAL"] = "(Optional) Wie viele Zeichen einer Datei die KI höchstens in einem Aufruf liest, von {0} bis {1}. Eine größere Datei erfordert mehrere Aufrufe, die du jeweils bestätigst. Wenn im Kontextfenster des Modells weniger Platz übrig ist, liest die KI weniger."
+
+-- (Optional) In which folders the AI may find and read files. By default, these are the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit the AI to the folders you choose in the chat. As long as the AI may create files in a chat, it also finds and reads the files in the folder for new files. Either way, you confirm every call before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T2678382011"] = "(Optional) In welchen Ordnern die KI Dateien finden und lesen darf. Standardmäßig sind dies die unten aufgeführten festen Ordner. Sofern Sie sie nicht ändern, umfassen sie Ihren Benutzerordner sowie die Ordner, die Sie im Chat auswählen, z. B. ein Laufwerk außerhalb Ihres Benutzerordners. Sie können die KI auch auf die Ordner beschränken, die Sie im Chat auswählen. Solange die KI in einem Chat Dateien erstellen darf, findet und liest sie auch Dateien im Ordner für neue Dateien. In jedem Fall müssen Sie jeden Aufruf bestätigen, bevor er ausgeführt wird."
+
+-- (Optional) In which folders the AI may find and read files. By default, these are the fixed folders below, which are your home folder unless you change them, together with the folders you choose in the chat, e.g., a drive outside of your home folder. You can also limit the AI to the folders you choose in the chat. As long as the AI may create files in a chat, it also finds and reads the files in the folder for new files. Either way, you confirm every call before it runs.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T2678382011::INFORMAL"] = "(Optional) In welchen Ordnern die KI Dateien finden und lesen darf. Standardmäßig sind dies die unten aufgeführten festen Ordner. Sofern du sie nicht änderst, umfassen sie deinen Benutzerordner sowie die Ordner, die du im Chat auswählst, z. B. ein Laufwerk außerhalb deines Benutzerordners. Du kannst die KI auch auf die Ordner beschränken, die du im Chat auswählst. Solange die KI in einem Chat Dateien erstellen darf, findet und liest sie auch Dateien im Ordner für neue Dateien. In jedem Fall musst du jeden Aufruf bestätigen, bevor er ausgeführt wird."
 
 -- Excluded Files and Folders
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILES::FILESTOOLSETTINGSFIELDS::T3101538148"] = "Ausgeschlossene Dateien und Ordner"
@@ -28017,6 +28017,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Folder for New Files
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2311373407"] = "Ordner für neue Dateien"
 
+-- (Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file. As long as the AI may write there, it also finds and reads the files in this folder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2562273745"] = "(Optional) Der Ordner, in dem die KI in jedem Chat Dateien ablegt – zusätzlich zu den Ordnern, die Sie dort auswählen. Standardmäßig ist dies der Ordner „AI Studio“ in Ihrem Ordner „Dokumente“. AI Studio legt ihn an, sobald die erste Datei erstellt wird. Solange die KI dort Dateien ablegen darf, kann sie auch die Dateien in diesem Ordner finden und lesen."
+
+-- (Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file. As long as the AI may write there, it also finds and reads the files in this folder.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2562273745::INFORMAL"] = "(Optional) Der Ordner, in dem die KI in jedem Chat Dateien ablegt – zusätzlich zu den Ordnern, die du dort auswählst. Standardmäßig ist dies der Ordner „AI Studio“ in deinem Ordner „Dokumente“. AI Studio legt ihn an, sobald die erste Datei erstellt wird. Solange die KI dort Dateien ablegen darf, kann sie auch die Dateien in diesem Ordner finden und lesen."
+
 -- There is no folder for new files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Choose one, so that the AI can write files in every chat.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T2667262776"] = "Es gibt noch keinen Ordner für neue Dateien, weil AI Studio als Flatpak nur in Ordner schreiben darf, die Sie über den Dialog zur Ordnerauswahl auswählen. Wählen Sie einen aus, damit die KI in jedem Chat Dateien schreiben kann."
 
@@ -28034,12 +28040,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The folder for new files '{0}' is out of reach for the AI. {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3226431493"] = "Der Ordner für neue Dateien „{0}“ ist für die KI nicht erreichbar. {1}"
-
--- (Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3496231191"] = "(Optional) Der Ordner, in den die KI in jedem Chat Dateien schreibt, zusätzlich zu den Ordnern, die Sie dort auswählen. Standardmäßig ist das der Ordner „AI Studio“ in Ihrem Ordner „Dokumente“. AI Studio legt ihn mit der ersten Datei an."
-
--- (Optional) The folder into which the AI writes files in every chat, next to the folders you choose there. By default, this is the folder 'AI Studio' inside your documents folder. AI Studio creates it with the first file.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3496231191::INFORMAL"] = "(Optional) Der Ordner, in den die KI in jedem Chat Dateien schreibt, zusätzlich zu den Ordnern, die du dort auswählst. Standardmäßig ist das der Ordner „AI Studio“ in deinem Ordner „Dokumente“. AI Studio legt ihn mit der ersten Datei an."
 
 -- Maximum Size of a File in Megabytes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGSETTINGSFIELDS::T3860599556"] = "Maximale Dateigröße in Megabyte"
