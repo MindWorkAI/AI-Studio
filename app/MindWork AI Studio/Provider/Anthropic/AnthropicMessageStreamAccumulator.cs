@@ -27,6 +27,7 @@ public sealed class AnthropicMessageStreamAccumulator
     private readonly SortedDictionary<int, JsonElement> finishedBlocks = [];
     private readonly Dictionary<string, string> unparsableToolArguments = [];
     private string stopReason = string.Empty;
+    private AnthropicStopDetails? stopDetails;
     private bool messageEnded;
     
     /// <summary>
@@ -97,6 +98,7 @@ public sealed class AnthropicMessageStreamAccumulator
                 if (!string.IsNullOrWhiteSpace(line.Delta.StopReason))
                 {
                     this.stopReason = line.Delta.StopReason;
+                    this.stopDetails = line.Delta.StopDetails;
                     this.messageEnded = true;
                 }
                 
@@ -130,6 +132,7 @@ public sealed class AnthropicMessageStreamAccumulator
         return new AnthropicResponse
         {
             StopReason = this.stopReason,
+            StopDetails = this.stopDetails,
             Content = [..this.finishedBlocks.Values],
             UnparsableToolInputs = this.unparsableToolArguments,
         };

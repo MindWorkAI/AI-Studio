@@ -92,16 +92,20 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
         }
 
         this.lastResponse = response;
+        var toolUses = response.GetToolUses();
         yield return ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(
             response.GetTextOutput(),
-            response.GetToolUses()
+            toolUses
                 .Select(toolUse => new ToolCallingRequestedCall(
                     toolUse.Id,
                     toolUse.Name,
                     toolUse.Arguments,
                     ToolExecutor.IsValidArgumentsJson(toolUse.Arguments)))
                 .ToList(),
-            []));
+            [])
+        {
+            EarlyEnd = AnthropicStopReason.ToEarlyAnswerEnd(response.StopReason, response.StopDetails, toolUses.Count > 0),
+        });
     }
 
     /// <inheritdoc />

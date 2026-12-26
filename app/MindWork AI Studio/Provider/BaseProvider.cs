@@ -1207,7 +1207,8 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// Streams the chat completion from the provider using the Chat Completion API.
     /// </summary>
     /// <remarks>
-    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator.
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator. When the
+    /// provider ended the answer early, the last chunk says why, cf. ContentStreamExtensions.
     /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
@@ -1216,23 +1217,22 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
     protected IAsyncEnumerable<ContentStreamChunk> StreamChatCompletionInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
-        => InlineThinkingSeparator.SeparateAsync(this.ReadChatCompletionStream<TDelta, TAnnotation>(providerName, requestBuilder, token), token);
+        => InlineThinkingSeparator.SeparateAsync(ReadChatCompletionStream<TDelta, TAnnotation>(this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, streamEnd: null, token), token), token).WithEarlyEndLast(this.logger, this.InstanceName, this.Provider, token);
 
     /// <summary>
     /// Reads the chat completion from the provider using the Chat Completion API, as the provider sends it.
     /// </summary>
-    /// <param name="providerName">The name of the provider.</param>
-    /// <param name="requestBuilder">A function that builds the request.</param>
+    /// <param name="serverSentEvents">The events of the stream, cf. ReadServerSentEventsAsync.</param>
     /// <param name="token">The cancellation token to use.</param>
     /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
-    private async IAsyncEnumerable<ContentStreamChunk> ReadChatCompletionStream<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+    internal static async IAsyncEnumerable<ContentStreamChunk> ReadChatCompletionStream<TDelta, TAnnotation>(IAsyncEnumerable<ServerSentEvent> serverSentEvents, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
     {
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
         
-        await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, streamEnd: null, token))
+        await foreach (var serverSentEvent in serverSentEvents.WithCancellation(token))
         {
             // Skip lines without a payload. According to the specification,
             // we only want to read the data lines:
@@ -1297,15 +1297,15 @@ public abstract class BaseProvider : IProvider, ISecretId
                 //
                 // The line stating what the request cost carries no content of its own: providers
                 // send it as the last line of the stream, with no choices at all. It is handled
-                // before the check below, which would otherwise drop it as an empty response.
+                // before the check below, which would otherwise drop it as an empty response. The
+                // same goes for the line which says why the answer ended early.
                 //
                 var usage = providerResponse.GetUsage();
-                if (usage.IsKnown)
+                var earlyEnd = providerResponse.GetEarlyEnd();
+                if (usage.IsKnown || earlyEnd is not null)
                 {
-                    yield return providerResponse.ContainsContent()
-                        ? providerResponse.GetContent() with { Usage = usage }
-                        : new(string.Empty, [], Usage: usage);
-
+                    var chunk = providerResponse.ContainsContent() ? providerResponse.GetContent() : new(string.Empty, []);
+                    yield return chunk with { Usage = usage, EarlyEnd = earlyEnd };
                     continue;
                 }
 

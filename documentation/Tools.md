@@ -62,7 +62,26 @@ Strict mode does not guarantee that a call fits its schema. When Claude cannot h
 
 Another provider which marks its answers like this only has to report `ROUND_DISCARDED` from its adapter.
 
-Without tools, an answer can only end this way when somebody sets `output_config.format` in the additional API parameters of a provider, since AI Studio never sends it. No tool runs there, so AI Studio shows what arrived and does not look at the stop reason.
+Without tools, an answer can only end this way when somebody sets `output_config.format` in the additional API parameters of a provider, since AI Studio never sends it. No tool runs there, so AI Studio shows what arrived, with the notice for an answer which its provider ended for some other reason, see the next section.
+
+### Answers Which End Early
+
+A provider may end an answer before the model was done with it: because the answer reached its maximum length, because the conversation fills the context window, or because the model declined. **No tool runs from such an answer.** A call may be cut off although it reads like a complete one, and a model may decline right after one. Another attempt would send the same request and end the same way, so the conversation ends there.
+
+The user reads the reason in a notice below the answer. It is not part of the text: there, it would go back to the model with the next message, and it would end up in whatever AI Studio reads from the answer, such as JSON or the segments of a document. `EarlyAnswerEnd` holds the reason, `ContentText.EarlyEnd` stores it with the chat, and `EarlyAnswerEndNotice` shows it.
+
+| Reason | Claude calls it | What happens to the text |
+|---|---|---|
+| `OUTPUT_LIMIT` | `max_tokens` | It stays. |
+| `CONTEXT_WINDOW` | `model_context_window_exceeded` | It stays. |
+| `REFUSAL` | `refusal` | The text of this round goes away, that of earlier rounds stays. |
+| `OTHER` | everything else but `end_turn`, `stop_sequence`, and `tool_use` | It stays. |
+
+- **A refusal takes its text back**, because Anthropic asks to discard it. The same request to the same model would be declined again. Anthropic may explain the refusal; the notice quotes this explanation as plain text. Somebody else wrote it, so it never goes to a model, and it is not in the log, since it may quote the conversation.
+- **Claude's tools run only when the answer ended with `tool_use`**, as Anthropic asks for. A call in an answer which ended with any other reason does not run, not even at `end_turn`. A gateway which names no reason at all says nothing about the call, so it runs.
+- **A stop by the user comes first.** Then there is no notice, whatever the provider said.
+
+With tools, the adapter names the reason in `ToolCallingRound.EarlyEnd` and still hands over all calls, and `ToolCallingLoop` decides what follows, for all wire formats alike. Without tools, the line of the stream names it through `IResponseStreamLine.GetEarlyEnd`, and `ContentStreamExtensions.WithEarlyEndLast` moves it behind the last text. Both write a warning into the log. `EndsWithoutAnswer` is set as well when no answer is left, so that code which stores the answer as a result notices it.
 
 ## Writing A Tool
 
