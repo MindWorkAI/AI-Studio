@@ -136,6 +136,52 @@ public sealed class ContentTextThinkingTests
         Assert.That(answer.IsThinking, Is.False);
     }
 
+    [Test]
+    public void AChunkTakesBackOnlyTheEndOfTheText()
+    {
+        var answer = new ContentText { InitialRemoteWait = true };
+        Apply(answer, new ContentStreamChunk("It is sunny.", []));
+        Apply(answer, new ContentStreamChunk("\n\nLet me look", []));
+        Apply(answer, TakingBack("\n\nLet me look".Length));
+        var afterTakingBack = answer.Text;
+        var thinksWithTextLeft = answer.IsThinking;
+
+        Apply(answer, TakingBack("sunny.".Length, "rainy."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(afterTakingBack, Is.EqualTo("It is sunny."), "Only the characters at the end go, the text before them stays.");
+            Assert.That(thinksWithTextLeft, Is.False, "There is still something to read.");
+            Assert.That(answer.Text, Is.EqualTo("It is rainy."), "The content of the chunk follows what is left.");
+        }
+    }
+
+    [Test]
+    public void TakingBackAllTextLetsTheModelThinkAgain()
+    {
+        var answer = new ContentText { InitialRemoteWait = true };
+        Apply(answer, new ContentStreamChunk("Let me look", []));
+        var whileWriting = answer.IsThinking;
+
+        // More than there is, which must not end in an exception:
+        Apply(answer, TakingBack(1_000));
+        var afterTakingBack = answer.IsThinking;
+        var textAfterTakingBack = answer.Text;
+
+        Apply(answer, new ContentStreamChunk("It is sunny.", []));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(whileWriting, Is.False);
+            Assert.That(afterTakingBack, Is.True, "With the text gone, there is nothing to read until the model writes again.");
+            Assert.That(textAfterTakingBack, Is.Empty);
+            Assert.That(answer.IsThinking, Is.False);
+            Assert.That(answer.Text, Is.EqualTo("It is sunny."));
+        }
+    }
+
+    private static ContentStreamChunk TakingBack(int characters, string content = "") => new(content, []) { CharactersTakenBack = characters };
+
     private static ContentStreamChunk Reasoning() => new(string.Empty, []) { IsReasoning = true };
 
     private static async IAsyncEnumerable<ContentStreamChunk> Stream(params string[] contents)
