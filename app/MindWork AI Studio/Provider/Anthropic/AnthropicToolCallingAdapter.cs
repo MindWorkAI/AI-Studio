@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using AIStudio.Provider.OpenAI;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
@@ -44,18 +45,32 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
             this.pendingToolResults.Clear();
         }
 
+        //
+        // The final round only adds to the request of the round before. The thinking of the earlier rounds goes
+        // back with it, and newer models refuse thinking whose system prompt, tools, or earlier messages have
+        // changed since. So the tools stay, and the tool choice forbids their use, which is not checked. The
+        // instruction stands behind the results of the tools; Anthropic joins both into one turn of the user.
+        // It belongs to this request alone, so that a second attempt does not carry it twice.
+        //
+        List<IMessageBase> messages = [..baseMessages, ..this.internalMessages];
+        if (finalResponseInstruction is not null)
+            messages.Add(new TextMessage(finalResponseInstruction, "user"));
+
         var request = new ChatRequest
         {
             Model = chatModel.Id,
-            Messages = [..baseMessages, ..this.internalMessages],
-            System = finalResponseInstruction is null
-                ? systemPrompt
-                : $"{systemPrompt}\n\n{finalResponseInstruction}",
-
+            Messages = messages,
+            System = systemPrompt,
             MaxTokens = maxTokens,
             Stream = true,
-            Tools = mayCallTools && offeredTools.Count > 0 ? offeredTools : null,
-            AdditionalApiParameters = apiParameters,
+            Tools = offeredTools.Count > 0 ? offeredTools : null,
+            ToolChoice = !mayCallTools && offeredTools.Count > 0 ? AnthropicToolChoice.NONE : null,
+
+            // A tool choice from the settings of the provider holds only while the model may call tools. From a copy,
+            // because the parameters serve every round:
+            AdditionalApiParameters = mayCallTools
+                ? apiParameters
+                : AdditionalApiParametersParser.RemoveKeys(new Dictionary<string, object>(apiParameters), ["tool_choice"]),
         };
 
         //
