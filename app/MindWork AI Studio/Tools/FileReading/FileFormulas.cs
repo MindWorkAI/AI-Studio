@@ -51,6 +51,12 @@ public sealed class FileFormulas
     public FileFormulas From(int row) => this.With([..this.Sheets.Select(formulas => formulas.From(row))]);
 
     /// <summary>
+    /// The formulas of a single sheet, with the names they use.
+    /// </summary>
+    /// <param name="sheet">The name of the sheet.</param>
+    public FileFormulas OfSheet(string? sheet) => this.With([..this.Sheets.Where(formulas => formulas.SheetName == sheet)]);
+
+    /// <summary>
     /// These formulas, with the note that those of a row are missing although the part holds the row.
     /// </summary>
     /// <param name="sheet">The sheet of the row.</param>

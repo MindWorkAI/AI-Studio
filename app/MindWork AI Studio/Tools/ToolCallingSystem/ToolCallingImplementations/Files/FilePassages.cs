@@ -52,7 +52,7 @@ internal static class FilePassages
     /// <param name="fullPath">The full path of the file.</param>
     /// <param name="facts">The facts about the file.</param>
     /// <param name="range">The range of units the text comes from, or null when the file has no units.</param>
-    /// <param name="text">The text exactly as the model received it.</param>
+    /// <param name="text">The text as the model received it, for the rows of a workbook with their formulas behind it.</param>
     /// <returns>The passage.</returns>
     public static SourcePassage PassageOf(string shownPath, string fullPath, FileFacts facts, FilePartRange? range, string text)
     {

@@ -284,6 +284,25 @@ public sealed class ReadFileToolTests
     }
 
     [Test]
+    public async Task TheUserReadsTheFormulasOfEachSheetBehindItsRows()
+    {
+        this.runtime.SheetHeading = "### ";
+        this.runtime.FormulasOfPart = """{"sheets":[{"sheet_name":"Q1 ä","first_column":"A","formulas":[{"column":"B","first_row":2,"last_row":181,"formula":"=A2*Größe"},{"column":"C","first_row":2,"last_row":2,"formula":"=\"```\""}],"has_hidden":false,"incomplete_row":null},{"sheet_name":"Q2 日本","first_column":"A","formulas":[],"has_hidden":true,"incomplete_row":null}],"names":[{"name":"Größe","target":"Inputs!$B$2"}]}""";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\nAda;1\n### Q2 日本\nname;sum\nBob;2");
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""");
+
+        var content = result.JsonContent!["content"]!.GetValue<string>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Passages, Has.Count.EqualTo(2));
+            Assert.That(result.Passages[0].Text, Does.EndWith("\n\n**Formulas behind these rows**\n\n````\nB2:B181: =A2*Größe\nC2: =\"```\"\nGröße: Inputs!$B$2\n````"), "The dialog shows all the AI received.");
+            Assert.That(content, Does.StartWith(result.Passages[0].Text.Split("\n\n**Formulas")[0]));
+            Assert.That(result.Passages[1].Text, Does.Not.Contain("Formulas behind these rows"));
+        }
+    }
+
+    [Test]
     public async Task FormulasOnlyBehindRowsWhichCannotBeShownAreNoted()
     {
         this.runtime.SheetHeading = "### ";

@@ -125,7 +125,7 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
         {
             JsonContent = DescribeResult(shownPath, facts, ranges, content, next, DescribeIssues(part, facts, firstLineDidNotFit || kept.LeftOutFirstLine, kept.Formulas), kept.Formulas),
             Sources = [FilePassages.SourceOf(shownPath, file.FullPath, facts, ranges.Count > 0 ? ranges[0].From : null)],
-            Passages = [..sections.Select(section => FilePassages.PassageOf(shownPath, file.FullPath, facts, section.Range, section.Text))],
+            Passages = [..sections.Select(section => FilePassages.PassageOf(shownPath, file.FullPath, facts, section.Range, section.Text + FileFormulasDescription.WriteForUser(kept.Formulas, section.Range?.Sheet)))],
             RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(readable.DataSources, context),
             RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(readable.DataSources, context)
         };
