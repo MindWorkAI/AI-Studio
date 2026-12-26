@@ -1,6 +1,10 @@
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 
+using AIStudio.Provider;
+using AIStudio.Provider.Anthropic;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Mathematics;
@@ -66,6 +70,15 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     /// the safe search policy, without which every search service applies its own.
     /// </summary>
     private static readonly string[] CHOICES_WITHOUT_DEFAULT = ["web_search.primaryBackend", "web_search.defaultSafeSearch"];
+
+    /// <summary>
+    /// The keywords which a schema may use anywhere in strict mode at Anthropic, whatever their value.
+    /// </summary>
+    /// <remarks>
+    /// From https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules, read on 2026-12-26.
+    /// Anthropic refuses a request with, e.g., minimum, maxItems, or oneOf in a strict schema.
+    /// </remarks>
+    private static readonly string[] STRICT_SCHEMA_KEYWORDS = ["type", "description", "enum", "const", "default", "properties", "required", "additionalProperties", "items", "anyOf", "allOf", "$ref", "$defs", "pattern", "format"];
 
     [Test]
     public async Task TheToolsOfTheAppStillLookAsTheSnapshotRecorded()
@@ -184,6 +197,75 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
             Assert.That(choicesWithoutDefault, Is.Empty, "Name the default in GetSettingsFieldDefaultValue, or add the choice to CHOICES_WITHOUT_DEFAULT when its empty value means something of its own.");
             Assert.That(defaultsOutsideTheOptions, Is.Empty, "The dialog finds the default by the value of its option.");
             Assert.That(exceptionsWithDefault, Is.Empty, "A choice which names a default no longer belongs into CHOICES_WITHOUT_DEFAULT.");
+        }
+    }
+
+    /// <summary>
+    /// Checks that Claude answers no matter how many tools somebody selects.
+    /// </summary>
+    /// <remarks>
+    /// All tools together have more optional parameters than Claude up to version 5.5 allows in strict mode, see
+    /// AnthropicStrictToolBudget. Each tool has to fit by itself, though: one which does not would never be strict.
+    /// </remarks>
+    [Test]
+    public void AllToolsOfTheAppTogetherStayWithinTheLimitsOfClaude()
+    {
+        var limits = LLMProviders.ANTHROPIC.GetModelProfile(new Model("claude-opus-5-5", null)).StrictTools;
+        var tools = this.CreateTools(null!).Select(tool => ProviderToolAdapters.ToAnthropicTool(tool.GetDefinition())).ToList();
+        var offeredTools = AnthropicStrictToolBudget.Apply(tools, limits);
+        var toolsTooLargeAlone = tools.Where(tool => tool.Strict && !StrictToolUsage.Of(tool.InputSchema).FitsInto(limits)).Select(tool => tool.Name).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(limits.IsKnown, Is.True);
+            Assert.That(UsageOf(tools).FitsInto(limits), Is.False, "Without the budget, Anthropic refuses this request.");
+            Assert.That(UsageOf(offeredTools).FitsInto(limits), Is.True);
+            Assert.That(offeredTools.Select(tool => tool.Name), Is.EqualTo(tools.Select(tool => tool.Name)), "Every tool still goes out.");
+            Assert.That(toolsTooLargeAlone, Is.Empty, "Give the tool fewer optional parameters.");
+        }
+
+        return;
+
+        StrictToolUsage UsageOf(IEnumerable<AnthropicTool> request) => request.Where(tool => tool.Strict).Aggregate(StrictToolUsage.NONE, (usage, tool) => usage + StrictToolUsage.Of(tool.InputSchema));
+    }
+
+    /// <summary>
+    /// Checks that every strict tool of the app has a schema which strict mode accepts at Anthropic.
+    /// </summary>
+    /// <remarks>
+    /// One keyword it does not know is enough for Anthropic to refuse the whole request. Claude up to version 5.5 may
+    /// also skip an optional parameter which stands before a required one, so the optional ones come last.
+    /// </remarks>
+    [Test]
+    public void EveryStrictToolOfTheAppHasASchemaWhichAnthropicAccepts()
+    {
+        var unsupportedKeywords = new List<string>();
+        var optionalBeforeRequired = new List<string>();
+        foreach (var function in this.CreateTools(null!).Select(tool => tool.GetDefinition().Function).Where(function => function.Strict))
+            Inspect(function.Name, function.Parameters);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupportedKeywords, Is.Empty, "Say it in the description instead, and check the value in the tool.");
+            Assert.That(optionalBeforeRequired, Is.Empty, "Put the required parameters first.");
+        }
+
+        return;
+
+        void Inspect(string path, JsonElement schema)
+        {
+            unsupportedKeywords.AddRange(schema.EnumerateObject().Select(keyword => keyword.Name).Except(STRICT_SCHEMA_KEYWORDS).Select(keyword => $"{path}: {keyword}"));
+            if (schema.TryGetProperty("items", out var items))
+                Inspect($"{path}[]", items);
+
+            if (!schema.TryGetProperty("properties", out var properties))
+                return;
+
+            var requiredNames = schema.GetProperty("required").EnumerateArray().Select(name => name.GetString()).ToHashSet();
+            var lastRequired = properties.EnumerateObject().Select(parameter => parameter.Name).LastOrDefault(requiredNames.Contains);
+            optionalBeforeRequired.AddRange(properties.EnumerateObject().Select(parameter => parameter.Name).TakeWhile(name => lastRequired is not null && name != lastRequired).Where(name => !requiredNames.Contains(name)).Select(name => $"{path}.{name}"));
+            foreach (var parameter in properties.EnumerateObject())
+                Inspect($"{path}.{parameter.Name}", parameter.Value);
         }
     }
 

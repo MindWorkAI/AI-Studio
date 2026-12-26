@@ -16,13 +16,12 @@ namespace AIStudio.Provider.Anthropic;
 /// only thing this class is about.
 /// </remarks>
 public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageBase> baseMessages, string systemPrompt, int maxTokens,
-    IDictionary<string, object> apiParameters, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools,
+    IDictionary<string, object> apiParameters, IList<AnthropicTool> offeredTools,
     Func<ChatRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync) : IToolCallingProviderAdapter
 {
     private readonly List<IMessageBase> internalMessages = [];
     private readonly List<AnthropicToolResultContent> pendingToolResults = [];
     private readonly List<string> recordedRequestTexts = [];
-    private readonly List<AnthropicTool> tools = runnableTools.Select(x => ProviderToolAdapters.ToAnthropicTool(x.Definition)).ToList();
     private AnthropicResponse? lastResponse;
 
     /// <inheritdoc />
@@ -51,7 +50,7 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
 
             MaxTokens = maxTokens,
             Stream = true,
-            Tools = includeTools && this.tools.Count > 0 ? this.tools : null,
+            Tools = includeTools && offeredTools.Count > 0 ? offeredTools : null,
             AdditionalApiParameters = apiParameters,
         };
 

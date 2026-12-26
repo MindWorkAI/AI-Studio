@@ -96,7 +96,12 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
         var systemPrompt = chatThread.PrepareSystemPrompt(settingsManager, runnableTools.Select(x => x.Definition));
         if (toolExecutor is not null && runnableTools.Count > 0)
         {
-            var adapter = new AnthropicToolCallingAdapter(chatModel, [..messages], systemPrompt, maxTokens, apiParameters, runnableTools,
+            var offeredTools = AnthropicStrictToolBudget.Apply(runnableTools.Select(x => ProviderToolAdapters.ToAnthropicTool(x.Definition)), providerSettings.GetModelProfile().StrictTools);
+            var toolsBeyondLimits = runnableTools.Zip(offeredTools).Where(x => x.First.Definition.Function.Strict && !x.Second.Strict).Select(x => x.Second.Name).ToList();
+            if (toolsBeyondLimits.Count > 0)
+                LOGGER.LogInformation("The selected tools exceed what the model '{ChatModelId}' allows in strict mode. These tools go out without it: {ToolNames}.", chatModel.Id, string.Join(", ", toolsBeyondLimits));
+
+            var adapter = new AnthropicToolCallingAdapter(chatModel, [..messages], systemPrompt, maxTokens, apiParameters, offeredTools,
                 (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestToken));
 
             var loop = Program.SERVICE_PROVIDER.GetRequiredService<IToolCallingLoop>();

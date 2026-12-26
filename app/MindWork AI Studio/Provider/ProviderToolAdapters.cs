@@ -59,7 +59,9 @@ public static class ProviderToolAdapters
     /// <remarks>
     /// Different field names — Anthropic calls the parameters an input schema and takes the
     /// description without nesting it under a function object — but the schema itself needs no
-    /// conversion: Anthropic reads optionality the same way the definitions write it.
+    /// conversion: Anthropic reads optionality the same way the definitions write it.<br/><br/>
+    /// Whether the tool really goes out in strict mode depends on the other tools of the request as
+    /// well, see AnthropicStrictToolBudget.
     /// </remarks>
     public static AnthropicTool ToAnthropicTool(ToolDefinition definition) => new()
     {
