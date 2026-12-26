@@ -156,6 +156,35 @@ public sealed class FilePartReadingTests
     }
 
     [Test]
+    public async Task TheFormulasOfAWorkbookComeOnlyWhenSomebodyAsksForThem()
+    {
+        this.runtime.SheetHeading = "# Sheet ";
+        this.runtime.FormulasOfPart = """{"sheets":[{"sheet_name":"日本 ä","first_column":"B","formulas":[{"column":"D","first_row":2,"last_row":181,"formula":"=C2*Zins"}],"has_hidden":true,"incomplete_row":182}],"names":[{"name":"Zins","target":"Inputs!$B$2"}]}""";
+        var path = await this.WriteFileAsync("# Sheet 日本 ä\nTag,Betrag\n1,2");
+
+        var withoutFormulas = await this.rustService.ReadFilePartAsync(path, new(), 10_000, null);
+        var withFormulas = await this.rustService.ReadFilePartAsync(path, new(WithFormulas: true), 10_000, null);
+
+        var sheet = withFormulas.Formulas?.Sheets.Single();
+        var formula = sheet?.Formulas.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.runtime.RequestedParts.Select(query => query["with_formulas"]), Is.EqualTo(new[] { null, "true" }));
+            Assert.That(withoutFormulas.Formulas, Is.Null);
+            Assert.That(withFormulas.Segments, Is.EqualTo(withoutFormulas.Segments), "The rows hold the results either way.");
+            Assert.That(sheet?.SheetName, Is.EqualTo("日本 ä"));
+            Assert.That(sheet?.FirstColumn, Is.EqualTo("B"));
+            Assert.That(sheet?.HasHidden, Is.True);
+            Assert.That(sheet?.IncompleteRow, Is.EqualTo(182));
+            Assert.That(formula?.Column, Is.EqualTo("D"));
+            Assert.That(formula?.FirstRow, Is.EqualTo(2));
+            Assert.That(formula?.LastRow, Is.EqualTo(181));
+            Assert.That(formula?.Formula, Is.EqualTo("=C2*Zins"));
+            Assert.That(withFormulas.Formulas?.Names.Select(name => $"{name.Name} {name.Target}"), Is.EqualTo(new[] { "Zins Inputs!$B$2" }));
+        }
+    }
+
+    [Test]
     public async Task ALineLongerThanTheLimitGoesOnInsideItself()
     {
         var line = string.Concat(Enumerable.Range(0, 1_000).Select(index => TEXT_IN_SEVERAL_SCRIPTS[index % TEXT_IN_SEVERAL_SCRIPTS.Length]));

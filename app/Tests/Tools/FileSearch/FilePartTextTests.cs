@@ -213,6 +213,89 @@ public sealed class FilePartTextTests
     }
 
     [Test]
+    public void TheFormulasOfAWorkbookTakeRoomAndStayWithTheirRows()
+    {
+        var segments = Enumerable.Range(1, 9).Select(row => new FilePartSegment($"{row};x", row, "Q1 ä")).ToList();
+        var formulas = FormulasOf(Formula("C", 2, 4, "=A2*Zins"), Formula("C", 5, 9, "=A5*Zins*Zins"));
+        var whole = LengthOf(segments, formulas);
+
+        var fits = FilePartText.KeepWithin(WORKBOOK, segments, new FilePartRequest(), whole, formulas);
+        var cut = FilePartText.KeepWithin(WORKBOOK, segments, new FilePartRequest(), whole - 1, formulas);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fits.Rest, Is.Null);
+            Assert.That(fits.Formulas, Is.SameAs(formulas));
+            Assert.That(cut.Segments.Select(segment => segment.Unit), Is.EqualTo(new int?[] { 1, 2, 3, 4, 5, 6, 7, 8 }), "Without its formulas, the content would fit whole.");
+            Assert.That(cut.Rest, Is.EqualTo(new FilePartRequest(From: 9, Sheet: "Q1 ä")));
+            Assert.That(cut.Formulas?.Sheets.Single().Formulas.Select(formula => $"{formula.FirstRow}-{formula.LastRow}"), Is.EqualTo(new[] { "2-4", "5-8" }));
+        }
+    }
+
+    [Test]
+    public void ARowWhoseFormulasDoNotFitComesWithoutThem()
+    {
+        var segments = new List<FilePartSegment> { new("a;1", 1, "Q1 ä"), new("b;2", 2, "Q1 ä") };
+        var formulas = FormulasOf(Formula("B", 1, 1, $"=1&\"{new string('x', 500)}\""));
+
+        var first = FilePartText.KeepWithin(WORKBOOK, segments, new FilePartRequest(), 100, formulas);
+        var last = FilePartText.KeepWithin(WORKBOOK, [segments[0]], new FilePartRequest(), 100, formulas);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.Segments, Is.EqualTo(new[] { segments[0] }));
+            Assert.That(first.Rest, Is.EqualTo(new FilePartRequest(From: 2, Sheet: "Q1 ä")), "Reading on with the same row would never get past it.");
+            Assert.That(FileFormulasDescription.Describe(first.Formulas), Is.Null);
+            Assert.That(FileFormulasDescription.DescribeIssues(first.Formulas), Is.EqualTo(new[] { "The formulas of row 1 in the sheet 'Q1 ä' did not all fit into this part, and the others are missing." }));
+            Assert.That(last.Rest, Is.Null, "Nothing follows.");
+            Assert.That(last.Formulas?.Sheets.Single().IncompleteRow, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void ARowWhichIsCutHasItsFormulasInTheRest()
+    {
+        var formulas = FormulasOf(Formula("B", 1, 1, "=1+1"));
+
+        var kept = FilePartText.KeepWithin(WORKBOOK, [new($"{string.Concat(Enumerable.Repeat("Wort ", 60))};2", 1, "Q1 ä")], new FilePartRequest(), 100, formulas);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(kept.Rest?.SkipCharacters, Is.GreaterThan(0));
+            Assert.That(FileFormulasDescription.Describe(kept.Formulas), Is.Null, "The model reads on in the same row and gets them there.");
+            Assert.That(FileFormulasDescription.DescribeIssues(kept.Formulas), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void WithoutTheFirstLineItsFormulasStayAwayAsWell()
+    {
+        var segments = new List<FilePartSegment> { new(new string('h', 200), 1, "Q1 ä"), new("x;2", 5, "Q1 ä") };
+        var formulas = FormulasOf(Formula("A", 1, 1, "=TODAY()"), Formula("B", 2, 9, "=A2"));
+
+        var kept = FilePartText.KeepWithin(WORKBOOK, segments, new FilePartRequest(From: 5, Sheet: "Q1 ä", WithFirstLine: true), 180, formulas);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(kept.LeftOutFirstLine, Is.True);
+            Assert.That(kept.Segments, Is.EqualTo(new[] { segments[1] }));
+            Assert.That(kept.Formulas?.Sheets.Single().Formulas.Select(formula => formula.Formula), Is.EqualTo(new[] { "=A2" }));
+        }
+    }
+
+    [Test]
+    public void FormulasWithoutAnyRowAreAllOrNothing()
+    {
+        var formulas = FormulasOf(Formula("A", 1, 1, "=TODAY()"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FilePartText.KeepWithin(WORKBOOK, [], new FilePartRequest(), 1_000, formulas).Formulas, Is.SameAs(formulas));
+            Assert.That(FilePartText.KeepWithin(WORKBOOK, [], new FilePartRequest(), 10, formulas).Formulas, Is.Null);
+        }
+    }
+
+    [Test]
     public void AFileWithoutUnitsGoesOnBehindTheCharactersKept()
     {
         var kept = FilePartText.KeepWithin(WEB_PAGE, [new("first words ", null, null), new("more words here", null, null)], new FilePartRequest(SkipCharacters: 7), 20);
@@ -223,4 +306,10 @@ public sealed class FilePartTextTests
             Assert.That(kept.Rest, Is.EqualTo(new FilePartRequest(SkipCharacters: 19)));
         }
     }
+
+    private static int LengthOf(IReadOnlyList<FilePartSegment> segments, FileFormulas formulas) => FilePartText.Write(WORKBOOK, segments, new FilePartRequest()).Length + FileFormulasDescription.Write(formulas).Length;
+
+    private static FileFormulas FormulasOf(params FileFormula[] formulas) => new() { Sheets = [new() { SheetName = "Q1 ä", FirstColumn = "A", Formulas = [..formulas] }], Names = [new() { Name = "Zins", Target = "Inputs!$B$2" }] };
+
+    private static FileFormula Formula(string column, int firstRow, int lastRow, string formula) => new() { Column = column, FirstRow = firstRow, LastRow = lastRow, Formula = formula };
 }

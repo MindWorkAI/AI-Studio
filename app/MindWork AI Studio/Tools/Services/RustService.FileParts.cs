@@ -23,7 +23,7 @@ public sealed partial class RustService
     /// </remarks>
     /// <param name="path">The full path of the file.</param>
     /// <param name="request">The part to read.</param>
-    /// <param name="maxCharacters">How many characters of content the part holds at most.</param>
+    /// <param name="maxCharacters">How many characters of content the part holds at most; its formulas count against them as well.</param>
     /// <param name="reportingScope">The action the part is read for, or null when it is read for none.</param>
     /// <param name="reportAs">The source to name to the user when the filter removed something, e.g., the recording whose transcript is read; by default, the file itself.</param>
     /// <param name="token">Cancels reading once nobody needs the part anymore.</param>
@@ -42,6 +42,7 @@ public sealed partial class RustService
 
         FileFacts? facts = null;
         FilePartEnd? end = null;
+        FileFormulas? formulas = null;
         var segments = new List<FilePartSegment>();
         var characterCount = 0;
         var failedPages = new List<int>();
@@ -97,6 +98,10 @@ public sealed partial class RustService
                 {
                     case ContentStreamFactsMetadata { Facts: { } sentFacts }:
                         facts = new(sentFacts.Format ?? string.Empty, FileReadUnit.FromRuntimeName(sentFacts.Unit), sentFacts.UnitCount, sentFacts.SheetNames ?? []);
+                        break;
+
+                    case ContentStreamFormulasMetadata { Formulas: { } sentFormulas }:
+                        formulas = sentFormulas;
                         break;
 
                     case ContentStreamPartEndMetadata { PartEnd: { } sentEnd }:
@@ -204,6 +209,7 @@ public sealed partial class RustService
         {
             Facts = facts,
             Segments = segments,
+            Formulas = formulas,
             End = end,
             RestOfPart = RestOfPart(request, facts, end, segments),
             DetectedFormat = detectedFormat,
@@ -430,6 +436,9 @@ public sealed partial class RustService
 
         if (request.WithFirstLine)
             requestUri.Append("&with_first_line=true");
+
+        if (request.WithFormulas)
+            requestUri.Append("&with_formulas=true");
 
         return requestUri.ToString();
     }

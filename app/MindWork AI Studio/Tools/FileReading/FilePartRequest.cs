@@ -12,7 +12,8 @@ namespace AIStudio.Tools.FileReading;
 /// <param name="Sheet">The sheet of a workbook, by the name the facts about the file give it, or null for every sheet from the first on.</param>
 /// <param name="SkipCharacters">How many characters at the start of the part were received already, see FilePart.RestOfPart.</param>
 /// <param name="WithFirstLine">Whether the first line or row of the file comes along when the part starts later, since it usually names the columns.</param>
-public sealed record FilePartRequest(int? From = null, int? To = null, string? Sheet = null, int SkipCharacters = 0, bool WithFirstLine = false)
+/// <param name="WithFormulas">Whether the formulas of a workbook come along, see FilePart.Formulas. The content holds their results either way.</param>
+public sealed record FilePartRequest(int? From = null, int? To = null, string? Sheet = null, int SkipCharacters = 0, bool WithFirstLine = false, bool WithFormulas = false)
 {
     /// <summary>
     /// The request which reads on from a unit of this part, behind the characters of it which arrived already.

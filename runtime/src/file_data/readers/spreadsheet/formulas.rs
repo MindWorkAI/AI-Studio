@@ -222,8 +222,13 @@ impl<RS: std::io::Read + std::io::Seek> FormulaRows for Sheets<RS> {
 mod tests {
     use std::num::NonZeroUsize;
     use std::path::Path;
+    use crate::file_data::formulas::{CellPosition, shifted};
     use crate::file_data::query::ExtractDataQuery;
     use crate::file_data::test_support::{events_of_part, extracted_events, summary_of, unit, write_workbook, write_workbook_with_names};
+    use crate::spreadsheet_formulas::compute_formulas;
+    use axum::Json;
+    use calamine::{Reader, Xlsx, open_workbook};
+    use serde_json::{Value, json};
 
     /// A plan of savings as Excel stores it: the formula in D is written once and shared by the cells
     /// below, where the one in row 5 is another one, and the interest rate has a name.
@@ -400,6 +405,61 @@ mod tests {
         }
     }
 
+    /// An AI which adds a column to a workbook reads its formulas here and writes all of them again. So
+    /// a file written by the app gives back the formulas it was written with, without what the file adds
+    /// to them, and the names of its input values. Computed once more, they are what the file stores.
+    ///
+    /// The app writes the file, see `CreatedTableFixtureTests` there, which fails once it is outdated.
+    #[tokio::test]
+    async fn a_table_created_by_the_app_gives_back_its_formulas_and_names() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spreadsheets/created_table.xlsx");
+        assert_eq!(formulas_of_part(&path, |_| {}).await.as_deref(), Some(concat!(
+            "Sparrechner ä ß 日本 from A",
+            " | B2:B5 =Rate_für_日本*12",
+            " | C2:C2 =Startkapital*Zinssatz",
+            " | D2:D2 =Startkapital+B2+C2",
+            r#" | E2:E5 =IF(D2>=MAX(D$2:D$5),"höchstes ß 日本","")"#,
+            " | F2:F2 =XLOOKUP(2028,A2:A5,D2:D5)",
+            " | C3:C5 =D2*Zinssatz",
+            " | D3:D5 =D2+B3+C3",
+            " | Startkapital -> 'Inputs'!$B$2 | Zinssatz -> 'Inputs'!$B$3 | Rate_für_日本 -> 'Inputs'!$B$4",
+        )));
+
+        // The table as an AI passes it on again: the years, and the formulas in the cells which hold them.
+        let events = events_of_part(&path, |query| query.with_formulas = true).await;
+        let sheet = events.iter().find_map(|event| event["metadata"].get("Formulas")).expect("the formulas must arrive")["sheets"][0].clone();
+        let mut rows: Vec<Vec<Value>> = (0..5).map(|row| (0..6).map(|column| match (row, column) {
+            (0, _) => json!({ "kind": "Text", "text": "Kopf" }),
+            (_, 0) => json!({ "kind": "Number", "number": 2025 + row }),
+            _ => json!({ "kind": "Empty" }),
+        }).collect()).collect();
+
+        for entry in sheet["formulas"].as_array().expect("the sheet must list its formulas") {
+            let number = |name: &str| entry[name].as_u64().and_then(|number| u32::try_from(number).ok()).expect("a row must have a number") - 1;
+            let column = u32::from(entry["column"].as_str().expect("a formula must name its column").as_bytes()[0] - b'A');
+            let formula = entry["formula"].as_str().and_then(|formula| formula.strip_prefix('=')).expect("a formula must start with its sign");
+            let first = CellPosition { row: number("first_row"), column };
+            for row in first.row..=number("last_row") {
+                let copied = shifted(formula, first, CellPosition { row, column }).expect("a copied formula must stay in the sheet");
+                rows[row as usize][column as usize] = json!({ "kind": "Formula", "text": format!("={copied}") });
+            }
+        }
+
+        let inputs = [("Startkapital", 1000.0), ("Zinssatz", 0.03), ("Rate_für_日本", 100.0)].map(|(name, number)| json!({ "name": name, "value": { "kind": "Number", "number": number } }));
+        let request = serde_json::from_value(json!({ "rows": rows, "inputs": inputs })).expect("the request must be valid");
+        let response = serde_json::to_value(compute_formulas(Json(request)).await.0).expect("the response must be JSON");
+        assert_eq!((&response["success"], &response["issues"]), (&json!(true), &json!([])));
+
+        let mut workbook: Xlsx<_> = open_workbook(&path).expect("the file must open");
+        let stored = workbook.worksheet_formula("Sparrechner ä ß 日本").expect("the sheet must hold formulas");
+        let results = response["results"].as_array().expect("the formulas must have results");
+        assert_eq!(results.len(), 17);
+        for result in results {
+            let position = |name: &str| result["cell"][name].as_u64().and_then(|number| u32::try_from(number).ok()).expect("a result must name its cell") - 1;
+            assert_eq!(result["formula"].as_str(), stored.get_value((position("row"), position("column"))).map(String::as_str));
+        }
+    }
+
     /// Anybody can put a text into a formula, or name a cell as they like, and both reach the AI. The
     /// app learns about them in the one report of the document.
     #[tokio::test]
@@ -420,7 +480,7 @@ mod tests {
         assert!(!name.contains("Ignore_all"), "got: {name}");
         assert!(formulas.contains(r#"D1:D1 =A1&" ä ß 日本 "&B1"#), "a harmless formula must arrive as it is: {formulas}");
 
-        let notices: Vec<&serde_json::Value> = events.iter().filter_map(|event| event["metadata"].get("PromptInjection")).collect();
+        let notices: Vec<&Value> = events.iter().filter_map(|event| event["metadata"].get("PromptInjection")).collect();
         assert_eq!(notices.len(), 1, "the findings must arrive in the one report of the document");
         assert!(notices[0]["redacted_count"].as_u64().is_some_and(|count| count >= 4), "got: {}", notices[0]);
     }

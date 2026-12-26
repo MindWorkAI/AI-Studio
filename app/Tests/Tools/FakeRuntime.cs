@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Web;
 
 namespace AIStudio.Tests.Tools;
@@ -91,6 +92,12 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// the line, and the lines below it are the rows of that sheet. Null reads a text file, or pages, see PageBreak.
     /// </summary>
     public string? SheetHeading { get; set; }
+
+    /// <summary>
+    /// The formulas behind the rows of each part of a workbook, as the runtime words them in JSON, or null when no part
+    /// holds any. Like the runtime, the test runtime sends them only when the app asks for them.
+    /// </summary>
+    public string? FormulasOfPart { get; set; }
 
     /// <summary>
     /// Whether a part of a file goes beyond the character limit of the app, as a broken runtime would send it.
@@ -422,6 +429,9 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
 
         if (findings.Count > 0)
             AppendEvent(string.Empty, new { PromptInjection = new { findings, redacted_count = findings.Count } });
+
+        if (query["with_formulas"] == "true" && this.FormulasOfPart is { } formulas)
+            AppendEvent(string.Empty, new { Formulas = JsonNode.Parse(formulas) });
 
         var rowsOfLastRead = sheets[lastRead].Rows.Length;
         var readToTheEnd = resumeUnit is null && (to is null || to >= rowsOfLastRead);
