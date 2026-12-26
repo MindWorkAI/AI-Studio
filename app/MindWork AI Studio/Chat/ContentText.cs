@@ -732,13 +732,6 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
         await this.StreamingDone();
     }
 
-    private static bool ModelsMatch(Model modelA, Model modelB)
-    {
-        var idA = modelA.Id.Trim();
-        var idB = modelB.Id.Trim();
-        return string.Equals(idA, idB, StringComparison.OrdinalIgnoreCase);
-    }
-
     private async Task<bool> CheckSelectedModelAvailability(IProvider provider, Model chatModel, CancellationToken token = default)
     {
         if(chatModel.IsSystemModel)
@@ -791,7 +784,7 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
             return false;
         }
 
-        if(availableModels.Any(model => ModelsMatch(model, chatModel)))
+        if(availableModels.ContainsModel(chatModel))
             return true;
         
         var message = string.Format(
