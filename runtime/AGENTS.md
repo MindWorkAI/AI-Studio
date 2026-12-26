@@ -22,6 +22,7 @@ Key modules:
   - `query.rs`, `range.rs` - What the app asks for, and reading a part of a file
   - `chunk.rs`, `error.rs` - What every reader yields, and the codes of its failures
   - `outline.rs`, `search.rs`, `phrases.rs` - The outline of a file, and the search in a file
+  - `formulas.rs` - The formulas behind the rows of a workbook, which come only when the app asks for them; `readers/spreadsheet/formulas.rs` finds and counts them
   - `test_support.rs` - The files and helpers the tests of these modules share
 - `spreadsheet_formulas.rs` - Checks and computes the formulas of the tables which a model creates, see "Formulas come from a model"
 - `image.rs` - Prepares images for AI models and for visual briefings; `image/jpeg.rs` reads JPEG images, `image/png.rs` and `image/tiff.rs` large PNG and TIFF images, and `image/file_source.rs` the files, see "Images are read piece by piece"
