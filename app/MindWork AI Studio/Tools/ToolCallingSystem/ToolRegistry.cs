@@ -1114,7 +1114,7 @@ public sealed class ToolRegistry
         }
 
         return resolutionContext.SearchesTools
-            ? await this.CreateOfferWithSearchAsync(snapshot, result, loadedToolIds, resolutionContext, token)
+            ? await this.CreateOfferWithSearchAsync(snapshot, result, selectedCandidateIds, loadedToolIds, resolutionContext, token)
             : ToolOffer.Direct(result);
     }
 
@@ -1160,10 +1160,11 @@ public sealed class ToolRegistry
     /// </remarks>
     /// <param name="snapshot">The registered tools.</param>
     /// <param name="tools">The tools of the request.</param>
+    /// <param name="selectedToolIds">The selected tools SearchesTools decided about, for the log. Some of them may offer nothing in this request.</param>
     /// <param name="loadedToolIds">The tools the model loaded earlier in this chat.</param>
     /// <param name="context">The request being prepared.</param>
     /// <param name="token">The cancellation token of the request.</param>
-    private async Task<ToolOffer> CreateOfferWithSearchAsync(ToolRegistrySnapshot snapshot, IReadOnlyList<RunnableTool> tools, IReadOnlyList<string> loadedToolIds, ToolResolutionContext context, CancellationToken token)
+    private async Task<ToolOffer> CreateOfferWithSearchAsync(ToolRegistrySnapshot snapshot, IReadOnlyList<RunnableTool> tools, IReadOnlyCollection<string> selectedToolIds, IReadOnlyList<string> loadedToolIds, ToolResolutionContext context, CancellationToken token)
     {
         var searchableTools = DescribeForSearch(snapshot, tools.Where(tool => tool.Definition.Activation is ToolActivation.SELECTION));
 
@@ -1184,9 +1185,6 @@ public sealed class ToolRegistry
 
         var directToolIds = directTools.Select(tool => tool.Definition.Id).ToHashSet(StringComparer.Ordinal);
         var deferredTools = tools.Where(tool => !directToolIds.Contains(tool.Definition.Id)).ToList();
-
-        // The estimate the decision was made with, see SearchesTools, so it includes selected tools which offer nothing in this request:
-        var selectedToolIds = context.CandidateToolIds.Where(toolId => snapshot.GetDefinition(toolId) is { Activation: ToolActivation.SELECTION }).ToList();
         this.logger.LogInformation(
             "The model '{ModelId}' has to search the tools of this request. ToolCount={ToolCount}, LoadedToolCount={LoadedToolCount}, DeferredToolCount={DeferredToolCount}, EstimatedTokens={EstimatedTokens}, Threshold={Threshold}",
             context.Provider.Model.Id,
