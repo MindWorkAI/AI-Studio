@@ -42,6 +42,9 @@ public sealed class ToolLoadingRuleTests
     [TestCase("gpt-5.6")]
     [TestCase("gpt-6-astra")]
     [TestCase("gpt-6-sol")]
+    [TestCase("gpt-6.1-terra")]
+    [TestCase("gpt-6.2-sol")]
+    [TestCase("gpt-6.3-astra")]
     public void ANewerGptGetsAFurtherToolWithAnItemOfTheConversation(string modelId) => Assert.That(Of(LLMProviders.OPEN_AI, modelId), Is.EqualTo(ToolLoading.INPUT_ITEM));
 
     [TestCase("gpt-4o")]
