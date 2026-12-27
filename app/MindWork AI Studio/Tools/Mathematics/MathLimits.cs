@@ -114,6 +114,30 @@ public static class MathLimits
     public const int MAX_IDENTITY_PROOF_STEPS = 5_000;
 
     /// <summary>
+    /// The largest equations which are checked by inserting their solutions, in nodes, over all solutions of one call. The first solution is always checked.
+    /// </summary>
+    /// <remarks>
+    /// Common equations have a few solutions and take a few hundred nodes. The limit is for a product of a hundred
+    /// factors: with 80 of them, such as sin(x) - 2*a, the check would take 32 seconds on a Mac.
+    /// </remarks>
+    public const int MAX_CHECKED_SOLUTION_NODES = 20_000;
+
+    /// <summary>
+    /// The largest expressions which are compared by their values, in nodes, over all proofs of one call. The first proof always takes place.
+    /// </summary>
+    /// <remarks>
+    /// It bounds an equation with many solutions, each of which takes a proof of its own. The largest expression a
+    /// tool reads has about this many nodes and takes 1.4 seconds on a Mac. Without the limit, an equation with 80
+    /// solutions such as sqrt(2*a) takes 22 seconds.
+    /// </remarks>
+    public const int MAX_IDENTITY_COMPARED_NODES = 4_000;
+
+    /// <summary>
+    /// How many nodes a comparison counts for at least, since evaluating small expressions takes time as well.
+    /// </summary>
+    public const int MIN_IDENTITY_COMPARED_NODES = 400;
+
+    /// <summary>
     /// The largest difference of two expressions which is simplified to prove that it is 0, in nodes.
     /// </summary>
     /// <remarks>

@@ -53,6 +53,8 @@ public sealed class IdentityProver(Domain domain, bool acceptsConditions, ILogge
 
     private long remainingSteps = MathLimits.MAX_IDENTITY_PROOF_STEPS;
 
+    private int remainingComparedNodes = MathLimits.MAX_IDENTITY_COMPARED_NODES;
+
     /// <summary>
     /// Proves or refutes that two expressions are equal wherever both have a value.
     /// </summary>
@@ -69,7 +71,13 @@ public sealed class IdentityProver(Domain domain, bool acceptsConditions, ILogge
         if (exact.Counterexample is { } exactCounterexample && points.DifferenceAt(exactCounterexample.Point) is { } exactDifference)
             return Refuted(exactDifference);
 
-        var answer = this.AskLibrary(left, right);
+        // Neither a proof nor a counterexample counts without the values, so there is nothing left to ask without them:
+        var nodes = left.Nodes.Count() + right.Nodes.Count();
+        if (this.remainingComparedNodes <= 0)
+            return IdentityProof.UNDECIDED;
+
+        this.remainingComparedNodes -= Math.Max(nodes, MathLimits.MIN_IDENTITY_COMPARED_NODES);
+        var answer = this.AskLibrary(left, right, nodes);
         if (answer?.Witness is { } witness && points.DifferenceAt(witness) is { } difference)
             return Refuted(difference);
 
@@ -100,9 +108,8 @@ public sealed class IdentityProver(Domain domain, bool acceptsConditions, ILogge
     /// Asks AngouriMath for a proof by its rules or for a counterexample.
     /// </summary>
     /// <returns>The answer, or null when the limits forbid the question or AngouriMath fails at it.</returns>
-    private EqualityAnswer? AskLibrary(Entity left, Entity right)
+    private EqualityAnswer? AskLibrary(Entity left, Entity right, int nodes)
     {
-        var nodes = left.Nodes.Count() + right.Nodes.Count();
         if (nodes > this.remainingNodes || this.remainingSteps <= 0 || !this.MayEvaluateAtPointsOfLibrary(left, right))
             return null;
 

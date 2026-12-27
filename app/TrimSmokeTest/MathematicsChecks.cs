@@ -100,25 +100,25 @@ public static class MathematicsChecks
         });
 
         //
-        // The symbolic operations, each with its numerical check:
+        // The symbolic operations, each with its check by a proof or by numbers:
         //
         Expect(failures, "simplify (x^2 - 1)/(x - 1)", Symbolic(SymbolicOperation.SIMPLIFY, "(x^2 - 1)/(x - 1)"), new()
         {
             ["result"] = "x + 1",
             ["condition"] = "not x - 1 = 0",
-            ["verification"] = "passed",
+            ["verification"] = "proved",
         });
 
         Expect(failures, "expand (x + 1)^3", Symbolic(SymbolicOperation.EXPAND, "(x + 1)^3"), new()
         {
             ["result"] = "1 + 3 * x + 3 * x ^ 2 + x ^ 3",
-            ["verification"] = "passed",
+            ["verification"] = "proved",
         });
 
         Expect(failures, "factor x^4 - 1", Symbolic(SymbolicOperation.FACTOR, "x^4 - 1"), new()
         {
             ["result"] = "(x + 1) * (x - 1) * (x ^ 2 + 1)",
-            ["verification"] = "passed",
+            ["verification"] = "proved",
         });
 
         Expect(failures, "differentiate x^2*sin(x)", Symbolic(SymbolicOperation.DIFFERENTIATE, "x^2*sin(x)"), new()
@@ -130,7 +130,7 @@ public static class MathematicsChecks
         Expect(failures, "integrate x^2", Symbolic(SymbolicOperation.INTEGRATE, "x^2"), new()
         {
             ["result"] = "x ^ 3 / 3 + C",
-            ["verification"] = "passed",
+            ["verification"] = "proved",
         });
 
         Expect(failures, "integrate 1/(1 + x^2) from 0 to infinity", Symbolic(SymbolicOperation.INTEGRATE, "1/(1 + x^2)", lowerBound: "0", upperBound: "+oo"), new()
@@ -148,7 +148,7 @@ public static class MathematicsChecks
         {
             ["solutions/0/value"] = "2",
             ["solutions/1/value"] = "3",
-            ["verification"] = "passed",
+            ["verification"] = "proved",
         });
 
         //

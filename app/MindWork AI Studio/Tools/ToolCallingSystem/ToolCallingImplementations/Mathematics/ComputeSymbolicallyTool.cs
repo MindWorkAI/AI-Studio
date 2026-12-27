@@ -14,9 +14,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// Computes with formulas: simplifies, expands, factors, differentiates, integrates, takes limits, solves, and proves that two formulas are equal.
 /// </summary>
 /// <remarks>
-/// AngouriMath does the algebra locally, and the tool checks each answer numerically wherever it can,
-/// see NumericCheck: a symbolic answer is only as good as the library which gave it, and AngouriMath
-/// changes answers between releases. Where AngouriMath finds no closed form, the result says so
+/// AngouriMath does the algebra locally, and the tool checks each answer wherever it can, by a proof or
+/// numerically, see SymbolicResultCheck: a symbolic answer is only as good as the library which gave it,
+/// and AngouriMath changes answers between releases. Where AngouriMath finds no closed form, the result says so
 /// instead of passing the unsolved problem off as an answer. IdentityProver answers whether two expressions are
 /// equal, and says only what it can prove.<br/><br/>
 /// The arguments are checked strictly against the operation: an argument which the operation does
@@ -44,11 +44,6 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     private const int MAX_ORDER = 10;
 
     private const int SOLUTION_DIGITS = 15;
-
-    /// <summary>
-    /// How many digits the two values of a counterexample get: as few as show that they differ.
-    /// </summary>
-    private static readonly int[] COUNTEREXAMPLE_DIGITS = [15, 30, 60, 100];
 
     private const int MAX_ECHO_LENGTH = 40;
 
@@ -113,7 +108,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                                    - It reads the same plain syntax as `calculate`, not LaTeX.
                                    - `result` is the answer in plain syntax, and `result_latex` the same for your reply. A `condition` says where the result holds, e.g., `not x - 1 = 0`; mention it.
                                    - When `complete` is false, the tool found no closed form, and `result` still holds the integral, the limit, or the equation. Never present it as an answer; `calculate` gives a definite integral numerically.
-                                   - `verification` says whether the result was checked numerically: `passed`, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
+                                   - `verification` says how the result was checked: `proved` for all real numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct; when `issues` say where it fails and that it holds for positive values, give it with this restriction. Say when the check was `not_possible`.
                                    - Solutions may be complex; `real` tells for each one with a value. A solution with `holds_for` is one solution for every value of its index, such as n in pi / 6 + 2 * pi * n; `at_index_0` gives it for the index 0, with its decimal. `issues` say what other names in a result stand for, such as r_1 or C.
                                    - `check_identity` says in `identity` whether an equation, such as (x + 1)^2 = x^2 + 2*x + 1, holds for all values of its variables in the `domain`, wherever both sides have a value: `proved`; `proved_under_conditions`, when the proof used rules which hold only under conditions the tool cannot list; `refuted`, with a `counterexample`; or `undecided`, which means neither. Call an identity proved only when `identity` is `proved`. `numerically_equal` supports an undecided one, but does not prove it.
                                    - `calculate` compares two numbers digit by digit; `check_identity` can also prove that they are equal.
@@ -121,7 +116,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         Function = new()
         {
             Name = ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID,
-            DescriptionForLLM = "Compute with formulas locally: simplify, expand, or factor an expression, differentiate it up to the tenth derivative, integrate it with or without bounds, take a limit, solve an equation or inequality, or prove or refute that two expressions are equal. Each result is checked numerically where possible, and says when no closed form was found.",
+            DescriptionForLLM = "Compute with formulas locally: simplify, expand, or factor an expression, differentiate it up to the tenth derivative, integrate it with or without bounds, take a limit, solve an equation or inequality, or prove or refute that two expressions are equal. Each result is checked where possible, and says when no closed form was found.",
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredEnum(OPERATION_ARGUMENT, "What to do with the expression.", OPERATION_NAMES)
                 .RequiredString(EXPRESSION_ARGUMENT, $"The expression, for solve the equation or inequality, or for check_identity the equation. {CalculateTool.SYNTAX} Example: x^2 - 5*x + 6 = 0")
@@ -289,18 +284,19 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         };
 
         var issues = new List<string>();
+        var check = new SymbolicResultCheck(issues, logger);
         switch (request.Operation)
         {
             case SymbolicOperation.SIMPLIFY:
-                Transformed(json, issues, expression, expression.Simplify(), "The tool found nothing to simplify.");
+                Transformed(json, issues, check, expression, expression.Simplify(), "The tool found nothing to simplify.");
                 break;
 
             case SymbolicOperation.EXPAND:
-                Transformed(json, issues, expression, expression.Expand(), "The tool left the expression as it is, e.g., since its expansion would have more than 2,000 terms.");
+                Transformed(json, issues, check, expression, expression.Expand(), "The tool left the expression as it is, e.g., since its expansion would have more than 2,000 terms.");
                 break;
 
             case SymbolicOperation.FACTOR:
-                Transformed(json, issues, expression, expression.Factorize(), "The tool found no factorization.");
+                Transformed(json, issues, check, expression, expression.Factorize(), "The tool found no factorization.");
                 break;
 
             case SymbolicOperation.DIFFERENTIATE:
@@ -308,7 +304,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                 break;
 
             case SymbolicOperation.INTEGRATE:
-                Integrate(json, issues, expression, VariableOf(request, expression, "integrate over"), request);
+                Integrate(json, issues, check, expression, VariableOf(request, expression, "integrate over"), request);
                 break;
 
             case SymbolicOperation.LIMIT:
@@ -316,7 +312,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                 break;
 
             case SymbolicOperation.SOLVE:
-                Solve(json, issues, expression, VariableOf(request, expression, "solve for"));
+                Solve(json, issues, check, expression, VariableOf(request, expression, "solve for"));
                 break;
 
             case SymbolicOperation.CHECK_IDENTITY:
@@ -353,25 +349,25 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         };
     }
 
-    private static void Transformed(JsonObject json, List<string> issues, Entity expression, Entity result, string unchanged)
+    private static void Transformed(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity result, string unchanged)
     {
         if (result.Equals(expression))
             issues.Add(unchanged);
 
         Result(json, issues, expression, result);
         json["complete"] = true;
-        json["verification"] = Verification(NumericCheck.AreEqual(expression, result));
+        json["verification"] = Verification(check.IsEqual(expression, result));
     }
 
     private static void Differentiate(JsonObject json, List<string> issues, Entity expression, Entity.Variable variable, int order)
     {
         // One order at a time, so each step is checked against the one before:
         var derivative = expression;
-        var outcome = NumericCheckOutcome.PASSED;
+        var outcome = SymbolicVerification.PASSED;
         for (var step = 0; step < order; step++)
         {
             var next = derivative.Differentiate(variable).Simplify();
-            outcome = Combined(outcome, NumericCheck.IsDerivativeOf(next, derivative, variable));
+            outcome = SymbolicResultCheck.Combined(outcome, SymbolicResultCheck.Of(NumericCheck.IsDerivativeOf(next, derivative, variable)));
             derivative = next;
         }
 
@@ -382,7 +378,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         json["verification"] = Verification(outcome);
     }
 
-    private static void Integrate(JsonObject json, List<string> issues, Entity expression, Entity.Variable variable, SymbolicRequest request)
+    private static void Integrate(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity.Variable variable, SymbolicRequest request)
     {
         json["variable"] = variable.Name;
         if (request.LowerBound is null || request.UpperBound is null)
@@ -391,7 +387,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
             var complete = !Contains<Entity.Integralf>(antiderivative);
             Result(json, issues, expression, antiderivative);
             json["complete"] = complete;
-            json["verification"] = Verification(complete ? NumericCheck.IsDerivativeOf(expression, antiderivative, variable) : NumericCheckOutcome.NOT_POSSIBLE);
+            json["verification"] = Verification(complete ? check.IsAntiderivative(antiderivative, expression, variable) : SymbolicVerification.NOT_POSSIBLE);
             if (!complete)
                 issues.Add("The tool found no antiderivative in closed form.");
 
@@ -414,7 +410,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         else if (IsNaN(integral))
             issues.Add("The result is NaN: the integral has no value, e.g., since it diverges across a pole.");
 
-        json["verification"] = Verification(closed ? CheckByQuadrature(integral, expression, variable, lower, upper) : NumericCheckOutcome.NOT_POSSIBLE);
+        json["verification"] = Verification(closed ? SymbolicResultCheck.Of(CheckByQuadrature(integral, expression, variable, lower, upper)) : SymbolicVerification.NOT_POSSIBLE);
     }
 
     /// <summary>
@@ -466,14 +462,14 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         json["direction"] = DIRECTIONS.First(pair => pair.Value == request.Direction).Key;
         Result(json, issues, expression, limit);
         json["complete"] = complete;
-        json["verification"] = Verification(NumericCheckOutcome.NOT_POSSIBLE);
+        json["verification"] = Verification(SymbolicVerification.NOT_POSSIBLE);
         if (!complete)
             issues.Add("The tool could not determine this limit.");
         else if (IsNaN(limit))
             issues.Add("The result is NaN, which the tool gives where the limit does not exist, e.g., where the one-sided limits differ.");
     }
 
-    private static void Solve(JsonObject json, List<string> issues, Entity expression, Entity.Variable variable)
+    private static void Solve(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity.Variable variable)
     {
         var statement = expression;
         if (expression is not Entity.Statement)
@@ -483,7 +479,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         }
 
         json["variable"] = variable.Name;
-        Solutions(json, issues, expression, statement, variable, statement.Solve(variable));
+        Solutions(json, issues, check, expression, statement, variable, statement.Solve(variable));
     }
 
     /// <summary>
@@ -549,9 +545,8 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         if (counterexample.Point.Count > 0)
             json["counterexample"] = new JsonObject(counterexample.Point.Select(pair => KeyValuePair.Create<string, JsonNode?>(pair.Key.Name, MathFormatting.ToText(pair.Value, "A value of the counterexample"))));
 
-        var digits = COUNTEREXAMPLE_DIGITS.FirstOrDefault(digits => MathFormatting.FormatNumber(counterexample.Left, digits) != MathFormatting.FormatNumber(counterexample.Right, digits), COUNTEREXAMPLE_DIGITS[^1]);
-        json["left"] = MathFormatting.FormatNumber(counterexample.Left, digits);
-        json["right"] = MathFormatting.FormatNumber(counterexample.Right, digits);
+        json["left"] = MathFormatting.FormatNumber(counterexample.Left, counterexample.Digits);
+        json["right"] = MathFormatting.FormatNumber(counterexample.Right, counterexample.Digits);
     }
 
     /// <summary>
@@ -564,11 +559,12 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     /// </remarks>
     /// <param name="json">The result for the model.</param>
     /// <param name="issues">The issues of the result.</param>
+    /// <param name="check">Checks the solutions.</param>
     /// <param name="expression">The expression as the model wrote it.</param>
     /// <param name="statement">The statement which was solved.</param>
     /// <param name="variable">The variable it was solved for.</param>
     /// <param name="solutions">The set of solutions.</param>
-    internal static void Solutions(JsonObject json, List<string> issues, Entity expression, Entity statement, Entity.Variable variable, Entity solutions)
+    internal static void Solutions(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity statement, Entity.Variable variable, Entity solutions)
     {
         json["result"] = MathFormatting.ToText(solutions, "The set of solutions");
         json["result_latex"] = MathFormatting.ToLatex(solutions, "The LaTeX of the solutions");
@@ -577,7 +573,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         if (MathSolutions.HasUnsolvedPart(solutions))
         {
             json["complete"] = false;
-            json["verification"] = Verification(NumericCheckOutcome.NOT_POSSIBLE);
+            json["verification"] = Verification(SymbolicVerification.NOT_POSSIBLE);
             issues.Add("The tool found no solution in closed form; the result restates the equation as a set.");
             return;
         }
@@ -586,17 +582,17 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         var members = MathSolutions.MembersOf(solutions);
         if (members is null)
         {
-            json["verification"] = Verification(NumericCheckOutcome.NOT_POSSIBLE);
+            json["verification"] = Verification(SymbolicVerification.NOT_POSSIBLE);
             return;
         }
 
-        var outcome = members.Count == 0 || statement is not Entity.Equalsf ? NumericCheckOutcome.NOT_POSSIBLE : NumericCheckOutcome.PASSED;
+        var outcome = members.Count == 0 || statement is not Entity.Equalsf ? SymbolicVerification.NOT_POSSIBLE : SymbolicVerification.PROVED;
         var list = new JsonArray();
         foreach (var member in members)
         {
             list.Add(Solution(member));
             if (statement is Entity.Equalsf equation)
-                outcome = Combined(outcome, NumericCheck.AreEqual(equation.Left.Substitute(variable, member.Value), equation.Right.Substitute(variable, member.Value), member.Indices));
+                outcome = SymbolicResultCheck.Combined(outcome, check.IsSolution(equation, variable, member, list.Count));
         }
 
         json["solutions"] = list;
@@ -691,17 +687,11 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
 
     private static bool IsNaN(Entity expression) => expression is Entity.Number.Complex number && (number.RealPart.EDecimal.IsNaN() || number.ImaginaryPart.EDecimal.IsNaN());
 
-    private static NumericCheckOutcome Combined(NumericCheckOutcome first, NumericCheckOutcome second) => (first, second) switch
+    private static string Verification(SymbolicVerification verification) => verification switch
     {
-        (NumericCheckOutcome.FAILED, _) or (_, NumericCheckOutcome.FAILED) => NumericCheckOutcome.FAILED,
-        (NumericCheckOutcome.NOT_POSSIBLE, _) or (_, NumericCheckOutcome.NOT_POSSIBLE) => NumericCheckOutcome.NOT_POSSIBLE,
-        _ => NumericCheckOutcome.PASSED,
-    };
-
-    private static string Verification(NumericCheckOutcome outcome) => outcome switch
-    {
-        NumericCheckOutcome.PASSED => "passed",
-        NumericCheckOutcome.FAILED => "failed",
+        SymbolicVerification.PROVED => "proved",
+        SymbolicVerification.PASSED => "passed",
+        SymbolicVerification.FAILED => "failed",
         _ => "not_possible",
     };
 }

@@ -154,10 +154,13 @@ public sealed class IdentityPoints
                 continue;
             }
 
-            if (this.DifferenceAt(point) is { } counterexample)
+            if (this.ValuesAt(point, HIGH_PRECISION) is not { } preciseValues)
+                continue;
+
+            if (DifferenceBetween(point, values, preciseValues) is { } counterexample)
                 return new(NumericCheckOutcome.FAILED, counterexample);
 
-            if (this.IsOnlyRoundingAt(point))
+            if (IsOnlyRounding(preciseValues))
                 agreements++;
         }
 
@@ -168,17 +171,20 @@ public sealed class IdentityPoints
     /// <summary>
     /// The values of both sides at a point, when they certainly differ there.
     /// </summary>
+    /// <param name="point">The value of each variable.</param>
+    /// <returns>The counterexample, or null when both sides agree, one of them has no value, or it cannot be told.</returns>
+    public IdentityCounterexample? DifferenceAt(IReadOnlyDictionary<Entity.Variable, Entity> point) =>
+        this.ValuesAt(point, PRECISION) is { } values && this.ValuesAt(point, HIGH_PRECISION) is { } preciseValues ? DifferenceBetween(point, values, preciseValues) : null;
+
+    /// <summary>
+    /// Tells from the values at both precisions whether both sides certainly differ.
+    /// </summary>
     /// <remarks>
     /// Exact values are compared as such. Others count as different only when their distance is far larger than what
     /// twice the digits change about them, so neither rounding nor terms which cancel pass for a difference.
     /// </remarks>
-    /// <param name="point">The value of each variable.</param>
-    /// <returns>The counterexample, or null when both sides agree, one of them has no value, or it cannot be told.</returns>
-    public IdentityCounterexample? DifferenceAt(IReadOnlyDictionary<Entity.Variable, Entity> point)
+    private static IdentityCounterexample? DifferenceBetween(IReadOnlyDictionary<Entity.Variable, Entity> point, PointValues values, PointValues preciseValues)
     {
-        if (this.ValuesAt(point, PRECISION) is not { } values || this.ValuesAt(point, HIGH_PRECISION) is not { } preciseValues)
-            return null;
-
         var counterexample = new IdentityCounterexample(point, preciseValues.Left, preciseValues.Right);
         if (preciseValues.AreExact)
             return preciseValues.Left.Equals(preciseValues.Right) ? null : counterexample;
@@ -203,8 +209,8 @@ public sealed class IdentityPoints
     /// <summary>
     /// Whether both sides come out as the same number but for their rounding, as sin(2*x) - 2*sin(x)*cos(x) does next to 0.
     /// </summary>
-    private bool IsOnlyRoundingAt(IReadOnlyDictionary<Entity.Variable, Entity> point) =>
-        this.ValuesAt(point, HIGH_PRECISION) is { } values && NumericCheck.DistanceBetween(values.Left, values.Right, EContext.ForPrecision(HIGH_PRECISION)).CompareTo(MAX_ROUNDING) <= 0;
+    private static bool IsOnlyRounding(PointValues preciseValues) =>
+        NumericCheck.DistanceBetween(preciseValues.Left, preciseValues.Right, EContext.ForPrecision(HIGH_PRECISION)).CompareTo(MAX_ROUNDING) <= 0;
 
     /// <summary>
     /// The values of both sides at a point, or null when the point does not count, see the remarks of the class.
