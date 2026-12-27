@@ -55,6 +55,20 @@ public sealed class SymbolicResultCheckTests
         }
     }
 
+    [TestCase("(2*3 - 3*5)*1 + (3*4 - 1*6)*2 + (1*5 - 2*4)*4", Domain.Real)]
+    [TestCase("(3 - i*x)*sqrt(-2) + (i - 3*sqrt(-2))*1 + (sqrt(-2)*x + 1)*i", Domain.Complex)]
+    public async Task AWrongCrossProductHasNoRightAngle(string productWithTheVector, Domain domain)
+    {
+        // Each of them is the dot product of a vector and its cross product with another one, in which one sign or number is wrong:
+        var issues = new List<string>();
+        var verification = await Check(productWithTheVector, "0", domain, issues);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(verification, Is.EqualTo(SymbolicVerification.FAILED));
+            Assert.That(issues, Has.Count.EqualTo(1));
+        }
+    }
+
     [Test]
     public void EveryVerificationHasItsNameInTheResult()
     {

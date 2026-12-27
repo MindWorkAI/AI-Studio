@@ -165,4 +165,62 @@ public static class MathLimits
     /// 800 nodes take 1.3 seconds at most on a Mac, but with 24 of them, 359 nodes take 6.7 seconds.
     /// </remarks>
     public const int MAX_IDENTITY_SIMPLIFICATION_DENOMINATORS = 8;
+
+    /// <summary>
+    /// The most entries a vector may have.
+    /// </summary>
+    public const int MAX_VECTOR_LENGTH = 100;
+
+    /// <summary>
+    /// The most vectors one call takes.
+    /// </summary>
+    public const int MAX_VECTORS = 20;
+
+    /// <summary>
+    /// The longest vectors and coefficients read in one call, in characters over all of their entries.
+    /// </summary>
+    public const int MAX_VECTOR_INPUT_LENGTH = 20_000;
+
+    /// <summary>
+    /// The largest result with vectors which is computed, before it is simplified, see ExpressionSize.
+    /// </summary>
+    /// <remarks>
+    /// A vector with 100 fractions stays far below it. Normalizing 100 variables would take 60,300, and its result would
+    /// have more characters than MAX_RESULT_LENGTH anyway. With it and the limits below, every kind of result measured
+    /// took less than 3 seconds on a Mac.
+    /// </remarks>
+    public const int MAX_VECTOR_RESULT_SIZE = 5_000;
+
+    /// <summary>
+    /// The largest expression with variables which is simplified within a result with vectors, see ExpressionSize.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath bounds this simplification by nothing, and it takes far more of the time than any proof does: up to
+    /// a second for 100 nodes on a Mac. Without this limit, projecting twelve entries with roots took 11.5 seconds.
+    /// </remarks>
+    public const int MAX_VECTOR_SIMPLIFICATION_SIZE = 60;
+
+    /// <summary>
+    /// The size of all expressions with variables which are simplified within one call, see ExpressionSize.
+    /// </summary>
+    public const int MAX_VECTOR_SIMPLIFICATION_TOTAL = 600;
+
+    /// <summary>
+    /// The largest expression without variables which is simplified as a whole within a result with vectors, see ExpressionSize.
+    /// </summary>
+    /// <remarks>
+    /// The cosine of two vectors with a hundred sines and logarithms has about 1,800 nodes, and simplifying it took
+    /// 6.5 seconds on a Mac.
+    /// </remarks>
+    public const int MAX_VECTOR_NUMBER_SIMPLIFICATION_SIZE = 300;
+
+    /// <summary>
+    /// The size of all expressions without variables which are simplified within one call, see ExpressionSize.
+    /// </summary>
+    public const int MAX_VECTOR_NUMBER_SIMPLIFICATION_TOTAL = 5_000;
+
+    /// <summary>
+    /// The size a simplified expression counts for at least, since a small one takes time as well.
+    /// </summary>
+    public const int MIN_VECTOR_SIMPLIFICATION_SIZE = 20;
 }

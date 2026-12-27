@@ -51,6 +51,11 @@ public static class NumericEvaluator
     private static readonly int[] CONFIRMATION_PRECISIONS = [100, 400];
 
     /// <summary>
+    /// The precisions at which the sign of a number is looked for. The first two settle nearly every number.
+    /// </summary>
+    private static readonly int[] SIGN_PRECISIONS = [30, 100, 400];
+
+    /// <summary>
     /// The size below which AngouriMath takes a value for 0 by itself.
     /// </summary>
     private static readonly EDecimal ZERO_RANGE_OF_LIBRARY = EDecimal.FromString("1E-16");
@@ -190,6 +195,35 @@ public static class NumericEvaluator
         is Entity.Number.Complex { RealPart: Entity.Number.Rational, ImaginaryPart: Entity.Number.Rational }
         or Entity.Sumf or Entity.Minusf or Entity.Mulf or Entity.Divf
         or Entity.Powf(_, Entity.Number.Integer));
+
+    /// <summary>
+    /// The sign of a real number, and 0 when it is 0 or cannot be told from it.
+    /// </summary>
+    /// <remarks>
+    /// The sign of exact arithmetic is certain. Of anything else, 400 digits have to tell it from 0, as for the exact
+    /// values of Evaluate, so a difference below about 1e-390 between larger numbers counts as 0.
+    /// </remarks>
+    /// <param name="expression">The expression, without variables and with a real value.</param>
+    /// <returns>-1, 0, or 1.</returns>
+    public static int SignOf(Entity expression)
+    {
+        if (IsExactArithmetic(expression) && expression.InnerSimplified is Entity.Number.Rational rational)
+            return rational.ERational.Sign;
+
+        // Close to a boundary such as arccos(1), a few digits more may lose the same part of a value again, so each
+        // precision is compared with the next one, which has far more. Beyond MAX_PRECISION, the added digits keep both apart:
+        Entity.Number.Real? previous = null;
+        for (var index = 0; index < SIGN_PRECISIONS.Length; index++)
+        {
+            var value = EvaluateAt(expression, SIGN_PRECISIONS[index], ZERO_RANGE, index * GUARD_DIGITS).RealPart;
+            if (previous is not null && !value.EDecimal.IsZero && MathFormatting.CountMatchingDigits(previous, value, GUARD_DIGITS) >= GUARD_DIGITS / 2)
+                return value.EDecimal.Sign;
+
+            previous = value;
+        }
+
+        return 0;
+    }
 
     /// <summary>
     /// The value of an expression at a precision, or null when it is 0 or nothing but rounding.
