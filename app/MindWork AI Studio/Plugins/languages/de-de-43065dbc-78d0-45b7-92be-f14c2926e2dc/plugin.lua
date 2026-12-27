@@ -27619,10 +27619,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T756538864"] = "AI Studio sendet das Bild an ein KI-Modell, das die Frage beantwortet."
 
 -- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396"] = "Ermöglicht es der KI, Zahlen direkt in ihrer Antwort als Diagramm darzustellen, zum Beispiel als Balken-, Linien- oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Computer erstellt."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt."
 
 -- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396::INFORMAL"] = "Ermöglicht es der KI, Zahlen direkt in ihrer Antwort als Diagramm darzustellen, zum Beispiel als Balken-, Linien- oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf deinem Computer erstellt."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396::INFORMAL"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf deinem Rechner erstellt."
 
 -- The AI wants to show the chart '{0}' in its answer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T4123575043"] = "Die KI möchte das Diagramm „{0}“ in ihrer Antwort anzeigen."
