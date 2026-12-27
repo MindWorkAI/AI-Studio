@@ -253,26 +253,7 @@ public static class NumericCheck
     {
         try
         {
-            var substituted = expression;
-            foreach (var (variable, value) in assignment)
-                substituted = substituted.Substitute(variable, value);
-
-            // A value of a variable may make a factorial or a power too large to be computed exactly, as x = 2.23 in
-            // (10^6 * x)!, or take a special function beyond its limits, as in gamma(1/2, 1000 * x). The check comes
-            // first, since EvaluableNumerical already computes the exact value:
-            MathGuards.CheckValueAtPoint(substituted);
-            if (!substituted.EvaluableNumerical)
-                return null;
-
-            //
-            // A polynomial at a sample point stays exact. Anything else is evaluated without the downcasting which turns
-            // tiny values into 0, and so is an exact 0: simplifying takes a value below about 1e-1000 for 0, and up to
-            // version 2.6.0, it took a tiny value such as 6.62607015e-34 * sin(0.61) for 0 at this precision, see
-            // AngouriMathBehaviorTests:
-            //
-            var exact = NumericEvaluator.ExactValueOf(substituted);
-            var number = exact is not null && !IsZero(exact) ? exact : NumericEvaluator.EvaluateAt(substituted, MathS.Settings.DecimalPrecisionContext.Value.Precision.ToInt32Checked());
-            return IsFinite(number) ? number : null;
+            return ValueOf(Substitute(expression, assignment));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -280,18 +261,75 @@ public static class NumericCheck
         }
     }
 
+    /// <summary>
+    /// Puts the values of the variables into an expression.
+    /// </summary>
+    /// <param name="expression">The expression.</param>
+    /// <param name="assignment">The value of each variable.</param>
+    /// <returns>The expression with the values in place of the variables.</returns>
+    public static Entity Substitute(Entity expression, IReadOnlyDictionary<Entity.Variable, Entity> assignment) => assignment.Aggregate(expression, (substituted, pair) => substituted.Substitute(pair.Key, pair.Value));
+
+    /// <summary>
+    /// The value of an expression whose variables were replaced.
+    /// </summary>
+    /// <param name="substituted">The expression without variables.</param>
+    /// <returns>The value, or null for no value or an infinite one.</returns>
+    /// <exception cref="Exception">MathGuards.CheckValueAtPoint refuses the value, or AngouriMath cannot evaluate it.</exception>
+    public static Entity.Number.Complex? ValueOf(Entity substituted)
+    {
+        // A value of a variable may make a factorial or a power too large to be computed exactly, as x = 2.23 in
+        // (10^6 * x)!, or take a special function beyond its limits, as in gamma(1/2, 1000 * x). The check comes
+        // first, since EvaluableNumerical already computes the exact value:
+        MathGuards.CheckValueAtPoint(substituted);
+        if (!substituted.EvaluableNumerical)
+            return null;
+
+        //
+        // A polynomial at a sample point stays exact. Anything else is evaluated without the downcasting which turns
+        // tiny values into 0, and so is an exact 0: simplifying takes a value below about 1e-1000 for 0, and up to
+        // version 2.6.0, it took a tiny value such as 6.62607015e-34 * sin(0.61) for 0 at this precision, see
+        // AngouriMathBehaviorTests:
+        //
+        var exact = NumericEvaluator.ExactValueOf(substituted);
+        var number = exact is not null && !IsZero(exact) ? exact : NumericEvaluator.EvaluateAt(substituted, MathS.Settings.DecimalPrecisionContext.Value.Precision.ToInt32Checked());
+        return IsFinite(number) ? number : null;
+    }
+
     private static Entity WithoutCondition(Entity expression) => expression is Entity.Providedf provided ? provided.Expression : expression;
 
     private static bool IsFinite(Entity.Number.Complex number) => IsFinite(number.RealPart.EDecimal) && IsFinite(number.ImaginaryPart.EDecimal);
 
-    private static bool IsZero(Entity.Number.Complex number) => number.RealPart.EDecimal.IsZero && number.ImaginaryPart.EDecimal.IsZero;
+    /// <summary>
+    /// Whether a number is 0.
+    /// </summary>
+    /// <param name="number">The number.</param>
+    /// <returns>True for 0, but not for a value which only comes close to it.</returns>
+    public static bool IsZero(Entity.Number.Complex number) => number.RealPart.EDecimal.IsZero && number.ImaginaryPart.EDecimal.IsZero;
 
     private static bool IsFinite(EDecimal value) => !value.IsNaN() && !value.IsInfinity();
+
+    /// <summary>
+    /// Whether two values agree within the tolerance of a comparison at PRECISION digits.
+    /// </summary>
+    /// <param name="left">One value.</param>
+    /// <param name="right">The other value.</param>
+    /// <returns>True when they agree; next to 0, the tolerance is absolute.</returns>
+    public static bool AreClose(Entity.Number.Complex left, Entity.Number.Complex right) => AreClose(left, right, TOLERANCE);
+
+    /// <summary>
+    /// How far apart two numbers lie, as the sum of the distances of their parts, also beyond the range of a double.
+    /// </summary>
+    /// <param name="first">One number.</param>
+    /// <param name="second">The other number.</param>
+    /// <param name="context">The precision to compute with.</param>
+    /// <returns>The distance.</returns>
+    public static EDecimal DistanceBetween(Entity.Number.Complex first, Entity.Number.Complex second, EContext context) =>
+        first.RealPart.EDecimal.Subtract(second.RealPart.EDecimal, context).Abs().Add(first.ImaginaryPart.EDecimal.Subtract(second.ImaginaryPart.EDecimal, context).Abs(), context);
 
     private static bool AreClose(Entity.Number.Complex left, Entity.Number.Complex right, EDecimal tolerance)
     {
         var context = EContext.ForPrecision(PRECISION);
-        var difference = left.RealPart.EDecimal.Subtract(right.RealPart.EDecimal, context).Abs().Add(left.ImaginaryPart.EDecimal.Subtract(right.ImaginaryPart.EDecimal, context).Abs(), context);
+        var difference = DistanceBetween(left, right, context);
         var leftSize = left.RealPart.EDecimal.Abs().Add(left.ImaginaryPart.EDecimal.Abs(), context);
         var rightSize = right.RealPart.EDecimal.Abs().Add(right.ImaginaryPart.EDecimal.Abs(), context);
 

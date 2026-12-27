@@ -92,4 +92,42 @@ public static class MathLimits
     /// Without it, a sum of a hundred powers such as x^1000 takes 6 seconds, though it needs 1,101 points only.
     /// </remarks>
     public const int MAX_IDENTITY_DIGITS = 20_000_000;
+
+    /// <summary>
+    /// The largest expressions which the rules of AngouriMath compare, in nodes, over all proofs of one call.
+    /// </summary>
+    /// <remarks>
+    /// The time goes into the twelve points at which AngouriMath looks for a counterexample first, and grows with the
+    /// size: on a Mac, 1,000 nodes take 0.7 seconds at most, and 3,800 nodes 2.6 seconds. Beyond about 450 nodes, the
+    /// steps of a call hardly ever suffice for a proof anyway.
+    /// </remarks>
+    public const int MAX_IDENTITY_PROOF_NODES = 1_000;
+
+    /// <summary>
+    /// The most steps the rules of AngouriMath take, over all proofs of one call.
+    /// </summary>
+    /// <remarks>
+    /// Steps instead of a time, so that the same question gets the same answer on every computer. Common identities take
+    /// 200 steps at most. Where there is no proof, all steps are spent: at 1,000 nodes, 5,000 of them take 0.7 seconds
+    /// on a Mac, 20,000 of them 2.7 seconds, and 50,000 of them 8.3 seconds.
+    /// </remarks>
+    public const int MAX_IDENTITY_PROOF_STEPS = 5_000;
+
+    /// <summary>
+    /// The largest difference of two expressions which is simplified to prove that it is 0, in nodes.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath bounds this simplification by nothing. Common differences have fewer than 50 nodes and take less than
+    /// 0.1 seconds on a Mac.
+    /// </remarks>
+    public const int MAX_IDENTITY_SIMPLIFICATION_NODES = 500;
+
+    /// <summary>
+    /// The most different denominators with variables such a difference may have.
+    /// </summary>
+    /// <remarks>
+    /// They drive the time far more than the size does, since AngouriMath brings them together: with 8 denominators,
+    /// 800 nodes take 1.3 seconds at most on a Mac, but with 24 of them, 359 nodes take 6.7 seconds.
+    /// </remarks>
+    public const int MAX_IDENTITY_SIMPLIFICATION_DENOMINATORS = 8;
 }
