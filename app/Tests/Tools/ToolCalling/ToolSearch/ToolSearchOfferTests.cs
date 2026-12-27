@@ -207,6 +207,24 @@ public sealed class ToolSearchOfferTests : ToolRegistryTestBase
         }
     }
 
+    [TestCase(10_000)]
+    [TestCase(100_000)]
+    public async Task TheTokenCountExpectsWhatTheRequestBringsAlong(int contextWindow)
+    {
+        var registry = this.CreateRegistryWithSearch([new TestCollection(COLLECTION, ConfidenceLevel.NONE, FIRST, SECOND)], Tool(FIRST, THRESHOLD, INSTRUCTIONS), Tool(SECOND, THRESHOLD), Tool(THIRD, THRESHOLD), Tool(OFFERS_ITSELF, 400, activation: ToolActivation.CONTEXT));
+        var context = this.ContextFor(Provider(contextWindow));
+        context.ChatThread.RememberLoadedTools([SECOND, "a_tool_of_the_past"]);
+
+        var offer = await registry.GetOfferAsync(context, [COLLECTION, THIRD], mayRunTools: true);
+        var estimate = registry.EstimateToolsAtStart(context.Provider, ALL, [OFFERS_ITSELF], context.ChatThread);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(estimate.Select(definition => definition.Id), Is.EquivalentTo(Ids(offer.ToolsAtStart)));
+            Assert.That(estimate.Select(definition => definition.Function.DescriptionForLLM), Is.EquivalentTo(offer.ToolsAtStart.Select(tool => tool.Definition.Function.DescriptionForLLM)), "The search counts with the names of the tools.");
+        }
+    }
+
     private ToolRegistry CreateRegistryWithSearch(IReadOnlyList<IToolCollection> collections, params TestTool[] tools) => this.CreateRegistry([new CodeToolSource([..tools, new SearchToolsTool()], collections)]);
 
     /// <summary>

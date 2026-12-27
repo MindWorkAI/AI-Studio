@@ -5,6 +5,7 @@ using AIStudio.Tools.Databases;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -89,9 +90,29 @@ public sealed class ContextWindowRoomTests
         var thread = new ChatThread();
 
         var withoutTools = (await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW)), CancellationToken.None)).Tokens;
-        var withTools = (await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW), [tool]), CancellationToken.None)).Tokens;
+        var withTools = (await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW), ToolOffer.Direct([Runnable(tool)])), CancellationToken.None)).Tokens;
 
         Assert.That(withoutTools - withTools, Is.Positive);
+    }
+
+    [Test]
+    public async Task AToolTakesItsShareOnceTheModelLoadedIt()
+    {
+        var search = Runnable(new SearchToolsTool().GetDefinition());
+        var tool = Runnable(new ReadWebPageTool(null!, null!, null!, NullLogger<ReadWebPageTool>.Instance).GetDefinition());
+        var thread = new ChatThread();
+        var offer = ToolOffer.WithSearch(search, [], [tool], []);
+
+        var searchAlone = (await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW), ToolOffer.Direct([search])), CancellationToken.None)).Tokens;
+        var beforeLoading = (await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW), offer), CancellationToken.None)).Tokens;
+        offer.Load([tool.Definition.Id]);
+        var afterLoading = (await this.room.MeasureAsync(this.Context(thread, KnownWindow(CONTEXT_WINDOW), offer), CancellationToken.None)).Tokens;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(beforeLoading, Is.EqualTo(searchAlone), "The model does not get a tool it has to load first.");
+            Assert.That(beforeLoading - afterLoading, Is.EqualTo(FakeRuntime.CountTokens(tool.Definition.Function.ToCountableText())), "Without its instructions, which the result of the search brought along.");
+        }
     }
 
     [Test]
@@ -187,13 +208,18 @@ public sealed class ContextWindowRoomTests
         ],
     };
 
-    private ToolExecutionContext Context(ChatThread thread, AIStudio.Settings.Provider providerSettings, IReadOnlyList<ToolDefinition>? offeredTools = null) => new()
+    /// <summary>
+    /// A tool of which only the definition counts. It never runs.
+    /// </summary>
+    private static RunnableTool Runnable(ToolDefinition definition) => new(definition, new SearchToolsTool());
+
+    private ToolExecutionContext Context(ChatThread thread, AIStudio.Settings.Provider providerSettings, ToolOffer? offer = null) => new()
     {
         Definition = new ReadWebPageTool(null!, null!, null!, NullLogger<ReadWebPageTool>.Instance).GetDefinition(),
         ChatThread = thread,
         Provider = new NoProvider(),
         ProviderSettings = providerSettings,
-        OfferedToolDefinitions = offeredTools ?? [],
+        Offer = offer ?? ToolOffer.EMPTY,
         SettingsManager = this.settingsManager,
         SettingsValues = new Dictionary<string, string>(),
     };

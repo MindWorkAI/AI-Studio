@@ -3204,7 +3204,7 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// The tools the next request would offer the model.
+    /// The tools the next request would bring along right away.
     /// </summary>
     /// <remarks>
     /// Filtered for the provider and the chat the same way they are before sending, so that a tool
@@ -3214,6 +3214,9 @@ public partial class ChatComponent : MSGComponentBase
     /// Asked for once and used twice: their policy goes into the system prompt, and their schemas
     /// travel next to it in the request body. Both cost tokens, and both change the moment somebody
     /// switches a tool on.
+    ///
+    /// When the selected tools are too many for the model, the request brings only the search along, together with
+    /// those the model loaded before, so only they count, see ToolRegistry.EstimateToolsAtStart.
     ///
     /// Semantic Search is no selected tool, so it comes on top when it is offered. It counts with
     /// its static definition: the one a request offers lists the data sources as well, which only
@@ -3231,31 +3234,26 @@ public partial class ChatComponent : MSGComponentBase
     /// <param name="thread">The thread the next request continues.</param>
     /// <param name="offersSemanticSearch">Whether the next request offers Semantic Search, see OffersSemanticSearchAsync.</param>
     /// <param name="asksAboutImages">Whether the next request lets the model ask about the attached images, see AttachedImageService.AnswersQuestions.</param>
-    /// <returns>The definitions of the selected tools, and of those which offer themselves.</returns>
+    /// <returns>The definitions of the tools the model gets with the next request.</returns>
     private IReadOnlyList<ToolDefinition> GetRunnableToolDefinitions(ChatThread thread, bool offersSemanticSearch, bool asksAboutImages)
     {
-        var definitions = this.GetSelectedToolIdsForRequest(thread)
-            .Select(this.ToolRegistry.GetDefinition)
-            .Where(definition => definition is not null)
-            .Select(definition => definition!)
-            .ToList();
+        var toolIdsFromContext = new List<string>();
+        if (offersSemanticSearch)
+            toolIdsFromContext.Add(ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID);
 
-        if (offersSemanticSearch && this.ToolRegistry.GetDefinition(ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID) is { } semanticSearch)
-            definitions.Add(semanticSearch);
+        if (asksAboutImages)
+            toolIdsFromContext.Add(ToolSelectionRules.ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID);
 
-        if (asksAboutImages && this.ToolRegistry.GetDefinition(ToolSelectionRules.ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID) is { } askAboutAttachedImage)
-            definitions.Add(askAboutAttachedImage);
-
-        return definitions;
+        return this.ToolRegistry.EstimateToolsAtStart(this.Provider, this.GetSelectedToolIdsForRequest(thread), toolIdsFromContext, thread);
     }
 
     /// <summary>
-    /// The tools the next request offers the model, each as that request words it.
+    /// The tools the next request brings along right away, each as that request words it.
     /// </summary>
     /// <remarks>
     /// Asked the way the providers ask right before sending: the same selection, the same provider
     /// settings and trust, the chat as the request finds it. Only then do the tools answer what
-    /// they offer and how they word their instructions, see ToolRegistry.GetRunnableToolsAsync.
+    /// they offer and how they word their instructions, see ToolRegistry.GetOfferAsync.
     /// So a tool which is not configured, or has nothing to offer in this chat, stays out, and
     /// Read Web Page, Search Confluence, Search Mails, and Semantic Search state the rules which
     /// actually apply.
@@ -3265,7 +3263,7 @@ public partial class ChatComponent : MSGComponentBase
     /// selection is always visible, so the request may always run tools.
     /// </remarks>
     /// <param name="thread">The thread the next request continues.</param>
-    /// <returns>The definitions of the tools as the next request offers them.</returns>
+    /// <returns>The definitions of the tools as the next request words them, without those the model has to load first.</returns>
     private async Task<IReadOnlyList<ToolDefinition>> GetOfferedToolDefinitionsAsync(ChatThread thread)
     {
         var context = new ToolResolutionContext
@@ -3277,8 +3275,8 @@ public partial class ChatComponent : MSGComponentBase
         };
 
         var mayRunTools = this.SettingsManager.IsToolSelectionVisible(Tools.Components.CHAT);
-        var offeredTools = await this.ToolRegistry.GetRunnableToolsAsync(context, this.GetSelectedToolIdsForRequest(thread), mayRunTools);
-        return offeredTools.Select(tool => tool.Definition).ToList();
+        var offer = await this.ToolRegistry.GetOfferAsync(context, this.GetSelectedToolIdsForRequest(thread), mayRunTools);
+        return offer.ToolsAtStart.Select(tool => tool.Definition).ToList();
     }
 
     /// <summary>

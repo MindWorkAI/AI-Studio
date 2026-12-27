@@ -60,7 +60,15 @@ public sealed class SearchToolsTool : IToolImplementation
     /// <returns>The function, or null when there is nothing to find.</returns>
     public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) => ValueTask.FromResult(context.SearchableTools.Count is 0
         ? null
-        : definition.Function with { DescriptionForLLM = ToolSearchDescription.Build(DESCRIPTION, context.SearchableTools) });
+        : NameTools(definition, context.SearchableTools));
+
+    /// <summary>
+    /// The function with the names of the given tools in its description.
+    /// </summary>
+    /// <param name="definition">The definition of this tool.</param>
+    /// <param name="searchableTools">The tools a search reaches.</param>
+    /// <returns>The function as a request offers it.</returns>
+    internal static ToolFunctionDefinition NameTools(ToolDefinition definition, IReadOnlyList<ToolSearchEntry> searchableTools) => definition.Function with { DescriptionForLLM = ToolSearchDescription.Build(DESCRIPTION, searchableTools) };
 
     // The search stays within AI Studio:
     public ToolOutboundData OutboundData => ToolOutboundData.NONE;
