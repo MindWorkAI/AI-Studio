@@ -329,7 +329,9 @@ public static class NumericEvaluator
     /// with more digits before its decimal point than it computes with becomes an integer, as for polygamma(100, 1/3).
     /// Here, the expression and its exact value are subtracted with many digits. When they differ, the digits of the
     /// difference stay the same with a few more of them; rounding noise changes. A difference below about 1e-390
-    /// stays unnoticed.
+    /// stays unnoticed.<br/><br/>
+    /// The exact value takes the real root of a negative number, so (-8)^(1/3) is -2; the evaluation has to do so as well,
+    /// see RealRoots.
     /// </remarks>
     private static bool IsConfirmed(Entity expression, Entity.Number.Complex exact, int digits)
     {
@@ -339,7 +341,7 @@ public static class NumericEvaluator
         if (IsZero(exact) && MayBeTiny(expression, digits))
             return false;
 
-        var difference = expression - exact;
+        var difference = RealRoots.WithPositiveBases(expression) - exact;
         foreach (var precision in CONFIRMATION_PRECISIONS)
         {
             // As small as the last digits of this precision, it is taken for rounding:

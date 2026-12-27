@@ -232,7 +232,7 @@ public sealed class IdentityPoints
             if (!NumericCheck.Substitute(this.condition, point).Evaled.Equals(Entity.Boolean.True))
                 return null;
 
-            if ((this.domain is Domain.Complex || this.containsComplexNumbers) && (TakesRealRootOfNegative(leftHere) || TakesRealRootOfNegative(rightHere)))
+            if ((this.domain is Domain.Complex || this.containsComplexNumbers) && (RealRoots.OccurIn(leftHere) || RealRoots.OccurIn(rightHere)))
                 return null;
 
             if (NumericCheck.ValueOf(leftHere) is not { } leftValue || NumericCheck.ValueOf(rightHere) is not { } rightValue)
@@ -258,16 +258,6 @@ public sealed class IdentityPoints
     /// Only arithmetic with rational numbers is exact for certain, see NumericEvaluator.IsExactArithmetic.
     /// </remarks>
     private static Entity.Number.Complex? ExactValueOf(Entity substituted) => NumericEvaluator.IsExactArithmetic(substituted) ? NumericEvaluator.ExactValueOf(substituted) : null;
-
-    /// <summary>
-    /// Whether a part raises a negative number to a fraction with an odd denominator, such as 1/3.
-    /// </summary>
-    /// <param name="expression">The expression without variables.</param>
-    /// <returns>True, when the expression holds such a root.</returns>
-    public static bool TakesRealRootOfNegative(Entity expression) => expression.Nodes.OfType<Entity.Powf>().Any(power =>
-        power.Exponent.Evaled is Entity.Number.Rational and not Entity.Number.Integer
-        && !((Entity.Number.Rational)power.Exponent.Evaled).ERational.ToLowestTerms().Denominator.IsEven
-        && power.Base.Evaled is Entity.Number.Real { EDecimal.IsNegative: true });
 
     /// <summary>
     /// The points of a comparison. Expressions without variables have a single one, which is empty.

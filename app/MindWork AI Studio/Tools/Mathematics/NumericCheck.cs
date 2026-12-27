@@ -333,7 +333,7 @@ public static class NumericCheck
         // well: simplifying takes a value below about 1e-1000 for 0, and up to version 2.6.0, it took a tiny value such
         // as 6.62607015e-34 * sin(0.61) for 0 at this precision, see AngouriMathBehaviorTests:
         //
-        var exact = NumericEvaluator.IsExactArithmetic(substituted) || IdentityPoints.TakesRealRootOfNegative(substituted)
+        var exact = NumericEvaluator.IsExactArithmetic(substituted) || RealRoots.OccurIn(substituted)
             ? NumericEvaluator.ExactValueOf(substituted)
             : null;
 

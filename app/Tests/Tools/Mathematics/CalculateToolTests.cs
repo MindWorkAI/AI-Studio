@@ -222,7 +222,7 @@ public sealed class CalculateToolTests
     {
         using (Assert.EnterMultipleScope())
         {
-            foreach (var (expression, exact) in new[] { ("e^(i*pi) + 1", "0"), ("sin(pi)", "0"), ("sin(pi/6)", "1/2"), ("sqrt(2)^2", "2"), ("ln(e^3)", "3"), ("sin(1)^2 + cos(1)^2", "1"), ("(1+i)^2 / 2", "i"), ("arccos(1)", "0"), ("1/10^2000 - 1/10^2000", "0") })
+            foreach (var (expression, exact) in new[] { ("e^(i*pi) + 1", "0"), ("sin(pi)", "0"), ("sin(pi/6)", "1/2"), ("sqrt(2)^2", "2"), ("ln(e^3)", "3"), ("sin(1)^2 + cos(1)^2", "1"), ("(1+i)^2 / 2", "i"), ("arccos(1)", "0"), ("(-8)^(1/3)", "-2"), ("(-8)^(2/3)", "4"), ("(-8)^(1/3) + i", "-2 + i"), ("1/10^2000 - 1/10^2000", "0") })
             {
                 var result = Calculate(expression, 40);
                 Assert.That(result.ContainsKey("exact"), Is.True, expression);
@@ -230,6 +230,7 @@ public sealed class CalculateToolTests
             }
 
             Assert.That(Calculate("exp(-3000)").ContainsKey("exact"), Is.False, "The value is tiny, but not 0.");
+            Assert.That(Calculate("(-8)^(1/3) + sin(1/10^20)").ContainsKey("exact"), Is.False, "A real root keeps no rounded value.");
         }
     }
 
