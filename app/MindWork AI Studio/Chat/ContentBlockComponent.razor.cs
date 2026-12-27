@@ -500,6 +500,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.PromptInjections);
                 hash.Add(this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers);
                 hash.Add(text.ToolInvocations.Count);
+                hash.Add(text.StoredResults.Count);
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
                 hash.Add(text.Charts.Count);

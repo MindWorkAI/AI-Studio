@@ -1,4 +1,5 @@
 @using AIStudio.Tools
+@using AIStudio.Tools.CalculationResults
 @using AIStudio.Tools.FileWriting
 @using AIStudio.Tools.ToolCallingSystem
 @using MudBlazor
@@ -192,6 +193,13 @@
                                         {
                                             <MudText Typo="Typo.body2" Class="mt-1">
                                                 @string.Format(T("Formulas computed by AI Studio: {0}"), invocation.ComputedFormulas.CompactCount())
+                                            </MudText>
+                                        }
+
+                                        @foreach (var storedResult in textContent.FindStoredResults(invocation.ToolCallId))
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mt-1">
+                                                @storedResult.Description
                                             </MudText>
                                         }
 

@@ -192,6 +192,18 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     }
 
     /// <summary>
+    /// Finds the calculation results which one tool call of this answer stored.
+    /// </summary>
+    /// <remarks>
+    /// An ID which is none, as only a chat from elsewhere may hold, is left out, see ChatThread.FindCalculationResults.
+    /// </remarks>
+    /// <param name="toolCallId">The ID of the call.</param>
+    /// <returns>The results, in the order the tool stored them.</returns>
+    public IReadOnlyList<StoredCalculationResult> FindStoredResults(string toolCallId) => this.StoredResults
+        .Where(result => string.Equals(result.ToolCallId, toolCallId, StringComparison.Ordinal) && CalculationResultId.TryGetNumber(result.Id, out _))
+        .ToList();
+
+    /// <summary>
     /// The passages the data sources handed to the AI for this answer, as the AI received them.
     /// </summary>
     /// <remarks>

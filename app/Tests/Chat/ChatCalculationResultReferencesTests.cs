@@ -50,6 +50,20 @@ public sealed class ChatCalculationResultReferencesTests
     }
 
     [Test]
+    public void ACallOfAnAnswerFindsOnlyTheResultsItStored()
+    {
+        var answer = Answer("r1", "r2", "../../settings");
+        answer.KeepStoredResults([Result("r3") with { ToolCallId = "call-r1" }]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.FindStoredResults("call-r1").Select(result => result.Id), Is.EqualTo(new[] { "r1", "r3" }));
+            Assert.That(answer.FindStoredResults("call-../../settings"), Is.Empty);
+            Assert.That(answer.FindStoredResults("call-r9"), Is.Empty);
+        }
+    }
+
+    [Test]
     public void AStoredChatKeepsItsResults()
     {
         var chat = Chat(Answer("r2"));
