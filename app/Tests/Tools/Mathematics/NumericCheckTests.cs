@@ -70,6 +70,40 @@ public sealed class NumericCheckTests
     }
 
     [Test]
+    public void DoesNotTakeARoundedValueForAnExactOne()
+    {
+        // AngouriMath simplifies 2 + sin(1/10^20) to 2, and an exact value was compared as it was:
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Check("x + sin(1/10^20)", "x"), Is.EqualTo(NumericCheckOutcome.FAILED));
+            Assert.That(Check("2 + sin(1/10^20)", "2"), Is.EqualTo(NumericCheckOutcome.FAILED));
+            Assert.That(Check("1 + arccos(10^12/sqrt(10^24+1))", "1"), Is.EqualTo(NumericCheckOutcome.FAILED));
+            Assert.That(Check("2 + sin(1/10^60)", "2"), Is.EqualTo(NumericCheckOutcome.PASSED), "The difference lies below the tolerance of the check.");
+        }
+    }
+
+    [Test]
+    public void KeepsTheRealRootOfANegativeNumber()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Check("(-8)^(1/3)", "-2"), Is.EqualTo(NumericCheckOutcome.PASSED));
+            Assert.That(Check("x + (-8)^(1/3)", "x - 2"), Is.EqualTo(NumericCheckOutcome.PASSED));
+        }
+    }
+
+    [Test]
+    public void ComparesNumbersOnce()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Check("sqrt(2)*sqrt(3)", "sqrt(6)"), Is.EqualTo(NumericCheckOutcome.PASSED), "One comparison is enough without variables.");
+            Assert.That(Check("sqrt(2)*sqrt(3)", "sqrt(5)"), Is.EqualTo(NumericCheckOutcome.FAILED));
+            Assert.That(Check("1/0", "1"), Is.EqualTo(NumericCheckOutcome.NOT_POSSIBLE));
+        }
+    }
+
+    [Test]
     public void DoesNotTakeTheRoundingOfLargeTermsForADifference()
     {
         // At x = sqrt(5*a), one factor is 0 but for its rounding, and the others make up a number with many digits:

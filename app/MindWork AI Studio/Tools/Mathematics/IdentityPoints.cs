@@ -262,7 +262,9 @@ public sealed class IdentityPoints
     /// <summary>
     /// Whether a part raises a negative number to a fraction with an odd denominator, such as 1/3.
     /// </summary>
-    private static bool TakesRealRootOfNegative(Entity expression) => expression.Nodes.OfType<Entity.Powf>().Any(power =>
+    /// <param name="expression">The expression without variables.</param>
+    /// <returns>True, when the expression holds such a root.</returns>
+    public static bool TakesRealRootOfNegative(Entity expression) => expression.Nodes.OfType<Entity.Powf>().Any(power =>
         power.Exponent.Evaled is Entity.Number.Rational and not Entity.Number.Integer
         && !((Entity.Number.Rational)power.Exponent.Evaled).ERational.ToLowestTerms().Denominator.IsEven
         && power.Base.Evaled is Entity.Number.Real { EDecimal.IsNegative: true });

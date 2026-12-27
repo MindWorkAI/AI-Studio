@@ -52,8 +52,9 @@ public static class MathLimits
     /// </summary>
     /// <remarks>
     /// AngouriMath computes polygamma without checking its cancellation token, and its time grows with the
-    /// order: on a Mac, with 100 digits, order 100 takes 0.2 seconds at most, order 1,000 up to 1.5 seconds,
-    /// and order 3,000 over 2 seconds. A derivative of order 10 of digamma is polygamma(10, x).
+    /// order: on a Mac, with 100 digits, order 100 takes 0.5 seconds at most, since NumericEvaluator computes
+    /// it once more when AngouriMath takes its value for an integer. Without that, order 1,000 takes up to
+    /// 1.5 seconds, and order 3,000 over 2 seconds. A derivative of order 10 of digamma is polygamma(10, x).
     /// </remarks>
     public const int MAX_POLYGAMMA_ORDER = 100;
 
