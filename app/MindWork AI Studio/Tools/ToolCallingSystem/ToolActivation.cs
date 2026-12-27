@@ -21,4 +21,15 @@ public enum ToolActivation
     /// has anything to offer.
     /// </remarks>
     CONTEXT,
+
+    /// <summary>
+    /// Offered only by the code which runs the conversation, whenever that code needs it.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which serves the conversation itself instead of the user, such as Search Tools, with
+    /// which the model finds its other tools. Nobody selects it, nobody switches it off by its ID, and
+    /// no list of tools names it. A selection which names it all the same does not run it: the registry
+    /// knows the tool, but leaves offering it to the harness which needs it.
+    /// </remarks>
+    HARNESS,
 }

@@ -241,8 +241,8 @@ public sealed class ToolRegistry
     /// <remarks>
     /// A tool belongs to one collection at most, or switching one collection off would take a tool
     /// of another one along. A collection may not take the ID of a tool either, since a tool which
-    /// belongs to no collection forms one under its own ID. A tool which offers itself from the
-    /// context of a chat stays out, because nobody selects it, see ToolActivation.CONTEXT.<br/><br/>
+    /// belongs to no collection forms one under its own ID. A tool which nobody selects stays out,
+    /// such as one which offers itself from the context of a chat, see ToolActivation.<br/><br/>
     /// A tool the collection names but which is not registered is left out with a warning, so the
     /// others still work as one. So is a tool of another source, see ToolSourceContribution. A
     /// collection left without any tool is skipped.<br/><br/>
@@ -434,13 +434,21 @@ public sealed class ToolRegistry
 
     public IReadOnlyList<ToolDefinition> GetDefinitionsForComponent(Components component) => GetDefinitionsForComponent(this.currentSnapshot, component);
 
+    // A tool which only a harness offers belongs to no component: the harness asks for it by its ID, see ToolActivation.HARNESS.
     private static List<ToolDefinition> GetDefinitionsForComponent(ToolRegistrySnapshot snapshot, Components component) => SortByDisplayName(snapshot, snapshot.DefinitionsById.Values
-        .Where(x => x.VisibleIn.IsVisibleIn(component) && !snapshot.IsUnavailable(x)));
+        .Where(x => x.Activation is not ToolActivation.HARNESS && x.VisibleIn.IsVisibleIn(component) && !snapshot.IsUnavailable(x)));
 
+    /// <summary>
+    /// Every tool people can know about, whether somebody selects it or it offers itself.
+    /// </summary>
+    /// <remarks>
+    /// The tool list of the app settings starts from here. A tool which only a harness offers is left
+    /// out: there is nothing to configure or to switch off about it, see ToolActivation.HARNESS.
+    /// </remarks>
     public IReadOnlyList<ToolDefinition> GetAllDefinitions()
     {
         var snapshot = this.currentSnapshot;
-        return SortByDisplayName(snapshot, snapshot.DefinitionsById.Values.Where(x => !snapshot.IsUnavailable(x)));
+        return SortByDisplayName(snapshot, snapshot.DefinitionsById.Values.Where(x => x.Activation is not ToolActivation.HARNESS && !snapshot.IsUnavailable(x)));
     }
 
     /// <summary>
@@ -706,8 +714,8 @@ public sealed class ToolRegistry
     /// <remarks>
     /// Every ID turns into the ID of its collection: a selection which names one tool of a
     /// collection, such as one stored before the tool joined it, selects the whole collection.
-    /// Duplicates go, and so do the tools nobody selects. Semantic Search offers itself whenever the
-    /// data sources of a chat call for it, see ToolActivation.CONTEXT; kept in a selection, it would
+    /// Duplicates go, and so do the tools nobody selects, see ToolActivation. Semantic Search, for
+    /// instance, offers itself whenever the data sources of a chat call for it; kept in a selection, it would
     /// appear on the security card of a plugin and in its audit without the selection having any
     /// say in whether it runs. An ID this installation does not know stays, because the tool may
     /// arrive with a plugin installed later.<br/><br/>
@@ -731,7 +739,7 @@ public sealed class ToolRegistry
             if (normalized.Contains(snapshot.GetCollectionId(toolId)))
                 normalized.Add(snapshot.GetCollectionId(companionToolId));
 
-        normalized.RemoveWhere(id => snapshot.GetDefinition(id) is { Activation: ToolActivation.CONTEXT });
+        normalized.RemoveWhere(id => snapshot.GetDefinition(id) is { Activation: not ToolActivation.SELECTION });
         return normalized;
     }
 
