@@ -45,7 +45,8 @@ public class ContentBlock
     /// <remarks>
     /// Without anything which refers to the provenance store: its entries belong to the chat and are
     /// deleted with it. The passages of an answer stay behind, and every chat which receives an
-    /// attached document reads it anew from its file, cf. FileAttachment.ProvenanceId.<br/><br/>
+    /// attached document reads it anew from its file, cf. FileAttachment.ProvenanceId. The stored
+    /// calculation results of an answer stay behind as well, since their files belong to the chat.<br/><br/>
     ///
     /// A managed attachment, such as a transcript, becomes an ordinary attachment of its file: the file
     /// belongs to the chat, which deletes it whenever it deletes the attachment, or the chat. Should the
@@ -57,7 +58,10 @@ public class ContentBlock
     {
         var clone = this.DeepClone(changeHideState, hideFromUser);
         if (clone.Content is ContentText text)
+        {
             text.SourcePassages = [];
+            text.StoredResults = [];
+        }
 
         if (clone.Content is not null)
             clone.Content.FileAttachments = clone.Content.FileAttachments.Where(attachment => attachment is not ManagedWebDocumentAttachment).Select(ApartFromChat).ToList();
