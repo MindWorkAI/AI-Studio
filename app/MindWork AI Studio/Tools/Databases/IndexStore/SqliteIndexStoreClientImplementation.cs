@@ -18,8 +18,6 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
     private const int MAX_FTS_QUERY_TERMS = 32;
     private const int CHUNK_UPSERT_BATCH_SIZE = 500;
 
-    private static readonly Regex FTS_TOKEN_REGEX = new(@"[\p{L}\p{Nd}_]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
     private readonly string databasePath = databasePath;
     private readonly DbContextOptions<IndexStoreDbContext> dbContextOptions = IndexStoreDbContext.CreateOptions(databasePath);
 
@@ -891,7 +889,7 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
 
     private static string BuildFtsQuery(string query)
     {
-        var terms = FTS_TOKEN_REGEX
+        var terms = SearchTerm()
             .Matches(query)
             .Select(match => match.Value)
             .Where(term => !string.IsNullOrWhiteSpace(term))
@@ -909,4 +907,10 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
         client.SetLogger(databaseClientLogger);
         return client;
     }
+
+    /// <summary>
+    /// A word or a number in the question of a full-text search.
+    /// </summary>
+    [GeneratedRegex(@"[\p{L}\p{Nd}_]+", RegexOptions.CultureInvariant)]
+    private static partial Regex SearchTerm();
 }
