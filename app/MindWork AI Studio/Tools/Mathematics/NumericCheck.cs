@@ -30,6 +30,20 @@ public static class NumericCheck
     private const int PRECISION = 50;
 
     /// <summary>
+    /// The precision which decides whether two values differ or only their rounding does.
+    /// </summary>
+    /// <remarks>
+    /// Next to 0, the rounding of large terms which cancel exceeds the tolerance, e.g., for a root which makes one of
+    /// twenty factors 0. With 50 digits more, it shrinks to about 1e-50 of itself, while a real difference stays.
+    /// </remarks>
+    private const int HIGH_PRECISION = 100;
+
+    /// <summary>
+    /// How much of a difference may remain with HIGH_PRECISION when it was nothing but rounding.
+    /// </summary>
+    private static readonly EDecimal MAX_REMAINING_ROUNDING = EDecimal.FromString("1e-40");
+
+    /// <summary>
     /// The values the variables take, in hundredths: irregular, so that no point lies on a pattern
     /// such as a multiple of pi, and eleven of them, a prime, so that the variables of a point differ.
     /// </summary>
@@ -113,11 +127,21 @@ public static class NumericCheck
                 continue;
 
             validPoints++;
-            if (!AreClose(leftValue, rightValue, TOLERANCE))
+            if (!AreClose(leftValue, rightValue, TOLERANCE) && !DifferOnlyByRounding(left, right, assignment, DistanceBetween(leftValue, rightValue, EContext.ForPrecision(PRECISION))))
                 return NumericCheckOutcome.FAILED;
         }
 
         return validPoints >= MIN_VALID_POINTS ? NumericCheckOutcome.PASSED : NumericCheckOutcome.NOT_POSSIBLE;
+    }
+
+    /// <summary>
+    /// Whether the difference of two values all but disappears with more digits.
+    /// </summary>
+    private static bool DifferOnlyByRounding(Entity left, Entity right, IReadOnlyDictionary<Entity.Variable, Entity> assignment, EDecimal distance)
+    {
+        var context = EContext.ForPrecision(HIGH_PRECISION);
+        using var precision = MathS.Settings.DecimalPrecisionContext.Set(context);
+        return ValueAt(left, assignment) is { } leftValue && ValueAt(right, assignment) is { } rightValue && DistanceBetween(leftValue, rightValue, context).CompareTo(distance.Multiply(MAX_REMAINING_ROUNDING, context)) <= 0;
     }
 
     /// <summary>

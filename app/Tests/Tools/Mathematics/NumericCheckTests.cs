@@ -70,6 +70,20 @@ public sealed class NumericCheckTests
     }
 
     [Test]
+    public void DoesNotTakeTheRoundingOfLargeTermsForADifference()
+    {
+        // At x = sqrt(5*a), one factor is 0 but for its rounding, and the others make up a number with many digits:
+        var product = string.Join("*", Enumerable.Range(2, 80).Select(number => $"(x^2 - {number}*a)"));
+        var inserted = MathExpressionReader.Read(product, "expression").Substitute(MathS.Var("x"), MathExpressionReader.Read("sqrt(5*a)", "solution"));
+        var wrong = MathExpressionReader.Read(product, "expression").Substitute(MathS.Var("x"), MathExpressionReader.Read("sqrt(5*a) + 10^(-70)", "solution"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(NumericCheck.AreEqual(inserted, 0), Is.EqualTo(NumericCheckOutcome.PASSED));
+            Assert.That(NumericCheck.AreEqual(wrong, 0), Is.EqualTo(NumericCheckOutcome.FAILED), "The other factors enlarge even a tiny error.");
+        }
+    }
+
+    [Test]
     public void ComparesWhereAConditionHolds()
     {
         var simplified = MathExpressionReader.Read("(x^2 - 1)/(x - 1)", "expression").Simplify();
