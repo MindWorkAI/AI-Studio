@@ -84,6 +84,8 @@ public sealed class SqliteSchemaMigrationTests
         await using var context = store.CreateContext();
         await InsertLockAsync(context, DateTimeOffset.UtcNow);
 
+        // NUnit runs the migration right here, before the test leaves the scope of the context:
+        // ReSharper disable once AccessToDisposedClosure
         Assert.That(async () => await SqliteSchemaMigration.MigrateAsync(context, NullLogger.Instance, CancellationToken.None, TimeSpan.FromMilliseconds(300)).WaitAsync(PATIENCE), Throws.TypeOf<TimeoutException>().With.Message.Contains("locked"));
         using (Assert.EnterMultipleScope())
         {

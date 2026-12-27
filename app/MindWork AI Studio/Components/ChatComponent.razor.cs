@@ -8,6 +8,7 @@ using AIStudio.Dialogs;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Databases;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.ToolCallingSystem;
@@ -101,6 +102,9 @@ public partial class ChatComponent : MSGComponentBase
 
     [Inject]
     private NavigationManager NavigationManager { get; init; } = null!;
+
+    [Inject]
+    private DatabaseClientProvider DatabaseClientProvider { get; init; } = null!;
 
     [Inject]
     private AssistantLaunchService AssistantLaunchService { get; init; } = null!;
@@ -1741,7 +1745,7 @@ public partial class ChatComponent : MSGComponentBase
             if (chat.Draft.GetPreviewedText(attachment.FilePath)?.Version == version)
                 return;
 
-            if (await ChatProvenance.GetStoreAsync() is not { } store)
+            if (await this.DatabaseClientProvider.TryGetProvenanceStoreAsync() is not { } store)
                 return;
 
             var provenanceId = await store.StoreAsync(chat.ChatId, ProvenanceKind.ATTACHMENT, text, null, CancellationToken.None);
@@ -1813,7 +1817,7 @@ public partial class ChatComponent : MSGComponentBase
         try
         {
             // Sending a message waits for this, so never without a limit:
-            if (await ChatProvenance.GetStoreAsync() is not { } store)
+            if (await this.DatabaseClientProvider.TryGetProvenanceStoreAsync() is not { } store)
                 return;
 
             await store.DeleteEntriesAsync(chatId, provenanceIds, CancellationToken.None);
