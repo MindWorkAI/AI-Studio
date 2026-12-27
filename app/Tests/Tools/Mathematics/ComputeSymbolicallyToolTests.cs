@@ -189,6 +189,22 @@ public sealed class ComputeSymbolicallyToolTests
     }
 
     [Test]
+    public async Task TellsRealSolutionsFromComplexOnes()
+    {
+        // The formulas for a cubic and a quartic equation go through complex numbers, also where every solution is real:
+        var cubic = await Compute(SymbolicOperation.SOLVE, "x^3 - 3*x + 1 = 0");
+        var quartic = await Compute(SymbolicOperation.SOLVE, "x^4 - 10*x^2 + x + 1 = 0");
+        var root = await Compute(SymbolicOperation.SOLVE, "x^3 - 2 = 0");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cubic["solutions"]!.AsArray().Select(solution => solution!["real"]!.GetValue<bool>()), Is.EqualTo(new[] { true, true, true }));
+            Assert.That(cubic["solutions"]!.AsArray().Select(solution => solution!["decimal"]!.GetValue<string>()), Is.EquivalentTo(new[] { "-1.87938524157182", "0.347296355333861", "1.53208888623796" }), "The references are those of Python's decimal module.");
+            Assert.That(quartic["solutions"]!.AsArray().Select(solution => solution!["real"]!.GetValue<bool>()), Is.EqualTo(new[] { true, true, true, true }));
+            Assert.That(root["solutions"]!.AsArray().Count(solution => solution!["real"]!.GetValue<bool>()), Is.EqualTo(1), "The other two solutions are complex.");
+        }
+    }
+
+    [Test]
     public async Task ListsAndChecksTheMembersOfAFamilyOfSolutions()
     {
         var periodic = await DescribeSolutions("sin(x) = 1/2", "union({ pi/6 + 2*pi*n, pi - pi/6 + 2*pi*n }, n in ZZ)");

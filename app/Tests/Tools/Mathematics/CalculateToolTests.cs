@@ -251,6 +251,72 @@ public sealed class CalculateToolTests
     }
 
     [Test]
+    public void ShowsNoRoundingAsAPartOfANumber()
+    {
+        // AngouriMath computes e^(i*pi) with a rounded pi, which leaves a tiny part where the value has none:
+        var negativeRoot = Calculate("e^(i*pi)*sqrt(2)");
+        var oneDigit = Calculate("e^(i*pi)*sqrt(2)", 1);
+        var allDigits = Calculate("e^(i*pi)*sqrt(2)", 100);
+        var imaginaryRoot = Calculate("e^(i*pi/2)*sqrt(3)");
+        var conjugates = Calculate("e^(i*pi/3) + e^(-i*pi/3)");
+        var tiny = Calculate("exp(-2250)*e^(i*pi)*sqrt(2)");
+        var integral = Calculate("e^(i*pi)*integral(x^2, x, 0, 1)");
+        var equation = Calculate("e^(i*pi)*sqrt(2) = -sqrt(2)");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(negativeRoot, "decimal"), Is.EqualTo("-1.4142135623730950488"));
+            Assert.That(negativeRoot["digits"]!.GetValue<int>(), Is.EqualTo(20));
+            Assert.That(negativeRoot.ContainsKey("issues"), Is.False);
+            Assert.That(Text(oneDigit, "decimal"), Is.EqualTo("-1"));
+            Assert.That(Text(allDigits, "decimal"), Is.EqualTo("-1.414213562373095048801688724209698078569671875376948073176679737990732478462107038850387534327641573"));
+            Assert.That(Text(imaginaryRoot, "decimal"), Is.EqualTo("1.7320508075688772935i"));
+            Assert.That(Text(conjugates, "exact"), Is.EqualTo("1"));
+            Assert.That(Text(tiny, "decimal"), Is.EqualTo("-9.7259205046212891277e-978"), "The precision has hardly any room left to grow here, and the rounding must not agree with itself.");
+            Assert.That(Text(integral, "decimal"), Is.EqualTo("-0.3333333333333"));
+            Assert.That(equation["numerically_equal"]!.GetValue<bool>(), Is.True);
+            Assert.That(equation["matching_digits"]!.GetValue<int>(), Is.EqualTo(20));
+        }
+    }
+
+    [Test]
+    public void KeepsATinyPartOfANumber()
+    {
+        // Next to e^(i*pi), rounding covers the tiny part until more digits bring it out.
+        // The references are those of Python's decimal module:
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var (expression, value) in new[]
+                     {
+                         ("sqrt(2) + i/10^30", "1.4142135623730950488 + 1e-30i"),
+                         ("sqrt(2) + i*exp(-3000)", "1.4142135623730950488 + 1.3078390189212504379e-1303i"),
+                         ("exp(-70) + i*sqrt(2)", "3.9754497359086468078e-31 + 1.4142135623730950488i"),
+                         ("e^(i*pi)*sqrt(2) + i*exp(-70)", "-1.4142135623730950488 + 3.9754497359086468078e-31i"),
+                         ("e^(i*pi)*sqrt(2) + i*exp(-200)", "-1.4142135623730950488 + 1.3838965267367375306e-87i"),
+                         ("e^(i*pi)*sqrt(2) + i*exp(-890)", "-1.4142135623730950488 + 3.0054610645965931474e-387i"),
+                         ("e^(i*pi/2)*sqrt(2) - exp(-70)", "-3.9754497359086468078e-31 + 1.4142135623730950488i"),
+                         ("e^(i*pi)*10^60*sqrt(2) + i", "-1.4142135623730950488e+60 + 1i"),
+                     })
+            {
+                var result = Calculate(expression);
+                Assert.That(Text(result, "decimal"), Is.EqualTo(value), expression);
+                Assert.That(result["digits"]!.GetValue<int>(), Is.EqualTo(20), expression);
+            }
+        }
+    }
+
+    [Test]
+    public void SaysWhenRoundingDecidesBetweenTwoValues()
+    {
+        // The logarithm jumps from i*pi to -i*pi at a negative number, so the rounding of e^(i*pi) turns one into the other:
+        var logarithm = Calculate("ln(e^(i*pi)*sqrt(2))");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(logarithm["digits"]!.GetValue<int>(), Is.Zero);
+            Assert.That(logarithm["issues"]!.ToJsonString(), Does.Contain("No digit of the value is certain"));
+        }
+    }
+
+    [Test]
     public void KeepsATinyValueWithinAFunction()
     {
         var angle = Calculate("arctan(1/10^600)");
