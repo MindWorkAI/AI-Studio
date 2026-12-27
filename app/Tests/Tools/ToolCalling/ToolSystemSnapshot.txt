@@ -565,7 +565,7 @@ activation: HARNESS
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[], denied=[]
 function: search_tools, strict=True
-function description: Load further tools of this chat. Only some of your tools are loaded; the names of all of them are listed below, grouped by collection. Before you say that you cannot do something, load the tool for it. The result names the tools which were loaded and how to use them, and you can call them right after it. Available tools:
+function description: Load further tools of this chat. Only some of your tools are loaded; the names of all of them are listed below, grouped by collection. Load a tool as soon as it fits the task, even when you could do without it, and before you say that you cannot do something. The result names the tools which were loaded and how to use them, and you can call them right after it. Available tools:
 function parameters: {"type":"object","properties":{"query":{"type":"string","description":"The names of the tools to load, separated by commas, or a few words on what you want to do when no name fits."}},"required":["query"],"additionalProperties":false}
 settings schema: type=object, required=[]
 result filtering: NONE, execution timeout: none

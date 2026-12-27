@@ -33,7 +33,11 @@ public sealed class SearchToolsTool : IToolImplementation
     /// <summary>
     /// What the tool does. The names of the available tools follow, see ToolSearchDescription.
     /// </summary>
-    private const string DESCRIPTION = "Load further tools of this chat. Only some of your tools are loaded; the names of all of them are listed below, grouped by collection. Before you say that you cannot do something, load the tool for it. The result names the tools which were loaded and how to use them, and you can call them right after it. Available tools:";
+    /// <remarks>
+    /// The instructions of a tool, such as to work out every number with it, reach the model only once the tool is
+    /// loaded. So the description asks to load a tool early; otherwise, a model computes in its head instead.
+    /// </remarks>
+    private const string DESCRIPTION = "Load further tools of this chat. Only some of your tools are loaded; the names of all of them are listed below, grouped by collection. Load a tool as soon as it fits the task, even when you could do without it, and before you say that you cannot do something. The result names the tools which were loaded and how to use them, and you can call them right after it. Available tools:";
 
     public string ImplementationKey => ToolSelectionRules.SEARCH_TOOLS_TOOL_ID;
 
