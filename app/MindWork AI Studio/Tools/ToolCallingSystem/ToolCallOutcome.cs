@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
 
@@ -71,6 +72,11 @@ public sealed record ToolCallOutcome(string Content, ToolInvocationTrace Trace)
     /// What the model knows of the files of the user once it read the result, see ToolExecutionResult.KnownFileContents.
     /// </summary>
     public IReadOnlyList<KnownFileContent> KnownFileContents { get; init; } = [];
+
+    /// <summary>
+    /// The calculation results which the answer keeps from now on, see ToolExecutionResult.StoredResults.
+    /// </summary>
+    public IReadOnlyList<StoredCalculationResult> StoredResults { get; init; } = [];
 
     /// <summary>
     /// The tools the model gets to know with the result, see ToolExecutionResult.LoadedToolIds.

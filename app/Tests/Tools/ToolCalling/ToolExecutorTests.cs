@@ -7,6 +7,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
@@ -511,6 +512,54 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             Assert.That(outcome.Trace.ComputedFormulas, Is.EqualTo(67));
             Assert.That(outcome.KnownFileContents, Is.EqualTo(new[] { known }), "Otherwise, the AI could not change the file any further.");
         }
+    }
+
+    [TestCase(ToolResultFiltering.NONE)]
+    [TestCase(ToolResultFiltering.BY_TOOL)]
+    [TestCase(ToolResultFiltering.BY_HOST)]
+    public async Task TheOutcomeKeepsTheStoredResults(ToolResultFiltering filtering)
+    {
+        using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        var result = new StoredCalculationResult { Id = "r1", ToolCallId = "call-1" };
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "Computed.", StoredResults = [result] }) { ResultFiltering = filtering };
+
+        var outcome = await this.ExecuteFiltered(tool, runtime);
+
+        Assert.That(outcome.StoredResults, Is.EqualTo(new[] { result }), "Without the reference, no later call would find the file.");
+    }
+
+    [Test]
+    public async Task TheAnswerKeepsTheStoredResults()
+    {
+        var result = new StoredCalculationResult { Id = "r1", ToolCallId = "call-1" };
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "Computed.", StoredResults = [result] });
+        var answer = new ContentText();
+
+        await foreach (var _ in new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(new OneToolCallAdapter(), this.LoopContext(tool, new ChatThread(), answer)))
+        {
+        }
+
+        Assert.That(answer.StoredResults, Is.EqualTo(new[] { result }));
+    }
+
+    /// <summary>
+    /// The thread of an assistant lives in memory, and nobody could refer to its results later on.
+    /// </summary>
+    [TestCase(AIStudio.Tools.Components.CHAT, true)]
+    [TestCase(AIStudio.Tools.Components.TRANSLATION_ASSISTANT, false)]
+    [TestCase(AIStudio.Tools.Components.NONE, false)]
+    public async Task OnlyAChatHasAStoreForCalculationResults(AIStudio.Tools.Components component, bool hasStore)
+    {
+        CalculationResultStore? seenStore = null;
+        var tool = new TestTool(Definition(), execute: context =>
+        {
+            seenStore = context.CalculationResults;
+            return new ToolExecutionResult();
+        });
+
+        await this.Execute(tool, new ChatThread { RuntimeComponent = component });
+
+        Assert.That(seenStore is not null, Is.EqualTo(hasStore));
     }
 
     [Test]

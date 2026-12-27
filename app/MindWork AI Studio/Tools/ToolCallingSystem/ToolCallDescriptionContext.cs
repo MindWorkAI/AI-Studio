@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 
@@ -51,6 +52,14 @@ public sealed class ToolCallDescriptionContext
     /// What the model knows of the files of the user in this answer, see ToolExecutionContext.KnownFileContents.
     /// </summary>
     public KnownFileContents KnownFileContents { get; init; } = new();
+
+    /// <summary>
+    /// The calculation results which the call may name, see ToolExecutionContext.CalculationResults.
+    /// </summary>
+    /// <remarks>
+    /// A description stores nothing: nobody has confirmed the call yet.
+    /// </remarks>
+    public CalculationResultStore? CalculationResults { get; init; }
 
     public required SettingsManager SettingsManager { get; init; }
 

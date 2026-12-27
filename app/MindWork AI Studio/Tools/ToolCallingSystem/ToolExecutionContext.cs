@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 
@@ -60,6 +61,15 @@ public sealed class ToolExecutionContext
     /// ToolExecutionResult.KnownFileContents.
     /// </remarks>
     public KnownFileContents KnownFileContents { get; init; } = new();
+
+    /// <summary>
+    /// Where a tool stores calculation results and finds those of earlier calls; null where nothing outlives the answer.
+    /// </summary>
+    /// <remarks>
+    /// Only the chats of the chat page have one, see ChatCalculationResults. A tool which stored a result hands over its
+    /// reference in ToolExecutionResult.StoredResults.
+    /// </remarks>
+    public CalculationResultStore? CalculationResults { get; init; }
 
     public string ToolCallId { get; init; } = string.Empty;
 

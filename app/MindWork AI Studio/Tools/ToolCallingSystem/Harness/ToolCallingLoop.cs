@@ -443,6 +443,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     context.ChatThread.RequireOutboundDataRestriction(outcome.RequiredOutboundDataRestriction);
                     context.ChatThread.RuntimeWebAddressesFromTools.UnionWith(outcome.ReturnedWebAddresses);
                     context.CurrentAssistantContent?.KeepWebAddressesFromTools(outcome.ReturnedWebAddresses);
+
+                    // Before the trace, which may lead to the chat being stored; the next call of the answer may already compute with them:
+                    context.CurrentAssistantContent?.KeepStoredResults(outcome.StoredResults);
                     toolSources.MergeSources(outcome.Sources);
                     toolPassages.MergePassages(outcome.Passages);
                     context.CurrentAssistantContent?.KeepWhatTheToolsContributed(WithWhatTheToolsContributed(string.Empty));

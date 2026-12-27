@@ -8,6 +8,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
@@ -345,11 +346,17 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
             OfferedToolDefinitions = offer.Tools.Select(tool => tool.Definition).ToList(),
             KnownFileContents = knownFileContents,
+            CalculationResults = this.CreateCalculationResultStore(chatThread),
             SettingsManager = settingsManager,
             SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
             PromptInjectionScope = reportingScope,
         };
     }
+
+    /// <summary>
+    /// The store for the calculation results of a chat, or null for a thread which keeps none, see ChatCalculationResults.For.
+    /// </summary>
+    private CalculationResultStore? CreateCalculationResultStore(ChatThread chatThread) => ChatCalculationResults.For(chatThread) is { } place ? new(place, logger) : null;
 
     /// <summary>
     /// Describes a call by its arguments, for a tool which does not describe its calls itself.
@@ -479,6 +486,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 OfferedToolDefinitions = offer.Tools.Select(tool => tool.Definition).ToList(),
                 Offer = offer,
                 KnownFileContents = knownFileContents ?? new(),
+                CalculationResults = this.CreateCalculationResultStore(chatThread),
                 ToolCallId = toolCallId,
                 SettingsManager = settingsManager,
                 SettingsValues = settingsValues,
@@ -527,6 +535,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 ReturnedWebAddresses = result.WebAddressesCountAsGiven ? FindReturnedWebAddresses(result, document.RootElement) : [],
                 Attachments = result.Attachments,
                 KnownFileContents = result.KnownFileContents,
+                StoredResults = result.StoredResults,
                 LoadedToolIds = result.LoadedToolIds,
                 Chart = result.Chart,
             };
