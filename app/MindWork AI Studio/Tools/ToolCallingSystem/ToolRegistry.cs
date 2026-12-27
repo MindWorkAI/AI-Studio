@@ -1184,13 +1184,16 @@ public sealed class ToolRegistry
 
         var directToolIds = directTools.Select(tool => tool.Definition.Id).ToHashSet(StringComparer.Ordinal);
         var deferredTools = tools.Where(tool => !directToolIds.Contains(tool.Definition.Id)).ToList();
+
+        // The estimate the decision was made with, see SearchesTools, so it includes selected tools which offer nothing in this request:
+        var selectedToolIds = context.CandidateToolIds.Where(toolId => snapshot.GetDefinition(toolId) is { Activation: ToolActivation.SELECTION }).ToList();
         this.logger.LogInformation(
             "The model '{ModelId}' has to search the tools of this request. ToolCount={ToolCount}, LoadedToolCount={LoadedToolCount}, DeferredToolCount={DeferredToolCount}, EstimatedTokens={EstimatedTokens}, Threshold={Threshold}",
             context.Provider.Model.Id,
             tools.Count,
             loadedTools.Count,
             deferredTools.Count,
-            snapshot.EstimateTokens(searchableTools.Select(tool => tool.ToolId).ToList()),
+            snapshot.EstimateTokens(selectedToolIds),
             ToolSearchRules.GetThreshold(context.Provider.GetModelProfile().Context));
 
         return ToolOffer.WithSearch(new RunnableTool(offeredDefinition, implementation), directTools, deferredTools, searchableTools);
