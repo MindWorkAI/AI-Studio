@@ -31,7 +31,7 @@ public static class StoredResultArguments
     /// <param name="name">What a refusal calls the vector, beginning a sentence, e.g., Vector 1.</param>
     /// <param name="store">The results of the conversation, or null when it has none.</param>
     /// <returns>The reference, or null when the model wrote the entries out.</returns>
-    /// <exception cref="ArgumentException">The vector names a result which does not exist, which is no vector, or which stands next to other entries.</exception>
+    /// <exception cref="ArgumentException">The vector names a result which Find refuses, which is no vector, or which stands next to other entries.</exception>
     public static StoredCalculationResult? FindVector(IReadOnlyList<string> entries, string name, CalculationResultStore? store)
     {
         for (var index = 0; index < entries.Count; index++)
@@ -54,13 +54,23 @@ public static class StoredResultArguments
     /// <summary>
     /// Finds the stored result with an ID.
     /// </summary>
+    /// <remarks>
+    /// Refuses a result of a kind which only a newer version of AI Studio knows, since no tool could do anything with it.
+    /// </remarks>
     /// <param name="id">The ID, which CalculationResultId accepts.</param>
     /// <param name="name">What a refusal calls the argument, beginning a sentence, e.g., Vector 1.</param>
     /// <param name="store">The results of the conversation, or null when it has none.</param>
     /// <returns>The reference.</returns>
-    /// <exception cref="ArgumentException">There is no such result.</exception>
-    public static StoredCalculationResult Find(string id, string name, CalculationResultStore? store) =>
-        store?.FindResults().FirstOrDefault(result => result.Id.Equals(id, StringComparison.Ordinal)) ?? throw new ArgumentException($"{name} is '{id}', the ID of a stored result which does not exist. {DescribeResults(store)}");
+    /// <exception cref="ArgumentException">There is no such result, or it comes from a newer version of AI Studio.</exception>
+    public static StoredCalculationResult Find(string id, string name, CalculationResultStore? store)
+    {
+        if (store?.FindResults().FirstOrDefault(stored => stored.Id.Equals(id, StringComparison.Ordinal)) is not { } result)
+            throw new ArgumentException($"{name} is '{id}', the ID of a stored result which does not exist. {DescribeResults(store)}");
+
+        return result.Kind is not CalculationResultKind.UNKNOWN
+            ? result
+            : throw Refuse(result, store, new(CalculationResultIssue.FROM_NEWER_VERSION, "The reference of a calculation result names a kind which is not known."));
+    }
 
     /// <summary>
     /// Says which stored results there are, for a refusal.

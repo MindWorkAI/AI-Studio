@@ -259,6 +259,19 @@ public sealed class ReadResultToolTests
         Assert.That(await this.RefusalAsync("r1", "all", string.Empty, 1), Is.EqualTo("The stored result r1 (2 x 3 matrix) is no longer available, since its file is missing. The stored results of this conversation: r1 (2 x 3 matrix)."));
     }
 
+    /// <summary>
+    /// What this version knows of the size says nothing about such a result, so not even a wrong entry to begin with comes first.
+    /// </summary>
+    [TestCase(1)]
+    [TestCase(100)]
+    public async Task AResultOfAnUnknownKindIsRefusedAsOneOfANewerVersion(int from)
+    {
+        await this.AddMatrixAsync();
+        this.place.Results[0] = this.place.Results[0] with { KindName = "TABLE" };
+
+        Assert.That(await this.RefusalAsync("r1", "all", string.Empty, from), Is.EqualTo("The stored result r1 comes from a newer version of AI Studio, whose files this version cannot read. The stored results of this conversation: r1."));
+    }
+
     [Test]
     public async Task ADamagedRowIsRefusedInTheRun()
     {

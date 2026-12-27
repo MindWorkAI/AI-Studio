@@ -161,6 +161,23 @@ public sealed class StoredVectorsInCalculationsTests
         }
     }
 
+    /// <summary>
+    /// A chat may hold a kind of result which only a newer version of AI Studio knows.
+    /// </summary>
+    [Test]
+    public async Task AResultOfAnUnknownKindIsRefusedAsOneOfANewerVersion()
+    {
+        await this.place.AddAsync(NewResult(["1", "2"]));
+        await this.place.AddAsync(NewResult(["1", "2"]));
+        this.place.Results[0] = this.place.Results[0] with { KindName = "TABLE" };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await this.RefusalAsync("""[["r1"]]"""), Is.EqualTo("The stored result r1 comes from a newer version of AI Studio, whose files this version cannot read. The stored results of this conversation: r1, r2 (vector with 2 entries)."));
+            Assert.That((await this.RunAsync("""{"operation": "dot", "vectors": [["r2"], ["1", "1"]]}"""))["result"]!.GetValue<string>(), Is.EqualTo("3"), "The other results stay usable.");
+        }
+    }
+
     [Test]
     public async Task AResultWithoutExactEntriesIsRefused()
     {
