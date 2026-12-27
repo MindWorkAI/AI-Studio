@@ -34,7 +34,11 @@ public sealed class MathComputationService(ILogger<MathComputationService> logge
     /// <summary>
     /// How long a computation may take, and how long it waits for the slot before that.
     /// </summary>
-    public static readonly TimeSpan DEFAULT_TIME_BUDGET = TimeSpan.FromSeconds(10);
+    /// <remarks>
+    /// It is a safety net only: MathLimits bounds what a computation takes on, so that the same question gets the
+    /// same answer on every device. A Raspberry Pi takes several times as long as a Mac, so the budget leaves it room.
+    /// </remarks>
+    public static readonly TimeSpan DEFAULT_TIME_BUDGET = TimeSpan.FromSeconds(20);
 
     /// <summary>
     /// How long a call waits beyond the budget for a computation to stop at its cancellation token.
