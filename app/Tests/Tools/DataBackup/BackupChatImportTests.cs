@@ -6,11 +6,13 @@ using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tests.Tools.Databases;
 using AIStudio.Tools;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.ChatArchive;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.DataBackup;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.DataBackup;
 
@@ -153,6 +155,38 @@ public sealed class BackupChatImportTests
         }
     }
 
+    /// <summary>
+    /// The files of the results lie in the folder of the chat, and nothing in them names the chat.
+    /// </summary>
+    [Test]
+    public async Task AChatAddedOnceMoreTakesItsCalculationResultsAlong()
+    {
+        await using var provenance = await TemporaryProvenanceStore.CreateAsync();
+        var storedChat = await this.WriteBackupWithAChatAsync(withStoredResult: true);
+        await UseDataDirectoryAsync(this.TargetDataDirectory);
+
+        await ChatArchiveImporter.ImportAsync(this.ArchivePath, provenance.Client, ChatArchiveCollisionBehavior.IMPORT_AS_COPY, null, CancellationToken.None);
+        await ChatArchiveImporter.ImportAsync(this.ArchivePath, provenance.Client, ChatArchiveCollisionBehavior.IMPORT_AS_COPY, null, CancellationToken.None);
+        var workspaceDirectory = Path.GetDirectoryName(WorkspaceBehaviour.GetChatDirectory(storedChat.WorkspaceId, storedChat.ChatId))!;
+        var chatIds = Directory.GetDirectories(workspaceDirectory).Select(directory => Guid.Parse(Path.GetFileName(directory))).ToList();
+
+        Assert.That(chatIds, Has.Count.EqualTo(2));
+        foreach (var chatId in chatIds)
+        {
+            var chat = await WorkspaceBehaviour.LoadChatAsync(new(storedChat.WorkspaceId, chatId));
+            var store = StoreOf(chat!);
+            await using var reader = await store.OpenAsync(store.FindResults().Single(), CancellationToken.None);
+            var nextResult = await StoreResultAsync(chat!);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(reader.Header.Id, Is.EqualTo("r1"));
+                Assert.That(await reader.ReadRowsAsync().Select(row => row.Exact!.Single()).ToListAsync(), Is.EqualTo(new[] { "1/3" }));
+                Assert.That(nextResult.Id, Is.EqualTo("r2"), "The messages of the chat may name r1.");
+            }
+        }
+    }
+
     [Test]
     public async Task ABackupOfANewerFormatIsRefused()
     {
@@ -192,7 +226,8 @@ public sealed class BackupChatImportTests
     /// Stores a chat with a transcript in a workspace of the source computer, and backs up its data folder.
     /// </summary>
     /// <param name="sourceProvenance">The provenance store of the source computer, which then holds what the chat received, or null when the backup holds no store.</param>
-    private async Task<StoredChat> WriteBackupWithAChatAsync(TemporaryProvenanceStore? sourceProvenance = null)
+    /// <param name="withStoredResult">Whether the chat also has an answer with a calculation result.</param>
+    private async Task<StoredChat> WriteBackupWithAChatAsync(TemporaryProvenanceStore? sourceProvenance = null, bool withStoredResult = false)
     {
         await UseDataDirectoryAsync(this.SourceDataDirectory);
 
@@ -224,6 +259,17 @@ public sealed class BackupChatImportTests
             ],
         };
 
+        if (withStoredResult)
+        {
+            chat.Blocks.Add(new ContentBlock
+            {
+                Time = DateTimeOffset.UtcNow,
+                ContentType = ContentType.TEXT,
+                Content = new ContentText { Text = "The scaled vector is r1.", StoredResults = [await StoreResultAsync(chat)] },
+                Role = ChatRole.AI,
+            });
+        }
+
         Assert.That(await WorkspaceBehaviour.StoreChatAsync(chat), Is.True, "The chat could not be stored.");
 
         //
@@ -252,6 +298,16 @@ public sealed class BackupChatImportTests
 
         return new(workspaceId, chatId, provenanceId);
     }
+
+    private static CalculationResultStore StoreOf(ChatThread chat)
+    {
+        chat.RuntimeComponent = AIStudio.Tools.Components.CHAT;
+        return new(ChatCalculationResults.For(chat)!, NullLogger.Instance);
+    }
+
+    private static async Task<StoredCalculationResult> StoreResultAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(
+        new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, 1, 1, null, null, [new() { Exact = ["1/3"] }]),
+        CancellationToken.None))!;
 
     /// <summary>
     /// Makes the given folder the data folder, as another computer would have it.
