@@ -223,7 +223,22 @@ public sealed class IdentityProverTests
         {
             Assert.That(verdicts[0], Is.EqualTo(IdentityVerdict.PROVED));
             Assert.That(verdicts[^1], Is.EqualTo(IdentityVerdict.UNDECIDED), "The nodes and steps of the call are spent.");
-            Assert.That(prover.Prove(Parse("(x+1)^2"), Parse("x^2 + 2*x + 1")).Verdict, Is.EqualTo(IdentityVerdict.PROVED), "The exact proof has limits of its own for each question.");
+            Assert.That(prover.Prove(Parse("(x+1)^2"), Parse("x^2 + 2*x + 1")).Verdict, Is.EqualTo(IdentityVerdict.PROVED), "The exact proofs have a limit of their own.");
+        }
+    }
+
+    [Test]
+    public void TheDigitsHoldForAllExactProofsOfAProverTogether()
+    {
+        var left = Parse("(x+1)^1000");
+        var right = Parse("(1+x)^1000");
+        var prover = new IdentityProver(Domain.Real, false, NullLogger.Instance);
+        var verdicts = Enumerable.Range(0, 60).Select(_ => prover.Prove(left, right).Verdict).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(verdicts[0], Is.EqualTo(IdentityVerdict.PROVED));
+            Assert.That(verdicts[^1], Is.EqualTo(IdentityVerdict.UNDECIDED), "The digits of the call are spent.");
+            Assert.That(prover.Prove(Parse("(x+1)^2"), Parse("x^2 + 2*x + 1")).Verdict, Is.EqualTo(IdentityVerdict.PROVED), "A small proof still fits into the rest.");
         }
     }
 

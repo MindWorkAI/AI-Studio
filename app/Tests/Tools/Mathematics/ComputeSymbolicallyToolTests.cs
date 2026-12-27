@@ -43,7 +43,7 @@ public sealed class ComputeSymbolicallyToolTests
         var statement = MathExpressionReader.Read(equation, "expression");
         var json = new JsonObject();
         var issues = new List<string>();
-        ComputeSymbolicallyTool.Solutions(json, issues, new SymbolicResultCheck(issues, NullLogger.Instance), statement, statement, MathS.Var("x"), MathExpressionReader.Read(solutions, "solutions"));
+        ComputeSymbolicallyTool.Solutions(json, issues, new SymbolicResultCheck(Domain.Real, issues, NullLogger.Instance), statement, statement, MathS.Var("x"), MathExpressionReader.Read(solutions, "solutions"));
         json["issues"] = new JsonArray([..issues.Select(issue => JsonValue.Create(issue))]);
         return json;
     });
@@ -388,7 +388,7 @@ public sealed class ComputeSymbolicallyToolTests
         var issues = new List<string>();
         var outcomes = await SERVICE.ComputeAsync(_ =>
         {
-            var check = new SymbolicResultCheck(issues, NullLogger.Instance);
+            var check = new SymbolicResultCheck(Domain.Real, issues, NullLogger.Instance);
             return new[]
             {
                 check.IsEqual(MathExpressionReader.Read("sqrt(x^2)", "expression"), MathExpressionReader.Read("x", "result")),

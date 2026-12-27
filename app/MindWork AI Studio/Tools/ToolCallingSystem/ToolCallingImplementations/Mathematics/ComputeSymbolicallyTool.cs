@@ -268,7 +268,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         };
 
         var issues = new List<string>();
-        var check = new SymbolicResultCheck(issues, logger);
+        var check = new SymbolicResultCheck(Domain.Real, issues, logger);
         switch (request.Operation)
         {
             case SymbolicOperation.SIMPLIFY:
@@ -340,7 +340,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
 
         Result(json, issues, expression, result);
         json["complete"] = true;
-        json["verification"] = Verification(check.IsEqual(expression, result));
+        json["verification"] = check.IsEqual(expression, result).ResultName;
     }
 
     private static void Differentiate(JsonObject json, List<string> issues, Entity expression, Entity.Variable variable, int order)
@@ -359,7 +359,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         json["order"] = order;
         Result(json, issues, expression, derivative);
         json["complete"] = true;
-        json["verification"] = Verification(outcome);
+        json["verification"] = outcome.ResultName;
     }
 
     private static void Integrate(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity.Variable variable, SymbolicRequest request)
@@ -371,7 +371,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
             var complete = !Contains<Entity.Integralf>(antiderivative);
             Result(json, issues, expression, antiderivative);
             json["complete"] = complete;
-            json["verification"] = Verification(complete ? check.IsAntiderivative(antiderivative, expression, variable) : SymbolicVerification.NOT_POSSIBLE);
+            json["verification"] = (complete ? check.IsAntiderivative(antiderivative, expression, variable) : SymbolicVerification.NOT_POSSIBLE).ResultName;
             if (!complete)
                 issues.Add("The tool found no antiderivative in closed form.");
 
@@ -394,7 +394,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         else if (IsNaN(integral))
             issues.Add("The result is NaN: the integral has no value, e.g., since it diverges across a pole.");
 
-        json["verification"] = Verification(closed ? SymbolicResultCheck.Of(CheckByQuadrature(integral, expression, variable, lower, upper)) : SymbolicVerification.NOT_POSSIBLE);
+        json["verification"] = (closed ? SymbolicResultCheck.Of(CheckByQuadrature(integral, expression, variable, lower, upper)) : SymbolicVerification.NOT_POSSIBLE).ResultName;
     }
 
     /// <summary>
@@ -446,7 +446,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         json["direction"] = DIRECTIONS.First(pair => pair.Value == request.Direction).Key;
         Result(json, issues, expression, limit);
         json["complete"] = complete;
-        json["verification"] = Verification(SymbolicVerification.NOT_POSSIBLE);
+        json["verification"] = SymbolicVerification.NOT_POSSIBLE.ResultName;
         if (!complete)
             issues.Add("The tool could not determine this limit.");
         else if (IsNaN(limit))
@@ -557,7 +557,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         if (MathSolutions.HasUnsolvedPart(solutions))
         {
             json["complete"] = false;
-            json["verification"] = Verification(SymbolicVerification.NOT_POSSIBLE);
+            json["verification"] = SymbolicVerification.NOT_POSSIBLE.ResultName;
             issues.Add("The tool found no solution in closed form; the result restates the equation as a set.");
             return;
         }
@@ -566,7 +566,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         var members = MathSolutions.MembersOf(solutions);
         if (members is null)
         {
-            json["verification"] = Verification(SymbolicVerification.NOT_POSSIBLE);
+            json["verification"] = SymbolicVerification.NOT_POSSIBLE.ResultName;
             return;
         }
 
@@ -580,7 +580,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         }
 
         json["solutions"] = list;
-        json["verification"] = Verification(outcome);
+        json["verification"] = outcome.ResultName;
         if (members.Count == 0)
             issues.Add("There is no solution.");
     }
@@ -670,12 +670,4 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     private static bool Contains<TNode>(Entity expression) where TNode : Entity => expression.Nodes.Any(node => node is TNode);
 
     private static bool IsNaN(Entity expression) => expression is Entity.Number.Complex number && (number.RealPart.EDecimal.IsNaN() || number.ImaginaryPart.EDecimal.IsNaN());
-
-    private static string Verification(SymbolicVerification verification) => verification switch
-    {
-        SymbolicVerification.PROVED => "proved",
-        SymbolicVerification.PASSED => "passed",
-        SymbolicVerification.FAILED => "failed",
-        _ => "not_possible",
-    };
 }

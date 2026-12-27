@@ -95,6 +95,16 @@ public static class MathLimits
     public const int MAX_IDENTITY_DIGITS = 20_000_000;
 
     /// <summary>
+    /// The most digits RationalIdentity computes over all proofs of one call.
+    /// </summary>
+    /// <remarks>
+    /// It bounds a result with many parts, such as a vector with a hundred entries, each of which takes a proof of its
+    /// own. On a Mac, that many digits take about 2.7 seconds at most, namely in three proofs such as that of
+    /// (x + 1)^1800, but many small proofs far less: 58 million digits in 0.3 seconds.
+    /// </remarks>
+    public const int MAX_IDENTITY_DIGITS_PER_CALL = 60_000_000;
+
+    /// <summary>
     /// The largest expressions which the rules of AngouriMath compare, in nodes, over all proofs of one call.
     /// </summary>
     /// <remarks>

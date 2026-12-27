@@ -1,26 +1,28 @@
-using AIStudio.Tools.Mathematics;
-
 using AngouriMath;
 using AngouriMath.Core;
 
-namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+namespace AIStudio.Tools.Mathematics;
 
 /// <summary>
-/// Checks the results of Compute Symbolically: by a proof where there is one, and numerically otherwise.
+/// Checks the exact results of the tools: by a proof where there is one, and numerically otherwise.
 /// </summary>
 /// <remarks>
-/// A proof holds for the real numbers, and it uses no rule with conditions, see IdentityProver: a result which needs
+/// A proof holds for the numbers of the domain, and it uses no rule with conditions, see IdentityProver: a result which needs
 /// one keeps to the numeric check. A counterexample fails a result even when the numeric check passed, since that one
 /// looks at positive values only, and AngouriMath leaves out conditions: a^(2/3) solves x^(3/2) = a for no negative a.
 /// The issues then say where the result fails, and that it holds for positive values, so that the model can still
 /// give it with this restriction.<br/><br/>
-/// Make one for each call of the tool: the limits of a proof hold for all results of a call together.
+/// Over the real numbers, a value such as sqrt(-2) says nothing, neither for a result nor against it. A result with such
+/// numbers is therefore checked over the complex ones.<br/><br/>
+/// Make one for each call of a tool: the limits of a proof hold for all results of a call together. Check first what
+/// matters most, since later results get the numeric check only once a limit is reached.
 /// </remarks>
+/// <param name="domain">Whether the variables stand for real or for complex numbers.</param>
 /// <param name="issues">The issues of the result, which take the counterexamples.</param>
 /// <param name="logger">Hears about proofs which contradict the values of the expressions.</param>
-internal sealed class SymbolicResultCheck(List<string> issues, ILogger logger)
+public sealed class SymbolicResultCheck(Domain domain, List<string> issues, ILogger logger)
 {
-    private readonly IdentityProver prover = new(Domain.Real, false, logger);
+    private readonly IdentityProver prover = new(domain, false, logger);
 
     private int remainingSolutionNodes = MathLimits.MAX_CHECKED_SOLUTION_NODES;
 
@@ -32,13 +34,24 @@ internal sealed class SymbolicResultCheck(List<string> issues, ILogger logger)
     /// <param name="expression">The original expression.</param>
     /// <param name="result">What it was transformed into.</param>
     /// <returns>What the check found.</returns>
-    public SymbolicVerification IsEqual(Entity expression, Entity result)
+    public SymbolicVerification IsEqual(Entity expression, Entity result) => this.Holds(expression, result, "The result", "the expression", "the result");
+
+    /// <summary>
+    /// Checks whether two expressions are equal, one of which a result or a part of it.
+    /// </summary>
+    /// <param name="left">One expression.</param>
+    /// <param name="right">The other expression.</param>
+    /// <param name="subject">What does not hold when they differ, as an issue names it, e.g., Entry 3 of the result.</param>
+    /// <param name="leftName">What an issue calls the one expression, e.g., the entry before simplifying it.</param>
+    /// <param name="rightName">What an issue calls the other expression.</param>
+    /// <returns>What the check found.</returns>
+    public SymbolicVerification Holds(Entity left, Entity right, string subject, string leftName, string rightName)
     {
-        var numeric = NumericCheck.AreEqual(expression, result);
-        var proof = this.prover.Prove(expression, result);
+        var numeric = NumericCheck.AreEqual(left, right);
+        var proof = this.prover.Prove(left, right);
         if (proof.Counterexample is { } counterexample)
         {
-            issues.Add(Describe(counterexample, "The result", "the expression", "the result", numeric));
+            issues.Add(Describe(counterexample, subject, leftName, rightName, numeric));
             return SymbolicVerification.FAILED;
         }
 
