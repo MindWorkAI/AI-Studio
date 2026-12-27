@@ -553,8 +553,8 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             if (exception is WebPageHttpErrorException httpError)
                 logger.LogWarning("Tool execution failed, because a web page answered with HTTP {HttpStatusCode}. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", (int)httpError.StatusCode, toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, httpError.Message);
 
-            // So are a server which takes too long and a document or a file without readable text, such as a scanned PDF:
-            else if (exception is WebPageTimeoutException or WebDocumentUnreadableException or FileUnreadableException)
+            // So are a server which takes too long, an address which returns something else than a page, and a document or a file without readable text, such as a scanned PDF:
+            else if (exception is WebPageTimeoutException or WebPageUnsupportedContentTypeException or WebDocumentUnreadableException or FileUnreadableException)
                 logger.LogWarning("Tool execution failed, because a web page, a document, or a file could not be read in time or at all. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, exception.Message);
 
             // And a server which cannot be reached or closes the connection, such as a wiki without the VPN:

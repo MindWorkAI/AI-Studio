@@ -135,6 +135,17 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
             LOGGER.LogInformation("Could not read the document of a search result. Reason={Reason}", exception.Message);
             return new(candidate, null, WebSearchPageRetrievalOutcome.UNREADABLE_DOCUMENT);
         }
+        catch (WebPageUnsupportedContentTypeException exception)
+        {
+            //
+            // Expected as well: search services list PDFs all the time, and by default, no document
+            // which the search found is read, see WebSearchTool.CreateDocumentOptions. It still
+            // counts as a failed page in the summary of the search.
+            //
+            Interlocked.Increment(ref counters.Failed);
+            LOGGER.LogInformation("Did not read a search result, because it is neither a web page nor a text. Url={Url}, Reason={Reason}", candidate.RetrievalUrl, exception.Message);
+            return new(candidate, null, WebSearchPageRetrievalOutcome.FAILED);
+        }
         catch (WebPageHttpErrorException exception)
         {
             //

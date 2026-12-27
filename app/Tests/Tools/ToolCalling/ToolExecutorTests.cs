@@ -284,15 +284,19 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
 
     [TestCase("timeout", TestName = "A web page which takes too long is logged as a warning")]
     [TestCase("unreadable", TestName = "A document without readable text is logged as a warning")]
+    [TestCase("unsupported", TestName = "An address which returns no page is logged as a warning")]
     public async Task WhatTheWebBringsAlongIsLoggedAsAWarningWithoutAStackTrace(string failure)
     {
         //
         // A slow server or a scanned PDF happens all the time on the web, and the stack trace of an
         // error would only say where AI Studio waited or read:
         //
-        Exception exception = failure is "timeout"
-            ? new WebPageTimeoutException("Loading the web page timed out after 60 seconds.")
-            : new WebDocumentUnreadableException("The document has no text layer.");
+        Exception exception = failure switch
+        {
+            "timeout" => new WebPageTimeoutException("Loading the web page timed out after 60 seconds."),
+            "unreadable" => new WebDocumentUnreadableException("The document has no text layer."),
+            _ => new WebPageUnsupportedContentTypeException("Unsupported content type 'image/png'."),
+        };
         var tool = new TestTool(Definition(), execute: _ => throw exception);
         var log = new LogRecorder();
 
