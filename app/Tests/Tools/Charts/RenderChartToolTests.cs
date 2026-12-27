@@ -20,6 +20,7 @@ public sealed class RenderChartToolTests
           "type": "bar",
           "title": "Sales 2025",
           "unit": "million EUR",
+          "x_axis": "category",
           "x_label": "Quarter",
           "x": ["Q1", "Q2", "Q3"],
           "series": [
@@ -49,7 +50,7 @@ public sealed class RenderChartToolTests
         {
             Assert.That(result.Chart, Is.Not.Null);
             Assert.That(result.Chart!.Type, Is.EqualTo(ChatChartType.BAR));
-            Assert.That(result.Chart.XAxis, Is.EqualTo(ChatChartAxis.CATEGORY), "Left out, the x axis holds categories.");
+            Assert.That(result.Chart.XAxis, Is.EqualTo(ChatChartAxis.CATEGORY));
             Assert.That(result.Chart.X, Is.EqualTo(new[] { "Q1", "Q2", "Q3" }));
             Assert.That(result.Chart.Series[0].Data, Is.EqualTo(new[] { 12, 15.5, 9 }));
             Assert.That(result.Chart.Unit, Is.EqualTo("million EUR"));
@@ -76,7 +77,7 @@ public sealed class RenderChartToolTests
     {
         var result = RenderChartTool.Execute(Arguments("""
             {
-              "type": "line", "title": "Temperature", "subtitle": null, "unit": null, "x_axis": null, "x_label": null, "highlight": null,
+              "type": "line", "title": "Temperature", "subtitle": null, "unit": null, "x_axis": "category", "x_label": null, "highlight": null,
               "x": ["Mon", "Tue"],
               "series": [{ "name": "Berlin", "data": [3, 5] }]
             }
@@ -85,7 +86,7 @@ public sealed class RenderChartToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Chart!.Subtitle, Is.Null);
-            Assert.That(result.Chart.XAxis, Is.EqualTo(ChatChartAxis.CATEGORY));
+            Assert.That(result.Chart.Highlight, Is.Null);
         }
     }
 
@@ -108,7 +109,7 @@ public sealed class RenderChartToolTests
     {
         var result = RenderChartTool.Execute(Arguments("""
             {
-              "type": "hbar", "title": "ä ß € é ø ş ł ж 日本 한",
+              "type": "hbar", "title": "ä ß € é ø ş ł ж 日本 한", "x_axis": "category",
               "x": ["日本", "März"],
               "series": [{ "name": "한", "data": [1, 2] }]
             }
@@ -125,14 +126,15 @@ public sealed class RenderChartToolTests
     [TestCase("""{"title": "T", "x": ["a"], "series": [{"name": "s", "data": [1]}]}""", "Missing required argument 'type'", TestName = "A chart without a type")]
     [TestCase("""{"type": "radar", "title": "T", "x": ["a"], "series": [{"name": "s", "data": [1]}]}""", "one of bar, hbar", TestName = "A type the tool does not offer")]
     [TestCase("""{"type": "bar", "x": ["a"], "series": [{"name": "s", "data": [1]}]}""", "Missing required argument 'title'", TestName = "A chart without a title")]
-    [TestCase("""{"type": "bar", "title": "T", "series": [{"name": "s", "data": [1]}]}""", "Missing required argument 'x'", TestName = "A chart without an x axis")]
-    [TestCase("""{"type": "bar", "title": "T", "x": "a", "series": [{"name": "s", "data": [1]}]}""", "Argument 'x' must be a list", TestName = "An x axis which is no list")]
-    [TestCase("""{"type": "bar", "title": "T", "x": [true], "series": [{"name": "s", "data": [1]}]}""", "`x[0]` must be a string", TestName = "An entry which is no string")]
-    [TestCase("""{"type": "bar", "title": "T", "x": ["a"]}""", "Missing required argument 'series'", TestName = "A chart without series")]
-    [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": ["s"]}""", "must be an object with the string 'name'", TestName = "A series which is no object")]
-    [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": [{"data": [1]}]}""", "`series[0].name` must be a string", TestName = "A series without a name")]
-    [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": [{"name": "s", "data": ["1"]}]}""", "`series[0].data[0]` must be a number", TestName = "A value written as a string")]
-    [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": [{"name": "s", "data": [null]}]}""", "`series[0].data[0]` must be a number", TestName = "A gap in a series")]
+    [TestCase("""{"type": "bar", "title": "T", "x_axis": "category", "series": [{"name": "s", "data": [1]}]}""", "Missing required argument 'x'", TestName = "A chart without an x axis")]
+    [TestCase("""{"type": "bar", "title": "T", "x_axis": "category", "x": "a", "series": [{"name": "s", "data": [1]}]}""", "Argument 'x' must be a list", TestName = "An x axis which is no list")]
+    [TestCase("""{"type": "bar", "title": "T", "x_axis": "category", "x": [true], "series": [{"name": "s", "data": [1]}]}""", "`x[0]` must be a string", TestName = "An entry which is no string")]
+    [TestCase("""{"type": "bar", "title": "T", "x_axis": "category", "x": ["a"]}""", "Missing required argument 'series'", TestName = "A chart without series")]
+    [TestCase("""{"type": "bar", "title": "T", "x_axis": "category", "x": ["a"], "series": ["s"]}""", "must be an object with the string 'name'", TestName = "A series which is no object")]
+    [TestCase("""{"type": "bar", "title": "T", "x_axis": "category", "x": ["a"], "series": [{"data": [1]}]}""", "`series[0].name` must be a string", TestName = "A series without a name")]
+    [TestCase("""{"type": "bar", "title": "T", "x_axis": "category", "x": ["a"], "series": [{"name": "s", "data": ["1"]}]}""", "`series[0].data[0]` must be a number", TestName = "A value written as a string")]
+    [TestCase("""{"type": "bar", "title": "T", "x_axis": "category", "x": ["a"], "series": [{"name": "s", "data": [null]}]}""", "`series[0].data[0]` must be a number", TestName = "A gap in a series")]
+    [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": [{"name": "s", "data": [1]}]}""", "Missing required argument 'x_axis'", TestName = "A chart which does not say what its x axis holds")]
     [TestCase("""{"type": "bar", "title": "T", "x_axis": "date", "x": ["a"], "series": [{"name": "s", "data": [1]}]}""", "one of category, time, number", TestName = "An x axis the tool does not offer")]
     public void AMalformedCallIsRefusedWithWhatWouldBeRight(string json, string expected)
     {
@@ -148,7 +150,7 @@ public sealed class RenderChartToolTests
     }
 
     [TestCase("""{"type": "bar", "x": ["a"], "series": [{"name": "s", "data": [1]}]}""", TestName = "Nobody confirms a malformed chart")]
-    [TestCase("""{"type": "bar", "title": "T", "x": ["a", "b"], "series": [{"name": "s", "data": [1]}]}""", TestName = "Nobody confirms a chart which breaks a rule")]
+    [TestCase("""{"type": "bar", "title": "T", "x_axis": "category", "x": ["a", "b"], "series": [{"name": "s", "data": [1]}]}""", TestName = "Nobody confirms a chart which breaks a rule")]
     public async Task ARefusedChartIsRefusedBeforeAnybodyConfirmsIt(string json) =>
         Assert.That(await DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(TOOL, json, DescribedToolCall.Context()), Is.Not.Empty);
 
@@ -157,8 +159,8 @@ public sealed class RenderChartToolTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Refusal("""{"type": "bar", "title": "T", "x": ["\ud83d"], "series": [{"name": "s", "data": [1]}]}"""), Does.Contain("`x[0]` must be a string"));
-            Assert.That(Refusal("""{"type": "bar", "title": "T", "x": ["a"], "series": [{"name": "\ud83d", "data": [1]}]}"""), Does.Contain("`series[0].name` must be a string"));
+            Assert.That(Refusal("""{"type": "bar", "title": "T", "x_axis": "category", "x": ["\ud83d"], "series": [{"name": "s", "data": [1]}]}"""), Does.Contain("`x[0]` must be a string"));
+            Assert.That(Refusal("""{"type": "bar", "title": "T", "x_axis": "category", "x": ["a"], "series": [{"name": "\ud83d", "data": [1]}]}"""), Does.Contain("`series[0].name` must be a string"));
         }
     }
 
@@ -167,7 +169,7 @@ public sealed class RenderChartToolTests
     {
         var message = Refusal("""
             {
-              "type": "donut", "title": "Shares",
+              "type": "donut", "title": "Shares", "x_axis": "category",
               "x": ["a", "b", "c", "d", "e", "f"],
               "series": [{ "name": "s", "data": [1, 2, -3, 4, 5] }]
             }

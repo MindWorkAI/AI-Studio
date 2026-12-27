@@ -29,12 +29,18 @@ public sealed class RenderChartTool : IToolImplementation
     /// </summary>
     internal const string SHOWN_MESSAGE = "The user now sees the chart at this point of your answer, together with a table of its data. Do not repeat the data as a table or list. Continue your answer, e.g., with what the chart shows.";
 
+    /// <summary>
+    /// When to use the tool. The model reads it before it loads the tool as well, see ToolDefinition.RuleBeforeLoading.
+    /// </summary>
+    private const string USAGE_RULE = "Use `render_chart` whenever numbers are clearer as a chart, or the user asks for one. Never chart numbers with characters, Mermaid, or a script instead, unless the user asks for that.";
+
     public string ImplementationKey => ToolSelectionRules.RENDER_CHART_TOOL_ID;
 
     public ToolDefinition GetDefinition() => new()
     {
         Id = ToolSelectionRules.RENDER_CHART_TOOL_ID,
         ImplementationKey = ToolSelectionRules.RENDER_CHART_TOOL_ID,
+        RuleBeforeLoading = USAGE_RULE,
 
         //
         // The chart stands in a message of the chat. An assistant hands its answer on as text, and some read
@@ -45,8 +51,8 @@ public sealed class RenderChartTool : IToolImplementation
             AllowedComponents = [Components.CHAT],
         },
 
-        SystemPromptInstructions = """
-                                   Use `render_chart` when the user asks for a chart, or when a chart shows numbers more clearly than text: comparisons, developments over time, shares of a whole, or distributions.
+        SystemPromptInstructions = $"""
+                                   {USAGE_RULE} Charts suit comparisons, developments over time, shares of a whole, and relations between two numbers.
                                    - Chart only data you have: from the conversation, from attachments, or from the results of other tools. Never make up numbers for a chart; say what is missing instead.
                                    - The chart appears where you call the tool. Write the text which leads to it first, then call the tool, then continue with what the chart shows.
                                    - The user also gets a table of the data, so do not repeat the data as a table or list.
@@ -57,16 +63,21 @@ public sealed class RenderChartTool : IToolImplementation
         Function = new()
         {
             Name = ToolSelectionRules.RENDER_CHART_TOOL_ID,
-            DescriptionForLLM = "Show data to the user as a chart inside your answer, styled by the app. The chart appears at the point of your answer where you call this tool, together with a table of its data.",
+
+            //
+            // The first sentence names what people ask for, since the tool search finds the tool by these words,
+            // and shows only this sentence when nothing matched:
+            //
+            DescriptionForLLM = "Visualize data inside your answer as a chart, graph, or diagram: bar, line, area, pie or donut, scatter plot, heatmap, or key figures. The app styles the chart. It appears at the point of your answer where you call this tool, together with a table of its data.",
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredEnum(RenderChartArguments.TYPE, "The kind of chart.", [..RenderChartArguments.TYPES])
                 .RequiredString(RenderChartArguments.TITLE, $"The title, which states what the chart shows, in the language of the conversation; at most {ChatChartValidator.MAX_TITLE_LENGTH} characters.")
+                .RequiredEnum(RenderChartArguments.X_AXIS, "What the entries of `x` are: `category` for names, `time` for ISO 8601 timestamps with Z or an offset, strictly increasing, e.g., 2026-03-01T00:00:00Z, and `number` for numbers, as `scatter` needs them.", [..RenderChartArguments.AXES])
                 .RequiredStringArray(RenderChartArguments.X, $"The entries of the x axis, in order: the categories, timestamps, or numbers. For `heatmap`, the columns; for `kpi`, the names of the figures. At most {ChatChartValidator.MAX_ENTRIES}.")
                 .RequiredObjectArray(RenderChartArguments.SERIES, $"The series, each with exactly one value per entry of `x`, in the same order. At most {ChatChartValidator.MAX_SERIES}; for `heatmap`, the rows, at most {ChatChartValidator.MAX_HEATMAP_ROWS}. `donut` and `kpi` take exactly one series.",
                     ToolParameterSchemaBuilder.Create()
                         .RequiredString(RenderChartArguments.SERIES_NAME, "The name of the series, shown in the legend.")
                         .RequiredNumberArray(RenderChartArguments.SERIES_DATA, "The values, finite numbers, one per entry of `x`."))
-                .OptionalEnum(RenderChartArguments.X_AXIS, "Optional: what the entries of `x` are. `category` for names (the default), `time` for ISO 8601 timestamps with Z or an offset, strictly increasing, e.g., 2026-03-01T00:00:00Z, and `number` for numbers, as `scatter` needs them.", [..RenderChartArguments.AXES])
                 .OptionalString(RenderChartArguments.X_LABEL, "Optional: the name of the x axis, e.g., Quarter.")
                 .OptionalString(RenderChartArguments.UNIT, "Optional: the unit of all values, e.g., % or million EUR.")
                 .OptionalString(RenderChartArguments.SUBTITLE, "Optional: a second line, e.g., the period or the source of the data.")
@@ -84,7 +95,7 @@ public sealed class RenderChartTool : IToolImplementation
 
     public string GetDisplayName() => TB("Charts");
 
-    public string GetDescription() => TA("Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.");
+    public string GetDescription() => TA("Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.");
 
     /// <inheritdoc />
     /// <remarks>

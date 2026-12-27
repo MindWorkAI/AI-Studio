@@ -112,7 +112,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(definitions.Select(definition => definition.Id), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.WEB_SEARCH_TOOL_ID }), "Each rule costs context in every request which searches its tools.");
+            Assert.That(definitions.Select(definition => definition.Id), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.RENDER_CHART_TOOL_ID, ToolSelectionRules.WEB_SEARCH_TOOL_ID }), "Each rule costs context in every request which searches its tools.");
             Assert.That(definitions.Where(definition => !definition.SystemPromptInstructions.StartsWith(definition.RuleBeforeLoading, StringComparison.Ordinal)).Select(definition => definition.Id), Is.Empty, "The model must not read two versions of one rule.");
         }
     }

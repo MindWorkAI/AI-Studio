@@ -46,18 +46,12 @@ internal static class RenderChartArguments
         Title = ToolArgumentReader.ReadRequiredString(arguments, TITLE),
         Subtitle = ToolArgumentReader.ReadOptionalString(arguments, SUBTITLE, "for a chart without a subtitle"),
         Unit = ToolArgumentReader.ReadOptionalString(arguments, UNIT, "when the values have no unit"),
-        XAxis = ReadAxis(arguments),
+        XAxis = Enum.Parse<ChatChartAxis>(ToolArgumentReader.ReadRequiredChoice(arguments, X_AXIS, AXES), ignoreCase: true),
         XLabel = ToolArgumentReader.ReadOptionalString(arguments, X_LABEL, "for an x axis without a name"),
         X = ReadX(arguments),
         Series = ReadSeries(arguments),
         Highlight = ToolArgumentReader.ReadOptionalString(arguments, HIGHLIGHT, "to put no entry in focus"),
     };
-
-    private static ChatChartAxis ReadAxis(JsonElement arguments)
-    {
-        var axis = ToolArgumentReader.ReadOptionalChoice(arguments, X_AXIS, AXES, "for categories");
-        return axis is null ? ChatChartAxis.CATEGORY : Enum.Parse<ChatChartAxis>(axis, ignoreCase: true);
-    }
 
     private static List<string> ReadX(JsonElement arguments)
     {
