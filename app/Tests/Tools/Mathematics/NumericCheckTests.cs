@@ -70,6 +70,20 @@ public sealed class NumericCheckTests
     }
 
     [Test]
+    public void DoesNotTakeTheRoundingOfLargeTermsForADifference()
+    {
+        // At x = sqrt(5*a), one factor is 0 but for its rounding, and the others make up a number with many digits:
+        var product = string.Join("*", Enumerable.Range(2, 80).Select(number => $"(x^2 - {number}*a)"));
+        var inserted = MathExpressionReader.Read(product, "expression").Substitute(MathS.Var("x"), MathExpressionReader.Read("sqrt(5*a)", "solution"));
+        var wrong = MathExpressionReader.Read(product, "expression").Substitute(MathS.Var("x"), MathExpressionReader.Read("sqrt(5*a) + 10^(-70)", "solution"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(NumericCheck.AreEqual(inserted, 0), Is.EqualTo(NumericCheckOutcome.PASSED));
+            Assert.That(NumericCheck.AreEqual(wrong, 0), Is.EqualTo(NumericCheckOutcome.FAILED), "The other factors enlarge even a tiny error.");
+        }
+    }
+
+    [Test]
     public void ComparesWhereAConditionHolds()
     {
         var simplified = MathExpressionReader.Read("(x^2 - 1)/(x - 1)", "expression").Simplify();
@@ -101,6 +115,17 @@ public sealed class NumericCheckTests
             Assert.That(NumericCheck.IsDerivativeOf(MathExpressionReader.Read("a", "derivative"), MathExpressionReader.Read("a*x + C", "function"), x), Is.EqualTo(NumericCheckOutcome.PASSED), "Other variables, the constant of integration among them, take sample values.");
         }
     }
+
+    [TestCase("1/sqrt(1 - x^2)", "-arcsin(-x)", NumericCheckOutcome.PASSED, "Beyond x = 1, the root and the arcsine take different branches.")]
+    [TestCase("1/sqrt(a^2 - x^2)", "-arcsin(-x/abs(a))", NumericCheckOutcome.PASSED, "Real for |x| < |a| only.")]
+    [TestCase("2/sqrt(1 - x^2)", "-arcsin(-x)", NumericCheckOutcome.FAILED, "It differs where both are real, too.")]
+    [TestCase("1/sqrt(1/100 - x^2)", "arcsin(10*x)", NumericCheckOutcome.PASSED, "No point lies where it is real, but both take the same branch.")]
+    [TestCase("1/sqrt(1/100 - x^2)", "-arcsin(-10*x)", NumericCheckOutcome.NOT_POSSIBLE, "No point lies where it is real.")]
+    [TestCase("i*e^(i*x)", "e^(i*x)", NumericCheckOutcome.PASSED, "A function with complex values is checked as well.")]
+    [TestCase("2*i*e^(i*x)", "e^(i*x)", NumericCheckOutcome.NOT_POSSIBLE, "Where nothing is real, an error looks like another branch.")]
+    [TestCase("1/(x - 1)", "ln(x - 1)", NumericCheckOutcome.PASSED, "Below x = 1, the logarithm is complex, but its derivative is real.")]
+    [TestCase("2/(x - 1)", "ln(x - 1)", NumericCheckOutcome.FAILED, "Below x = 1, the logarithm is complex, but its derivative is real.")]
+    public void LeavesOutPointsOnDifferentBranches(string derivative, string function, NumericCheckOutcome expected, string reason) => Assert.That(NumericCheck.IsDerivativeOf(MathExpressionReader.Read(derivative, "derivative"), MathExpressionReader.Read(function, "function"), MathS.Var("x")), Is.EqualTo(expected), reason);
 
     [Test]
     public void ChecksADerivativeOfAFunctionFarLargerThanIt()

@@ -20,8 +20,8 @@ public sealed class ComputeSymbolicallyToolTests
 {
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
-    private static Task<JsonObject> Compute(SymbolicOperation operation, string expression, string? variable = null, int order = 1, string? lowerBound = null, string? upperBound = null, string? approach = null, ApproachFrom direction = ApproachFrom.BothSides) =>
-        SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, variable, order, lowerBound, upperBound, approach, direction)));
+    private static Task<JsonObject> Compute(SymbolicOperation operation, string expression, string? variable = null, int order = 1, string? lowerBound = null, string? upperBound = null, string? approach = null, ApproachFrom direction = ApproachFrom.BothSides, Domain? domain = null) =>
+        SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, variable, order, lowerBound, upperBound, approach, direction, domain), NullLogger.Instance));
 
     private static string Text(JsonObject json, string property) => json[property]!.GetValue<string>();
 
@@ -43,7 +43,7 @@ public sealed class ComputeSymbolicallyToolTests
         var statement = MathExpressionReader.Read(equation, "expression");
         var json = new JsonObject();
         var issues = new List<string>();
-        ComputeSymbolicallyTool.Solutions(json, issues, statement, statement, MathS.Var("x"), MathExpressionReader.Read(solutions, "solutions"));
+        ComputeSymbolicallyTool.Solutions(json, issues, new SymbolicResultCheck(issues, NullLogger.Instance), statement, statement, MathS.Var("x"), MathExpressionReader.Read(solutions, "solutions"));
         json["issues"] = new JsonArray([..issues.Select(issue => JsonValue.Create(issue))]);
         return json;
     });
@@ -58,11 +58,11 @@ public sealed class ComputeSymbolicallyToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Text(identity, "result"), Is.EqualTo("1"));
-            Assert.That(Text(identity, "verification"), Is.EqualTo("passed"));
+            Assert.That(Text(identity, "verification"), Is.EqualTo("proved"));
             Assert.That(identity["complete"]!.GetValue<bool>(), Is.True);
             Assert.That(Text(quotient, "result"), Is.EqualTo("x + 1"));
             Assert.That(Text(quotient, "condition"), Is.EqualTo("not x - 1 = 0"));
-            Assert.That(Text(quotient, "verification"), Is.EqualTo("passed"));
+            Assert.That(Text(quotient, "verification"), Is.EqualTo("proved"));
         }
     }
 
@@ -75,10 +75,10 @@ public sealed class ComputeSymbolicallyToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Text(expanded, "result"), Is.EqualTo("1 + 3 * x + 3 * x ^ 2 + x ^ 3"));
-            Assert.That(Text(expanded, "verification"), Is.EqualTo("passed"));
+            Assert.That(Text(expanded, "verification"), Is.EqualTo("proved"));
             Assert.That(Issues(unchanged), Has.Some.StartsWith("The tool left the expression as it is"));
             Assert.That(Text(factored, "result"), Is.EqualTo("(x + 1) * (x - 1) * (x ^ 2 + 1)"));
-            Assert.That(Text(factored, "verification"), Is.EqualTo("passed"));
+            Assert.That(Text(factored, "verification"), Is.EqualTo("proved"));
         }
     }
 
@@ -108,12 +108,21 @@ public sealed class ComputeSymbolicallyToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Text(power, "result"), Is.EqualTo("x ^ 3 / 3 + C"));
-            Assert.That(Text(power, "verification"), Is.EqualTo("passed"));
+            Assert.That(Text(power, "verification"), Is.EqualTo("proved"));
             Assert.That(Issues(power), Has.Member("C stands for any constant."));
             Assert.That(withoutClosedForm["complete"]!.GetValue<bool>(), Is.False);
             Assert.That(Text(withoutClosedForm, "verification"), Is.EqualTo("not_possible"));
             Assert.That(Issues(withoutClosedForm), Has.Member("The tool found no antiderivative in closed form."));
         }
+    }
+
+    [TestCase("1/sqrt(1 - x^2)")]
+    [TestCase("sqrt(1 - x^2)")]
+    [TestCase("1/sqrt(a^2 - x^2)")]
+    public async Task ChecksAnAntiderivativeWhereItIsReal(string integrand)
+    {
+        var result = await Compute(SymbolicOperation.INTEGRATE, integrand, "x");
+        Assert.That(Text(result, "verification"), Is.EqualTo("passed"), "Beyond the real numbers, the root and the arcsine take different branches.");
     }
 
     [Test]
@@ -168,7 +177,7 @@ public sealed class ComputeSymbolicallyToolTests
             Assert.That(quadratic["solutions"]!.AsArray().Select(solution => solution!["value"]!.GetValue<string>()), Is.EqualTo(new[] { "2", "3" }));
             Assert.That(tiny["solutions"]![0]!["decimal"]!.GetValue<string>(), Is.EqualTo("2e-30"), "The decimal of a tiny solution keeps its digits, see NumericEvaluator.EvaluateAt.");
             Assert.That(quadratic["solutions"]![0]!["real"]!.GetValue<bool>(), Is.True);
-            Assert.That(Text(quadratic, "verification"), Is.EqualTo("passed"));
+            Assert.That(Text(quadratic, "verification"), Is.EqualTo("proved"));
             Assert.That(complex["solutions"]![0]!["real"]!.GetValue<bool>(), Is.False);
             Assert.That(Text(complex, "verification"), Is.EqualTo("passed"));
             Assert.That(Text(periodic, "verification"), Is.EqualTo("passed"), "The index takes integer values in the check.");
@@ -239,7 +248,7 @@ public sealed class ComputeSymbolicallyToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Text(integrated, "result"), Is.EqualTo("-gamma(41, x) + C"));
-            Assert.That(Text(integrated, "verification"), Is.EqualTo("passed"));
+            Assert.That(Text(integrated, "verification"), Is.EqualTo("proved"));
         }
     }
 
@@ -261,9 +270,9 @@ public sealed class ComputeSymbolicallyToolTests
             Assert.That(Text(incompleteGamma, "verification"), Is.EqualTo("not_possible"));
             Assert.That(Text(factorial, "verification"), Is.EqualTo("not_possible"));
             Assert.That(Text(derivative, "verification"), Is.EqualTo("not_possible"));
-            Assert.That(Text(power, "verification"), Is.EqualTo("not_possible"));
-            Assert.That(Text(expansion, "verification"), Is.EqualTo("passed"));
-            Assert.That(Text(smallerFactorial, "verification"), Is.EqualTo("passed"));
+            Assert.That(Text(power, "verification"), Is.EqualTo("proved"), "A proof needs no such point.");
+            Assert.That(Text(expansion, "verification"), Is.EqualTo("passed"), "The proof would compute too many digits.");
+            Assert.That(Text(smallerFactorial, "verification"), Is.EqualTo("proved"));
         }
     }
 
@@ -306,6 +315,99 @@ public sealed class ComputeSymbolicallyToolTests
     }
 
     [Test]
+    public async Task ProvesItsResultsOverTheRealNumbers()
+    {
+        var antiderivative = await Compute(SymbolicOperation.INTEGRATE, "x*e^x");
+        var formula = await Compute(SymbolicOperation.SOLVE, "p*V = n*R*T", "T");
+        var roots = await Compute(SymbolicOperation.SOLVE, "x^2 = 2");
+        var complex = await Compute(SymbolicOperation.SOLVE, "x^4 = 16");
+        var family = await Compute(SymbolicOperation.SOLVE, "2^x = 5");
+        var addition = await Compute(SymbolicOperation.EXPAND, "sin(x + y)");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(antiderivative, "verification"), Is.EqualTo("proved"));
+            Assert.That(Text(formula, "verification"), Is.EqualTo("proved"));
+            Assert.That(Text(roots, "verification"), Is.EqualTo("passed"), "That sqrt(2)^2 = 2 takes a rule with conditions.");
+            Assert.That(Text(complex, "verification"), Is.EqualTo("passed"), "Two solutions are proved, but two are complex.");
+            Assert.That(Text(family, "verification"), Is.EqualTo("passed"));
+            Assert.That(Text(addition, "verification"), Is.EqualTo("passed"), "The rule holds, but the tool cannot say so.");
+            Assert.That(Issues(addition), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task ProvesAFamilyOfSolutionsOnlyForAnyNumber()
+    {
+        var family = await DescribeSolutions("x - x = 0", "union({ n/2 }, n in ZZ)");
+        var restricted = await DescribeSolutions("sin(pi*x) = 0", "union({ n }, n in ZZ)");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(family, "verification"), Is.EqualTo("proved"));
+            Assert.That(Text(restricted, "verification"), Is.EqualTo("passed"), "It holds for integers only, so a fraction must not refute it.");
+            Assert.That(Issues(restricted), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task SaysWhereAResultFails()
+    {
+        var kepler = await Compute(SymbolicOperation.SOLVE, "x^(3/2) = a", "x");
+        var arcsine = await Compute(SymbolicOperation.SOLVE, "arcsin(x) = a", "x");
+        var wrong = await DescribeSolutions("x^2 = 5*x - 6", "{ 2, 4 }");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(kepler, "verification"), Is.EqualTo("failed"));
+            Assert.That(Issues(kepler).Single(), Is.EqualTo("Solution 1 does not hold for a = -3/7: there, the left side of the equation is 0.428571428571429, and the right side -0.428571428571429. It does hold at all positive values the tool compared."));
+            Assert.That(Text(arcsine, "verification"), Is.EqualTo("failed"));
+            Assert.That(Issues(arcsine).Single(), Does.StartWith("Solution 1 does not hold for a = ").And.Not.Contain("positive"), "Beyond pi/2, no positive value is a solution either.");
+            Assert.That(Text(wrong, "verification"), Is.EqualTo("failed"));
+            Assert.That(Issues(wrong).Single(), Is.EqualTo("Solution 2 does not hold: the left side of the equation is 16, and the right side 14."));
+        }
+    }
+
+    [Test]
+    public async Task ChecksManySolutionsWithinItsTime()
+    {
+        var product = string.Join("*", Enumerable.Range(2, 20).Select(number => $"(x^2 - {number}*a)"));
+        var result = await Compute(SymbolicOperation.SOLVE, $"{product} = 0", "x");
+        var tooMany = await Compute(SymbolicOperation.SOLVE, $"{string.Join("*", Enumerable.Range(1, 150).Select(number => $"(x - {number})"))} = 0");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tooMany["solutions"]!.AsArray(), Has.Count.EqualTo(150));
+            Assert.That(Text(tooMany, "verification"), Is.EqualTo("not_possible"));
+            Assert.That(Issues(tooMany).Single(), Does.Match("^The tool did not check the solutions from number [0-9]+ on, since there are too many\\.$"), "The size decides, never the time, so that the answer is the same on every computer.");
+            Assert.That(result["solutions"]!.AsArray(), Has.Count.EqualTo(40));
+            Assert.That(Text(result, "verification"), Is.EqualTo("passed"));
+        }
+    }
+
+    [Test]
+    public async Task NamesWhereATransformationOrAnAntiderivativeFails()
+    {
+        var x = MathS.Var("x");
+        var issues = new List<string>();
+        var outcomes = await SERVICE.ComputeAsync(_ =>
+        {
+            var check = new SymbolicResultCheck(issues, NullLogger.Instance);
+            return new[]
+            {
+                check.IsEqual(MathExpressionReader.Read("sqrt(x^2)", "expression"), MathExpressionReader.Read("x", "result")),
+                check.IsAntiderivative(MathExpressionReader.Read("x^3/3 + x", "result"), MathExpressionReader.Read("x^2", "expression"), x),
+                check.IsAntiderivative(MathExpressionReader.Read("x^3/3 + C", "result"), MathExpressionReader.Read("x^2", "expression"), x),
+                check.IsEqual(MathExpressionReader.Read("sqrt(-x)*sqrt(-x - 1)", "expression"), MathExpressionReader.Read("sqrt(x^2 + x)", "result")),
+            };
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcomes, Is.EqualTo(new[] { SymbolicVerification.FAILED, SymbolicVerification.FAILED, SymbolicVerification.PROVED, SymbolicVerification.PASSED }), "The last one differs only where its left side is not real.");
+            Assert.That(issues, Has.Count.EqualTo(2));
+            Assert.That(issues[0], Does.StartWith("The result does not hold for x = -").And.EndWith("It does hold at all positive values the tool compared."));
+            Assert.That(issues[1], Does.StartWith("The result does not hold for x = ").And.Contain("the derivative of the result"));
+        }
+    }
+
+    [Test]
     public async Task WorksWithSumsAndDivisors()
     {
         var gauss = await Compute(SymbolicOperation.SOLVE, "sum(k, k, 1, n) = 55", "n");
@@ -343,7 +445,7 @@ public sealed class ComputeSymbolicallyToolTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(async () => await Compute(SymbolicOperation.SIMPLIFY, "x = 2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' is a statement, such as an equation or a comparison, which only the operation 'solve' takes."));
+            Assert.That(async () => await Compute(SymbolicOperation.SIMPLIFY, "x = 2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' is a statement, such as an equation or a comparison, which only the operations 'solve' and 'check_identity' take."));
             Assert.That(async () => await Compute(SymbolicOperation.DIFFERENTIATE, "a*x^2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' has the variables a, x, so argument 'variable' has to say which one to differentiate by."));
             Assert.That(async () => await Compute(SymbolicOperation.INTEGRATE, "2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' has no variable to integrate over."));
             Assert.That(async () => await Compute(SymbolicOperation.SOLVE, "x^2 = 2", "pi"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'variable' must name a variable, such as x, but was 'pi'."));
@@ -362,7 +464,112 @@ public sealed class ComputeSymbolicallyToolTests
             Assert.That(RequestRefusal("""{"operation": "limit", "expression": "1/x"}"""), Does.StartWith("Argument 'approach' is required for the operation 'limit'"));
             Assert.That(RequestRefusal("""{"operation": "solve", "expression": "x = 1", "direction": "left"}"""), Is.EqualTo("Argument 'direction' is not used by the operation 'solve'. Leave it out."));
             Assert.That(RequestRefusal("""{"operation": "differentiate", "expression": "x", "order": 11}"""), Is.EqualTo("Argument 'order' must be at most 10, but was 11. Leave it out for the first derivative."));
-            Assert.That(RequestRefusal("""{"operation": "derive", "expression": "x"}"""), Is.EqualTo("Argument 'operation' must be one of simplify, expand, factor, differentiate, integrate, limit, solve, but was 'derive'."));
+            Assert.That(RequestRefusal("""{"operation": "simplify", "expression": "x", "domain": "real"}"""), Is.EqualTo("Argument 'domain' is not used by the operation 'simplify'. Leave it out."));
+            Assert.That(RequestRefusal("""{"operation": "check_identity", "expression": "x = x"}"""), Is.EqualTo("Argument 'domain' is required for the operation 'check_identity': it says whether the variables stand for real or for complex numbers."));
+            Assert.That(RequestRefusal("""{"operation": "check_identity", "expression": "x = x", "domain": "real", "variable": "x"}"""), Is.EqualTo("Argument 'variable' is not used by the operation 'check_identity'. Leave it out."));
+            Assert.That(RequestRefusal("""{"operation": "derive", "expression": "x"}"""), Is.EqualTo("Argument 'operation' must be one of simplify, expand, factor, differentiate, integrate, limit, solve, check_identity, but was 'derive'."));
+        }
+    }
+
+    [TestCase("(x + 1)^2 = x^2 + 2*x + 1", "proved", null)]
+    [TestCase("(x^2 - 1)/(x - 1) = x + 1", "proved", "not x - 1 = 0")]
+    [TestCase("sin(x)^2 + cos(x)^2 = 1", "proved", null)]
+    [TestCase("0.1 + 0.2 = 3/10", "proved", null)]
+    public async Task ProvesAnIdentity(string equation, string identity, string? condition)
+    {
+        var result = await Compute(SymbolicOperation.CHECK_IDENTITY, equation, domain: Domain.Real);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(result, "operation"), Is.EqualTo("check_identity"));
+            Assert.That(Text(result, "domain"), Is.EqualTo("real"));
+            Assert.That(Text(result, "identity"), Is.EqualTo(identity));
+            Assert.That(result["condition"]?.GetValue<string>(), Is.EqualTo(condition), "A proof holds wherever both sides have a value.");
+            Assert.That(Issues(result), Is.Empty);
+            Assert.That(result.ContainsKey("numerically_equal"), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task SaysWhenAProofUsedRulesWithConditions()
+    {
+        var doubleAngle = await Compute(SymbolicOperation.CHECK_IDENTITY, "sin(2*x) = 2*sin(x)*cos(x)", domain: Domain.Real);
+        var roots = await Compute(SymbolicOperation.CHECK_IDENTITY, "sqrt(2)*sqrt(3) = sqrt(6)", domain: Domain.Real);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(doubleAngle, "identity"), Is.EqualTo("proved_under_conditions"));
+            Assert.That(Issues(doubleAngle).Single(), Does.StartWith("The proof used rules which hold only under conditions"));
+            Assert.That(Text(roots, "identity"), Is.EqualTo("proved_under_conditions"), "It takes expressions without variables as well.");
+        }
+    }
+
+    [Test]
+    public async Task RefutesAnIdentityWithACounterexample()
+    {
+        var root = await Compute(SymbolicOperation.CHECK_IDENTITY, "sqrt(x^2) = x", domain: Domain.Real);
+        var numbers = await Compute(SymbolicOperation.CHECK_IDENTITY, "pi^4/15 = 6.4939394022668", domain: Domain.Real);
+        var close = await Compute(SymbolicOperation.CHECK_IDENTITY, "x = x + 10^(-20)", domain: Domain.Real);
+        var point = MathExpressionReader.Read(root["counterexample"]!["x"]!.GetValue<string>(), "x").Evaled;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(root, "identity"), Is.EqualTo("refuted"));
+            Assert.That((point as Entity.Number.Real)?.EDecimal.IsNegative, Is.True, "It fails for negative numbers only.");
+            Assert.That(Text(root, "right"), Is.EqualTo("-" + Text(root, "left")));
+            Assert.That(root.ContainsKey("condition"), Is.False);
+            Assert.That(Text(numbers, "identity"), Is.EqualTo("refuted"));
+            Assert.That(numbers.ContainsKey("counterexample"), Is.False, "Without variables, there is no point to name.");
+            Assert.That(Text(numbers, "left"), Is.EqualTo("6.49393940226683"));
+            Assert.That(Text(numbers, "right"), Is.EqualTo("6.4939394022668"));
+            Assert.That(Text(close, "left"), Is.Not.EqualTo(Text(close, "right")), "The values get as many digits as it takes to see that they differ.");
+        }
+    }
+
+    [Test]
+    public async Task LeavesAnIdentityUndecided()
+    {
+        var logarithm = await Compute(SymbolicOperation.CHECK_IDENTITY, "ln(x^2) = 2*ln(x)", domain: Domain.Real);
+        var integral = await Compute(SymbolicOperation.CHECK_IDENTITY, "integral(1/x^2, x, -1, 1) = -2", domain: Domain.Real);
+        var nothing = await Compute(SymbolicOperation.CHECK_IDENTITY, "1/0 = 1/0", domain: Domain.Real);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(logarithm, "identity"), Is.EqualTo("undecided"));
+            Assert.That(logarithm["numerically_equal"]!.GetValue<bool>(), Is.True);
+            Assert.That(Text(logarithm, "condition"), Does.Contain("x > 0"));
+            Assert.That(Issues(logarithm).Single(), Does.StartWith("The tool found neither a proof nor a counterexample. Both sides agree"));
+            Assert.That(Text(integral, "identity"), Is.EqualTo("undecided"), "The integral diverges, but the difference of the antiderivative at the bounds is -2.");
+            Assert.That(integral.ContainsKey("numerically_equal"), Is.False);
+            Assert.That(Text(nothing, "identity"), Is.EqualTo("undecided"));
+            Assert.That(Issues(nothing), Has.Member("There is no point at which both sides have a value."));
+        }
+    }
+
+    [Test]
+    public async Task TellsRealFromComplexNumbers()
+    {
+        var real = await Compute(SymbolicOperation.CHECK_IDENTITY, "sqrt(x^2) = abs(x)", domain: Domain.Real);
+        var complex = await Compute(SymbolicOperation.CHECK_IDENTITY, "sqrt(x^2) = abs(x)", domain: Domain.Complex);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(real, "identity"), Is.Not.EqualTo("refuted"));
+            Assert.That(Text(complex, "domain"), Is.EqualTo("complex"));
+            Assert.That(Text(complex, "identity"), Is.EqualTo("refuted"));
+        }
+    }
+
+    [TestCase("x + 1")]
+    [TestCase("x < 2")]
+    [TestCase("x = 1 and y < 2")]
+    [TestCase("(x < 1) = (x > 2)")]
+    public void AnIdentityIsASingleEquation(string expression) => Assert.That(async () => await Compute(SymbolicOperation.CHECK_IDENTITY, expression, domain: Domain.Real), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' is not a single equation, such as (x + 1)^2 = x^2 + 2*x + 1, which the operation 'check_identity' takes."));
+
+    [Test]
+    public void ReadsTheDomainOfAnIdentity()
+    {
+        var real = ComputeSymbolicallyTool.ReadRequest(Arguments("""{"operation": "check_identity", "expression": "x = x", "domain": "real"}"""));
+        var complex = ComputeSymbolicallyTool.ReadRequest(Arguments("""{"operation": "check_identity", "expression": "x = x", "domain": "complex"}"""));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(real.Domain, Is.EqualTo(Domain.Real));
+            Assert.That(complex.Domain, Is.EqualTo(Domain.Complex));
         }
     }
 
@@ -383,7 +590,7 @@ public sealed class ComputeSymbolicallyToolTests
     [Test]
     public async Task ExecutesThroughTheComputationService()
     {
-        var tool = new ComputeSymbolicallyTool(SERVICE);
+        var tool = new ComputeSymbolicallyTool(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance);
         var result = await tool.ExecuteAsync(Arguments("""{"operation": "factor", "expression": "x^2 - 5*x + 6"}"""), null!);
         Assert.That(result.JsonContent!["result"]!.GetValue<string>(), Is.EqualTo("(x - 3) * (x - 2)"));
     }
@@ -391,7 +598,7 @@ public sealed class ComputeSymbolicallyToolTests
     [Test]
     public void TellsTheModelNothingAboutTheLibrary()
     {
-        var definition = new ComputeSymbolicallyTool(SERVICE).GetDefinition();
+        var definition = new ComputeSymbolicallyTool(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance).GetDefinition();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(definition.SystemPromptInstructions, Does.Not.Contain("AngouriMath"), "A model would take the name for something it may call or look up.");

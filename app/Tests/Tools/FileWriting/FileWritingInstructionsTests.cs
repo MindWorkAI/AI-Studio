@@ -50,7 +50,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
             new CreateDocumentTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, null!, null!, NullLogger<CreateDocumentTool>.Instance),
             new CreateTableTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new CalculateTool(computationService),
-            new ComputeSymbolicallyTool(computationService),
+            new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
             new SearchToolsTool(),
         ];
 
