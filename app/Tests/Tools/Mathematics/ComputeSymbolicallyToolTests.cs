@@ -375,7 +375,7 @@ public sealed class ComputeSymbolicallyToolTests
         {
             Assert.That(tooMany["solutions"]!.AsArray(), Has.Count.EqualTo(150));
             Assert.That(Text(tooMany, "verification"), Is.EqualTo("not_possible"));
-            Assert.That(Issues(tooMany).Single(), Does.Match("^The tool checked the first [0-9]+ solutions only"), "The size decides, never the time, so that the answer is the same on every computer.");
+            Assert.That(Issues(tooMany).Single(), Does.Match("^The tool did not check the solutions from number [0-9]+ on, since there are too many\\.$"), "The size decides, never the time, so that the answer is the same on every computer.");
             Assert.That(result["solutions"]!.AsArray(), Has.Count.EqualTo(40));
             Assert.That(Text(result, "verification"), Is.EqualTo("passed"));
         }

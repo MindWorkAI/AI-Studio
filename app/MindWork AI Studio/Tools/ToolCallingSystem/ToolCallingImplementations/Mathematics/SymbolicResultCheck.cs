@@ -89,7 +89,7 @@ internal sealed class SymbolicResultCheck(List<string> issues, ILogger logger)
         if (this.remainingSolutionNodes <= 0)
         {
             if (!this.leftOutSolutions)
-                issues.Add($"The tool checked the first {number - 1} solutions only, since there are too many.");
+                issues.Add($"The tool did not check the solutions from number {number} on, since there are too many.");
 
             this.leftOutSolutions = true;
             return SymbolicVerification.NOT_POSSIBLE;
