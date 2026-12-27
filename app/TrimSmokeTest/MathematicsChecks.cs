@@ -161,12 +161,44 @@ public static class MathematicsChecks
             ["verification"] = "passed",
         });
 
+        //
+        // Each way to prove an identity: exactly, by the rules of AngouriMath, and by simplifying the difference; and a refutation:
+        //
+        Expect(failures, "prove (x + 1)^2 = x^2 + 2*x + 1", Symbolic(SymbolicOperation.CHECK_IDENTITY, "(x + 1)^2 = x^2 + 2*x + 1", domain: Domain.Real), new()
+        {
+            ["identity"] = "proved",
+        });
+
+        Expect(failures, "prove sin(x)^2 + cos(x)^2 = 1", Symbolic(SymbolicOperation.CHECK_IDENTITY, "sin(x)^2 + cos(x)^2 = 1", domain: Domain.Complex), new()
+        {
+            ["identity"] = "proved",
+        });
+
+        Expect(failures, "prove e^(x + y) = e^x * e^y", Symbolic(SymbolicOperation.CHECK_IDENTITY, "e^(x + y) = e^x * e^y", domain: Domain.Real), new()
+        {
+            ["identity"] = "proved_under_conditions",
+        });
+
+        Expect(failures, "prove 1 + tan(x)^2 = 1/cos(x)^2", Symbolic(SymbolicOperation.CHECK_IDENTITY, "1 + tan(x)^2 = 1/cos(x)^2", domain: Domain.Real), new()
+        {
+            ["identity"] = "proved_under_conditions",
+            ["condition"] = "not cos(x) = 0 and not cos(x) ^ 2 = 0",
+        });
+
+        Expect(failures, "refute sqrt(x^2) = x", Symbolic(SymbolicOperation.CHECK_IDENTITY, "sqrt(x^2) = x", domain: Domain.Real), new()
+        {
+            ["identity"] = "refuted",
+            ["counterexample/x"] = "-3/7",
+            ["left"] = "0.428571428571429",
+            ["right"] = "-0.428571428571429",
+        });
+
         return failures;
     }
 
     private static Func<JsonObject> Calculation(string expression, int digits) => () => SERVICE.ComputeAsync(token => CalculateTool.Calculate(expression, digits, token)).GetAwaiter().GetResult();
 
-    private static Func<JsonObject> Symbolic(SymbolicOperation operation, string expression, string? lowerBound = null, string? upperBound = null, string? approach = null) => () => SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, null, 1, lowerBound, upperBound, approach, ApproachFrom.BothSides))).GetAwaiter().GetResult();
+    private static Func<JsonObject> Symbolic(SymbolicOperation operation, string expression, string? lowerBound = null, string? upperBound = null, string? approach = null, Domain? domain = null) => () => SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, null, 1, lowerBound, upperBound, approach, ApproachFrom.BothSides, domain), NullLogger.Instance)).GetAwaiter().GetResult();
 
     /// <summary>
     /// Runs a computation and compares the values of its result with the expected ones.

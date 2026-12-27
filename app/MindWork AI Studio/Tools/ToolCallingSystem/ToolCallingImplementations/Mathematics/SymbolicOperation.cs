@@ -12,4 +12,5 @@ public enum SymbolicOperation
     INTEGRATE,
     LIMIT,
     SOLVE,
+    CHECK_IDENTITY,
 }

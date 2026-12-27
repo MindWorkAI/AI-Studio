@@ -47,6 +47,7 @@ public sealed class ToolSearchIndexTests
     /// </summary>
     private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
     {
+        ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu bestimmen, Gleichungen zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, direkt auf Ihrem Computer geprüft.",
         ["render_chart"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt.",
     };
 
@@ -78,6 +79,8 @@ public sealed class ToolSearchIndexTests
     [TestCase("how many unread emails", "count_mails")]
     [TestCase("create an Excel spreadsheet", "create_table")]
     [TestCase("solve an equation", "compute_symbolically")]
+    [TestCase("prove that two formulas are equal", "compute_symbolically")]
+    [TestCase("prove an identity", "compute_symbolically")]
     [TestCase("transcribe an interview", "transcribe_media")]
     [TestCase("find files by name", "find_files")]
     [TestCase("look at a photo", "read_image")]
@@ -119,6 +122,8 @@ public sealed class ToolSearchIndexTests
     [TestCase("Zahlen als Balkendiagramm zeigen", "render_chart")]
     [TestCase("Liniendiagramm der Umsätze", "render_chart")]
     [TestCase("Kreisdiagramme", "render_chart")]
+    [TestCase("beweisen, dass zwei Formeln gleich sind", "compute_symbolically")]
+    [TestCase("eine Identität beweisen", "compute_symbolically")]
     public void TheBestToolForAGermanQueryComesFirst(string query, string expectedToolId)
     {
         using (Assert.EnterMultipleScope())

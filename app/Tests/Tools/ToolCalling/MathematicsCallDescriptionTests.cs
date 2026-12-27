@@ -19,7 +19,7 @@ public sealed class MathematicsCallDescriptionTests
 {
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
     private static readonly CalculateTool CALCULATE = new(SERVICE);
-    private static readonly ComputeSymbolicallyTool COMPUTE_SYMBOLICALLY = new(SERVICE);
+    private static readonly ComputeSymbolicallyTool COMPUTE_SYMBOLICALLY = new(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance);
 
     [TestCase("""{"expression":"547 / 57576"}""", "The AI wants to calculate '[547 / 57576]' to [20] significant digits.")]
     [TestCase("""{"expression":"integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15","digits":50}""", "The AI wants to calculate '[integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15]' to [50] significant digits.")]
@@ -46,6 +46,8 @@ public sealed class MathematicsCallDescriptionTests
     [TestCase("""{"operation":"limit","expression":"1/x","approach":"0","direction":"right"}""", "The AI wants the limit of '[1/x]' as its only variable approaches '[0]'. The variable is to approach the point from the right, from larger values.")]
     [TestCase("""{"operation":"solve","expression":"x^2 = 2","variable":"x"}""", "The AI wants to solve '[x^2 = 2]' for '[x]'.")]
     [TestCase("""{"operation":"solve","expression":"x^2 = 2"}""", "The AI wants to solve '[x^2 = 2]' for its only variable.")]
+    [TestCase("""{"operation":"check_identity","expression":"sqrt(x^2) = x","domain":"real"}""", "The AI wants to prove or refute '[sqrt(x^2) = x]' for all real numbers.")]
+    [TestCase("""{"operation":"check_identity","expression":"sqrt(x^2) = x","domain":"complex"}""", "The AI wants to prove or refute '[sqrt(x^2) = x]' for all complex numbers.")]
     public void EveryOperationIsNamedWithWhatChangesItsResult(string argumentsJson, string expected)
     {
         var description = ComputeSymbolicallyTool.DescribeRequest(ComputeSymbolicallyTool.ReadRequest(Arguments(argumentsJson)));
