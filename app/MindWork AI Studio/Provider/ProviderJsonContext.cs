@@ -87,6 +87,9 @@ namespace AIStudio.Provider;
 [JsonSerializable(typeof(ChatCompletionFunctionTool))]
 [JsonSerializable(typeof(ResponsesFunctionTool))]
 [JsonSerializable(typeof(ResponsesFunctionCallOutputItem))]
+[JsonSerializable(typeof(ResponsesAdditionalToolsItem))]
+[JsonSerializable(typeof(AnthropicToolResultContent))]
+[JsonSerializable(typeof(AnthropicToolReferenceResultContent))]
 
 // The lists of models:
 [JsonSerializable(typeof(OpenAIModelsResponse), TypeInfoPropertyName = "OpenAIModelsResponse")]

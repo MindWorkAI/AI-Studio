@@ -204,6 +204,7 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
         {
             var adapter = new ResponsesToolCallingAdapter(
                 chatModel,
+                modelProfile,
                 baseInput,
                 additionalApiParameters,
                 offer,

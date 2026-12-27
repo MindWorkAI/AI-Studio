@@ -66,6 +66,11 @@ public sealed record ModelProfileChange
     public SystemPromptRole? SystemPromptRole { get; init; }
 
     /// <summary>
+    /// How the model gets a further tool in the middle of an answer, or null to leave it as it was.
+    /// </summary>
+    public ToolLoading? ToolLoading { get; init; }
+
+    /// <summary>
     /// Applies this change to a profile.
     /// </summary>
     /// <remarks>
@@ -92,5 +97,6 @@ public sealed record ModelProfileChange
         Images = this.Images ?? profile.Images,
         StrictTools = this.StrictTools ?? profile.StrictTools,
         SystemPromptRole = this.SystemPromptRole ?? profile.SystemPromptRole,
+        ToolLoading = this.ToolLoading ?? profile.ToolLoading,
     };
 }

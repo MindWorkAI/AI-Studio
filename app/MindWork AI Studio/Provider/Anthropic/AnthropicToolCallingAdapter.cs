@@ -23,12 +23,17 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
     ILogger logger) : IToolCallingProviderAdapter
 {
     /// <summary>
-    /// The tools of every request of this conversation, each as strict as the model allows.
+    /// The tools of the next request, each as strict as the model allows.
     /// </summary>
-    private readonly IList<AnthropicTool> offeredTools = OfferTools(chatModel, modelProfile, offer, logger);
+    /// <remarks>
+    /// The newer models refuse a request once the list changed after they thought about it. For them, the list
+    /// holds every tool of the answer from the start and stays as it is.
+    /// </remarks>
+    private IList<AnthropicTool> offeredTools = OfferTools(chatModel, modelProfile, offer.ToolsAtStart, modelProfile.ToolLoading is ToolLoading.DEFERRED_TOOLS ? offer.DeferredTools : [], logger);
 
     private readonly List<IMessageBase> internalMessages = [];
-    private readonly List<AnthropicToolResultContent> pendingToolResults = [];
+    private readonly List<object> pendingToolResults = [];
+    private readonly List<SubContentText> pendingTexts = [];
     private readonly List<string> recordedRequestTexts = [];
     private AnthropicResponse? lastResponse;
 
@@ -48,8 +53,9 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
         //
         if (this.pendingToolResults.Count > 0)
         {
-            this.internalMessages.Add(new AnthropicToolResultMessage([..this.pendingToolResults]));
+            this.internalMessages.Add(new AnthropicToolResultMessage([..this.pendingToolResults, ..this.pendingTexts]));
             this.pendingToolResults.Clear();
+            this.pendingTexts.Clear();
         }
 
         //
@@ -168,9 +174,42 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
             this.recordedRequestTexts.Add(content);
     }
 
-    private static IList<AnthropicTool> OfferTools(Model chatModel, ModelProfile modelProfile, ToolOffer offer, ILogger logger)
+    /// <inheritdoc />
+    /// <remarks>
+    /// A model which knows deferred tools has the tools in its list already, so the result only refers
+    /// to them. What it should read about them stands behind all results of the round, since a text
+    /// between two results is refused.
+    /// </remarks>
+    public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools)
     {
-        var tools = offer.ToolsAtStart.Select(tool => ProviderToolAdapters.ToAnthropicTool(tool.Definition)).ToList();
+        if (modelProfile.ToolLoading is not ToolLoading.DEFERRED_TOOLS)
+        {
+            this.offeredTools = OfferTools(chatModel, modelProfile, offer.ToolsInContext, [], logger);
+            this.RecordToolResult(callId, content);
+            return;
+        }
+
+        this.pendingToolResults.Add(new AnthropicToolReferenceResultContent
+        {
+            ToolUseId = callId,
+            Content = [..loadedTools.Select(tool => new AnthropicToolReference { ToolName = tool.Definition.Function.Name })],
+        });
+
+        if (string.IsNullOrWhiteSpace(content))
+            return;
+
+        this.pendingTexts.Add(new SubContentText(SubContentType.TEXT, content));
+        this.recordedRequestTexts.Add(content);
+    }
+
+    private static IList<AnthropicTool> OfferTools(Model chatModel, ModelProfile modelProfile, IReadOnlyList<RunnableTool> visibleTools, IReadOnlyList<RunnableTool> deferredTools, ILogger logger)
+    {
+        List<AnthropicTool> tools =
+        [
+            ..visibleTools.Select(tool => ProviderToolAdapters.ToAnthropicTool(tool.Definition)),
+            ..deferredTools.Select(tool => ProviderToolAdapters.ToAnthropicTool(tool.Definition) with { DeferLoading = true }),
+        ];
+
         var offeredTools = AnthropicStrictToolBudget.Apply(tools, modelProfile.StrictTools);
         var toolsBeyondLimits = tools.Zip(offeredTools).Where(x => x.First.Strict && !x.Second.Strict).Select(x => x.Second.Name).ToList();
         if (toolsBeyondLimits.Count > 0)

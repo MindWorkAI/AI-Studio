@@ -186,5 +186,7 @@ public sealed class ReplacedFileLoopTests : ToolRegistryTestBase
 
         /// <inheritdoc />
         public void RecordToolResult(string callId, string content, bool isError = false) => this.RecordedResults.Add(content);
+
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.RecordedResults.Add(content);
     }
 }

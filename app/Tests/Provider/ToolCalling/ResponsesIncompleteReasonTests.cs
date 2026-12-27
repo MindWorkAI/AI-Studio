@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Models;
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Tools.ToolCallingSystem;
@@ -158,6 +159,7 @@ public sealed class ResponsesIncompleteReasonTests
     /// <param name="rounds">The payloads of each round.</param>
     private static ResponsesToolCallingAdapter Adapter(List<string> requests, params string[][] rounds) => new(
         new Model("test-model", null),
+        ModelProfile.UNKNOWN,
         [],
         new Dictionary<string, object>(),
         ToolOffer.EMPTY,

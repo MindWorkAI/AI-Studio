@@ -793,6 +793,8 @@ public sealed class ToolCallingLoopTests
         
         /// <inheritdoc />
         public void RecordToolResult(string callId, string content, bool isError = false) => this.Recordings.Add($"result:{callId}");
+
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.Recordings.Add($"loaded:{callId}");
     }
 
     /// <summary>

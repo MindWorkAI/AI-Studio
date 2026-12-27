@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Models;
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Tests.Serialization;
@@ -243,7 +244,7 @@ public sealed class ResponsesToolCallingAdapterTests
     private static ResponsesToolCallingAdapter Adapter(params string[][] rounds)
     {
         var nextRound = 0;
-        return new(new Model("gpt-5", null), [], new Dictionary<string, object>(), ToolOffer.EMPTY, (_, streamEnd, token) => ScriptedStream.Lines(rounds[nextRound++], streamEnd, token));
+        return new(new Model("gpt-5", null), ModelProfile.UNKNOWN, [], new Dictionary<string, object>(), ToolOffer.EMPTY, (_, streamEnd, token) => ScriptedStream.Lines(rounds[nextRound++], streamEnd, token));
     }
 
     /// <summary>
@@ -253,13 +254,23 @@ public sealed class ResponsesToolCallingAdapterTests
     /// <param name="requests">Gets the JSON of every request.</param>
     /// <param name="apiParameters">The additional API parameters from the settings of the provider.</param>
     /// <param name="rounds">The payloads of each round.</param>
-    private static ResponsesToolCallingAdapter RecordingAdapter(List<string> requests, Dictionary<string, object> apiParameters, params string[][] rounds)
+    private static ResponsesToolCallingAdapter RecordingAdapter(List<string> requests, Dictionary<string, object> apiParameters, params string[][] rounds) => RecordingAdapter(requests, ModelProfile.UNKNOWN, ToolOffer.Direct([new(JsonSampleRequests.Tool(), null!)]), apiParameters, rounds);
+
+    /// <summary>
+    /// Builds an adapter of a conversation with the given tools, whose requests are answered by the given rounds, one after
+    /// another, and kept as they are sent.
+    /// </summary>
+    /// <param name="requests">Gets the JSON of every request.</param>
+    /// <param name="modelProfile">What is known about the model.</param>
+    /// <param name="offer">The tools of the conversation. The adapter only reads how they are defined and never runs one.</param>
+    /// <param name="apiParameters">The additional API parameters from the settings of the provider.</param>
+    /// <param name="rounds">The payloads of each round.</param>
+    private static ResponsesToolCallingAdapter RecordingAdapter(List<string> requests, ModelProfile modelProfile, ToolOffer offer, Dictionary<string, object> apiParameters, params string[][] rounds)
     {
         var nextRound = 0;
         List<object> baseInput = [new TextMessage("You are a helpful assistant.", "developer"), new TextMessage("How is the weather?", "user")];
 
-        // The adapter only reads how the tool is defined and never runs it:
-        return new(new Model("gpt-5", null), baseInput, apiParameters, ToolOffer.Direct([new(JsonSampleRequests.Tool(), null!)]), (request, streamEnd, token) =>
+        return new(new Model("gpt-5", null), modelProfile, baseInput, apiParameters, offer, (request, streamEnd, token) =>
         {
             requests.Add(JsonSerializer.Serialize(request, ProviderJsonOptions.OPTIONS));
             return ScriptedStream.Lines(rounds[nextRound++], streamEnd, token);

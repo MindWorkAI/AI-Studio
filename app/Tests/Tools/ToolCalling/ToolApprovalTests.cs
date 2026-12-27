@@ -957,5 +957,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             this.RecordedResults.Add(content);
             this.RecordedErrors.Add(isError);
         }
+
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.RecordToolResult(callId, content);
     }
 }

@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using AIStudio.Models;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
@@ -13,11 +14,12 @@ namespace AIStudio.Provider.OpenAI;
 /// correlated by call ID. Unlike Chat Completions, the whole output of a round has to be sent
 /// back for the next one, reasoning items included, or the API refuses to continue.
 /// </remarks>
-public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> baseInput, IDictionary<string, object> apiParameters,
+public sealed class ResponsesToolCallingAdapter(Model chatModel, ModelProfile modelProfile, IList<object> baseInput, IDictionary<string, object> apiParameters,
     ToolOffer offer,
     Func<ResponsesAPIRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync) : IToolCallingProviderAdapter
 {
     private readonly List<object> internalItems = [];
+    private readonly List<object> pendingTools = [];
     private readonly List<string> recordedRequestTexts = [];
     private ResponsesResponse? lastResponse;
 
@@ -27,11 +29,25 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> b
     /// <summary>
     /// The tools offered to the model: our local functions.
     /// </summary>
-    private readonly IList<object> offeredTools = offer.ToolsAtStart.Select(x => (object)ProviderToolAdapters.ToResponsesTool(x.Definition)).ToList();
+    /// <remarks>
+    /// The newer models forget what they thought once the list changed. For them, a further tool arrives with an
+    /// item of the conversation, and the list stays as it is.
+    /// </remarks>
+    private IList<object> offeredTools = ToResponsesTools(offer.ToolsAtStart);
 
     /// <inheritdoc />
     public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
     {
+        //
+        // The tools loaded in the previous round come in behind all its results, where they keep their place. A second
+        // attempt at a round finds them there already and sends the same items again.
+        //
+        if (this.pendingTools.Count > 0)
+        {
+            this.internalItems.Add(new ResponsesAdditionalToolsItem { Tools = [..this.pendingTools] });
+            this.pendingTools.Clear();
+        }
+
         //
         // The final round only adds to the request of the round before. Newer models drop the reasoning items of the
         // earlier rounds, without any error, once the tools or an earlier message changed. So the tools stay, and the
@@ -136,4 +152,18 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> b
         if (!string.IsNullOrWhiteSpace(content))
             this.recordedRequestTexts.Add(content);
     }
+
+    /// <inheritdoc />
+    public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools)
+    {
+        this.RecordToolResult(callId, content);
+
+        var tools = ToResponsesTools(loadedTools);
+        if (modelProfile.ToolLoading is ToolLoading.INPUT_ITEM)
+            this.pendingTools.AddRange(tools);
+        else
+            this.offeredTools = [..this.offeredTools, ..tools];
+    }
+
+    private static List<object> ToResponsesTools(IReadOnlyList<RunnableTool> tools) => tools.Select(tool => (object)ProviderToolAdapters.ToResponsesTool(tool.Definition)).ToList();
 }

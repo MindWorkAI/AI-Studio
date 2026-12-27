@@ -33,9 +33,9 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
     private const string EMPTY_ARGUMENTS = "{}";
 
     /// <summary>
-    /// The tools offered to the model.
+    /// The tools offered to the model, the loaded ones at the end.
     /// </summary>
-    private readonly IList<object> offeredTools = offer.ToolsAtStart.Select(x => (object)ProviderToolAdapters.ToChatCompletionTool(x.Definition, enforcesStrictToolSchemas)).ToList();
+    private IList<object> offeredTools = ToChatCompletionTools(offer.ToolsAtStart, enforcesStrictToolSchemas);
 
     private readonly List<IMessageBase> internalMessages = [];
     private readonly List<string> recordedRequestTexts = [];
@@ -144,6 +144,17 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
         this.Record(content);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The list of tools is the only way this API has. A server which caches the beginning of a request
+    /// reads it anew once, because the tools stand in front of the conversation.
+    /// </remarks>
+    public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools)
+    {
+        this.offeredTools = [..this.offeredTools, ..ToChatCompletionTools(loadedTools, enforcesStrictToolSchemas)];
+        this.RecordToolResult(callId, content);
+    }
+
     /// <summary>
     /// Notes one piece of text as part of what the next round sends.
     /// </summary>
@@ -248,6 +259,8 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
 
         return preparedToolCalls;
     }
+
+    private static List<object> ToChatCompletionTools(IReadOnlyList<RunnableTool> tools, bool enforcesStrictToolSchemas) => tools.Select(tool => (object)ProviderToolAdapters.ToChatCompletionTool(tool.Definition, enforcesStrictToolSchemas)).ToList();
 
     private readonly record struct PreparedChatCompletionToolCall(ChatCompletionToolCall ToolCall, bool IsValid);
 }
