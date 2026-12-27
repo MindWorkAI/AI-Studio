@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using AIStudio.Chat;
 using AIStudio.Dialogs;
 using AIStudio.Settings;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Tools;
@@ -939,7 +940,9 @@ public static partial class WorkspaceBehaviour
             Directory.CreateDirectory(chatDirectory);
 
             FinalizeStagedAttachments(chat, chatDirectory);
+            ChatCalculationResults.TakeStagedFiles(chat, chatDirectory, LOG);
             await StoreChatFilesAsync(chat, chatDirectory);
+            ChatCalculationResults.DeleteFilesWithoutReference(chat, chatDirectory, LOG);
 
             var lastEditTime = File.GetLastWriteTimeUtc(Path.Join(chatDirectory, "thread.json"));
             await UpdateCacheAfterChatStored(chat.WorkspaceId, chat.ChatId, chatDirectory, chat.Name, lastEditTime);
@@ -1004,12 +1007,13 @@ public static partial class WorkspaceBehaviour
     }
 
     /// <summary>
-    /// Copies a chat into a new chat of the same workspace, including its managed transcript files.
+    /// Copies a chat into a new chat of the same workspace, including its managed transcript files and
+    /// its stored calculation results.
     /// </summary>
     /// <remarks>
     /// A caller which wants the copy to differ from the original, such as compressing a chat, see
     /// ChatCompression.TurnIntoContinuation, changes it before anything of it is written: only the
-    /// transcripts the changed copy still refers to are copied, and the copy reaches the disk only
+    /// files the changed copy still refers to are copied, and the copy reaches the disk only
     /// once, as it is meant to be. When the change fails, nothing of the copy stays behind.
     /// </remarks>
     /// <param name="sourceChat">The chat to copy. Its own files and state stay untouched.</param>
@@ -1029,6 +1033,7 @@ public static partial class WorkspaceBehaviour
         {
             reshape?.Invoke(copiedChat);
             CopyManagedAttachments(copiedChat, targetDirectory);
+            ChatCalculationResults.CopyFiles(sourceChat, copiedChat, targetDirectory);
 
             //
             // Storing is skipped instead of failing when the chat lock cannot be taken. For a copy
@@ -1190,7 +1195,9 @@ public static partial class WorkspaceBehaviour
             movedChat.WorkspaceId = targetWorkspaceId;
             
             FinalizeStagedAttachments(movedChat, targetDirectory);
+            ChatCalculationResults.TakeStagedFiles(movedChat, targetDirectory, LOG);
             await StoreChatFilesAsync(movedChat, targetDirectory);
+            ChatCalculationResults.DeleteFilesWithoutReference(movedChat, targetDirectory, LOG);
 
             var lastEditTime = File.GetLastWriteTimeUtc(Path.Join(targetDirectory, "thread.json"));
             await UpdateCacheAfterChatMoved(sourceWorkspaceId, targetWorkspaceId, chat.ChatId, targetDirectory, movedChat.Name, lastEditTime);
@@ -1586,7 +1593,8 @@ public static partial class WorkspaceBehaviour
             ForgetChatSemaphore(workspaceId, chatId);
         }
 
-        // What the chat received goes with it:
+        // What the chat received and computed goes with it:
+        ChatCalculationResults.DeleteStagedFiles(chatId, LOG);
         await ChatProvenance.ForgetChatsAsync([chatId]);
         return true;
     }
@@ -1618,7 +1626,10 @@ public static partial class WorkspaceBehaviour
 
         await RemoveWorkspaceFromCacheAsync(workspaceId);
         foreach (var chatId in chatIds)
+        {
             ForgetChatSemaphore(workspaceId, chatId);
+            ChatCalculationResults.DeleteStagedFiles(chatId, LOG);
+        }
 
         // What its chats received goes with them:
         await ChatProvenance.ForgetChatsAsync(chatIds);
