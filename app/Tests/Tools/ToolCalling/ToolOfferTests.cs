@@ -75,7 +75,7 @@ public sealed class ToolOfferTests : ToolRegistryTestBase
         Assert.That(Ids(loaded), Is.EqualTo(new[] { FIRST_TOOL_ID }));
     }
 
-    private static ToolOffer OfferWithSearch() => ToolOffer.WithSearch(Tool(SEARCH_TOOL_ID), [Tool(DIRECT_TOOL_ID)], [Tool(FIRST_TOOL_ID), Tool(SECOND_TOOL_ID)]);
+    private static ToolOffer OfferWithSearch() => ToolOffer.WithSearch(Tool(SEARCH_TOOL_ID), [Tool(DIRECT_TOOL_ID)], [Tool(FIRST_TOOL_ID), Tool(SECOND_TOOL_ID)], []);
 
     private static RunnableTool Tool(string toolId)
     {

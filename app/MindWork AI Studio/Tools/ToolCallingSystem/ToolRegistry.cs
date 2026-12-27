@@ -1,9 +1,11 @@
 using System.Collections.Frozen;
 using System.Text.Json;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -992,17 +994,17 @@ public sealed class ToolRegistry
     }
 
     /// <summary>
-    /// What a request offers the model, see ToolOffer.
+    /// The tools the model may call in a request, whether it gets them right away or has to load them first, see GetOfferAsync.
     /// </summary>
     /// <param name="context">The request being prepared.</param>
     /// <param name="selectedToolIds">The tools or collections selected for the request.</param>
     /// <param name="mayRunTools">Whether the request may run tools at all, as its caller decides.</param>
     /// <param name="token">The cancellation token of the request.</param>
-    /// <returns>The offer, empty when the request offers no tool.</returns>
-    public async Task<ToolOffer> GetOfferAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default) => ToolOffer.Direct(await this.GetRunnableToolsAsync(context, selectedToolIds, mayRunTools, token));
+    /// <returns>The runnable tools, with their definitions as offered in this request.</returns>
+    public async Task<IReadOnlyList<RunnableTool>> GetRunnableToolsAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default) => (await this.GetOfferAsync(context, selectedToolIds, mayRunTools, token)).Tools;
 
     /// <summary>
-    /// The tools a request offers the model, each with the function it offers in this request.
+    /// What a request offers the model: its tools, each with the function it offers in this request, and a search when they are too many.
     /// </summary>
     /// <remarks>
     /// Model capabilities are not a parameter on purpose: they are read from the given provider,
@@ -1011,14 +1013,16 @@ public sealed class ToolRegistry
     /// The candidates are the tools of the selected collections and every tool which offers itself
     /// from the context of the chat, see ToolActivation. Each one passes the same checks, and only
     /// then is it asked what it offers in this request, see IToolImplementation.ResolveFunctionAsync
-    /// and IToolImplementation.ResolveSystemPromptInstructionsAsync.
+    /// and IToolImplementation.ResolveSystemPromptInstructionsAsync.<br/><br/>
+    /// Whether the model has to search its tools is decided before they are asked, because the answer
+    /// changes how they word their instructions, see ToolResolutionContext.SearchesTools.
     /// </remarks>
     /// <param name="context">The request being prepared.</param>
     /// <param name="selectedToolIds">The tools or collections selected for the request.</param>
     /// <param name="mayRunTools">Whether the request may run tools at all, as its caller decides.</param>
     /// <param name="token">The cancellation token of the request.</param>
-    /// <returns>The runnable tools, with their definitions as offered in this request.</returns>
-    public async Task<IReadOnlyList<RunnableTool>> GetRunnableToolsAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default)
+    /// <returns>The offer, empty when the request offers no tool.</returns>
+    public async Task<ToolOffer> GetOfferAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default)
     {
         var provider = context.Provider;
         var component = context.Component;
@@ -1026,7 +1030,7 @@ public sealed class ToolRegistry
         if (!this.settingsManager.AreToolsEnabled())
         {
             this.logger.LogDebug("Tool calling is skipped because tools are disabled by managed configuration.");
-            return [];
+            return ToolOffer.EMPTY;
         }
 
         //
@@ -1037,14 +1041,14 @@ public sealed class ToolRegistry
         if (!mayRunTools)
         {
             this.logger.LogDebug("Tool calling is skipped for component '{Component}' because its tool selection is hidden and no assistant rule names the tools.", component);
-            return [];
+            return ToolOffer.EMPTY;
         }
 
         var toolCallingAvailability = provider.GetToolCallingAvailability();
         if (!toolCallingAvailability.IsAvailable)
         {
             this.logger.LogDebug("Tool calling is unavailable for provider '{Provider}' with model '{ModelId}': {Reason}", provider.InstanceName, provider.Model.Id, toolCallingAvailability.Message);
-            return [];
+            return ToolOffer.EMPTY;
         }
 
         var snapshot = this.currentSnapshot;
@@ -1103,7 +1107,13 @@ public sealed class ToolRegistry
         // which others the request may offer, and its instructions name no tool the model does
         // not get:
         //
-        var resolutionContext = context with { CandidateToolIds = candidates.Select(candidate => candidate.Definition.Id).ToHashSet(StringComparer.Ordinal) };
+        var loadedToolIds = GetLoadedToolIds(context.ChatThread);
+        var selectedCandidateIds = candidates.Select(candidate => candidate.Definition).Where(definition => definition.Activation is ToolActivation.SELECTION).Select(definition => definition.Id).ToList();
+        var resolutionContext = context with
+        {
+            CandidateToolIds = candidates.Select(candidate => candidate.Definition.Id).ToHashSet(StringComparer.Ordinal),
+            SearchesTools = SearchesTools(snapshot, provider, selectedCandidateIds, loadedToolIds),
+        };
 
         var result = new List<RunnableTool>(candidates.Count);
         foreach (var (definition, implementation) in candidates)
@@ -1113,7 +1123,87 @@ public sealed class ToolRegistry
                 result.Add(new RunnableTool(offeredDefinition, implementation));
         }
 
-        return result;
+        return resolutionContext.SearchesTools
+            ? await this.CreateOfferWithSearchAsync(snapshot, result, loadedToolIds, resolutionContext, token)
+            : ToolOffer.Direct(result);
+    }
+
+    /// <summary>
+    /// Whether the model has to search the selected tools of a request instead of getting all of them right away.
+    /// </summary>
+    /// <remarks>
+    /// Tools which offer themselves from the context of the chat do not count: the model gets them either way. Once every
+    /// selected tool is loaded, there is nothing left to search.
+    /// </remarks>
+    /// <param name="snapshot">The registered tools.</param>
+    /// <param name="provider">The provider, whose model has the context window.</param>
+    /// <param name="selectedToolIds">The selected tools which passed every check.</param>
+    /// <param name="loadedToolIds">The tools the model loaded earlier in this chat.</param>
+    private static bool SearchesTools(ToolRegistrySnapshot snapshot, AIStudio.Settings.Provider provider, IReadOnlyCollection<string> selectedToolIds, IReadOnlyCollection<string> loadedToolIds)
+    {
+        if (snapshot.GetDefinition(ToolSelectionRules.SEARCH_TOOLS_TOOL_ID) is not { Activation: ToolActivation.HARNESS } || selectedToolIds.All(loadedToolIds.Contains))
+            return false;
+
+        return snapshot.EstimateTokens(selectedToolIds) > ToolSearchRules.GetThreshold(provider.GetModelProfile().Context);
+    }
+
+    /// <summary>
+    /// The tools the model loaded earlier in a chat, in the order of loading, each followed by those which come along with it.
+    /// </summary>
+    /// <remarks>
+    /// A tool may have been switched off since, so whoever reads them still has to check which of them the request offers.
+    /// </remarks>
+    private static IReadOnlyList<string> GetLoadedToolIds(ChatThread chatThread) => chatThread.LoadedToolIds
+        .SelectMany(toolId => ToolSelectionRules.GetToolsLoadedAlong(toolId).Prepend(toolId))
+        .Distinct(StringComparer.Ordinal)
+        .ToList();
+
+    /// <summary>
+    /// Offers the search, the tools which offer themselves, and those the model loaded before. The model has to load all others.
+    /// </summary>
+    /// <remarks>
+    /// The loaded tools come last and in the order of loading, so a tool loaded meanwhile only makes the list longer, and
+    /// the prompt cache of a provider keeps working.
+    /// </remarks>
+    /// <param name="snapshot">The registered tools.</param>
+    /// <param name="tools">The tools of the request.</param>
+    /// <param name="loadedToolIds">The tools the model loaded earlier in this chat.</param>
+    /// <param name="context">The request being prepared.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    private async Task<ToolOffer> CreateOfferWithSearchAsync(ToolRegistrySnapshot snapshot, IReadOnlyList<RunnableTool> tools, IReadOnlyList<string> loadedToolIds, ToolResolutionContext context, CancellationToken token)
+    {
+        var searchableTools = tools
+            .Where(tool => tool.Definition.Activation is ToolActivation.SELECTION)
+            .Select(tool => ToolSearchEntry.Of(tool, snapshot.CollectionsById.GetValueOrDefault(snapshot.GetCollectionId(tool.Definition.Id))))
+            .ToList();
+
+        // The tools which were left to load may offer nothing in this request:
+        if (searchableTools.All(tool => loadedToolIds.Contains(tool.ToolId, StringComparer.Ordinal)))
+            return ToolOffer.Direct(tools);
+
+        var definition = snapshot.GetDefinition(ToolSelectionRules.SEARCH_TOOLS_TOOL_ID)!;
+        var implementation = snapshot.GetImplementation(definition)!;
+        if (await this.ResolveAsync(definition, implementation, context with { SearchableTools = searchableTools }, token) is not { } offeredDefinition)
+            return ToolOffer.Direct(tools);
+
+        var loadedTools = loadedToolIds.Select(toolId => tools.FirstOrDefault(tool => tool.Definition.Id.Equals(toolId, StringComparison.Ordinal))).OfType<RunnableTool>().ToList();
+        var directTools = tools
+            .Where(tool => tool.Definition.Activation is ToolActivation.CONTEXT && !ToolSelectionRules.ServesAnotherTool(tool.Definition.Id))
+            .Concat(loadedTools)
+            .ToList();
+
+        var directToolIds = directTools.Select(tool => tool.Definition.Id).ToHashSet(StringComparer.Ordinal);
+        var deferredTools = tools.Where(tool => !directToolIds.Contains(tool.Definition.Id)).ToList();
+        this.logger.LogInformation(
+            "The model '{ModelId}' has to search the tools of this request. ToolCount={ToolCount}, LoadedToolCount={LoadedToolCount}, DeferredToolCount={DeferredToolCount}, EstimatedTokens={EstimatedTokens}, Threshold={Threshold}",
+            context.Provider.Model.Id,
+            tools.Count,
+            loadedTools.Count,
+            deferredTools.Count,
+            snapshot.EstimateTokens(searchableTools.Select(tool => tool.ToolId).ToList()),
+            ToolSearchRules.GetThreshold(context.Provider.GetModelProfile().Context));
+
+        return ToolOffer.WithSearch(new RunnableTool(offeredDefinition, implementation), directTools, deferredTools, searchableTools);
     }
 
     /// <summary>

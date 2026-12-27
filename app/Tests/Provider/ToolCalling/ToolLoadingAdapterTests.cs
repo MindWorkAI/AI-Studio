@@ -296,7 +296,7 @@ public sealed class ToolLoadingAdapterTests
 
     private static bool IsAdditionalToolsItem(JsonElement item) => item.TryGetProperty("type", out var type) && type.GetString() is "additional_tools";
 
-    private static ToolOffer Offer() => ToolOffer.WithSearch(Tool(SEARCH_TOOL), [], [Tool(FIRST_TOOL), Tool(SECOND_TOOL)]);
+    private static ToolOffer Offer() => ToolOffer.WithSearch(Tool(SEARCH_TOOL), [], [Tool(FIRST_TOOL), Tool(SECOND_TOOL)], []);
 
     /// <summary>
     /// A tool the adapters only read the definition of, and never run.

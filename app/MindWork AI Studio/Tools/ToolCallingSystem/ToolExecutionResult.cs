@@ -16,8 +16,9 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// <remarks>
 /// ToolResultHostFilter.FilterAsync builds a new result from a filtered one and copies every
 /// property by name. A new property has to be copied there as well, or a tool whose result the host
-/// filters loses it, see ToolResultFiltering.BY_HOST. Attachments is the one it leaves out on
-/// purpose, since their text would reach the model without passing the filter.
+/// filters loses it, see ToolResultFiltering.BY_HOST. It leaves out two on purpose: Attachments, since
+/// their text would reach the model without passing the filter, and LoadedToolIds, since only a tool
+/// of AI Studio loads others.
 /// </remarks>
 public sealed class ToolExecutionResult
 {
@@ -128,6 +129,11 @@ public sealed class ToolExecutionResult
     /// ToolInvocationTrace.ComputedFormulas.
     /// </remarks>
     public int ComputedFormulas { get; init; }
+
+    /// <summary>
+    /// The tools the model gets to know with this result. Only Search Tools loads any, see ToolLoadingCalls.
+    /// </summary>
+    public IReadOnlyList<string> LoadedToolIds { get; init; } = [];
 
     public string ToModelContent()
     {

@@ -67,6 +67,11 @@ public sealed record ToolCallOutcome(string Content, ToolInvocationTrace Trace)
     public IReadOnlyList<KnownFileContent> KnownFileContents { get; init; } = [];
 
     /// <summary>
+    /// The tools the model gets to know with the result, see ToolExecutionResult.LoadedToolIds.
+    /// </summary>
+    public IReadOnlyList<string> LoadedToolIds { get; init; } = [];
+
+    /// <summary>
     /// How many characters of the result count against ToolSelectionRules.MAX_TOOL_RESULT_CHARACTERS.
     /// </summary>
     /// <remarks>

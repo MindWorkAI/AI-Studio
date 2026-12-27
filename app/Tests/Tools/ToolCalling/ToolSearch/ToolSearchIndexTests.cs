@@ -1,7 +1,7 @@
 using System.Text;
-using System.Text.Json;
 
 using AIStudio.Settings;
+using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -47,18 +47,14 @@ public sealed class ToolSearchIndexTests
     public void CreateIndex()
     {
         var collections = ToolsOfTheApp.CreateCollections();
-        this.index = new ToolSearchIndex(ToolsOfTheApp.CreateTools(new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!).Select(tool =>
+        var tools = ToolsOfTheApp.CreateTools(new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!)
+            .Select(tool => new RunnableTool(tool.GetDefinition(), tool))
+            .Where(tool => tool.Definition.Activation is not ToolActivation.HARNESS);
+
+        this.index = new ToolSearchIndex(tools.Select(tool =>
         {
-            var definition = tool.GetDefinition();
-            var collection = collections.FirstOrDefault(candidate => candidate.GetDefinition().ToolIds.Contains(definition.Id));
-            return new ToolSearchEntry
-            {
-                ToolId = definition.Id,
-                FunctionName = definition.Function.Name,
-                DisplayNames = [GERMAN_NAMES[definition.Id]],
-                Descriptions = [definition.Function.DescriptionForLLM, tool.GetDescription(), ..ParameterNames(definition.Function.Parameters)],
-                CollectionTexts = collection is null ? [] : [collection.GetDisplayName(), collection.GetDescription(), collection.GetDefinition().DescriptionForLLM],
-            };
+            var collection = collections.FirstOrDefault(candidate => candidate.GetDefinition().ToolIds.Contains(tool.Definition.Id));
+            return ToolSearchEntry.Of(tool, collection is null ? null : new(collection.GetDefinition(), collection)) with { DisplayNames = [GERMAN_NAMES[tool.Definition.Id]] };
         }));
     }
 
@@ -153,6 +149,4 @@ public sealed class ToolSearchIndexTests
     {
         Assert.That(new ToolSearchIndex([]).Search("read_file"), Is.Empty);
     }
-
-    private static IEnumerable<string> ParameterNames(JsonElement parameters) => parameters.TryGetProperty("properties", out var properties) ? properties.EnumerateObject().Select(property => property.Name) : [];
 }

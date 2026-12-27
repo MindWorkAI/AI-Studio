@@ -293,6 +293,10 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         foreach (var definition in definitions)
             RenderDefinition(text, definition, registry.GetCollectionId(definition.Id), registry.GetImplementation(definition.ImplementationKey)!);
 
+        text.AppendLineLF("## Definitions which only a harness offers");
+        foreach (var definition in tools.Select(tool => tool.GetDefinition()).Where(definition => definition.Activation is ToolActivation.HARNESS))
+            RenderDefinition(text, definition, registry.GetCollectionId(definition.Id), registry.GetImplementation(definition.ImplementationKey)!);
+
         text.AppendLineLF("## Definitions per component");
         foreach (var component in Enum.GetValues<AIStudio.Tools.Components>())
             text.AppendLineLF($"{component}: {string.Join(", ", registry.GetDefinitionsForComponent(component).Select(definition => definition.Id))}");

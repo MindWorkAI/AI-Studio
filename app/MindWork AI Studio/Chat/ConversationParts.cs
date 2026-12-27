@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -141,7 +139,7 @@ public sealed record ConversationParts
         // what the cache is for.
         //
         foreach (var definition in toolDefinitions ?? [])
-            texts.Add(Describe(definition));
+            texts.Add(definition.Function.ToCountableText());
 
         if (thread is not null)
         {
@@ -198,27 +196,6 @@ public sealed record ConversationParts
             DraftDocuments = draftDocuments,
             DraftImages = draftImages,
         };
-    }
-
-    /// <summary>
-    /// What one tool costs the request it is offered in.
-    /// </summary>
-    /// <remarks>
-    /// Its name, what it tells the model it does, and the arguments it takes -- that is what the
-    /// provider adapters put into the tool list of the request body. The wire shape differs
-    /// between the APIs: they name the fields differently, and a strict schema is rewritten for
-    /// the OpenAI ones. None of that changes the length by an amount which matters next to a
-    /// conversation, and the number is reported as an estimate anyway.
-    /// </remarks>
-    /// <param name="definition">The tool as it was declared.</param>
-    /// <returns>The text to count for it.</returns>
-    private static string Describe(ToolDefinition definition)
-    {
-        var parameters = definition.Function.Parameters.ValueKind is JsonValueKind.Undefined
-            ? string.Empty
-            : definition.Function.Parameters.GetRawText();
-
-        return $"{definition.Function.Name}{definition.Function.DescriptionForLLM}{parameters}";
     }
 
     /// <summary>

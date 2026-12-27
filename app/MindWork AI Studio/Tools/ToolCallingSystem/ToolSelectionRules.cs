@@ -33,6 +33,7 @@ public static class ToolSelectionRules
     public const string CREATE_TABLE_TOOL_ID = "create_table";
     public const string CREATE_FILES_COLLECTION_ID = "create_files";
     public const string DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID = "describe_document_template";
+    public const string SEARCH_TOOLS_TOOL_ID = "search_tools";
 
     /// <summary>
     /// The tools which bring another one along when somebody selects them, because they do half their work without it.
@@ -48,6 +49,38 @@ public static class ToolSelectionRules
         [SEARCH_CONFLUENCE_TOOL_ID] = READ_WEB_PAGE_TOOL_ID,
         [CREATE_TABLE_TOOL_ID] = CALCULATE_TOOL_ID,
     }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The tools which offer themselves only next to another one, by the ID of that tool.
+    /// </summary>
+    /// <remarks>
+    /// Nobody selects them, so COMPANION_TOOL_IDS cannot name them. When the model searches its tools, they are loaded
+    /// together with the tool they serve and are left out of the request until then, unlike any other tool which offers
+    /// itself from the context of a chat.
+    /// </remarks>
+    private static readonly FrozenDictionary<string, string> TOOLS_SERVING_ANOTHER_ONE = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [CREATE_DOCUMENT_TOOL_ID] = DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID,
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The tools which a tool brings along when the model loads it, see ToolLoad.
+    /// </summary>
+    /// <param name="toolId">The tool the model loads.</param>
+    /// <returns>The IDs of the other tools, whether the request offers them or not.</returns>
+    public static IEnumerable<string> GetToolsLoadedAlong(string toolId)
+    {
+        if (COMPANION_TOOL_IDS.TryGetValue(toolId, out var companionToolId))
+            yield return companionToolId;
+
+        if (TOOLS_SERVING_ANOTHER_ONE.TryGetValue(toolId, out var servingToolId))
+            yield return servingToolId;
+    }
+
+    /// <summary>
+    /// Whether a tool offers itself only next to another one, see TOOLS_SERVING_ANOTHER_ONE.
+    /// </summary>
+    public static bool ServesAnotherTool(string toolId) => TOOLS_SERVING_ANOTHER_ONE.Values.Contains(toolId, StringComparer.Ordinal);
 
     /// <summary>
     /// The entries of the tool selection which work with the folders the user chose for a chat, in the order in which
@@ -101,14 +134,39 @@ public static class ToolSelectionRules
     /// Writes the usage policy of the tools a request offers, for the system prompt.
     /// </summary>
     /// <remarks>
-    /// Each tool gets a section of its own. A collection with instructions gets one more, once, where
-    /// its first tool would stand, and the sections of its tools follow it in the order of the
-    /// collection. The text depends on nothing but the definitions and their order, so the same tools
-    /// write the same text, and the prompt cache of a provider keeps working.
+    /// The text depends on nothing but the definitions and their order, so the same tools write the
+    /// same text, and the prompt cache of a provider keeps working.
     /// </remarks>
     /// <param name="definitions">The tools a request offers.</param>
     /// <returns>The policy, or an empty string when no tool has instructions.</returns>
     public static string BuildToolPolicyPrompt(IEnumerable<ToolDefinition> definitions)
+    {
+        var policySections = BuildPolicySections(definitions, FrozenSet<string>.Empty);
+        if (policySections.Count == 0)
+            return string.Empty;
+
+        var toolPolicyPrompt = $"""
+                            # Tool usage instructions:
+                            You have multiple tools available. Each tool has a different purpose and usage policy. Choose wisely and if you are not sure, always ask the user for clarification. You must follow the usage policy of each tool to ensure accurate and reliable results. Here are the usage policies for each tool:
+
+                            {string.Join("\n\n", policySections)}
+                            """;
+
+        return toolPolicyPrompt;
+    }
+
+    /// <summary>
+    /// Writes the usage policy of each tool which has instructions.
+    /// </summary>
+    /// <remarks>
+    /// Each tool gets a section of its own. A collection with instructions gets one more, once, where
+    /// its first tool would stand, and the sections of its tools follow it in the order of the
+    /// collection.
+    /// </remarks>
+    /// <param name="definitions">The tools.</param>
+    /// <param name="knownCollectionIds">The collections whose instructions the model has already. Their tools still get their own sections.</param>
+    /// <returns>The sections, each with its heading.</returns>
+    internal static IReadOnlyList<string> BuildPolicySections(IEnumerable<ToolDefinition> definitions, IReadOnlySet<string> knownCollectionIds)
     {
         var instructedTools = GetInstructedTools(definitions);
         var allSections = new List<string>(instructedTools.Count);
@@ -124,25 +182,16 @@ public static class ToolSelectionRules
             if (!writtenCollectionIds.Add(collectionPrompt.CollectionId))
                 continue;
 
-            allSections.Add($"## Tool collection `{collectionPrompt.CollectionId}`\n{collectionPrompt.Instructions.Trim()}");
+            if (!knownCollectionIds.Contains(collectionPrompt.CollectionId))
+                allSections.Add($"## Tool collection `{collectionPrompt.CollectionId}`\n{collectionPrompt.Instructions.Trim()}");
+
             allSections.AddRange(instructedTools
                 .Where(member => GetCollectionPrompt(member)?.CollectionId == collectionPrompt.CollectionId && !string.IsNullOrWhiteSpace(member.SystemPromptInstructions))
                 .OrderBy(member => GetPositionInCollection(collectionPrompt, member))
                 .Select(GetPolicySection));
         }
 
-        var policySections = allSections.Distinct(StringComparer.Ordinal).ToList();
-        if (policySections.Count == 0)
-            return string.Empty;
-
-        var toolPolicyPrompt = $"""
-                            # Tool usage instructions:
-                            You have multiple tools available. Each tool has a different purpose and usage policy. Choose wisely and if you are not sure, always ask the user for clarification. You must follow the usage policy of each tool to ensure accurate and reliable results. Here are the usage policies for each tool:
-
-                            {string.Join("\n\n", policySections)}
-                            """;
-
-        return toolPolicyPrompt;
+        return allSections.Distinct(StringComparer.Ordinal).ToList();
     }
 
     private static string GetPolicySection(ToolDefinition tool) => $"## Tool `{tool.Function.Name}`\n{tool.SystemPromptInstructions.Trim()}";

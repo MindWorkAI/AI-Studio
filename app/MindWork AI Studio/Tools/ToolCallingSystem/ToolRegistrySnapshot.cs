@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 
 using AIStudio.Provider;
+using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -26,6 +27,21 @@ internal sealed class ToolRegistrySnapshot(FrozenDictionary<string, ToolDefiniti
     /// The state before the first build, which knows no tool.
     /// </summary>
     public static readonly ToolRegistrySnapshot EMPTY = new(FrozenDictionary<string, ToolDefinition>.Empty, FrozenDictionary<string, IToolImplementation>.Empty, FrozenDictionary<string, RegisteredCollection>.Empty, FrozenDictionary<string, string>.Empty);
+
+    /// <summary>
+    /// How many characters each tool adds to a request, with its function and its instructions.
+    /// </summary>
+    /// <remarks>
+    /// Measured once per build, since the registered definitions never change. What a tool adds in a request, such as the
+    /// names of the folders it reaches, does not count: whether the model has to search its tools is decided before the
+    /// tools are asked.
+    /// </remarks>
+    private readonly FrozenDictionary<string, int> charactersByToolId = definitionsById.ToFrozenDictionary(entry => entry.Key, entry => entry.Value.Function.ToCountableText().Length + entry.Value.SystemPromptInstructions.Length, StringComparer.Ordinal);
+
+    /// <summary>
+    /// How many characters the instructions of each declared collection add to a request with at least one of its tools.
+    /// </summary>
+    private readonly FrozenDictionary<string, int> charactersByCollectionId = collectionsById.ToFrozenDictionary(entry => entry.Key, entry => entry.Value.Definition.SystemPromptInstructions.Length, StringComparer.Ordinal);
 
     public FrozenDictionary<string, ToolDefinition> DefinitionsById => definitionsById;
 
@@ -63,6 +79,15 @@ internal sealed class ToolRegistrySnapshot(FrozenDictionary<string, ToolDefiniti
     public IReadOnlyList<string> GetToolIdsOfCollection(string collectionId) => this.CollectionsById.TryGetValue(collectionId, out var collection)
         ? collection.Definition.ToolIds
         : [collectionId];
+
+    /// <summary>
+    /// Estimates the tokens some tools take in a request which brings all of them along.
+    /// </summary>
+    /// <param name="toolIds">The IDs of the tools.</param>
+    /// <returns>The estimate, with the instructions of each collection counted once.</returns>
+    public int EstimateTokens(IReadOnlyCollection<string> toolIds) => ToolSearchRules.EstimateTokens(
+        toolIds.Sum(toolId => this.charactersByToolId.GetValueOrDefault(toolId)) +
+        toolIds.Select(this.GetCollectionId).Distinct(StringComparer.Ordinal).Sum(collectionId => this.charactersByCollectionId.GetValueOrDefault(collectionId)));
 
     /// <summary>
     /// The IDs which stand for a collection in the settings: its own first, then those of its tools.

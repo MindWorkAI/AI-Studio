@@ -1,3 +1,5 @@
+using AIStudio.Tools.ToolCallingSystem.ToolSearch;
+
 namespace AIStudio.Tools.ToolCallingSystem;
 
 /// <summary>
@@ -16,15 +18,16 @@ public sealed class ToolOffer
     /// <summary>
     /// The offer of a request without tools.
     /// </summary>
-    public static readonly ToolOffer EMPTY = new([], null, [], []);
+    public static readonly ToolOffer EMPTY = new([], null, [], [], []);
 
-    private ToolOffer(IReadOnlyList<RunnableTool> tools, RunnableTool? searchTool, IReadOnlyList<RunnableTool> toolsAtStart, IReadOnlyList<RunnableTool> deferredTools)
+    private ToolOffer(IReadOnlyList<RunnableTool> tools, RunnableTool? searchTool, IReadOnlyList<RunnableTool> toolsAtStart, IReadOnlyList<RunnableTool> deferredTools, IReadOnlyList<ToolSearchEntry> searchableTools)
     {
         this.Tools = tools;
         this.SearchTool = searchTool;
         this.ToolsAtStart = toolsAtStart;
         this.DeferredTools = deferredTools;
         this.ToolsInContext = toolsAtStart;
+        this.SearchableTools = searchableTools;
     }
 
     /// <summary>
@@ -32,7 +35,7 @@ public sealed class ToolOffer
     /// </summary>
     /// <param name="tools">The tools of the request.</param>
     /// <returns>The offer.</returns>
-    public static ToolOffer Direct(IReadOnlyList<RunnableTool> tools) => new(tools, null, tools, []);
+    public static ToolOffer Direct(IReadOnlyList<RunnableTool> tools) => new(tools, null, tools, [], []);
 
     /// <summary>
     /// Offers some tools right away, and a search for the others.
@@ -40,8 +43,9 @@ public sealed class ToolOffer
     /// <param name="searchTool">The search.</param>
     /// <param name="directTools">The tools the model gets with the first request.</param>
     /// <param name="deferredTools">The tools the model has to find first.</param>
+    /// <param name="searchableTools">What the search knows about the tools it reaches, loaded or not.</param>
     /// <returns>The offer.</returns>
-    public static ToolOffer WithSearch(RunnableTool searchTool, IReadOnlyList<RunnableTool> directTools, IReadOnlyList<RunnableTool> deferredTools) => new([..directTools, ..deferredTools], searchTool, [searchTool, ..directTools], deferredTools);
+    public static ToolOffer WithSearch(RunnableTool searchTool, IReadOnlyList<RunnableTool> directTools, IReadOnlyList<RunnableTool> deferredTools, IReadOnlyList<ToolSearchEntry> searchableTools) => new([..directTools, ..deferredTools], searchTool, [searchTool, ..directTools], deferredTools, searchableTools);
 
     /// <summary>
     /// Every tool the model may call in this answer, whether it knows the tool already or has to find it first. Without the search.
@@ -52,6 +56,11 @@ public sealed class ToolOffer
     /// The search for the deferred tools, or null when the model got every tool right away.
     /// </summary>
     public RunnableTool? SearchTool { get; }
+
+    /// <summary>
+    /// What the search knows about the tools it reaches. Holds the loaded ones as well, but none which offers itself.
+    /// </summary>
+    public IReadOnlyList<ToolSearchEntry> SearchableTools { get; }
 
     /// <summary>
     /// What the model gets with the first request: the search, when there is one, and the tools it may call right away.
@@ -81,6 +90,12 @@ public sealed class ToolOffer
     public RunnableTool? Find(string functionName) => this.SearchTool is not null && this.SearchTool.Definition.Function.Name.Equals(functionName, StringComparison.Ordinal)
         ? this.SearchTool
         : this.Tools.FirstOrDefault(tool => tool.Definition.Function.Name.Equals(functionName, StringComparison.Ordinal));
+
+    /// <summary>
+    /// The tool with this ID, whether the model knows it already or not, or null when this answer does not offer it.
+    /// </summary>
+    /// <param name="toolId">The ID of the tool.</param>
+    public RunnableTool? Get(string toolId) => this.Tools.FirstOrDefault(tool => tool.Definition.Id.Equals(toolId, StringComparison.Ordinal));
 
     /// <summary>
     /// Whether the model knows a tool by now.

@@ -70,6 +70,9 @@ public static class BflThreadFactory
         {
             thread.ApprovedToolCollectionIds = new(approvedToolCollectionIds, StringComparer.Ordinal);
             thread.ApprovedToolIds = new(StringComparer.Ordinal);
+
+            // No allowance, but the hidden copy and the conversation have nothing to do with each other here either:
+            thread.LoadedToolIds = [];
         }
 
         thread.SystemPrompt = systemPrompt;

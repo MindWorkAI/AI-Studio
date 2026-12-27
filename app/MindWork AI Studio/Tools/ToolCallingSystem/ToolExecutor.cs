@@ -239,12 +239,23 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <exception cref="ToolExecutionBlockedException">The tool may not run now.</exception>
     private static void CheckMayRun(IToolImplementation implementation, ChatThread chatThread)
     {
+        if (GetBlockReason(implementation, chatThread) is { } reason)
+            throw new ToolExecutionBlockedException(reason);
+    }
+
+    /// <summary>
+    /// Why a tool may not run now, although it was offered when the request began, see CheckMayRun.
+    /// </summary>
+    /// <param name="implementation">The tool.</param>
+    /// <param name="chatThread">The chat.</param>
+    /// <returns>The reason, for the user and the model, or null when the tool may run.</returns>
+    internal static string? GetBlockReason(IToolImplementation implementation, ChatThread chatThread)
+    {
         var outboundDataRestriction = chatThread.RequiredOutboundDataRestriction;
         if (!ToolSelectionRules.IsOutboundDataAllowed(outboundDataRestriction.Restriction, implementation))
-            throw new ToolExecutionBlockedException(outboundDataRestriction.GetToolBlockedMessage(Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>().ConfigurationData));
+            return outboundDataRestriction.GetToolBlockedMessage(Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>().ConfigurationData);
 
-        if (!implementation.IsAvailable)
-            throw new ToolExecutionBlockedException(TB("This tool is no longer available, so AI Studio did not run it."));
+        return implementation.IsAvailable ? null : TB("This tool is no longer available, so AI Studio did not run it.");
     }
 
     /// <summary>
@@ -466,6 +477,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 Provider = provider,
                 ProviderSettings = providerSettings ?? AIStudio.Settings.Provider.NONE,
                 OfferedToolDefinitions = offer.Tools.Select(tool => tool.Definition).ToList(),
+                Offer = offer,
                 KnownFileContents = knownFileContents ?? new(),
                 ToolCallId = toolCallId,
                 SettingsManager = settingsManager,
@@ -515,6 +527,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 ReturnedWebAddresses = result.WebAddressesCountAsGiven ? FindReturnedWebAddresses(result, document.RootElement) : [],
                 Attachments = result.Attachments,
                 KnownFileContents = result.KnownFileContents,
+                LoadedToolIds = result.LoadedToolIds,
             };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

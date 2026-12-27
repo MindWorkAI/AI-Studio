@@ -42,6 +42,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.SearXNG;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.Staan;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.Tavily;
+using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 using AIStudio.Tools.Web;
 
 using Microsoft.AspNetCore.Components.Server.Circuits;
@@ -248,6 +249,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, CreateTableTool>();
         builder.Services.AddSingleton<IToolCollection, FileWritingToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, DescribeDocumentTemplateTool>();
+        builder.Services.AddSingleton<IToolImplementation, SearchToolsTool>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();

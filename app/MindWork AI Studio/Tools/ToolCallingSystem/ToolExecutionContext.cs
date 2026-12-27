@@ -45,6 +45,14 @@ public sealed class ToolExecutionContext
     public IReadOnlyList<ToolDefinition> OfferedToolDefinitions { get; init; } = [];
 
     /// <summary>
+    /// The tools of the answer, for Search Tools, which finds the ones the model does not know yet.
+    /// </summary>
+    /// <remarks>
+    /// A tool reads it only. Which tools the model gets to know goes back through ToolExecutionResult.LoadedToolIds.
+    /// </remarks>
+    public ToolOffer Offer { get; init; } = ToolOffer.EMPTY;
+
+    /// <summary>
     /// What the model knows of the files of the user in this answer, because earlier calls read or wrote them.
     /// </summary>
     /// <remarks>

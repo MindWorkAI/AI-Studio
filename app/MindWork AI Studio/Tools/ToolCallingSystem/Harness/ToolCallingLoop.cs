@@ -51,6 +51,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         var hasStreamedTextBefore = false;
         var isFirstRound = true;
         var discardedAttempts = 0;
+        var loadingCalls = new ToolLoadingCalls(context, logger);
 
         while (true)
         {
@@ -289,7 +290,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     yield break;
                 }
 
-                if (toolCallCount > 0)
+                if (toolCallCount > 0 || loadingCalls.HasHandledCalls)
                 {
                     yield return WithoutAnswer(ToolCallingMessages.NoAnswerAfterToolCall);
                     yield break;
@@ -311,8 +312,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
             try
             {
+                loadingCalls.BeginRound();
                 var validToolNames = round.Calls
-                    .Where(call => call.IsValid)
+                    .Where(call => call.IsValid && !loadingCalls.Covers(call))
                     .Select(call => GetDisplayName(context, call.ToolName))
                     .ToList();
 
@@ -326,7 +328,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
                 foreach (var call in round.Calls)
                 {
-                    if (!call.IsValid)
+                    // Asked again for each call, since an earlier one may have restricted the chat, which keeps tools back:
+                    var isLoadingCall = loadingCalls.Covers(call);
+                    if (!call.IsValid && !isLoadingCall)
                     {
                         toolCallCount++;
                         var invalid = context.ToolExecutor.CreateInvalidToolCallResult(call.CallId, toolCallCount);
@@ -345,6 +349,16 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     if (callsUnavailableInstruction is not null)
                     {
                         adapter.RecordToolResult(call.CallId, callsUnavailableInstruction);
+                        await context.PublishPendingToolConversationAsync(adapter);
+                        continue;
+                    }
+
+                    // Such a call does nothing for the user, so it counts only when the model does not stop searching:
+                    if (isLoadingCall)
+                    {
+                        if (await loadingCalls.HandleAsync(adapter, call, token))
+                            toolCallCount++;
+
                         await context.PublishPendingToolConversationAsync(adapter);
                         continue;
                     }
