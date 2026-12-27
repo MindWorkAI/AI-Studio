@@ -65,6 +65,22 @@ public sealed class MathFormattingTests
     }
 
     [Test]
+    public void CountsTheDigitsOfComplexValuesTooSmallForADouble()
+    {
+        using var withoutDowncasting = MathS.Settings.DowncastingEnabled.Set(false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MathFormatting.CountMatchingDigits(Imaginary("1.0001e-400"), Imaginary("1.0002e-400"), 20), Is.EqualTo(4));
+            Assert.That(MathFormatting.CountMatchingDigits(Imaginary("1e-400"), Imaginary("-1e-400"), 20), Is.Zero, "As doubles, both are 0.");
+            Assert.That(MathFormatting.CountMatchingDigits(Imaginary("1e-400"), Imaginary("1e-400"), 20), Is.EqualTo(20));
+        }
+
+        return;
+
+        static Entity.Number.Complex Imaginary(string value) => Entity.Number.Complex.Create(Entity.Number.Integer.Zero, Entity.Number.Real.Create(EDecimal.FromString(value)));
+    }
+
+    [Test]
     public void RefusesAResultBeyondTheLimit()
     {
         var text = new string('1', MathLimits.MAX_RESULT_LENGTH + 1);

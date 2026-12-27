@@ -166,15 +166,16 @@ public static class MathFormatting
         var context = EContext.ForPrecision(20);
         var firstSize = first.RealPart.EDecimal.Abs().Add(first.ImaginaryPart.EDecimal.Abs(), context);
         var secondSize = second.RealPart.EDecimal.Abs().Add(second.ImaginaryPart.EDecimal.Abs(), context);
-        var scale = EDecimal.Max(firstSize, secondSize).ToDouble();
-        var distance = Distance(first, second);
-        if (!double.IsFinite(distance) || !double.IsFinite(scale))
+        var scale = EDecimal.Max(firstSize, secondSize);
+        var distance = NumericCheck.DistanceBetween(first, second, context);
+        if (!distance.IsFinite || !scale.IsFinite)
             return 0;
 
-        if (distance <= 0)
+        if (distance.IsZero)
             return maximum;
 
-        return (int)Math.Clamp(Math.Floor(-Math.Log10(distance / scale)), 0, maximum);
+        // As doubles, two values below about 1e-308 would both be 0, and so agree in every digit:
+        return (int)Math.Clamp(Math.Floor(-Math.Log10(distance.Divide(scale, context).ToDouble())), 0, maximum);
     }
 
     /// <summary>

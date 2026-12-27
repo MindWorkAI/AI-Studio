@@ -153,6 +153,46 @@ public sealed class CalculateToolTests
     }
 
     [Test]
+    public void DoesNotReportARoundedValueAsExact()
+    {
+        // AngouriMath takes values below 1e-16 for 0 while it simplifies, and values with more digits than it computes with for integers.
+        // The references are those of Python's decimal module:
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var (expression, reference) in new[]
+                     {
+                         ("1 + arccos(10^12/sqrt(10^24+1))", "1.0000000000009999999999999999999999996666666666667"),
+                         ("arccos(10^12/sqrt(10^24+1))", "9.9999999999999999999999966666666666666666666666687e-13"),
+                         ("2 + sin(1/10^20)", "2.00000000000000000001"),
+                         ("sin(1/10^60)", "1e-60"),
+                         ("polygamma(100, 1/3)", "-1.4429470060440445084593779236099267079621226146708e+206"),
+                     })
+            {
+                var result = Calculate(expression, 30);
+                Assert.That(result.ContainsKey("exact"), Is.False, expression);
+                Assert.That(RelativeError(result, reference), Is.LessThan(Math.Pow(10, 1 - result["digits"]!.GetValue<int>())), $"Every digit reported for {expression} is right.");
+                Assert.That(result["digits"]!.GetValue<int>(), Is.GreaterThanOrEqualTo(20), expression);
+            }
+        }
+    }
+
+    [Test]
+    public void StillReportsWhatIsExact()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var (expression, exact) in new[] { ("e^(i*pi) + 1", "0"), ("sin(pi)", "0"), ("sin(pi/6)", "1/2"), ("sqrt(2)^2", "2"), ("ln(e^3)", "3"), ("sin(1)^2 + cos(1)^2", "1"), ("(1+i)^2 / 2", "i"), ("arccos(1)", "0"), ("1/10^2000 - 1/10^2000", "0") })
+            {
+                var result = Calculate(expression, 40);
+                Assert.That(result.ContainsKey("exact"), Is.True, expression);
+                Assert.That(result["exact"]?.GetValue<string>(), Is.EqualTo(exact), expression);
+            }
+
+            Assert.That(Calculate("exp(-3000)").ContainsKey("exact"), Is.False, "The value is tiny, but not 0.");
+        }
+    }
+
+    [Test]
     public void IntegratesADefiniteIntegralNumerically()
     {
         var result = Calculate("integral(x^3/(e^x-1), x, 0, +oo)");

@@ -255,12 +255,9 @@ public sealed class IdentityPoints
     /// The exact value of a side at a point, or null when it was or may have been rounded.
     /// </summary>
     /// <remarks>
-    /// Only arithmetic with rational numbers is exact for certain. What AngouriMath returns does not tell: it gives
-    /// 10^159 + sin(1) at 100 digits as an integer, since none of these digits lies behind the decimal point.
+    /// Only arithmetic with rational numbers is exact for certain, see NumericEvaluator.IsExactArithmetic.
     /// </remarks>
-    private static Entity.Number.Complex? ExactValueOf(Entity substituted) => substituted.Nodes.All(IsExactArithmetic) ? NumericEvaluator.ExactValueOf(substituted) : null;
-
-    private static bool IsExactArithmetic(Entity node) => node is Entity.Number.Complex { RealPart: Entity.Number.Rational, ImaginaryPart: Entity.Number.Rational } or Entity.Sumf or Entity.Minusf or Entity.Mulf or Entity.Divf or Entity.Powf(_, Entity.Number.Integer);
+    private static Entity.Number.Complex? ExactValueOf(Entity substituted) => NumericEvaluator.IsExactArithmetic(substituted) ? NumericEvaluator.ExactValueOf(substituted) : null;
 
     /// <summary>
     /// Whether a part raises a negative number to a fraction with an odd denominator, such as 1/3.

@@ -13,8 +13,9 @@ namespace AIStudio.Tools.Mathematics;
 /// of its digits are certain.
 /// </summary>
 /// <remarks>
-/// A rational value stays exact, so 547 / 57576 comes back as that fraction. Every other value is
-/// evaluated twice, at ten and at twenty digits beyond those asked for, and only the digits both agree
+/// A rational value stays exact, so 547 / 57576 comes back as that fraction. AngouriMath also returns rounded
+/// values as if they were exact, so a value of anything but arithmetic counts as exact only once a computation
+/// with many digits agrees, see IsConfirmed. Every other value is evaluated twice, at ten and at twenty digits beyond those asked for, and only the digits both agree
 /// on are reported: AngouriMath rounds at every step, and a compound expression such as pi^4/15 loses
 /// its last digits at the precision asked for, see AngouriMathBehaviorTests.<br/><br/>
 /// A definite integral is integrated numerically, never by AngouriMath: its antiderivative may jump
@@ -44,6 +45,22 @@ public static class NumericEvaluator
     private const int BOUND_PRECISION = 30;
 
     /// <summary>
+    /// The precisions at which an exact value is compared with the expression it was computed from. The second one
+    /// finds a difference which the first one takes for rounding.
+    /// </summary>
+    private static readonly int[] CONFIRMATION_PRECISIONS = [100, 400];
+
+    /// <summary>
+    /// The size below which AngouriMath takes a value for 0 by itself.
+    /// </summary>
+    private static readonly EDecimal ZERO_RANGE_OF_LIBRARY = EDecimal.FromString("1E-16");
+
+    /// <summary>
+    /// The size below which an evaluation takes a value for 0, which is far below everything it can compute.
+    /// </summary>
+    private static readonly EDecimal ZERO_RANGE = EDecimal.FromString("1E-2000");
+
+    /// <summary>
     /// Evaluates an expression to a number.
     /// </summary>
     /// <param name="expression">The expression, read by MathExpressionReader.</param>
@@ -61,7 +78,7 @@ public static class NumericEvaluator
         var withPlaceholders = expression.Replace(node => node is Entity.Integralf integral ? Integrate(integral, integrals, issues, token) : node);
 
         var exact = integrals.Count == 0 ? ExactValueOf(expression) : null;
-        if (exact is not null && IsZero(exact) && MayBeTiny(expression, digits))
+        if (exact is not null && !IsConfirmed(expression, exact, digits))
             exact = null;
 
         if (exact is not null)
@@ -142,6 +159,10 @@ public static class NumericEvaluator
     /// <summary>
     /// The exact value of an expression when it is rational, or complex with rational parts.
     /// </summary>
+    /// <remarks>
+    /// The value may have been rounded unless the expression is exact arithmetic, see IsExactArithmetic:
+    /// AngouriMath gives 2 + sin(1/10^20) as 2.
+    /// </remarks>
     /// <param name="expression">The expression.</param>
     /// <returns>The exact value, or null for an expression without one.</returns>
     public static Entity.Number.Complex? ExactValueOf(Entity expression) => expression.InnerSimplified switch
@@ -150,6 +171,20 @@ public static class NumericEvaluator
         Entity.Number.Complex { RealPart: Entity.Number.Rational, ImaginaryPart: Entity.Number.Rational } complex => complex,
         _ => null,
     };
+
+    /// <summary>
+    /// Whether an expression holds nothing but rational numbers, or complex ones with rational parts, and arithmetic with them.
+    /// </summary>
+    /// <remarks>
+    /// Only then is what AngouriMath simplifies it to exact for certain. The value does not tell: AngouriMath gives
+    /// 10^159 + sin(1) at 100 digits as an integer, since none of these digits lies behind the decimal point.
+    /// </remarks>
+    /// <param name="expression">The expression.</param>
+    /// <returns>True, when the value of the expression is exact.</returns>
+    public static bool IsExactArithmetic(Entity expression) => expression.Nodes.All(node => node
+        is Entity.Number.Complex { RealPart: Entity.Number.Rational, ImaginaryPart: Entity.Number.Rational }
+        or Entity.Sumf or Entity.Minusf or Entity.Mulf or Entity.Divf
+        or Entity.Powf(_, Entity.Number.Integer));
 
     /// <summary>
     /// Integrates a definite integral numerically, and puts a variable of its own in its place.
@@ -235,17 +270,56 @@ public static class NumericEvaluator
     /// does without. Up to version 2.6.0, AngouriMath then rounded the quotient of two integers to as many decimal
     /// places as the precision has digits, so 21/10^50 vanished at 30 digits. The precision therefore grows by the
     /// leading zeros of the smallest fraction in the expression, up to MAX_PRECISION. Since version 2.7.0, the
-    /// quotient keeps its digits; the growth stays as a safeguard.
+    /// quotient keeps its digits; the growth stays as a safeguard.<br/><br/>
+    /// By default, it also takes every value below 1e-16 for 0, whatever the precision, and so arccos of a number
+    /// just below 1. This evaluation lowers that limit. It must not be lowered for simplifying: AngouriMath then
+    /// throws an OverflowException, even for sqrt(2)^2.
     /// </remarks>
     /// <param name="expression">The expression, without variables.</param>
     /// <param name="precision">How many significant digits to compute with, at least.</param>
     /// <returns>The value, which may be NaN or infinite.</returns>
-    public static Entity.Number.Complex EvaluateAt(Entity expression, int precision)
+    public static Entity.Number.Complex EvaluateAt(Entity expression, int precision) => EvaluateAt(expression, precision, ZERO_RANGE);
+
+    private static Entity.Number.Complex EvaluateAt(Entity expression, int precision, EDecimal zeroRange)
     {
         precision = Math.Min(precision + LeadingZerosOfFractions(expression), MAX_PRECISION);
         using var context = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(precision));
         using var withoutDowncasting = MathS.Settings.DowncastingEnabled.Set(false);
+        using var withZeroRange = MathS.Settings.PrecisionErrorZeroRange.Set(zeroRange);
         return expression.EvalNumerical();
+    }
+
+    /// <summary>
+    /// Whether the exact value AngouriMath gives for an expression is its value, and not a rounded one.
+    /// </summary>
+    /// <remarks>
+    /// While it simplifies, AngouriMath takes a value below 1e-16 for 0, so 2 + sin(1/10^20) becomes 2, and a value
+    /// with more digits before its decimal point than it computes with becomes an integer, as for polygamma(100, 1/3).
+    /// Here, the expression and its exact value are subtracted with many digits. When they differ, the digits of the
+    /// difference stay the same with a few more of them; rounding noise changes. A difference below about 1e-390
+    /// stays unnoticed.
+    /// </remarks>
+    private static bool IsConfirmed(Entity expression, Entity.Number.Complex exact, int digits)
+    {
+        if (IsExactArithmetic(expression))
+            return true;
+
+        if (IsZero(exact) && MayBeTiny(expression, digits))
+            return false;
+
+        var difference = expression - exact;
+        foreach (var precision in CONFIRMATION_PRECISIONS)
+        {
+            // As small as the last digits of this precision, it is taken for rounding:
+            var value = EvaluateAt(difference, precision);
+            if (IsZero(value) || LeadingZerosOf(value) >= precision - 1)
+                continue;
+
+            if (MathFormatting.CountMatchingDigits(value, EvaluateAt(difference, precision + GUARD_DIGITS), GUARD_DIGITS) >= GUARD_DIGITS / 2)
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -256,15 +330,16 @@ public static class NumericEvaluator
     /// A fraction that small, such as 1e-2000, leaves the 0 in doubt. Otherwise, a true 0, as for sin(pi),
     /// evaluates to rounding noise which changes with the precision, but a tiny value, as for exp(-3000), keeps
     /// its digits. Up to version 2.6.0, a quotient such as pi/10^1500 evaluated to 0 as well, since AngouriMath
-    /// rounded it to decimal places; such a 0 stands.
+    /// rounded it to decimal places; such a 0 stands.<br/><br/>
+    /// Both evaluations keep to the limit of AngouriMath below which a value is 0.
     /// </remarks>
     private static bool MayBeTiny(Entity expression, int digits)
     {
         if (LeadingZerosOfFractions(expression) > MAX_PRECISION - digits - 2 * GUARD_DIGITS)
             return true;
 
-        var value = EvaluateAt(expression, digits + GUARD_DIGITS);
-        var check = EvaluateAt(expression, digits + 2 * GUARD_DIGITS);
+        var value = EvaluateAt(expression, digits + GUARD_DIGITS, ZERO_RANGE_OF_LIBRARY);
+        var check = EvaluateAt(expression, digits + 2 * GUARD_DIGITS, ZERO_RANGE_OF_LIBRARY);
         return !IsZero(value) && MathFormatting.CountMatchingDigits(value, check, GUARD_DIGITS) >= GUARD_DIGITS / 2;
     }
 
