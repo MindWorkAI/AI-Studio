@@ -49,7 +49,7 @@ public sealed class ToolSearchIndexTests
     private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
     {
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu bestimmen, Gleichungen zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, direkt auf Ihrem Computer geprüft.",
-        ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren zu rechnen: sie zu addieren und zu skalieren, ihr Skalarprodukt oder Kreuzprodukt zu bilden und Längen, Abstände, Winkel und Projektionen zu bestimmen. Ergebnisse bleiben exakt und werden, wo möglich, direkt auf Ihrem Computer geprüft.",
+        ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren zu rechnen: sie zu addieren und zu skalieren, ihr Skalarprodukt oder Kreuzprodukt zu berechnen sowie Längen, Abstände, Winkel und Projektionen zu bestimmen. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner.",
         ["render_chart"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt.",
     };
 
