@@ -20928,6 +20928,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3019585985"] = "Test configurati
 -- Test configuration: nobody deployed this configuration. It is valid until you restart AI Studio.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3019585985::INFORMAL"] = "Test configuration: nobody deployed this configuration. It is valid until you restart AI Studio."
 
+-- We use this library to draw the charts in chats and in visual briefings. An exported visual briefing with charts contains a copy of it, so that its charts work without AI Studio.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3020210308"] = "We use this library to draw the charts in chats and in visual briefings. An exported visual briefing with charts contains a copy of it, so that its charts work without AI Studio."
+
 -- External HTTPS custom root certificates are configured but not active.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3021325354"] = "External HTTPS custom root certificates are configured but not active."
 
@@ -21152,9 +21155,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4229014037"] = "When transferrin
 
 -- Copies the status to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4291960437"] = "Copies the status to the clipboard"
-
--- Apache ECharts is embedded only in exported visual briefings that use supported data-driven charts.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T485678418"] = "Apache ECharts is embedded only in exported visual briefings that use supported data-driven charts."
 
 -- Open Log Viewer
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T551035563"] = "Open Log Viewer"
@@ -22388,12 +22388,6 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2708
 
 -- Unknown preview feature
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2722827307"] = "Unknown preview feature"
-
--- Charts: Let the AI show data as charts right in its answer
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299"] = "Charts: Let the AI show data as charts right in its answer"
-
--- Charts: Let the AI show data as charts right in its answer
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299::INFORMAL"] = "Charts: Let the AI show data as charts right in its answer"
 
 -- Transcription: Convert recordings and audio files into text
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T4247148645"] = "Transcription: Convert recordings and audio files into text"
@@ -27624,14 +27618,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- AI Studio sends the image to an AI model, which answers the question.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T756538864"] = "AI Studio sends the image to an AI model, which answers the question."
 
+-- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396"] = "Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer."
+
+-- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396::INFORMAL"] = "Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer."
+
+-- The AI wants to show the chart '{0}' in its answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T4123575043"] = "The AI wants to show the chart '{0}' in its answer."
+
 -- Charts
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T4150662984"] = "Charts"
-
--- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136"] = "Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer."
-
--- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136::INFORMAL"] = "Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer."
 
 -- (Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1004195615"] = "(Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed."

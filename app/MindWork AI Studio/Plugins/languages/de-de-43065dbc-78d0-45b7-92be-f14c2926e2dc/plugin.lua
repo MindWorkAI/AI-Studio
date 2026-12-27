@@ -20928,6 +20928,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3019585985"] = "Testkonfiguratio
 -- Test configuration: nobody deployed this configuration. It is valid until you restart AI Studio.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3019585985::INFORMAL"] = "Testkonfiguration: Niemand hat diese Konfiguration bereitgestellt. Bis du AI Studio neu startest, bleibt sie gültig."
 
+-- We use this library to draw the charts in chats and in visual briefings. An exported visual briefing with charts contains a copy of it, so that its charts work without AI Studio.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3020210308"] = "Wir verwenden diese Bibliothek, um Diagramme in Chats und visuellen Briefings darzustellen. Ein exportiertes visuelles Briefing mit Diagrammen enthält eine Kopie dieser Bibliothek, damit die Diagramme auch ohne AI Studio funktionieren."
+
 -- External HTTPS custom root certificates are configured but not active.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3021325354"] = "Externe benutzerdefinierte HTTPS-Stammzertifikate sind konfiguriert, aber nicht aktiv."
 
@@ -21152,9 +21155,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4229014037"] = "Beim Übertragen
 
 -- Copies the status to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4291960437"] = "Kopiert den Status in die Zwischenablage"
-
--- Apache ECharts is embedded only in exported visual briefings that use supported data-driven charts.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T485678418"] = "Apache ECharts ist nur in exportierten visuellen Briefings eingebettet, die unterstützte datengesteuerte Diagramme verwenden."
 
 -- Open Log Viewer
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T551035563"] = "Protokollanzeige öffnen"
@@ -22388,12 +22388,6 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2708
 
 -- Unknown preview feature
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2722827307"] = "Unbekannte Vorschaufunktion"
-
--- Charts: Let the AI show data as charts right in its answer
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299"] = "Diagramme: Die KI Daten direkt in ihrer Antwort als Diagramme darstellen lassen"
-
--- Charts: Let the AI show data as charts right in its answer
-UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T3133469299::INFORMAL"] = "Diagramme: Die KI Daten direkt in ihrer Antwort als Diagramme darstellen lassen"
 
 -- Transcription: Convert recordings and audio files into text
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T4247148645"] = "Transkription: Aufnahmen und Audiodateien in Text umwandeln"
@@ -27624,14 +27618,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- AI Studio sends the image to an AI model, which answers the question.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T756538864"] = "AI Studio sendet das Bild an ein KI-Modell, das die Frage beantwortet."
 
+-- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396"] = "Ermöglicht es der KI, Zahlen direkt in ihrer Antwort als Diagramm darzustellen, zum Beispiel als Balken-, Linien- oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Computer erstellt."
+
+-- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396::INFORMAL"] = "Ermöglicht es der KI, Zahlen direkt in ihrer Antwort als Diagramm darzustellen, zum Beispiel als Balken-, Linien- oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf deinem Computer erstellt."
+
+-- The AI wants to show the chart '{0}' in its answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T4123575043"] = "Die KI möchte das Diagramm „{0}“ in ihrer Antwort anzeigen."
+
 -- Charts
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T4150662984"] = "Diagramme"
-
--- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136"] = "Ermöglicht der KI, Daten direkt in ihrer Antwort als Diagramm zusammen mit einer Datentabelle anzuzeigen. Das Diagramm wird auf Ihrem Rechner erstellt."
-
--- Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T887917136::INFORMAL"] = "Ermöglicht der KI, Daten direkt in ihrer Antwort als Diagramm zusammen mit einer Datentabelle anzuzeigen. Das Diagramm wird auf deinem Rechner erstellt."
 
 -- (Optional) Overall timeout in seconds for reading the results right away, at most {0}. A result which is not read by then counts as failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CONFLUENCESEARCHTOOL::T1004195615"] = "(Optional) Gesamtzeitlimit in Sekunden für das sofortige Lesen der Ergebnisse, höchstens {0}. Ein Ergebnis, das bis dahin nicht gelesen wurde, gilt als fehlgeschlagen."
