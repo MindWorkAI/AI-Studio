@@ -69,6 +69,15 @@ public enum ProviderRequestFailureReason
     TOOLS_NOT_SUPPORTED,
 
     /// <summary>
+    /// The provider could not compile the schemas of the strict tools, because together they are too large.
+    /// </summary>
+    /// <remarks>
+    /// Deliberately without a user message of its own: the same request without strict mode goes through, so
+    /// the user only learns about it when that fails as well, in the words of the provider.
+    /// </remarks>
+    TOOL_SCHEMAS_TOO_LARGE,
+
+    /// <summary>
     /// The provider cannot create embeddings at all.
     /// </summary>
     EMBEDDINGS_NOT_SUPPORTED,

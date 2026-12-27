@@ -378,6 +378,25 @@ internal static class ToolArgumentReader
         TryGetArgument(arguments, propertyName, out var value) ? ReadItems(value, propertyName, JsonValueKind.Object, "a list of objects", expectation, whenLeftOut) : [];
 
     /// <summary>
+    /// Reads an optional list whose values only the tool can judge, such as numbers which may stand in quotes or not.
+    /// </summary>
+    /// <remarks>
+    /// Every value stays where it stands, also one which is there twice.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
+    /// <returns>The values in the order the model named them, which may be none, or null when it left the argument out.</returns>
+    /// <exception cref="ArgumentException">The argument is no list.</exception>
+    public static IReadOnlyList<JsonElement>? ReadOptionalValues(JsonElement arguments, string propertyName, string whenLeftOut)
+    {
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            return null;
+
+        return value.ValueKind is JsonValueKind.Array ? [..value.EnumerateArray()] : throw InvalidArgument(propertyName, value, "a list", whenLeftOut);
+    }
+
+    /// <summary>
     /// Reads a list of lists which the model always has to pass, such as the rows of a table.
     /// </summary>
     /// <remarks>

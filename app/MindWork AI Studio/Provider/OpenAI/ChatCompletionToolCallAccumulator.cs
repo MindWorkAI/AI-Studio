@@ -167,6 +167,11 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
         // The arguments are the one thing that is always appended, because that is how they come:
         if (!string.IsNullOrEmpty(toolCallDelta.Function?.Arguments))
             toolCall.Arguments.Append(toolCallDelta.Function.Arguments);
+
+        // A field without a value says nothing, and must not keep a later fragment from bringing one:
+        foreach (var (name, value) in toolCallDelta.AdditionalMetadata ?? new Dictionary<string, JsonElement>())
+            if (value.ValueKind is not JsonValueKind.Null)
+                toolCall.AdditionalMetadata.TryAdd(name, value);
     }
     
     /// <summary>
@@ -234,6 +239,8 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
         
         public StringBuilder Arguments { get; } = new();
 
+        public Dictionary<string, JsonElement> AdditionalMetadata { get; } = new(StringComparer.Ordinal);
+
         /// <summary>
         /// Builds the call in the shape a non-streamed answer would have carried it.
         /// </summary>
@@ -250,6 +257,7 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
         {
             Id = this.Id,
             Type = this.Type ?? "function",
+            AdditionalMetadata = this.AdditionalMetadata,
             Function = new ChatCompletionToolFunction
             {
                 Name = this.Name,

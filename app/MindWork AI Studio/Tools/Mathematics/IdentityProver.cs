@@ -49,6 +49,8 @@ public sealed class IdentityProver(Domain domain, bool acceptsConditions, ILogge
     /// </summary>
     private const int POINTS_BETWEEN_VARIABLES = 5;
 
+    private double remainingExactDigits = MathLimits.MAX_IDENTITY_DIGITS_PER_CALL;
+
     private int remainingNodes = MathLimits.MAX_IDENTITY_PROOF_NODES;
 
     private long remainingSteps = MathLimits.MAX_IDENTITY_PROOF_STEPS;
@@ -64,7 +66,7 @@ public sealed class IdentityProver(Domain domain, bool acceptsConditions, ILogge
     public IdentityProof Prove(Entity left, Entity right)
     {
         var points = new IdentityPoints(left, right, domain);
-        var exact = RationalIdentity.Decide(left, right);
+        var exact = RationalIdentity.Decide(left, right, ref this.remainingExactDigits);
         if (exact.Verdict is IdentityVerdict.PROVED)
             return points.HaveACommonValue() ? IdentityProof.PROVED : IdentityProof.UNDECIDED;
 

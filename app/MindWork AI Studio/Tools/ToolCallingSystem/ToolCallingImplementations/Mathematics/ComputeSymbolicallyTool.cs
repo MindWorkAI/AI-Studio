@@ -219,43 +219,27 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         var direction = ToolArgumentReader.ReadOptionalChoice(arguments, DIRECTION_ARGUMENT, DIRECTION_NAMES, "to approach from both sides");
         var domain = ToolArgumentReader.ReadOptionalChoice(arguments, DOMAIN_ARGUMENT, DOMAIN_NAMES, "for any operation but check_identity");
 
-        if (variable is not null && operation is SymbolicOperation.SIMPLIFY or SymbolicOperation.EXPAND or SymbolicOperation.FACTOR or SymbolicOperation.CHECK_IDENTITY)
-            throw NotUsed(VARIABLE_ARGUMENT, operationName);
-
+        var given = new OperationArguments(operationName);
+        given.RefuseUnused(VARIABLE_ARGUMENT, variable, operation is SymbolicOperation.DIFFERENTIATE or SymbolicOperation.INTEGRATE or SymbolicOperation.LIMIT or SymbolicOperation.SOLVE);
         if (variable is "")
             throw new ArgumentException($"Argument '{VARIABLE_ARGUMENT}' must name a variable, such as x, but was empty. Leave it out to take the only variable of the expression.");
 
-        if (order is not null && operation is not SymbolicOperation.DIFFERENTIATE)
-            throw NotUsed(ORDER_ARGUMENT, operationName);
-
+        given.RefuseUnused(ORDER_ARGUMENT, order, operation is SymbolicOperation.DIFFERENTIATE);
         if (order > MAX_ORDER)
             throw new ArgumentException($"Argument '{ORDER_ARGUMENT}' must be at most {MAX_ORDER}, but was {order}. Leave it out for the first derivative.");
 
-        if ((lowerBound is not null || upperBound is not null) && operation is not SymbolicOperation.INTEGRATE)
-            throw NotUsed(lowerBound is not null ? LOWER_BOUND_ARGUMENT : UPPER_BOUND_ARGUMENT, operationName);
-
+        given.RefuseUnused(LOWER_BOUND_ARGUMENT, lowerBound, operation is SymbolicOperation.INTEGRATE);
+        given.RefuseUnused(UPPER_BOUND_ARGUMENT, upperBound, operation is SymbolicOperation.INTEGRATE);
         if ((lowerBound is null) != (upperBound is null))
             throw new ArgumentException($"Argument '{(lowerBound is null ? UPPER_BOUND_ARGUMENT : LOWER_BOUND_ARGUMENT)}' needs argument '{(lowerBound is null ? LOWER_BOUND_ARGUMENT : UPPER_BOUND_ARGUMENT)}' as well, since a definite integral has two bounds. Leave both out for an antiderivative.");
 
-        if (approach is not null && operation is not SymbolicOperation.LIMIT)
-            throw NotUsed(APPROACH_ARGUMENT, operationName);
-
-        if (approach is null && operation is SymbolicOperation.LIMIT)
-            throw new ArgumentException($"Argument '{APPROACH_ARGUMENT}' is required for the operation 'limit': it names the point the variable approaches, such as 0 or +oo.");
-
-        if (direction is not null && operation is not SymbolicOperation.LIMIT)
-            throw NotUsed(DIRECTION_ARGUMENT, operationName);
-
-        if (domain is not null && operation is not SymbolicOperation.CHECK_IDENTITY)
-            throw NotUsed(DOMAIN_ARGUMENT, operationName);
-
-        if (domain is null && operation is SymbolicOperation.CHECK_IDENTITY)
-            throw new ArgumentException($"Argument '{DOMAIN_ARGUMENT}' is required for the operation 'check_identity': it says whether the variables stand for real or for complex numbers.");
-
+        given.RefuseUnused(APPROACH_ARGUMENT, approach, operation is SymbolicOperation.LIMIT);
+        given.Require(APPROACH_ARGUMENT, approach, operation is SymbolicOperation.LIMIT, "it names the point the variable approaches, such as 0 or +oo");
+        given.RefuseUnused(DIRECTION_ARGUMENT, direction, operation is SymbolicOperation.LIMIT);
+        given.RefuseUnused(DOMAIN_ARGUMENT, domain, operation is SymbolicOperation.CHECK_IDENTITY);
+        given.Require(DOMAIN_ARGUMENT, domain, operation is SymbolicOperation.CHECK_IDENTITY, "it says whether the variables stand for real or for complex numbers");
         return new(operation, expression, variable, order ?? 1, lowerBound, upperBound, approach, direction is null ? ApproachFrom.BothSides : DIRECTIONS[direction], domain is null ? null : DOMAINS[domain]);
     }
-
-    private static ArgumentException NotUsed(string argument, string operationName) => new($"Argument '{argument}' is not used by the operation '{operationName}'. Leave it out.");
 
     /// <summary>
     /// Carries out the operation and writes the result for the model.
@@ -284,7 +268,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         };
 
         var issues = new List<string>();
-        var check = new SymbolicResultCheck(issues, logger);
+        var check = new SymbolicResultCheck(Domain.Real, issues, logger);
         switch (request.Operation)
         {
             case SymbolicOperation.SIMPLIFY:
@@ -356,7 +340,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
 
         Result(json, issues, expression, result);
         json["complete"] = true;
-        json["verification"] = Verification(check.IsEqual(expression, result));
+        json["verification"] = check.IsEqual(expression, result).ResultName;
     }
 
     private static void Differentiate(JsonObject json, List<string> issues, Entity expression, Entity.Variable variable, int order)
@@ -375,7 +359,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         json["order"] = order;
         Result(json, issues, expression, derivative);
         json["complete"] = true;
-        json["verification"] = Verification(outcome);
+        json["verification"] = outcome.ResultName;
     }
 
     private static void Integrate(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity.Variable variable, SymbolicRequest request)
@@ -387,7 +371,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
             var complete = !Contains<Entity.Integralf>(antiderivative);
             Result(json, issues, expression, antiderivative);
             json["complete"] = complete;
-            json["verification"] = Verification(complete ? check.IsAntiderivative(antiderivative, expression, variable) : SymbolicVerification.NOT_POSSIBLE);
+            json["verification"] = (complete ? check.IsAntiderivative(antiderivative, expression, variable) : SymbolicVerification.NOT_POSSIBLE).ResultName;
             if (!complete)
                 issues.Add("The tool found no antiderivative in closed form.");
 
@@ -410,7 +394,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         else if (IsNaN(integral))
             issues.Add("The result is NaN: the integral has no value, e.g., since it diverges across a pole.");
 
-        json["verification"] = Verification(closed ? SymbolicResultCheck.Of(CheckByQuadrature(integral, expression, variable, lower, upper)) : SymbolicVerification.NOT_POSSIBLE);
+        json["verification"] = (closed ? SymbolicResultCheck.Of(CheckByQuadrature(integral, expression, variable, lower, upper)) : SymbolicVerification.NOT_POSSIBLE).ResultName;
     }
 
     /// <summary>
@@ -462,7 +446,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         json["direction"] = DIRECTIONS.First(pair => pair.Value == request.Direction).Key;
         Result(json, issues, expression, limit);
         json["complete"] = complete;
-        json["verification"] = Verification(SymbolicVerification.NOT_POSSIBLE);
+        json["verification"] = SymbolicVerification.NOT_POSSIBLE.ResultName;
         if (!complete)
             issues.Add("The tool could not determine this limit.");
         else if (IsNaN(limit))
@@ -573,7 +557,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         if (MathSolutions.HasUnsolvedPart(solutions))
         {
             json["complete"] = false;
-            json["verification"] = Verification(SymbolicVerification.NOT_POSSIBLE);
+            json["verification"] = SymbolicVerification.NOT_POSSIBLE.ResultName;
             issues.Add("The tool found no solution in closed form; the result restates the equation as a set.");
             return;
         }
@@ -582,7 +566,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         var members = MathSolutions.MembersOf(solutions);
         if (members is null)
         {
-            json["verification"] = Verification(SymbolicVerification.NOT_POSSIBLE);
+            json["verification"] = SymbolicVerification.NOT_POSSIBLE.ResultName;
             return;
         }
 
@@ -596,7 +580,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         }
 
         json["solutions"] = list;
-        json["verification"] = Verification(outcome);
+        json["verification"] = outcome.ResultName;
         if (members.Count == 0)
             issues.Add("There is no solution.");
     }
@@ -686,12 +670,4 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     private static bool Contains<TNode>(Entity expression) where TNode : Entity => expression.Nodes.Any(node => node is TNode);
 
     private static bool IsNaN(Entity expression) => expression is Entity.Number.Complex number && (number.RealPart.EDecimal.IsNaN() || number.ImaginaryPart.EDecimal.IsNaN());
-
-    private static string Verification(SymbolicVerification verification) => verification switch
-    {
-        SymbolicVerification.PROVED => "proved",
-        SymbolicVerification.PASSED => "passed",
-        SymbolicVerification.FAILED => "failed",
-        _ => "not_possible",
-    };
 }

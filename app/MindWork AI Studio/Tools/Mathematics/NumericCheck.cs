@@ -118,7 +118,10 @@ public static class NumericCheck
 
         using var precision = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(PRECISION));
         var validPoints = 0;
-        for (var point = 0; point < SAMPLE_POINTS; point++)
+
+        // Without variables, every sample point would be the same:
+        var points = variables.Length == 0 ? 1 : SAMPLE_POINTS;
+        for (var point = 0; point < points; point++)
         {
             var assignment = SampleAssignment(point, variables, indexValues);
             var leftValue = ValueAt(left, assignment);
@@ -131,7 +134,7 @@ public static class NumericCheck
                 return NumericCheckOutcome.FAILED;
         }
 
-        return validPoints >= MIN_VALID_POINTS ? NumericCheckOutcome.PASSED : NumericCheckOutcome.NOT_POSSIBLE;
+        return validPoints >= Math.Min(points, MIN_VALID_POINTS) ? NumericCheckOutcome.PASSED : NumericCheckOutcome.NOT_POSSIBLE;
     }
 
     /// <summary>
@@ -324,12 +327,16 @@ public static class NumericCheck
             return null;
 
         //
-        // A polynomial at a sample point stays exact. Anything else is evaluated without the downcasting which turns
-        // tiny values into 0, and so is an exact 0: simplifying takes a value below about 1e-1000 for 0, and up to
-        // version 2.6.0, it took a tiny value such as 6.62607015e-34 * sin(0.61) for 0 at this precision, see
-        // AngouriMathBehaviorTests:
+        // A polynomial at a sample point stays exact. Anything else is evaluated: while AngouriMath simplifies, it
+        // takes a value below 1e-16 for 0, so it gives 2 + sin(1/10^20) as exactly 2. A real root of a negative number,
+        // such as (-8)^(1/3), is the exception, since evaluating it gives the complex root. An exact 0 is evaluated as
+        // well: simplifying takes a value below about 1e-1000 for 0, and up to version 2.6.0, it took a tiny value such
+        // as 6.62607015e-34 * sin(0.61) for 0 at this precision, see AngouriMathBehaviorTests:
         //
-        var exact = NumericEvaluator.ExactValueOf(substituted);
+        var exact = NumericEvaluator.IsExactArithmetic(substituted) || RealRoots.OccurIn(substituted)
+            ? NumericEvaluator.ExactValueOf(substituted)
+            : null;
+
         var number = exact is not null && !IsZero(exact) ? exact : NumericEvaluator.EvaluateAt(substituted, MathS.Settings.DecimalPrecisionContext.Value.Precision.ToInt32Checked());
         return IsFinite(number) ? number : null;
     }

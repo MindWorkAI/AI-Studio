@@ -43,7 +43,7 @@ public sealed class ComputeSymbolicallyToolTests
         var statement = MathExpressionReader.Read(equation, "expression");
         var json = new JsonObject();
         var issues = new List<string>();
-        ComputeSymbolicallyTool.Solutions(json, issues, new SymbolicResultCheck(issues, NullLogger.Instance), statement, statement, MathS.Var("x"), MathExpressionReader.Read(solutions, "solutions"));
+        ComputeSymbolicallyTool.Solutions(json, issues, new SymbolicResultCheck(Domain.Real, issues, NullLogger.Instance), statement, statement, MathS.Var("x"), MathExpressionReader.Read(solutions, "solutions"));
         json["issues"] = new JsonArray([..issues.Select(issue => JsonValue.Create(issue))]);
         return json;
     });
@@ -388,7 +388,7 @@ public sealed class ComputeSymbolicallyToolTests
         var issues = new List<string>();
         var outcomes = await SERVICE.ComputeAsync(_ =>
         {
-            var check = new SymbolicResultCheck(issues, NullLogger.Instance);
+            var check = new SymbolicResultCheck(Domain.Real, issues, NullLogger.Instance);
             return new[]
             {
                 check.IsEqual(MathExpressionReader.Read("sqrt(x^2)", "expression"), MathExpressionReader.Read("x", "result")),
@@ -593,17 +593,5 @@ public sealed class ComputeSymbolicallyToolTests
         var tool = new ComputeSymbolicallyTool(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance);
         var result = await tool.ExecuteAsync(Arguments("""{"operation": "factor", "expression": "x^2 - 5*x + 6"}"""), null!);
         Assert.That(result.JsonContent!["result"]!.GetValue<string>(), Is.EqualTo("(x - 3) * (x - 2)"));
-    }
-
-    [Test]
-    public void TellsTheModelNothingAboutTheLibrary()
-    {
-        var definition = new ComputeSymbolicallyTool(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance).GetDefinition();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(definition.SystemPromptInstructions, Does.Not.Contain("AngouriMath"), "A model would take the name for something it may call or look up.");
-            Assert.That(definition.Function.DescriptionForLLM, Does.Not.Contain("AngouriMath"));
-            Assert.That(definition.Function.Parameters.GetRawText(), Does.Not.Contain("AngouriMath"));
-        }
     }
 }

@@ -264,7 +264,7 @@ public sealed class ToolLoadingAdapterTests
             """{"type":"content_block_stop","index":0}""",
             """{"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null},"usage":{"output_tokens":20}}""",
             """{"type":"message_stop"}""",
-        ], streamEnd, token), NullLogger.Instance);
+        ], streamEnd, token), new AnthropicStrictToolRefusals(), NullLogger.Instance);
     }
 
     private static ResponsesToolCallingAdapter ResponsesAdapter(List<JsonElement> requests, ToolLoading loading, ToolOffer offer) => new(new Model("gpt-test", null), new ModelProfile { ToolLoading = loading }, [new TextMessage("How is the weather?", "user")], new Dictionary<string, object>(), offer, (request, streamEnd, token) => Answer(requests, request,

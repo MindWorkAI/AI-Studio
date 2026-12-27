@@ -203,7 +203,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MATHEMATICS_COLLECTION_ID));
-            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }));
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID }));
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.NONE), "The tools see nothing but what the model writes into their arguments.");
         }
     }
@@ -261,7 +261,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     public async Task TheMathematicsToolsAppearAsOneCollectionWithoutAnyPreview()
     {
         var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
-        IToolImplementation[] tools = [new CalculateTool(computationService), new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance)];
+        IToolImplementation[] tools = [new CalculateTool(computationService), new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance), new LinearAlgebraTool(computationService, NullLogger<LinearAlgebraTool>.Instance)];
         var registry = this.CreateRegistry([new CodeToolSource(tools, [new MathematicsToolCollection()])]);
 
         var catalog = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
@@ -269,9 +269,10 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures, Is.Empty);
-            Assert.That(catalog.Select(item => item.Id), Is.EqualTo(new[] { ToolSelectionRules.MATHEMATICS_COLLECTION_ID }), "Both tools appear as one collection.");
+            Assert.That(catalog.Select(item => item.Id), Is.EqualTo(new[] { ToolSelectionRules.MATHEMATICS_COLLECTION_ID }), "All tools appear as one collection.");
             Assert.That(registry.GetCollectionId(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID), Is.EqualTo(ToolSelectionRules.MATHEMATICS_COLLECTION_ID));
-            Assert.That(registry.ExpandSelection([ToolSelectionRules.MATHEMATICS_COLLECTION_ID]), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }));
+            Assert.That(registry.GetCollectionId(ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID), Is.EqualTo(ToolSelectionRules.MATHEMATICS_COLLECTION_ID));
+            Assert.That(registry.ExpandSelection([ToolSelectionRules.MATHEMATICS_COLLECTION_ID]), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID }));
         }
     }
 

@@ -50,4 +50,14 @@ public static class AnthropicStrictToolBudget
 
         return offeredTools;
     }
+
+    /// <summary>
+    /// Takes strict mode away from all tools of a request.
+    /// </summary>
+    /// <remarks>
+    /// What is left when the tools stay within every number Anthropic states, but are still too large together.
+    /// </remarks>
+    /// <param name="tools">The tools of the request.</param>
+    /// <returns>All tools in the same order, none of them in strict mode.</returns>
+    public static IList<AnthropicTool> WithoutStrictMode(IEnumerable<AnthropicTool> tools) => [..tools.Select(tool => tool.Strict ? tool with { Strict = false } : tool)];
 }

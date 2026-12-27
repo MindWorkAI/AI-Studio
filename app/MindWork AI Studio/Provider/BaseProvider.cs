@@ -935,6 +935,17 @@ public abstract class BaseProvider : IProvider, ISecretId
                     badRequestMessage = nextResponse.ReasonPhrase;
 
                 //
+                // Here, the caller may send the request again in another shape, so whether the user has to
+                // know is not decided yet. The exception carries the message for the case that nothing helps:
+                //
+                var messageFormatMessage = string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The required message format might be changed. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,badRequestMessage);
+                if (providerRequestFailure is ProviderRequestFailureReason.TOOL_SCHEMAS_TOO_LARGE)
+                {
+                    this.logger.LogWarning("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
+                    throw new ProviderRequestException(providerRequestFailure, messageFormatMessage, nextResponse.StatusCode, nextResponse.ReasonPhrase ?? string.Empty, errorBody);
+                }
+
+                //
                 // When we recognize what went wrong, we say what it means for the user instead of
                 // guessing at the message format. The classification happened above already:
                 //
@@ -953,7 +964,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                 }
                 else
                 {
-                    await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The required message format might be changed. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,badRequestMessage)));
+                    await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, messageFormatMessage));
                 }
 
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);

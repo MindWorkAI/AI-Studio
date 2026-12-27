@@ -20,6 +20,7 @@ public static class ToolSelectionRules
     public const string MAILBOXES_COLLECTION_ID = "mailboxes";
     public const string CALCULATE_TOOL_ID = "calculate";
     public const string COMPUTE_SYMBOLICALLY_TOOL_ID = "compute_symbolically";
+    public const string LINEAR_ALGEBRA_TOOL_ID = "linear_algebra";
     public const string MATHEMATICS_COLLECTION_ID = "mathematics";
     public const string RENDER_CHART_TOOL_ID = "render_chart";
     public const string FIND_FILES_TOOL_ID = "find_files";

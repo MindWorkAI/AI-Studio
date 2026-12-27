@@ -26,7 +26,7 @@ namespace AIStudio.Tests.Provider.ToolCalling;
 /// What a round sends back of the model's calls is what the provider accepts. A broken call is
 /// answered all the same, but with a name and arguments the provider takes, since vLLM rejects the
 /// whole request over a single call in its history whose name breaks the rule for function names
-/// or whose arguments are not JSON.
+/// or whose arguments are not JSON. What the provider itself added to a call goes back unchanged.
 /// </remarks>
 [TestFixture]
 public sealed class ChatCompletionToolCallingAdapterTests
@@ -162,6 +162,33 @@ public sealed class ChatCompletionToolCallingAdapterTests
             Assert.That(nextRequest, Does.Contain("\"arguments\":\"{}\""), "The call itself still goes back, with arguments the provider can read.");
             Assert.That(nextRequest, Does.Contain("\"name\":\"web_search\""), "A valid name goes back as it came, even when the arguments next to it are broken.");
         }
+    }
+
+    [Test]
+    public async Task WhatTheProviderAddedToACallGoesBackWithIt()
+    {
+        //
+        // From Gemini 3 on, Google refuses the next request when the signature of a call is missing:
+        //
+        var sent = new List<ChatCompletionAPIRequest>();
+        var adapter = Adapter(true, sent.Add,
+        [
+            """{"choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"web_search","arguments":"{}"},"extra_content":{"google":{"thought_signature":"c3ludGhldGlj"}}}]},"finish_reason":"tool_calls"}]}""",
+            "[DONE]",
+        ],
+        [
+            """{"choices":[{"index":0,"delta":{"content":"It is sunny."}}]}""",
+            "[DONE]",
+        ]);
+
+        await Usages(adapter);
+        adapter.RecordAssistantTurn();
+        adapter.RecordToolResult("call_1", "Sunny, 24 degrees.");
+        await Usages(adapter);
+
+        using var nextRequest = JsonDocument.Parse(JsonSerializer.Serialize(sent[^1], ProviderJsonOptions.OPTIONS));
+        var call = nextRequest.RootElement.GetProperty("messages").EnumerateArray().Single(message => message.TryGetProperty("tool_calls", out _)).GetProperty("tool_calls")[0];
+        Assert.That(call.GetRawText(), Is.EqualTo("""{"id":"call_1","type":"function","function":{"name":"web_search","arguments":"{}"},"extra_content":{"google":{"thought_signature":"c3ludGhldGlj"}}}"""));
     }
 
     [Test]

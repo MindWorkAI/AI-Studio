@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -26,6 +27,40 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
     /// read on 2026-12-26.
     /// </remarks>
     private const int DEFAULT_MAX_TOKENS = 64_000;
+
+    /// <summary>
+    /// How Anthropic words that it cannot compile the schemas of a request.
+    /// </summary>
+    /// <remarks>
+    /// The error type says no more than that the request is invalid, so the wording has to tell. The first one is what
+    /// the API answers, seen on 2026-12-27; the second one is what the documentation names, see
+    /// https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules, read on the same day.
+    /// </remarks>
+    private static readonly string[] SCHEMAS_TOO_LARGE = ["compiled grammar is too large", "too complex for compilation"];
+
+    /// <summary>
+    /// The strict tools Anthropic refused since AI Studio was started, for all providers of this type.
+    /// </summary>
+    private static readonly AnthropicStrictToolRefusals STRICT_TOOL_REFUSALS = new();
+
+    /// <summary>
+    /// Whether Anthropic refused a request because its schemas are too large to compile.
+    /// </summary>
+    /// <param name="responseBody">What Anthropic answered.</param>
+    internal static bool AreSchemasTooLarge(string responseBody) => SCHEMAS_TOO_LARGE.Any(wording => responseBody.Contains(wording, StringComparison.OrdinalIgnoreCase));
+
+    #region Overrides of BaseProvider
+
+    /// <inheritdoc />
+    protected override ProviderRequestFailureReason ClassifyProviderRequestFailure(HttpStatusCode statusCode, string responseBody)
+    {
+        if (statusCode is HttpStatusCode.BadRequest && AreSchemasTooLarge(responseBody))
+            return ProviderRequestFailureReason.TOOL_SCHEMAS_TOO_LARGE;
+
+        return base.ClassifyProviderRequestFailure(statusCode, responseBody);
+    }
+
+    #endregion
 
     #region Implementation of IProvider
 
@@ -109,7 +144,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
         if (toolExecutor is not null && !offer.IsEmpty)
         {
             var adapter = new AnthropicToolCallingAdapter(chatModel, providerSettings.GetModelProfile(), [..messages], systemPrompt, maxTokens, apiParameters, offer,
-                (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestToken), LOGGER);
+                (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestToken), STRICT_TOOL_REFUSALS, LOGGER);
 
             var loop = Program.SERVICE_PROVIDER.GetRequiredService<IToolCallingLoop>();
             var loopContext = new ToolCallingLoopContext

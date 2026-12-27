@@ -20,7 +20,7 @@ namespace AIStudio.Provider.Anthropic;
 public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile modelProfile, IList<IMessageBase> baseMessages, string systemPrompt, int maxTokens,
     IDictionary<string, object> apiParameters, ToolOffer offer,
     Func<ChatRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync,
-    ILogger logger) : IToolCallingProviderAdapter
+    AnthropicStrictToolRefusals strictToolRefusals, ILogger logger) : IToolCallingProviderAdapter
 {
     /// <summary>
     /// The tools of the next request, each as strict as the model allows.
@@ -29,7 +29,7 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
     /// The newer models refuse a request once the list changed after they thought about it. For them, the list
     /// holds every tool of the answer from the start and stays as it is.
     /// </remarks>
-    private IList<AnthropicTool> offeredTools = OfferTools(chatModel, modelProfile, offer.ToolsAtStart, modelProfile.ToolLoading is ToolLoading.DEFERRED_TOOLS ? offer.DeferredTools : [], logger);
+    private IList<AnthropicTool> offeredTools = OfferTools(chatModel, modelProfile, offer.ToolsAtStart, modelProfile.ToolLoading is ToolLoading.DEFERRED_TOOLS ? offer.DeferredTools : [], strictToolRefusals, logger);
 
     private readonly List<IMessageBase> internalMessages = [];
     private readonly List<object> pendingToolResults = [];
@@ -94,7 +94,7 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
         //
         var streamEnd = new ServerSentEventStreamEnd();
         var accumulator = new AnthropicMessageStreamAccumulator();
-        await foreach (var serverSentEvent in streamRequestAsync(request, streamEnd, token))
+        await foreach (var serverSentEvent in this.StreamRoundAsync(request, streamEnd, token))
         {
             var part = accumulator.Process(serverSentEvent);
             if (part.HasContent || part.Usage.IsKnown || part.IsReasoning)
@@ -184,7 +184,7 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
     {
         if (modelProfile.ToolLoading is not ToolLoading.DEFERRED_TOOLS)
         {
-            this.offeredTools = OfferTools(chatModel, modelProfile, offer.ToolsInContext, [], logger);
+            this.offeredTools = OfferTools(chatModel, modelProfile, offer.ToolsInContext, [], strictToolRefusals, logger);
             this.RecordToolResult(callId, content);
             return;
         }
@@ -202,7 +202,50 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
         this.recordedRequestTexts.Add(content);
     }
 
-    private static IList<AnthropicTool> OfferTools(Model chatModel, ModelProfile modelProfile, IReadOnlyList<RunnableTool> visibleTools, IReadOnlyList<RunnableTool> deferredTools, ILogger logger)
+    /// <summary>
+    /// Sends the request of a round, and sends it again without strict mode when its strict tools are too large.
+    /// </summary>
+    /// <remarks>
+    /// Anthropic states some numbers for strict tools, which AnthropicStrictToolBudget keeps, but also limits the size
+    /// of the grammar it compiles from them, without a number. So tools within the budget may still be refused. The
+    /// refusal comes before the model starts, so there is nothing to take back.<br/><br/>
+    /// The tools keep the new state for the rest of the answer. That is no change the newer models would refuse: they
+    /// check the tools against their earlier thinking, but they had their whole list from the first round on, so the
+    /// first round is refused or none.
+    /// </remarks>
+    private async IAsyncEnumerable<ServerSentEvent> StreamRoundAsync(ChatRequest request, ServerSentEventStreamEnd streamEnd, [EnumeratorCancellation] CancellationToken token)
+    {
+        var isRefused = false;
+        await using (var serverSentEvents = streamRequestAsync(request, streamEnd, token).GetAsyncEnumerator(token))
+        {
+            while (true)
+            {
+                try
+                {
+                    if (!await serverSentEvents.MoveNextAsync())
+                        break;
+                }
+                catch (ProviderRequestException e) when (e.FailureReason is ProviderRequestFailureReason.TOOL_SCHEMAS_TOO_LARGE && this.offeredTools.Any(tool => tool.Strict))
+                {
+                    isRefused = true;
+                    break;
+                }
+
+                yield return serverSentEvents.Current;
+            }
+        }
+
+        if (!isRefused)
+            yield break;
+
+        logger.LogWarning("The strict tools are too large together for the model '{ChatModelId}'. The request is sent again with all tools out of strict mode. These tools were strict: {ToolNames}.", chatModel.Id, string.Join(", ", this.offeredTools.Where(tool => tool.Strict).Select(tool => tool.Name)));
+        strictToolRefusals.Add(chatModel.Id, this.offeredTools);
+        this.offeredTools = AnthropicStrictToolBudget.WithoutStrictMode(this.offeredTools);
+        await foreach (var serverSentEvent in streamRequestAsync(request with { Tools = this.offeredTools }, streamEnd, token))
+            yield return serverSentEvent;
+    }
+
+    private static IList<AnthropicTool> OfferTools(Model chatModel, ModelProfile modelProfile, IReadOnlyList<RunnableTool> visibleTools, IReadOnlyList<RunnableTool> deferredTools, AnthropicStrictToolRefusals strictToolRefusals, ILogger logger)
     {
         List<AnthropicTool> tools =
         [
@@ -215,6 +258,10 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
         if (toolsBeyondLimits.Count > 0)
             logger.LogInformation("The selected tools exceed what the model '{ChatModelId}' allows in strict mode. These tools go out without it: {ToolNames}.", chatModel.Id, string.Join(", ", toolsBeyondLimits));
 
-        return offeredTools;
+        if (!strictToolRefusals.Contains(chatModel.Id, offeredTools))
+            return offeredTools;
+
+        logger.LogInformation("The model '{ChatModelId}' refused these strict tools before, because they are too large together. All tools go out without strict mode.", chatModel.Id);
+        return AnthropicStrictToolBudget.WithoutStrictMode(offeredTools);
     }
 }

@@ -85,6 +85,44 @@ public sealed class ChatCompletionToolCallAccumulatorTests
     }
     
     [Test]
+    public void AFieldOnlyThisProviderKnowsStaysWithItsCall()
+    {
+        //
+        // Google sends the signature of the thinking behind a call this way, and with the first of
+        // several calls alone. It wants the signature back exactly where it was.
+        //
+        var message = Read(
+            """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_a","type":"function","function":{"name":"web_search","arguments":"{}"},"extra_content":{"google":{"thought_signature":"c3ludGhldGlj"}}}]}}]}""",
+            """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_b","type":"function","function":{"name":"web_search","arguments":"{}"}}]}}]}""");
+
+        var calls = message!.ToolCalls!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(calls[0]!.AdditionalMetadata["extra_content"].GetRawText(), Is.EqualTo("""{"google":{"thought_signature":"c3ludGhldGlj"}}"""));
+            Assert.That(calls[1]!.AdditionalMetadata, Is.Empty, "A call the provider said nothing about gets nothing made up.");
+        }
+    }
+
+    [Test]
+    public void AFieldWithoutAValueKeepsNoneOut()
+    {
+        //
+        // Gateways such as LiteLLM name their own field in every fragment, and fill it in one of them.
+        //
+        var message = Read(
+            """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"web_search","arguments":"{\"query\":"},"provider_specific_fields":null}]}}]}""",
+            """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"weather\"}"},"provider_specific_fields":{"thought_signature":"c3ludGhldGlj"}}]}}]}""",
+            """{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":""},"provider_specific_fields":null,"note":null}]}}]}""");
+
+        var metadata = message!.ToolCalls!.Single()!.AdditionalMetadata;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(metadata.Keys, Is.EqualTo(new[] { "provider_specific_fields" }), "A field which never got a value is left out.");
+            Assert.That(metadata["provider_specific_fields"].GetRawText(), Is.EqualTo("""{"thought_signature":"c3ludGhldGlj"}"""));
+        }
+    }
+
+    [Test]
     public void TextAndAToolCallInTheSameRoundBothSurvive()
     {
         //

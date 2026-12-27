@@ -46,6 +46,19 @@ public sealed class RationalIdentity
     /// <returns>The answer; undecided when the expressions are neither, or too large for MathLimits.</returns>
     public static IdentityProof Decide(Entity left, Entity right)
     {
+        double remainingDigits = MathLimits.MAX_IDENTITY_DIGITS;
+        return Decide(left, right, ref remainingDigits);
+    }
+
+    /// <summary>
+    /// Proves or refutes that two expressions are equal wherever both have a value, as one of several proofs which share a limit.
+    /// </summary>
+    /// <param name="left">One expression.</param>
+    /// <param name="right">The other expression.</param>
+    /// <param name="remainingDigits">How many digits all of these proofs may still compute. The proof takes its share from it.</param>
+    /// <returns>The answer; undecided when the expressions are neither, or too large for MathLimits or the remaining digits.</returns>
+    public static IdentityProof Decide(Entity left, Entity right, ref double remainingDigits)
+    {
         // The product of matrices depends on the order of its factors, which a polynomial does not:
         if (left.Nodes.Concat(right.Nodes).Any(node => node is Entity.Matrix))
             return IdentityProof.UNDECIDED;
@@ -54,7 +67,7 @@ public sealed class RationalIdentity
         if (identity.Read(left) is not { } leftStep || identity.Read(right) is not { } rightStep)
             return IdentityProof.UNDECIDED;
 
-        return identity.DecideOnGrid(leftStep, rightStep);
+        return identity.DecideOnGrid(leftStep, rightStep, ref remainingDigits);
     }
 
     /// <summary>
@@ -110,7 +123,7 @@ public sealed class RationalIdentity
         return new Step(StepKind.UNKNOWN) { Unknown = this.unknowns.Count - 1 };
     }
 
-    private IdentityProof DecideOnGrid(int left, int right)
+    private IdentityProof DecideOnGrid(int left, int right, ref double remainingDigits)
     {
         //
         // How many values each unknown takes: one more than the degree of P in it.
@@ -133,9 +146,10 @@ public sealed class RationalIdentity
         //
         double digits = 0;
         this.SizeOfDifference(left, right, step => Math.Log10(LargestValue(valueCounts[step.Unknown])), number => number.Abs().CompareTo(1) <= 0 ? 0 : number.GetDigitCountAsInt64(), size => digits += size);
-        if (digits * points > MathLimits.MAX_IDENTITY_DIGITS)
+        if (digits * points > Math.Min(MathLimits.MAX_IDENTITY_DIGITS, remainingDigits))
             return IdentityProof.UNDECIDED;
 
+        remainingDigits -= digits * points;
         var isRational = this.unknowns.All(unknown => unknown is Entity.Variable and not Entity.Constant);
         var numerators = new EInteger[this.steps.Count];
         var denominators = new EInteger[this.steps.Count];

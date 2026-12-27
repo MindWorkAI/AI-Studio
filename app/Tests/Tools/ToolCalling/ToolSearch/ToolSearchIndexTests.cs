@@ -28,6 +28,7 @@ public sealed class ToolSearchIndexTests
         ["describe_document_template"] = "Dokumentvorlage beschreiben",
         ["find_files"] = "Dateien finden",
         ["get_file_outline"] = "Gliederung einer Datei",
+        ["linear_algebra"] = "Lineare Algebra",
         ["read_file"] = "Datei lesen",
         ["read_image"] = "Bild lesen",
         ["read_mail"] = "E-Mails lesen",
@@ -48,6 +49,7 @@ public sealed class ToolSearchIndexTests
     private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
     {
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu bestimmen, Gleichungen zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, direkt auf Ihrem Computer geprüft.",
+        ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren zu rechnen: sie zu addieren und zu skalieren, ihr Skalarprodukt oder Kreuzprodukt zu berechnen sowie Längen, Abstände, Winkel und Projektionen zu bestimmen. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner.",
         ["render_chart"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt.",
     };
 
@@ -81,6 +83,10 @@ public sealed class ToolSearchIndexTests
     [TestCase("solve an equation", "compute_symbolically")]
     [TestCase("prove that two formulas are equal", "compute_symbolically")]
     [TestCase("prove an identity", "compute_symbolically")]
+    [TestCase("angle between two vectors", "linear_algebra")]
+    [TestCase("dot product", "linear_algebra")]
+    [TestCase("normalize a vector", "linear_algebra")]
+    [TestCase("linear algebra", "linear_algebra")]
     [TestCase("transcribe an interview", "transcribe_media")]
     [TestCase("find files by name", "find_files")]
     [TestCase("look at a photo", "read_image")]
@@ -124,6 +130,9 @@ public sealed class ToolSearchIndexTests
     [TestCase("Kreisdiagramme", "render_chart")]
     [TestCase("beweisen, dass zwei Formeln gleich sind", "compute_symbolically")]
     [TestCase("eine Identität beweisen", "compute_symbolically")]
+    [TestCase("Skalarprodukt", "linear_algebra")]
+    [TestCase("Winkel zwischen zwei Vektoren", "linear_algebra")]
+    [TestCase("Länge eines Vektors", "linear_algebra")]
     public void TheBestToolForAGermanQueryComesFirst(string query, string expectedToolId)
     {
         using (Assert.EnterMultipleScope())

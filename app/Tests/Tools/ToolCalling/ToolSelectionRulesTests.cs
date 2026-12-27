@@ -73,7 +73,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(registry.NormalizeSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, MATHEMATICS }), "A model works numbers out in its head otherwise, and gets them wrong.");
-            Assert.That(registry.ExpandSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }), "A collection is selected as a whole.");
+            Assert.That(registry.ExpandSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID }), "A collection is selected as a whole.");
         }
     }
 
@@ -253,6 +253,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         new TestTool(Definition(CREATE_TABLE)),
         new TestTool(Definition(ToolSelectionRules.CALCULATE_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID)),
         new TestTool(Definition(WEB_SEARCH)),
         new TestTool(Definition(READ_WEB_PAGE)),
         new TestTool(Definition(SEARCH_CONFLUENCE)),

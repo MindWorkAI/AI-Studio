@@ -1,7 +1,7 @@
-namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+namespace AIStudio.Tools.Mathematics;
 
 /// <summary>
-/// How far the tool could check a result of its own.
+/// How far a tool could check a result of its own.
 /// </summary>
 public enum SymbolicVerification
 {
@@ -16,7 +16,7 @@ public enum SymbolicVerification
     PASSED,
 
     /// <summary>
-    /// The result is proved for all real numbers for which it has a value.
+    /// The result is proved for all numbers of the domain of the check for which it has a value.
     /// </summary>
     PROVED,
 

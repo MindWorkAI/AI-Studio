@@ -4,12 +4,12 @@ using AIStudio.Tools.PluginSystem;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 /// <summary>
-/// The tools which compute locally: Calculate and Compute Symbolically.
+/// The tools which compute locally: Calculate, Compute Symbolically, and Linear Algebra.
 /// </summary>
 /// <remarks>
-/// Both read the same syntax and share one computing slot, see MathComputationService, and a model
-/// which works with formulas needs both: symbolic answers are checked with numbers, and numbers come
-/// from formulas. They see nothing but what the model writes into their arguments, and nothing leaves
+/// All of them read the same syntax and share one computing slot, see MathComputationService, and a model
+/// which works with formulas needs them together: symbolic answers are checked with numbers, and numbers
+/// come from formulas. They see nothing but what the model writes into their arguments, and nothing leaves
 /// AI Studio, so the collection asks for no provider confidence. More tools of this kind, such as
 /// approximations or fits, belong here; a tool which reads local data does not, since it needs a
 /// confidence of its own.
@@ -23,14 +23,14 @@ public sealed class MathematicsToolCollection : IToolCollection
     public ToolCollectionDefinition GetDefinition() => new()
     {
         Id = ToolSelectionRules.MATHEMATICS_COLLECTION_ID,
-        ToolIds = [ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID],
+        ToolIds = [ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID],
         MinimumProviderConfidence = ConfidenceLevel.NONE,
-        DescriptionForLLM = "Calculate exactly or to a stated number of digits, and work with formulas: simplify, factor, differentiate, integrate, take limits, solve equations, and prove or refute that two formulas are equal. Everything is computed locally, and each result is checked where possible.",
+        DescriptionForLLM = "Calculate exactly or to a stated number of digits, work with formulas: simplify, factor, differentiate, integrate, take limits, solve equations, and prove or refute that two formulas are equal, and compute with vectors. Everything is computed locally, and each result is checked where possible.",
     };
 
     public string Icon => AppIcons.MATHEMATICS;
 
     public string GetDisplayName() => TB("Mathematics");
 
-    public string GetDescription() => TA("Lets the AI calculate exactly and work with formulas, such as solving equations or checking an integral, right on your computer.");
+    public string GetDescription() => TA("Lets the AI calculate exactly and work with formulas and vectors, such as solving equations, checking an integral, or finding the angle between two vectors, right on your computer.");
 }

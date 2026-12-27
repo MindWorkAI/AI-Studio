@@ -52,8 +52,9 @@ public static class MathLimits
     /// </summary>
     /// <remarks>
     /// AngouriMath computes polygamma without checking its cancellation token, and its time grows with the
-    /// order: on a Mac, with 100 digits, order 100 takes 0.2 seconds at most, order 1,000 up to 1.5 seconds,
-    /// and order 3,000 over 2 seconds. A derivative of order 10 of digamma is polygamma(10, x).
+    /// order: on a Mac, with 100 digits, order 100 takes 0.5 seconds at most, since NumericEvaluator computes
+    /// it once more when AngouriMath takes its value for an integer. Without that, order 1,000 takes up to
+    /// 1.5 seconds, and order 3,000 over 2 seconds. A derivative of order 10 of digamma is polygamma(10, x).
     /// </remarks>
     public const int MAX_POLYGAMMA_ORDER = 100;
 
@@ -92,6 +93,16 @@ public static class MathLimits
     /// Without it, a sum of a hundred powers such as x^1000 takes 6 seconds, though it needs 1,101 points only.
     /// </remarks>
     public const int MAX_IDENTITY_DIGITS = 20_000_000;
+
+    /// <summary>
+    /// The most digits RationalIdentity computes over all proofs of one call.
+    /// </summary>
+    /// <remarks>
+    /// It bounds a result with many parts, such as a vector with a hundred entries, each of which takes a proof of its
+    /// own. On a Mac, that many digits take about 2.7 seconds at most, namely in three proofs such as that of
+    /// (x + 1)^1800, but many small proofs far less: 58 million digits in 0.3 seconds.
+    /// </remarks>
+    public const int MAX_IDENTITY_DIGITS_PER_CALL = 60_000_000;
 
     /// <summary>
     /// The largest expressions which the rules of AngouriMath compare, in nodes, over all proofs of one call.
@@ -154,4 +165,62 @@ public static class MathLimits
     /// 800 nodes take 1.3 seconds at most on a Mac, but with 24 of them, 359 nodes take 6.7 seconds.
     /// </remarks>
     public const int MAX_IDENTITY_SIMPLIFICATION_DENOMINATORS = 8;
+
+    /// <summary>
+    /// The most entries a vector may have.
+    /// </summary>
+    public const int MAX_VECTOR_LENGTH = 100;
+
+    /// <summary>
+    /// The most vectors one call takes.
+    /// </summary>
+    public const int MAX_VECTORS = 20;
+
+    /// <summary>
+    /// The longest vectors and coefficients read in one call, in characters over all of their entries.
+    /// </summary>
+    public const int MAX_VECTOR_INPUT_LENGTH = 20_000;
+
+    /// <summary>
+    /// The largest result with vectors which is computed, before it is simplified, see ExpressionSize.
+    /// </summary>
+    /// <remarks>
+    /// A vector with 100 fractions stays far below it. Normalizing 100 variables would take 60,300, and its result would
+    /// have more characters than MAX_RESULT_LENGTH anyway. With it and the limits below, nearly every result measured took
+    /// less than 3 seconds on a Mac, and the slowest one, with entries such as 1/10^600 next to roots, 3.5 seconds.
+    /// </remarks>
+    public const int MAX_VECTOR_RESULT_SIZE = 5_000;
+
+    /// <summary>
+    /// The largest expression with variables which is simplified within a result with vectors, see ExpressionSize.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath bounds this simplification by nothing, and it takes far more of the time than any proof does: up to
+    /// a second for 100 nodes on a Mac. Without this limit, projecting twelve entries with roots took 11.5 seconds.
+    /// </remarks>
+    public const int MAX_VECTOR_SIMPLIFICATION_SIZE = 60;
+
+    /// <summary>
+    /// The size of all expressions with variables which are simplified within one call, see ExpressionSize.
+    /// </summary>
+    public const int MAX_VECTOR_SIMPLIFICATION_TOTAL = 600;
+
+    /// <summary>
+    /// The largest expression without variables which is simplified as a whole within a result with vectors, see ExpressionSize.
+    /// </summary>
+    /// <remarks>
+    /// The cosine of two vectors with a hundred sines and logarithms has about 1,800 nodes, and simplifying it took
+    /// 6.5 seconds on a Mac.
+    /// </remarks>
+    public const int MAX_VECTOR_NUMBER_SIMPLIFICATION_SIZE = 300;
+
+    /// <summary>
+    /// The size of all expressions without variables which are simplified within one call, see ExpressionSize.
+    /// </summary>
+    public const int MAX_VECTOR_NUMBER_SIMPLIFICATION_TOTAL = 5_000;
+
+    /// <summary>
+    /// The size a simplified expression counts for at least, since a small one takes time as well.
+    /// </summary>
+    public const int MIN_VECTOR_SIMPLIFICATION_SIZE = 20;
 }
