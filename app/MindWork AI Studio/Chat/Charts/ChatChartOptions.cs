@@ -27,12 +27,19 @@ public static class ChatChartOptions
     private const int MAX_TICKS = 4;
     private const double SUN_OPACITY = 0.28;
     private const double AREA_OPACITY = 0.16;
-    private const int MAX_END_LABELS = 4;
+    private const int END_LABEL_WIDTH = 88;
+    private const int HIGHLIGHTED_POINT_SIZE = 14;
+    private const int LABEL_HALO_WIDTH = 3;
     private const int HEATMAP_ROW_HEIGHT = 32;
     private const int HEATMAP_SCALE_WIDTH = 160;
     private const int HEATMAP_SCALE_HEIGHT = 10;
     private const int HEATMAP_SCALE_SPACE = 44;
     private const int HEATMAP_FRAME_WIDTH = 3;
+
+    /// <summary>
+    /// Up to this number of lines or points, their labels stand next to each other. More of them would overlap.
+    /// </summary>
+    private const int MAX_LABELS_TOGETHER = 4;
 
     /// <summary>
     /// The width in pixels which the columns of a heatmap have together, even in a narrow window.
@@ -110,7 +117,7 @@ public static class ChatChartOptions
                 break;
 
             case ChatChartType.SCATTER:
-                BuildScatter(spec, theme, option);
+                BuildScatter(spec, theme, culture, option);
                 break;
 
             case ChatChartType.HEATMAP:
@@ -158,6 +165,11 @@ public static class ChatChartOptions
 
     private static JsonObject Legend(IEnumerable<string> names, ChatChartTheme theme) => new()
     {
+        // One line, through which the reader pages when the names need more space than there is:
+        ["type"] = "scroll",
+        ["pageIconColor"] = theme.Text,
+        ["pageIconInactiveColor"] = theme.Baseline,
+        ["pageTextStyle"] = new JsonObject { ["color"] = theme.Muted },
         ["top"] = 0,
         ["left"] = 0,
         ["icon"] = "roundRect",
@@ -168,12 +180,19 @@ public static class ChatChartOptions
         ["textStyle"] = new JsonObject { ["color"] = theme.Text, ["fontSize"] = LEGEND_FONT_SIZE },
     };
 
-    private static JsonObject Grid(ChatChartSpec spec, bool hasLegend, bool hasEndLabels) => new()
+    /// <summary>
+    /// The place of the plot, which leaves space for everything around it.
+    /// </summary>
+    /// <param name="nameAbove">The name of the vertical axis, which stands above it, or null.</param>
+    /// <param name="nameBelow">The name of the horizontal axis, which stands below it, or null.</param>
+    /// <param name="hasLegend">Whether there is a legend above the plot.</param>
+    /// <param name="hasEndLabels">Whether lines carry their names at their ends.</param>
+    private static JsonObject Grid(string? nameAbove, string? nameBelow, bool hasLegend, bool hasEndLabels) => new()
     {
         ["left"] = 4,
-        ["right"] = hasEndLabels ? 96 : 16,
-        ["top"] = hasLegend ? 40 : 16,
-        ["bottom"] = spec.XLabel is null ? 8 : 28,
+        ["right"] = hasEndLabels ? END_LABEL_WIDTH + 16 : 16,
+        ["top"] = (hasLegend ? 40 : 16) + (nameAbove is null ? 0 : 16),
+        ["bottom"] = nameBelow is null ? 8 : 28,
         ["containLabel"] = true,
     };
 
@@ -181,14 +200,20 @@ public static class ChatChartOptions
     {
         ["type"] = "category",
         ["data"] = Strings(categories),
-        ["inverse"] = isVertical,
         ["axisTick"] = new JsonObject { ["show"] = false },
-        ["axisLine"] = new JsonObject { ["show"] = !isVertical, ["lineStyle"] = new JsonObject { ["color"] = theme.Baseline } },
+        ["axisLine"] = new JsonObject
+        {
+            ["show"] = !isVertical,
+
+            // With negative values, the name of a vertical axis would otherwise move with the zero into the plot:
+            ["onZero"] = !isVertical,
+            ["lineStyle"] = new JsonObject { ["color"] = theme.Baseline },
+        },
         ["axisLabel"] = isVertical ? RowLabel(theme) : AxisLabel(theme),
         ["name"] = name,
-        ["nameLocation"] = "middle",
-        ["nameGap"] = isVertical ? 0 : 28,
-        ["nameTextStyle"] = AxisName(theme),
+        ["nameLocation"] = isVertical ? "end" : "middle",
+        ["nameGap"] = isVertical ? 12 : 28,
+        ["nameTextStyle"] = AxisName(theme, isVertical),
     };
 
     private static JsonObject ValueAxis(ChatChartTheme theme, string? name, bool isHorizontal = false) => new()
@@ -202,7 +227,7 @@ public static class ChatChartOptions
         ["name"] = name,
         ["nameLocation"] = isHorizontal ? "middle" : "end",
         ["nameGap"] = isHorizontal ? 28 : 12,
-        ["nameTextStyle"] = AxisName(theme),
+        ["nameTextStyle"] = AxisName(theme, isVertical: !isHorizontal),
     };
 
     private static JsonObject AxisLabel(ChatChartTheme theme) => new()
@@ -223,20 +248,60 @@ public static class ChatChartOptions
         return label;
     }
 
-    private static JsonObject AxisName(ChatChartTheme theme) => new()
+    /// <summary>
+    /// The name of an axis: below the middle of a horizontal one, and above a vertical one, where it begins at the axis.
+    /// </summary>
+    private static JsonObject AxisName(ChatChartTheme theme, bool isVertical) => new()
     {
         ["color"] = theme.Muted,
         ["fontSize"] = AXIS_FONT_SIZE,
-        ["align"] = "left",
+        ["align"] = isVertical ? "left" : "center",
     };
+
+    /// <summary>
+    /// The value which stands directly at the highlighted entry.
+    /// </summary>
+    private static JsonObject ValueLabel(double value, string position, ChatChartTheme theme, CultureInfo culture) => new()
+    {
+        ["show"] = true,
+        ["position"] = position,
+        ["formatter"] = ChatChartNumberFormat.Display(value, culture),
+        ["color"] = theme.Ink,
+        ["fontSize"] = VALUE_LABEL_FONT_SIZE,
+        ["fontWeight"] = 500,
+
+        // A halo keeps the value readable above a neighboring bar or a line:
+        ["textBorderColor"] = theme.Plot,
+        ["textBorderWidth"] = LABEL_HALO_WIDTH,
+    };
+
+    /// <summary>
+    /// The value which stands directly at a highlighted point. Points above each other share their place on the x
+    /// axis, so that their values stand above the highest, below the lowest, and beside every other one.
+    /// </summary>
+    /// <param name="value">The value of the point.</param>
+    /// <param name="together">The values of all highlighted points, including this one.</param>
+    /// <param name="theme">The colors for the light or the dark app.</param>
+    /// <param name="culture">The culture of the language of the app.</param>
+    private static JsonObject PointLabel(double value, IReadOnlyList<double> together, ChatChartTheme theme, CultureInfo culture)
+    {
+        if (together.Count > MAX_LABELS_TOGETHER)
+            return new JsonObject { ["show"] = false };
+
+        var position = value >= together.Max() ? "top" : value <= together.Min() ? "bottom" : "right";
+        return ValueLabel(value, position, theme, culture);
+    }
 
     private static void BuildCartesian(ChatChartSpec spec, ChatChartTheme theme, CultureInfo culture, JsonObject option)
     {
         var isHorizontal = spec.Type is ChatChartType.HBAR;
         var isLine = spec.Type is ChatChartType.LINE or ChatChartType.AREA;
-        var hasEndLabels = isLine && spec.Series.Count is > 1 and <= MAX_END_LABELS;
-        var hasLegend = option.ContainsKey("legend");
-        option["grid"] = Grid(spec, hasLegend, hasEndLabels);
+        var hasEndLabels = isLine && spec.Series.Count is > 1 and <= MAX_LABELS_TOGETHER;
+        var (nameAbove, nameBelow) = isHorizontal ? (spec.XLabel, spec.Unit) : (spec.Unit, spec.XLabel);
+        option["grid"] = Grid(nameAbove, nameBelow, option.ContainsKey("legend"), hasEndLabels);
+
+        if (isHorizontal)
+            spec = FromTheBottomUp(spec);
 
         JsonObject xAxis = spec.XAxis switch
         {
@@ -257,6 +322,7 @@ public static class ChatChartOptions
         option["yAxis"] = isHorizontal ? xAxis : valueAxis;
 
         var highlightIndex = spec.Highlight is null ? -1 : spec.X.IndexOf(spec.Highlight);
+        var highlightedValues = highlightIndex < 0 ? [] : spec.Series.Select(entry => entry.Data[highlightIndex]).ToList();
         var times = spec.XAxis is ChatChartAxis.TIME ? ChatChartTimeFormat.WrittenTimes(spec.X) : [];
         var series = new JsonArray();
         for (var i = 0; i < spec.Series.Count; i++)
@@ -270,7 +336,11 @@ public static class ChatChartOptions
             };
 
             if (isLine)
+            {
                 StyleLine(entry, spec, theme, hasEndLabels);
+                if (highlightIndex >= 0)
+                    entry["markPoint"] = HighlightedPoint(XValue(spec, times, highlightIndex), highlightedValues[i], highlightedValues, theme, culture);
+            }
             else
                 StyleBar(entry, spec, theme, isHorizontal, isTopOfStack);
 
@@ -295,63 +365,89 @@ public static class ChatChartOptions
         ["name"] = spec.XLabel,
         ["nameLocation"] = "middle",
         ["nameGap"] = 28,
-        ["nameTextStyle"] = AxisName(theme),
+        ["nameTextStyle"] = AxisName(theme, isVertical: false),
     };
 
     /// <summary>
-    /// The data of one series: plain values on a category axis, pairs on a time or number axis, and the
-    /// highlighted entry with its direct label, the only one of the chart.
+    /// The data of one series: plain values on a category axis, pairs on a time or number axis. The highlighted bar
+    /// gets a direct label, the only one of the chart, and a negative one its round end on the other side.
     /// </summary>
     private static JsonArray SeriesData(ChatChartSpec spec, ChatChartSeries series, IReadOnlyList<DateTime> times, int highlightIndex, bool isHorizontal, ChatChartTheme theme, CultureInfo culture)
     {
         var data = new JsonArray();
         for (var i = 0; i < series.Data.Count; i++)
         {
-            JsonNode value = spec.XAxis switch
-            {
-                ChatChartAxis.TIME => new JsonArray(ChatChartTimeFormat.ForECharts(times[i]), series.Data[i]),
-                ChatChartAxis.NUMBER => new JsonArray(ChatChartValidator.TryReadNumber(spec.X[i], out var number) ? number : 0, series.Data[i]),
-                _ => JsonValue.Create(series.Data[i]),
-            };
+            var value = series.Data[i];
+            JsonNode point = spec.XAxis is ChatChartAxis.CATEGORY ? JsonValue.Create(value) : new JsonArray(XValue(spec, times, i), value);
 
-            if (i != highlightIndex || spec.Type is ChatChartType.STACKED)
+            // A line shows no points, and with them no labels, see HighlightedPoint:
+            var isBar = spec.Type is ChatChartType.BAR or ChatChartType.HBAR;
+            var hasLabel = isBar && i == highlightIndex;
+            var isNegativeBar = isBar && value < 0;
+            if (!hasLabel && !isNegativeBar)
             {
-                data.Add(value);
+                data.Add(point);
                 continue;
             }
 
-            data.Add(new JsonObject
+            var entry = new JsonObject { ["value"] = point };
+            var end = (isHorizontal, isNegativeBar) switch
             {
-                ["value"] = value,
-                ["label"] = new JsonObject
-                {
-                    ["show"] = true,
-                    ["position"] = isHorizontal ? "right" : "top",
-                    ["formatter"] = ChatChartNumberFormat.Display(series.Data[i], culture),
-                    ["color"] = theme.Ink,
-                    ["fontSize"] = VALUE_LABEL_FONT_SIZE,
-                    ["fontWeight"] = 500,
-                },
-            });
+                (true, false) => "right",
+                (true, true) => "left",
+                (false, false) => "top",
+                (false, true) => "bottom",
+            };
+
+            if (hasLabel)
+                entry["label"] = ValueLabel(value, end, theme, culture);
+
+            if (isNegativeBar)
+                entry["itemStyle"] = new JsonObject { ["borderRadius"] = RoundedEnd(end) };
+
+            data.Add(entry);
         }
 
         return data;
     }
 
+    /// <summary>
+    /// Where an entry stands on the x axis, as ECharts reads it.
+    /// </summary>
+    private static JsonNode XValue(ChatChartSpec spec, IReadOnlyList<DateTime> times, int index) => spec.XAxis switch
+    {
+        ChatChartAxis.TIME => ChatChartTimeFormat.ForECharts(times[index]),
+        ChatChartAxis.NUMBER => ChatChartValidator.TryReadNumber(spec.X[index], out var number) ? number : 0,
+        _ => spec.X[index],
+    };
+
+    /// <summary>
+    /// Turns the rows of horizontal bars around, since ECharts draws them from the bottom up. Within a row, it draws
+    /// the bars from the top down.
+    /// </summary>
+    /// <remarks>
+    /// ECharts can invert the axis instead. In version 6.1.0, though, the band behind an entry of an inverted axis
+    /// then stands behind the entry after it.
+    /// </remarks>
+    private static ChatChartSpec FromTheBottomUp(ChatChartSpec spec)
+    {
+        var turned = spec.DeepClone();
+        turned.X.Reverse();
+        foreach (var series in turned.Series)
+            series.Data.Reverse();
+
+        return turned;
+    }
+
     private static void StyleBar(JsonObject entry, ChatChartSpec spec, ChatChartTheme theme, bool isHorizontal, bool isTopOfStack)
     {
         var isStacked = spec.Type is ChatChartType.STACKED;
-        var roundsEnd = !isStacked || isTopOfStack;
-        var radius = isHorizontal
-            ? new JsonArray(0, Radius(roundsEnd), Radius(roundsEnd), 0)
-            : new JsonArray(Radius(roundsEnd), Radius(roundsEnd), 0, 0);
-
         entry["barMaxWidth"] = 48;
         entry["barGap"] = "8%";
         entry["barCategoryGap"] = "32%";
         entry["itemStyle"] = new JsonObject
         {
-            ["borderRadius"] = radius,
+            ["borderRadius"] = isStacked && !isTopOfStack ? new JsonArray(0, 0, 0, 0) : RoundedEnd(isHorizontal ? "right" : "top"),
             ["borderColor"] = theme.Plot,
 
             // A border of half the gap on each mark leaves the full gap between two stacked marks:
@@ -363,7 +459,16 @@ public static class ChatChartOptions
             entry["stack"] = "total";
     }
 
-    private static int Radius(bool rounds) => rounds ? MARK_RADIUS : 0;
+    /// <summary>
+    /// The radius of each corner of a bar, clockwise from the top left one, which rounds only one end of the bar.
+    /// </summary>
+    private static JsonArray RoundedEnd(string end) => end switch
+    {
+        "right" => new(0, MARK_RADIUS, MARK_RADIUS, 0),
+        "left" => new(MARK_RADIUS, 0, 0, MARK_RADIUS),
+        "bottom" => new(0, 0, MARK_RADIUS, MARK_RADIUS),
+        _ => new(MARK_RADIUS, MARK_RADIUS, 0, 0),
+    };
 
     private static void StyleLine(JsonObject entry, ChatChartSpec spec, ChatChartTheme theme, bool hasEndLabels)
     {
@@ -384,8 +489,26 @@ public static class ChatChartOptions
                 ["color"] = theme.Text,
                 ["fontSize"] = VALUE_LABEL_FONT_SIZE,
                 ["distance"] = 8,
+                ["width"] = END_LABEL_WIDTH,
+                ["overflow"] = "truncate",
             };
+
+        // Lines which end close to each other would write their names over each other:
+        entry["labelLayout"] = new JsonObject { ["moveOverlap"] = "shiftY" };
     }
+
+    /// <summary>
+    /// The highlighted entry of a line, which otherwise shows its points only on hover.
+    /// </summary>
+    private static JsonObject HighlightedPoint(JsonNode x, double value, IReadOnlyList<double> together, ChatChartTheme theme, CultureInfo culture) => new()
+    {
+        ["silent"] = true,
+        ["symbol"] = "circle",
+        ["symbolSize"] = MARKER_SIZE,
+        ["itemStyle"] = new JsonObject { ["borderColor"] = theme.Plot, ["borderWidth"] = MARK_GAP },
+        ["label"] = PointLabel(value, together, theme, culture),
+        ["data"] = new JsonArray(new JsonObject { ["coord"] = new JsonArray(x, value) }),
+    };
 
     private static JsonObject SunBand(string entry, bool isHorizontal, ChatChartTheme theme)
     {
@@ -436,18 +559,32 @@ public static class ChatChartOptions
         });
     }
 
-    private static void BuildScatter(ChatChartSpec spec, ChatChartTheme theme, JsonObject option)
+    private static void BuildScatter(ChatChartSpec spec, ChatChartTheme theme, CultureInfo culture, JsonObject option)
     {
-        option["grid"] = Grid(spec, option.ContainsKey("legend"), hasEndLabels: false);
+        option["grid"] = Grid(spec.Unit, spec.XLabel, option.ContainsKey("legend"), hasEndLabels: false);
         option["xAxis"] = TimeOrNumberAxis("value", spec, theme);
         option["yAxis"] = ValueAxis(theme, spec.Unit);
 
+        // The same place on the x axis may have several points, which all belong to the highlight:
+        var highlightedIndexes = Enumerable.Range(0, spec.X.Count).Where(i => string.Equals(spec.X[i], spec.Highlight, StringComparison.Ordinal)).ToHashSet();
+        var highlightedValues = spec.Series.SelectMany(entry => highlightedIndexes.Select(i => entry.Data[i])).ToList();
         var series = new JsonArray();
         foreach (var entry in spec.Series)
         {
             var data = new JsonArray();
             for (var i = 0; i < entry.Data.Count; i++)
-                data.Add(new JsonArray(ChatChartValidator.TryReadNumber(spec.X[i], out var number) ? number : 0, entry.Data[i]));
+            {
+                var point = new JsonArray(XValue(spec, [], i), entry.Data[i]);
+                if (highlightedIndexes.Contains(i))
+                    data.Add(new JsonObject
+                    {
+                        ["value"] = point,
+                        ["symbolSize"] = HIGHLIGHTED_POINT_SIZE,
+                        ["label"] = PointLabel(entry.Data[i], highlightedValues, theme, culture),
+                    });
+                else
+                    data.Add(point);
+            }
 
             series.Add(new JsonObject
             {
@@ -476,8 +613,8 @@ public static class ChatChartOptions
         var min = values.Min();
         var max = values.Max();
 
-        var grid = Grid(spec, hasLegend: false, hasEndLabels: false);
-        grid["bottom"] = (spec.XLabel is null ? 8 : 28) + HEATMAP_SCALE_SPACE;
+        var grid = Grid(nameAbove: null, spec.XLabel, hasLegend: false, hasEndLabels: false);
+        grid["bottom"] = grid["bottom"]!.GetValue<int>() + HEATMAP_SCALE_SPACE;
         option["grid"] = grid;
 
         var highlightIndex = spec.Highlight is null ? -1 : spec.X.IndexOf(spec.Highlight);

@@ -122,6 +122,131 @@ public sealed class ChatChartOptionsTests
     }
 
     [Test]
+    public void TheRowsOfHorizontalBarsRunFromTheTopDown()
+    {
+        var option = Build(Spec(ChatChartType.HBAR, spec => spec.Highlight = "Q3"));
+        var series = option["series"]!.AsArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            // ECharts begins at the bottom:
+            Assert.That(option["yAxis"]!["data"]!.AsArray().Select(row => row!.GetValue<string>()), Is.EqualTo(new[] { "Q3", "Q2", "Q1" }));
+            Assert.That(option["yAxis"]!["inverse"], Is.Null, "Behind an entry of an inverted axis, ECharts 6.1.0 draws the band of the highlight one row too low.");
+            Assert.That(series.Select(entry => entry!["name"]!.GetValue<string>()), Is.EqualTo(new[] { "Product A", "Product B" }), "Within a row, it begins at the top.");
+            Assert.That(series[1]!["data"]![0]!["value"]!.GetValue<double>(), Is.EqualTo(11));
+            Assert.That(series[1]!["data"]![0]!["label"]!["formatter"]!.GetValue<string>(), Is.EqualTo("11"));
+        }
+    }
+
+    [TestCase(ChatChartType.LINE)]
+    [TestCase(ChatChartType.AREA)]
+    public void ALineShowsThePointOfTheHighlightWithItsValue(ChatChartType type)
+    {
+        var series = Build(Spec(type, spec => spec.Highlight = "Q2"))["series"]!.AsArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(series[0]!["markPoint"]!["data"]![0]!["coord"]!.ToJsonString(), Is.EqualTo("[\"Q2\",15]"));
+            Assert.That(series[0]!["markPoint"]!["label"]!["formatter"]!.GetValue<string>(), Is.EqualTo("15"));
+            Assert.That(series[0]!["markPoint"]!["label"]!["position"]!.GetValue<string>(), Is.EqualTo("top"));
+            Assert.That(series[1]!["markPoint"]!["label"]!["formatter"]!.GetValue<string>(), Is.EqualTo("8"));
+            Assert.That(series[1]!["markPoint"]!["label"]!["position"]!.GetValue<string>(), Is.EqualTo("bottom"), "Above, it could cover the value of the line above.");
+            Assert.That(Build(Spec(type))["series"]![0]!["markPoint"], Is.Null);
+        }
+    }
+
+    [Test]
+    public void ManyHighlightedLinesShowTheirPointsWithoutValues()
+    {
+        var series = Build(Spec(ChatChartType.LINE, spec =>
+        {
+            spec.Highlight = "Q2";
+            spec.Series = [..Enumerable.Range(1, 6).Select(n => new ChatChartSeries { Name = $"Product {n}", Data = [n, n + 1, n + 2] })];
+        }))["series"]!.AsArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(series.Select(entry => entry!["markPoint"]!["data"]!.AsArray().Count), Is.All.EqualTo(1));
+            Assert.That(series.Select(entry => entry!["markPoint"]!["label"]!["show"]!.GetValue<bool>()), Is.All.False, "The values would cover each other.");
+        }
+    }
+
+    [Test]
+    public void AHighlightedTimeStandsOnItsPlace()
+    {
+        var series = Build(Spec(ChatChartType.LINE, spec =>
+        {
+            spec.XAxis = ChatChartAxis.TIME;
+            spec.X = ["2026-01-01T00:00:00+01:00", "2026-02-01T00:00:00+01:00", "2026-03-01T00:00:00+01:00"];
+            spec.Highlight = "2026-02-01T00:00:00+01:00";
+        }))["series"]![0]!;
+
+        Assert.That(series["markPoint"]!["data"]![0]!["coord"]![0]!.GetValue<string>(), Is.EqualTo("2026-02-01T00:00:00.000Z"));
+    }
+
+    [Test]
+    public void EveryHighlightedPointShowsItsValue()
+    {
+        var points = Build(Spec(ChatChartType.SCATTER, spec =>
+        {
+            spec.XAxis = ChatChartAxis.NUMBER;
+            spec.X = ["45", "60", "60"];
+            spec.Highlight = "60";
+        }))["series"]![0]!["data"]!.AsArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(points[0], Is.InstanceOf<JsonArray>(), "Every other point stays without a label.");
+            Assert.That(points.Skip(1).Select(point => point!["label"]!["formatter"]!.GetValue<string>()), Is.EqualTo(new[] { "15", "9" }));
+        }
+    }
+
+    [TestCase(ChatChartType.BAR, 15, "top")]
+    [TestCase(ChatChartType.BAR, -15, "bottom")]
+    [TestCase(ChatChartType.HBAR, 15, "right")]
+    [TestCase(ChatChartType.HBAR, -15, "left")]
+    public void TheValueStandsAtTheEndOfItsBar(ChatChartType type, double value, string expectedPosition)
+    {
+        var series = Build(Spec(type, spec =>
+        {
+            spec.Series = [new() { Name = "Product A", Data = [12, value, 9] }];
+            spec.Highlight = "Q2";
+        }))["series"]![0]!;
+
+        Assert.That(series["data"]![1]!["label"]!["position"]!.GetValue<string>(), Is.EqualTo(expectedPosition));
+    }
+
+    [TestCase(ChatChartType.BAR, "[0,0,4,4]")]
+    [TestCase(ChatChartType.HBAR, "[4,0,0,4]")]
+    public void ANegativeBarIsRoundAtItsOwnEnd(ChatChartType type, string expectedRadius)
+    {
+        var series = Build(Spec(type, spec => spec.Series = [new() { Name = "Product A", Data = [12, -15, 9] }]))["series"]![0]!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(series["data"]![1]!["itemStyle"]!["borderRadius"]!.ToJsonString(), Is.EqualTo(expectedRadius));
+            Assert.That(series["data"]![1]!["label"], Is.Null, "Only the highlight has a label.");
+            Assert.That(series["data"]![0], Is.InstanceOf<JsonValue>());
+        }
+    }
+
+    [Test]
+    public void TheNameOfTheVerticalAxisHasSpaceAboveThePlot()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Top(ChatChartType.BAR, unit: "million EUR", xLabel: null), Is.GreaterThan(Top(ChatChartType.BAR, unit: null, xLabel: "Quarter")));
+            Assert.That(Top(ChatChartType.HBAR, unit: null, xLabel: "Quarter"), Is.GreaterThan(Top(ChatChartType.HBAR, unit: "million EUR", xLabel: null)), "Horizontal bars have their entries at the vertical axis.");
+        }
+    }
+
+    private static int Top(ChatChartType type, string? unit, string? xLabel) => Build(Spec(type, spec =>
+    {
+        spec.Unit = unit;
+        spec.XLabel = xLabel;
+    }))["grid"]!["top"]!.GetValue<int>();
+
+    [Test]
     public void ATimeAxisGetsPairsOfTimestampAndValue()
     {
         var option = Build(Spec(ChatChartType.LINE, spec =>
