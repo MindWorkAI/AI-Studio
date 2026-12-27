@@ -39,9 +39,25 @@ public sealed record StoredCalculationResult
     public string Operation { get; set; } = string.Empty;
 
     /// <summary>
-    /// What the result is.
+    /// What the result is, by the name the chat keeps, e.g., VECTOR.
     /// </summary>
-    public CalculationResultKind Kind { get; set; }
+    /// <remarks>
+    /// A newer version of AI Studio may have written a name which this one does not know. The chat is still read then, and
+    /// it keeps the name when it is stored again, so that the newer version knows the result afterward. The name may come
+    /// from a chat which somebody imported, so no model reads it.
+    /// </remarks>
+    [JsonPropertyName("kind")]
+    public string KindName { get; set; } = nameof(CalculationResultKind.NONE);
+
+    /// <summary>
+    /// What the result is, as far as this version of AI Studio knows its kind.
+    /// </summary>
+    [JsonIgnore]
+    public CalculationResultKind Kind
+    {
+        get => CalculationResultKind.FromName(this.KindName);
+        set => this.KindName = value.ToString();
+    }
 
     /// <summary>
     /// How many rows the result has, for a vector how many entries.

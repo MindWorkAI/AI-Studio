@@ -19,4 +19,9 @@ public enum CalculationResultKind
     /// A matrix: one row for each of its rows.
     /// </summary>
     MATRIX,
+
+    /// <summary>
+    /// A kind which only a newer version of AI Studio knows. No result which AI Studio stores is of this kind.
+    /// </summary>
+    UNKNOWN,
 }

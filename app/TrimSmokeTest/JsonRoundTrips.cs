@@ -5,6 +5,7 @@ using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
+using AIStudio.Tools.CalculationResults;
 
 using Microsoft.AspNetCore.Components.Forms;
 
@@ -52,6 +53,9 @@ public static class JsonRoundTrips
                     Role = ChatRole.USER,
                 },
             ],
+
+            // The name of a kind which only a newer version knows has to survive, too:
+            KeptCalculationResults = [new() { Id = "r1", Kind = CalculationResultKind.VECTOR }, new() { Id = "r2", KindName = "TABLE" }],
         };
 
         chat.RequireRestrictions(restrictions);

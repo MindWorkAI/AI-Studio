@@ -187,6 +187,40 @@ public sealed class BackupChatImportTests
         }
     }
 
+    /// <summary>
+    /// The computer which wrote the backup may have a newer version of AI Studio, which knows more kinds of results.
+    /// </summary>
+    [Test]
+    public async Task AChatWithAResultOfAnUnknownKindArrivesAndKeepsIt()
+    {
+        await using var provenance = await TemporaryProvenanceStore.CreateAsync();
+        var storedChat = await this.WriteBackupWithAChatAsync(withStoredResult: true, kindName: "TABLE");
+        await UseDataDirectoryAsync(this.TargetDataDirectory);
+
+        var firstResult = await ChatArchiveImporter.ImportAsync(this.ArchivePath, provenance.Client, ChatArchiveCollisionBehavior.IMPORT_AS_COPY, null, CancellationToken.None);
+        var secondResult = await ChatArchiveImporter.ImportAsync(this.ArchivePath, provenance.Client, ChatArchiveCollisionBehavior.IMPORT_AS_COPY, null, CancellationToken.None);
+        var workspaceDirectory = Path.GetDirectoryName(WorkspaceBehaviour.GetChatDirectory(storedChat.WorkspaceId, storedChat.ChatId))!;
+        var chatDirectories = Directory.GetDirectories(workspaceDirectory);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(firstResult.ImportedChats, Is.EqualTo(1));
+            Assert.That(secondResult.ImportedChats, Is.EqualTo(1));
+            Assert.That(chatDirectories, Has.Length.EqualTo(2));
+        }
+
+        foreach (var chatDirectory in chatDirectories)
+        {
+            var chat = await WorkspaceBehaviour.LoadChatAsync(new(storedChat.WorkspaceId, Guid.Parse(Path.GetFileName(chatDirectory))));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(chat?.FindCalculationResults().Select(result => result.KindName), Is.EqualTo(new[] { "TABLE" }));
+                Assert.That(File.Exists(Path.Combine(chatDirectory, "dataResults", "r1.json")), Is.True, "A newer version can still open the result.");
+            }
+        }
+    }
+
     [Test]
     public async Task ABackupOfANewerFormatIsRefused()
     {
@@ -227,7 +261,8 @@ public sealed class BackupChatImportTests
     /// </summary>
     /// <param name="sourceProvenance">The provenance store of the source computer, which then holds what the chat received, or null when the backup holds no store.</param>
     /// <param name="withStoredResult">Whether the chat also has an answer with a calculation result.</param>
-    private async Task<StoredChat> WriteBackupWithAChatAsync(TemporaryProvenanceStore? sourceProvenance = null, bool withStoredResult = false)
+    /// <param name="kindName">The kind of this result, as the chat names it.</param>
+    private async Task<StoredChat> WriteBackupWithAChatAsync(TemporaryProvenanceStore? sourceProvenance = null, bool withStoredResult = false, string kindName = nameof(CalculationResultKind.VECTOR))
     {
         await UseDataDirectoryAsync(this.SourceDataDirectory);
 
@@ -265,7 +300,7 @@ public sealed class BackupChatImportTests
             {
                 Time = DateTimeOffset.UtcNow,
                 ContentType = ContentType.TEXT,
-                Content = new ContentText { Text = "The scaled vector is r1.", StoredResults = [await StoreResultAsync(chat)] },
+                Content = new ContentText { Text = "The scaled vector is r1.", StoredResults = [await StoreResultAsync(chat) with { KindName = kindName }] },
                 Role = ChatRole.AI,
             });
         }

@@ -16,7 +16,7 @@ public enum CalculationResultIssue
     UNREADABLE,
 
     /// <summary>
-    /// A newer version of AI Studio wrote its file.
+    /// A newer version of AI Studio wrote it, in a newer format or as a kind which this version does not know.
     /// </summary>
     FROM_NEWER_VERSION,
 }

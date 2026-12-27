@@ -198,6 +198,30 @@ public sealed class ChatCalculationResultFilesTests
         }
     }
 
+    /// <summary>
+    /// Organizations update late and sometimes go back, so a chat may hold a kind of result which only a newer version knows.
+    /// </summary>
+    [Test]
+    public async Task AChatWithAResultOfAnUnknownKindIsLoadedAndKeepsIt()
+    {
+        var chat = await CreateChatWithAnswersAsync(2);
+        await StoreAsync(chat);
+        var writtenByNewerVersion = ReplaceFirst(await ReadThreadAsync(chat), "\"kind\": \"VECTOR\"", "\"kind\": \"TABLE\"");
+        await File.WriteAllTextAsync(ThreadPathOf(chat), writtenByNewerVersion);
+
+        var loaded = await WorkspaceBehaviour.LoadChatAsync(new(chat.WorkspaceId, chat.ChatId));
+        Assert.That(loaded, Is.Not.Null, "One result must not cost the whole chat.");
+        loaded!.RuntimeComponent = AIStudio.Tools.Components.CHAT;
+        await StoreAsync(loaded);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await ReadThreadAsync(chat), Does.Contain("\"kind\": \"TABLE\""), "The newer version has to know the result again.");
+            Assert.That(FilesOf(chat), Is.EqualTo(new[] { "r1.json", "r2.json" }));
+            Assert.That(await CanBeReadAsync(loaded, "r2"), Is.True);
+        }
+    }
+
     private static async Task<ChatThread> CreateChatWithAnswersAsync(int answerCount)
     {
         var chat = new ChatThread { ChatId = Guid.NewGuid(), Name = "Vectors", RuntimeComponent = AIStudio.Tools.Components.CHAT };
@@ -228,6 +252,17 @@ public sealed class ChatCalculationResultFilesTests
         var store = StoreOf(chat);
         await using var reader = await store.OpenAsync(store.FindResults().Single(result => result.Id == id), CancellationToken.None);
         return reader.Header.Id == id && await reader.ReadRowsAsync().CountAsync() is 1;
+    }
+
+    private static string ThreadPathOf(ChatThread chat) => Path.Join(WorkspaceBehaviour.GetChatDirectory(chat.WorkspaceId, chat.ChatId), "thread.json");
+
+    private static Task<string> ReadThreadAsync(ChatThread chat) => File.ReadAllTextAsync(ThreadPathOf(chat));
+
+    private static string ReplaceFirst(string text, string original, string replacement)
+    {
+        var index = text.IndexOf(original, StringComparison.Ordinal);
+        Assert.That(index, Is.Not.Negative, $"The text does not hold '{original}'.");
+        return $"{text[..index]}{replacement}{text[(index + original.Length)..]}";
     }
 
     private static string FolderOf(ChatThread chat) => Path.Join(WorkspaceBehaviour.GetChatDirectory(chat.WorkspaceId, chat.ChatId), "dataResults");

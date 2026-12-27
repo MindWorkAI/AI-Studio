@@ -59,10 +59,6 @@ public static class CalculationResultFile
         WriteIndented = true,
         NewLine = "\n",
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters =
-        {
-            new JsonStringEnumConverter(JsonNamingPolicy.CamelCase),
-        },
         TypeInfoResolver = CalculationResultJsonContext.Default,
     }.AsReadOnly();
 

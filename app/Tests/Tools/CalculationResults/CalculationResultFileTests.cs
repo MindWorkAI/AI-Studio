@@ -161,9 +161,22 @@ public sealed class CalculationResultFileTests
         await this.AssertRefusedAsync(CalculationResultIssue.FROM_NEWER_VERSION);
     }
 
+    /// <summary>
+    /// A new kind needs no new version, so the kind alone may tell that a newer version of AI Studio wrote the file.
+    /// </summary>
+    [Test]
+    public async Task AFileOfAnUnknownKindIsNamedAsOneOfANewerVersion()
+    {
+        await this.WriteTextAsync(VECTOR_FILE
+            .Replace("\"kind\": \"vector\"", "\"kind\": \"table\"", StringComparison.Ordinal)
+            .Replace("\"columnCount\": 1", "\"columnCount\": 0", StringComparison.Ordinal));
+
+        await this.AssertRefusedAsync(CalculationResultIssue.FROM_NEWER_VERSION);
+    }
+
     [TestCase("\"version\": 1,", "", TestName = "Refuses a file without a version")]
     [TestCase("\"kind\": \"vector\",", "", TestName = "Refuses a file without a kind")]
-    [TestCase("\"kind\": \"vector\"", "\"kind\": \"spiral\"", TestName = "Refuses an unknown kind")]
+    [TestCase("\"kind\": \"vector\"", "\"kind\": 1", TestName = "Refuses a kind which is a number")]
     [TestCase("\"rowCount\": 2", "\"rowCount\": 3", TestName = "Refuses fewer rows than the header says")]
     [TestCase("\"rowCount\": 2", "\"rowCount\": 1", TestName = "Refuses more rows than the header says")]
     [TestCase("\"rowCount\": 2", "\"rowCount\": -1", TestName = "Refuses a negative number of rows")]

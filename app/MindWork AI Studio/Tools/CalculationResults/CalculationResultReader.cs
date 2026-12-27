@@ -118,6 +118,10 @@ public sealed class CalculationResultReader : IAsyncDisposable
         if (header.Version > CalculationResultFile.VERSION)
             throw new CalculationResultException(CalculationResultIssue.FROM_NEWER_VERSION, $"The file of a calculation result has the version {header.Version}, but only {CalculationResultFile.VERSION} is known.");
 
+        // A new kind needs no new version. Its name stays out of the message, since the file may come from a stranger:
+        if (header.Kind is CalculationResultKind.UNKNOWN)
+            throw new CalculationResultException(CalculationResultIssue.FROM_NEWER_VERSION, "The file of a calculation result names a kind which is not known.");
+
         if (header.Kind is CalculationResultKind.NONE || header.RowCount < 1 || header.ColumnCount < 1 || header is { Kind: CalculationResultKind.VECTOR, ColumnCount: not 1 })
             throw Unreadable($"The file of a calculation result says that it is of the kind {header.Kind} with {header.RowCount} rows and {header.ColumnCount} columns.");
 

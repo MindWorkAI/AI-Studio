@@ -149,15 +149,35 @@ public sealed class StoredVectorsInCalculationsTests
         await this.place.AddAsync(NewResult(["1", "2"]));
         await this.place.AddAsync(NewResult(["1", "2"]));
         await this.place.AddAsync(NewResult(["1", "2"]));
+        await this.place.AddAsync(NewResult(["1", "2"]));
         File.Delete(this.place.PathOf("r1"));
         await File.WriteAllTextAsync(this.place.PathOf("r2"), "{}");
         await File.WriteAllTextAsync(this.place.PathOf("r3"), (await File.ReadAllTextAsync(this.place.PathOf("r3"))).Replace("\"version\": 1", "\"version\": 2", StringComparison.Ordinal));
+        await File.WriteAllTextAsync(this.place.PathOf("r4"), (await File.ReadAllTextAsync(this.place.PathOf("r4"))).Replace("\"kind\": \"vector\"", "\"kind\": \"table\"", StringComparison.Ordinal));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(await this.RefusalAsync("""[["r1"]]"""), Does.StartWith("The stored result r1 (vector with 2 entries) is no longer available, since its file is missing. The stored results of this conversation: r1 "));
             Assert.That(await this.RefusalAsync("""[["r2"]]"""), Does.StartWith("The stored result r2 (vector with 2 entries) cannot be read, since its file is damaged. "));
             Assert.That(await this.RefusalAsync("""[["r3"]]"""), Does.StartWith("The stored result r3 (vector with 2 entries) comes from a newer version of AI Studio, whose files this version cannot read. "));
+            Assert.That(await this.RefusalAsync("""[["r4"]]"""), Does.StartWith("The stored result r4 (vector with 2 entries) comes from a newer version of AI Studio, whose files this version cannot read. "));
+        }
+    }
+
+    /// <summary>
+    /// A chat may hold a kind of result which only a newer version of AI Studio knows.
+    /// </summary>
+    [Test]
+    public async Task AResultOfAnUnknownKindIsRefusedAsOneOfANewerVersion()
+    {
+        await this.place.AddAsync(NewResult(["1", "2"]));
+        await this.place.AddAsync(NewResult(["1", "2"]));
+        this.place.Results[0] = this.place.Results[0] with { KindName = "TABLE" };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await this.RefusalAsync("""[["r1"]]"""), Is.EqualTo("The stored result r1 comes from a newer version of AI Studio, whose files this version cannot read. The stored results of this conversation: r1, r2 (vector with 2 entries)."));
+            Assert.That((await this.RunAsync("""{"operation": "dot", "vectors": [["r2"], ["1", "1"]]}"""))["result"]!.GetValue<string>(), Is.EqualTo("3"), "The other results stay usable.");
         }
     }
 

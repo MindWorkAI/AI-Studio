@@ -79,6 +79,54 @@ public sealed class ChatCalculationResultReferencesTests
         }
     }
 
+    /// <summary>
+    /// A newer version of AI Studio may store kinds of results which this one does not know, and read the chat again later on.
+    /// </summary>
+    [Test]
+    public void AResultOfAnUnknownKindIsWrittenAsItWasRead()
+    {
+        var chat = Chat(Answer("r2"));
+        chat.KeptCalculationResults = [Result("r1") with { KindName = "TABLE" }];
+        var written = JsonSerializer.Serialize(chat, WorkspaceBehaviour.JSON_OPTIONS);
+
+        var loaded = JsonSerializer.Deserialize<ChatThread>(written, WorkspaceBehaviour.JSON_OPTIONS)!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(written, Does.Contain("\"kind\": \"TABLE\"").And.Contain("\"kind\": \"VECTOR\""));
+            Assert.That(JsonSerializer.Serialize(loaded, WorkspaceBehaviour.JSON_OPTIONS), Is.EqualTo(written));
+            Assert.That(loaded.FindCalculationResults().Select(result => result.Kind), Is.EqualTo(new[] { CalculationResultKind.UNKNOWN, CalculationResultKind.VECTOR }));
+        }
+    }
+
+    [TestCase("\"kind\": \"MATRIX\"", CalculationResultKind.MATRIX)]
+    [TestCase("\"kind\": \"matrix\"", CalculationResultKind.MATRIX)]
+    [TestCase("\"kind\": \"TABLE\"", CalculationResultKind.UNKNOWN)]
+    [TestCase("\"kind\": \"7\"", CalculationResultKind.UNKNOWN)]
+    [TestCase("\"kind\": \"1\"", CalculationResultKind.UNKNOWN)]
+    [TestCase("\"kind\": \"NONE\"", CalculationResultKind.NONE)]
+    [TestCase("\"kind\": \"\"", CalculationResultKind.NONE)]
+    [TestCase("\"kind\": null", CalculationResultKind.NONE)]
+    [TestCase("\"id\": \"r1\"", CalculationResultKind.NONE)]
+    public void TheKindFollowsFromTheNameInTheChat(string property, CalculationResultKind expected) =>
+        Assert.That(JsonSerializer.Deserialize<StoredCalculationResult>($"{{ {property} }}", WorkspaceBehaviour.JSON_OPTIONS)!.Kind, Is.EqualTo(expected));
+
+    /// <summary>
+    /// Compressing a chat compares the references, see ChatCompression.
+    /// </summary>
+    [Test]
+    public void ResultsOfDifferentUnknownKindsAreNotTheSame()
+    {
+        var table = Result("r1") with { KindName = "TABLE" };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table, Is.EqualTo(Result("r1") with { KindName = "TABLE" }));
+            Assert.That(table, Is.Not.EqualTo(Result("r1") with { KindName = "TENSOR" }));
+            Assert.That(table, Is.Not.EqualTo(Result("r1")));
+        }
+    }
+
     [Test]
     public void ACopiedAnswerKeepsItsResultsButATemplateDoesNot()
     {
@@ -121,6 +169,7 @@ public sealed class ChatCalculationResultReferencesTests
     [TestCase(CalculationResultKind.VECTOR, 40, 1, "r1 (vector with 40 entries)")]
     [TestCase(CalculationResultKind.MATRIX, 12, 1_000, "r1 (12 x 1000 matrix)")]
     [TestCase(CalculationResultKind.NONE, 0, 0, "r1")]
+    [TestCase(CalculationResultKind.UNKNOWN, 12, 3, "r1")]
     public void TheModelReadsWhatAResultIs(CalculationResultKind kind, int rowCount, int columnCount, string expected) =>
         Assert.That((Result("r1") with { Kind = kind, RowCount = rowCount, ColumnCount = columnCount }).DescriptionForModel, Is.EqualTo(expected));
 
