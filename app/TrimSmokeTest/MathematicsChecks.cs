@@ -193,12 +193,33 @@ public static class MathematicsChecks
             ["right"] = "-0.428571428571429",
         });
 
+        //
+        // Vectors: the exact forms with their LaTeX, the decimals, and the checks:
+        //
+        Expect(failures, "find the angle between (1, 2, 3) and (4, 5, 6)", Vectors(LinearAlgebraOperation.ANGLE, ["1", "2", "3"], ["4", "5", "6"]), new()
+        {
+            ["result"] = "arccos(16/77 * sqrt(22))",
+            ["decimal"] = "0.225726128552734",
+            ["degrees"] = "12.9331544918991",
+            ["verification"] = "passed",
+        });
+
+        Expect(failures, "take the cross product of (sqrt(2), 0, 1) and (0, sqrt(3), x)", Vectors(LinearAlgebraOperation.CROSS, ["sqrt(2)", "0", "1"], ["0", "sqrt(3)", "x"]), new()
+        {
+            ["vectors/0"] = "[sqrt(2), 0, 1]",
+            ["result"] = "[-sqrt(3), -sqrt(2) * x, sqrt(6)]",
+            ["result_latex"] = @"\begin{bmatrix}-\sqrt{3} \\ -\sqrt{2} \cdot x \\ \sqrt{6}\end{bmatrix}",
+            ["verification"] = "passed",
+        });
+
         return failures;
     }
 
     private static Func<JsonObject> Calculation(string expression, int digits) => () => SERVICE.ComputeAsync(token => CalculateTool.Calculate(expression, digits, token)).GetAwaiter().GetResult();
 
     private static Func<JsonObject> Symbolic(SymbolicOperation operation, string expression, string? lowerBound = null, string? upperBound = null, string? approach = null, Domain? domain = null) => () => SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, null, 1, lowerBound, upperBound, approach, ApproachFrom.BothSides, domain), NullLogger.Instance)).GetAwaiter().GetResult();
+
+    private static Func<JsonObject> Vectors(LinearAlgebraOperation operation, params string[][] vectors) => () => SERVICE.ComputeAsync(token => LinearAlgebraTool.Compute(new LinearAlgebraRequest(operation, vectors, []), NullLogger.Instance, token)).GetAwaiter().GetResult();
 
     /// <summary>
     /// Runs a computation and compares the values of its result with the expected ones.

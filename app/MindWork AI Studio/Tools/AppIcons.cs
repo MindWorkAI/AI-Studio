@@ -1277,6 +1277,9 @@ public static class AppIcons
     /// <summary>Marks a tool call which waits for the user to confirm it, such as in a workspace or on an assistant tile.</summary>
     public const string TOOL_CALL_AWAITS_CONFIRMATION = LucideIcons.TRIANGLE_EXCLAMATION_POINT;
 
+    /// <summary>Marks the tool that computes with vectors.</summary>
+    public const string TOOL_LINEAR_ALGEBRA = LucideIcons.MOVE_3D;
+
     /// <summary>Marks a tool whose calls the user confirms before they run, such as in the tool settings.</summary>
     public const string TOOL_REQUIRES_CONFIRMATION = LucideIcons.HAND;
 

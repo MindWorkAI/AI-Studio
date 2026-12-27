@@ -416,16 +416,4 @@ public sealed class CalculateToolTests
             Assert.That(() => tool.ExecuteAsync(none, null!), Throws.ArgumentException);
         }
     }
-
-    [Test]
-    public void TellsTheModelNothingAboutTheLibrary()
-    {
-        var definition = new CalculateTool(new MathComputationService(NullLogger<MathComputationService>.Instance)).GetDefinition();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(definition.SystemPromptInstructions, Does.Not.Contain("AngouriMath"), "A model would take the name for something it may call or look up.");
-            Assert.That(definition.Function.DescriptionForLLM, Does.Not.Contain("AngouriMath"));
-            Assert.That(definition.Function.Parameters.GetRawText(), Does.Not.Contain("AngouriMath"));
-        }
-    }
 }

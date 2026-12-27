@@ -1,0 +1,39 @@
+using AIStudio.Tests.Tools.ToolCalling;
+using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+
+namespace AIStudio.Tests.Tools.Mathematics;
+
+/// <summary>
+/// Checks what every tool of the Mathematics collection tells a model about itself.
+/// </summary>
+[TestFixture]
+public sealed class MathematicsToolTextsTests : ToolRegistryTestBase
+{
+    /// <summary>
+    /// Checks that no tool names the library which computes.
+    /// </summary>
+    /// <param name="toolId">The tool. MathematicsToolCollection lists the same ones, see EveryToolOfTheCollectionIsChecked.</param>
+    [TestCase(ToolSelectionRules.CALCULATE_TOOL_ID)]
+    [TestCase(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID)]
+    [TestCase(ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID)]
+    public void NoToolNamesTheLibrary(string toolId)
+    {
+        var definition = ToolsOfTheApp.CreateTools(this.SettingsManager, this.CreateToolSettingsService()).Select(tool => tool.GetDefinition()).Single(definition => definition.Id == toolId);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definition.SystemPromptInstructions, Does.Not.Contain("Angouri").IgnoreCase, "A model would take the name for something it may call or look up.");
+            Assert.That(definition.RuleBeforeLoading, Does.Not.Contain("Angouri").IgnoreCase);
+            Assert.That(definition.Function.DescriptionForLLM, Does.Not.Contain("Angouri").IgnoreCase);
+            Assert.That(definition.Function.Parameters.GetRawText(), Does.Not.Contain("Angouri").IgnoreCase);
+        }
+    }
+
+    [Test]
+    public void EveryToolOfTheCollectionIsChecked()
+    {
+        var checkedTools = typeof(MathematicsToolTextsTests).GetMethod(nameof(this.NoToolNamesTheLibrary))!.GetCustomAttributes(typeof(TestCaseAttribute), false).Cast<TestCaseAttribute>().Select(testCase => testCase.Arguments[0]);
+
+        Assert.That(checkedTools, Is.EquivalentTo(new MathematicsToolCollection().GetDefinition().ToolIds));
+    }
+}

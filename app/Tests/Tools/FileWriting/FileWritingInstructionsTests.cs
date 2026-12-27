@@ -51,6 +51,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
             new CreateTableTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
+            new LinearAlgebraTool(computationService, NullLogger<LinearAlgebraTool>.Instance),
             new SearchToolsTool(),
         ];
 
@@ -78,7 +79,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.registry.NormalizeSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, MATHEMATICS }), "The user sees what runs.");
-            Assert.That(offered.Select(definition => definition.Id), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }));
+            Assert.That(offered.Select(definition => definition.Id), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID }));
             Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Contain("Take every other number you work out, also one for the `inputs` or for your answer, from `calculate`"));
         }
     }

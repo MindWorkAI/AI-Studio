@@ -594,16 +594,4 @@ public sealed class ComputeSymbolicallyToolTests
         var result = await tool.ExecuteAsync(Arguments("""{"operation": "factor", "expression": "x^2 - 5*x + 6"}"""), null!);
         Assert.That(result.JsonContent!["result"]!.GetValue<string>(), Is.EqualTo("(x - 3) * (x - 2)"));
     }
-
-    [Test]
-    public void TellsTheModelNothingAboutTheLibrary()
-    {
-        var definition = new ComputeSymbolicallyTool(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance).GetDefinition();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(definition.SystemPromptInstructions, Does.Not.Contain("AngouriMath"), "A model would take the name for something it may call or look up.");
-            Assert.That(definition.Function.DescriptionForLLM, Does.Not.Contain("AngouriMath"));
-            Assert.That(definition.Function.Parameters.GetRawText(), Does.Not.Contain("AngouriMath"));
-        }
-    }
 }

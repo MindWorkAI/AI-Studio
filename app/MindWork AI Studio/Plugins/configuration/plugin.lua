@@ -2060,9 +2060,9 @@ CONFIG["SETTINGS"] = {}
 -- whole collection or sets its confidence, and of several levels set for a collection and its
 -- tools, the highest applies.
 -- Collection IDs include: mailboxes (search_mails, read_mail, and count_mails; while the mailbox
--- preview is enabled), mathematics (calculate and compute_symbolically), files (find_files,
--- get_file_outline, search_in_file, read_file, read_image, and transcribe_media), create_files
--- (write_file and create_document)
+-- preview is enabled), mathematics (calculate, compute_symbolically, and linear_algebra), files
+-- (find_files, get_file_outline, search_in_file, read_file, read_image, and transcribe_media),
+-- create_files (write_file and create_document)
 -- Two tools bring others along wherever somebody selects them: search_confluence brings
 -- read_web_page, which opens the pages found, and create_table brings mathematics, which computes
 -- the numbers of a table. They work without them as well, e.g., when you disable mathematics.

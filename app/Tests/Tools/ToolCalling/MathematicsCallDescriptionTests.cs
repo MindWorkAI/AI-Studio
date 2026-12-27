@@ -8,10 +8,10 @@ using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
 namespace AIStudio.Tests.Tools.ToolCalling;
 
 /// <summary>
-/// Checks what the confirmations of Calculate and Compute Symbolically say the call is about to do.
+/// Checks what the confirmations of the Mathematics tools say the call is about to do.
 /// </summary>
 /// <remarks>
-/// Both show the expression as the model wrote it, and every argument which changes the result in a sentence of
+/// They show every expression as the model wrote it, and every argument which changes the result in a sentence of
 /// its own, such as the bounds of an integral or the side from which a limit approaches.
 /// </remarks>
 [TestFixture]
@@ -20,6 +20,7 @@ public sealed class MathematicsCallDescriptionTests
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
     private static readonly CalculateTool CALCULATE = new(SERVICE);
     private static readonly ComputeSymbolicallyTool COMPUTE_SYMBOLICALLY = new(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance);
+    private static readonly LinearAlgebraTool LINEAR_ALGEBRA = new(SERVICE, NullLogger<LinearAlgebraTool>.Instance);
 
     [TestCase("""{"expression":"547 / 57576"}""", "The AI wants to calculate '[547 / 57576]' to [20] significant digits.")]
     [TestCase("""{"expression":"integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15","digits":50}""", "The AI wants to calculate '[integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15]' to [50] significant digits.")]
@@ -58,4 +59,27 @@ public sealed class MathematicsCallDescriptionTests
     [Test]
     public void AnArgumentWhichTheOperationDoesNotUseIsRefusedHereAsWell() =>
         Assert.That(async () => await COMPUTE_SYMBOLICALLY.DescribeCallAsync(Arguments("""{"operation":"simplify","expression":"x","variable":"x"}"""), Context()), Throws.ArgumentException);
+
+    [TestCase("""{"operation":"add","vectors":[["1","2"],["1/3","x"],[0,1.5]]}""", "The AI wants to add the vectors [(1, 2)], [(1/3, x)], [(0, 1.5)].")]
+    [TestCase("""{"operation":"subtract","vectors":[["1","2"],["3","4"]]}""", "The AI wants to subtract the vector '[(3, 4)]' from the vector '[(1, 2)]'.")]
+    [TestCase("""{"operation":"scale","vectors":[["1","2"]],"coefficients":["1/2"]}""", "The AI wants to multiply the vector '[(1, 2)]' by '[1/2]'.")]
+    [TestCase("""{"operation":"linear_combination","vectors":[["1","2"],["3","4"]],"coefficients":["2","-1"]}""", "The AI wants to multiply the vectors [(1, 2)], [(3, 4)] by the numbers [2], [-1], in this order, and to add up the results.")]
+    [TestCase("""{"operation":"dot","vectors":[["1","2"],["3","4"]]}""", "The AI wants to calculate the dot product of the vectors '[(1, 2)]' and '[(3, 4)]'.")]
+    [TestCase("""{"operation":"cross","vectors":[["1","2","3"],["4","5","6"]]}""", "The AI wants to calculate the cross product of the vectors '[(1, 2, 3)]' and '[(4, 5, 6)]'.")]
+    [TestCase("""{"operation":"norm","vectors":[["1","2"]]}""", "The AI wants to calculate the length of the vector '[(1, 2)]'.")]
+    [TestCase("""{"operation":"norm","vectors":[["1","2"]],"norm_type":"manhattan"}""", "The AI wants to calculate the length of the vector '[(1, 2)]'. The AI wants to use the Manhattan norm, i.e., the sum of the absolute values of all entries.")]
+    [TestCase("""{"operation":"normalize","vectors":[["1","2"]]}""", "The AI wants to scale the vector '[(1, 2)]' to a length of 1.")]
+    [TestCase("""{"operation":"distance","vectors":[["1","2"],["3","4"]],"norm_type":"maximum"}""", "The AI wants to calculate the distance between the vectors '[(1, 2)]' and '[(3, 4)]'. The AI wants to use the maximum norm, i.e., the largest absolute value of all entries.")]
+    [TestCase("""{"operation":"angle","vectors":[["1","2"],["3","4"]]}""", "The AI wants to calculate the angle between the vectors '[(1, 2)]' and '[(3, 4)]'.")]
+    [TestCase("""{"operation":"project","vectors":[["1","2"],["3","4"]]}""", "The AI wants to project the vector '[(1, 2)]' onto the vector '[(3, 4)]'.")]
+    public async Task EveryComputationWithVectorsNamesThemInTheirRoles(string argumentsJson, string expected)
+    {
+        var description = await LINEAR_ALGEBRA.DescribeCallAsync(Arguments(argumentsJson), Context());
+
+        Assert.That(Show(description), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void VectorsWhichDoNotFitAreRefusedHereAsWell() =>
+        Assert.That(async () => await LINEAR_ALGEBRA.DescribeCallAsync(Arguments("""{"operation":"dot","vectors":[["1","2"],["3"]]}"""), Context()), Throws.ArgumentException);
 }
