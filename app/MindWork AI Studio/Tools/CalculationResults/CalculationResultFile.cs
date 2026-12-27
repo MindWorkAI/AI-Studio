@@ -44,6 +44,8 @@ public static class CalculationResultFile
 
     private const string ROW_INDENT = "    ";
 
+    private const string EXTENSION = ".json";
+
     /// <summary>
     /// The options of the header, with one line for each property.
     /// </summary>
@@ -74,6 +76,25 @@ public static class CalculationResultFile
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         TypeInfoResolver = CalculationResultJsonContext.Default,
     }.AsReadOnly();
+
+    /// <summary>
+    /// The name of the file which holds the result with a number.
+    /// </summary>
+    /// <param name="number">The number of the result, see CalculationResultId.</param>
+    /// <returns>The name with its extension.</returns>
+    public static string NameOf(ulong number) => $"{CalculationResultId.Of(number)}{EXTENSION}";
+
+    /// <summary>
+    /// Reads the number of a result out of the name of its file.
+    /// </summary>
+    /// <param name="path">The path or the name of the file.</param>
+    /// <param name="number">The number.</param>
+    /// <returns>False when the file is not named like one of a result.</returns>
+    public static bool TryGetNumber(string path, out ulong number)
+    {
+        number = 0;
+        return Path.GetExtension(path) is EXTENSION && CalculationResultId.TryGetNumber(Path.GetFileNameWithoutExtension(path), out number);
+    }
 
     /// <summary>
     /// Writes a result, unless its file would get too large.
