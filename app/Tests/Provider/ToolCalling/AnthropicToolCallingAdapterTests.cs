@@ -483,6 +483,6 @@ public sealed class AnthropicToolCallingAdapterTests
         {
             requests.Add(JsonSerializer.Serialize(request, ProviderJsonOptions.OPTIONS));
             return ScriptedStream.Lines(rounds[nextRound++], streamEnd, token);
-        }, NullLogger.Instance);
+        }, new AnthropicStrictToolRefusals(), NullLogger.Instance);
     }
 }

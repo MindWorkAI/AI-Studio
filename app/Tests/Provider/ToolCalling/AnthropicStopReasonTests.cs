@@ -230,5 +230,6 @@ public sealed class AnthropicStopReasonTests
             requests.Add(JsonSerializer.Serialize(request, ProviderJsonOptions.OPTIONS));
             return ScriptedStream.Lines(rounds[requests.Count - 1], streamEnd, token);
         },
+        new AnthropicStrictToolRefusals(),
         NullLogger.Instance);
 }
