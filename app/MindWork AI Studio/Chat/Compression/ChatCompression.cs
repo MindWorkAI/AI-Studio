@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Web;
 
@@ -58,7 +60,8 @@ public static class ChatCompression
     ///
     /// The last answer keeps what AI Studio noted about its tool calls and sources. The web addresses
     /// the tools returned for the summarized answers move to it, as far as the summary names them, see
-    /// WebAddressesFromToolsNamedIn.
+    /// WebAddressesFromToolsNamedIn. The stored calculation results of these answers move to the chat itself,
+    /// all of them, since the summary names their IDs, see SummaryMessage.
     /// </remarks>
     /// <param name="continuation">The copy of the compressed chat, not stored yet, or the chat itself when it is compressed in place.</param>
     /// <param name="exampleConversationLength">How many blocks the example conversation of the chat template holds, 0 without a template.</param>
@@ -100,7 +103,12 @@ public static class ChatCompression
             lastAnswer.WebAddressesFromTools.UnionWith(WebAddressesFromToolsNamedIn(plan.ToSummarize, summaryMessage));
         }
 
-        continuation.Blocks = [..plan.Preamble, summary, plan.LastAnswer];
+        // The chat keeps the results of the answers which are about to go:
+        List<ContentBlock> blocks = [..plan.Preamble, summary, plan.LastAnswer];
+        var resultsOfTheBlocks = blocks.Select(block => block.Content).OfType<ContentText>().SelectMany(text => text.StoredResults);
+        continuation.KeptCalculationResults = continuation.FindCalculationResults().Except(resultsOfTheBlocks).ToList();
+        continuation.Blocks = blocks;
+
         if (plan.PendingQuestion is { } pendingQuestion)
         {
             continuation.Draft.SetText(pendingQuestion.Text);
@@ -151,24 +159,45 @@ public static class ChatCompression
     /// <remarks>
     /// The user reads it, so it says where the conversation comes from and that the summary only
     /// describes the files attached there. The AI reads it as well, which does no harm: it learns
-    /// the same.
+    /// the same.<br/><br/>
+    ///
+    /// AI Studio adds the stored calculation results itself instead of leaving that to the model which writes the
+    /// summary: tools can still compute with them, but only by the right IDs.
     /// </remarks>
     /// <param name="target">Where the conversation goes on.</param>
     /// <param name="sourceName">The name of the compressed chat; only a new chat names it.</param>
     /// <param name="summary">The summary, filtered for prompt injections.</param>
+    /// <param name="calculationResults">The stored calculation results of the compressed chat, see ChatThread.FindCalculationResults.</param>
     /// <returns>The text of the message.</returns>
-    public static string SummaryMessage(ChatCompressionTarget target, string sourceName, string summary)
+    public static string SummaryMessage(ChatCompressionTarget target, string sourceName, string summary, IReadOnlyList<StoredCalculationResult> calculationResults)
     {
+        var body = $"{DescribeCalculationResults(calculationResults)}---\n\n{summary.Trim()}";
         if (target is ChatCompressionTarget.SAME_CHAT)
         {
             var heading = TB("Summary of the earlier conversation");
             var note = TA("The summary takes the place of the earlier messages of this conversation and describes the files attached there. The files of your last message stay attached to it; attach any other file again when the AI needs its full content.");
-            return $"**{heading}**\n\n{note}\n\n---\n\n{summary.Trim()}";
+            return $"**{heading}**\n\n{note}\n\n{body}";
         }
 
         var chatHeading = string.Format(TB("Summary of the chat '{0}'"), sourceName);
         var chatNote = TA("This chat continues the conversation of that chat, which stays as it was. The summary describes the files attached there. The files of your last message stay attached to it; attach any other file again when the AI needs its full content.");
-        return $"**{chatHeading}**\n\n{chatNote}\n\n---\n\n{summary.Trim()}";
+        return $"**{chatHeading}**\n\n{chatNote}\n\n{body}";
+    }
+
+    /// <summary>
+    /// The paragraph and the list which name the stored calculation results, or an empty text without any.
+    /// </summary>
+    private static string DescribeCalculationResults(IReadOnlyList<StoredCalculationResult> calculationResults)
+    {
+        if (calculationResults.Count is 0)
+            return string.Empty;
+
+        var text = new StringBuilder();
+        text.Append(TB("The AI can still compute with these stored results of the conversation:")).Append("\n\n");
+        foreach (var result in calculationResults)
+            text.AppendLineLF($"- {result.Description}");
+
+        return text.Append('\n').ToString();
     }
 
     /// <summary>

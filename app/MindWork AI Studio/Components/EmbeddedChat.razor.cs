@@ -811,7 +811,7 @@ public partial class EmbeddedChat : MSGComponentBase
         {
             var sourceName = ChatCompression.NameOf(thread.Name);
             var payload = await this.AssistantLaunchService.CreateTextPayloadAsync(result.Summary, writtenByModel: true, thread.CaptureRestrictions(), sourceName);
-            var summaryMessage = ChatCompression.SummaryMessage(ChatCompressionTarget.SAME_CHAT, sourceName, payload.Text);
+            var summaryMessage = ChatCompression.SummaryMessage(ChatCompressionTarget.SAME_CHAT, sourceName, payload.Text, thread.FindCalculationResults());
             var compressed = WorkspaceBehaviour.CloneChat(thread);
             ChatCompression.TurnIntoContinuation(compressed, 0, ChatCompressionTarget.SAME_CHAT, summaryMessage, payload.Restrictions, this.Provider.Id);
             if (await this.ChatService.ReplaceAsync(this.ChatId, compressed))

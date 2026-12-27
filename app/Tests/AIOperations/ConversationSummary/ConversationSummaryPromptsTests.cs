@@ -79,6 +79,7 @@ public sealed class ChatCompressionPromptsTests
         {
             Assert.That(ConversationSummaryPrompts.SYSTEM_PROMPT, Does.Contain(ToolCallHistoryNote.START_TAG), "The summarized answers start with the note of AI Studio, so the prompt has to name its tag.");
             Assert.That(ConversationSummaryPrompts.SYSTEM_PROMPT, Does.Contain("never copy the note or its tags"), "A note in the summary would reach the model as a message of the user.");
+            Assert.That(ConversationSummaryPrompts.SYSTEM_PROMPT, Does.Contain("When it names a stored result, such as r1, name that ID"), "The conversation can still compute with a stored result, but only by its ID.");
         }
     }
 
