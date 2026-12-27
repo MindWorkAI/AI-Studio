@@ -122,11 +122,14 @@ public static class ToolSelectionRules
     /// A tool without instructions is offered all the same, but adds nothing to the system prompt,
     /// unless its collection has instructions, see ToolCollectionPrompt. BuildToolPolicyPrompt writes
     /// the policy of exactly these tools, and the system prompt names them as the source of that
-    /// part, so the two cannot disagree about which tools take part.
+    /// part, so the two cannot disagree about which tools take part.<br/><br/>
+    /// The tool search brings along the tools the model did not load yet, but whose rule it has to
+    /// know, see ToolDefinition.RuleBeforeLoading.
     /// </remarks>
     /// <param name="definitions">The tools a request offers.</param>
     /// <returns>The tools with instructions of their own or of their collection, in the order given.</returns>
     public static IReadOnlyList<ToolDefinition> GetInstructedTools(IEnumerable<ToolDefinition> definitions) => definitions
+        .SelectMany(x => x.AnnouncedTools.Prepend(x))
         .Where(x => !string.IsNullOrWhiteSpace(x.SystemPromptInstructions) || GetCollectionPrompt(x) is not null)
         .ToList();
 

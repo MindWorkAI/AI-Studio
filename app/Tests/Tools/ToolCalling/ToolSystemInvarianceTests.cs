@@ -103,6 +103,21 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     /// of the app. The test looks at the assembly instead of the list above, so a new tool cannot slip past it.
     /// </remarks>
     [Test]
+    public void EveryRuleBeforeLoadingBeginsTheInstructionsOfItsTool()
+    {
+        var definitions = ToolsOfTheApp.CreateTools(this.SettingsManager, this.CreateToolSettingsService())
+            .Select(tool => tool.GetDefinition())
+            .Where(definition => !string.IsNullOrWhiteSpace(definition.RuleBeforeLoading))
+            .ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definitions.Select(definition => definition.Id), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.WEB_SEARCH_TOOL_ID }), "Each rule costs context in every request which searches its tools.");
+            Assert.That(definitions.Where(definition => !definition.SystemPromptInstructions.StartsWith(definition.RuleBeforeLoading, StringComparison.Ordinal)).Select(definition => definition.Id), Is.Empty, "The model must not read two versions of one rule.");
+        }
+    }
+
+    [Test]
     public void EveryToolOfTheAppDescribesItsCalls()
     {
         var interfaceMethod = typeof(IToolImplementation).GetMethod(nameof(IToolImplementation.DescribeCallAsync))!;
@@ -339,6 +354,9 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         //
         text.AppendLineLF($"result filtering: {implementation.ResultFiltering}, execution timeout: {implementation.ExecutionTimeout?.ToString() ?? "none"}");
         text.AppendLineLF($"outbound data: {implementation.OutboundData}, enforces outbound data restriction: {implementation.EnforcesOutboundDataRestriction}, approval requirement: {implementation.ApprovalRequirement}");
+
+        if (!string.IsNullOrWhiteSpace(definition.RuleBeforeLoading))
+            text.AppendLineLF($"rule before loading: {definition.RuleBeforeLoading}");
 
         text.AppendLineLF("system prompt instructions:");
         text.AppendLineLF(definition.SystemPromptInstructions);

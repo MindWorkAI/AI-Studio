@@ -17,6 +17,7 @@ public sealed class ToolSearchOfferTests : ToolRegistryTestBase
     private const string OFFERS_ITSELF = "tool_from_the_chat";
     private const string COLLECTION = "test_collection";
     private const string INSTRUCTIONS = "Call this tool with care.";
+    private const string RULE = "Never do this on your own.";
 
     /// <summary>
     /// The threshold of the provider below, in characters.
@@ -226,6 +227,37 @@ public sealed class ToolSearchOfferTests : ToolRegistryTestBase
         }
     }
 
+    [Test]
+    public async Task TheModelReadsTheRuleOfAToolItDidNotLoadYet()
+    {
+        var registry = this.CreateRegistryWithSearch([], ToolWithRule(FIRST), Tool(SECOND, THRESHOLD, INSTRUCTIONS));
+        var context = this.ContextFor(Provider());
+
+        var before = Definitions(await registry.GetOfferAsync(context, [FIRST, SECOND], mayRunTools: true));
+        var estimate = registry.EstimateToolsAtStart(context.Provider, [FIRST, SECOND], [], context.ChatThread);
+        context.ChatThread.RememberLoadedTools([FIRST]);
+        var after = Definitions(await registry.GetOfferAsync(context, [FIRST, SECOND], mayRunTools: true));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(before), Does.EndWith($"## Tool `{FIRST}`\n{RULE} This tool is not loaded yet: load it first."), "Only the rule, and nothing about a tool without one.");
+            Assert.That(ToolSelectionRules.GetInstructedTools(before).Select(definition => definition.Id), Is.EqualTo(new[] { FIRST }), "The dialog with the system prompt names the tool, and not the search.");
+            Assert.That(before.Select(definition => definition.Id), Is.EqualTo(new[] { ToolSelectionRules.SEARCH_TOOLS_TOOL_ID }), "The rule alone does not load the tool.");
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(estimate), Is.EqualTo(ToolSelectionRules.BuildToolPolicyPrompt(before)), "The token count holds the rule as well.");
+            Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(after), Does.EndWith($"## Tool `{FIRST}`\n{RULE} {INSTRUCTIONS}"), "Once loaded, the tool brings its instructions along, which hold the rule.");
+        }
+    }
+
+    [Test]
+    public async Task WithoutTheSearchARuleStandsOnlyInTheInstructions()
+    {
+        var registry = this.CreateRegistryWithSearch([], ToolWithRule(FIRST));
+
+        var offered = Definitions(await registry.GetOfferAsync(this.ContextFor(Provider()), [FIRST], mayRunTools: true));
+
+        Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.EndWith($"## Tool `{FIRST}`\n{RULE} {INSTRUCTIONS}").And.Not.Contain("not loaded yet"));
+    }
+
     [TestCase(10_000)]
     [TestCase(100_000)]
     public async Task TheTokenCountExpectsWhatTheRequestBringsAlong(int contextWindow)
@@ -263,6 +295,13 @@ public sealed class ToolSearchOfferTests : ToolRegistryTestBase
         var padding = new string('x', characters - instructions.Length - definition.Function.ToCountableText().Length);
         return new(definition with { Function = definition.Function with { DescriptionForLLM = $"{definition.Function.DescriptionForLLM}{padding}" } });
     }
+
+    /// <summary>
+    /// A tool whose work the model may believe it can do on its own.
+    /// </summary>
+    private static TestTool ToolWithRule(string toolId) => new(Definition(toolId) with { RuleBeforeLoading = RULE, SystemPromptInstructions = $"{RULE} {INSTRUCTIONS}" });
+
+    private static List<ToolDefinition> Definitions(ToolOffer offer) => [..offer.ToolsAtStart.Select(tool => tool.Definition)];
 
     private static List<string> Ids(IEnumerable<RunnableTool> tools) => [..tools.Select(tool => tool.Definition.Id)];
 }

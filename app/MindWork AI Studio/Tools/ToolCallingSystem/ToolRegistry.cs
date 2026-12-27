@@ -1194,8 +1194,17 @@ public sealed class ToolRegistry
             snapshot.EstimateTokens(selectedToolIds),
             ToolSearchRules.GetThreshold(context.Provider.GetModelProfile().Context));
 
-        return ToolOffer.WithSearch(new RunnableTool(offeredDefinition, implementation), directTools, deferredTools, searchableTools);
+        var searchTool = new RunnableTool(offeredDefinition with { AnnouncedTools = Announce(deferredTools.Select(tool => tool.Definition)) }, implementation);
+        return ToolOffer.WithSearch(searchTool, directTools, deferredTools, searchableTools);
     }
+
+    /// <summary>
+    /// The tools whose rule the model has to know before it loads them, see ToolDefinition.RuleBeforeLoading.
+    /// </summary>
+    private static IReadOnlyList<ToolDefinition> Announce(IEnumerable<ToolDefinition> definitions) => definitions
+        .Select(definition => definition.AnnounceForLoading())
+        .OfType<ToolDefinition>()
+        .ToList();
 
     /// <summary>
     /// What the search knows about the given tools.
@@ -1233,7 +1242,7 @@ public sealed class ToolRegistry
 
         return
         [
-            searchDefinition with { Function = SearchToolsTool.NameTools(searchDefinition, searchableTools) },
+            searchDefinition with { Function = SearchToolsTool.NameTools(searchDefinition, searchableTools), AnnouncedTools = Announce(selectedDefinitions.Where(definition => !loadedToolIds.Contains(definition.Id, StringComparer.Ordinal))) },
             ..definitionsFromContext,
             ..selectedDefinitions.Where(definition => loadedToolIds.Contains(definition.Id, StringComparer.Ordinal)),
         ];
