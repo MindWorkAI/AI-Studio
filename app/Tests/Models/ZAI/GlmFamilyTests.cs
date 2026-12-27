@@ -1,3 +1,4 @@
+using AIStudio.Models;
 using AIStudio.Models.Registry;
 using AIStudio.Provider;
 // ReSharper disable InconsistentNaming
@@ -38,5 +39,30 @@ public sealed class GlmFamilyTests
         var profile = ModelRegistry.Shared.Profile(LLMProviders.SELF_HOSTED, modelId);
 
         Assert.That(profile.Has(Capability.MULTIPLE_IMAGE_INPUT), Is.False);
+    }
+
+    [TestCase(LLMProviders.OPEN_ROUTER, "z-ai/glm-5.3", TestName = "GLM 5.3 reads text only")]
+    [TestCase(LLMProviders.HETZNER, "zai-org/GLM-5.3", TestName = "GLM 5.3 reads text only in the hub spelling as well")]
+    [TestCase(LLMProviders.MISTRAL, "glm-5-3", TestName = "GLM 5.3 reads text only in Mistral's spelling as well")]
+    public void GlmFiveThreeDoesNotLookAtPictures(LLMProviders provider, string modelId)
+    {
+        var profile = ModelRegistry.Shared.Profile(provider, modelId);
+
+        Assert.That(profile.Has(Capability.MULTIPLE_IMAGE_INPUT), Is.False);
+    }
+
+    [TestCase(LLMProviders.HETZNER, "zai-org/GLM-5.3-Flash", TestName = "GLM 5.3 Flash looks at pictures")]
+    [TestCase(LLMProviders.OPEN_ROUTER, "z-ai/glm-5.3-flash", TestName = "GLM 5.3 Flash looks at pictures under a gateway's name as well")]
+    [TestCase(LLMProviders.MISTRAL, "glm-5-3-flash", TestName = "GLM 5.3 Flash looks at pictures in Mistral's spelling as well")]
+    [TestCase(LLMProviders.SELF_HOSTED, "glm-5.3-flash-nvfp4", TestName = "A quantized build of GLM 5.3 Flash still looks at pictures")]
+    public void GlmFiveThreeFlashLooksAtPictures(LLMProviders provider, string modelId)
+    {
+        var profile = ModelRegistry.Shared.Profile(provider, modelId);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(profile.Has(Capability.MULTIPLE_IMAGE_INPUT), Is.True);
+            Assert.That(profile.Reasoning, Is.EqualTo(ReasoningSupport.ALWAYS), "Flash thinks just like GLM 5.3: only the effort can be lowered.");
+        }
     }
 }

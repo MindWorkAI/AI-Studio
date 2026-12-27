@@ -7,8 +7,9 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Assistants.BeyondFactsLab;
 
 /// <summary>
-/// The work state of one step of the BeyondFacts Lab: the draft the lab writes from the conversation, the work state
-/// the person confirmed, and the suggestions for the empty fields of the form.
+/// The work state of one step of the BeyondFacts Lab: the draft the lab writes from the conversation, and the work
+/// state the person confirmed. The suggestions for empty fields of the form, which the lab writes along with a draft,
+/// show below the form, see BflFieldSuggestions; here, only a hint points to them.
 /// </summary>
 /// <remarks>
 /// The component changes the work state it gets and stores it; the page keeps the work states of all steps, since the
@@ -45,13 +46,6 @@ public partial class BflWorkStatePanel : MSGComponentBase
     /// </summary>
     [Parameter, EditorRequired]
     public IReadOnlyDictionary<BflStep, BflStepFormData> Forms { get; set; } = new Dictionary<BflStep, BflStepFormData>();
-
-    /// <summary>
-    /// Gets or sets the callback raised after the person took over a suggestion into the form of the step, which the
-    /// parent then stores.
-    /// </summary>
-    [Parameter]
-    public EventCallback FormChanged { get; set; }
 
     /// <summary>
     /// Gets or sets the callback raised after the work state was stored, with the preparation and its new time of
@@ -101,32 +95,9 @@ public partial class BflWorkStatePanel : MSGComponentBase
     private bool IsBusy => this.isSaving || this.IsGenerating;
 
     /// <summary>
-    /// Gets the suggestions for fields which are still empty, in the order the form shows the fields.
+    /// Gets whether the lab suggests values for empty fields of the form, which BflFieldSuggestions shows below the form.
     /// </summary>
-    /// <remarks>
-    /// A suggestion for a field with a choice holds the ID of an option; one this version does not know, e.g., one a
-    /// newer version added, is left out.
-    /// </remarks>
-    private IReadOnlyList<KeyValuePair<BflFieldDefinition, string>> VisibleSuggestions
-    {
-        get
-        {
-            if (this.WorkState is not { } workState || this.Form is not { } form || workState.FieldSuggestions.Count is 0)
-                return [];
-
-            return [.. BflMarkdownSections.SuggestableFields(this.Step, form)
-                .Where(definition => workState.FieldSuggestions.ContainsKey(definition.Id))
-                .Select(definition => new KeyValuePair<BflFieldDefinition, string>(definition, workState.FieldSuggestions[definition.Id]))
-                .Where(suggestion => !suggestion.Key.Kind.HasOptions || suggestion.Key.Options.Any(option => string.Equals(option.Id, suggestion.Value, StringComparison.Ordinal)))];
-        }
-    }
-
-    /// <summary>
-    /// Gets the text which shows a suggestion: the label of the option for a field with a choice, else the value.
-    /// </summary>
-    /// <param name="field">The field.</param>
-    /// <param name="value">The suggested value.</param>
-    private static string TextOf(BflFieldDefinition field, string value) => field.Options.FirstOrDefault(option => string.Equals(option.Id, value, StringComparison.Ordinal))?.Label ?? value;
+    private bool HasSuggestions => this.WorkState is { } workState && this.Form is { } form && workState.OpenSuggestions(this.Step, form).Count > 0;
 
     private Task GenerateAsync() => this.Generator.GenerateAsync(this.Location, this.Provider);
 
@@ -194,27 +165,6 @@ public partial class BflWorkStatePanel : MSGComponentBase
         // The text stays as a draft, so that withdrawing loses nothing:
         workState.Draft ??= this.DraftOf(confirmed.Sections);
         workState.Withdraw();
-        await this.SaveAsync(workState);
-    }
-
-    private async Task TakeOverSuggestionAsync(BflFieldDefinition field, string value)
-    {
-        if (this.WorkState is not { } workState || this.Form is not { } form)
-            return;
-
-        form.Set(field.Id, value.Length > field.Kind.MaxLength ? value[..field.Kind.MaxLength] : value);
-        await this.FormChanged.InvokeAsync();
-
-        workState.FieldSuggestions.Remove(field.Id);
-        await this.SaveAsync(workState);
-    }
-
-    private async Task DismissSuggestionAsync(BflFieldDefinition field)
-    {
-        if (this.WorkState is not { } workState)
-            return;
-
-        workState.FieldSuggestions.Remove(field.Id);
         await this.SaveAsync(workState);
     }
 

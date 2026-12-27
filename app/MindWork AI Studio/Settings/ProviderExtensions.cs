@@ -18,12 +18,19 @@ public static partial class ProviderExtensions
         /// win: what the person said about their own installation, then what the installation itself
         /// reported, then what the rules worked out from the name, and last what the app assumes when
         /// nothing else said anything.
+        ///
+        /// Where the person's window differs from the one the installation reported, the person's
+        /// still wins, and ContextWindowOverrideNotice logs the difference once per run.
         /// </remarks>
         /// <returns>The profile of the configured model.</returns>
         public ModelProfile GetModelProfile()
         {
             var automatic = provider.GetAutomaticModelProfile();
-            return provider.CapabilityOverrides?.ApplyTo(automatic) ?? automatic;
+            if (provider.CapabilityOverrides is null)
+                return automatic;
+
+            ContextWindowOverrideNotice.LogOnceIfDifferent(provider, ListedModels.Shared.Of(provider.Id, provider.Model.Id));
+            return provider.CapabilityOverrides.ApplyTo(automatic);
         }
 
         /// <summary>

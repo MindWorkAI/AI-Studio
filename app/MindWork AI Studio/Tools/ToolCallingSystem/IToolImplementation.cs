@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Chat;
 using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -78,21 +79,58 @@ public interface IToolImplementation
     /// </remarks>
     public bool IsAvailable => true;
 
+    /// <summary>
+    /// The arguments whose values the trace of a call masks, such as a password.
+    /// </summary>
+    /// <remarks>
+    /// The trace stays with the chat, and so do these values otherwise. The confirmation of a call masks them as
+    /// well when it lists the arguments, for a tool which does not describe its calls itself. The description of a
+    /// tool, see DescribeCallAsync, may show such a value when the user needs it to decide: the request of a
+    /// confirmation is never stored.
+    /// </remarks>
     public IReadOnlySet<string> SensitiveTraceArgumentNames { get; }
 
     /// <summary>
-    /// Whether this tool returns content it fetched from outside AI Studio, such as a web page.
+    /// The arguments which hold the content of a file to write, of which the trace of a call keeps the length only.
     /// </summary>
     /// <remarks>
-    /// Such content is attacker-controlled and must be filtered for prompt injections before a
-    /// model sees it. A tool that returns it filters it itself, because only the tool knows which
-    /// of its fields came from where — see the web search and read web page tools, which do so
-    /// through the web page content sanitizer.<br/><br/>
-    /// Declaring it here keeps the obligation visible in one place, and gives tools that cannot
-    /// carry it out themselves, such as tools defined by plugin authors, a flag the tool executor
-    /// can act on for them.
+    /// The content stands in the file, and a chat which kept it as well would hold it twice, and once more for every
+    /// version the model writes. Unlike a sensitive argument, it is no secret, so the user and the model learn how
+    /// long it was. A later message does not show the model the content either, see ToolCallHistoryNote.
     /// </remarks>
-    public bool ReturnsUntrustedExternalContent => false;
+    public IReadOnlySet<string> ContentTraceArgumentNames => NO_ARGUMENT_NAMES;
+
+    private static readonly IReadOnlySet<string> NO_ARGUMENT_NAMES = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Who filters the result of this tool for prompt injections.
+    /// </summary>
+    /// <remarks>
+    /// Content fetched from outside AI Studio, such as a web page, is attacker-controlled and must
+    /// be filtered before a model sees it. A tool of the app which returns it filters it itself and
+    /// says BY_TOOL, because only the tool knows which of its fields came from where — see the web
+    /// search and read web page tools, which do so through the web page content sanitizer.<br/><br/>
+    /// A tool which cannot carry this out itself, such as a tool defined by a plugin author, says
+    /// BY_HOST, and the tool executor filters every text of its result for it. A tool which returns
+    /// nothing from outside, such as a calculator, keeps the default NONE.
+    /// </remarks>
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.NONE;
+
+    /// <summary>
+    /// How long one call of this tool may take, or null for no limit of its own.
+    /// </summary>
+    /// <remarks>
+    /// A budget for the whole call, for a tool which cannot bound its own requests, such as one a
+    /// plugin defines. Once the time is up, the tool executor cancels the token it handed to the call
+    /// and stops waiting, even for a tool which ignores the token, and the model learns that the call
+    /// failed. Waiting for the user to confirm the call, reading the settings, and the filtering of a
+    /// BY_HOST result do not count.<br/><br/>
+    /// A tool which streams data, such as a download, sets none: a slow but steady download would end
+    /// at the limit. It bounds the pauses between its data instead, as HttpContentReader.CopyToFileWithLimitAsync
+    /// does. Without a limit, a call ends with its request, or when the tool ends it, as the tools of
+    /// the app do with the timeouts of their own clients. See "Time Limits" in documentation/Tools.md.
+    /// </remarks>
+    public TimeSpan? ExecutionTimeout => null;
 
     /// <summary>
     /// Where this tool sends data when it runs, beyond AI Studio and the provider of the model.
@@ -118,9 +156,119 @@ public interface IToolImplementation
     /// </remarks>
     public bool EnforcesOutboundDataRestriction => false;
 
+    /// <summary>
+    /// Whether this single call runs without confirmation, although the tool requires confirmation.
+    /// </summary>
+    /// <remarks>
+    /// For a call which cannot carry anything out, such as an address the model was given, see ToolApprovalRules.
+    /// Whether the tool requires confirmation at all follows OutboundData by default, and the user and the
+    /// organization decide it per collection; a tool can only exempt single calls here, never insist on being asked,
+    /// which is what ApprovalRequirement and GetCallApprovalRequirementAsync are for. Counts in the default mode
+    /// only: whoever wants every call confirmed gets asked for this one as well. Asked before the call runs, with
+    /// arguments nobody checked yet, so a tool which reads them here exempts no call whose arguments it cannot read.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="chatThread">The chat the call belongs to.</param>
+    /// <returns>True when the call runs without confirmation.</returns>
+    public bool IsCallExemptFromApproval(JsonElement arguments, ChatThread chatThread) => false;
+
+    /// <summary>
+    /// How firmly this tool insists that the user confirms its calls.
+    /// </summary>
+    /// <remarks>
+    /// BY_MODE for most tools: the user and the organization decide how much they are asked. A tool which acts in a
+    /// way nobody should allow by a setting alone asks in every mode: a search of the computer of the user, say, with
+    /// ALWAYS, and a tool which only ever changes or deletes something with EVERY_CALL. Neither the user nor the
+    /// organization can switch that off. A tool whose calls differ, such as one which creates files and may also
+    /// overwrite one, says ALWAYS here and raises the single call, see GetCallApprovalRequirementAsync. See
+    /// ToolApprovalRequirement and ToolApprovalRules.
+    /// </remarks>
+    public ToolApprovalRequirement ApprovalRequirement => ToolApprovalRequirement.BY_MODE;
+
+    /// <summary>
+    /// How firmly this tool insists that the user confirms this single call.
+    /// </summary>
+    /// <remarks>
+    /// For a tool whose calls differ in what they can do: creating a file may be allowed for the whole chat, while
+    /// overwriting one asks every time. Such a tool returns EVERY_CALL for the call which changes or deletes something
+    /// that exists already, and its ApprovalRequirement for any other. A call can only be raised this way, never
+    /// lowered, see ToolApprovalRules.StricterOf.<br/><br/>
+    /// Asked only when ApprovalRequirement is ALWAYS: whoever knows the tool alone, such as the consent before a run
+    /// out of sight or the tool settings, takes a tool which follows the mode for one which never insists. Read the
+    /// arguments with the methods ExecuteAsync uses. For a call the tool will refuse, return its ApprovalRequirement or
+    /// throw the exception of the refusal, since nothing happens then, see DescribeCallAsync. Any other exception raises
+    /// the call.<br/><br/>
+    /// Asked before the confirmation, and again when the user changed the call. The world may change until the call
+    /// runs, e.g., somebody creates the file meanwhile, so ExecuteAsync checks again what the call would do and refuses
+    /// what goes beyond ToolExecutionContext.ConfirmedRequirement.
+    /// </remarks>
+    /// <param name="arguments">The arguments of the call, read as for running it.</param>
+    /// <param name="context">What the call would run with.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    /// <returns>The requirement of this call.</returns>
+    public ValueTask<ToolApprovalRequirement> GetCallApprovalRequirementAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult(this.ApprovalRequirement);
+
+    /// <summary>
+    /// Describes what one call of this tool is about to do, for the user who confirms it.
+    /// </summary>
+    /// <remarks>
+    /// The confirmation shows these sentences instead of the arguments, so that a user who knows nothing of the
+    /// tool understands what the AI asks for, see ToolCallSentence for how they are written. Read the arguments
+    /// with the same methods as ExecuteAsync, and say what the call will do with them: the values the tool
+    /// actually uses, such as the number of results after the limit of the tool, or the language of the settings
+    /// when the model named none. Only then can the description not tell something else than what runs.<br/><br/>
+    /// A call the tool will refuse throws the exception ExecuteAsync throws, from the same method: an ArgumentException for
+    /// arguments it cannot use, a FileUnreadableException for a file it does not read, a ToolExecutionBlockedException for
+    /// what it does not allow. The user is then not asked, and the model reads the refusal right away, without a run. So
+    /// refuse here whatever the tool can tell beforehand, except what costs much to find out, such as asking a server. The
+    /// model learns the reason without anybody confirming it, so it must not tell what the call was to be confirmed for,
+    /// such as the content of a file.<br/><br/>
+    /// A tool which describes nothing returns null, and the confirmation lists the arguments as the model sent them, with
+    /// those masked which SensitiveTraceArgumentNames names. The description of a tool shows what the user needs to decide,
+    /// also an argument the trace masks: the request of a confirmation is never stored.<br/><br/>
+    /// Asked only when the user is about to confirm a call, never for a call which runs without asking.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed, read as for running the call.</param>
+    /// <param name="context">What the call would run with.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    /// <returns>The description, or null to list the arguments instead.</returns>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult<ToolCallDescription?>(null);
+
+    /// <summary>
+    /// What the user may change about one call of this tool while it waits for the confirmation, such as the folder a search looks in.
+    /// </summary>
+    /// <remarks>
+    /// The confirmation offers the change next to its buttons, see ToolCallAdjustmentKind. Once the user chose, it
+    /// passes the choice to ToolCallAdjustment.ApplyAsync and shows the changed call with a new description; the loop
+    /// then runs the call with the changed arguments, and the model reads which arguments it ran with, see
+    /// ToolApprovalRules.ARGUMENTS_CHANGED_BY_USER. Read the arguments with the methods ExecuteAsync uses, as in
+    /// DescribeCallAsync. The changed arguments must pass those methods as well: when DescribeCallAsync refuses the changed
+    /// call, the call stays as it was, and the user reads why.<br/><br/>
+    /// Asked only when the user is about to confirm a call. Most tools offer nothing and return null.
+    /// </remarks>
+    /// <param name="arguments">The arguments of the call, read as for running it. Valid only during this call: ApplyAsync keeps their text, not the element.</param>
+    /// <param name="context">What the call would run with.</param>
+    /// <param name="token">The cancellation token of the request, which ApplyAsync may keep.</param>
+    /// <returns>What the user may change, or null when nothing.</returns>
+    public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult<ToolCallAdjustment?>(null);
+
     public string GetDisplayName() => TB("Tool");
 
     public string GetDescription() => TB("Tool description");
+
+    /// <summary>
+    /// Whether each source of the content of this tool sets the provider confidence it needs, as each data source does.
+    /// </summary>
+    /// <remarks>
+    /// Then the minimum of the tool is only a floor below those levels, and the tool settings show the name instead of
+    /// it, see PerSourceConfidence. A tool in a declared collection leaves this to the collection, see
+    /// IToolCollection.GetPerSourceConfidence.
+    /// </remarks>
+    /// <returns>The name and an explanation for the tool settings, or null when the minimum of the tool is all there is.</returns>
+    public PerSourceConfidence? GetPerSourceConfidence() => null;
 
     public string GetSettingsFieldLabel(string fieldName, ToolSettingsFieldDefinition fieldDefinition) =>
         TB(fieldDefinition.Title);
@@ -128,6 +276,16 @@ public interface IToolImplementation
     public string GetSettingsFieldDescription(string fieldName, ToolSettingsFieldDefinition fieldDefinition) =>
         TB(fieldDefinition.Description);
 
+    /// <summary>
+    /// The value which applies while a setting is not set, as the settings dialog shows it.
+    /// </summary>
+    /// <remarks>
+    /// The dialog shows the default of a text field as its placeholder and behind its description, restores the
+    /// default of a list with a button, and names the empty entry of a choice after the option of this value, e.g.,
+    /// "Default (Off)". Return the value the tool reads from an empty one, taken from the same constant, so the dialog
+    /// cannot drift from what runs. Every optional choice of the app names its default, see ToolSystemInvarianceTests;
+    /// null is for a choice whose empty value means something of its own, which its description then explains.
+    /// </remarks>
     public string? GetSettingsFieldDefaultValue(string fieldName, ToolSettingsFieldDefinition fieldDefinition) => null;
 
     /// <summary>

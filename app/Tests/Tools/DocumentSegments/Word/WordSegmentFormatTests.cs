@@ -146,7 +146,7 @@ public sealed class WordSegmentFormatTests
         using (var document = WordprocessingDocument.Open(this.target, true))
         {
             foreach (var paragraph in WordSegmentReader.Read(document))
-                Assert.That(WordParagraphWriter.Write(paragraph, paragraph.Segment.Key, string.Empty), Is.True, $"'{paragraph.Segment.Key}' keeps its inline structure and formatting.");
+                Assert.That(WordParagraphWriter.Write(paragraph, new(paragraph.Segment.Key, paragraph.Segment.Source, IsTransformed: true), string.Empty), Is.True, $"'{paragraph.Segment.Key}' keeps its inline structure and formatting.");
         }
 
         using var sourceDocument = WordprocessingDocument.Open(this.source, false);
@@ -183,7 +183,7 @@ public sealed class WordSegmentFormatTests
         using (var document = WordprocessingDocument.Open(this.target, true))
         {
             foreach (var paragraph in WordSegmentReader.Read(document).Reverse())
-                WordParagraphWriter.Write(paragraph, paragraph.Segment.Key.ToUpperInvariant(), string.Empty);
+                WordParagraphWriter.Write(paragraph, new(paragraph.Segment.Key.ToUpperInvariant(), paragraph.Segment.Source, IsTransformed: true), string.Empty);
         }
 
         this.AssertTextBoxIsWritten();

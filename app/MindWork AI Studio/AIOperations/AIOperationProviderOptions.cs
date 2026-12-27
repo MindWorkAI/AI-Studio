@@ -28,7 +28,7 @@ public sealed record AIOperationProviderOptions
     /// </summary>
     /// <remarks>
     /// It returns NONE when the provider passes, and otherwise the issue to report, usually
-    /// NOT_ALLOWED_FOR_CONTENT or CONTEXT_WINDOW_TOO_SMALL.
+    /// NOT_ALLOWED_FOR_CONTENT, CONTEXT_WINDOW_TOO_SMALL, or IMAGES_NOT_SUPPORTED.
     /// </remarks>
     public Func<Settings.Provider, AIOperationProviderIssue>? CheckProvider { get; init; }
 }

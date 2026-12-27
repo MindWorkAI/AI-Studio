@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 
 using AIStudio.Chat;
+using AIStudio.Models.Live;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Settings;
 
@@ -67,7 +68,7 @@ public sealed class ProviderDeepSeek() : BaseProvider(LLMProviders.DEEP_SEEK, ne
     }
     
     /// <inheritdoc />
-    public override Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts)
+    public override Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token = default, params List<string> texts)
     {
         throw this.CreateEmbeddingsNotSupportedException();
     }
@@ -100,10 +101,14 @@ public sealed class ProviderDeepSeek() : BaseProvider(LLMProviders.DEEP_SEEK, ne
 
     private Task<ModelLoadResult> LoadModels(SecretStoreType storeType, string? apiKeyProvisional, CancellationToken token)
     {
-        return this.LoadModelsResponse<ModelsResponse>(
+        return this.LoadModelsResponse<DeepSeekModelsResponse>(
             storeType,
             "models",
-            modelResponse => modelResponse.Data.Where(model => model.IsChatModel(this.Provider)),
-            apiKeyProvisional, token: token);
+            modelResponse => modelResponse.Data
+                .Select(model => new Model(model.Id, model.Name))
+                .Where(model => model.IsChatModel(this.Provider)),
+            apiKeyProvisional,
+            listingFactory: modelResponse => modelResponse.Data.Select(model => ModelListing.For(model.Id, model.ContextWindowTokens)),
+            token: token);
     }
 }

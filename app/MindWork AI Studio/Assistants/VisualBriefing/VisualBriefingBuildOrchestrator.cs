@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Services;
 
 using ProviderSettings = AIStudio.Settings.Provider;
@@ -14,6 +15,7 @@ internal sealed partial class VisualBriefingBuildOrchestrator
 {
     private readonly VisualBriefingStore store;
     private readonly VisualBriefingBuildProgressService progressService;
+    private readonly AttachedImageService attachedImageService;
     private readonly ILogger<VisualBriefingBuildOrchestrator> logger;
     private readonly VisualBriefingSourcePreparationService sourcePreparation;
     private readonly VisualBriefingEvidenceStage evidenceStage;
@@ -30,14 +32,16 @@ internal sealed partial class VisualBriefingBuildOrchestrator
     /// <param name="store">The briefing store, also used by the preview endpoint and the UI.</param>
     /// <param name="progressService">The progress channel the assistant UI subscribes to.</param>
     /// <param name="rustService">The Rust runtime bridge used while preparing sources.</param>
+    /// <param name="attachedImageService">Decides what the model gets of the images of a briefing.</param>
     /// <param name="loggerFactory">The factory for this pipeline's loggers.</param>
-    public VisualBriefingBuildOrchestrator(VisualBriefingStore store, VisualBriefingBuildProgressService progressService, RustService rustService, ILoggerFactory loggerFactory)
+    public VisualBriefingBuildOrchestrator(VisualBriefingStore store, VisualBriefingBuildProgressService progressService, RustService rustService, AttachedImageService attachedImageService, ILoggerFactory loggerFactory)
     {
         this.store = store;
         this.progressService = progressService;
+        this.attachedImageService = attachedImageService;
         this.logger = loggerFactory.CreateLogger<VisualBriefingBuildOrchestrator>();
 
-        var stageRunner = new StructuredLlmStageRunner(loggerFactory.CreateLogger<StructuredLlmStageRunner>());
+        var stageRunner = new StructuredLlmStageRunner(attachedImageService, loggerFactory.CreateLogger<StructuredLlmStageRunner>());
         this.sourcePreparation = new(store, rustService, loggerFactory.CreateLogger<VisualBriefingSourcePreparationService>());
         this.evidenceStage = new(stageRunner, store, progressService);
         this.planStage = new(stageRunner, store, progressService);
@@ -129,9 +133,11 @@ internal sealed partial class VisualBriefingBuildOrchestrator
                 reusableEvidenceInputFingerprint = reusable.InputFingerprint;
             }
 
-            if (mode is not VisualBriefingEditMode.CHANGE_DESIGN && reusableEvidence is null)
-                ValidateVisionCapabilities(manifest, provider);
+            var imageCheck = this.CheckImages(manifest, provider, mode);
+            if (reusableEvidence is null)
+                ValidateImages(manifest, provider, imageCheck);
 
+            var imageFingerprint = ComputeImageFingerprint(imageCheck);
             var sourceFingerprint = mode is VisualBriefingEditMode.CHANGE_DESIGN ? parentContext.ParentVersion!.AssetHash : await this.ComputeCurrentSourceFingerprintAsync(manifest, token);
             
             if (reusableEvidence is not null &&
@@ -144,7 +150,8 @@ internal sealed partial class VisualBriefingBuildOrchestrator
                          manifest,
                          provider,
                          profile,
-                         sourceFingerprint),
+                         sourceFingerprint,
+                         imageFingerprint),
                      reusableEvidenceInputFingerprint,
                      StringComparison.Ordinal)))
                 throw new VisualBriefingBuildException(
@@ -153,7 +160,7 @@ internal sealed partial class VisualBriefingBuildOrchestrator
                     "The sources or evidence settings changed after the evidence was validated. Start a full rebuild.",
                     $"EvidenceArtifactId={reusableEvidence.ArtifactId:D}; Rule={VisualBriefingValidationRule.REFERENCE_INVALID}.");
             
-            var inputFingerprint = ComputeBuildInputFingerprint(manifest, mode, parentRevisionId, provider, profile, sourceFingerprint, reusableEvidence?.PayloadHash);
+            var inputFingerprint = ComputeBuildInputFingerprint(manifest, mode, parentRevisionId, provider, profile, sourceFingerprint, imageFingerprint, reusableEvidence?.PayloadHash);
             var now = DateTimeOffset.UtcNow;
             var candidate = new VisualBriefingBuildRecord
             {
@@ -248,7 +255,7 @@ internal sealed partial class VisualBriefingBuildOrchestrator
             else
             {
                 diagnostics.Stage = VisualBriefingBuildStage.EVIDENCE;
-                evidence = await this.evidenceStage.ExecuteAsync(manifest, provider, profile, prepared!, build, token);
+                evidence = await this.evidenceStage.ExecuteAsync(manifest, provider, profile, prepared!, imageFingerprint, build, token);
             }
             
             diagnostics.ContentHashes["evidence"] = evidence.PayloadHash;

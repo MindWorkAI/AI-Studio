@@ -7,6 +7,9 @@ public readonly record struct ImportOwner(ImportOwnerKind Kind, string Id)
 {
     public static ImportOwner ForChat(Guid chatId) => new(ImportOwnerKind.CHAT, chatId.ToString("N"));
 
+    /// <summary>The chat which owns the import, or null when the owner is no chat.</summary>
+    public Guid? ChatId => this.Kind is ImportOwnerKind.CHAT && Guid.TryParseExact(this.Id, "N", out var chatId) ? chatId : null;
+
     public static ImportOwner ForAssistant(AssistantSessionKey key) => new(ImportOwnerKind.ASSISTANT, key.ToString());
 
     /// <summary>

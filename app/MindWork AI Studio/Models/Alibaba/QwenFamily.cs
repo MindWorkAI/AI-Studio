@@ -25,6 +25,13 @@ public sealed class QwenFamily : ModelFamily
     public override ModelSource Source => new("https://huggingface.co/Qwen", new DateOnly(2026, 9, 11), "Ported unchanged from the Qwen block of ProviderExtensions.OpenSource.cs, which is the one answering everywhere but Alibaba Cloud.");
 
     /// <inheritdoc />
+    public override IReadOnlyList<ModelSource> FurtherSources =>
+    [
+        new("https://huggingface.co/Qwen/Qwen4-35B-A3B", new DateOnly(2026, 12, 7), "The first open checkpoint of Qwen 4: text, images, and video in, text out, and function calling. It thinks by default, and a reasoning effort of off or enable_thinking=false switches that off. A native window of 1,048,576 tokens."),
+        new("https://ollama.com/library/qwen4/tags", new DateOnly(2026, 12, 7), "qwen4:latest carries the same digest as qwen4:35b-a3b, so the tier without a size is that checkpoint.")
+    ];
+
+    /// <inheritdoc />
     protected override void Declare(ModelFamilyBuilder builder)
     {
         //
@@ -73,5 +80,16 @@ public sealed class QwenFamily : ModelFamily
             .Capabilities(TEXT_INPUT | TEXT_OUTPUT | FUNCTION_CALLING)
             .Apis(CHAT_COMPLETION_API)
             .Reasoning(ReasoningSupport.ALWAYS);
+
+        //
+        // Qwen 4 sees, watches videos, and thinks unless it is told not to. The tier without a size
+        // is the 35B-A3B checkpoint: that is what a rolling tag such as "qwen4:latest" resolves to,
+        // so it is what the tier may promise.
+        //
+        builder.Rule("qwen4").AsPrefix()
+            .Capabilities(TEXT_INPUT | MULTIPLE_IMAGE_INPUT | VIDEO_INPUT | TEXT_OUTPUT | FUNCTION_CALLING)
+            .Apis(CHAT_COMPLETION_API)
+            .Reasoning(ReasoningSupport.ON_BY_DEFAULT)
+            .ContextWindow(1_048_576);
     }
 }

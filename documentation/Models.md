@@ -13,9 +13,9 @@ The first form is the one almost every caller wants because it includes what the
 
 ## What A Profile Says
 
-`ModelProfile` carries seven things: the capabilities as a `[Flags]` enum, how the model reasons, what kind of model it is, its context window, its tokenizer, its image limits, and the role its system prompt is sent in. Only the rules of OpenAI's own models state that role — `developer`, `system`, or, for the earliest reasoning models, a message of the person. For every other model it stays `UNKNOWN`, and the provider sends the system prompt the one way it knows.
+`ModelProfile` carries eight things: the capabilities as a `[Flags]` enum, how the model reasons, what kind of model it is, its context window, its tokenizer, its image limits, the limits of strict tools, and the role its system prompt is sent in. Only the rules of OpenAI's own models state that role — `developer`, `system`, or, for the earliest reasoning models, a message of the person. For every other model it stays `UNKNOWN`, and the provider sends the system prompt the one way it knows. The limits of strict tools stand in the rules of Claude alone, because only Anthropic refuses a request beyond them; see [Tools.md](Tools.md) for what the app does about them.
 
-**No number ever means "unknown" by being zero.** `ContextWindow`, `TokenizerRef`, and `ImageLimits` each say so themselves — `IsKnown`, or a `null` in a nullable field. A window of zero tokens is not a thing, but zero images per message is: that is what a vLLM says before anybody raises `--limit-mm-per-prompt`. Read `ModelFactsTests` for what each of them promises.
+**No number ever means "unknown" by being zero.** `ContextWindow`, `TokenizerRef`, `ImageLimits`, and `StrictToolLimits` each say so themselves — `IsKnown`, or a `null` in a nullable field. A window of zero tokens is not a thing, but zero images per message is: that is what a vLLM says before anybody raises `--limit-mm-per-prompt`. Read `ModelFactsTests` for what each of them promises.
 
 Reasoning is a field, not a flag. The three capabilities `OPTIONAL_REASONING`, `REASONING_BY_DEFAULT`, and `ALWAYS_REASONING` still exist because they are the vocabulary of the expert settings and of the configuration plugins, but **no rule ever sets them in a profile** — `profile.Reasoning` answers instead, with a value that cannot contradict itself. A test fails when a family reaches for one of the three.
 
@@ -23,7 +23,7 @@ Reasoning is a field, not a flag. The three capabilities `OPTIONAL_REASONING`, `
 
 Four sources, in this order, and then nothing. The first one that says something wins for that one detail; everything it stays silent about falls through.
 
-1. **The expert settings of the configured provider.** One person's explicit statement about their own installation. The expert dialog and the `CapabilityOverrides` of a provider in a configuration plugin write into the very same place, so an organization that only wants a different context window needs no model plugin — a number on their provider is enough.
+1. **The expert settings of the configured provider.** One person's explicit statement about their own installation. The expert dialog and the `CapabilityOverrides` of a provider in a configuration plugin write into the very same place, so an organization that only wants a different context window needs no model plugin — a number on their provider is enough. The two never compete for one provider: the expert settings of a provider from a configuration plugin are locked. Where the window set here differs from the one the model list states, it still wins, and `ContextWindowOverrideNotice` logs the difference once per run: as a warning when the expert settings allow more than the provider states, since requests may then fail, and otherwise as information.
 2. **The model list of the provider.** Fetched before every chat round anyway, to check that the selected model still exists, so reading what it already carries costs no request. Only some providers state a window there; see below.
 3. **What a model plugin declares.** An organization describing its own models.
 4. **The built-in family rules.** What the model card says.
@@ -74,7 +74,7 @@ public sealed class AcmeFamily : ModelFamily
 
 The source is abstract, so the compiler asks for it. That is deliberate: a rule without a page behind it is a guess, and a guess nobody can check ages into a defect. Where one page is not enough — capabilities here, the context window there, the tokenizer somewhere else — state the rest in `FurtherSources`; they are held to the same standard.
 
-What a rule can state: `Capabilities`, `Apis`, `Removes`, `Reasoning`, `Kind`, `ContextWindow`, `WithoutContextWindow`, `Tokenizer`, `Images`, `SystemPromptRole`. What it matches: `AsExact`, `AsPrefix`, `AsSegment`, `AsSubstring`, `AlsoContains`, `NotContains`, `OnlyOn`, `OnlyFrom`.
+What a rule can state: `Capabilities`, `Apis`, `Removes`, `Reasoning`, `Kind`, `ContextWindow`, `WithoutContextWindow`, `Tokenizer`, `Images`, `StrictTools`, `SystemPromptRole`, `ToolLoading`. What it matches: `AsExact`, `AsPrefix`, `AsSegment`, `AsSubstring`, `AlsoContains`, `NotContains`, `OnlyOn`, `OnlyFrom`.
 
 **Everything left unsaid stays unsaid.** A rule that says nothing about the context window does not claim that nobody knows it; it makes no statement, and whatever else does keeps its answer. `Inherits()` continues from the rule above, `InheritsFrom("<pattern>")` from a named one — worth reaching for as soon as a family has more than one generation, because "the rule above" changes when somebody inserts one.
 
@@ -108,13 +108,15 @@ Both are documented for administrators on the wiki page [Providers and API Keys]
 
 ## Live Metadata From The Model Lists
 
-Some providers state the context window in the model list they answer with anyway. AI Studio reads it where it is there: OpenRouter (`context_length`), Groq (`context_window`), Requesty (`context_window`), Mistral (`max_context_length`), the Hugging Face router (per inference provider), and any OpenAI-compatible self-hosted engine that fills `max_model_len`, which vLLM does.
+Some providers state the context window in the model list they answer with anyway. AI Studio reads it where it is there: OpenRouter (`context_length`), Groq (`context_window`), Requesty (`context_window`), Mistral (`max_context_length`), Anthropic (`max_input_tokens`), xAI (`context_length`), DeepSeek (`context_window`), LiteLLM (`max_input_tokens`), Blablador (`max_model_len`), the Hugging Face router (per inference provider), and any OpenAI-compatible self-hosted engine that fills `max_model_len`, which vLLM does, or `max_input_tokens`, which a LiteLLM proxy does. GWDG's SAIA states no window in its list.
+
+**When the lists load.** Before every chat round, as said above, and whenever somebody reloads the models in a provider dialog. `ModelListingService` adds one occasion: any provider, once it is selected somewhere — in the chat, the writer, or an assistant, picked or preselected — loads its list in the background, without a message to the user when the provider does not answer. It asks only a provider whose list may state a window at all (`LLMProviders.StatesContextWindows`), only when that list stated nothing yet about the configured model and the expert settings set no window, which would win anyway, and at most every few minutes per provider. The providers of a configuration plugin are deliberately not loaded at startup: selecting one loads its list as well, and loading all of them would ask providers nobody uses, on every computer of an organization.
 
 Three things to know when adding another one:
 
-- **A listing describes one installation, never the model as such.** It is kept per configured provider instance and never written to disk. Two machines may serve the same weights behind different windows.
+- **A listing describes one installation, never the model as such.** It is kept per configured provider instance and never written to disk: the list loads again once its provider is selected and before every chat round, and a kept window could be one its operator changed meanwhile. Two machines may serve the same weights behind different windows.
 - **Reporting replaces, it never adds.** A model an installation no longer serves has to stop answering. Therefore only report from a call that holds the *whole* list — OpenRouter's embedding route deliberately reports nothing, because it would wipe the windows of the chat models.
-- Pass a `listingFactory` to `BaseProvider.LoadModelsResponse` and let `ModelListing.For` drop what cannot be used. Hosts that would need an extra request — Ollama's `/api/show`, LM Studio's `/api/v0/models`, LiteLLM's `/model/info` — are deliberately left out.
+- Pass a `listingFactory` to `BaseProvider.LoadModelsResponse` and let `ModelListing.For` drop what cannot be used. Hosts that would need an extra request — Ollama's `/api/show`, LM Studio's `/api/v0/models`, LiteLLM's `/model/info` — are deliberately left out; LiteLLM states the window in its plain model list anyway.
 
 ## Verification
 

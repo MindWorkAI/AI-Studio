@@ -334,9 +334,12 @@ public partial class EmbeddingProviderDialog : MSGComponentBase, ISecretId
         // Enterprise-managed providers are left out. Every field which reaches the embedding
         // signature is locked for them, and their data sources are not queued for indexing either.
         //
+        // The key goes along as entered: it reaches the OS keyring only after the question, and the
+        // comparison with the stored indexes has to ask the server with the key which will be stored.
+        //
         if (this.IsEditing && !this.IsEnterpriseConfiguration && !await DataSourceReindexWarning.ConfirmEmbeddingProviderChangeAsync(
                 this.DialogService, this.SettingsManager, this.DataSourceEmbeddingService,
-                this.SettingsManager.GetEmbeddingProviderById(this.DataId), this.CreateEmbeddingProviderSettings()))
+                this.SettingsManager.GetEmbeddingProviderById(this.DataId), this.CreateEmbeddingProviderSettings(), this.dataAPIKey))
             return;
 
         var response = await this.StoreOrDeleteTokenizerAsync();

@@ -1,6 +1,7 @@
 using AIStudio.Dialogs.Settings;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -45,6 +46,19 @@ public partial class ToolSelection : MSGComponentBase
 
     [Parameter]
     public bool Disabled { get; set; }
+
+    /// <summary>
+    /// The folders the user chose for this chat, or null where the host keeps no folders, such as an assistant.
+    /// </summary>
+    /// <remarks>
+    /// With folders, the selection shows them below the row of the tools which read or write files while these are
+    /// selected, see ShowsSearchFolders.
+    /// </remarks>
+    [Parameter]
+    public IReadOnlyList<ChatFolder>? SearchFolders { get; set; }
+
+    [Parameter]
+    public EventCallback<List<ChatFolder>> SearchFoldersChanged { get; set; }
 
     [Parameter]
     public string PopoverButtonClasses { get; set; } = string.Empty;
@@ -161,6 +175,31 @@ public partial class ToolSelection : MSGComponentBase
     /// running, or the model cannot call tools in the first place.
     /// </remarks>
     private bool IsRowDisabled(ToolCatalogItem item) => !this.IsSelectable(item) || this.Disabled || !this.SupportsTools;
+
+    /// <summary>
+    /// The folders of the chat, as far as they show, see ShowsSearchFolders.
+    /// </summary>
+    private IReadOnlyList<ChatFolder> ShownSearchFolders => this.SearchFolders ?? [];
+
+    /// <summary>
+    /// Whether the AI finds and reads files in this chat.
+    /// </summary>
+    private bool ReadsFiles => this.SelectedToolIds.Contains(ToolSelectionRules.FILES_COLLECTION_ID);
+
+    /// <summary>
+    /// Whether the AI writes files in this chat.
+    /// </summary>
+    private bool WritesFiles => ToolSelectionRules.COLLECTIONS_WRITING_FILES.Any(this.SelectedToolIds.Contains);
+
+    /// <summary>
+    /// Whether the folders of the chat show below this row.
+    /// </summary>
+    /// <remarks>
+    /// The tools which read files and those which write them share the folders, so the list shows only once: below the
+    /// first of them which is selected.
+    /// </remarks>
+    private bool ShowsSearchFolders(ToolCatalogItem item) => this.SearchFolders is not null
+        && item.Id == ToolSelectionRules.COLLECTIONS_USING_FOLDERS.FirstOrDefault(id => this.SelectedToolIds.Contains(id) && this.catalog.Any(other => other.Id == id));
 
     private bool IsSelectable(ToolCatalogItem item) => ToolSelectionRules.IsSelectable(item, this.ProviderConfidence, this.RequiredOutboundDataRestriction.Restriction);
 

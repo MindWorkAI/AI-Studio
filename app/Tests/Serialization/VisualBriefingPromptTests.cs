@@ -39,6 +39,15 @@ public sealed class VisualBriefingPromptTests
     public void APromptCarriesTheSameJsonAsBefore(string fileName, Func<string> buildPrompt) => Assert.That(buildPrompt(), Is.EqualTo(JsonGoldenFileTests.ReadFixture(fileName)));
 
     [Test]
+    public void AnImageOfABriefingIsNamedByItsNumber()
+    {
+        var manifest = Manifest();
+        var sources = new VisualBriefingPreparedSources { ImageNumbers = new Dictionary<Guid, int> { [manifest.Sources.MaxBy(source => source.SourceId)!.SourceId] = 1 } };
+
+        Assert.That(VisualBriefingEvidenceStage.BuildPrompt(manifest, sources), Does.Contain("""path-22.txt","imageNumber":1}""").And.Contain("""path-17.txt"}"""));
+    }
+
+    [Test]
     public void AnExportedBriefingGetsTheSameProtectedData()
     {
         var manifest = Manifest();

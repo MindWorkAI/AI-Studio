@@ -2,6 +2,7 @@ using System.Reflection;
 
 using AIStudio.Tools;
 using AIStudio.Tools.Databases.VectorStore;
+using AIStudio.Tools.FileReading;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
@@ -36,6 +37,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(CountTokensRequest), options));
         yield return Case(new(typeof(PrepareImageRequest), options));
         yield return Case(new(typeof(PrepareImageForModelRequest), options));
+        yield return Case(new(typeof(ComputeFormulasRequest), options));
 
         // Every request of the vector store:
         foreach (var type in typeof(QdrantEdgeClientImplementation).GetNestedTypes(BindingFlags.NonPublic).Where(type => type.Name.EndsWith("Request", StringComparison.Ordinal)).OrderBy(type => type.Name, StringComparer.Ordinal))
@@ -81,6 +83,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(List<EnterpriseConfig>), options));
         yield return Case(new(typeof(GetLogPathsResponse), options));
         yield return Case(new(typeof(TokenizerResponse), options));
+        yield return Case(new(typeof(ComputeFormulasResponse), options));
 
         // The vector store, with the result of every query its client sends:
         yield return Case(new(typeof(QdrantEdgeInfo), options));
@@ -100,6 +103,14 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(string), RustService.CONTENT_STREAM_JSON_OPTIONS), "error of a file extraction");
         foreach (var type in ImplementationsOf(typeof(ContentStreamSseMetadata)))
             yield return Case(new(type, RustService.CONTENT_STREAM_JSON_OPTIONS));
+
+        // The outline of a file, with the same names, and why the runtime made none:
+        yield return Case(new(typeof(FileOutlineResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
+        yield return Case(new(typeof(FileOutlineFailureResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
+
+        // The search of a file, with the same names, and why the runtime ran none:
+        yield return Case(new(typeof(FileTextSearchResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
+        yield return Case(new(typeof(FileTextSearchFailureResponse), RustService.CONTENT_STREAM_JSON_OPTIONS));
 
         // The prompt injection filter, which names its fields in camel case:
         yield return Case(new(typeof(SanitizePromptInjectionsResponse), RustService.PROMPT_INJECTION_JSON_OPTIONS));

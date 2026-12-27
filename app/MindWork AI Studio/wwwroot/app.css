@@ -343,6 +343,14 @@
     margin-right: 0 !important;
 }
 
+/* A formula between $$ within a text looks like the ones MudMarkdown shows there: centered, with a scrollbar when it is too wide */
+.chat-mathjax-inline mjx-container[display="true"] {
+    margin: .7em 0 !important;
+    padding: .3em 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
 /* The buttons of a formula, such as copying and saving it, appear while the pointer is on it, as they do at a code block */
 .formula-block {
     position: relative;
@@ -830,4 +838,37 @@ tr:has(> .provider-group-header) .mud-icon-button {
     font-size: 1rem;
     margin: 5px;
     vertical-align: middle;
+}
+
+/*
+ * The field which the small paperclip shows while a path hovers over its drop zone. It covers the row of
+ * the paperclip and takes no room of its own, so nothing on the page moves during a drag. A surrounding
+ * .attach-documents-row names that row. Without one, the field covers the paperclip and what follows it.
+ */
+.attach-documents-row {
+    position: relative;
+}
+
+.attach-documents-small:not(.attach-documents-row *) {
+    position: relative;
+}
+
+.attach-documents-drop-field {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    overflow: hidden;
+    border: 2px dashed var(--mud-palette-primary);
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-surface);
+}
+
+.attach-documents-small:not(.attach-documents-row *) .attach-documents-drop-field {
+    right: auto;
+    width: 22em;
+    max-width: 80vw;
 }

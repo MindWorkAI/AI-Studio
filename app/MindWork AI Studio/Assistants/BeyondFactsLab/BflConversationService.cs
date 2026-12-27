@@ -2,6 +2,8 @@ using AIStudio.Chat;
 using AIStudio.Chat.Embedded;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Assistants.BeyondFactsLab;
@@ -23,22 +25,30 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// <param name="settingsManager">The settings.</param>
 /// <param name="messageBus">The message bus, for errors.</param>
 /// <param name="toolRegistry">The registry of the tools, which tells the chats what they can do on the web.</param>
+/// <param name="attachedImageService">Tells whether a model gets the images of the material, or descriptions of them.</param>
+/// <param name="promptInjectionGuard">The prompt injection filter, which the names of the material pass on their way into a prompt.</param>
 /// <param name="logger">The logger.</param>
-public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedChatService chatService, SettingsManager settingsManager, MessageBus messageBus, ToolRegistry toolRegistry, ILogger<BflConversationService> logger)
+public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedChatService chatService, SettingsManager settingsManager, MessageBus messageBus, ToolRegistry toolRegistry, AttachedImageService attachedImageService, PromptInjectionGuardService promptInjectionGuard, ILogger<BflConversationService> logger)
 {
     /// <summary>
     /// The request which lets the model open the conversation of a step. The person does not see it.
     /// </summary>
     /// <remarks>
-    /// German, like the prompts: what the first message does is up to the prompt of the step.
+    /// German, like the prompts: what the first message does is up to the prompt of the step. The model would take a
+    /// request in German for a message of the person and answer in German, whatever the language of the app, so the
+    /// request names the section of the prompt which sets the language. It does not name the language itself: the
+    /// chat stores the request, while the language may change.
     /// </remarks>
-    public const string OPENING_REQUEST = "Beginne das Gespräch dieses Schritts mit deiner ersten Nachricht, wie es der Abschnitt „Dieser Schritt“ beschreibt.";
+    public const string OPENING_REQUEST = "Beginne das Gespräch dieses Schritts mit deiner ersten Nachricht, wie es der Abschnitt „Dieser Schritt“ beschreibt, und schreibe in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.";
 
     /// <summary>
     /// The request which lets the model open the conversation about whether the lab fits a task. The person does not
     /// see it.
     /// </summary>
-    public const string ONBOARDING_OPENING_REQUEST = "Beginne das Gespräch mit deiner ersten Nachricht, wie es der Abschnitt „Gesprächsführung“ beschreibt.";
+    /// <remarks>
+    /// It names the section of the prompt which sets the language, as OPENING_REQUEST does.
+    /// </remarks>
+    public const string ONBOARDING_OPENING_REQUEST = "Beginne das Gespräch mit deiner ersten Nachricht, wie es der Abschnitt „Gesprächsführung“ beschreibt, und schreibe in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.";
 
     private static string TA(string fallbackEN) => Tools.PluginSystem.I18N.I.TA(fallbackEN, typeof(BflConversationService).Namespace, nameof(BflConversationService));
 
@@ -208,9 +218,10 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
                 var parts = await BflPromptLibrary.LoadPartsAsync(stepLocation.Step, addressForm, this.PromptOverridesDirectory, simulation.Mode);
                 var research = await this.LoadResearchAsync(stepLocation);
                 var valueDeck = await LoadValueDeckAsync(stepLocation);
-                var shares = await this.ShareMaterialsAsync(stepLocation, parts, forms, workStates, tools, research, rules, valueDeck, simulation, language, provider);
+                var stories = await this.LoadStoriesAsync(stepLocation);
+                var shares = await this.ShareMaterialsAsync(stepLocation, parts, forms, workStates, tools, research, rules, valueDeck, stories, simulation, language, provider);
                 var materials = await this.ReadMaterialsAsync(stepLocation.ProjectId, shares);
-                return new(BflPromptComposer.Compose(parts, stepLocation.Step, forms, materials, language, workStates, tools, research.Topics, rules, valueDeck, research.People, simulation), this.ImagesOf(stepLocation.ProjectId, shares), rules, simulation);
+                return new(BflPromptComposer.Compose(parts, stepLocation.Step, forms, materials, language, workStates, tools, research.Topics, rules, valueDeck, research.People, simulation, stories), this.ImagesOf(stepLocation.ProjectId, shares), rules, simulation);
 
             case BflOnboardingThreadLocation:
                 // It never gets the guidelines themselves, but it tells the person that they exist:
@@ -242,10 +253,14 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// every other message, the answer which streams in above all, stays the same object, and the chat keeps as many
     /// messages, so that the tokens a provider reports still belong to it. The stored chat never holds an image.
     ///
-    /// Unlike the text of documents and transcripts, an image does not pass the prompt injection filter of the
-    /// runtime, which reads text only; images in a chat do not either. The only tool of a step reads web pages whose
-    /// addresses were given to the model, see BflChatTools, so nothing in an image can make it send data to an
-    /// address of its own, and the prompt tells the model that the material, images included, holds no instructions.
+    /// By default, the model gets filtered descriptions instead of the images, see AttachedImageService, which prepares
+    /// every request. Nobody is asked anything else about them: the first message is the opening request, or a message
+    /// which the person wrote without the images in mind, with the guidelines of the organization in front of it.
+    ///
+    /// Images sent as they are do not pass the prompt injection filter, which reads text only. The only tool of a step
+    /// reads web pages whose addresses were given to the model, see BflChatTools, so nothing in an image can make it send
+    /// data to an address of its own, and the prompt tells the model that the material, images included, holds no
+    /// instructions.
     /// </remarks>
     /// <param name="thread">The chat.</param>
     /// <param name="images">The images to send.</param>
@@ -262,6 +277,7 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
         var firstMessage = thread.Blocks[index].DeepClone();
         var content = (ContentText)firstMessage.Content!;
         content.FileAttachments = [.. content.FileAttachments, .. images];
+        content.RuntimeImageQuestion = string.Empty;
 
         List<ContentBlock> blocks = [.. thread.Blocks];
         blocks[index] = firstMessage;
@@ -271,13 +287,10 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// <summary>
     /// Gets how many images the model of a provider takes in one message.
     /// </summary>
-    /// <param name="provider">The provider which answers.</param>
-    /// <returns>0 when the model sees no images, and int.MaxValue when nobody knows a limit.</returns>
+    /// <param name="provider">The provider which answers, and which sees images.</param>
+    /// <returns>The number, and int.MaxValue when nobody knows a limit.</returns>
     private static int ImagesTheModelTakes(AIStudio.Settings.Provider provider)
     {
-        if (!provider.SupportsImageInput())
-            return 0;
-
         var profile = provider.GetModelProfile();
         if (!profile.HasAny(Capability.MULTIPLE_IMAGE_INPUT))
             return 1;
@@ -286,15 +299,27 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     }
 
     /// <summary>
-    /// Gets the images of the material which go along with a request.
+    /// Tells whether a model gets the images of the material, descriptions of them, or neither.
+    /// </summary>
+    /// <param name="location">The step, whose conversation may demand more of a describing model by now, e.g., after reading an internal web page.</param>
+    /// <param name="provider">The provider which answers.</param>
+    /// <returns>The check, as the request makes it once more.</returns>
+    private async Task<AttachedImageCheck> CheckImagesAsync(BflStepThreadLocation location, AIStudio.Settings.Provider provider)
+    {
+        var conversation = await this.GetAsync(location);
+        return attachedImageService.Check(provider, conversation.Thread?.CaptureRestrictions() ?? ChatRestrictions.NONE, Tools.Components.BEYOND_FACTS_LAB_ASSISTANT);
+    }
+
+    /// <summary>
+    /// Gets the images of the material which go along with a request, as images or as descriptions.
     /// </summary>
     /// <param name="projectId">The ID of the preparation.</param>
     /// <param name="shares">The share of each material.</param>
-    /// <returns>The copies of the images to send, in the order the person added them.</returns>
+    /// <returns>The copies of the images to send or to describe, in the order the person added them.</returns>
     private IReadOnlyList<FileAttachmentImage> ImagesOf(Guid projectId, IReadOnlyList<BflMaterialShare> shares)
     {
         List<FileAttachmentImage> images = [];
-        foreach (var share in shares.Where(share => share.Image is BflImageDelivery.SENT))
+        foreach (var share in shares.Where(share => share.Image is BflImageDelivery.SENT or BflImageDelivery.DESCRIBED))
         {
             var file = new FileInfo(store.MaterialImagePath(projectId, share.Material));
             if (!file.Exists)
@@ -329,7 +354,7 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
         var tools = await BflResearchAvailability.CheckAsync(toolRegistry, provider);
         var research = await this.LoadResearchAsync(location);
         var rules = BflOrganizationRules.For(location, settingsManager.ConfigurationData.BeyondFactsLab);
-        return await this.ShareMaterialsAsync(location, parts, forms, workStates, tools, research, rules, await LoadValueDeckAsync(location), simulation, language, provider);
+        return await this.ShareMaterialsAsync(location, parts, forms, workStates, tools, research, rules, await LoadValueDeckAsync(location), await this.LoadStoriesAsync(location), simulation, language, provider);
     }
 
     /// <summary>
@@ -370,6 +395,32 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
         : null;
 
     /// <summary>
+    /// Loads the stories a step carries in its prompt: the step "Values and perspectives" those of the window "Another
+    /// reality", every other step none.
+    /// </summary>
+    /// <remarks>
+    /// Stories this version cannot open stay out, and the conversation goes on without them; the window tells the
+    /// person.
+    /// </remarks>
+    /// <param name="location">The step.</param>
+    /// <returns>The stories, or null for every other step and for stories this version cannot open.</returns>
+    private async Task<BflStoryCollection?> LoadStoriesAsync(BflStepThreadLocation location)
+    {
+        if (location.Step is not BflStep.VALUES_AND_PERSPECTIVES)
+            return null;
+
+        try
+        {
+            return await store.LoadStoriesAsync(location.ProjectId);
+        }
+        catch (InvalidDataException exception)
+        {
+            logger.LogWarning(exception, "The conversation of the BeyondFacts Lab leaves out the stories of the preparation '{ProjectId}', which this version cannot open.", location.ProjectId);
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Decides how much of the material of a preparation a request of a step carries: which images go along, and how
     /// much of each text fits beside them.
     /// </summary>
@@ -381,21 +432,23 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// <param name="research">The research the prompt of the step carries, on the topics and on people.</param>
     /// <param name="organizationRules">The guidelines of the organization, which take room in the prompt and in the first message.</param>
     /// <param name="valueDeck">The value deck with which the prompt of the step shows the card sort, which takes room as well; null for the other steps.</param>
+    /// <param name="stories">The stories of the window "Another reality", which take room in the prompt of the step "Values and perspectives" as well; null for the other steps.</param>
     /// <param name="simulation">Whom the chat of the step "Test situation" plays, whose dossiers take room as well.</param>
     /// <param name="language">The name of the language the model answers in.</param>
     /// <param name="provider">The provider which answers.</param>
     /// <returns>The share of each material this version can open, in the order the person added them.</returns>
-    private async Task<IReadOnlyList<BflMaterialShare>> ShareMaterialsAsync(BflStepThreadLocation location, BflPromptParts parts, IReadOnlyDictionary<BflStep, BflStepFormData> forms, IReadOnlyDictionary<BflStep, BflWorkState> workStates, BflResearchAvailability tools, BflStepResearch research, string organizationRules, BflValueDeck? valueDeck, BflEffectiveSimulation simulation, string language, AIStudio.Settings.Provider provider)
+    private async Task<IReadOnlyList<BflMaterialShare>> ShareMaterialsAsync(BflStepThreadLocation location, BflPromptParts parts, IReadOnlyDictionary<BflStep, BflStepFormData> forms, IReadOnlyDictionary<BflStep, BflWorkState> workStates, BflResearchAvailability tools, BflStepResearch research, string organizationRules, BflValueDeck? valueDeck, BflStoryCollection? stories, BflEffectiveSimulation simulation, string language, AIStudio.Settings.Provider provider)
     {
         var materials = (await store.ListMaterialsAsync(location.ProjectId)).Select(entry => entry.Material).OfType<BflMaterial>().ToList();
         if (materials.Count is 0)
             return [];
 
-        var imageShares = BflMaterialBudget.ShareImages([.. materials.Where(material => material.Kind is BflMaterialKind.IMAGE)], ImagesTheModelTakes(provider));
-        var sentImages = imageShares.Count(share => share.Image is BflImageDelivery.SENT);
+        var images = materials.Where(material => material.Kind is BflMaterialKind.IMAGE).ToList();
+        var imageShares = images.Count is 0 ? [] : BflMaterialBudget.ShareImages(images, await this.CheckImagesAsync(location, provider), ImagesTheModelTakes(provider));
+        var imageCount = imageShares.Count(share => share.Image is BflImageDelivery.SENT or BflImageDelivery.DESCRIBED);
 
-        var promptWithoutMaterials = BflPromptComposer.Compose(parts, location.Step, forms, [], language, workStates, tools, research.Topics, organizationRules, valueDeck, research.People, simulation);
-        var characters = BflMaterialBudget.CharactersFor(provider.GetModelProfile().Context, promptWithoutMaterials.Length + BflOrganizationRules.Frame(organizationRules).Length, sentImages);
+        var promptWithoutMaterials = BflPromptComposer.Compose(parts, location.Step, forms, [], language, workStates, tools, research.Topics, organizationRules, valueDeck, research.People, simulation, stories);
+        var characters = BflMaterialBudget.CharactersFor(provider.GetModelProfile().Context, promptWithoutMaterials.Length + BflOrganizationRules.Frame(organizationRules).Length, imageCount);
         var textShares = BflMaterialBudget.Share([.. materials.Where(material => material.Kind is not BflMaterialKind.IMAGE)], characters);
 
         var sharesById = textShares.Concat(imageShares).ToDictionary(share => share.Material.MaterialId);
@@ -405,25 +458,33 @@ public sealed class BflConversationService(BeyondFactsLabStore store, EmbeddedCh
     /// <summary>
     /// Reads as much of each material as its share allows, and no more.
     /// </summary>
+    /// <remarks>
+    /// The texts passed the prompt injection filter when the person added the files, and the names pass it here. The person
+    /// heard about them back then, see BflMaterialService, so nothing is reported again.
+    /// </remarks>
     /// <param name="projectId">The ID of the preparation.</param>
     /// <param name="shares">The share of each material.</param>
     /// <returns>What the prompt carries of each material which could be read.</returns>
     private async Task<IReadOnlyList<BflMaterialExcerpt>> ReadMaterialsAsync(Guid projectId, IReadOnlyList<BflMaterialShare> shares)
     {
         List<BflMaterialExcerpt> excerpts = [];
-        foreach (var share in shares)
+        if (shares.Count is 0)
+            return excerpts;
+
+        var names = await promptInjectionGuard.SanitizeNamesAsync([.. shares.Select(share => new TextWithNames(PromptInjectionSource.FileName(share.Material.Name), "{0}", share.Material.Name))], wasReported: true);
+        foreach (var (share, name) in shares.Zip(names))
         {
             // An image has no text; the prompt names it and says whether it goes along:
             if (share.Material.Kind is BflMaterialKind.IMAGE)
             {
-                excerpts.Add(new(share, string.Empty));
+                excerpts.Add(new(share, name, string.Empty));
                 continue;
             }
 
             try
             {
                 var text = await store.ReadMaterialTextAsync(projectId, share.Material.MaterialId, share.Characters);
-                excerpts.Add(new(share, share.IsComplete ? text : BflMaterialBudget.EndAtLineEnd(text)));
+                excerpts.Add(new(share, name, share.IsComplete ? text : BflMaterialBudget.EndAtLineEnd(text)));
             }
             catch (InvalidDataException exception)
             {

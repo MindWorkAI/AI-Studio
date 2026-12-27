@@ -1,3 +1,5 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
 namespace AIStudio.Tools.PowerPoint;
 
 /// <summary>
@@ -16,6 +18,12 @@ internal sealed record TemplateSlot(PlaceholderRole Role, int Ordinal, SlotBound
     /// null for a slot of the layout itself.
     /// </summary>
     public TemplateSlot? LayoutSlot { get; init; }
+
+    /// <summary>
+    /// The placeholder of AI Studio the slot is meant for, as the prompt text of its layout names it, e.g.,
+    /// <c>{{minutes.decisions}}</c>; null for a slot whose layout says nothing about it, see PresentationPlaceholders.
+    /// </summary>
+    public TemplatePlaceholder? Meaning { get; init; }
 
     /// <summary>
     /// The slot where a slide moved or resized its placeholder.

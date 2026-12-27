@@ -147,7 +147,7 @@ public partial class BflShareDialog : MSGComponentBase
             var people = await this.Store.LoadAllPersonResearchAsync(this.ProjectId);
             var researchedPeople = BflStepResearch.Of(research, people).People.Count(person => person.Stages.Count > 0);
             var simulation = BflEffectiveSimulation.Of(forms.GetValueOrDefault(BflStep.TEST_SITUATION)?.Simulation, BflSimulationCandidates.Of(forms, research, people));
-            this.source = new BflShareInput(forms, workStates, results, conversations, materials, researchTopics, researchedPeople, false, APP_VERSION, DateTimeOffset.UtcNow, Culture, await this.LoadValueDeckAsync(), simulation);
+            this.source = new BflShareInput(forms, workStates, results, conversations, materials, researchTopics, researchedPeople, false, APP_VERSION, DateTimeOffset.UtcNow, Culture, await this.LoadValueDeckAsync(), await this.LoadStoriesAsync(), simulation);
             this.otherNames = string.Join('\n', BflShareNames.Suggest(forms, workStates, research.GetValueOrDefault(BflResearchTopic.PARTICIPANTS)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -174,6 +174,23 @@ public partial class BflShareDialog : MSGComponentBase
         catch (Exception exception) when (exception is FileNotFoundException or FormatException)
         {
             this.Logger.LogError(exception, "Could not read the value deck of the BeyondFacts Lab to share the card sort.");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the stories of the window "Another reality" for the session.
+    /// </summary>
+    /// <returns>The stories, or null when this version cannot read them; the session then says so.</returns>
+    private async Task<BflStoryCollection?> LoadStoriesAsync()
+    {
+        try
+        {
+            return await this.Store.LoadStoriesAsync(this.ProjectId);
+        }
+        catch (InvalidDataException exception)
+        {
+            this.Logger.LogWarning(exception, "Could not read the stories of the preparation '{ProjectId}' of the BeyondFacts Lab to share them.", this.ProjectId);
             return null;
         }
     }

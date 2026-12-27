@@ -114,6 +114,7 @@ public static class ReasoningParameters
         text.Equals("minimal", StringComparison.OrdinalIgnoreCase) ||
         text.Equals("medium", StringComparison.OrdinalIgnoreCase) ||
         text.Equals("high", StringComparison.OrdinalIgnoreCase) ||
+        text.Equals("xhigh", StringComparison.OrdinalIgnoreCase) ||
         text.Equals("max", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>

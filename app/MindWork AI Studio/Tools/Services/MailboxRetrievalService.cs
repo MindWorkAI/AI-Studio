@@ -128,7 +128,7 @@ public sealed class MailboxRetrievalService(SettingsManager settingsManager, Dat
         var refusedSignIn = await indexStore.GetMailboxAuthFailureAsync(mailbox.Id, token);
         var folders = await indexStore.GetMailFoldersAsync(mailbox.Id, token);
 
-        return new(mailbox.MaxAge.GetReceivedSince(now), syncState.LastSyncCompletedUtc, refusedSignIn?.FailedAtUtc, syncState.PendingRemovalCount, folders);
+        return new(mailbox.MaxAge.GetReceivedSince(now), syncState.LastSyncCompletedUtc, refusedSignIn?.FailedAtUtc, mailbox.UpdatesPausedSinceUtc, syncState.PendingRemovalCount, folders);
     }
 
     /// <summary>

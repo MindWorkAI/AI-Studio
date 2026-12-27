@@ -135,6 +135,28 @@ public sealed class UnreachableDataSourceTests
         var (outcome, statuses, manifest) = await RunAsync(Folder(folder), Path.Combine(folder, "report.pdf"));
 
         AssertTheIndexWasKept(outcome, statuses, manifest, 1, folder);
+        Assert.That(statuses[^1].LastError, Does.Contain("allowed to read"), "The file system refused to open the folder, so the user has to check the right to read it.");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void OnlyARefusalAsksTheUserToCheckTheRightToRead(bool isFolderOfDataSource)
+    {
+        var folder = Path.Combine(this.testRoot, "documents");
+        var refused = FileSourceIndexer.DescribeUnopenedFolder(folder, new UnauthorizedAccessException(), isFolderOfDataSource);
+        var unreachable = FileSourceIndexer.DescribeUnopenedFolder(folder, new IOException("The network path was not found."), isFolderOfDataSource);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refused, Does.Contain(folder));
+            Assert.That(refused, Does.Contain("allowed to read"));
+            Assert.That(unreachable, Does.Contain(folder));
+            Assert.That(unreachable, Does.Not.Contain("allowed to read"), "A network drive whose server cannot be reached says nothing about the right to read the folder.");
+            Assert.That(unreachable, Does.Contain("network drive"));
+            Assert.That(unreachable, Does.Contain("refresh this data source"), "Nothing tells AI Studio when the drive is back.");
+            Assert.That(refused, isFolderOfDataSource ? Does.Contain("Nothing was removed") : Does.Not.Contain("Nothing was removed"), "Only the folder of the data source itself stops the whole run.");
+            Assert.That(unreachable, isFolderOfDataSource ? Does.Contain("Nothing was removed") : Does.Not.Contain("Nothing was removed"), "Only the folder of the data source itself stops the whole run.");
+        }
     }
 
     [Test]

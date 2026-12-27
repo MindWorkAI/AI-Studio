@@ -29,6 +29,12 @@ public sealed class ModelStudioQwenFamily : ModelFamily
     public override ModelSource Source => new("https://www.alibabacloud.com/help/en/model-studio/models", new DateOnly(2026, 9, 12), "Capabilities ported unchanged from ProviderExtensions.Alibaba.cs, which follow Alibaba's own list of models that call functions. Alibaba's announcement of Qwen3.8-Max states a window of up to one million tokens; the other Qwen models are served at sizes their list does not state per model.");
 
     /// <inheritdoc />
+    public override IReadOnlyList<ModelSource> FurtherSources =>
+    [
+        new("https://help.aliyun.com/en/model-studio/qwen4-max", new DateOnly(2026, 12, 7), "Qwen4-Max: text, images, and video in, text out, and function calling. It thinks by default, and enable_thinking=false switches that off. A window of 1,000,000 tokens. The Responses API is offered as well, but this provider speaks Chat Completions. The preview name is retired and routed to qwen4-max.")
+    ];
+
+    /// <inheritdoc />
     protected override void Declare(ModelFamilyBuilder builder)
     {
         builder.Rule("qwen").AsSubstring().OnlyOn(LLMProviders.ALIBABA_CLOUD)
@@ -78,6 +84,18 @@ public sealed class ModelStudioQwenFamily : ModelFamily
         //
         builder.Rule("qwen3.8-max").AsPrefix().OnlyOn(LLMProviders.ALIBABA_CLOUD).InheritsFrom("qwen3.8-flash")
             .Reasoning(ReasoningSupport.ALWAYS)
+            .ContextWindow(1_000_000);
+
+        //
+        // Qwen 4 sees, watches videos, and thinks unless it is told not to. Unlike the 3.8 Max
+        // model, its Max model can be told not to:
+        //
+        builder.Rule("qwen4").AsPrefix().OnlyOn(LLMProviders.ALIBABA_CLOUD)
+            .Capabilities(TEXT_INPUT | MULTIPLE_IMAGE_INPUT | VIDEO_INPUT | TEXT_OUTPUT | FUNCTION_CALLING)
+            .Apis(CHAT_COMPLETION_API)
+            .Reasoning(ReasoningSupport.ON_BY_DEFAULT);
+
+        builder.Rule("qwen4-max").AsPrefix().OnlyOn(LLMProviders.ALIBABA_CLOUD).Inherits()
             .ContextWindow(1_000_000);
     }
 }

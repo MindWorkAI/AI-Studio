@@ -25,9 +25,9 @@ public sealed class DataSourceDescriptionService(RustService rustService, Prompt
     private static readonly TimeSpan SERVER_TIMEOUT = TimeSpan.FromSeconds(6);
 
     /// <summary>
-    /// A description as the server sent it, filtered, together with the configuration it was asked with.
+    /// A description as the server sent it, filtered, together with what was filtered out and the configuration it was asked with.
     /// </summary>
-    private readonly record struct ServerDescription(IERIDataSource DataSource, string Description, DateTimeOffset ValidUntil);
+    private readonly record struct ServerDescription(IERIDataSource DataSource, string Description, PromptInjectionResults RemovedPassages, DateTimeOffset ValidUntil);
 
     private readonly ConcurrentDictionary<string, ServerDescription> serverDescriptions = new(StringComparer.Ordinal);
 
@@ -35,15 +35,16 @@ public sealed class DataSourceDescriptionService(RustService rustService, Prompt
     /// What the data source holds, in a single line.
     /// </summary>
     /// <param name="dataSource">The data source to describe.</param>
+    /// <param name="reportingScope">The action the description is needed for, or null when it is needed for none.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The description, or an empty string when there is none or its server could not be asked.</returns>
-    public async Task<string> GetDescriptionAsync(IDataSource dataSource, CancellationToken token = default)
+    public async Task<string> GetDescriptionAsync(IDataSource dataSource, PromptInjectionReportingScope? reportingScope = null, CancellationToken token = default)
     {
         var description = dataSource switch
         {
             DataSourceLocalDirectory localDirectory => localDirectory.Description,
             DataSourceLocalFile localFile => localFile.Description,
-            IERIDataSource eriDataSource => await this.GetServerDescriptionAsync(eriDataSource, token),
+            IERIDataSource eriDataSource => await this.GetServerDescriptionAsync(eriDataSource, reportingScope, token),
             _ => string.Empty,
         };
 
@@ -51,16 +52,22 @@ public sealed class DataSourceDescriptionService(RustService rustService, Prompt
         return description.Replace("\n", " ").Replace("\r", " ");
     }
 
-    private async Task<string> GetServerDescriptionAsync(IERIDataSource dataSource, CancellationToken token)
+    private async Task<string> GetServerDescriptionAsync(IERIDataSource dataSource, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
         //
         // A changed configuration, e.g., another server or another account, asks anew rather than
         // waiting for the old description to expire:
         //
         if (this.serverDescriptions.TryGetValue(dataSource.Id, out var known) && known.DataSource.Equals(dataSource) && known.ValidUntil > DateTimeOffset.UtcNow)
+        {
+            // Often, the estimate of the tokens asked for the description while the user was still writing.
+            // The answer rests on it all the same, so it lists what was filtered out back then:
+            known.RemovedPassages.RecordInto(reportingScope);
             return known.Description;
+        }
 
-        var description = await this.FetchServerDescriptionAsync(dataSource, token);
+        var removedPassages = new PromptInjectionResults();
+        var description = await this.FetchServerDescriptionAsync(dataSource, removedPassages, reportingScope, token);
         if (description is null)
             return string.Empty;
 
@@ -68,12 +75,13 @@ public sealed class DataSourceDescriptionService(RustService rustService, Prompt
         // Only an answer is kept. A server which gave none is asked again next time; it is rarely
         // asked at all, since a data source whose server cannot be reached is not offered anyway.
         //
-        this.serverDescriptions[dataSource.Id] = new(dataSource, description, DateTimeOffset.UtcNow + SERVER_DESCRIPTION_LIFETIME);
+        this.serverDescriptions[dataSource.Id] = new(dataSource, description, removedPassages, DateTimeOffset.UtcNow + SERVER_DESCRIPTION_LIFETIME);
+        removedPassages.RecordInto(reportingScope);
         return description;
     }
 
     /// <returns>The filtered description, or null when the server could not be asked.</returns>
-    private async Task<string?> FetchServerDescriptionAsync(IERIDataSource dataSource, CancellationToken token)
+    private async Task<string?> FetchServerDescriptionAsync(IERIDataSource dataSource, PromptInjectionResults removedPassages, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
         try
         {
@@ -105,7 +113,8 @@ public sealed class DataSourceDescriptionService(RustService rustService, Prompt
             // Whoever runs the server writes this, and a model reads it as the description of
             // where to search -- a fine place to tell it what to do instead:
             //
-            return await guardService.SanitizeAsync(serverDescriptionResponse.Data.Description, PromptInjectionSource.DataSourceDescription(dataSource.Name));
+            await using var filterScope = guardService.BeginAction(within: reportingScope, recordInto: removedPassages);
+            return await guardService.SanitizeAsync(serverDescriptionResponse.Data.Description, PromptInjectionSource.DataSourceDescription(dataSource.Name), filterScope);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {

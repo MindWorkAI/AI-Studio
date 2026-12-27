@@ -268,6 +268,10 @@ internal sealed partial class PresentationTemplate
                 ? $"up to {capacity.Lines} rows"
                 : $"up to {capacity.Lines} {(capacity.Lines == 1 ? "line" : "lines")} of about {capacity.CharactersPerLine} characters");
 
+        // What the template's author meant the slot for, in the words of the catalog of placeholders:
+        if (slot.Meaning is { } meaning)
+            details.Add($"for {meaning.Description}");
+
         if (note is not null)
             details.Add(note);
 

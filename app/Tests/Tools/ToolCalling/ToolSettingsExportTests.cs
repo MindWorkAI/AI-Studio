@@ -1,5 +1,10 @@
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
+using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.ToolCallingSystem;
+
+using Lua;
+using Lua.Standard;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
 
@@ -48,7 +53,7 @@ public sealed class ToolSettingsExportTests : ToolRegistryTestBase
         var item = await this.CreateCollectionItemAsync();
         var areas = ToolSettingsService.GetExportAreas(item.Tools);
 
-        var result = await this.CreateToolSettingsService().ExportAsync(item.Tools, new() { SelectedAreaIds = areas.Select(area => area.Id).ToHashSet() }, COLLECTION_ID, ConfidenceLevel.HIGH);
+        var result = await this.CreateToolSettingsService().ExportAsync(item.Tools, new() { SelectedAreaIds = areas.Select(area => area.Id).ToHashSet() }, COLLECTION_ID, ConfidenceLevel.HIGH, ToolApprovalNeed.REQUIRED);
 
         using (Assert.EnterMultipleScope())
         {
@@ -56,6 +61,7 @@ public sealed class ToolSettingsExportTests : ToolRegistryTestBase
             Assert.That(result.LuaCode, Does.Contain($"[\"{SEARCH_TOOL_ID}.{REQUIRED_SETTING}\"] = \"https://search.example.org\""));
             Assert.That(result.LuaCode, Does.Contain($"[\"{READ_TOOL_ID}.{REQUIRED_SETTING}\"] = \"https://read.example.org\""));
             Assert.That(result.LuaCode, Does.Contain($"[\"{COLLECTION_ID}\"] = \"HIGH\""), "The confidence belongs to the collection.");
+            Assert.That(result.LuaCode, Does.Not.Contain("DataTools.ToolApprovalByToolId"), "Whether the tool requires confirmation goes along only when the administrator asks for it.");
         }
     }
 
@@ -64,12 +70,37 @@ public sealed class ToolSettingsExportTests : ToolRegistryTestBase
     {
         var item = await this.CreateCollectionItemAsync();
 
-        var result = await this.CreateToolSettingsService().ExportAsync(item.Tools, new() { SelectedAreaIds = new HashSet<string> { $"{READ_TOOL_ID}/" }, IncludeMinimumProviderConfidence = false }, COLLECTION_ID, ConfidenceLevel.HIGH);
+        var result = await this.CreateToolSettingsService().ExportAsync(item.Tools, new() { SelectedAreaIds = new HashSet<string> { $"{READ_TOOL_ID}/" }, IncludeMinimumProviderConfidence = false }, COLLECTION_ID, ConfidenceLevel.HIGH, ToolApprovalNeed.REQUIRED);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.LuaCode, Does.Contain(READ_TOOL_ID));
             Assert.That(result.LuaCode, Does.Not.Contain(SEARCH_TOOL_ID), "The area of the search was not selected.");
+        }
+    }
+
+    [Test]
+    public async Task WhetherTheCollectionRequiresConfirmationExportsUnderItsIdAsAPluginReadsIt()
+    {
+        var item = await this.CreateCollectionItemAsync();
+
+        var result = await this.CreateToolSettingsService().ExportAsync(item.Tools, new() { IncludeMinimumProviderConfidence = false, IncludeApprovalNeed = true }, COLLECTION_ID, ConfidenceLevel.HIGH, ToolApprovalNeed.NOT_REQUIRED);
+
+        var state = LuaState.Create();
+        state.OpenBasicLibrary();
+        await state.DoStringAsync($"""
+                                   CONFIG = {"{"} SETTINGS = {"{}"} {"}"}
+                                   {result.LuaCode}
+                                   """);
+
+        var settings = state.Environment["CONFIG"].Read<LuaTable>()["SETTINGS"].Read<LuaTable>();
+        var approvalTable = settings["DataTools.ToolApprovalByToolId"].Read<LuaTable>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Success, Is.True, result.ErrorMessage);
+            Assert.That(approvalTable[COLLECTION_ID].Read<string>(), Is.EqualTo(nameof(ToolApprovalNeed.NOT_REQUIRED)), "The need belongs to the collection.");
+            Assert.That(PluginConfiguration.TryValidateToolApprovalConfiguration(settings, out var message), Is.True, message);
+            Assert.That(result.LuaCode.Split('\n').Where(line => !line.StartsWith("--", StringComparison.Ordinal)), Has.None.Contains("AllowUserOverride"), "A flag would apply to the whole table, also to what the administrator exported from other tools.");
         }
     }
 

@@ -41,8 +41,9 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     /// </summary>
     /// <remarks>
     /// The reasoning itself never travels with the chunk; nothing shows it. The chunk only says
-    /// that it happens, so that the user reads why no text arrives yet. A provider which hides
-    /// its reasoning inside think tags sets nothing here: that text arrives as content.
+    /// that it happens, so that the user reads why no text arrives yet. A model whose server
+    /// leaves its thinking in the answer, between markers, gets the flag from
+    /// InlineThinkingSeparator, which takes that text out of the content.
     /// </remarks>
     public bool IsReasoning { get; init; }
 
@@ -55,6 +56,25 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     /// the answer as a result, such as an agent which stores it, asks this instead of reading the text.
     /// </remarks>
     public bool EndsWithoutAnswer { get; init; }
+
+    /// <summary>
+    /// How many characters at the end of the text streamed so far this chunk takes back, before its own content follows.
+    /// </summary>
+    /// <remarks>
+    /// The text of an answer goes out while the model still writes it, and a provider may say only at the end that the
+    /// answer is unusable. The tool calling loop then takes back what the user read of it, cf. ToolCallingLoop. Counted
+    /// from the end, so that the text of earlier rounds stays without anybody knowing how long it is.
+    /// </remarks>
+    public int CharactersTakenBack { get; init; }
+
+    /// <summary>
+    /// Why the provider ended the answer before the model was done with it, or null when it did not.
+    /// </summary>
+    /// <remarks>
+    /// Comes with the last chunk of an answer at most. The user reads about it below the answer, never in its text,
+    /// see EarlyAnswerEnd.
+    /// </remarks>
+    public EarlyAnswerEnd? EarlyEnd { get; init; }
 
     /// <summary>
     /// Implicit conversion to string.

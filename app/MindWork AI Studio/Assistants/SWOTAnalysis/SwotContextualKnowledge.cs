@@ -8,13 +8,22 @@ namespace AIStudio.Assistants.SWOTAnalysis;
 /// <remarks>
 /// The research and the four categories all need the same material. Read once, each document passes
 /// the prompt injection filter once, and a missing file or a broken image is reported once instead of
-/// five times. The text of the documents goes into the requests; only the images stay attachments.
+/// five times. The same holds for the images, which a model describes once. The text of the documents goes
+/// into the requests; the images stay attachments, so that a web address in an answer about them never
+/// counts as given to the model, see AttachedImageText.
 /// </remarks>
 /// <param name="Documents">The text of the documents, as the AI gets it; empty without documents.</param>
-/// <param name="Images">The images which the model can read and which could be prepared for it.</param>
-internal sealed record SwotContextualKnowledge(string Documents, IReadOnlyList<FileAttachment> Images)
+/// <param name="Images">The images about which the model learns something.</param>
+/// <param name="PreparedImages">What the model gets of these images.</param>
+internal sealed record SwotContextualKnowledge(string Documents, IReadOnlyList<FileAttachment> Images, PreparedImages PreparedImages)
 {
-    public static readonly SwotContextualKnowledge NONE = new(string.Empty, []);
+    public static readonly SwotContextualKnowledge NONE = OfDocuments(string.Empty);
+
+    /// <summary>
+    /// Contextual knowledge without any images.
+    /// </summary>
+    /// <param name="documents">The text of the documents, as the AI gets it; empty without documents.</param>
+    public static SwotContextualKnowledge OfDocuments(string documents) => new(documents, [], PreparedImages.NOT_PREPARED);
 
     /// <summary>
     /// What the contextual-knowledge section of a request holds.

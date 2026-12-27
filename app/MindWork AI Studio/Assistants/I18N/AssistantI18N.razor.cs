@@ -11,6 +11,11 @@ namespace AIStudio.Assistants.I18N;
 
 public partial class AssistantI18N : AssistantBaseCore<SettingsDialogI18N>
 {
+    /// <summary>
+    /// The texts which the I18N collector found, relative to the project folder.
+    /// </summary>
+    internal const string ALL_TEXTS_PATH = "Assistants/I18N/allTexts.lua";
+
     protected override Tools.Components Component => Tools.Components.I18N_ASSISTANT;
     
     protected override string Title => T("Localization");
@@ -259,7 +264,7 @@ public partial class AssistantI18N : AssistantBaseCore<SettingsDialogI18N>
         //
         // Read the file `Assistants\I18N\allTexts.lua`:
         //
-        var newI18NDataLuaCode = await AppResources.ReadTextAsync("Assistants/I18N/allTexts.lua");
+        var newI18NDataLuaCode = await AppResources.ReadTextAsync(ALL_TEXTS_PATH);
         
         //
         // Next, we try to load the text as a language plugin -- without

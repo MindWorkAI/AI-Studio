@@ -50,6 +50,12 @@ public readonly record struct ResponseStreamLine(string Type, int Index, Delta D
     /// </remarks>
     public TokenUsage GetUsage() => this.Message?.Usage?.ToTokenUsage() ?? TokenUsage.UNKNOWN;
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The message delta at the end states it. No tools were offered, so there are no calls to leave out.
+    /// </remarks>
+    public EarlyAnswerEnd? GetEarlyEnd() => AnthropicStopReason.ToEarlyAnswerEnd(this.Delta.StopReason, this.Delta.StopDetails, hasToolUses: false);
+
     #region Implementation of IAnnotationStreamLine
 
     //

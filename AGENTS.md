@@ -41,6 +41,8 @@ Therefore, before you plan, read, or change anything in one of these areas, read
 | anything under `app/MindWork AI Studio/Tools/Services/Indexing/`, or `DataSourceEmbeddingService` | `app/MindWork AI Studio/Tools/Services/Indexing/AGENTS.md` |
 | anything under `app/MindWork AI Studio/Tools/Databases/` | `app/MindWork AI Studio/Tools/Databases/AGENTS.md` |
 | anything under `app/MindWork AI Studio/Tools/PowerPoint/` or `app/Tests/Tools/PowerPoint/`, or the PowerPoint part of the Slide Assistant | `app/MindWork AI Studio/Tools/PowerPoint/AGENTS.md` |
+| anything under `app/MindWork AI Studio/Tools/Word/` or `app/Tests/Tools/Word/`, or the export into a Word template | `app/MindWork AI Studio/Tools/Word/AGENTS.md` |
+| anything under `app/MindWork AI Studio/Tools/TemplatePlaceholders/` or `app/Tests/Tools/TemplatePlaceholders/`, or a placeholder which authors write into their document templates | `app/MindWork AI Studio/Tools/TemplatePlaceholders/AGENTS.md` |
 | anything under `app/MindWork AI Studio/Tools/DocumentSegments/` or `app/Tests/Tools/DocumentSegments/`, or an assistant which works on whole documents | `app/MindWork AI Studio/Tools/DocumentSegments/AGENTS.md` |
 
 This file keeps only what applies to the whole repository. `app/AGENTS.md` keeps what applies to all of the
@@ -155,7 +157,7 @@ through the IDE for the same reason they build there:
 mcp__rider__execute_terminal_command  command: "cd app/Tests && dotnet test"
 ```
 
-The Rust tests run with `cargo test` in `runtime/`, through the `rustrover` MCP server.
+The Rust tests run with `cargo test --workspace` in `runtime/`, through the `rustrover` MCP server.
 
 ## Cloud sessions
 
@@ -172,7 +174,8 @@ again yourself when `metadata.txt` changes during the session, e.g., after a mer
 
 - The quality gate, the same as in the pipeline: `cd app/Build && dotnet run -- verify`. It compiles both
   the .NET app and the Rust runtime on its way. Narrower checks: `dotnet build "app/MindWork AI Studio.slnx"`,
-  `dotnet test` in `app/Tests`, and `cargo test` or `cargo clippy --all-targets -- -D warnings` in `runtime/`.
+  `dotnet test` in `app/Tests`, and `cargo test --workspace` or
+  `cargo clippy --workspace --all-targets -- -D warnings` in `runtime/`.
 - A cold build of the Rust runtime takes several minutes: run the gate and cargo in the background, or
   give them the longest timeout available.
 - Skip `dotnet run -- build`: it needs the Tauri CLI, which is not installed, and the app it produces

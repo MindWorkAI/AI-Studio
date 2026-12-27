@@ -4,12 +4,15 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG.RAGProcesses;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tools.AIJobs;
 
-public sealed class AIJobService(SettingsManager settingsManager, MessageBus messageBus, ILogger<AIJobService> logger)
+public sealed class AIJobService(SettingsManager settingsManager, AttachedImageService attachedImageService, PromptInjectionGuardService guardService, MessageBus messageBus, ILogger<AIJobService> logger)
 {
     private sealed class AIJobState
     {
@@ -40,6 +43,11 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
 
         public bool IsCompletionStarted { get; set; }
 
+        /// <summary>
+        /// The status to return to once the user answered a confirmation, see SetWaitingForToolApprovalAsync.
+        /// </summary>
+        public AIJobStatus StatusBeforeToolApproval { get; set; } = AIJobStatus.RUNNING;
+
         public readonly Lock SyncRoot = new();
     }
 
@@ -63,6 +71,11 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
     }
 
     public bool HasActiveJobs => this.jobs.Values.Any(job => job.Snapshot.IsActive);
+
+    /// <summary>
+    /// Whether any chat waits for the user to confirm a tool call, see SetWaitingForToolApprovalAsync.
+    /// </summary>
+    public bool IsAnyChatWaitingForToolApproval => this.jobs.Values.Any(job => job.Snapshot.Status is AIJobStatus.WAITING_FOR_APPROVAL);
 
     public bool IsChatGenerationActive(Guid chatId)
     {
@@ -127,6 +140,60 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         }
 
         await this.NotifyChangedAsync(job);
+    }
+
+    /// <summary>
+    /// Says that the answer of a chat waits for the user to confirm a tool call, or no longer does.
+    /// </summary>
+    /// <remarks>
+    /// A chat runs on when the user leaves it, so a confirmation may wait where nobody looks. The
+    /// workspaces show the state of the job, and a chat which is not in front gets a notification
+    /// on top. A chat without a running job is not an error: assistants run the same loop.
+    /// </remarks>
+    /// <param name="chatId">The chat whose answer waits.</param>
+    /// <param name="isWaiting">True when a call waits for confirmation, false when the user answered.</param>
+    public async Task SetWaitingForToolApprovalAsync(Guid chatId, bool isWaiting)
+    {
+        if (!this.activeChatJobsByChatId.TryGetValue(chatId, out var jobId))
+            return;
+
+        if (!this.jobs.TryGetValue(jobId, out var job))
+            return;
+
+        bool mustNotify;
+        var hasStoppedWaiting = false;
+        lock (job.SyncRoot)
+        {
+            if (job.IsCompletionStarted)
+                return;
+
+            if (isWaiting)
+            {
+                job.StatusBeforeToolApproval = job.Snapshot.Status;
+                job.Snapshot = job.Snapshot with
+                {
+                    Status = AIJobStatus.WAITING_FOR_APPROVAL,
+                    UpdatedAt = DateTimeOffset.Now,
+                };
+            }
+            else if (job.Snapshot.Status is AIJobStatus.WAITING_FOR_APPROVAL)
+            {
+                hasStoppedWaiting = true;
+                job.Snapshot = job.Snapshot with
+                {
+                    Status = job.StatusBeforeToolApproval,
+                    UpdatedAt = DateTimeOffset.Now,
+                };
+            }
+
+            mustNotify = isWaiting && !job.Snapshot.IsForeground;
+        }
+
+        await this.NotifyChangedAsync(job);
+        if (mustNotify)
+            await this.NotifyWaitingForToolApprovalAsync(job);
+        else if (hasStoppedWaiting)
+            await messageBus.HideNotification(ToolApprovalNotifications.ForChat(job.Snapshot.SubjectId));
     }
 
     public async Task<AIJobSnapshot?> TryStartChatGenerationAsync(ChatGenerationRequest request)
@@ -230,8 +297,15 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
 
         foreach (var job in matchingJobs)
         {
+            bool leftWhileWaiting;
+            bool returnedWhileWaiting;
             lock (job.SyncRoot)
             {
+                // The user leaves a chat which waits for a confirmation, so the request is out of sight from now on:
+                leftWhileWaiting = !isForeground && job.Snapshot.IsForeground && job.Snapshot.Status is AIJobStatus.WAITING_FOR_APPROVAL;
+
+                // The user comes back to it, and the request stands in front of them again:
+                returnedWhileWaiting = isForeground && job.Snapshot.Status is AIJobStatus.WAITING_FOR_APPROVAL;
                 job.Snapshot = job.Snapshot with
                 {
                     IsForeground = isForeground,
@@ -240,8 +314,23 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
             }
 
             await this.NotifyChangedAsync(job);
+            if (leftWhileWaiting)
+                await this.NotifyWaitingForToolApprovalAsync(job);
+            else if (returnedWhileWaiting)
+                await messageBus.HideNotification(ToolApprovalNotifications.ForChat(job.Snapshot.SubjectId));
         }
     }
+
+    /// <summary>
+    /// Tells the user that a chat which is out of sight waits for a confirmation.
+    /// </summary>
+    /// <remarks>
+    /// Sent when the confirmation begins while the chat is out of sight, and when the user leaves
+    /// a chat which waits: in both cases, only the notification tells them. It stays until the user
+    /// closes it or nothing waits anymore: the user answered, came back to the chat, or the answer
+    /// ended. One per chat, see ToolApprovalNotifications.
+    /// </remarks>
+    private Task NotifyWaitingForToolApprovalAsync(AIJobState job) => ToolApprovalNotifications.ShowAsync(messageBus, ToolApprovalNotifications.ForChat(job.Snapshot.SubjectId), TA("The chat '{0}' is waiting for you to confirm a tool call."), job.Snapshot.Title);
 
     private async Task RunChatGenerationAsync(AIJobState state)
     {
@@ -308,9 +397,22 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
 
             token.ThrowIfCancellationRequested();
 
-            // Read each attached document once, before the request sends it, see ChatThread.StoreAttachedDocumentsAsync:
-            await chatThread.StoreAttachedDocumentsAsync(settingsManager.ConfigurationData.Chat.ReadChangedAttachmentsAgain);
-            token.ThrowIfCancellationRequested();
+            // The user hears once about everything the filter removes from the attachments of this request, and finds it below the answer:
+            await using (var reportingScope = guardService.BeginAction(recordInto: request.AIText))
+            {
+                // Read each attached document once, before the request sends it, see ChatThread.StoreAttachedDocumentsAsync:
+                await chatThread.StoreAttachedDocumentsAsync(settingsManager.ConfigurationData.Chat.ReadChangedAttachmentsAgain, reportingScope);
+                token.ThrowIfCancellationRequested();
+
+                // The request filters the names of the new attachments itself. Filtered here first, they are part of the same report as the documents:
+                if (chatThread.Blocks.LastOrDefault(block => block.Role is ChatRole.USER)?.Content is ContentText { FileAttachments: { Count: > 0 } newAttachments })
+                    await guardService.SanitizeNamesAsync(newAttachments.ConvertAll(attachment => attachment.DescribeForAI()), reportingScope);
+
+                // The model gets a filtered text about each attached image, and never the image, unless the settings say otherwise:
+                chatThread.RuntimeUserMessagesAreQuestions = true;
+                await attachedImageService.PrepareAsync(chatThread, request.ProviderSettings, request.AIText, reportingScope, keepsTexts: true, token: token);
+                token.ThrowIfCancellationRequested();
+            }
 
             var lastStreamingEvent = DateTimeOffset.MinValue;
             if (!TrySetWaitingForRemote(state, token))
@@ -373,10 +475,25 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         var aiText = request.AIText;
         aiText.InitialRemoteWait = false;
         aiText.IsStreaming = false;
-        aiText.Text = aiText.Text.RemoveThinkTags().Trim();
+        aiText.Text = aiText.Text.RemoveTextNotMeantForUser().Trim();
         aiText.EndToolRun();
 
         RemoveEmptyAIResponse(state);
+
+        //
+        // What the tools of the answer handed over goes to its question, however the answer ended: a document the AI
+        // read stays worth keeping when the user stopped the answer, or when the provider failed. Before the last
+        // checkpoint, which moves the files into the folder of the chat:
+        //
+        var attachmentsFromTools = aiText.TakeAttachmentsFromTools();
+        if (attachmentsFromTools.Count > 0)
+        {
+            foreach (var leftOut in request.ChatThread.AttachToQuestion(aiText, attachmentsFromTools))
+                ManagedAttachment.TryDeleteOwnedFile(leftOut, request.ChatThread.ChatId);
+
+            // The provider reported the first round of the request, which knew nothing of the documents the next request sends, see ChatThread.ReportedHistoryFor:
+            aiText.ReportedUsage = null;
+        }
 
         //
         // Before the last checkpoint, so that the stored chat refers to what the AI received instead
@@ -396,6 +513,9 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         }
 
         this.activeChatJobsByChatId.TryRemove(request.ChatThread.ChatId, out _);
+
+        // A confirmation the answer still waited for, e.g., when the user stopped it, waits no more:
+        await messageBus.HideNotification(ToolApprovalNotifications.ForChat(request.ChatThread.ChatId));
         await this.CheckpointChatAsync(state, force: true);
         await this.NotifyChangedAsync(state);
         await messageBus.SendMessage(null, Event.AI_JOB_FINISHED, state.Snapshot);
@@ -445,8 +565,9 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         if (request is null)
             return;
 
+        // An answer without text stays when it tells the user why there is none:
         var aiText = request.AIText;
-        if (!string.IsNullOrWhiteSpace(aiText.Text))
+        if (!aiText.IsEmptyAnswer)
             return;
 
         var aiBlock = request.ChatThread.Blocks
@@ -540,13 +661,6 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
         await WorkspaceBehaviour.StoreChatAsync(request.ChatThread);
     }
 
-    private static bool ModelsMatch(Model modelA, Model modelB)
-    {
-        var idA = modelA.Id.Trim();
-        var idB = modelB.Id.Trim();
-        return string.Equals(idA, idB, StringComparison.OrdinalIgnoreCase);
-    }
-
     private async Task<bool> CheckSelectedModelAvailability(IProvider provider, Model chatModel, CancellationToken token = default)
     {
         if (chatModel.IsSystemModel)
@@ -599,7 +713,7 @@ public sealed class AIJobService(SettingsManager settingsManager, MessageBus mes
             return false;
         }
 
-        if (availableModels.Any(model => ModelsMatch(model, chatModel)))
+        if (availableModels.ContainsModel(chatModel))
             return true;
 
         var message = string.Format(

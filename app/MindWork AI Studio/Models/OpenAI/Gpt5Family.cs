@@ -29,7 +29,8 @@ public sealed class Gpt5Family : ModelFamily
     /// <inheritdoc />
     public override IReadOnlyList<ModelSource> FurtherSources =>
     [
-        new("https://github.com/openai/tiktoken/blob/main/tiktoken/model.py", new DateOnly(2026, 9, 12), "OpenAI's own mapping from model names to encodings. It maps the prefix \"gpt-5\" to o200k_base, which covers every model of this line.")
+        new("https://github.com/openai/tiktoken/blob/main/tiktoken/model.py", new DateOnly(2026, 9, 12), "OpenAI's own mapping from model names to encodings. It maps the prefix \"gpt-5\" to o200k_base, which covers every model of this line."),
+        new("https://developers.openai.com/api/docs/guides/tools-tool-search", new DateOnly(2026, 12, 27), "The item \"additional_tools\" brings further tools into a running conversation. The page names no model for it; it only says that the tool search next to it needs GPT-5.4 or later. That both start with the same model is an assumption.")
     ];
 
     /// <inheritdoc />
@@ -70,8 +71,10 @@ public sealed class Gpt5Family : ModelFamily
         builder.Rule("gpt-5.3").AsPrefix().InheritsFrom("gpt-5.1")
             .WithoutContextWindow();
 
+        // From here on, a further tool may arrive with an item of the conversation:
         builder.Rule("gpt-5.4").AsPrefix().InheritsFrom("gpt-5.1")
-            .ContextWindow(1_050_000);
+            .ContextWindow(1_050_000)
+            .ToolLoading(ToolLoading.INPUT_ITEM);
 
         builder.Rule("gpt-5.5").AsPrefix().InheritsFrom("gpt-5.4")
             .Reasoning(ReasoningSupport.ON_BY_DEFAULT);

@@ -3,6 +3,7 @@ using System.Globalization;
 using AIStudio.Components;
 using AIStudio.Dialogs.Settings;
 using AIStudio.Provider;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
@@ -84,9 +85,10 @@ public partial class Embeddings : MSGComponentBase
 
     /// <remarks>
     /// The one being worked on is the one after those which are done. A data source which needs
-    /// attention counts as done here: nothing is going to happen to it during this pass.
+    /// attention counts as done here: nothing is going to happen to it during this pass. So does one
+    /// whose updates are paused.
     /// </remarks>
-    private int CurrentDataSourceNumber => Math.Min(this.Statuses.Count, this.Statuses.Count(status => status.State is DataSourceEmbeddingState.COMPLETED or DataSourceEmbeddingState.FAILED) + 1);
+    private int CurrentDataSourceNumber => Math.Min(this.Statuses.Count, this.Statuses.Count(status => status.State is DataSourceEmbeddingState.COMPLETED or DataSourceEmbeddingState.FAILED or DataSourceEmbeddingState.PAUSED) + 1);
 
     protected override async Task OnInitializedAsync()
     {
@@ -267,12 +269,38 @@ public partial class Embeddings : MSGComponentBase
         ? string.Format(T("Last complete sync: {0}"), lastSyncUtc.ToLocalTime().ToString("g", this.currentCulture))
         : T("Not synced completely yet. AI Studio works through the mailbox piece by piece, the newest mails first, and older mails are still missing.");
 
+    /// <remarks>
+    /// The data source can still be searched, which is the point of pausing its updates rather than
+    /// removing it. What it misses is everything which changed since.
+    /// </remarks>
+    private string GetPausedText(DateTimeOffset pausedSinceUtc) => string.Format(
+        T("Updates paused since {0}. The data source stays searchable, but its index lacks what changed since then."),
+        pausedSinceUtc.ToLocalTime().ToString("g", this.currentCulture));
+
+    /// <remarks>
+    /// For a data source which a single Git repository holds as a whole. Nobody paused it, so there
+    /// is no date: its updates go on by themselves once the indexed branch is back, or once Git is done.
+    /// </remarks>
+    private string GetGitPausedText(DataSourceUpdatesPause reason) => reason is DataSourceUpdatesPause.GIT_AT_WORK
+        ? T("Updates paused while Git is at work in the repository of this data source, e.g., to check out another branch. AI Studio looks at the repository again once Git is done.")
+        : T("Updates paused while another branch is checked out in the Git repository of this data source than the index holds. The data source stays searchable with the files of the indexed branch, and its updates go on once that branch is back.");
+
+    /// <remarks>
+    /// E.g., a SharePoint site opened in Windows Explorer, whose file system reports no changes. No
+    /// setting of AI Studio can change that, so the note names the reason and what still works.
+    /// </remarks>
+    private bool CannotWatch(DataSourceEmbeddingStatus status) => this.DataSourceEmbeddingService.CannotWatch(status.DataSourceId);
+
     private string FormatNumber(int value) => value.ToString("N0", this.currentCulture);
 
+    /// <remarks>
+    /// A paused data source is gray rather than green: it is fine, but nothing keeps it up to date.
+    /// </remarks>
     private static Color GetStatusColor(DataSourceEmbeddingStatus status) => status.State switch
     {
         DataSourceEmbeddingState.RUNNING => Color.Warning,
         DataSourceEmbeddingState.QUEUED => Color.Info,
+        DataSourceEmbeddingState.PAUSED => Color.Default,
         _ => status.Health switch
         {
             DataSourceEmbeddingHealth.ERROR => Color.Error,
@@ -422,7 +450,7 @@ public partial class Embeddings : MSGComponentBase
         return string.IsNullOrWhiteSpace(fileName) ? filePath : fileName;
     }
 
-    private static string GetOccurrenceText(DataSourceEmbeddingFailure failure) => failure.OccurredAtUtc > DateTimeOffset.MinValue ? failure.OccurredAtUtc.ToLocalTime().ToString("g") : string.Empty;
+    private string GetOccurrenceText(DataSourceEmbeddingFailure failure) => failure.OccurredAtUtc > DateTimeOffset.MinValue ? failure.OccurredAtUtc.ToLocalTime().ToString("g", this.currentCulture) : string.Empty;
 
     /// <remarks>
     /// A failure which was not about one file, such as a folder which is gone, carries the name of
@@ -474,16 +502,17 @@ public partial class Embeddings : MSGComponentBase
     }
 
     /// <remarks>
+    /// Offered whenever a run may start, not only after a failure: a folder whose file system reports
+    /// no changes, and every data source while the automatic refresh is off, notice changes only
+    /// through it. A run reads no unchanged file again, so offering it costs little.
+    ///
     /// An unreadable index is left to the repair button below: another attempt would open the same
     /// store and fail the same way, so offering both would be offering one that does nothing.
     /// </remarks>
     private bool CanRefresh(DataSourceEmbeddingStatus status)
     {
         return this.DataSourceEmbeddingService.CanRefreshDataSource(status.DataSourceId) &&
-               status is { VectorStoreUnreadable: false, State: not DataSourceEmbeddingState.RUNNING and not DataSourceEmbeddingState.QUEUED } &&
-               (status.State is DataSourceEmbeddingState.FAILED
-                || status.FailedDocuments > 0
-                || status.NeedsTranscriptionProvider);
+               status is { VectorStoreUnreadable: false, State: not DataSourceEmbeddingState.RUNNING and not DataSourceEmbeddingState.QUEUED and not DataSourceEmbeddingState.PAUSED };
     }
 
     /// <remarks>
@@ -505,6 +534,32 @@ public partial class Embeddings : MSGComponentBase
     /// having to find the right page is where people give up.
     /// </remarks>
     private void OpenProviderSettings() => this.NavigationManager.NavigateTo(Routes.SETTINGS);
+
+    /// <summary>
+    /// Whether the user may pause or resume the updates of a data source, and whether they are paused now.
+    /// </summary>
+    /// <remarks>
+    /// Read from the settings, not from the status: the status follows only once the service got
+    /// around to it, and the button has to offer the opposite of what the user chose last.
+    /// </remarks>
+    private bool TryGetPausable(DataSourceEmbeddingStatus status, out bool areUpdatesPaused)
+    {
+        areUpdatesPaused = false;
+        if (!DataSourceEditing.TryGetPausable(this.SettingsManager, status.DataSourceId, out var dataSource))
+            return false;
+
+        areUpdatesPaused = dataSource.AreUpdatesPaused;
+        return true;
+    }
+
+    /// <remarks>
+    /// The page reloads through CONFIGURATION_CHANGED, which it receives like everybody else.
+    /// </remarks>
+    private async Task SetUpdatesPaused(DataSourceEmbeddingStatus status, bool paused)
+    {
+        if (await DataSourceEditing.SetUpdatesPausedAsync(this.SettingsManager, this.DataSourceEmbeddingService, status.DataSourceId, paused))
+            await this.MessageBus.SendMessage<bool>(this, Event.CONFIGURATION_CHANGED);
+    }
 
     private async Task RefreshDataSource(DataSourceEmbeddingStatus status)
     {
@@ -546,16 +601,32 @@ public partial class Embeddings : MSGComponentBase
     }
 
     /// <summary>
-    /// Agrees to the removal a mailbox held back, for the very number the user read.
+    /// Names the number of documents on the button which removes them, since the agreement holds for exactly that number.
     /// </summary>
-    private async Task ApproveMailRemoval(DataSourceEmbeddingStatus status)
+    private string GetRemovalButtonText(DataSourceEmbeddingStatus status, int removalCount) => string.Format(
+        IsMailbox(status) ? T("Remove {0} mails from the index") : T("Remove {0} files from the index"),
+        removalCount.CompactCount());
+
+    /// <summary>
+    /// Agrees to the removal a data source held back, for the very number the user read.
+    /// </summary>
+    private async Task ApproveRemoval(DataSourceEmbeddingStatus status)
     {
         if (status.PendingRemovalCount is not { } removalCount)
             return;
 
-        if (!await this.DataSourceEmbeddingService.ApprovePendingMailRemovalAsync(status.DataSourceId, removalCount))
-            await this.MessageBus.SendWarning(new(AppIcons.REMOVE_FROM_INDEX, TA("Your agreement could not be recorded: either the number of mails to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again after the next sync.")));
+        if (!await this.DataSourceEmbeddingService.ApprovePendingRemovalAsync(status.DataSourceId, removalCount))
+            await this.MessageBus.SendWarning(new(AppIcons.REMOVE_FROM_INDEX, TA("Your agreement could not be recorded: either the number of documents to remove changed in the meantime, or the index cannot be reached. AI Studio asks you again during the next update of this data source.")));
 
+        this.ReloadStatuses();
+        await this.InvokeAsync(this.StateHasChanged);
+    }
+
+    /// <remarks>
+    /// The choice of a Git branch queues a run of the data source, which shows once the statuses are read again.
+    /// </remarks>
+    private async Task ReloadAfterBranchChosen()
+    {
         this.ReloadStatuses();
         await this.InvokeAsync(this.StateHasChanged);
     }

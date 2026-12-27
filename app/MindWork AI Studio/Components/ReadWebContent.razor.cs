@@ -267,6 +267,10 @@ public partial class ReadWebContent : MSGComponentBase
                 await this.MessageBus.SendWarning(new(AppIcons.AI_OPERATION, T("The content was loaded, but not cleaned: the model of the content cleaner gave no answer.")));
                 break;
 
+            case WebContentImportIssue.NOT_CLEANED_INCOMPLETE_ANSWER:
+                await this.MessageBus.SendWarning(new(AppIcons.AI_OPERATION, string.Format(T("The content was loaded, but not cleaned: {0}"), result.ErrorMessage)));
+                break;
+
             //
             // Say why nothing was loaded. An empty text field looks like a page without content,
             // and the reasons a page cannot be read are things the user can act on: a link to a

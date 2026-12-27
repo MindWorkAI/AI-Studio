@@ -30,6 +30,11 @@ public static partial class AtomicFile
     private const int BUFFER_SIZE = 65_536;
 
     /// <summary>
+    /// How many characters the name of the temporary file is longer than that of its target: a dot, a GUID, and ".tmp".
+    /// </summary>
+    public const int TEMPORARY_SUFFIX_LENGTH = 37;
+
+    /// <summary>
     /// Writes a file, unless the writer decides to discard what it wrote.
     /// </summary>
     /// <param name="targetPath">The file to write. Its directory has to exist.</param>

@@ -10,13 +10,15 @@ namespace AIStudio.Tools.Databases.ProvenanceStore;
 public enum ProvenanceKind
 {
     /// <summary>
-    /// The content of a file the user attached to a message.
+    /// The content of a file the user attached to a message. For an image, the texts the AI gets
+    /// instead of it: its description, and what it contributes to the message.
     /// </summary>
     ATTACHMENT,
 
     /// <summary>
     /// A passage a data source handed to the AI: a local one or an ERI server, through the classic
-    /// process or the semantic search.
+    /// process or the semantic search. Also a part of a file which a tool of the collection "files"
+    /// read or found for the AI, see FilePassages.
     /// </summary>
     DATA_SOURCE_PASSAGE,
 

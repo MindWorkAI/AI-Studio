@@ -1,6 +1,9 @@
 using AIStudio.Chat.Charts;
 using AIStudio.Components;
 using AIStudio.Dialogs;
+using AIStudio.Settings;
+using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using Microsoft.AspNetCore.Components;
@@ -58,6 +61,17 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Parameter]
     public Func<IContent, Task>? RemoveBlockFunc { get; set; }
+
+    /// <summary>
+    /// Takes the given attachments away from the message, after the user removed them in its attachments dialog.
+    /// </summary>
+    /// <remarks>
+    /// Removing needs whoever keeps the message: the chat stores itself without the attachments, or else they would
+    /// come back when the chat is opened again, and only then deletes the files of its managed attachments. Without
+    /// it, the dialog only shows the attachments.
+    /// </remarks>
+    [Parameter]
+    public Func<IContent, IReadOnlyList<FileAttachment>, Task>? RemoveAttachmentsFunc { get; set; }
     
     [Parameter]
     public Func<IContent, Task>? RegenerateFunc { get; set; }
@@ -140,6 +154,18 @@ public partial class ContentBlockComponent : MSGComponentBase
     [Parameter]
     public IReadOnlyList<Tools.Components> SendToDestinations { get; set; } = [];
 
+    /// <summary>
+    /// Tells where the content of this block comes from, so that an export into a Word template lets the AI task fill
+    /// the template, see DocumentExportSource.
+    /// </summary>
+    /// <remarks>
+    /// Asked at the time of the export, since the restrictions of a chat grow with it. Null for a block whose source
+    /// nobody knows: its export writes the content in place of the sample text of the template, without sending it
+    /// anywhere.
+    /// </remarks>
+    [Parameter]
+    public Func<DocumentExportSource>? ExportSourceFunc { get; set; }
+
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
 
@@ -157,6 +183,12 @@ public partial class ContentBlockComponent : MSGComponentBase
 
     [Inject]
     private PandocAvailabilityService PandocAvailability { get; init; } = null!;
+
+    [Inject]
+    private DocumentTemplateFillingService DocumentTemplateFilling { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     private bool HideContent { get; set; }
     private bool hasRenderHash;
@@ -225,6 +257,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// Not while a tool runs: the status of the tools tells what happens then.
     /// </remarks>
     private bool ShowsThinkingStatus => this.Content is ContentText { IsThinking: true, ToolRuntimeStatus.IsRunning: false };
+
+    /// <summary>
+    /// What the user reads while the answer waits for its first words.
+    /// </summary>
+    /// <param name="text">The waiting answer.</param>
+    private string GetWaitingText(ContentText text) => text.RuntimeImageDescriber is { } describer
+        ? string.Format(T("The model '{0}' of the provider '{1}' describes the attached images for the AI..."), describer.Model, describer.InstanceName)
+        : T("Processing the prompt...");
 
     /// <summary>
     /// The files this block holds, tables, code blocks, and formulas, so that the export menu can offer each of them.
@@ -455,6 +495,10 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(textValue.GetHashCode(StringComparison.Ordinal));
                 hash.Add(text.Sources.Count);
                 hash.Add(text.SourcePassages.Count);
+
+                // The instance, since every new finding replaces the list, also one of a source already in it:
+                hash.Add(text.PromptInjections);
+                hash.Add(this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers);
                 hash.Add(text.ToolInvocations.Count);
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
@@ -462,8 +506,15 @@ public partial class ContentBlockComponent : MSGComponentBase
                 foreach (var chart in text.Charts)
                     hash.Add(chart.Id);
                 hash.Add(text.IsThinking);
+                hash.Add(text.EarlyEnd);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
+                hash.Add(text.ToolRuntimeStatus.Progress);
+                hash.Add(text.RuntimeImageDescriber);
+
+                // The instance, not only whether there is one: a call may wait right after the one before.
+                hash.Add(text.PendingToolApproval);
+                hash.Add(text.PendingToolApproval?.IsAnswered);
                 hash.Add(this.showToolTrace);
                 hash.Add(this.expandedToolInvocations.Count);
                 foreach (var expandedInvocation in this.expandedToolInvocations.Order())
@@ -473,6 +524,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                     hash.Add(invocation.Order);
                     hash.Add(invocation.ToolId);
                     hash.Add(invocation.Status);
+                    hash.Add(invocation.Approval);
                     hash.Add(invocation.StatusMessage);
                     hash.Add(invocation.Result);
                     hash.Add(invocation.JsonResult is not null);
@@ -505,6 +557,7 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.SUCCESS => Color.Success,
         ToolInvocationTraceStatus.ERROR => Color.Error,
         ToolInvocationTraceStatus.BLOCKED => Color.Warning,
+        ToolInvocationTraceStatus.DECLINED => Color.Error,
         _ => Color.Default,
     };
 
@@ -513,12 +566,25 @@ public partial class ContentBlockComponent : MSGComponentBase
         ToolInvocationTraceStatus.SUCCESS => this.T("Executed"),
         ToolInvocationTraceStatus.ERROR => this.T("Failed"),
         ToolInvocationTraceStatus.BLOCKED => this.T("Blocked"),
+        ToolInvocationTraceStatus.DECLINED => this.T("Declined"),
         _ => this.T("Unknown"),
     };
 
     private IReadOnlyList<ToolInvocationTrace> GetToolInvocations() => this.Content is ContentText textContent
         ? textContent.ToolInvocations.OrderBy(x => x.Order).ToList()
         : [];
+
+    /// <summary>
+    /// The margin of the confirmation of a tool call, which keeps its distance to whatever stands above it.
+    /// </summary>
+    /// <remarks>
+    /// Above it stands the answer so far or a notice about the calls the user already confirmed, see
+    /// ToolApprovalNotices. Without either, it is the first thing in the answer and needs no margin.
+    /// </remarks>
+    /// <param name="textContent">The answer which waits for the confirmation.</param>
+    private static string GetToolCallApprovalClass(ContentText textContent) => string.IsNullOrWhiteSpace(textContent.Text) && ToolApprovalNoticeBuilder.Build(textContent.ToolInvocations).Count == 0
+        ? string.Empty
+        : "mt-4";
 
     private string GetToolTraceTooltip()
     {
@@ -553,13 +619,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// block would jump around with every chunk. A chart is different, since it always arrives whole, its anchor,
     /// table, and data in one chunk, see ToolCallingLoop. The chat therefore shows it right away, in place of its
     /// table, and the user does not wait for the end of the answer to see it. Without charts, the text stays one
-    /// part, and no render plan is built while streaming.
+    /// part, and no render plan is built while streaming.<br/><br/>
+    /// An answer has no part as long as there is nothing to read, e.g., while a tool call waits for confirmation, or
+    /// while it holds only a note which the model wrote itself: an empty paragraph would only leave a gap above it.
     /// </remarks>
     private IReadOnlyList<StreamingPart> GetStreamingParts(ContentText text)
     {
-        var rawText = text.Text.RemoveThinkTags();
         if (text.Charts.Count == 0)
-            return [new(rawText, null)];
+            return WholeText(text.Text.RemoveTextNotMeantForUser());
 
         var plan = this.GetMarkdownRenderPlan(text.Text);
         var parts = new List<StreamingPart>();
@@ -580,15 +647,17 @@ public partial class ContentBlockComponent : MSGComponentBase
 
         // An answer whose charts the planner did not find, e.g., inside a code block, keeps its raw text:
         if (parts.Count == 0)
-            return [new(ChatChartMarkdown.WithoutAnchors(rawText), null)];
+            return WholeText(ChatChartMarkdown.WithoutAnchors(text.Text.RemoveTextNotMeantForUser()));
 
         AddText(plan.Source[position..]);
         return parts;
 
+        IReadOnlyList<StreamingPart> WholeText(string visibleText) => string.IsNullOrWhiteSpace(visibleText) ? [] : [new(visibleText, null)];
+
         void AddText(string part)
         {
             var trimmed = ChatChartMarkdown.WithoutAnchors(part).Trim('\r', '\n');
-            if (trimmed.Length > 0)
+            if (!string.IsNullOrWhiteSpace(trimmed))
                 parts.Add(new(trimmed, null));
         }
     }
@@ -659,6 +728,13 @@ public partial class ContentBlockComponent : MSGComponentBase
         return !string.IsNullOrEmpty(mathRenderSignature);
     }
 
+    /// <summary>
+    /// Describes the parts of a text which may hold a formula for MathJax, so that the script runs again once one of them changes.
+    /// </summary>
+    /// <remarks>
+    /// A part of Markdown counts as soon as it has the marker of a formula, a dollar sign. That may be a price as well: the
+    /// script finds no formula then and does nothing, which costs less than parsing the text a second time here.
+    /// </remarks>
     private static string CreateMathRenderSignature(MarkdownRenderPlan renderPlan)
     {
         var hash = new HashCode();
@@ -666,13 +742,14 @@ public partial class ContentBlockComponent : MSGComponentBase
 
         foreach (var segment in renderPlan.Segments)
         {
-            if (segment.Type is not MarkdownRenderSegmentType.MATH_BLOCK)
+            var content = segment.GetContent(renderPlan.Source);
+            if (segment.Type is not MarkdownRenderSegmentType.MATH_BLOCK && !content.Contains('$'))
                 continue;
 
             mathSegmentCount++;
             hash.Add(segment.Start);
             hash.Add(segment.Length);
-            hash.Add(segment.GetContent(renderPlan.Source).GetHashCode(StringComparison.Ordinal));
+            hash.Add(content.GetHashCode(StringComparison.Ordinal));
         }
 
         return mathSegmentCount == 0
@@ -706,7 +783,9 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// <summary>
     /// Exports the entire message, ending with the notice that AI generated it when that is switched on.
     /// </summary>
-    private async Task ExportDocument(FileExportFormat format)
+    /// <param name="format">The format to write.</param>
+    /// <param name="documentTemplate">The template to export into; null to write the document without one.</param>
+    private async Task ExportDocument(FileExportFormat format, DocumentTemplate? documentTemplate = null)
     {
         try
         {
@@ -716,7 +795,12 @@ public partial class ContentBlockComponent : MSGComponentBase
             //
             var disclosureService = this.GetsAIGeneratedContentDisclosure ? this.DisclosureService : null;
             if (format.UsesPandoc)
-                await PandocExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName);
+            {
+                // Only what a model wrote passes the prompt injection filter:
+                var source = this.ExportSourceFunc?.Invoke() is { } host ? host with { IsWrittenByModel = this.Role is ChatRole.AI } : null;
+                var filling = DocumentExportFilling.Of(source, this.DocumentTemplateFilling, this.PromptInjectionGuard, this.SettingsManager);
+                await DocumentExport.ToDocument(this.RustService, this.PandocAvailability, disclosureService, this.EffectiveExportTitle, format, this.Content, this.ExportFileName, documentTemplate, filling);
+            }
             else if (this.Content.TryGetExportMarkdown(out var markdown))
                 await PlainFileExport.ToFile(this.RustService, this.EffectiveExportTitle, format, disclosureService?.AddDisclosureToMarkdown(markdown) ?? markdown, this.ExportFileName);
         }
@@ -823,8 +907,13 @@ public partial class ContentBlockComponent : MSGComponentBase
     
     private async Task OpenAttachmentsDialog()
     {
-        var result = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.Content.FileAttachments.ToHashSet());
-        this.Content.FileAttachments = [.. result];
+        // Like every other change to a message, not while an answer is being written into the chat:
+        var canRemove = this.RemoveAttachmentsFunc is not null && this.BlockActionsEnabled();
+        var attachments = this.Content.FileAttachments.ToList();
+        var keptAttachments = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, attachments.ToHashSet(), canRemove: canRemove);
+        var removedAttachments = attachments.Where(attachment => !keptAttachments.Contains(attachment)).ToList();
+        if (removedAttachments.Count > 0 && this.RemoveAttachmentsFunc is not null)
+            await this.RemoveAttachmentsFunc(this.Content, removedAttachments);
     }
 
     /// <summary>

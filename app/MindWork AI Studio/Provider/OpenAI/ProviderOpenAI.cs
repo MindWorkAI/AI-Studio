@@ -153,9 +153,9 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
         var currentAssistantContent = chatThread.Blocks.LastOrDefault(x => x.Role is ChatRole.AI)?.Content as ContentText;
         currentAssistantContent?.BeginToolRun();
 
-        IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools = toolRegistry is null
-            ? []
-            : await toolRegistry.GetRunnableToolsAsync(
+        var offer = toolRegistry is null
+            ? ToolOffer.EMPTY
+            : await toolRegistry.GetOfferAsync(
                 new ToolResolutionContext
                 {
                     Provider = providerSettings,
@@ -169,7 +169,7 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
 
         var toolAwareDefinitions = toolExecutor is null
             ? Enumerable.Empty<ToolDefinition>()
-            : runnableTools.Select(x => x.Definition);
+            : offer.ToolsAtStart.Select(x => x.Definition);
         var systemPrompt = new TextMessage
         {
             Role = systemPromptRole,
@@ -200,26 +200,29 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
         var baseInput = new List<object> { systemPrompt };
         baseInput.AddRange(messages);
 
-        if (usingResponsesAPI && toolExecutor is not null && runnableTools.Count > 0)
+        if (usingResponsesAPI && toolExecutor is not null && !offer.IsEmpty)
         {
             var adapter = new ResponsesToolCallingAdapter(
                 chatModel,
+                modelProfile,
                 baseInput,
                 additionalApiParameters,
-                runnableTools,
+                offer,
                 (requestDto, streamEnd, requestToken) => this.StreamResponsesRequest(requestDto, requestedSecret, streamEnd, requestToken));
 
             var loop = Program.SERVICE_PROVIDER.GetRequiredService<IToolCallingLoop>();
             var loopContext = new ToolCallingLoopContext
             {
                 ChatThread = chatThread,
-                RunnableTools = runnableTools,
+                Offer = offer,
                 ToolExecutor = toolExecutor,
                 Provider = this,
+                ProviderSettings = this.CreateSettingsProvider(chatModel),
                 CurrentAssistantContent = currentAssistantContent,
                 ProviderInstanceName = this.InstanceName,
                 ProviderType = this.Provider,
                 ModelId = chatModel.Id,
+                ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
             };
 
             await foreach (var content in loop.RunAsync(adapter, loopContext, token))
@@ -327,9 +330,9 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
     }
     
     /// <inheritdoc />
-    public override async Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts)
+    public override async Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token = default, params List<string> texts)
     {
-        var requestedSecret = await Program.RUST_SERVICE.GetAPIKey(this, SecretStoreType.EMBEDDING_PROVIDER);
+        var requestedSecret = await this.GetEmbeddingSecret(apiKeyProvisional);
         return await this.PerformStandardTextEmbeddingRequest(requestedSecret, embeddingModel, token: token, texts: texts);
     }
 

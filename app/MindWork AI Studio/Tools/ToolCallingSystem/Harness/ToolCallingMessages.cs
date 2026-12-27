@@ -27,6 +27,14 @@ public static class ToolCallingMessages
     public static string NoAnswerAfterLimit => TB("The model did not return a final answer after completing the available tool calls.");
 
     /// <summary>
+    /// Says in place of the answer that the provider called every attempt of the model unusable.
+    /// </summary>
+    /// <remarks>
+    /// The number of attempts is ToolCallingLoop.MAX_ATTEMPTS_PER_ROUND.
+    /// </remarks>
+    public static string NoUsableAnswer => TA("The model did not return a usable answer, not even on a second attempt: its provider reported that the answer did not match the required format. Send your message again, or choose another model.");
+
+    /// <summary>
     /// Builds the exception for a response that cannot be used to continue.
     /// </summary>
     /// <param name="providerInstanceName">The provider instance the user configured.</param>

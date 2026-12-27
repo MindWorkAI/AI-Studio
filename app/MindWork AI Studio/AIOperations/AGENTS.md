@@ -7,7 +7,9 @@ These instructions cover the AI operations in `app/MindWork AI Studio/AIOperatio
 
 An AI operation is a task which AI Studio hands to a model on its own: one request in, one result out, without
 a loop. The text content cleaner, the data source selection and the retrieval context validation of the
-classic RAG process, the security audit of plugins, and the summary which compresses a chat are AI operations.
+classic RAG process, the security audit of plugins, the summary which compresses a chat, the analysis of the
+structure of a document template, the filling of a document template, the description of an image, and the
+answer to a question about an image are AI operations.
 A conversation with the user, a loop of tool calls, or an agent which plans its own steps is not one.
 
 The common types live in this folder; each operation lives in a folder of its own, `AIOperations/<Name>/`,
@@ -28,8 +30,22 @@ operation which selects data sources lives in `DataSourceChoice/`.
   against a prohibition, the global minimum, and the confidence the request requires, but not against the
   minimum of the operation, because a caller may exempt a fallback from it. A request whose content comes from a
   chat passes the restrictions of that chat (`ChatThread.CaptureRestrictions`), so that its thread demands what
-  the chat demands, e.g., the data security of a data source.
-- **`AIOperationContext`** - what a call runs with apart from its request, the provider above all.
+  the chat demands, e.g., the data security of a data source. Images go along through the parameter `images`. A
+  model which reads none is refused, and an operation prepares each image itself before it asks
+  (`ModelImageService.PrepareAsync`), because a message silently leaves out an image which cannot be prepared.
+  These are the only requests which send an image whatever `DataApp.ImageInputMode` says: `AskAsync` sets
+  `ChatThread.RuntimeImagesAreNative`, and nothing else may, see "Attached Images" in `documentation/Tools.md`.
+  So an operation gets images only when its task is to turn them into text, and its caller lets the prompt
+  injection filter read that text before another model does, as `ImageDescriptionService` does.
+- **`AskAsync` or `AskForAnswerAsync`** - an operation whose answer is JSON uses `AskAsync`, which returns the text
+  alone: JSON which the provider cut off cannot be read, so the check of the answer refuses it anyway. An operation
+  whose answer is plain text, such as the summary of a chat or a cleaned web page, uses `AskForAnswerAsync` and checks
+  `AIOperationAnswer.EarlyEnd` before it takes the text for a result, since a cut-off text reads like a finished one.
+  It tells the user the reason with `EarlyAnswerEndReason.ResultFailure`. See "Answers Which End Early" in
+  `documentation/Tools.md`.
+- **`AIOperationContext`** - what a call runs with apart from its request, the provider above all. An operation
+  which filters content by itself, such as the descriptions of data sources, does so within its `ReportingScope`, so
+  that the answer of the chat lists what was removed.
 - **`GetProviderSettings(SettingsManager)`** - every operation declares this public static method, which
   reads its preferred provider and its minimum confidence fresh on every call. It is static, so that a service
   learns which provider would run without an instance. `AIOperationsAreStatelessTests` checks that it exists.
@@ -66,7 +82,10 @@ chooses one itself.
 Build the options of a caller in one place, so that a check in advance counts the providers which run:
 `ClassicRagProviderOptions` serves the classic RAG process and `DataSourceService`,
 `AssistantPluginAuditService.GetProviderOptions` the audit, `ReadWebContent.GetCleanerProviderOptions` the text
-content cleaner, and `ChatCompressionService.GetProviderOptions` the summary of a chat.
+content cleaner, `ChatCompressionService.GetProviderOptions` the summary of a chat,
+`DocumentTemplateStructureService.GetProviderOptions` the analysis of document templates,
+`DocumentTemplateFillingService.GetProviderOptions` their filling, and
+`ImageDescriptionService.GetProviderOptions` the description of images and the answers to questions about them.
 
 ## Settings
 
@@ -81,10 +100,15 @@ it.
 Find the JSON in an answer with `ModelAnswerJson` and read it with `AIOperationsJson.OPTIONS`. A new JSON type
 goes into `AIOperationsJsonContext` and into `JsonTestRoots.ModelAnswers` in `app/Tests/Serialization/`. Give
 a result an explicit way to say that the model gave no usable answer, such as `IsAnswered`, instead of a value
-which stands for it.
+which stands for it. Keep the kinds of an answer as text and read them with `ModelAnswerNames.TryRead`, so that a
+check can name the word the model got wrong. Why a check refuses an answer goes into the log, which keeps no content:
+quote what the model wrote only through `ModelAnswerNames.Quote`, which shows an ID or a name but no value or sentence. A text which a model may write without quotes, such as the value of a
+check box or an amount, takes `[JsonConverter(typeof(ModelAnswerTextConverter))]`. JSON allows null in any list,
+whatever its type says, so a check refuses null where it expects an entry rather than failing on it.
 
 ## Tests
 
 The tests live in `app/Tests/AIOperations/`: the choice as a table (`AIOperationProviderChoiceTests`), the
 resolver on real settings (`AIOperationProviderResolverTests`), the statelessness of all operations, and per
-operation the options its callers pass (`<Name>ProviderTests`).
+operation the options its callers pass (`<Name>ProviderTests`). `ScriptedChatServer` plays a self-hosted provider which
+streams the answers a test tells it to, so that a whole operation runs, as in `IncompleteAnswersTests`.

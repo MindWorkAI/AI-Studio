@@ -27,6 +27,9 @@ public static class ModelCorpus
     /// </summary>
     private static readonly CorpusEntry[] OPEN_AI_ENTRIES =
     [
+        new(OPEN_AI, "gpt-6.3-astra", NAMED_BY_A_RULE),
+        new(OPEN_AI, "gpt-6.2-sol", NAMED_BY_A_RULE),
+        new(OPEN_AI, "gpt-6.1-terra", NAMED_BY_A_RULE),
         new(OPEN_AI, "gpt-6-astra", NAMED_BY_A_RULE),
         new(OPEN_AI, "gpt-6-astra-mini", NAMED_BY_A_RULE),
         new(OPEN_AI, "gpt-6-sol", NAMED_BY_NO_RULE),
@@ -71,8 +74,13 @@ public static class ModelCorpus
     [
         new(ANTHROPIC, "claude-mythos-5", NAMED_BY_A_RULE),
         new(ANTHROPIC, "claude-fable-5-1", NAMED_BY_A_RULE),
+        new(ANTHROPIC, "claude-opus-5-6", NAMED_BY_A_RULE),
+        new(ANTHROPIC, "claude-opus-5-5", NAMED_BY_A_RULE),
         new(ANTHROPIC, "claude-opus-5", NAMED_BY_A_RULE),
+        new(ANTHROPIC, "claude-sonnet-5-6", NAMED_BY_A_RULE),
         new(ANTHROPIC, "claude-sonnet-5", ON_THE_MANUAL_TEST_LIST),
+        new(ANTHROPIC, "claude-sonnet-5-5", NAMED_BY_A_RULE),
+        new(ANTHROPIC, "claude-haiku-5-5", NAMED_BY_A_RULE),
         new(ANTHROPIC, "claude-haiku-4-5-20251001", NAMED_BY_A_RULE),
         new(ANTHROPIC, "claude-opus-4-0", BUILT_INTO_THE_APP),
         new(ANTHROPIC, "claude-sonnet-4-0", BUILT_INTO_THE_APP),
@@ -173,6 +181,8 @@ public static class ModelCorpus
         new(ALIBABA_CLOUD, "qwen3.8-flash", NAMED_BY_A_RULE),
         new(ALIBABA_CLOUD, "qwen3.8-max", NAMED_BY_A_RULE),
         new(ALIBABA_CLOUD, "qwen3.8-27b", NAMED_BY_A_RULE),
+        new(ALIBABA_CLOUD, "qwen4-max", NAMED_BY_A_RULE),
+        new(ALIBABA_CLOUD, "qwen4-35b-a3b", NAMED_BY_NO_RULE),
         new(ALIBABA_CLOUD, "qwq-32b", ON_THE_MANUAL_TEST_LIST),
     ];
 
@@ -232,6 +242,8 @@ public static class ModelCorpus
         new(OPEN_ROUTER, "mistralai/mistral-large-4-0", NAMED_BY_NO_RULE),
         new(OPEN_ROUTER, "perplexity/sonar-reasoning", NAMED_BY_A_RULE),
         new(OPEN_ROUTER, "qwen/qwen3.8-flash-next", QUOTED_AS_A_NAME_SHAPE),
+        new(OPEN_ROUTER, "qwen/qwen4-max", NAMED_BY_NO_RULE),
+        new(OPEN_ROUTER, "qwen/qwen4-35b-a3b", NAMED_BY_NO_RULE),
         new(OPEN_ROUTER, "deepseek/deepseek-r1-distill-llama-70b", ON_THE_MANUAL_TEST_LIST),
         new(OPEN_ROUTER, "deepseek/deepseek-chat-v3.1", NAMED_BY_A_RULE),
         new(OPEN_ROUTER, "moonshotai/kimi-k2-thinking", ON_THE_MANUAL_TEST_LIST),
@@ -261,6 +273,7 @@ public static class ModelCorpus
         new(HUGGINGFACE, "meta-llama/Llama-4-Scout-17B-16E-Instruct", NAMED_BY_A_RULE),
         new(HUGGINGFACE, "meta-llama/Meta-Llama-3.1-405B-Instruct", QUOTED_AS_A_NAME_SHAPE),
         new(HUGGINGFACE, "Qwen/Qwen3.8-27B", NAMED_BY_A_RULE),
+        new(HUGGINGFACE, "Qwen/Qwen4-35B-A3B", NAMED_BY_NO_RULE),
         new(HUGGINGFACE, "deepseek-ai/DeepSeek-R1-Distill-Qwen-32B", NAMED_BY_A_RULE),
         new(HUGGINGFACE, "openai/gpt-oss-120b:fireworks-ai", NAMED_BY_A_RULE),
         new(HUGGINGFACE, "mistralai/Magistral-Small-2509", NAMED_BY_A_RULE),
@@ -299,8 +312,9 @@ public static class ModelCorpus
         new(FIREWORKS, "accounts/fireworks/models/deepseek-v3", NAMED_BY_A_RULE),
         new(FIREWORKS, "accounts/fireworks/models/qwen3-235b-a22b", NAMED_BY_A_RULE),
         new(FIREWORKS, "whisper-v3", BUILT_INTO_THE_APP),
-        new(HETZNER, "gpt-oss-120b", NAMED_BY_A_RULE),
-        new(HETZNER, "qwen3-coder-30b", NAMED_BY_A_RULE),
+        new(HETZNER, "zai-org/GLM-5.3", NAMED_BY_NO_RULE),
+        new(HETZNER, "zai-org/GLM-5.3-Flash", NAMED_BY_NO_RULE),
+        new(HETZNER, "Aleph-Alpha/Kolibri-1", NAMED_BY_NO_RULE),
         new(IONOS, "meta-llama/Llama-3.3-70B-Instruct", NAMED_BY_A_RULE),
         new(IONOS, "mistralai/Mistral-Small-24B-Instruct", NAMED_BY_A_RULE),
     ];
@@ -320,6 +334,8 @@ public static class ModelCorpus
         new(SELF_HOSTED, "qwen3-coder:30b", NAMED_BY_NO_RULE),
         new(SELF_HOSTED, "qwen2.5-vl-7b-instruct", NAMED_BY_A_RULE),
         new(SELF_HOSTED, "qwen3.8:27b-mlx", ON_THE_MANUAL_TEST_LIST),
+        new(SELF_HOSTED, "qwen4:latest", QUOTED_AS_A_NAME_SHAPE),
+        new(SELF_HOSTED, "qwen4:35b-a3b", QUOTED_AS_A_NAME_SHAPE),
         new(SELF_HOSTED, "qwq:32b", NAMED_BY_A_RULE),
         new(SELF_HOSTED, "deepseek-r1:32b", NAMED_BY_A_RULE),
         new(SELF_HOSTED, "deepseek-r1-distill-llama-70b", ON_THE_MANUAL_TEST_LIST),

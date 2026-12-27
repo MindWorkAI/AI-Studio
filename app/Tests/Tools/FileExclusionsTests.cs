@@ -180,6 +180,70 @@ public sealed class FileExclusionsTests
         Assert.That(FileExclusions.ExcludesFile(filePath, FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS)), Is.True);
     }
 
+    [TestCase(".env")]
+    [TestCase(".env.local")]
+    [TestCase(".netrc")]
+    [TestCase(".pgpass")]
+    [TestCase(".git-credentials")]
+    [TestCase(".npmrc")]
+    [TestCase(".pypirc")]
+    [TestCase("server.pem")]
+    [TestCase("Zertifikat ä ß.p12")]
+    [TestCase("client.pfx")]
+    [TestCase("release.jks")]
+    [TestCase("upload.keystore")]
+    [TestCase("putty.ppk")]
+    [TestCase("id_rsa")]
+    [TestCase("id_dsa")]
+    [TestCase("id_ecdsa")]
+    [TestCase("id_ed25519")]
+    [TestCase("id_ecdsa_sk")]
+    [TestCase("id_ed25519_sk")]
+    [TestCase("Passwörter € é ø ş ł ж 日本 한.kdbx")]
+    [TestCase("Pa\u0308sswo\u0308rter.kdbx")]
+    [TestCase("alt.kdb")]
+    [TestCase("login.keychain")]
+    [TestCase("login.keychain-db")]
+    [TestCase("credentials.json")]
+    [TestCase("client_secret_1234.apps.googleusercontent.com.json")]
+    [TestCase("secrets.json")]
+    [TestCase("secrets.yaml")]
+    [TestCase("secrets.yml")]
+    [TestCase("terraform.tfstate")]
+    [TestCase("terraform.tfstate.backup")]
+    [TestCase("Büro.ovpn")]
+    public void TheDefaultListExcludesFilesWithKeysAndPasswords(string fileName)
+    {
+        var filePath = Path.Combine(Path.GetTempPath(), "test-data", fileName);
+
+        Assert.That(FileExclusions.ExcludesFile(filePath, FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS)), Is.True);
+    }
+
+    [TestCase(".ssh")]
+    [TestCase(".gnupg")]
+    [TestCase(".aws")]
+    public void TheDefaultListExcludesFoldersWithKeysAndPasswords(string folderName)
+    {
+        var folderPath = Path.Combine(Path.GetTempPath(), "test-data", folderName);
+
+        Assert.That(FileExclusions.ExcludesFolder(folderPath, FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS)), Is.True, "A data source may include hidden folders.");
+    }
+
+    [TestCase("Vortrag.key", "Keynote saves presentations as .key files.")]
+    [TestCase("Schlüsselübergabe.pdf", "The word for key in a name says nothing.")]
+    [TestCase("Schlu\u0308sselu\u0308bergabe.pdf", "The word for key in a name says nothing.")]
+    [TestCase("credentials-overview.docx", "Only the file name of the Google client libraries counts.")]
+    [TestCase("id_card.pdf", "Only the names of SSH keys count.")]
+    [TestCase("Zertifikat.crt", "A certificate is public.")]
+    [TestCase("Zertifikat.cer", "A certificate is public.")]
+    [TestCase("id_ed25519.pub", "A public key is public.")]
+    public void TheDefaultListKeepsFilesWhichOnlyLookLikeKeys(string fileName, string reason)
+    {
+        var filePath = Path.Combine(Path.GetTempPath(), "test-data", fileName);
+
+        Assert.That(FileExclusions.ExcludesFile(filePath, FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS)), Is.False, reason);
+    }
+
     [TestCase("package.json")]
     [TestCase("notes.md")]
     [TestCase("city.map")]

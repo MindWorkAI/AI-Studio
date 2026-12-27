@@ -82,18 +82,47 @@ internal sealed class FolderFileSelection(IReadOnlyList<string> filePatterns, IR
     /// <param name="reportExcludedFolder">Told about every folder the exclusion list leaves out.</param>
     /// <param name="includeDirectory">Whether the caller wants a folder entered, e.g., not the output folder of a batch run.</param>
     /// <param name="reportInaccessibleDirectory">Told about every folder which could not be read.</param>
+    /// <param name="includeWorkTree">Asked for every Git work tree it reads, the folder itself included: whether its files are returned and its subfolders entered, cf. DirectoryFileTraversal.EnumerateFileEntries.</param>
     /// <returns>The full paths of the files.</returns>
     public IEnumerable<string> EnumerateCandidates(
         string rootPath,
         Action<string>? reportExcludedFolder = null,
         Func<string, bool>? includeDirectory = null,
-        Action<string, Exception>? reportInaccessibleDirectory = null) => DirectoryFileTraversal.EnumerateFiles(
+        Action<string, Exception>? reportInaccessibleDirectory = null,
+        Func<string, bool>? includeWorkTree = null) => this.EnumerateCandidateEntries(
+        rootPath,
+        reportExcludedFolder,
+        includeDirectory,
+        reportInaccessibleDirectory,
+        includeWorkTree: includeWorkTree).Select(file => file.FullName);
+
+    /// <summary>
+    /// Enumerates the same files as EnumerateCandidates, in the order DirectoryFileTraversal
+    /// describes, with what the enumeration read about each of them, such as its size and the time
+    /// of its last change.
+    /// </summary>
+    /// <param name="rootPath">The folder.</param>
+    /// <param name="reportExcludedFolder">Told about every folder the exclusion list leaves out.</param>
+    /// <param name="includeDirectory">Whether the caller wants a folder entered, e.g., not the output folder of a batch run.</param>
+    /// <param name="reportInaccessibleDirectory">Told about every folder which could not be read.</param>
+    /// <param name="token">Checked before each folder is read; once it is cancelled, the enumeration throws an OperationCanceledException.</param>
+    /// <param name="includeWorkTree">Asked for every Git work tree it reads, the folder itself included: whether its files are returned and its subfolders entered, cf. DirectoryFileTraversal.EnumerateFileEntries.</param>
+    /// <returns>The files.</returns>
+    public IEnumerable<FileInfo> EnumerateCandidateEntries(
+        string rootPath,
+        Action<string>? reportExcludedFolder = null,
+        Func<string, bool>? includeDirectory = null,
+        Action<string, Exception>? reportInaccessibleDirectory = null,
+        CancellationToken token = default,
+        Func<string, bool>? includeWorkTree = null) => DirectoryFileTraversal.EnumerateFileEntries(
         rootPath,
         includeSubdirectories,
         includeHiddenFilesAndFolders,
         includeHiddenFile: filePath => FileNamePatterns.NamesHiddenFile(filePath, filePatterns),
         includeDirectory: directoryPath => this.IsNotExcluded(directoryPath, reportExcludedFolder) && includeDirectory?.Invoke(directoryPath) is not false,
-        reportInaccessibleDirectory: reportInaccessibleDirectory);
+        reportInaccessibleDirectory: reportInaccessibleDirectory,
+        token: token,
+        includeWorkTree: includeWorkTree);
 
     /// <summary>
     /// Whether a file which EnumerateCandidates found is selected: the exclusion list does not name
@@ -131,6 +160,41 @@ internal sealed class FolderFileSelection(IReadOnlyList<string> filePatterns, IR
         if (relativePath is "." or ".." || relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) || Path.IsPathRooted(relativePath))
             return false;
 
+        if (this.LeavesOutFoldersAlong(rootPath, relativePath))
+            return true;
+
+        if (Directory.Exists(path))
+            return this.LeavesOutFolder(path);
+
+        if (File.Exists(path))
+            return this.LeavesOutFile(path);
+
+        return this.LeavesOutFolder(path) && this.LeavesOutFile(path);
+    }
+
+    /// <summary>
+    /// Whether a file at this path would lie where EnumerateCandidates never looks, whether it exists or not.
+    /// </summary>
+    /// <remarks>
+    /// Meant for a file which is about to be created. Unlike LeavesOut, it knows that the path names a file, so an entry
+    /// of the exclusion list for files, such as *.pem, is enough. A path which leads out of the folder is left out as well.
+    /// </remarks>
+    /// <param name="rootPath">The folder.</param>
+    /// <param name="filePath">The path of the file below it.</param>
+    public bool LeavesOutFileAt(string rootPath, string filePath)
+    {
+        var relativePath = Path.GetRelativePath(rootPath, filePath);
+        if (relativePath is "." or ".." || relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) || Path.IsPathRooted(relativePath))
+            return true;
+
+        return this.LeavesOutFoldersAlong(rootPath, relativePath) || this.LeavesOutFile(filePath);
+    }
+
+    /// <summary>
+    /// Whether one of the folders between the root and the last name of a path is left out.
+    /// </summary>
+    private bool LeavesOutFoldersAlong(string rootPath, string relativePath)
+    {
         var names = relativePath.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
         if (!includeSubdirectories && names.Length > 1)
             return true;
@@ -143,13 +207,7 @@ internal sealed class FolderFileSelection(IReadOnlyList<string> filePatterns, IR
                 return true;
         }
 
-        if (Directory.Exists(path))
-            return this.LeavesOutFolder(path);
-
-        if (File.Exists(path))
-            return this.LeavesOutFile(path);
-
-        return this.LeavesOutFolder(path) && this.LeavesOutFile(path);
+        return false;
     }
 
     /// <summary>

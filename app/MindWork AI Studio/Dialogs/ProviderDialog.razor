@@ -157,6 +157,14 @@
                                 @this.dataLoadingModelsIssue
                             </MudAlert>
                         }
+                        @if (this.IsSelectedModelUnavailable)
+                        {
+                            <MudAlert Severity="Severity.Warning" Class="mt-3">
+                                <MudJustifiedText Typo="Typo.body2">
+                                    @this.UnavailableModelText
+                                </MudJustifiedText>
+                            </MudAlert>
+                        }
                     </MudField>
                 }
                 else

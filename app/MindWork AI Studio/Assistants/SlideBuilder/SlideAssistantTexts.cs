@@ -1,3 +1,4 @@
+using AIStudio.Tools.DocumentSegments;
 using AIStudio.Tools.PowerPoint;
 
 namespace AIStudio.Assistants.SlideBuilder;
@@ -33,6 +34,12 @@ public static class SlideAssistantTexts
     /// The most pictures of a library the LLM reads about, as the user reads the number.
     /// </summary>
     public static string MaxLibraryPictures => PictureLibrary.MAX_LIBRARY_PICTURES.ToString("N0", Tools.PluginSystem.I18N.I.Culture);
+
+    /// <summary>
+    /// Why a template cannot be read: its XML would not fit into the memory of this computer.
+    /// </summary>
+    /// <param name="exception">How large the XML of the template is, and how large it may be.</param>
+    public static string WhyTheTemplateIsTooLarge(DocumentTooLargeException exception) => string.Format(TA("Without its pictures, this template takes {0} MB. With the memory of this computer, AI Studio can read PowerPoint templates of up to {1} MB. Please choose another template."), DocumentMemoryBudget.MegabytesOf(exception.TextSize), DocumentMemoryBudget.MegabytesOf(exception.MaxTextSize));
 
     /// <summary>
     /// What the presentation does with the slides a template carries besides its layouts.

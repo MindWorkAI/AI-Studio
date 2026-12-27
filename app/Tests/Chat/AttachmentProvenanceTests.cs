@@ -261,7 +261,7 @@ public sealed class AttachmentProvenanceTests
     }
 
     [Test]
-    public async Task AnImageIsNotStored()
+    public async Task AnImageIsNotReadAsADocument()
     {
         var imagePath = Path.Combine(this.directoryPath, "chart.png");
         await File.WriteAllBytesAsync(imagePath, [0x89, 0x50, 0x4E, 0x47]);
@@ -272,7 +272,7 @@ public sealed class AttachmentProvenanceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(message.HasDocumentsToStore(readChangedAgain: false), Is.False, "An image goes to the AI as an image, not as a text to keep.");
+            Assert.That(message.HasDocumentsToStore(readChangedAgain: false), Is.False, "AttachedImageService stores the texts about an image, once a model described it.");
             Assert.That(message.FileAttachments.Single().ProvenanceId, Is.Null);
             Assert.That(chatsWithEntries, Is.Empty);
         }
@@ -300,6 +300,27 @@ public sealed class AttachmentProvenanceTests
             Assert.That(transcript.WithFilePath(Path.Combine(this.directoryPath, "moved.md")).ProvenanceId, Is.EqualTo(transcript.ProvenanceId));
             Assert.That(loaded.FileAttachments[0].ProvenanceId, Is.EqualTo(attachment.ProvenanceId));
             Assert.That(storedAttachments[1].TryGetProperty("provenance_id", out _), Is.False, "An attachment never sent is stored as before, also in a chat template.");
+        }
+    }
+
+    [Test]
+    public void BothTextsStayWithAnImage()
+    {
+        var path = Path.Combine(this.directoryPath, "chart.png");
+        var image = new FileAttachmentImage("chart.png", path, 0) { ProvenanceId = Guid.NewGuid(), Version = new(DateTime.UtcNow, 4), AnswerProvenanceId = Guid.NewGuid() };
+
+        var json = JsonSerializer.Serialize(new ContentText { FileAttachments = [image, FileAttachment.FromPath(path)] }, WorkspaceBehaviour.JSON_OPTIONS);
+        var loaded = JsonSerializer.Deserialize<ContentText>(json, WorkspaceBehaviour.JSON_OPTIONS)!;
+        using var document = JsonDocument.Parse(json);
+        var storedAttachments = document.RootElement.GetProperty("file_attachments");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(loaded.FileAttachments[0], Is.EqualTo(image));
+            Assert.That(storedAttachments[1].TryGetProperty("answer_provenance_id", out _), Is.False, "An image never sent is stored as before, also in a chat template.");
+            Assert.That(image.Normalize(), Is.EqualTo(image), "Every message normalizes its attachments when it is sent.");
+            Assert.That(image.WithFilePath(Path.Combine(this.directoryPath, "moved.png")), Is.EqualTo(new FileAttachmentImage("chart.png", Path.Combine(this.directoryPath, "moved.png"), 0) { ProvenanceId = image.ProvenanceId, Version = image.Version, AnswerProvenanceId = image.AnswerProvenanceId }));
+            Assert.That(image.WithoutStoredText(), Is.EqualTo(FileAttachment.FromPath(path)), "A place apart from the chat describes the image anew.");
         }
     }
 

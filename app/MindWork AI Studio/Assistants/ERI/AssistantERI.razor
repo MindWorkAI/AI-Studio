@@ -82,7 +82,7 @@ else
     </MudJustifiedText>
 }
 
-<MudTextSwitch Label="@T("Should we automatically save any input made?")" Disabled="@this.AreServerPresetControlsDisabled" @bind-Value="@this.autoSave" LabelOn="@T("Yes, please save my inputs")" LabelOff="@T("No, I will enter everything again or configure it manually in the settings")" />
+<MudTextSwitch Label="@T("Should we automatically save any input made?")" Disabled="@(this.AreServerPresetControlsDisabled || this.IsAutoSaveLocked)" @bind-Value="@this.autoSave" LabelOn="@T("Yes, please save my inputs")" LabelOff="@T("No, I will enter everything again or configure it manually in the settings")" />
 
 <hr style="width: 100%; border-width: 0.25ch;" class="mt-6"/>
 

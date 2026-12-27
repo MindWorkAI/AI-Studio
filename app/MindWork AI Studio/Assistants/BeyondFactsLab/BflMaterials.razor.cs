@@ -4,6 +4,7 @@ using AIStudio.Chat;
 using AIStudio.Components;
 using AIStudio.Dialogs;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
@@ -208,8 +209,11 @@ public partial class BflMaterials : MSGComponentBase
 
         switch (share.Image)
         {
-            case BflImageDelivery.MODEL_SEES_NO_IMAGES:
-                return T("The selected model cannot see images; it learns only the name of this one.");
+            case BflImageDelivery.DESCRIBED:
+                return share.ImageCheck?.Notice;
+
+            case BflImageDelivery.LEFT_OUT:
+                return string.Format(T("{0} The AI learns only the name of this image."), share.ImageCheck?.Issue.Reason).TrimStart();
 
             case BflImageDelivery.OVER_THE_LIMIT:
                 return T("The selected model takes no more images at once; it learns only the name of this one.");

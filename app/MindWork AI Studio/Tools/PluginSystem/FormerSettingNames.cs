@@ -7,7 +7,7 @@ namespace AIStudio.Tools.PluginSystem;
 /// </summary>
 /// <remarks>
 /// Compatibility shim, remove after 2027-05-26, see documentation/compatibility-shims/2026-11-ai-task-setting-names.md.
-/// Version v26.11.2 took the word "agent" out of the names of these settings. An organization rolls out a
+/// Version v26.12.1 took the word "agent" out of the names of these settings. An organization rolls out a
 /// new version over weeks, and devices with v26.11.1 read only the former names. A configuration plugin
 /// therefore keeps the former names meanwhile, or sets both.
 /// </remarks>
@@ -66,7 +66,7 @@ public static class FormerSettingNames
 
             resolvedTable[currentName] = pair.Value;
             if (logHints && !settingName.EndsWith(USER_OVERRIDE_SUFFIX, StringComparison.Ordinal))
-                LOG.LogWarning($"The configuration plugin '{pluginName}' sets '{settingName}', the name of the setting '{currentName}' before AI Studio v26.11.2. AI Studio reads the former name until May 2027. Set the setting under both names until every device runs v26.11.2 or newer, then under its new name only.");
+                LOG.LogWarning($"The configuration plugin '{pluginName}' sets '{settingName}', the name of the setting '{currentName}' before AI Studio v26.12.1. AI Studio reads the former name until May 2027. Set the setting under both names until every device runs v26.12.1 or newer, then under its new name only.");
         }
 
         return resolvedTable;

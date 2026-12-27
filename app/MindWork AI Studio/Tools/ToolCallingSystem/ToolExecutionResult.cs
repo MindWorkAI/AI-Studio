@@ -2,13 +2,25 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using AIStudio.Chat;
 using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
+/// <summary>
+/// What one call of a tool returns.
+/// </summary>
+/// <remarks>
+/// ToolResultHostFilter.FilterAsync builds a new result from a filtered one and copies every
+/// property by name. A new property has to be copied there as well, or a tool whose result the host
+/// filters loses it, see ToolResultFiltering.BY_HOST. It leaves out two on purpose: Attachments, since
+/// their text would reach the model without passing the filter, and LoadedToolIds, since only a tool
+/// of AI Studio loads others.
+/// </remarks>
 public sealed class ToolExecutionResult
 {
     /// <summary>
@@ -76,6 +88,62 @@ public sealed class ToolExecutionResult
     /// and the chat stays as it was.
     /// </remarks>
     public OutboundDataRequirement RequiredOutboundDataRestriction { get; init; } = OutboundDataRequirement.NONE;
+
+    /// <summary>
+    /// Whether the web addresses in this result count as given to the model, see ChatThread.IsWebAddressGivenToTheModel.
+    /// </summary>
+    /// <remarks>
+    /// They do for what a tool found, such as a link in a mail. They do not for a text which another model wrote after
+    /// it read something of the chat, such as the answer to a question about an image: that model could have put
+    /// anything it read into an address, and reading that address would send it out.
+    /// </remarks>
+    public bool WebAddressesCountAsGiven { get; init; } = true;
+
+    /// <summary>
+    /// Files the chat keeps as attachments of the question the answer belongs to, such as a whole document.
+    /// </summary>
+    /// <remarks>
+    /// Staged in the temporary folder of AI Studio, with their text in the provenance store, see ManagedAttachment.
+    /// Until the answer ends, the result carries their text to the model; then the question gets them, however the
+    /// answer ends, see ChatThread.AttachToQuestion. Only the job of a chat takes them, so a tool hands them over only
+    /// in a chat. The result of such a call counts not against the budget of the tool results, see
+    /// ToolCallOutcome.ResultBudgetCharacters.<br/><br/>
+    /// The tool filters their text itself before it stores it. A tool whose result AI Studio filters hands over none:
+    /// the executor drops them, see ToolResultFiltering.BY_HOST.
+    /// </remarks>
+    public IReadOnlyList<ManagedAttachment> Attachments { get; init; } = [];
+
+    /// <summary>
+    /// The files the call wrote onto the computer of the user, each with its state right after the call.
+    /// </summary>
+    /// <remarks>
+    /// The trace of the call keeps them, and the answer lists them, see ToolInvocationTrace.WrittenFiles. They are for
+    /// the user and for AI Studio: what the model needs to know, such as the path, the tool returns to it as well.
+    /// </remarks>
+    public IReadOnlyList<WrittenFile> WrittenFiles { get; init; } = [];
+
+    /// <summary>
+    /// What the call lets the model know of the files of the user, because it read or wrote them.
+    /// </summary>
+    /// <remarks>
+    /// Kept only until the answer ends, see Tools.FileWriting.KnownFileContents. A tool which returns the content of a file
+    /// says so here, unless it returns something else in its place, such as the transcript of a recording.
+    /// </remarks>
+    public IReadOnlyList<KnownFileContent> KnownFileContents { get; init; } = [];
+
+    /// <summary>
+    /// How many formulas of a table AI Studio computed for the call.
+    /// </summary>
+    /// <remarks>
+    /// The trace of the call keeps the number, and the list of the tool calls shows it, see
+    /// ToolInvocationTrace.ComputedFormulas.
+    /// </remarks>
+    public int ComputedFormulas { get; init; }
+
+    /// <summary>
+    /// The tools the model gets to know with this result. Only Search Tools loads any, see ToolLoadingCalls.
+    /// </summary>
+    public IReadOnlyList<string> LoadedToolIds { get; init; } = [];
 
     public string ToModelContent()
     {

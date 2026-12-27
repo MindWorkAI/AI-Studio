@@ -1,0 +1,6 @@
+@using AIStudio.Tools.TemplatePlaceholders
+
+<div class="d-flex align-center gap-1">
+    <code>@PlaceholderMarkers.MarkerOf(this.Name)</code>
+    <MudCopyClipboardButton StringContent="@PlaceholderMarkers.MarkerOf(this.Name)" TooltipMessage="@TB("Copies the placeholder to the clipboard")"/>
+</div>

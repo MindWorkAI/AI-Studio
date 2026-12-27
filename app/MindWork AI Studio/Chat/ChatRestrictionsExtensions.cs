@@ -19,7 +19,7 @@ public static class ChatRestrictionsExtensions
         /// That kind of check is done when the available data sources are resolved. What counts here is
         /// what the content demands since it holds data of them, see ChatThreadExtensions.IsLLMProviderAllowed.
         /// </remarks>
-        /// <param name="provider">The provider to check.</param>
+        /// <param name="provider">The provider to check: one which writes texts, or one which transcribes recordings.</param>
         /// <returns>True, when the provider may see the content. False, otherwise.</returns>
         public bool IsLLMProviderAllowed<T>(T provider)
         {
@@ -33,6 +33,7 @@ public static class ChatRestrictionsExtensions
             {
                 IProvider p => p.GetConfidenceLevel(settingsManager),
                 AIStudio.Settings.Provider p => p.GetConfidenceLevel(settingsManager),
+                TranscriptionProvider p => p.GetConfidenceLevel(settingsManager),
 
                 _ => ConfidenceLevel.UNKNOWN,
             };
@@ -59,6 +60,7 @@ public static class ChatRestrictionsExtensions
             {
                 IProvider p => p.IsTrustedForDataSourceSecurityChecks(settingsManager),
                 AIStudio.Settings.Provider p => p.IsTrustedForDataSourceSecurityChecks(settingsManager),
+                TranscriptionProvider p => p.IsTrustedForDataSourceSecurityChecks(settingsManager),
 
                 _ => false,
             };
@@ -81,6 +83,7 @@ public static class ChatRestrictionsExtensions
     {
         IProvider p => p.Provider,
         AIStudio.Settings.Provider p => p.UsedLLMProvider,
+        TranscriptionProvider p => p.UsedLLMProvider,
 
         _ => LLMProviders.NONE,
     };

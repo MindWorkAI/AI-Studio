@@ -77,7 +77,23 @@ public sealed class ChatDraftTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(draft.FileAttachments.Select(attachment => attachment.FilePath), Is.EqualTo(new[] { "/moved/documents/agenda.pdf", "/moved/data/tempChats/meeting-transcript-0001.md" }));
-            Assert.That(draft.MediaTranscripts, Has.Count.EqualTo(1), "A transcript stays a transcript, so removing it from the composer still deletes its file.");
+            Assert.That(draft.ManagedAttachments, Has.Count.EqualTo(1), "A transcript stays a transcript, so removing it from the composer still deletes its file.");
+        }
+    }
+
+    [Test]
+    public void EditingAMessageKeepsTheDescriptionOfItsImageButNotTheAnswer()
+    {
+        var image = new FileAttachmentImage("chart.png", "/tmp/chart.png", 12) { ProvenanceId = Guid.NewGuid(), Version = new(DateTime.UtcNow, 12), AnswerProvenanceId = Guid.NewGuid() };
+        var message = new ContentText { Text = "What does the chart show?", FileAttachments = [image] };
+        var draft = new ChatDraft();
+
+        draft.RestoreFromMessage(message);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(draft.FileAttachments, Is.EqualTo(new[] { image with { AnswerProvenanceId = null } }), "The image stays the same, but the user is about to ask something else.");
+            Assert.That(message.FileAttachments.Single(), Is.SameAs(image));
         }
     }
 
@@ -182,7 +198,7 @@ public sealed class ChatDraftTests
         {
             Assert.That(loaded.Draft.Text, Is.EqualTo("Summarize the meeting"));
             Assert.That(loaded.Draft.FileAttachments, Is.EqualTo(new[] { AGENDA, CHART, STAGED_TRANSCRIPT }), "A transcript loaded as a plain document would no longer be managed, and its file would never be deleted.");
-            Assert.That(loaded.Draft.MediaTranscripts.Single().IsStaged, Is.True, "A staged transcript has to move into the chat directory once the chat is stored.");
+            Assert.That(loaded.Draft.ManagedAttachments.Single().IsStaged, Is.True, "A staged transcript has to move into the chat directory once the chat is stored.");
         }
     }
 

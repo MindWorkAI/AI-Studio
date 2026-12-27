@@ -138,7 +138,7 @@ public sealed class SwotCategoryAnalysisResponseTests
             "A regional manufacturer",
             "Support the investment decision",
             "Pay particular attention to staffing",
-            new SwotContextualKnowledge("The annual report names 120 employees.", []),
+            SwotContextualKnowledge.OfDocuments("The annual report names 120 employees."),
             sharedResearch: "A market report documents increasing regional demand.");
 
         using (Assert.EnterMultipleScope())

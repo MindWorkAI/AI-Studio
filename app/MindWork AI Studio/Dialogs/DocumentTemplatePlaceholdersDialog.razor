@@ -1,0 +1,85 @@
+@using AIStudio.Tools.TemplatePlaceholders
+@inherits MSGComponentBase
+
+<MudDialog>
+    <DialogContent>
+        @if (this.IsReading)
+        {
+            <MudJustifiedText Typo="Typo.body1" Class="mb-3">@T("AI Studio reads the placeholders of the template...")</MudJustifiedText>
+            <MudProgressLinear Color="Color.Primary" Indeterminate="@true"/>
+        }
+        else if (this.failure is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="@true">
+                <MudJustifiedText Typo="Typo.body2">@this.failure</MudJustifiedText>
+            </MudAlert>
+        }
+        else if (this.result is { } found)
+        {
+            @if (found.Placeholders.Count is 0 && found.Issues.Count is 0)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="@true">
+                    <MudJustifiedText Typo="Typo.body2">@TA("This template holds no placeholder of AI Studio. Placeholders such as {{date}} tell the AI what goes where; the question mark next to your document templates shows all of them.")</MudJustifiedText>
+                </MudAlert>
+            }
+
+            @if (found.Placeholders.Count > 0)
+            {
+                <MudText Typo="Typo.h6" Class="mb-1">@T("Placeholders which AI Studio fills")</MudText>
+                <MudSimpleTable Dense="@true" Elevation="0" Class="mb-4" aria-label="@T("Placeholders which AI Studio fills")">
+                    <thead>
+                        <tr><th>@T("Placeholder")</th><th>@T("Kind")</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var placeholder in found.Placeholders)
+                        {
+                            <tr><td><TemplatePlaceholderName Name="@placeholder.Name"/></td><td>@placeholder.Kind.Name</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+
+                @if (found.PlacesTheContent is { } placesTheContent)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="@true" Class="mb-4">
+                        @if (placesTheContent)
+                        {
+                            <MudJustifiedText Typo="Typo.body2">@T("A placeholder of the kind Content or the fields of a table row tell where the content goes. AI Studio therefore needs no analysis of this template.")</MudJustifiedText>
+                        }
+                        else
+                        {
+                            <MudJustifiedText Typo="Typo.body2">@T("No placeholder of this template tells where the content goes, such as {{content}} or the fields of a table row. The AI therefore analyzes the rest of the template once and replaces its sample text with the content, while AI Studio fills the placeholders.")</MudJustifiedText>
+                        }
+                    </MudAlert>
+                }
+            }
+
+            @if (found.Issues.Count > 0)
+            {
+                <MudText Typo="Typo.h6" Class="mb-1">@T("Placeholders which AI Studio cannot fill")</MudText>
+                <MudJustifiedText Typo="Typo.body2" Class="mb-2">@TA("These placeholders stay in the template as they are. Correct them in Word or PowerPoint, then check the template again.")</MudJustifiedText>
+                <MudSimpleTable Dense="@true" Elevation="0" aria-label="@T("Placeholders which AI Studio cannot fill")">
+                    <thead>
+                        <tr><th>@T("Placeholder")</th><th>@T("Place")</th><th>@T("Reason")</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var issue in found.Issues)
+                        {
+                            <tr><td><code>@PlaceholderMarkers.MarkerOf(issue.Name)</code></td><td>@issue.PlaceDescription</td><td>@issue.Kind.Description</td></tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+            else if (found.Placeholders.Count > 0)
+            {
+                <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="@true">
+                    <MudJustifiedText Typo="Typo.body2">@T("AI Studio can fill every placeholder of this template.")</MudJustifiedText>
+                </MudAlert>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@this.Close" Variant="Variant.Filled" Color="Color.Primary">
+            @T("Close")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

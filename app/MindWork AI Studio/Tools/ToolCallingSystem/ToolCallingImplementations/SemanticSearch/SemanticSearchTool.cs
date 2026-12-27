@@ -198,9 +198,14 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
         if (!offered.IsSearchable)
             return null;
 
-        var descriptions = await Task.WhenAll(offered.Searchable.Select(dataSource => descriptionService.GetDescriptionAsync(dataSource, token)));
+        // The server of a data source writes its description, and the answer rests on it even when the model searches nothing:
+        await using var reportingScope = guardService.BeginAction(recordInto: context.ChatThread.Blocks.AnswerBeingWritten);
+        var descriptions = await this.GetDescriptionsAsync(offered.Searchable, reportingScope, token);
         return DescribeDataSources(definition.Function, offered.Searchable.Zip(descriptions).ToList(), offered.Unreachable);
     }
+
+    private Task<string[]> GetDescriptionsAsync(IReadOnlyList<IDataSource> dataSources, PromptInjectionReportingScope reportingScope, CancellationToken token) =>
+        Task.WhenAll(dataSources.Select(dataSource => descriptionService.GetDescriptionAsync(dataSource, reportingScope, token)));
 
     /// <summary>
     /// The data sources of the chat which the provider may search, in the order they are offered.
@@ -335,7 +340,7 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
 
     // An ERI data source is a server somebody else runs, and even a local document may hold text
     // written to steer a model:
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // The query goes to the ERI servers and to the embedding providers of the data sources, all of
     // them configured in AI Studio:
@@ -352,17 +357,66 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
 
     public string GetDescription() => TA("Lets the AI search the data sources of your chat itself, whenever a question calls for it.");
 
-    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+    // The tool offers a provider only the data sources it may use, see DataSourceService, so its own minimum is no more than a floor:
+    public PerSourceConfidence GetPerSourceConfidence() => new(
+        TB("Per data source"),
+        TB("Each data source decides which providers may see its content: a local one by the confidence level in its settings, an external one by the rules of its server. A level chosen here applies to all data sources in addition. With a provider below it, AI Studio searches the data sources with every message instead."));
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the data sources the search covers by the data sources offered right now, checked the same way as when
+    /// the call runs.
+    /// </remarks>
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        //
-        // Rounds may have passed since the data sources were offered. Meanwhile, the user may have
-        // changed the data sources of the chat, or the server of an ERI data source its rules, so
-        // they are checked again, the same way as when they were offered:
-        //
-        var offered = await this.GetOfferedDataSourcesAsync(context.Provider, context.ChatThread);
-        if (offered.IsEmpty)
+        var offered = await this.GetSearchableDataSourcesAsync(context.Provider, context.ChatThread);
+        return DescribeRequest(ReadRequest(arguments, offered.Searchable));
+    }
+
+    /// <summary>
+    /// Checks the data sources of a call again, the same way as when they were offered.
+    /// </summary>
+    /// <remarks>
+    /// Rounds may have passed since then. Meanwhile, the user may have changed the data sources of the chat, or the server
+    /// of an ERI data source its rules. A server may also have become unreachable, and a search of nothing but such data
+    /// sources finds nothing.
+    /// </remarks>
+    /// <param name="provider">The provider the call came from.</param>
+    /// <param name="thread">The chat thread.</param>
+    /// <returns>The data sources, at least one of which can be searched.</returns>
+    /// <exception cref="ToolExecutionBlockedException">No data source can be searched.</exception>
+    private async Task<OfferedDataSources> GetSearchableDataSourcesAsync(IProvider provider, ChatThread thread)
+    {
+        var offered = await this.GetOfferedDataSourcesAsync(provider, thread);
+        if (!offered.IsSearchable)
             throw new ToolExecutionBlockedException(TB("None of the data sources of this chat can be searched right now."));
 
+        return offered;
+    }
+
+    /// <summary>
+    /// Says what a search is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The search, as ReadRequest read it.</param>
+    internal static ToolCallDescription DescribeRequest(SemanticSearchRequest request)
+    {
+        var query = ToolCallValue.Of(request.Query);
+        List<ToolCallSentence> sentences =
+        [
+            request.DataSources is [var onlyDataSource]
+                ? new(TB("The AI wants to search the data source '{0}' for '{1}'."), [ToolCallValue.Of(onlyDataSource.Name), query])
+                : new(TB("The AI wants to search the data sources {0} for '{1}'."), [ToolCallValue.List([..request.DataSources.Select(dataSource => dataSource.Name)]), query])
+        ];
+
+        if (request.Page > 1)
+            sentences.Add(new(TB("The AI asks for page {0} of the results."), [ToolCallValue.Of(request.Page)]));
+
+        return new(sentences);
+    }
+
+    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+    {
+        var offered = await this.GetSearchableDataSourcesAsync(context.Provider, context.ChatThread);
         var request = ReadRequest(arguments, offered.Searchable);
 
         // They were never searched, so they raise none of the chat's requirements below:
@@ -377,7 +431,7 @@ public sealed class SemanticSearchTool(SettingsManager settingsManager, DataSour
             thread = thread with { Blocks = thread.Blocks[..^1] };
 
         SemanticSearchResult result;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
             result = await SearchAsync(request, (dataSource, page) => this.RetrievePageAsync(dataSource, request.Query, page, thread, token), guardService, reportingScope, token);
 
         var dataSourceResults = new JsonArray();

@@ -113,9 +113,14 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
     /// <summary>
     /// Gets the newest assistant session snapshot represented by this block.
     /// </summary>
-    private AssistantSessionSnapshot? AssistantSessionSnapshot => string.IsNullOrWhiteSpace(this.AssistantSessionInstanceId)
-        ? this.AssistantSessionService.GetSnapshots().FirstOrDefault(snapshot => snapshot.Key.Component == this.Component)
-        : this.AssistantSessionService.GetSnapshots().FirstOrDefault(snapshot => snapshot.Key.InstanceId == this.AssistantSessionInstanceId);
+    /// <remarks>
+    /// One which waits for a confirmation comes first: an assistant may run several sessions at once, such as the chats
+    /// of the BeyondFacts Lab, and a newer one must not hide that the user is needed.
+    /// </remarks>
+    private AssistantSessionSnapshot? AssistantSessionSnapshot => this.AssistantSessionService.GetSnapshots()
+        .Where(snapshot => string.IsNullOrWhiteSpace(this.AssistantSessionInstanceId) ? snapshot.Key.Component == this.Component : snapshot.Key.InstanceId == this.AssistantSessionInstanceId)
+        .OrderByDescending(snapshot => snapshot.IsWaitingForToolApproval)
+        .FirstOrDefault();
 
     private ImportOwner CurrentImportOwner => ImportOwner.ForAssistant(new AssistantSessionKey(this.Component, this.AssistantSessionInstanceId));
 
@@ -158,10 +163,22 @@ public partial class AssistantBlock<TSettings> : MSGComponentBase, IAssistantCat
     };
 
     /// <summary>
-    /// Gets the indicator of the assistant session, unless web content for the assistant is still loading, which counts
+    /// Gets the indicator of the assistant session. A tool call which waits for a confirmation comes first, since the
+    /// assistant cannot continue without the user. Otherwise, web content for the assistant which is still loading counts
     /// as running as well.
     /// </summary>
-    private AssistantSessionIndicatorData? AssistantSessionIndicatorWithoutMedia => this.HasRunningWebContentImport ? this.RunningIndicator : this.AssistantSessionSnapshot?.Status switch
+    private AssistantSessionIndicatorData? AssistantSessionIndicatorWithoutMedia
+    {
+        get
+        {
+            if (this.AssistantSessionSnapshot is { IsWaitingForToolApproval: true })
+                return new(AppIcons.TOOL_CALL_AWAITS_CONFIRMATION, Color.Warning, this.TA("The assistant is waiting for you to confirm a tool call."));
+
+            return this.HasRunningWebContentImport ? this.RunningIndicator : this.AssistantSessionIndicatorByStatus;
+        }
+    }
+
+    private AssistantSessionIndicatorData? AssistantSessionIndicatorByStatus => this.AssistantSessionSnapshot?.Status switch
     {
         AssistantSessionStatus.RUNNING or AssistantSessionStatus.CANCELING => this.RunningIndicator,
         AssistantSessionStatus.COMPLETED => new(AppIcons.SUCCESS, Color.Success, this.T("The result is ready.")),

@@ -2,8 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
-using AIStudio.Settings;
-using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.PluginSystem;
 
@@ -26,7 +24,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// from it, so it needs no prompt injection filter, and nothing leaves AI Studio. It belongs to the
 /// Mathematics collection, see MathematicsToolCollection.
 /// </remarks>
-public sealed class ComputeSymbolicallyTool(SettingsManager settingsManager, MathComputationService computationService) : IToolImplementation
+public sealed class ComputeSymbolicallyTool(MathComputationService computationService) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ComputeSymbolicallyTool).Namespace, nameof(ComputeSymbolicallyTool));
 
@@ -80,16 +78,22 @@ public sealed class ComputeSymbolicallyTool(SettingsManager settingsManager, Mat
 
     private static readonly string[] DIRECTION_NAMES = [..DIRECTIONS.Keys];
 
+    /// <summary>
+    /// When to use the tool. The model reads it before it loads the tool as well, see ToolDefinition.RuleBeforeLoading.
+    /// </summary>
+    private const string USAGE_RULE = "Use `compute_symbolically` to simplify, expand, or factor an expression, to differentiate or integrate it, to take a limit, or to solve an equation or an inequality, also to rearrange a formula for one of its variables. Never do the algebra yourself.";
+
     public string ImplementationKey => ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID;
 
     public ToolDefinition GetDefinition() => new()
     {
         Id = ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID,
         ImplementationKey = ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID,
+        RuleBeforeLoading = USAGE_RULE,
 
         // No minimum confidence of its own: the Mathematics collection states it, see MathematicsToolCollection.
-        SystemPromptInstructions = """
-                                   Use `compute_symbolically` to simplify, expand, or factor an expression, to differentiate or integrate it, to take a limit, or to solve an equation or an inequality, instead of doing the algebra yourself.
+        SystemPromptInstructions = $$"""
+                                   {{USAGE_RULE}}
                                    - It reads the same plain syntax as `calculate`, not LaTeX.
                                    - `result` is the answer in plain syntax, and `result_latex` the same for your reply. A `condition` says where the result holds, e.g., `not x - 1 = 0`; mention it.
                                    - When `complete` is false, the tool found no closed form, and `result` still holds the integral, the limit, or the equation. Never present it as an answer; `calculate` gives a definite integral numerically.
@@ -115,8 +119,6 @@ public sealed class ComputeSymbolicallyTool(SettingsManager settingsManager, Mat
 
     public string Icon => AppIcons.TOOL_SYMBOLIC_MATH;
 
-    public bool IsAvailable => PreviewFeatures.PRE_MATHEMATICS_2026.IsEnabled(settingsManager);
-
     // Everything is computed locally:
     public ToolOutboundData OutboundData => ToolOutboundData.NONE;
 
@@ -125,6 +127,56 @@ public sealed class ComputeSymbolicallyTool(SettingsManager settingsManager, Mat
     public string GetDisplayName() => TB("Compute Symbolically");
 
     public string GetDescription() => TA("Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, and solve equations. Every result is checked numerically where possible, right on your computer.");
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Shows the expression as the model wrote it: reading it as mathematics takes the computation service, which
+    /// no confirmation should wait for.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) => ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(ReadRequest(arguments)));
+
+    /// <summary>
+    /// Says what a computation is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The computation, as ReadRequest read it.</param>
+    internal static ToolCallDescription DescribeRequest(SymbolicRequest request)
+    {
+        var expression = ToolCallValue.Of(request.Expression);
+        var variable = request.Variable is { } name ? ToolCallValue.Of(name) : null;
+        List<ToolCallSentence> sentences =
+        [
+            request.Operation switch
+            {
+                SymbolicOperation.SIMPLIFY => new(TB("The AI wants to simplify '{0}'."), [expression]),
+                SymbolicOperation.EXPAND => new(TB("The AI wants to expand '{0}'."), [expression]),
+                SymbolicOperation.FACTOR => new(TB("The AI wants to factor '{0}'."), [expression]),
+                SymbolicOperation.DIFFERENTIATE when variable is not null => new(TB("The AI wants to differentiate '{0}' with respect to '{1}'."), [expression, variable]),
+                SymbolicOperation.DIFFERENTIATE => new(TB("The AI wants to differentiate '{0}' with respect to its only variable."), [expression]),
+                SymbolicOperation.INTEGRATE when variable is not null => new(TB("The AI wants to integrate '{0}' with respect to '{1}'."), [expression, variable]),
+                SymbolicOperation.INTEGRATE => new(TB("The AI wants to integrate '{0}' with respect to its only variable."), [expression]),
+                SymbolicOperation.LIMIT when variable is not null => new(TB("The AI wants the limit of '{0}' as '{1}' approaches '{2}'."), [expression, variable, ToolCallValue.Of(request.Approach ?? string.Empty)]),
+                SymbolicOperation.LIMIT => new(TB("The AI wants the limit of '{0}' as its only variable approaches '{1}'."), [expression, ToolCallValue.Of(request.Approach ?? string.Empty)]),
+                SymbolicOperation.SOLVE when variable is not null => new(TB("The AI wants to solve '{0}' for '{1}'."), [expression, variable]),
+                _ => new ToolCallSentence(TB("The AI wants to solve '{0}' for its only variable."), [expression]),
+            }
+        ];
+
+        if (request.Operation is SymbolicOperation.DIFFERENTIATE && request.Order > 1)
+            sentences.Add(new(TB("The AI wants the derivative of order {0}."), [ToolCallValue.Of(request.Order)]));
+
+        if (request.Operation is SymbolicOperation.INTEGRATE)
+            sentences.Add(request is { LowerBound: { } lowerBound, UpperBound: { } upperBound }
+                ? new(TB("The integral is to run from '{0}' to '{1}'."), [ToolCallValue.Of(lowerBound), ToolCallValue.Of(upperBound)])
+                : new(TB("The AI wants an antiderivative, without bounds.")));
+
+        if (request.Operation is SymbolicOperation.LIMIT && request.Direction is ApproachFrom.Left)
+            sentences.Add(new(TB("The variable is to approach the point from the left, from smaller values.")));
+
+        if (request.Operation is SymbolicOperation.LIMIT && request.Direction is ApproachFrom.Right)
+            sentences.Add(new(TB("The variable is to approach the point from the right, from larger values.")));
+
+        return new(sentences);
+    }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {

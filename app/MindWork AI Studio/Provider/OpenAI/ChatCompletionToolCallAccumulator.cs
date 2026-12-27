@@ -28,7 +28,12 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
     private readonly List<ToolCallBuilder> toolCalls = [];
     private readonly Dictionary<int, ToolCallBuilder> toolCallsByIndex = [];
     private bool hasReadAnything;
-    
+
+    /// <summary>
+    /// Why the provider ended the answer before the model was done with it, or null as long as no line said so.
+    /// </summary>
+    public EarlyAnswerEnd? EarlyEnd { get; private set; }
+
     /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
     /// </summary>
@@ -67,15 +72,32 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
         //
         var usage = line?.Usage?.ToTokenUsage() ?? TokenUsage.UNKNOWN;
 
-        var delta = line?.Choices?.FirstOrDefault()?.Delta;
+        //
+        // The reason of the end comes with the last piece of the choice, which often brings nothing else.
+        // An answer without any other line still ended for this reason, so it counts as one.
+        //
+        var choice = line?.Choices?.FirstOrDefault();
+        if (ChatCompletionFinishReason.ToEarlyAnswerEnd(choice?.FinishReason) is { } earlyEnd)
+        {
+            this.EarlyEnd = earlyEnd;
+            this.hasReadAnything = true;
+        }
+
+        var delta = choice?.Delta;
         if (delta is null)
             return WithSources(string.Empty, sources, usage);
 
         this.hasReadAnything = true;
         
-        var isReasoning = !string.IsNullOrEmpty(delta.ReasoningContent);
-        if (isReasoning)
-            this.reasoning.Append(delta.ReasoningContent);
+        //
+        // Only the reasoning of a field of its own goes back to the provider. Thinking which arrives
+        // as a part of the content, as at Mistral's API, still says that the model is reasoning.
+        //
+        var reasoningText = delta.ReasoningText;
+        if (!string.IsNullOrEmpty(reasoningText))
+            this.reasoning.Append(reasoningText);
+
+        var isReasoning = delta.IsReasoning;
 
         foreach (var toolCallDelta in delta.ToolCalls ?? [])
         {

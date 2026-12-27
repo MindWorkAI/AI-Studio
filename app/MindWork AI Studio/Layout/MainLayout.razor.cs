@@ -140,7 +140,7 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         [
             Event.UPDATE_AVAILABLE, Event.CONFIGURATION_CHANGED, Event.COLOR_THEME_CHANGED, Event.ADDRESS_FORM_CHANGED, Event.SHOW_ERROR,
             Event.SHOW_WARNING, Event.SHOW_SUCCESS, Event.SHOW_INFO, Event.SHOW_PROMPT_INJECTION_ALERT, Event.STARTUP_PLUGIN_SYSTEM, Event.PLUGINS_RELOADED,
-            Event.SHOW_FILE_EXPORT_RUNNING, Event.SHOW_FILE_EXPORT_SUCCESS, Event.HIDE_FILE_EXPORT_RUNNING,
+            Event.SHOW_FILE_EXPORT_RUNNING, Event.SHOW_FILE_EXPORT_SUCCESS, Event.HIDE_FILE_EXPORT_RUNNING, Event.HIDE_NOTIFICATION,
             Event.INSTALL_UPDATE, Event.STARTUP_COMPLETED, Event.AI_JOB_CHANGED, Event.AI_JOB_FINISHED,
             Event.CHAT_GENERATION_CHANGED, Event.RAG_EMBEDDING_STATUS_CHANGED,Event.ASSISTANT_SESSION_CHANGED, 
             Event.ASSISTANT_SESSION_FINISHED,
@@ -259,10 +259,7 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
             switch (triggeredEvent)
             {
                 case Event.INSTALL_UPDATE:
-                    if (!this.UpdatePolicy.AllowsInstallations)
-                        break;
-                    this.performingUpdate = true;
-                    this.StateHasChanged();
+                    await this.InstallUpdate();
                     break;
                 
                 case Event.UPDATE_AVAILABLE:
@@ -357,6 +354,12 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
                 case Event.SHOW_FILE_EXPORT_SUCCESS:
                     if (data is DataFileExportSuccessMessage exportSuccess)
                         this.FileExportNotifications.ShowSuccess(exportSuccess, this.SettingsManager.ConfigurationData.App.CloseExportMessagesAutomatically);
+
+                    break;
+
+                case Event.HIDE_NOTIFICATION:
+                    if (data is string notificationKey)
+                        this.Snackbar.RemoveByKey(notificationKey);
 
                     break;
 
@@ -513,7 +516,26 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         var chatDarkColor = hasActiveChatWork ? activityIndicatorDarkColor : defaultDarkColor;
         var assistantsLightColor = hasActiveAssistantWork ? activityIndicatorLightColor : defaultLightColor;
         var assistantsDarkColor = hasActiveAssistantWork ? activityIndicatorDarkColor : defaultDarkColor;
-        
+
+        //
+        // A chat or an assistant may wait for the confirmation of a tool call while the user works
+        // elsewhere. Its icon then turns orange on every page, which wins over the color of activity:
+        // waiting for the user is the very reason the work does not go on.
+        //
+        var waitingLightColor = this.ColorTheme.PaletteLight.Warning.Value;
+        var waitingDarkColor = this.ColorTheme.PaletteDark.Warning.Value;
+        if (this.AIJobService.IsAnyChatWaitingForToolApproval)
+        {
+            chatLightColor = waitingLightColor;
+            chatDarkColor = waitingDarkColor;
+        }
+
+        if (this.AssistantSessionService.IsAnySessionWaitingForToolApproval)
+        {
+            assistantsLightColor = waitingLightColor;
+            assistantsDarkColor = waitingDarkColor;
+        }
+
         yield return new(T("Home"), AppIcons.HOME, defaultLightColor, defaultDarkColor, Routes.HOME, true);
         yield return new(T("Chat"), AppIcons.CHAT, chatLightColor, chatDarkColor, Routes.CHAT, false);
         yield return new(T("Assistants"), AppIcons.ASSISTANTS, assistantsLightColor, assistantsDarkColor, Routes.ASSISTANTS, false);
@@ -613,16 +635,50 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         if (dialogResult is null || dialogResult.Canceled)
             return;
 
+        await this.InstallUpdate();
+    }
+
+    /// <summary>
+    /// Installs the available update, while a notice hides the app.
+    /// </summary>
+    /// <remarks>
+    /// On success, the runtime stops this server before it installs the update, and then restarts the app, so the
+    /// notice stays until the end. When the runtime answers, it did not install the update, and the app keeps running.
+    /// </remarks>
+    private async Task InstallUpdate()
+    {
         if (!this.UpdatePolicy.AllowsInstallations)
             return;
-        
+
         this.performingUpdate = true;
         this.StateHasChanged();
-        await this.RustService.InstallUpdate();
+
+        try
+        {
+            await this.RustService.InstallUpdate();
+        }
+        catch (Exception e)
+        {
+            this.Logger.LogError(e, "Failed to ask the runtime to install the update.");
+        }
+
+        this.Logger.LogWarning("The runtime did not install the update.");
+        this.performingUpdate = false;
+        this.StateHasChanged();
+        await this.MessageBus.SendError(new(AppIcons.ERROR, TA("AI Studio could not install the update. Please try again later.")));
     }
     
     private async ValueTask OnLocationChanging(LocationChangingContext context)
     {
+        //
+        // When the chat page shows the last open chat again, leaving it loses nothing until AI Studio
+        // closes: an unsaved chat is kept in memory, see LastOpenChatService, and so are the chat
+        // template and the message of a new chat without a thread. Starting another chat still asks
+        // the user.
+        //
+        if (this.SettingsManager.ConfigurationData.Chat.ReturnBehavior.ReopensLastChat)
+            return;
+
         if (await MessageBus.INSTANCE.SendMessageUseFirstResult<bool, bool>(this, Event.HAS_CHAT_UNSAVED_CHANGES))
         {
             var dialogParameters = new DialogParameters<ConfirmDialog>

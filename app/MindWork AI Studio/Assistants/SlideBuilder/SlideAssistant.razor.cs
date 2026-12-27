@@ -47,6 +47,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             - Set "starts_chapter" to true on each slide which opens a new part of the presentation. Where a layout is meant for chapters or sections, use it for these slides.
         {{{this.PromptChosenLayouts()}}}
         {{{this.PromptTemplateSlides()}}}
+        {{{this.PromptPlaceholderRules()}}}
 
         # Pictures
         {{{this.PromptPictures()}}}
@@ -265,7 +266,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             this.numberOfBulletPoints = 0;
             this.pictureLibraryPath = string.Empty;
             this.StartCountingPictureLibrary();
-            this.templatePath = string.Empty;
+            this.templateId = string.Empty;
             this.LoadTemplate();
         }
     }
@@ -274,7 +275,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     {
         if (this.SettingsManager.ConfigurationData.SlideBuilder.PreselectOptions)
         {
-            this.templatePath = this.SettingsManager.ConfigurationData.SlideBuilder.TemplatePath;
+            this.templateId = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedDocumentTemplate;
             this.LoadTemplate();
             this.ApplyPreselectedTemplateSlideUses();
             this.footerText = this.SettingsManager.ConfigurationData.SlideBuilder.PreselectedFooterText;
@@ -365,7 +366,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         state.Set(IMPORTANT_ASPECTS_STATE_KEY, this.importantAspects);
         state.SetHashSet(LOADED_DOCUMENT_PATHS_STATE_KEY, this.loadedDocumentPaths);
         state.SetHashSet(SLIDE_PICTURES_STATE_KEY, this.slidePictures);
-        state.Set(TEMPLATE_PATH_STATE_KEY, this.templatePath);
+        state.Set(TEMPLATE_ID_STATE_KEY, this.templateId);
         state.Set(FOOTER_TEXT_STATE_KEY, this.footerText);
         state.Set(KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY, this.keepEmptyPicturePlaceholders);
         state.Set(VARIANT_LABEL_STATE_KEY, this.variantLabel ?? string.Empty);
@@ -384,7 +385,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
     /// <inheritdoc />
     protected override void RestoreCustomAssistantSessionState(AssistantSessionStateReader state)
     {
-        var previousTemplatePath = this.templatePath;
+        var previousTemplateId = this.templateId;
         var previousSlideDeckAnswer = this.slideDeckAnswer;
         var previousPictureLibraryPath = this.pictureLibraryPath;
 
@@ -404,7 +405,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         state.Restore(IMPORTANT_ASPECTS_STATE_KEY, value => this.importantAspects = value);
         state.RestoreHashSet(LOADED_DOCUMENT_PATHS_STATE_KEY, this.loadedDocumentPaths);
         state.RestoreHashSet(SLIDE_PICTURES_STATE_KEY, this.slidePictures);
-        state.Restore(TEMPLATE_PATH_STATE_KEY, value => this.templatePath = value);
+        state.Restore(TEMPLATE_ID_STATE_KEY, value => this.templateId = value);
         state.Restore(FOOTER_TEXT_STATE_KEY, value => this.footerText = value);
         state.Restore(KEEP_EMPTY_PICTURE_PLACEHOLDERS_STATE_KEY, value => this.keepEmptyPicturePlaceholders = value);
         state.Restore(VARIANT_LABEL_STATE_KEY, value => this.variantLabel = value.Length > 0 ? value : null);
@@ -425,7 +426,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         // template is read on the thread of the renderer, maybe from a network drive. So each one is
         // read again only when what it was read from has changed:
         //
-        if (string.Equals(previousTemplatePath, this.templatePath, StringComparison.Ordinal))
+        if (string.Equals(previousTemplateId, this.templateId, StringComparison.Ordinal))
             this.FitChoicesToTemplate();
         else
             this.LoadTemplate();
@@ -545,6 +546,11 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         return string.Join('\n',prompts.Select(prompt => $"            - {prompt}"));
     }
     
+    /// <summary>
+    /// How an attached image reaches the model, for the system prompt: the app settings decide, see AttachedImageService.
+    /// </summary>
+    private const string IMAGE_FORMS = "either as it is or as a text which describes it";
+
     private string GetDocumentTaskDescription()
     {
         var numDocuments = this.loadedDocumentPaths.Count(x => x is { Exists: true, IsImage: false });
@@ -552,22 +558,22 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         
         return (numDocuments, numImages) switch
         {
-            (0, 1) => "Your task is to analyze a single image file attached as a document.",
-            (0, > 1) => $"Your task is to analyze {numImages} image file(s) attached as documents.",
+            (0, 1) => $"Your task is to analyze a single image file attached as a document, {IMAGE_FORMS}.",
+            (0, > 1) => $"Your task is to analyze {numImages} image file(s) attached as documents, {IMAGE_FORMS}.",
             
             (1, 0) => "Your task is to analyze a single DOCUMENT.",
-            (1, 1) => "Your task is to analyze a single DOCUMENT and 1 image file attached as a document.",
-            (1, > 1) => $"Your task is to analyze a single DOCUMENT and {numImages} image file(s) attached as documents.",
+            (1, 1) => $"Your task is to analyze a single DOCUMENT and 1 image file attached as a document, {IMAGE_FORMS}.",
+            (1, > 1) => $"Your task is to analyze a single DOCUMENT and {numImages} image file(s) attached as documents, {IMAGE_FORMS}.",
             
             (> 0, 0) => $"Your task is to analyze {numDocuments} DOCUMENTS. Different DOCUMENTS are divided by a horizontal rule in markdown formatting followed by the name of the document.",
-            (> 0, 1) => $"Your task is to analyze {numDocuments} DOCUMENTS and 1 image file attached as a document. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
-            (> 0, > 0) => $"Your task is to analyze {numDocuments} DOCUMENTS and {numImages} image file(s) attached as documents. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
+            (> 0, 1) => $"Your task is to analyze {numDocuments} DOCUMENTS and 1 image file attached as a document, {IMAGE_FORMS}. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
+            (> 0, > 0) => $"Your task is to analyze {numDocuments} DOCUMENTS and {numImages} image file(s) attached as documents, {IMAGE_FORMS}. Different DOCUMENTS are divided by a horizontal rule in Markdown formatting followed by the name of the document.",
             
             _ => "Your task is to analyze a single DOCUMENT."
         };
     }
 
-    private async Task<string> PromptLoadDocumentsContent(PromptInjectionReportingScope promptInjectionScope)
+    private async Task<string> PromptLoadDocumentsContent(PromptInjectionGuardService guardService, PromptInjectionReportingScope promptInjectionScope)
     {
         if (this.loadedDocumentPaths.Count == 0)
             return string.Empty;
@@ -613,11 +619,12 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
                 await this.MessageBus.SendWarning(new(AppIcons.FILE_TYPE_MISMATCH, extraction.ToExtensionMismatchUserMessage(document.FileName)));
             }
 
+            var description = await guardService.SanitizeNamesAsync(document.DescribeForAI(), promptInjectionScope);
             var fileContent = extraction.Content;
             sb.AppendLineLF($"""
-                           
+
                            ## DOCUMENT {numDocuments}:
-                           File path: {document.FilePath}
+                           {description}
                            Content:
                            ```
                            {fileContent}
@@ -636,7 +643,8 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             {
                 sb.AppendLineLF($"""
 
-                               There are {numImages} image file(s) attached as source material.
+                               There are {numImages} image file(s) attached as source material,
+                               {IMAGE_FORMS}.
                                Please consider them as documents as well and use them to
                                answer accordingly, but never place them on a slide.
 
@@ -646,7 +654,8 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             {
                 sb.AppendLineLF($"""
 
-                               Additionally, there are {numImages} image file(s) attached as source material.
+                               Additionally, there are {numImages} image file(s) attached as source material,
+                               {IMAGE_FORMS}.
                                Please consider them as documents as well and use them to
                                answer accordingly, but never place them on a slide.
 
@@ -679,6 +688,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         var plannedTemplatePath = this.template is null ? string.Empty : this.templatePath;
         var chosenTemplateSlideUses = this.ChosenTemplateSlideUses;
         var chosenLayouts = this.ChosenLayoutsOfTemplate;
+        var placeholders = catalog.PlaceholdersFor(chosenTemplateSlideUses, this.footerText);
         var imageAttachments = this.PicturesOfRequest();
 
         //
@@ -690,8 +700,10 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         var firstLibraryNumber = imageAttachments.Count + 1;
         var libraryPictures = new LibraryPictures(library.Pictures.Count, library.Pictures.Select((picture, index) => (Picture: picture, Number: firstLibraryNumber + index)).Where(entry => entry.Picture.IsIcon).Select(entry => entry.Number).ToHashSet());
         this.planningLibrary = library;
+        this.planningPlaceholders = placeholders;
         this.CreateChatThread();
         this.planningLibrary = PictureLibraryContent.NONE;
+        this.planningPlaceholders = [];
 
         //
         // One report for the whole request: reading twenty documents must produce one dialog
@@ -701,11 +713,13 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         string documentContent;
         string layouts;
         string templateSlides;
+        string pictures;
         string pictureLibrary;
         var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
         await using (var promptInjectionScope = guardService.BeginAction())
         {
-            documentContent = await this.PromptLoadDocumentsContent(promptInjectionScope);
+            documentContent = await this.PromptLoadDocumentsContent(guardService, promptInjectionScope);
+            pictures = await PromptPictureListAsync(guardService, promptInjectionScope, imageAttachments, this.AttachedImageService.Check(this.ProviderSettings, this.RestrictionsOfForm, this.Component).Delivery);
             layouts = await PromptLayoutsAsync(guardService, promptInjectionScope, catalog, plannedTemplatePath);
             templateSlides = await PromptTemplateSlidesAsync(guardService, promptInjectionScope, catalog, plannedTemplatePath, chosenTemplateSlideUses);
             pictureLibrary = await PromptPictureLibraryAsync(guardService, promptInjectionScope, library, firstLibraryNumber, this.pictureLibraryPath);
@@ -726,16 +740,18 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
              
              {documentContent}
              {layouts}
-             {PromptPictureList(imageAttachments, this.ProviderSettings.SupportsImageInput())}
+             {pictures}
              {pictureLibrary}
              {templateSlides}
+             {PromptPlaceholderList(placeholders)}
          """;
 
         //
         // The pictures for the slides come first, in the order of PICTURES, so that the LLM can tell
-        // them from the images of the source material which follow:
+        // them from the images of the source material which follow. A repair round sends them again, but
+        // their descriptions are stored by then, so no model looks at them twice:
         //
-        var time = this.AddUserRequest(request, hideContentFromUser: true, [..imageAttachments, ..this.SourceImagesOfRequest()]);
+        var time = this.AddUserRequest(request, hideContentFromUser: true, imageQuestion: this.BuildImageQuestion(), [..imageAttachments, ..this.SourceImagesOfRequest()]);
 
         this.planningStep = PlanningStep.PLANNING;
         var answer = await this.AddAIResponseAsync(time, hideContentFromUser: true);
@@ -744,7 +760,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
         if (string.IsNullOrWhiteSpace(answer))
             return;
 
-        var (deck, issues) = this.CheckAnswer(answer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts);
+        var (deck, issues) = this.CheckAnswer(answer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts, placeholders);
         var neededRepairRound = deck is null || issues.Count > 0;
         if (neededRepairRound)
         {
@@ -756,7 +772,7 @@ public partial class SlideAssistant : AssistantBaseCore<SettingsDialogSlideBuild
             var repairTime = this.AddUserRequest(RepairPromptOf(issues), hideContentFromUser: true);
             this.planningStep = PlanningStep.REPAIRING;
             var repairedAnswer = await this.AddAIResponseAsync(repairTime, hideContentFromUser: true);
-            var (repairedDeck, repairedIssues) = string.IsNullOrWhiteSpace(repairedAnswer) ? new CheckedAnswer(null, issues) : this.CheckAnswer(repairedAnswer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts);
+            var (repairedDeck, repairedIssues) = string.IsNullOrWhiteSpace(repairedAnswer) ? new CheckedAnswer(null, issues) : this.CheckAnswer(repairedAnswer, catalog, imageAttachments.Count, libraryPictures, chosenTemplateSlideUses, chosenLayouts, placeholders);
             if (repairedDeck is not null)
             {
                 answer = repairedAnswer;

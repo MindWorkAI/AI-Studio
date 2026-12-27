@@ -118,7 +118,7 @@ internal static class TestTemplate
                 var relationshipId = $"rId{index + 2}";
                 var layoutPart = masterPart.AddNewPart<SlideLayoutPart>(relationshipId);
                 layoutPart.SlideLayout = new P.SlideLayout(
-                    new P.CommonSlideData(ShapeTreeOf(layouts[index].Placeholders)) { Name = layouts[index].Name },
+                    new P.CommonSlideData(WithTextBoxes(ShapeTreeOf(layouts[index].Placeholders), layouts[index].Placeholders.Length, layouts[index].TextBoxes)) { Name = layouts[index].Name },
                     new P.ColorMapOverride(new A.MasterColorMapping()));
 
                 layoutPart.AddPart(masterPart);
@@ -127,10 +127,10 @@ internal static class TestTemplate
             }
 
             masterPart.SlideMaster = new P.SlideMaster(
-                new P.CommonSlideData(ShapeTreeOf([
+                new P.CommonSlideData(WithTextBoxes(ShapeTreeOf([
                     new TestPlaceholder(P.PlaceholderValues.Title, null, MASTER_TITLE_BOUNDS),
                     new TestPlaceholder(P.PlaceholderValues.Body, 1, MASTER_BODY_BOUNDS),
-                ])),
+                ]), 2, options.MasterTextBoxes)),
                 new P.ColorMap
                 {
                     Background1 = A.ColorSchemeIndexValues.Light1,
@@ -280,7 +280,21 @@ internal static class TestTemplate
             new P.GroupShapeProperties(new A.TransformGroup()));
 
         for (var index = 0; index < placeholders.Count; index++)
-            shapeTree.Append(ShapeOf((uint)index + 2, placeholders[index], texts?[index] ?? string.Empty));
+            shapeTree.Append(ShapeOf((uint)index + 2, placeholders[index], texts?[index] ?? placeholders[index].PromptText));
+
+        return shapeTree;
+    }
+
+    /// <summary>
+    /// Adds text boxes to the shape tree of a layout or a master, behind its placeholders.
+    /// </summary>
+    /// <param name="shapeTree">The shape tree.</param>
+    /// <param name="placeholderCount">How many placeholders it holds, whose IDs the text boxes follow.</param>
+    /// <param name="textBoxes">The text boxes.</param>
+    private static P.ShapeTree WithTextBoxes(P.ShapeTree shapeTree, int placeholderCount, IReadOnlyList<TestTextBox> textBoxes)
+    {
+        for (var index = 0; index < textBoxes.Count; index++)
+            shapeTree.Append(TestElement.TextBoxShape((uint)(placeholderCount + 2 + index), textBoxes[index].Bounds, textBoxes[index].Text));
 
         return shapeTree;
     }
@@ -326,7 +340,20 @@ internal static class TestTemplate
 /// <param name="ExampleSlides">How many sample slides the template carries, grouped into one section.</param>
 /// <param name="AsTemplate">Whether the file is a template (.potx) rather than a presentation.</param>
 /// <param name="Slides">The slides with content the template carries after the sample slides.</param>
-internal sealed record TestTemplateOptions(int ExampleSlides = 0, bool AsTemplate = false, IReadOnlyList<TestSlide>? Slides = null);
+internal sealed record TestTemplateOptions(int ExampleSlides = 0, bool AsTemplate = false, IReadOnlyList<TestSlide>? Slides = null)
+{
+    /// <summary>
+    /// The text boxes of the slide master, which every slide shows.
+    /// </summary>
+    public IReadOnlyList<TestTextBox> MasterTextBoxes { get; init; } = [];
+}
+
+/// <summary>
+/// A text box of a slide master or a slide layout, e.g., with the name of a project, which every slide on it shows.
+/// </summary>
+/// <param name="Bounds">Where the text box sits.</param>
+/// <param name="Text">Its text, in one run.</param>
+internal sealed record TestTextBox(SlotBounds Bounds, string Text);
 
 /// <summary>
 /// A slide of a test template, based on one of its layouts.
@@ -402,7 +429,12 @@ internal sealed record TestElement(Func<uint, SlidePart, OpenXmlElement> Create)
     /// <param name="bounds">Where the text box sits.</param>
     /// <param name="text">Its text.</param>
     /// <param name="fill">The color it is filled with, e.g., "4472C4" for a heading copied from a colored placeholder; null for none.</param>
-    public static TestElement TextBox(SlotBounds bounds, string text, string? fill = null) => new((id, _) =>
+    public static TestElement TextBox(SlotBounds bounds, string text, string? fill = null) => new((id, _) => TextBoxShape(id, bounds, text, fill));
+
+    /// <summary>
+    /// The shape of a text box with the given ID, e.g., for a slide master or a slide layout.
+    /// </summary>
+    public static P.Shape TextBoxShape(uint id, SlotBounds bounds, string text, string? fill = null)
     {
         var properties = new P.ShapeProperties(TransformOf(bounds), new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle });
         if (fill is not null)
@@ -415,7 +447,7 @@ internal sealed record TestElement(Func<uint, SlidePart, OpenXmlElement> Create)
                 new P.ApplicationNonVisualDrawingProperties()),
             properties,
             new P.TextBody(new A.BodyProperties(), new A.ListStyle(), new A.Paragraph(new A.Run(new A.Text(text)))));
-    });
+    }
 
     /// <summary>
     /// A filled rectangle without text, e.g., a colored area behind a chart.
@@ -571,13 +603,24 @@ internal sealed record TestElement(Func<uint, SlidePart, OpenXmlElement> Create)
 /// <summary>
 /// A slide layout of a test template.
 /// </summary>
-internal sealed record TestLayout(string Name, params TestPlaceholder[] Placeholders);
+internal sealed record TestLayout(string Name, params TestPlaceholder[] Placeholders)
+{
+    /// <summary>
+    /// The text boxes of the layout, which every slide on it shows.
+    /// </summary>
+    public IReadOnlyList<TestTextBox> TextBoxes { get; init; } = [];
+}
 
 /// <summary>
 /// A placeholder of a test layout; without bounds, it takes the place of the master placeholder.
 /// </summary>
 internal sealed record TestPlaceholder(P.PlaceholderValues? Type, uint? Index = null, SlotBounds? Bounds = null, int? FontSize = null)
 {
+    /// <summary>
+    /// The text the placeholder shows on its layout until a slide fills it, e.g., "Click to add text"; empty for none.
+    /// </summary>
+    public string PromptText { get; init; } = string.Empty;
+
     public static TestPlaceholder Title() => new(P.PlaceholderValues.Title);
 
     public static TestPlaceholder Subtitle(SlotBounds bounds) => new(P.PlaceholderValues.SubTitle, 1, bounds);

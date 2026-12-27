@@ -43,8 +43,9 @@ internal static class MailDraftSync
     /// Decides what to do about drafts which may have changed since the last complete sync.
     /// </summary>
     /// <remarks>
-    /// A refused sign-in is reported anyway, and a sync would not sign in. A first sync which is
-    /// still running gets a follow-up, since it may have looked at the drafts before the change.
+    /// A refused sign-in is reported anyway, and a sync would not sign in. The same holds for updates
+    /// which the user paused: no sync runs until the user resumes them. A first sync which is still
+    /// running gets a follow-up, since it may have looked at the drafts before the change.
     /// </remarks>
     /// <param name="asksForDrafts">Whether the tool asks for drafts, see AsksForDrafts.</param>
     /// <param name="automaticRefresh">Whether the user lets the data sources refresh on their own.</param>
@@ -53,7 +54,7 @@ internal static class MailDraftSync
     /// <returns>What to do.</returns>
     public static MailDraftSyncDecision Decide(bool asksForDrafts, bool automaticRefresh, MailboxCoverage coverage, DateTimeOffset now)
     {
-        if (!asksForDrafts || coverage.SignInRefusedAtUtc is not null)
+        if (!asksForDrafts || coverage.SignInRefusedAtUtc is not null || coverage.UpdatesPausedSinceUtc is not null)
             return MailDraftSyncDecision.NOT_NEEDED;
 
         if (coverage.LastCompleteSyncUtc is { } lastSync && now - lastSync < CURRENT_FOR)

@@ -41,4 +41,24 @@ public sealed class RetrievedWebPage
     /// address of an intranet page does not reach a less trusted provider either.
     /// </remarks>
     public bool ReachedNonPublicAddress { get; init; }
+
+    /// <summary>
+    /// For a document: whether its text ends at the character limit of WebDocumentOptions while the
+    /// document goes on.
+    /// </summary>
+    public bool IsCutAtCharacterLimit { get; init; }
+
+    /// <summary>
+    /// For a document: whether parts of it, such as single pages, could not be read.
+    /// </summary>
+    public bool HasUnreadableParts { get; init; }
+
+    /// <summary>
+    /// For a document whose file the caller asked to keep, see WebDocumentOptions.KeepFile: the file it was downloaded
+    /// to, in the temporary folder of AI Studio and without an extension. Null otherwise.
+    /// </summary>
+    /// <remarks>
+    /// The caller owns the file and has to delete it once it does not keep it.
+    /// </remarks>
+    public string? DocumentPath { get; init; }
 }

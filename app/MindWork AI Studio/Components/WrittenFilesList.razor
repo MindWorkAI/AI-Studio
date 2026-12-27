@@ -1,0 +1,37 @@
+@inherits MSGComponentBase
+
+@* Looks like the list of the sources above it, see SourcesList. *@
+<div class="mud-markdown-body">
+    <MudText Typo="Typo.h5">
+        @T("Files the AI wrote")
+    </MudText>
+    <ul>
+        @foreach (var file in this.Files)
+        {
+            <li @key="@file.Path" class="source-entry">
+                <div class="source-entry-title">
+                    @if (this.CanBeOpened(file))
+                    {
+                        <MudTooltip Text="@FileActions.GetOpenTooltip(null, false)" Placement="Placement.Top" RootClass="d-inline">
+                            <MudLink Typo="Typo.body1" OnClick="@(() => this.Open(file))">
+                                @file.Path
+                            </MudLink>
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body1" Inline="true">
+                            @file.Path
+                        </MudText>
+                    }
+                    <MudText Typo="Typo.body2" Inline="true">
+                        @($" ({file.SizeBytes.FileSize()})")
+                    </MudText>
+                </div>
+                <div class="source-entry-actions">
+                    <FileActions Path="@file.Path" ShowOpen="@false" TooltipPlacement="Placement.Left" OnExistenceChecked="@(exists => this.NoteExistence(file, exists))"/>
+                </div>
+            </li>
+        }
+    </ul>
+</div>

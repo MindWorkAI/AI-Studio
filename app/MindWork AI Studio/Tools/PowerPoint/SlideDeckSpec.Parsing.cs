@@ -69,8 +69,33 @@ internal sealed partial record SlideDeckSpec
             return false;
         }
 
-        spec = new SlideDeckSpec(Clean(deck.Title), (deck.Slides ?? []).OfType<SlideDto>().Select(ToSlide).ToList());
+        spec = new SlideDeckSpec(Clean(deck.Title), (deck.Slides ?? []).OfType<SlideDto>().Select(ToSlide).ToList())
+        {
+            Placeholders = ToPlaceholders(deck.Placeholders),
+        };
+
         return true;
+    }
+
+    /// <summary>
+    /// The values of the placeholders, by their names: a list as one entry per line, any other value as its text.
+    /// </summary>
+    /// <remarks>
+    /// A name which the model wrote twice, apart from spaces around it, keeps its first value.
+    /// </remarks>
+    private static Dictionary<string, string> ToPlaceholders(Dictionary<string, JsonElement>? placeholders)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (name, value) in placeholders ?? [])
+        {
+            var text = value.ValueKind is JsonValueKind.Array
+                ? string.Join('\n', value.EnumerateArray().Select(TextOf).Where(entry => entry.Length > 0))
+                : TextOf(value).ReplaceLineEndings("\n");
+
+            values.TryAdd(Clean(name), text);
+        }
+
+        return values;
     }
 
     private static SlideSpec ToSlide(SlideDto slide) => new(
@@ -168,6 +193,8 @@ internal sealed partial record SlideDeckSpec
         public string? Title { get; set; }
 
         public List<SlideDto?>? Slides { get; set; }
+
+        public Dictionary<string, JsonElement>? Placeholders { get; set; }
     }
 
     internal sealed class SlideDto

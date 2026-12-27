@@ -4,8 +4,9 @@ namespace AIStudio.Tools.DocumentSegments;
 /// What became of a segment, and its new text.
 /// </summary>
 /// <param name="Status">What became of the segment.</param>
-/// <param name="Text">The new text with tags, as the model wrote it; null unless the segment was transformed.</param>
-public readonly record struct SegmentOutcome(SegmentStatus Status, string? Text)
+/// <param name="Text">The new text with tags, as the model wrote it, and with a notice in place of each suspicious passage; null unless the segment was transformed.</param>
+/// <param name="WithNotices">The text of the document with a notice in place of each suspicious passage, which the new document gets when there is no new text; null when the prompt injection filter found nothing suspicious.</param>
+public readonly record struct SegmentOutcome(SegmentStatus Status, string? Text, TaggedText? WithNotices = null)
 {
     /// <summary>
     /// A segment a model worked on.
@@ -16,11 +17,6 @@ public readonly record struct SegmentOutcome(SegmentStatus Status, string? Text)
     /// </remarks>
     /// <param name="text">The new text with tags.</param>
     public static SegmentOutcome Transformed(string text) => new(SegmentStatus.TRANSFORMED, text);
-
-    /// <summary>
-    /// A segment which the prompt injection filter kept from the model.
-    /// </summary>
-    public static readonly SegmentOutcome FILTERED = new(SegmentStatus.FILTERED, null);
 
     /// <summary>
     /// A segment for which no model delivered a result.

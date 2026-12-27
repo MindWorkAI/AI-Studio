@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Databases.IndexStore;
 using AIStudio.Tools.Mail;
@@ -45,6 +47,40 @@ public sealed class MailDraftSyncTests : ToolRegistryTestBase
     [Test]
     public void ARefusedSignInIsNeverTriedOnTheWay() =>
         Assert.That(MailDraftSync.Decide(true, true, Coverage(NOW.AddHours(-1), NOW.AddMinutes(-30)), NOW), Is.EqualTo(MailDraftSyncDecision.NOT_NEEDED), "Every refused attempt brings the account of the user closer to being locked.");
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void PausedUpdatesAreNotSyncedOnTheWay(bool automaticRefresh) =>
+        Assert.That(MailDraftSync.Decide(true, automaticRefresh, Coverage(NOW.AddHours(-1), signInRefusedAtUtc: null, updatesPausedSinceUtc: NOW.AddHours(-1)), NOW), Is.EqualTo(MailDraftSyncDecision.NOT_NEEDED), "The user paused the updates on purpose, and the automatic refresh has nothing to do with it.");
+
+    [Test]
+    public void AModelLearnsOnceThatTheUpdatesArePaused()
+    {
+        var coverage = Coverage(NOW.AddHours(-1), signInRefusedAtUtc: null, updatesPausedSinceUtc: NOW.AddHours(-1));
+        var description = new JsonObject();
+        var issues = new JsonArray();
+
+        MailToolResults.DescribeCoverage(description, issues, coverage, TimeZoneInfo.Utc);
+        MailDraftSync.Describe(description, issues, MailDraftSync.Decide(true, false, coverage, NOW));
+
+        var texts = issues.Select(issue => issue!.GetValue<string>()).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(texts, Has.Exactly(1).Contains("paused the updates"));
+            Assert.That(texts, Has.None.Contains("switched off"), "Syncing by hand does nothing while the updates are paused.");
+        }
+    }
+
+    [Test]
+    public async Task APausedMailboxIsNotSynced()
+    {
+        this.SettingsManager.ConfigurationData.Mailboxes.Add(WORK with { UpdatesPausedSinceUtc = NOW });
+        this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_RAG_2024);
+        this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_MAILBOXES_2026);
+        using var service = this.CreateService();
+
+        Assert.That(await service.RequestMailboxSyncAsync(WORK.Id), Is.False);
+    }
 
     [Test]
     public void TheDraftsAreAskedForByTheSpecialFolderOrByTheirPath()
@@ -105,7 +141,7 @@ public sealed class MailDraftSyncTests : ToolRegistryTestBase
 
     private static bool AsksForDrafts(MailConditions conditions, IReadOnlyList<MailFolderRecord> folders) => MailDraftSync.AsksForDrafts(conditions, conditions.ForMailbox(folders), folders);
 
-    private static MailboxCoverage Coverage(DateTimeOffset? lastCompleteSyncUtc, DateTimeOffset? signInRefusedAtUtc) => new(null, lastCompleteSyncUtc, signInRefusedAtUtc, null, FOLDERS);
+    private static MailboxCoverage Coverage(DateTimeOffset? lastCompleteSyncUtc, DateTimeOffset? signInRefusedAtUtc, DateTimeOffset? updatesPausedSinceUtc = null) => new(null, lastCompleteSyncUtc, signInRefusedAtUtc, updatesPausedSinceUtc, null, FOLDERS);
 
     private static MailFolderRecord Folder(string path, MailFolderSpecialUse specialUse = MailFolderSpecialUse.NONE) => new(path, specialUse, 1, null, null, null, null, null);
 

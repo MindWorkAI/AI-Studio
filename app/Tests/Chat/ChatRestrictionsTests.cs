@@ -2,6 +2,8 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools;
+using AIStudio.Tools.Services;
 using AIStudio.Tools.Web;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -185,6 +187,53 @@ public sealed class ChatRestrictionsTests
         }
     }
 
+    /// <remarks>
+    /// Each kind of provider the check does not know counts as one without any confidence, which would keep every
+    /// recording from being transcribed as soon as a chat demands something.
+    /// </remarks>
+    [Test]
+    public void ATranscriptionProviderHasToMeetTheSameDemands()
+    {
+        var cloudProvider = this.AddTranscriptionProvider(CLOUD_PROVIDER_ID, LLMProviders.OPEN_AI, isSelfHosted: false);
+        var selfHostedProvider = this.AddTranscriptionProvider(SELF_HOSTED_PROVIDER_ID, LLMProviders.SELF_HOSTED, isSelfHosted: true);
+        var onlySelfHosted = ChatRestrictions.NONE with { DataSecurity = DataSourceSecurity.SELF_HOSTED };
+        this.settingsManager.ConfigurationData.Confidence.ConfidenceScheme = ConfidenceSchemes.CUSTOM;
+        this.settingsManager.ConfigurationData.Confidence.CustomConfidenceScheme[LLMProviders.OPEN_AI] = ConfidenceLevel.MEDIUM;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ChatRestrictions.NONE.IsLLMProviderAllowed(cloudProvider), Is.True);
+            Assert.That((ChatRestrictions.NONE with { ProviderConfidence = ConfidenceLevel.MEDIUM }).IsLLMProviderAllowed(cloudProvider), Is.True);
+            Assert.That((ChatRestrictions.NONE with { ProviderConfidence = ConfidenceLevel.HIGH }).IsLLMProviderAllowed(cloudProvider), Is.False);
+            Assert.That(onlySelfHosted.IsLLMProviderAllowed(cloudProvider), Is.False);
+            Assert.That(onlySelfHosted.IsLLMProviderAllowed(selfHostedProvider), Is.True);
+        }
+
+        this.settingsManager.ConfigurationData.App.ProhibitedProviders.Add(LLMProviders.OPEN_AI);
+
+        Assert.That(ChatRestrictions.NONE.IsLLMProviderAllowed(cloudProvider), Is.False, "A prohibited provider hears nothing, whatever the chat demands.");
+    }
+
+    [Test]
+    public void OnlyATranscriptionProviderWhichMeetsTheDemandsHearsARecordingOfAChat()
+    {
+        var provider = this.AddTranscriptionProvider(CLOUD_PROVIDER_ID, LLMProviders.OPEN_AI, isSelfHosted: false);
+        this.settingsManager.ConfigurationData.Confidence.ConfidenceScheme = ConfidenceSchemes.CUSTOM;
+        this.settingsManager.ConfigurationData.Confidence.CustomConfidenceScheme[LLMProviders.OPEN_AI] = ConfidenceLevel.MEDIUM;
+
+        // Finding the provider reads only the settings, so the other services stay out of this test:
+        using var transcriptionService = new MediaTranscriptionService(null!, this.settingsManager, null!, [], NullLogger<MediaTranscriptionService>.Instance);
+        var nobodyChoseIt = transcriptionService.GetUsableProvider(ChatRestrictions.NONE);
+        this.settingsManager.ConfigurationData.App.UseTranscriptionProvider = provider.Id;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(nobodyChoseIt, Is.Null);
+            Assert.That(transcriptionService.GetUsableProvider(ChatRestrictions.NONE with { ProviderConfidence = ConfidenceLevel.MEDIUM }), Is.EqualTo(provider));
+            Assert.That(transcriptionService.GetUsableProvider(ChatRestrictions.NONE with { ProviderConfidence = ConfidenceLevel.HIGH }), Is.Null);
+        }
+    }
+
     [Test]
     public void AChatAndItsRestrictionsAllowTheSameProviders()
     {
@@ -220,5 +269,12 @@ public sealed class ChatRestrictionsTests
         var providers = this.settingsManager.ConfigurationData.Providers;
         providers.Add(new((uint)providers.Count + 1, id, $"Instance {providers.Count + 1}", llmProvider, new("test-model", null), isSelfHosted));
         return this.settingsManager.GetProviderById(id);
+    }
+
+    private TranscriptionProvider AddTranscriptionProvider(string id, LLMProviders llmProvider, bool isSelfHosted)
+    {
+        var provider = new TranscriptionProvider { Id = id, UsedLLMProvider = llmProvider, IsSelfHosted = isSelfHosted };
+        this.settingsManager.ConfigurationData.TranscriptionProviders.Add(provider);
+        return provider;
     }
 }

@@ -30,6 +30,7 @@ namespace AIStudio.Settings;
 [JsonSerializable(typeof(DataV4))]
 [JsonSerializable(typeof(DataV5))]
 [JsonSerializable(typeof(DataV6))]
+[JsonSerializable(typeof(DataV7))]
 [JsonSerializable(typeof(ISet<string>))]
 [JsonSerializable(typeof(ISet<PreviewFeatures>))]
 [JsonSerializable(typeof(ISet<LLMProviders>))]

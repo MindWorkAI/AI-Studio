@@ -30,4 +30,14 @@ public interface IResponseStreamLine : IAnnotationStreamLine
     /// </remarks>
     /// <returns>The usage, or TokenUsage.UNKNOWN when the line carries none.</returns>
     public TokenUsage GetUsage() => TokenUsage.UNKNOWN;
+
+    /// <summary>
+    /// Gets why the provider ended the answer before the model was done with it.
+    /// </summary>
+    /// <remarks>
+    /// The line stating it often carries no content of its own, so whoever reads the stream asks for it even when
+    /// ContainsContent says no.
+    /// </remarks>
+    /// <returns>The early end, or null when the line states none.</returns>
+    public EarlyAnswerEnd? GetEarlyEnd() => null;
 }

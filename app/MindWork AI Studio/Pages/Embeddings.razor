@@ -72,6 +72,13 @@
                                     <MudIconButton Icon="@AppIcons.REFRESH" Color="Color.Info" Size="Size.Small" OnClick="@(async () => await this.RefreshDataSource(status))" />
                                 </MudTooltip>
                             }
+                            @if (this.TryGetPausable(status, out var areUpdatesPaused))
+                            {
+                                @* The same as the refresh button above: a click opens or closes the panel as well. *@
+                                <MudTooltip Text="@(areUpdatesPaused ? T("Resume the updates of this data source") : T("Pause the updates of this data source"))">
+                                    <MudIconButton Icon="@(areUpdatesPaused ? AppIcons.RESUME : AppIcons.PAUSE)" Color="Color.Primary" Size="Size.Small" OnClick="@(async () => await this.SetUpdatesPaused(status, !areUpdatesPaused))" />
+                                </MudTooltip>
+                            }
                             @if (this.CanRepair(status))
                             {
                                 <MudTooltip Text="@T("Repair this data source by indexing it anew")">
@@ -87,6 +94,26 @@
                             <MudText Typo="Typo.body2">
                                 @this.GetProgressText(status)
                             </MudText>
+
+                            @if (status is { State: DataSourceEmbeddingState.PAUSED, PausedSinceUtc: { } pausedSinceUtc })
+                            {
+                                <MudText Typo="Typo.body2">
+                                    @this.GetPausedText(pausedSinceUtc)
+                                </MudText>
+                            }
+                            else if (status is { State: DataSourceEmbeddingState.PAUSED, PauseReason: DataSourceUpdatesPause.OTHER_GIT_BRANCH or DataSourceUpdatesPause.GIT_AT_WORK })
+                            {
+                                <MudText Typo="Typo.body2">
+                                    @this.GetGitPausedText(status.PauseReason)
+                                </MudText>
+                            }
+
+                            @if (this.CannotWatch(status))
+                            {
+                                <MudJustifiedText Typo="Typo.body2">
+                                    @TA("AI Studio cannot watch the folder of this data source for changes, because its file system does not report them. Therefore, AI Studio looks for changes only when it starts and whenever you refresh this data source.")
+                                </MudJustifiedText>
+                            }
 
                             @if (IsMailbox(status))
                             {
@@ -114,6 +141,11 @@
                                 <MudText Typo="Typo.body2">
                                     @this.GetCurrentDocumentText(status)
                                 </MudText>
+                            }
+
+                            @if (status.GitRepositories.Count > 0)
+                            {
+                                <DataSourceGitRepositories DataSourceId="@status.DataSourceId" Repositories="@status.GitRepositories" BranchChosen="@this.ReloadAfterBranchChosen" CanEditDataSource="@this.CanEditDataSource(status)" EditDataSourceRequested="@(async () => await this.EditDataSource(status))"/>
                             }
 
                             @*
@@ -172,7 +204,7 @@
                                                             }
                                                         </MudTd>
                                                         <MudTd Style="white-space: nowrap;">
-                                                            <MudText Typo="Typo.caption">@GetOccurrenceText(context)</MudText>
+                                                            <MudText Typo="Typo.caption">@this.GetOccurrenceText(context)</MudText>
                                                         </MudTd>
                                                         <MudTd>
                                                             @if (CanShowInFileManager(status, context))
@@ -310,15 +342,30 @@
                                     </MudButton>
                                 </MudStack>
                             }
-                            else if (status is { Attention: DataSourceAttention.MASS_REMOVAL_PENDING, PendingRemovalCount: not null })
+                            else if (status is { Attention: DataSourceAttention.MASS_REMOVAL_PENDING, PendingRemovalCount: { } pendingRemovalCount })
                             {
                                 <MudStack Row="@true" Wrap="Wrap.Wrap" Spacing="2">
-                                    <MudButton Variant="Variant.Filled" Color="Color.Warning" StartIcon="@AppIcons.REMOVE_FROM_INDEX" OnClick="@(async () => await this.ApproveMailRemoval(status))">
-                                        @T("Remove them from the index")
+                                    <MudButton Variant="Variant.Filled" Color="Color.Warning" StartIcon="@AppIcons.REMOVE_FROM_INDEX" OnClick="@(async () => await this.ApproveRemoval(status))">
+                                        @this.GetRemovalButtonText(status, pendingRemovalCount)
                                     </MudButton>
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.SETTINGS" OnClick="@(async () => await this.ChangeMailboxSettings(status))">
-                                        @T("Change the settings of the mailbox")
-                                    </MudButton>
+                                    @if (this.TryGetPausable(status, out _))
+                                    {
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.PAUSE" OnClick="@(async () => await this.SetUpdatesPaused(status, true))">
+                                            @T("Pause updates instead")
+                                        </MudButton>
+                                    }
+                                    @if (IsMailbox(status))
+                                    {
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.SETTINGS" OnClick="@(async () => await this.ChangeMailboxSettings(status))">
+                                            @T("Change the settings of the mailbox")
+                                        </MudButton>
+                                    }
+                                    else if (this.CanEditDataSource(status))
+                                    {
+                                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@AppIcons.EDIT" OnClick="@(async () => await this.EditDataSource(status))">
+                                            @T("Edit this data source")
+                                        </MudButton>
+                                    }
                                 </MudStack>
                             }
                             else if (status.Attention is DataSourceAttention.LOCATION_UNREACHABLE && this.CanEditDataSource(status))

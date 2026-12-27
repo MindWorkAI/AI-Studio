@@ -151,6 +151,9 @@ internal static class MailToolResults
         if (coverage.SignInRefusedAtUtc is { } refusedAt)
             issues.Add($"The server of this mailbox refused to let AI Studio sign in at {FormatTime(refusedAt, timeZone)}. Mails which arrived since then are missing until the user enters the current password in the settings of the mailbox.");
 
+        if (coverage.UpdatesPausedSinceUtc is { } pausedAt)
+            issues.Add($"The user paused the updates of this mailbox at {FormatTime(pausedAt, timeZone)}. Mails which arrived since then are missing, and mails changed since then, such as drafts, are outdated, until the user resumes the updates in AI Studio.");
+
         if (coverage.PendingRemovalCount is { } pendingRemovalCount)
             issues.Add($"The index still holds {pendingRemovalCount} mails which a sync would have removed, because they are no longer on the server or no longer within the folders and the period of this mailbox. Some of the mails found or counted may be among them.");
     }
@@ -160,7 +163,7 @@ internal static class MailToolResults
     /// </summary>
     /// <returns>The indices of the folder paths in the texts, at most MAX_LISTED_FOLDERS of them.</returns>
     public static IReadOnlyList<int> RegisterFolderList(MailboxCoverage coverage, DataSourceMailbox mailbox, MailTexts texts) =>
-        coverage.Folders.Take(MAX_LISTED_FOLDERS).Select(folder => texts.Add(folder.Path, mailbox)).ToList();
+        coverage.Folders.Take(MAX_LISTED_FOLDERS).Select(folder => texts.AddName(folder.Path, mailbox)).ToList();
 
     /// <summary>
     /// Lists the folders of a mailbox which has no folder of those the model named, so the model can pick one.

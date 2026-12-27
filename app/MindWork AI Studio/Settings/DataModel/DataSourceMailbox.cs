@@ -54,6 +54,9 @@ public record struct DataSourceMailbox: IIndexedDataSource, ISecretId
     /// </remarks>
     public ConfidenceLevel ConfidenceLevel { get; set; } = ConfidenceLevel.NONE;
 
+    /// <inheritdoc />
+    public DateTimeOffset? UpdatesPausedSinceUtc { get; set; }
+
     /// <summary>
     /// The host name of the IMAP server, e.g., imap.example.org.
     /// </summary>

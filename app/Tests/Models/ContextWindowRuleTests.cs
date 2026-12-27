@@ -38,6 +38,7 @@ public sealed class ContextWindowRuleTests
     [TestCase(LLMProviders.ANTHROPIC, "claude-3-5-sonnet-latest", 200_000)]
     [TestCase(LLMProviders.ANTHROPIC, "claude-sonnet-4-0", 200_000)]
     [TestCase(LLMProviders.ANTHROPIC, "claude-haiku-4-5-20251001", 200_000)]
+    [TestCase(LLMProviders.ANTHROPIC, "claude-haiku-5-5", 1_000_000)]
     [TestCase(LLMProviders.ANTHROPIC, "claude-opus-5", 1_000_000)]
     [TestCase(LLMProviders.ANTHROPIC, "claude-sonnet-5", 1_000_000)]
     [TestCase(LLMProviders.ANTHROPIC, "claude-fable-5-1", 1_000_000)]

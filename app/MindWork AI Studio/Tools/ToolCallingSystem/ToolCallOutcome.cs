@@ -1,6 +1,8 @@
+using AIStudio.Chat;
 using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -55,7 +57,33 @@ public sealed record ToolCallOutcome(string Content, ToolInvocationTrace Trace)
     /// ChatThread.IsWebAddressGivenToTheModel. A tool which repeats its arguments would otherwise
     /// turn any address the model makes up into one a tool returned: Semantic Search, for one,
     /// returns its query. Found where the arguments are still at hand in full, because the trace
-    /// hides the sensitive ones.
+    /// hides the sensitive ones. Empty for a result whose addresses count as written by a model, see
+    /// ToolExecutionResult.WebAddressesCountAsGiven.
     /// </remarks>
     public IReadOnlyCollection<string> ReturnedWebAddresses { get; init; } = [];
+
+    /// <summary>
+    /// The files the question of the answer gets once the answer ends, see ToolExecutionResult.Attachments.
+    /// </summary>
+    public IReadOnlyList<ManagedAttachment> Attachments { get; init; } = [];
+
+    /// <summary>
+    /// What the model knows of the files of the user once it read the result, see ToolExecutionResult.KnownFileContents.
+    /// </summary>
+    public IReadOnlyList<KnownFileContent> KnownFileContents { get; init; } = [];
+
+    /// <summary>
+    /// The tools the model gets to know with the result, see ToolExecutionResult.LoadedToolIds.
+    /// </summary>
+    public IReadOnlyList<string> LoadedToolIds { get; init; } = [];
+
+    /// <summary>
+    /// How many characters of the result count against ToolSelectionRules.MAX_TOOL_RESULT_CHARACTERS.
+    /// </summary>
+    /// <remarks>
+    /// None for a result which brings a whole document the chat attaches: the tool measured it against the room left
+    /// in the context window, see ContextWindowRoom, and the model may still call other tools afterward. A result
+    /// which the tool cut to its own limit counts in full.
+    /// </remarks>
+    public long ResultBudgetCharacters => this.Attachments.Count > 0 ? 0 : this.Content.Length;
 }

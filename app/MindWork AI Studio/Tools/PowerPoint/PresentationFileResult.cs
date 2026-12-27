@@ -8,6 +8,12 @@ namespace AIStudio.Tools.PowerPoint;
 internal sealed record PresentationFileResult(bool IsWritten, IReadOnlyList<int> SkippedPictures)
 {
     /// <summary>
+    /// The names of the placeholders of AI Studio which the slides would show but which got no value, e.g.,
+    /// "project.name". They went, so that the slide show does not show them.
+    /// </summary>
+    public IReadOnlyList<string> UnfilledPlaceholders { get; init; } = [];
+
+    /// <summary>
     /// The template changed since the slides were planned, and they no longer fit it, or it changed while the presentation
     /// was written. Nothing was written.
     /// </summary>

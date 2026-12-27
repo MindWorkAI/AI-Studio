@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AIStudio.Provider.Anthropic;
 
@@ -18,4 +19,14 @@ public sealed record AnthropicTool
     public bool Strict { get; set; }
 
     public JsonElement InputSchema { get; set; }
+
+    /// <summary>
+    /// Whether the model sees the tool only once the result of another tool refers to it.
+    /// </summary>
+    /// <remarks>
+    /// Only sent when true, so that a request without such tools stays as it was before they existed. Models
+    /// before Claude 4.5 do not know the field, see ToolLoading.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DeferLoading { get; set; }
 }

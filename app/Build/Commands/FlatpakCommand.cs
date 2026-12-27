@@ -449,7 +449,7 @@ public sealed partial class FlatpakCommand
     /// <returns>The absolute path of the folder, or null when it cannot be used.</returns>
     private static string? PrepareOutputDirectory(string output)
     {
-        var outputDirectory = Path.GetFullPath(ExpandHomeDirectory(output));
+        var outputDirectory = Path.GetFullPath(Environment.ExpandHomeDirectory(output));
         var repositoryDirectory = Environment.GetRepositoryDirectory();
         var relativePath = Path.GetRelativePath(repositoryDirectory, outputDirectory);
         var isOutsideRepository = Path.IsPathRooted(relativePath) || relativePath == ".." || relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
@@ -470,18 +470,6 @@ public sealed partial class FlatpakCommand
             Console.WriteLine($"- Error: Could not create the output folder '{outputDirectory}': {exception.Message}");
             return null;
         }
-    }
-
-    private static string ExpandHomeDirectory(string path)
-    {
-        var homeDirectory = global::System.Environment.GetFolderPath(global::System.Environment.SpecialFolder.UserProfile);
-        if (path == "~")
-            return homeDirectory;
-
-        if (path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith(@"~\", StringComparison.Ordinal))
-            return Path.Join(homeDirectory, path[2..]);
-
-        return path;
     }
 
     private static async Task<FlatpakArchitecture> DetermineArchitectureAsync(string workingDirectory, string? architectureName)

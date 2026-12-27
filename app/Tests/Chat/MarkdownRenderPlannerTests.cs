@@ -1,4 +1,5 @@
 using AIStudio.Chat;
+using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tests.Chat;
 
@@ -107,6 +108,14 @@ public sealed class MarkdownRenderPlannerTests
     public void TheThinkingOfAModelIsNotShown()
     {
         Assert.That(Parts("<think>Let me see.</think>\n\nThe answer."), Is.EqualTo(new[] { "MARKDOWN: The answer." }));
+    }
+
+    [Test]
+    public void ANoteOfAIStudioWrittenByTheModelIsNotShown()
+    {
+        var text = $"{ToolCallHistoryNote.START_TAG}\nTool calls:\n- web_search {{\"query\":\"weather\"}}\n{ToolCallHistoryNote.END_TAG}\n\nThe answer.";
+
+        Assert.That(Parts(text), Is.EqualTo(new[] { "MARKDOWN: The answer." }), "Also an answer stored with such a note shows without it.");
     }
 
     [TestCase("")]

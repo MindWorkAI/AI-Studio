@@ -1,0 +1,19 @@
+@inherits MSGComponentBase
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudJustifiedText Typo="Typo.body1">
+                @TA("AI Studio checks whether the embedding provider computes the same digital fingerprints (vectors) as those stored for your data sources. Where it does, everything prepared for them stays, and nothing has to be prepared again. For this, some of their stored texts go to the embedding provider.")
+            </MudJustifiedText>
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary"/>
+            <MudJustifiedText Typo="Typo.body2">
+                @this.ProgressMessage
+            </MudJustifiedText>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@this.Skip" Variant="Variant.Filled" Disabled="@this.isSkipping">
+            @T("Skip the comparison")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

@@ -16,4 +16,5 @@ namespace AIStudio.Tools.Databases.IndexStore;
 /// <param name="EmbeddingSignature">Identifies the embedding configuration the stored vectors belong to.</param>
 /// <param name="SourceHash">The hash of the data source as a whole, written when a run completes.</param>
 /// <param name="VectorSize">The dimension of the stored vectors.</param>
-public sealed record DataSourceIndexState(string EmbeddingProviderId, string EmbeddingSignature, string SourceHash, int VectorSize);
+/// <param name="ChunkingSignature">How the stored chunks were cut, cf. DataSourceEmbeddingService.BuildChunkingSignature, or null when unknown.</param>
+public sealed record DataSourceIndexState(string EmbeddingProviderId, string EmbeddingSignature, string SourceHash, int VectorSize, string? ChunkingSignature = null);

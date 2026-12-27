@@ -134,6 +134,37 @@ public sealed class DataSourceEmbeddingHealthTests
         }
     }
 
+    [Test]
+    public void APausedDataSourceStaysHealthyAndSettled()
+    {
+        var paused = Status("paused", DataSourceEmbeddingState.PAUSED, indexedDocuments: 40, totalDocuments: 40) with
+        {
+            PauseReason = DataSourceUpdatesPause.BY_USER,
+            PausedSinceUtc = new DateTimeOffset(2026, 12, 19, 9, 30, 0, TimeSpan.Zero),
+        };
+
+        var completed = Status("completed", indexedDocuments: 2, totalDocuments: 2);
+        var overview = DataSourceEmbeddingOverview.Create([paused, completed]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(paused.Health, Is.EqualTo(DataSourceEmbeddingHealth.HEALTHY), "The index of a paused data source can still be searched.");
+            Assert.That(overview.State, Is.EqualTo(DataSourceEmbeddingState.COMPLETED), "A paused data source has nothing to do, so the navigation must not show any activity for it.");
+            Assert.That(overview.AttentionDataSources, Is.Zero);
+            Assert.That(overview.IndexedDocuments, Is.EqualTo(42), "The stored index of a paused data source still counts.");
+        }
+    }
+
+    [Test]
+    public void APausedDataSourceComesRightAfterThoseWhichNeedAttention()
+    {
+        var failed = Status("failed", DataSourceEmbeddingState.FAILED);
+        var paused = Status("paused", DataSourceEmbeddingState.PAUSED);
+        var completed = Status("completed");
+
+        Assert.That(new[] { completed, paused, failed }.OrderBy(status => status.SortOrder).Select(status => status.DataSourceId), Is.EqualTo(new[] { "failed", "paused", "completed" }));
+    }
+
     private static DataSourceEmbeddingStatus Status(
         int indexedDocuments,
         int totalDocuments,

@@ -1,3 +1,5 @@
+using AIStudio.Tools.TemplatePlaceholders;
+
 namespace AIStudio.Tools.PowerPoint;
 
 /// <summary>
@@ -56,6 +58,42 @@ internal sealed partial class PresentationTemplate
     /// The slides the template carries, in the order of the file; empty for a template without slides.
     /// </summary>
     public IReadOnlyList<TemplateSlide> Slides { get; }
+
+    /// <summary>
+    /// The placeholders of AI Studio which the slides of the template show, e.g., <c>{{project.name}}</c> in a text box
+    /// of its slide master, see PresentationPlaceholders; empty for a template without any.
+    /// </summary>
+    public IReadOnlyList<PresentationPlaceholder> Placeholders { get; private init; } = [];
+
+    /// <summary>
+    /// The placeholders of AI Studio in the template which AI Studio cannot fill, and why, e.g., a name with a typing error.
+    /// </summary>
+    public IReadOnlyList<PlaceholderIssue> PlaceholderIssues { get; private init; } = [];
+
+    /// <summary>
+    /// The placeholders of AI Studio which a presentation from this template shows, so that the model gives their values.
+    /// </summary>
+    /// <remarks>
+    /// Those of the slide masters and the slide layouts count always, since any slide may use their layout, those of the
+    /// slides of the template only when the user chose the slide, and those of the footer which the user wrote, too.
+    /// </remarks>
+    /// <param name="uses">What the user chose for each slide of the template, by its number.</param>
+    /// <param name="footerText">The footer of the presentation, as the user wrote it; empty for none.</param>
+    /// <returns>Each placeholder once, in the order of the template, those of the footer last.</returns>
+    public IReadOnlyList<TemplatePlaceholder> PlaceholdersFor(IReadOnlyList<TemplateSlideUse> uses, string footerText)
+    {
+        var chosenSlides = this.Slides.Where(slide => uses.UseOf(slide.Number) is not TemplateSlideUse.OMIT).Select(slide => slide.PartUri).ToHashSet();
+        var shown = this.Placeholders
+            .Where(found => found.Place is not PlaceholderPlace.SLIDE || chosenSlides.Contains(found.PartUri))
+            .Select(found => found.Placeholder);
+
+        var inFooter = PlaceholderMarkers.Find(footerText)
+            .Select(marker => marker.Placeholder)
+            .OfType<TemplatePlaceholder>()
+            .Where(PresentationPlaceholders.IsSupported);
+
+        return shown.Concat(inFooter).DistinctBy(placeholder => placeholder.Name).ToList();
+    }
 
     /// <summary>
     /// Finds a family by the ID the model used for it.

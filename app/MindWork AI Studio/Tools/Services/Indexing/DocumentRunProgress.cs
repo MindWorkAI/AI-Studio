@@ -26,7 +26,8 @@ namespace AIStudio.Tools.Services.Indexing;
 /// <param name="inputIgnoredFiles">Files found during enumeration but intentionally not selected for indexing.</param>
 /// <param name="filePatternExclusions">Files intentionally excluded by the configured patterns or the exclusion list, summarized by file type.</param>
 /// <param name="excludedFolders">Folders intentionally left out by the exclusion list, summarized by name.</param>
-internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDocuments, int failedInputs, string lastInputError, IEnumerable<DataSourceEmbeddingFailure> inputFailures, ILogger logger, IEnumerable<DataSourceEmbeddingIgnoredFile>? inputIgnoredFiles = null, IEnumerable<DataSourceEmbeddingFilePatternGroup>? filePatternExclusions = null, IEnumerable<DataSourceEmbeddingExcludedFolderGroup>? excludedFolders = null)
+/// <param name="gitRepositories">The Git repositories of a folder data source, and what the index does with each, cf. DataSourceGitRepository.</param>
+internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDocuments, int failedInputs, string lastInputError, IEnumerable<DataSourceEmbeddingFailure> inputFailures, ILogger logger, IEnumerable<DataSourceEmbeddingIgnoredFile>? inputIgnoredFiles = null, IEnumerable<DataSourceEmbeddingFilePatternGroup>? filePatternExclusions = null, IEnumerable<DataSourceEmbeddingExcludedFolderGroup>? excludedFolders = null, IEnumerable<DataSourceGitRepository>? gitRepositories = null)
 {
     /// <summary>
     /// How often the block progress within one document is reported to the user interface at most.
@@ -40,6 +41,8 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     private readonly IReadOnlyList<DataSourceEmbeddingFilePatternGroup> filePatternExclusions = filePatternExclusions?.ToList() ?? [];
 
     private readonly IReadOnlyList<DataSourceEmbeddingExcludedFolderGroup> excludedFolders = excludedFolders?.ToList() ?? [];
+
+    private readonly IReadOnlyList<DataSourceGitRepository> gitRepositories = gitRepositories?.ToList() ?? [];
 
     /// <summary>
     /// The documents this run read, whether indexing them worked or not, cf. HasDoneItsShare.
@@ -69,11 +72,12 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     /// <param name="context">The run.</param>
     /// <param name="indexedDocuments">How many documents the index holds.</param>
     /// <param name="logger">The logger of the embedding service.</param>
+    /// <param name="gitRepositories">The Git repositories of a folder data source, once the run listed them.</param>
     /// <returns>The progress, ready to publish the stored state or why the run stopped.</returns>
-    public static DocumentRunProgress FromStoredState(IndexedRunContext context, int indexedDocuments, ILogger logger)
+    public static DocumentRunProgress FromStoredState(IndexedRunContext context, int indexedDocuments, ILogger logger, IEnumerable<DataSourceGitRepository>? gitRepositories = null)
     {
         var permanentFailures = context.Manifest.PermanentFailures;
-        var progress = new DocumentRunProgress(context, indexedDocuments + permanentFailures.Count, 0, string.Empty, [], logger);
+        var progress = new DocumentRunProgress(context, indexedDocuments + permanentFailures.Count, 0, string.Empty, [], logger, gitRepositories: gitRepositories);
         progress.RecordUnchanged(indexedDocuments);
         foreach (var (key, failure) in permanentFailures)
             progress.RecordStillUnreadable(key, failure);
@@ -134,8 +138,17 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
         this.PermanentlySkippedDocuments++;
 
         // The stored reason keeps its place in the list, so the user still sees why:
-        this.failures.Add(new DataSourceEmbeddingFailure(documentKey, failure.Message, failure.OccurredAtUtc, ExtractionCode: failure.Code, IsPermanent: true));
+        this.failures.Add(AsStoredFailure(documentKey, failure));
     }
+
+    /// <summary>
+    /// What the list of failures shows about a document which failed for a reason of its own before, and has not changed since.
+    /// </summary>
+    /// <param name="documentKey">The key of the document.</param>
+    /// <param name="failure">Why it failed back then.</param>
+    /// <returns>The failure, as the list shows it.</returns>
+    internal static DataSourceEmbeddingFailure AsStoredFailure(string documentKey, PermanentIndexingFailureRecord failure) =>
+        new(documentKey, failure.Message, failure.OccurredAtUtc, ExtractionCode: failure.Code, IsPermanent: true);
 
     /// <summary>
     /// Skips a document which failed during an earlier step of the same pass, unless it changed since.
@@ -399,6 +412,23 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     }
 
     /// <summary>
+    /// Gives up a document which vanished while it was being read, without counting it as failed.
+    /// </summary>
+    /// <remarks>
+    /// A file renamed, moved, or deleted meanwhile is no failure of the file, so the user hears
+    /// nothing about it, and the pass does not leave it out. What the attempt left behind is sorted
+    /// out as after a failure, cf. IndexedRunContext.CleanupFailedDocumentAsync, so a document
+    /// indexed before keeps the version it had.
+    /// </remarks>
+    /// <param name="document">The document.</param>
+    /// <param name="token">The cancellation token.</param>
+    public async Task AbandonDocumentAsync(EmbeddingDocument document, CancellationToken token)
+    {
+        await context.CleanupFailedDocumentAsync(document.Key, token);
+        this.Publish();
+    }
+
+    /// <summary>
     /// Whether the run did its share of the work, so other data sources get their turn.
     /// </summary>
     /// <remarks>
@@ -520,6 +550,25 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     }
 
     /// <summary>
+    /// Ends a run which leaves the index of its data source as it is, since the files it would read
+    /// are out of reach for now, through nobody's fault.
+    /// </summary>
+    /// <remarks>
+    /// E.g. since the Git repository which holds the whole data source has another branch checked
+    /// out than the index holds. Nothing is written, so the next run picks up from the state the
+    /// index holds. Unlike a failure, nothing asks the user for attention: the data source shows
+    /// as paused, with the reason, until a run finds the files again.
+    /// </remarks>
+    /// <param name="reason">Why the run left the index as it is.</param>
+    /// <param name="repositories">The Git repositories of the data source, with those whose files are out of reach.</param>
+    public void PublishPaused(DataSourceUpdatesPause reason, IReadOnlyList<DataSourceGitRepository> repositories) =>
+        context.PublishStatus(this.CreateStatus(DataSourceEmbeddingState.PAUSED, string.Empty, string.Empty, null, null) with
+        {
+            PauseReason = reason,
+            GitRepositories = repositories,
+        });
+
+    /// <summary>
     /// Stores what a run found about the data source as a whole, and tidies up the collection.
     /// </summary>
     /// <remarks>
@@ -627,5 +676,6 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
         IgnoredFiles = this.ignoredFiles,
         FilePatternExclusions = this.filePatternExclusions,
         ExcludedFolders = this.excludedFolders,
+        GitRepositories = this.gitRepositories,
     };
 }

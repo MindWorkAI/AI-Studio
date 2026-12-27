@@ -77,13 +77,41 @@ public sealed class ToolSettingsSchemaBuilder
     /// </remarks>
     public ToolSettingsSchemaBuilder OptionalAPIKey(string name) => this.Add(name, isRequired: false, isSecret: true, isAPIKey: true);
 
+    /// <summary>
+    /// An optional list of excluded files and folders, as the folder-based features of the app keep it.
+    /// </summary>
+    /// <remarks>
+    /// The tool names its default list through the settings field default value hook. See the
+    /// field definition for how an empty list differs from one which was never set.
+    /// </remarks>
+    public ToolSettingsSchemaBuilder OptionalFileExclusions(string name) => this.Add(name, isRequired: false, isFileExclusionList: true);
+
+    /// <summary>
+    /// An optional list of folders, which the user picks through the folder dialog of the system.
+    /// </summary>
+    /// <remarks>
+    /// The tool names its default list through the settings field default value hook, e.g., ~ for the home
+    /// folder. See the field definition for the placeholders and for how an empty list differs from one which
+    /// was never set.
+    /// </remarks>
+    public ToolSettingsSchemaBuilder OptionalFolderList(string name) => this.Add(name, isRequired: false, isFolderList: true);
+
+    /// <summary>
+    /// An optional folder, which the user picks through the folder dialog of the system.
+    /// </summary>
+    /// <remarks>
+    /// The tool names its default through the settings field default value hook, or none when it has no folder to
+    /// suggest. See the field definition for how it differs from a list of folders.
+    /// </remarks>
+    public ToolSettingsSchemaBuilder OptionalFolder(string name) => this.Add(name, isRequired: false, isFolder: true);
+
     public ToolSettingsSchema Build() => new()
     {
         Properties = new(this.properties, StringComparer.Ordinal),
         Required = [..this.requiredNames],
     };
 
-    private ToolSettingsSchemaBuilder Add(string name, bool isRequired, string optionSource = "", bool isSecret = false, IReadOnlyList<string>? enumValues = null, bool isAPIKey = false)
+    private ToolSettingsSchemaBuilder Add(string name, bool isRequired, string optionSource = "", bool isSecret = false, IReadOnlyList<string>? enumValues = null, bool isAPIKey = false, bool isFileExclusionList = false, bool isFolderList = false, bool isFolder = false)
     {
         this.properties[name] = new ToolSettingsFieldDefinition
         {
@@ -91,6 +119,9 @@ public sealed class ToolSettingsSchemaBuilder
             EnumValues = enumValues?.ToList() ?? [],
             Secret = isSecret,
             IsAPIKey = isAPIKey,
+            IsFileExclusionList = isFileExclusionList,
+            IsFolderList = isFolderList,
+            IsFolder = isFolder,
             Group = this.currentGroup,
         };
 

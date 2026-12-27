@@ -15,8 +15,42 @@ internal sealed partial class FileSourceIndexer
     /// </summary>
     private const int WATCHER_SUMMARY_SECONDS = 30;
 
+    /// <summary>
+    /// How long a watcher has to work until its next failure counts as the first one again.
+    /// </summary>
+    private static readonly TimeSpan WATCHER_STABLE_AFTER = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan WATCHER_FIRST_RETRY_DELAY = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WATCHER_MAX_RETRY_DELAY = TimeSpan.FromMinutes(10);
+
     private readonly WatcherChangeTally watcherChangeTally = new();
     private readonly ConcurrentDictionary<string, DataSourceWatcherRegistration> watchers = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The data sources whose watcher failed while it worked, and which wait for a new one.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, PendingWatcherRetry> pendingWatcherRetries = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The data sources whose folder refused its first watcher, e.g., a SharePoint site opened through WebDAV.
+    /// </summary>
+    /// <remarks>
+    /// The watchers are refreshed whenever a data source is queued. Without this memory, every one of
+    /// these passes would ask the folder anew and log the same warning. A refresh which the user asks
+    /// for drops the memory through StopTracking, cf. CannotWatch, so the folder is asked again then.
+    /// </remarks>
+    private readonly ConcurrentDictionary<string, DataSourceWatcherConfiguration> unwatchableSources = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// What was watched last of each data source since its tracking started, also while its watcher is gone.
+    /// </summary>
+    /// <remarks>
+    /// Between the end of a watcher or of a wait and the next start, a data source which is queued may
+    /// start the next watcher before its retry does. That start knows nothing about the failures
+    /// before it, and only this memory tells it that the folder can be watched.
+    /// </remarks>
+    private readonly ConcurrentDictionary<string, DataSourceWatcherConfiguration> lastWatchedConfigurations = new(StringComparer.OrdinalIgnoreCase);
+
     private readonly Dictionary<string, CancellationTokenSource> watcherDebounceTokens = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock watcherDebounceLock = new();
 
@@ -30,6 +64,16 @@ internal sealed partial class FileSourceIndexer
     /// </summary>
     private Func<string, DataSourceEmbeddingRefreshMode, Task> requestRunCallback = (_, _) => Task.CompletedTask;
 
+    /// <summary>
+    /// Starts a watcher. Tests replace it to let a watcher fail the way the file system does.
+    /// </summary>
+    internal Action<FileSystemWatcher> StartWatcher { get; init; } = watcher => watcher.EnableRaisingEvents = true;
+
+    /// <summary>
+    /// How long to wait for a new watcher after the given number of failures in a row.
+    /// </summary>
+    internal Func<int, TimeSpan> WatcherRetryDelay { get; init; } = GetWatcherRetryDelay;
+
     /// <inheritdoc />
     public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun)
     {
@@ -41,7 +85,7 @@ internal sealed partial class FileSourceIndexer
 
         this.trackedSources = supportedSources;
 
-        foreach (var existingWatcherId in this.watchers.Keys.Except(supportedSources.Keys, StringComparer.OrdinalIgnoreCase).ToList())
+        foreach (var existingWatcherId in this.GetKnownWatcherIds().Except(supportedSources.Keys, StringComparer.OrdinalIgnoreCase).ToList())
             this.StopTracking(existingWatcherId);
 
         foreach (var dataSource in supportedSources.Values)
@@ -52,92 +96,271 @@ internal sealed partial class FileSourceIndexer
     public void StopTracking(string dataSourceId)
     {
         this.CancelPendingWatcherRefresh(dataSourceId);
+        this.CancelPendingWatcherRetry(dataSourceId);
+        this.unwatchableSources.TryRemove(dataSourceId, out _);
+        this.lastWatchedConfigurations.TryRemove(dataSourceId, out _);
 
         if (this.watchers.TryRemove(dataSourceId, out var registration))
             registration.Watcher.Dispose();
+
+        this.ForgetGitBranchWatch(dataSourceId);
     }
 
     /// <inheritdoc />
     public void StopTrackingAll()
     {
-        foreach (var watcherId in this.watchers.Keys.ToList())
+        foreach (var watcherId in this.GetKnownWatcherIds())
             this.StopTracking(watcherId);
     }
+
+    /// <inheritdoc />
+    public bool CannotWatch(string dataSourceId) => this.unwatchableSources.ContainsKey(dataSourceId);
 
     /// <inheritdoc />
     public void Dispose()
     {
         this.CancelAllPendingWatcherRefreshes();
 
+        foreach (var dataSourceId in this.pendingWatcherRetries.Keys.ToList())
+            this.CancelPendingWatcherRetry(dataSourceId);
+
         foreach (var registration in this.watchers.Values)
             registration.Watcher.Dispose();
 
         this.watchers.Clear();
+        this.ForgetAllGitBranchWatches();
     }
 
-    private void EnsureWatcher(IDataSourceBase dataSource)
+    private List<string> GetKnownWatcherIds() => this.watchers.Keys
+        .Union(this.pendingWatcherRetries.Keys, StringComparer.OrdinalIgnoreCase)
+        .Union(this.unwatchableSources.Keys, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    /// <summary>
+    /// Watches a data source, unless it is watched already, waits for a new watcher, or cannot be watched at all.
+    /// </summary>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="earlierFailures">How many watchers of this data source failed in a row before this one.</param>
+    /// <returns>Whether the data source is watched now.</returns>
+    private bool EnsureWatcher(IDataSourceBase dataSource, int earlierFailures = 0)
     {
         if (!settingsManager.ConfigurationData.App.DataSourceIndexing.AutomaticRefresh)
-            return;
+            return false;
 
         var configuration = GetWatchConfiguration(dataSource);
         if (configuration is null)
-            return;
+            return false;
 
         if (this.watchers.TryGetValue(dataSource.Id, out var existingRegistration))
         {
             if (IsSameWatchConfiguration(existingRegistration.Configuration, configuration))
-                return;
+                return true;
 
             this.StopTracking(dataSource.Id);
         }
 
-        var watcher = this.CreateWatcher(dataSource.Id, configuration);
-        if (watcher is null)
-            return;
+        if (this.pendingWatcherRetries.TryGetValue(dataSource.Id, out var pendingRetry))
+        {
+            if (IsSameWatchConfiguration(pendingRetry.Configuration, configuration))
+                return false;
 
-        if (!this.watchers.TryAdd(dataSource.Id, new DataSourceWatcherRegistration(watcher, configuration)))
-            watcher.Dispose();
+            this.CancelPendingWatcherRetry(dataSource.Id);
+        }
+
+        if (this.unwatchableSources.TryGetValue(dataSource.Id, out var refusedConfiguration))
+        {
+            if (IsSameWatchConfiguration(refusedConfiguration, configuration))
+                return false;
+
+            this.unwatchableSources.TryRemove(dataSource.Id, out _);
+        }
+
+        return this.TryStartWatcher(dataSource.Id, configuration, earlierFailures);
     }
 
-    private FileSystemWatcher? CreateWatcher(string dataSourceId, DataSourceWatcherConfiguration configuration)
+    private bool TryStartWatcher(string dataSourceId, DataSourceWatcherConfiguration configuration, int earlierFailures)
     {
+        DataSourceWatcherRegistration? registration = null;
+        Exception? startFailure;
         try
         {
-            var watcher = new FileSystemWatcher(configuration.RootPath)
+            registration = this.CreateWatcher(dataSourceId, configuration, earlierFailures);
+            if (!this.watchers.TryAdd(dataSourceId, registration))
             {
-                // Filtering in managed code keeps rename events reliable: a native filter for one
-                // file may suppress the event when that file is renamed to a different name.
-                Filter = "*",
-                IncludeSubdirectories = configuration.IncludeSubdirectories,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Size,
-            };
+                registration.Watcher.Dispose();
+                return true;
+            }
 
-            watcher.Changed += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
-            watcher.Deleted += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
-            watcher.Created += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
-            watcher.Renamed += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
-            watcher.Error += (_, args) =>
-            {
-                logger.LogWarning(args.GetException(), "The file watcher for data source '{DataSourceId}' failed. Recreating it.", dataSourceId);
-                this.StopTracking(dataSourceId);
-                this.EnsureWatcher(dataSourceId);
-                this.ScheduleWatchedDataSourceRefresh(dataSourceId);
-            };
-            watcher.EnableRaisingEvents = true;
-            return watcher;
+            startFailure = registration.Watcher.Start(this.StartWatcher, overflow => this.OnWatcherOverflowed(dataSourceId, registration, overflow), failure => this.OnWatcherFailed(dataSourceId, registration, failure));
         }
         catch (Exception exception)
         {
             logger.LogWarning(exception, "Failed to create file watcher for data source '{DataSourceId}' at '{RootPath}'.", dataSourceId, configuration.RootPath);
-            return null;
+            if (registration is not null)
+                this.RemoveWatcher(dataSourceId, registration);
+
+            this.RetryWhenWatchedBefore(dataSourceId, configuration, earlierFailures);
+            return false;
         }
+
+        if (startFailure is null)
+        {
+            this.lastWatchedConfigurations[dataSourceId] = configuration;
+            return true;
+        }
+
+        this.RemoveWatcher(dataSourceId, registration);
+
+        //
+        // A folder which was watched before is only out of reach for now, so its retries go on. One
+        // which refuses its very first watcher cannot be watched, and asking again changes nothing:
+        //
+        if (earlierFailures > 0 || this.RetryWhenWatchedBefore(dataSourceId, configuration, earlierFailures))
+        {
+            logger.LogDebug(startFailure, "The folder '{RootPath}' of data source '{DataSourceId}' still cannot be watched.", configuration.RootPath, dataSourceId);
+            return false;
+        }
+
+        this.unwatchableSources[dataSourceId] = configuration;
+        logger.LogWarning(startFailure, "The folder '{RootPath}' of data source '{DataSourceId}' cannot be watched for changes. They are noticed only by the check at the next start or by a manual refresh, which also asks the folder again.", configuration.RootPath, dataSourceId);
+        return false;
     }
 
-    private void OnWatchedDataSourceChanged(string dataSourceId, DataSourceWatcherConfiguration configuration, FileSystemEventArgs args)
+    /// <summary>
+    /// Schedules a retry after a failed start which no retry made, provided the folder was watched before.
+    /// </summary>
+    /// <returns>Whether the folder was watched before and a retry is on its way.</returns>
+    private bool RetryWhenWatchedBefore(string dataSourceId, DataSourceWatcherConfiguration configuration, int earlierFailures)
     {
-        var isRelevant = IsRelevantWatcherEvent(configuration, args);
+        // A start by a retry needs no other one, since that retry goes on by itself:
+        if (earlierFailures > 0)
+            return false;
 
+        if (!this.lastWatchedConfigurations.TryGetValue(dataSourceId, out var lastConfiguration) || !IsSameWatchConfiguration(lastConfiguration, configuration))
+            return false;
+
+        this.ScheduleWatcherRetry(dataSourceId, configuration, 1, this.WatcherRetryDelay(1));
+        return true;
+    }
+
+    private DataSourceWatcherRegistration CreateWatcher(string dataSourceId, DataSourceWatcherConfiguration configuration, int earlierFailures)
+    {
+        var watcher = new FileSystemWatcher(configuration.RootPath)
+        {
+            // Filtering in managed code keeps rename events reliable: a native filter for one
+            // file may suppress the event when that file is renamed to a different name.
+            Filter = "*",
+            IncludeSubdirectories = configuration.IncludeSubdirectories,
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.Size,
+        };
+
+        watcher.Changed += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
+        watcher.Deleted += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
+        watcher.Created += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
+        watcher.Renamed += (_, args) => this.OnWatchedDataSourceChanged(dataSourceId, configuration, args);
+        return new DataSourceWatcherRegistration(new GuardedWatcher(watcher), configuration, earlierFailures);
+    }
+
+    /// <summary>
+    /// Lets a run find the changes which a working watcher lost.
+    /// </summary>
+    private void OnWatcherOverflowed(string dataSourceId, DataSourceWatcherRegistration registration, InternalBufferOverflowException exception)
+    {
+        // Somebody stopped or replaced this watcher already:
+        if (!this.watchers.TryGetValue(dataSourceId, out var currentRegistration) || !ReferenceEquals(currentRegistration, registration))
+            return;
+
+        // Overflows arrive in bursts, like the changes which cause them:
+        if (registration.Watcher.IsOverflowLogDue())
+            logger.LogWarning(exception, "The file watcher for data source '{DataSourceId}' lost some changes because too many arrived at once. A run will find them. Further losses within {Seconds} s are not logged.", dataSourceId, WATCHER_SUMMARY_SECONDS);
+
+        this.ScheduleWatchedDataSourceRefresh(dataSourceId);
+    }
+
+    private void OnWatcherFailed(string dataSourceId, DataSourceWatcherRegistration registration, Exception exception)
+    {
+        // Somebody stopped or replaced this watcher already:
+        if (!this.RemoveWatcher(dataSourceId, registration))
+            return;
+
+        var failures = registration.Watcher.RunningTime >= WATCHER_STABLE_AFTER ? 1 : registration.EarlierFailures + 1;
+        var delay = this.WatcherRetryDelay(failures);
+        logger.LogWarning(exception, "The file watcher for data source '{DataSourceId}' failed. Recreating it in {Seconds} s.", dataSourceId, delay.TotalSeconds);
+
+        this.ScheduleWatcherRetry(dataSourceId, registration.Configuration, failures, delay);
+        this.ScheduleWatchedDataSourceRefresh(dataSourceId);
+    }
+
+    /// <summary>
+    /// Waits, then watches the data source again. Goes on until that works or somebody stops it.
+    /// </summary>
+    private void ScheduleWatcherRetry(string dataSourceId, DataSourceWatcherConfiguration configuration, int failures, TimeSpan delay)
+    {
+        var retry = new PendingWatcherRetry(configuration);
+        if (!this.pendingWatcherRetries.TryAdd(dataSourceId, retry))
+            return;
+
+        Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(delay, retry.Cancellation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            // Whoever removes the retry decides what happens next:
+            if (!this.pendingWatcherRetries.TryRemove(KeyValuePair.Create(dataSourceId, retry)))
+                return;
+
+            if (!this.trackedSources.TryGetValue(dataSourceId, out var dataSource))
+                return;
+
+            if (this.EnsureWatcher(dataSource, failures))
+            {
+                // Nobody watched the folder meanwhile, so a run has to find what changed:
+                logger.LogInformation("The data source '{DataSourceId}' is watched again after {Failures} failure(s).", dataSourceId, failures);
+                this.ScheduleWatchedDataSourceRefresh(dataSourceId);
+                return;
+            }
+
+            if (settingsManager.ConfigurationData.App.DataSourceIndexing.AutomaticRefresh)
+                this.ScheduleWatcherRetry(dataSourceId, configuration, failures + 1, this.WatcherRetryDelay(failures + 1));
+        }).Observe($"{nameof(FileSourceIndexer)}: recreating the file watcher of a data source");
+    }
+
+    /// <summary>
+    /// Doubles the delay with every failure in a row, up to a limit.
+    /// </summary>
+    /// <param name="failures">How many watchers of a data source failed in a row.</param>
+    internal static TimeSpan GetWatcherRetryDelay(int failures)
+    {
+        // The exponent is limited as well, since the retries go on for as long as the app runs:
+        var delay = WATCHER_FIRST_RETRY_DELAY * Math.Pow(2, Math.Clamp(failures - 1, 0, 10));
+        return delay < WATCHER_MAX_RETRY_DELAY ? delay : WATCHER_MAX_RETRY_DELAY;
+    }
+
+    /// <returns>Whether the watcher was still the one of its data source.</returns>
+    private bool RemoveWatcher(string dataSourceId, DataSourceWatcherRegistration registration)
+    {
+        var isRemoved = this.watchers.TryRemove(KeyValuePair.Create(dataSourceId, registration));
+        registration.Watcher.Dispose();
+        return isRemoved;
+    }
+
+    private void CancelPendingWatcherRetry(string dataSourceId)
+    {
+        if (this.pendingWatcherRetries.TryRemove(dataSourceId, out var retry))
+            retry.Cancellation.Cancel();
+    }
+
+    private void OnWatchedDataSourceChanged(string dataSourceId, DataSourceWatcherConfiguration configuration, FileSystemEventArgs args) =>
+        this.OnDataSourceChanged(dataSourceId, args, this.IsGitBranchEvent(dataSourceId, args) || IsRelevantWatcherEvent(configuration, args));
+
+    private void OnDataSourceChanged(string dataSourceId, FileSystemEventArgs args, bool isRelevant)
+    {
         //
         // Only the first change of a burst gets a line of its own, and the others are counted,
         // cf. WatcherChangeTally:
@@ -227,12 +450,6 @@ internal sealed partial class FileSourceIndexer
         });
     }
 
-    private void EnsureWatcher(string dataSourceId)
-    {
-        if (this.trackedSources.TryGetValue(dataSourceId, out var dataSource))
-            this.EnsureWatcher(dataSource);
-    }
-
     private void CancelPendingWatcherRefresh(string dataSourceId)
     {
         lock (this.watcherDebounceLock)
@@ -291,7 +508,9 @@ internal sealed partial class FileSourceIndexer
         //
         // Git renames .git/index.lock to .git/index with almost every command, and a build or
         // npm install writes thousands of files into bin, obj, or node_modules. None of them is
-        // part of the data source, so none of them may start a run over the whole folder:
+        // part of the data source, so none of them may start a run over the whole folder. Only a
+        // data source which keeps its Git repositories on their branch listens for a few files of
+        // Git, cf. GitBranchWatch:
         //
         var selection = configuration.Selection;
         if (selection.LeavesOut(configuration.RootPath, path))
@@ -373,5 +592,31 @@ internal sealed partial class FileSourceIndexer
         public FolderFileSelection Selection => new(this.FilePatterns ?? [], this.ExcludePatterns ?? [], this.IncludeSubdirectories, this.IncludeHiddenFilesAndFolders, int.MaxValue);
     }
 
-    private sealed record DataSourceWatcherRegistration(FileSystemWatcher Watcher, DataSourceWatcherConfiguration Configuration);
+    /// <summary>
+    /// A watcher which is due to be created anew. A class, so that a retry is compared by reference and removes only itself.
+    /// </summary>
+    private sealed class PendingWatcherRetry(DataSourceWatcherConfiguration configuration)
+    {
+        public DataSourceWatcherConfiguration Configuration { get; } = configuration;
+
+        /// <summary>
+        /// Never disposed: it holds no timer, and a retry may end just while somebody cancels it.
+        /// </summary>
+        public CancellationTokenSource Cancellation { get; } = new();
+    }
+
+    /// <summary>
+    /// The watcher of a data source. A class, so that a failure is compared by reference and removes only its own watcher.
+    /// </summary>
+    private sealed class DataSourceWatcherRegistration(GuardedWatcher watcher, DataSourceWatcherConfiguration configuration, int earlierFailures)
+    {
+        public GuardedWatcher Watcher { get; } = watcher;
+
+        public DataSourceWatcherConfiguration Configuration { get; } = configuration;
+
+        /// <summary>
+        /// How many watchers of the data source failed in a row before this one.
+        /// </summary>
+        public int EarlierFailures { get; } = earlierFailures;
+    }
 }

@@ -17,5 +17,5 @@ Ordne die Punkte in jedem Teil danach, was vor dem Auftritt am dringendsten ist.
 # Form
 
 - Beginne mit einer Überschrift erster Ebene, die die Liste benennt, und gliedere die drei Teile mit Überschriften zweiter Ebene.
-- Schreibe jeden Punkt als Aufgabe zum Abhaken, also als Zeile mit „- [ ] “, knapp, ohne Anrede an die Person und in der Sprache des Gesprächs.
+- Schreibe jeden Punkt als Aufgabe zum Abhaken, also als Zeile mit „- [ ] “, knapp, ohne Anrede an die Person und in der Sprache, die der Abschnitt „Sprache und Anrede“ festlegt.
 - Antworte nur mit der Liste in Markdown, ohne Einleitung und ohne Nachsatz, und setze sie nicht in einen Codeblock.

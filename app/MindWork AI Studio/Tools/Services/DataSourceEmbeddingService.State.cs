@@ -31,7 +31,7 @@ public sealed partial class DataSourceEmbeddingService
             dataSource.Name,
             dataSource.Id);
 
-        var activeRun = this.CancelActiveDataSourceRun(dataSource);
+        var activeRun = this.CancelActiveDataSourceRun(dataSource, "its index is built anew");
         this.runQueue.Clear(dataSourceId);
         if (activeRun is not null)
             await activeRun.Completion.Task;
@@ -47,30 +47,59 @@ public sealed partial class DataSourceEmbeddingService
     }
 
     /// <summary>
-    /// Records that the user agreed to the removal a mailbox held back, and syncs the mailbox to carry it out.
+    /// Records that the user agreed to the removal a data source held back, and runs it again to carry it out.
     /// </summary>
     /// <remarks>
     /// The count is the one the status showed the user, cf. DataSourceEmbeddingStatus.PendingRemovalCount.
-    /// The agreement holds for exactly that number: should a sync have come up with another one in the
-    /// meantime, nothing is agreed to, and the user is asked anew. The sync which carries the removal
-    /// out signs in like any other, so a recorded sign-in failure still keeps it from the server.
+    /// The agreement holds for exactly that number: should a run have come up with another one in the
+    /// meantime, nothing is agreed to, and the user is asked anew. Where the agreement is kept is up to
+    /// the indexer of the data source, cf. IIndexedSourceIndexer.ApprovePendingRemovalAsync.
     /// </remarks>
-    /// <param name="dataSourceId">The mailbox.</param>
-    /// <param name="removalCount">How many mails the user agreed to remove from the index.</param>
+    /// <param name="dataSourceId">The data source.</param>
+    /// <param name="removalCount">How many documents the user agreed to remove from the index.</param>
     /// <returns>True when the agreement was recorded. False when the number changed in the meantime, or the index cannot be reached.</returns>
-    public async Task<bool> ApprovePendingMailRemovalAsync(string dataSourceId, int removalCount)
+    public async Task<bool> ApprovePendingRemovalAsync(string dataSourceId, int removalCount)
     {
-        if (!this.TryGetConfiguredIndexedSource(dataSourceId, out var dataSource) || dataSource is not DataSourceMailbox)
+        if (!this.TryGetConfiguredIndexedSource(dataSourceId, out var dataSource) || !this.TryGetIndexer(dataSource, out var indexer))
             return false;
 
         var indexStore = await databaseClientProvider.GetIndexStoreAsync(CancellationToken.None);
-        if (!await indexStore.ApprovePendingMailRemovalAsync(dataSourceId, removalCount, CancellationToken.None))
+        if (!await indexer.ApprovePendingRemovalAsync(indexStore, dataSourceId, removalCount, CancellationToken.None))
         {
-            logger.LogInformation("The removal held back for mailbox '{DataSourceId}' was not approved, since another number is held back by now or the index store is unavailable.", dataSourceId);
+            logger.LogInformation("The removal held back for data source '{DataSourceId}' was not approved, since another number is held back by now or the index store is unavailable.", dataSourceId);
             return false;
         }
 
-        logger.LogInformation("The user approved removing {RemovalCount} mails from the index of mailbox '{DataSourceId}'.", removalCount, dataSourceId);
+        logger.LogInformation("The user approved removing {RemovalCount} documents from the index of data source '{DataSourceId}'.", removalCount, dataSourceId);
+        await this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.HASH_CHECK);
+        return true;
+    }
+
+    /// <summary>
+    /// Records that the user chose to index the branch checked out in a Git repository of a folder
+    /// data source, instead of the one the index holds, and runs the data source to carry it out.
+    /// </summary>
+    /// <remarks>
+    /// The run binds the repository to whichever branch is checked out by then, and the files gone
+    /// with the switch leave the index without the question about a mass removal: the user just
+    /// agreed to them, cf. GitBranchBinding.
+    /// </remarks>
+    /// <param name="dataSourceId">The data source.</param>
+    /// <param name="repositoryPath">The folder of the repository, relative to the folder of the data source, as the status names it.</param>
+    /// <returns>True when the choice was recorded. False when the index holds no such repository, or cannot be reached.</returns>
+    public async Task<bool> IndexCheckedOutGitBranchAsync(string dataSourceId, string repositoryPath)
+    {
+        if (!this.TryGetConfiguredIndexedSource(dataSourceId, out var dataSource) || dataSource is not DataSourceLocalDirectory { PinGitBranches: true })
+            return false;
+
+        var indexStore = await databaseClientProvider.GetIndexStoreAsync(CancellationToken.None);
+        if (!await indexStore.ApproveGitBranchSwitchAsync(dataSourceId, repositoryPath, DateTimeOffset.UtcNow, CancellationToken.None))
+        {
+            logger.LogInformation("The checked out branch of the Git repository '{RepositoryPath}' of data source '{DataSourceId}' was not chosen, since the index holds no such repository or cannot be reached.", repositoryPath, dataSourceId);
+            return false;
+        }
+
+        logger.LogInformation("The user chose to index the checked out branch of the Git repository '{RepositoryPath}' of data source '{DataSourceId}'.", repositoryPath, dataSourceId);
         await this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.HASH_CHECK);
         return true;
     }

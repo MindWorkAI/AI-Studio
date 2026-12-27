@@ -195,6 +195,7 @@ public sealed class MailboxRetrievalTests
             Assert.That(coverage.ReceivedSinceUtc, Is.EqualTo(now.AddMonths(-6)));
             Assert.That(coverage.LastCompleteSyncUtc, Is.Null, "The first sync is still running.");
             Assert.That(coverage.SignInRefusedAtUtc, Is.Null);
+            Assert.That(coverage.UpdatesPausedSinceUtc, Is.Null);
             Assert.That(coverage.PendingRemovalCount, Is.Null);
             Assert.That(coverage.Folders.Select(folder => folder.Path), Is.EqualTo(new[] { INBOX }));
         }
@@ -209,13 +210,14 @@ public sealed class MailboxRetrievalTests
         await this.store.Client.HoldBackMailRemovalAsync(OTHER_MAILBOX, 250, TOKEN);
         await this.store.Client.UpsertMailboxAuthFailureAsync(OTHER_MAILBOX, new MailboxAuthFailure(refused, "Invalid credentials."), TOKEN);
 
-        var coverage = await MailboxRetrievalService.ReadCoverageAsync(this.store.Client, PRIVATE, refused, TOKEN);
+        var coverage = await MailboxRetrievalService.ReadCoverageAsync(this.store.Client, PRIVATE with { UpdatesPausedSinceUtc = completed }, refused, TOKEN);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(coverage.ReceivedSinceUtc, Is.Null, "The whole mailbox is indexed.");
             Assert.That(coverage.LastCompleteSyncUtc, Is.EqualTo(completed));
             Assert.That(coverage.SignInRefusedAtUtc, Is.EqualTo(refused), "No new mail arrives until the user deals with it.");
+            Assert.That(coverage.UpdatesPausedSinceUtc, Is.EqualTo(completed), "No new mail arrives until the user resumes the updates.");
             Assert.That(coverage.PendingRemovalCount, Is.EqualTo(250));
         }
     }

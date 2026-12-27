@@ -15,7 +15,7 @@ namespace AIStudio.Tests.Tools.PluginSystem;
 
 /// <summary>
 /// Checks that configuration plugins written for AI Studio v26.11.1 keep the seven settings of the AI
-/// tasks which v26.11.2 renamed.
+/// tasks which v26.12.1 renamed.
 /// </summary>
 /// <remarks>
 /// Compatibility shim, remove after 2027-05-26, see documentation/compatibility-shims/2026-11-ai-task-setting-names.md.
@@ -159,7 +159,7 @@ public sealed class FormerSettingNamesTests
     }
 
     /// <summary>
-    /// An organization sets both names while its devices run v26.11.1 and v26.11.2 alike.
+    /// An organization sets both names while its devices run v26.11.1 and v26.12.1 alike.
     /// </summary>
     [Test]
     public async Task APluginWhichSetsBothNamesCountsTheSettingOnce()

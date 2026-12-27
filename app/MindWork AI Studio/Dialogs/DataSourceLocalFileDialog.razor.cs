@@ -60,7 +60,8 @@ public partial class DataSourceLocalFileDialog : MSGComponentBase
     private bool revalidateAfterRender;
     private ConfidenceLevel dataConfidenceLevel = ConfidenceLevel.UNKNOWN;
     private OutboundDataRestriction dataOutboundDataRestriction = DataSourceOutboundDataExtensions.DEFAULT_OUTBOUND_DATA_RESTRICTION;
-    
+    private DateTimeOffset? dataUpdatesPausedSinceUtc;
+
     // We get the form reference from Blazor code to validate it manually:
     private MudForm form = null!;
 
@@ -111,6 +112,7 @@ public partial class DataSourceLocalFileDialog : MSGComponentBase
             this.dataConfidenceLevel = this.DataSource.ConfidenceLevel;
             this.dataOutboundDataRestriction = this.DataSource.OutboundDataRestriction;
             this.dataMaxMatches = this.DataSource.MaxMatches;
+            this.dataUpdatesPausedSinceUtc = this.DataSource.UpdatesPausedSinceUtc;
         }
         
         await base.OnInitializedAsync();
@@ -247,6 +249,7 @@ public partial class DataSourceLocalFileDialog : MSGComponentBase
         ConfidenceLevel = this.dataConfidenceLevel,
         OutboundDataRestriction = this.SelectedOutboundDataRestriction,
         MaxMatches = this.dataMaxMatches,
+        UpdatesPausedSinceUtc = this.dataUpdatesPausedSinceUtc,
     };
     
     private async Task Store()

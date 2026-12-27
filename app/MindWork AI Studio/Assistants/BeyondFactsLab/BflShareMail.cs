@@ -13,13 +13,10 @@ public static class BflShareMail
     private static string TB(string fallbackEN) => Tools.PluginSystem.I18N.I.T(fallbackEN, typeof(BflShareMail).Namespace, nameof(BflShareMail));
 
     /// <summary>
-    /// The address of the research team.
+    /// The address of the research team: Lara Wüster at the Technical University of Munich (TUM), who leads the
+    /// research on the lab.
     /// </summary>
-    /// <remarks>
-    /// A placeholder until the research team names its address; it is replaced before the release which brings the
-    /// lab, as the lab is a prototype until then.
-    /// </remarks>
-    public const string RECIPIENT = "xxx@xxx.xxx";
+    public const string RECIPIENT = "lara.wuester@tum.de";
 
     /// <summary>
     /// The longest link the lab hands to a mail program. Some programs on Windows refuse longer ones.

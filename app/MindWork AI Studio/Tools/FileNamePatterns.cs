@@ -1,4 +1,5 @@
 using System.IO.Enumeration;
+using System.Text;
 
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
@@ -81,7 +82,35 @@ internal static class FileNamePatterns
         var fileName = Path.GetFileName(filePath);
         return !string.IsNullOrWhiteSpace(fileName)
                && patterns.Any(pattern => pattern.StartsWith(DirectoryFileTraversal.HIDDEN_NAME_PREFIX)
-                                          && FileSystemName.MatchesSimpleExpression(pattern, fileName, ignoreCase: true));
+                                          && MatchesName(pattern, fileName));
+    }
+
+    /// <summary>
+    /// Whether a file name pattern matches a name, ignoring case and the Unicode normalization of
+    /// both.
+    /// </summary>
+    /// <remarks>
+    /// The same ä arrives as one code point or as an a followed by a combining diaeresis, e.g., in
+    /// the names of files from macOS, while a pattern the user typed usually holds the one code
+    /// point. Without comparing both in their composed form, a pattern such as *März* would miss
+    /// such a file, and an exclusion would let it through.
+    /// </remarks>
+    /// <param name="pattern">The pattern, with the wildcards * and ?.</param>
+    /// <param name="name">The name of a file or a folder, without its path.</param>
+    /// <returns>Whether the pattern matches the name.</returns>
+    internal static bool MatchesName(string pattern, string name) => FileSystemName.MatchesSimpleExpression(ToComposedForm(pattern), ToComposedForm(name), ignoreCase: true);
+
+    private static string ToComposedForm(string text)
+    {
+        try
+        {
+            return text.Normalize(NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            // Windows allows a lone surrogate in a name, which has no normalized form:
+            return text;
+        }
     }
 
     /// <summary>
@@ -182,7 +211,7 @@ internal static class FileNamePatterns
         if (IsSelector(pattern, ALL_TEXT_FILES_PATTERN))
             return !IsMediaFile(filePath) && FileTypes.IsAllowedPath(filePath, FileTypes.READABLE_TEXT);
 
-        return FileSystemName.MatchesSimpleExpression(pattern, fileName, ignoreCase: true);
+        return MatchesName(pattern, fileName);
     }
 
     internal static bool IsSelector(string pattern) => IsSelector(pattern, ALL_DOCUMENTS_PATTERN) || IsSelector(pattern, ALL_TEXT_FILES_PATTERN);

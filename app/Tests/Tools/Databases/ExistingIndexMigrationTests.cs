@@ -17,6 +17,9 @@ namespace AIStudio.Tests.Tools.Databases;
 /// full-text index. A chunk stored before has no hash and is hashed from its text when it is
 /// needed, it is generation 0 like its file, it names nothing but its start page, and its file has
 /// no content hash until the file is read again. So nothing else has to be filled in.
+///
+/// The migrations after it run as well. ChunkingSignature adds a column to every data source, which
+/// stays NULL, i.e., unknown, until the next run of the data source writes it.
 /// </remarks>
 [TestFixture]
 public sealed class ExistingIndexMigrationTests
@@ -43,11 +46,15 @@ public sealed class ExistingIndexMigrationTests
 
         //
         // Written the way the version before wrote it. The client would name the new columns, so
-        // the rows of files and chunks go in with raw SQL:
+        // every row goes in with raw SQL:
         //
-        await store.Client.UpsertDataSourceAsync(DATA_SOURCE_ID, "LOCAL_DIRECTORY", "b0a4c4d2-1f3e-4f0a-8c9d-5a6b7c8d9e01", "signature", string.Empty, 3, TOKEN);
         await using (var context = store.CreateContext())
         {
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT INTO data_sources (data_source_id, data_source_type, embedding_provider_id, embedding_signature, source_hash, vector_size, updated_at_utc) VALUES ({0}, 'LOCAL_DIRECTORY', 'b0a4c4d2-1f3e-4f0a-8c9d-5a6b7c8d9e01', 'signature', '', 3, {1})",
+                DATA_SOURCE_ID,
+                now);
+
             await context.Database.ExecuteSqlRawAsync(
                 "INSERT INTO embedded_files (parent_file_id, data_source_id, absolute_path, file_name, relative_path, file_type, fingerprint, file_size, creation_utc, last_write_utc, embedded_at_utc, chunk_count) VALUES ({0}, {1}, {2}, 'report.md', 'report.md', 'md', {3}, 64, {4}, {4}, {4}, 1)",
                 parentFileId,
@@ -88,6 +95,8 @@ public sealed class ExistingIndexMigrationTests
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(manifest.EmbeddingSignature, Is.EqualTo("signature"), "The data source survives the migration as it was.");
+            Assert.That(manifest.ChunkingSignature, Is.Null, "How its chunks were cut stays unknown until its next run writes it.");
             Assert.That(manifest.Files[PATH].Fingerprint, Is.EqualTo(FINGERPRINT), "The file survives the migration as it was.");
             Assert.That(manifest.Files[PATH].ContentHash, Is.Null, "A file indexed before has no content hash until it is read again.");
             Assert.That(manifest.Files[PATH].Generation, Is.Zero, "Its chunks are generation 0, and so is the file.");

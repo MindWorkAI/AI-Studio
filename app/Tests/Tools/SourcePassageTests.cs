@@ -133,6 +133,35 @@ public sealed class SourcePassageTests
         }
     }
 
+    /// <remarks>
+    /// A search may find something on each of the pages 11 to 28. Named one by one, they would make a
+    /// title of eighteen numbers; as one range, the dialog of the passages still reaches every page.
+    /// </remarks>
+    [Test]
+    public void PagesWhichFollowEachOtherFormOneRange()
+    {
+        SourcePassage[] passages =
+        [
+            Passage(HANDBOOK_URL, "Exports.", pageNumber: 13),
+            Passage(HANDBOOK_URL, "Revenue.", pageNumber: 11),
+            Passage(HANDBOOK_URL, "Costs.", pageNumber: 12),
+            Passage(HANDBOOK_URL, "Staff.", pageNumber: 20, endPageNumber: 21),
+            Passage(HANDBOOK_URL, "Outlook.", pageNumber: 21, endPageNumber: 22),
+            Passage(HANDBOOK_URL, "Risks.", pageNumber: 33),
+        ];
+
+        SourcePassage[] lines = [Passage(MANUAL_URL, "Earlier.") with { StartLine = 40, EndLine = 85 }, Passage(MANUAL_URL, "Later.") with { StartLine = 86 }];
+        SourcePassage[] rows = [Passage(HANDBOOK_URL, "Rent.") with { SheetName = "Budget", StartRow = 3, EndRow = 9 }, Passage(HANDBOOK_URL, "Food.") with { SheetName = "Budget", StartRow = 10 }];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(passages.GetLocation()!.Ranges, Is.EqualTo(new[] { new LocationRange(11, 13), new LocationRange(20, 22), new LocationRange(33, 33) }), "Pages which follow each other or overlap form one range, and a gap starts the next one.");
+            Assert.That(new[] { Passage(HANDBOOK_URL, "Revenue.", pageNumber: 4), Passage(HANDBOOK_URL, "Costs.", pageNumber: 5) }.GetLocationLabel(), Is.EqualTo(Passage(HANDBOOK_URL, "Revenue.", pageNumber: 4, endPageNumber: 5).GetLocationLabel()), "Two pages next to each other read like one passage across both.");
+            Assert.That(lines.GetLocation()!.Ranges, Is.EqualTo(new[] { new LocationRange(40, 86) }), "Lines join like pages.");
+            Assert.That(rows.GetLocationLabel(), Does.Contain("3–10"), "So do the rows of a sheet.");
+        }
+    }
+
     [Test]
     public void TheLocationKeepsItsPagesApartFromItsWords()
     {
@@ -184,6 +213,24 @@ public sealed class SourcePassageTests
             Assert.That(rows.GetLocationLabel(), Is.Not.EqualTo((rows with { StartRow = null, EndRow = null, StartLine = 12, EndLine = 30 }).GetLocationLabel()), "Rows are not called lines.");
             Assert.That((Passage(MANUAL_URL, "Later.", chunkNumber: 120) with { StartLine = 120 }).GetLocationLabel(), Is.Not.EqualTo(Passage(MANUAL_URL, "Later.", chunkNumber: 120).GetLocationLabel()), "Lines are not called parts.");
             Assert.That(new[] { lines[1] with { PageNumber = 3 } }.GetLocation()!.ArePages, Is.True, "Where there are pages, they say better where a passage is.");
+        }
+    }
+
+    [Test]
+    public void APassageOfAPresentationNamesItsSlides()
+    {
+        SourcePassage[] slides = [Passage(MANUAL_URL, "Outlook.") with { StartSlide = 9 }, Passage(MANUAL_URL, "Agenda.") with { StartSlide = 2, EndSlide = 3 }];
+
+        var location = slides.GetLocation();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(location, Is.Not.Null);
+            Assert.That(location!.Ranges, Is.EqualTo(new[] { new LocationRange(2, 3), new LocationRange(9, 9) }), "The slides follow the order of the presentation, and a slide range stays a range.");
+            Assert.That(location.ArePages, Is.False, "No program can be told to open a presentation at a slide, so a slide becomes no link.");
+            Assert.That(slides[0].GetLocationLabel(), Is.Not.EqualTo(Passage(MANUAL_URL, "Outlook.", pageNumber: 9).GetLocationLabel()), "Slides are not called pages.");
+            Assert.That(slides[0].GetLocationRange(), Is.EqualTo(new LocationRange(9, 9)), "The dialog orders the passages of a presentation by their slides.");
+            Assert.That(new[] { slides[0] with { PageNumber = 4 } }.GetLocation()!.ArePages, Is.True, "Where there are pages, they say better where a passage is.");
         }
     }
 
@@ -281,6 +328,22 @@ public sealed class SourcePassageTests
         {
             Assert.That((Passage(HANDBOOK_URL, "Welcome.") with { Type = RetrievalContentType.TEXT_TRANSCRIPT }).IsTranscript, Is.True);
             Assert.That(Passage(HANDBOOK_URL, "Welcome.").IsTranscript, Is.False);
+        }
+    }
+
+    /// <summary>
+    /// Checks that the description of an image is told apart from an image the AI was only told about.
+    /// </summary>
+    [Test]
+    public void ADescriptionOfAnImageIsKnownAsSuch()
+    {
+        var description = Passage("file:///C:/photos/bicycle.png", "A photo of a bicycle.") with { Category = RetrievalContentCategory.IMAGE };
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(description.IsImageDescription, Is.True);
+            Assert.That((description with { Text = string.Empty, ProvenanceId = Guid.NewGuid() }).IsImageDescription, Is.True, "The provenance store holds its text.");
+            Assert.That((description with { Text = string.Empty }).IsImageDescription, Is.False, "A data source found the image, and nobody described it.");
+            Assert.That(Passage(HANDBOOK_URL, "Welcome.").IsImageDescription, Is.False);
         }
     }
 

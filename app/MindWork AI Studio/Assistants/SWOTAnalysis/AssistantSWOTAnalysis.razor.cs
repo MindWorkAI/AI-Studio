@@ -101,6 +101,12 @@ public partial class AssistantSWOTAnalysis : AssistantBaseCore<SettingsDialogSWO
     /// </remarks>
     private ContentText? sharedResearchAnswer;
     private Guid sharedResearchChatId;
+
+    /// <summary>
+    /// The tool collections the user allowed for the current analysis, see AskForToolRunConsentAsync.
+    /// </summary>
+    private HashSet<string> approvedToolCollectionIds = [];
+
     private string OutputLanguageInstruction => this.selectedTargetLanguage.PromptGeneralPurpose(this.customTargetLanguage);
     private static readonly AssistantSessionStateKey<bool> SHOW_WEB_CONTENT_READER_STATE_KEY = new(nameof(showWebContentReader));
     private static readonly AssistantSessionStateKey<bool> USE_CONTENT_CLEANER_STATE_KEY = new(nameof(useContentCleaner));

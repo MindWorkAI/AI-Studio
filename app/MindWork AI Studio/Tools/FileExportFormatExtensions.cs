@@ -165,6 +165,21 @@ public static class FileExportFormatExtensions
         };
 
         /// <summary>
+        /// Returns which document templates the format can be exported into.
+        /// </summary>
+        /// <remarks>
+        /// A format with a filter gets a menu of its own in the export menu, which lists the document
+        /// templates of this kind; see DocumentTemplate.Serves.
+        /// </remarks>
+        /// <value>The filter of the document templates, or null when the format takes none.</value>
+        public FileTypeFilter? DocumentTemplateFilter => format switch
+        {
+            FileExportFormat.MICROSOFT_WORD => FileTypes.MS_WORD_TEMPLATE,
+
+            _ => null,
+        };
+
+        /// <summary>
         /// Returns the encoding the file gets written with.
         /// </summary>
         /// <remarks>

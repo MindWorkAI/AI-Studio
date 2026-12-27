@@ -26,6 +26,7 @@ public sealed class BflRequestImageTests
         {
             Assert.That(firstMessage.FileAttachments, Is.EqualTo(new FileAttachment[] { image }));
             Assert.That(firstMessage.Text, Is.EqualTo("Eröffnung"));
+            Assert.That(firstMessage.RuntimeImageQuestion, Is.Empty, "The message is no question about the images, whoever wrote it.");
             Assert.That(request.Blocks[0].HideFromUser, Is.True, "The opening request stays hidden.");
             Assert.That(request.ChatId, Is.EqualTo(thread.ChatId));
         }

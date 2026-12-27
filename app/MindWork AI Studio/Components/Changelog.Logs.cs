@@ -13,6 +13,7 @@ public partial class Changelog
     
     public static readonly Log[] LOGS = 
     [
+        new (261, "v26.12.1, build 261 (2026-12-12 09:30 UTC)", "v26.12.1.md"),
         new (260, "v26.11.1, build 260 (2026-11-07 11:04 UTC)", "v26.11.1.md"),
         new (259, "v26.10.1, build 259 (2026-10-29 07:39 UTC)", "v26.10.1.md"),
         new (257, "v26.9.1, build 257 (2026-09-28 18:24 UTC)", "v26.9.1.md"),

@@ -20,6 +20,11 @@ public sealed class VerifyCommand
     private const string SIDECAR_PREFIX = "mindworkAIStudioServer-";
 
     /// <summary>
+    /// Names the file into which the Rust tests write which tools they did not find, see <c>report_missing_tool</c> in the runtime.
+    /// </summary>
+    private const string MISSING_TEST_TOOLS_VARIABLE = "AI_STUDIO_MISSING_TEST_TOOLS";
+
+    /// <summary>
     /// Defines the command "verify".
     /// </summary>
     public static Command CreateCommand()
@@ -44,10 +49,18 @@ public sealed class VerifyCommand
         };
 
         var runtimeDirectory = Environment.GetRustRuntimeDirectory();
+        string[] missingTestTools = [];
         if (WhatTauriExpectsIsThere())
         {
-            results.Add(("Rust tests", await CommandRunner.RunAsync(runtimeDirectory, "cargo", "test")));
-            results.Add(("Clippy", await CommandRunner.RunAsync(runtimeDirectory, "cargo", "clippy --all-targets -- -D warnings")));
+            var missingToolsReport = Path.Combine(runtimeDirectory, "target", "missing-test-tools.txt");
+            if (File.Exists(missingToolsReport))
+                File.Delete(missingToolsReport);
+
+            System.Environment.SetEnvironmentVariable(MISSING_TEST_TOOLS_VARIABLE, missingToolsReport);
+
+            results.Add(("Rust tests", await CommandRunner.RunAsync(runtimeDirectory, "cargo", "test --workspace")));
+            missingTestTools = File.Exists(missingToolsReport) ? await File.ReadAllLinesAsync(missingToolsReport) : [];
+            results.Add(("Clippy", await CommandRunner.RunAsync(runtimeDirectory, "cargo", "clippy --workspace --all-targets -- -D warnings")));
         }
         else
         {
@@ -69,6 +82,9 @@ public sealed class VerifyCommand
         foreach (var (what, exitCode) in results)
             Console.WriteLine($"   - {what}: {(exitCode is 0 ? "passed" : $"failed, exit code {exitCode}")}");
 
+        foreach (var tool in missingTestTools)
+            Console.WriteLine($"- The Rust tests which need {tool} did not run, because this computer does not have it.");
+
         var failed = results.Count(result => result.ExitCode is not 0);
         if (failed is 0)
         {
@@ -87,7 +103,9 @@ public sealed class VerifyCommand
     /// Debug builds and the tests are not trimmed, so only a published build shows that the trimmer
     /// removed code which System.Text.Json reaches by reflection. Then AI Studio can neither load nor
     /// save, e.g., its chats, while everything looks fine during development. The same holds for
-    /// AngouriMath, which the Mathematics tools compute with.
+    /// AngouriMath, which the Mathematics tools compute with. Being a release build, the smoke test also
+    /// reads the files which come with the app from the files embedded into it, as a release does, while
+    /// debug builds and the tests read them from the disk.
     /// </remarks>
     /// <returns>The exit code of the publishing, when that failed; otherwise the one of the smoke test.</returns>
     private static async Task<int> RunTrimSmokeTestAsync()

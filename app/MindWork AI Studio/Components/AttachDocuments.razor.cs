@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Dialogs;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
@@ -69,16 +70,33 @@ public partial class AttachDocuments : MSGComponentBase
     public bool Disabled { get; set; }
 
     /// <summary>
-    /// When true, validate media file types before attaching. Default is true. That means that
-    /// the user cannot attach unsupported media file types when the provider or model does not
-    /// support them. Set it to false in order to disable this validation. This is useful for places
-    /// where the user might want to prepare a template.
+    /// When true, the user cannot attach an image which the AI would learn nothing about, see
+    /// AttachedImageService.Check. Default is true. Set it to false for places where nobody knows yet
+    /// which model gets the image, e.g., while the user prepares a template, or where the image serves
+    /// more than the AI, e.g., as a picture for a slide.
     /// </summary>
     [Parameter]
     public bool ValidateMediaFileTypes { get; set; } = true;
 
+    /// <summary>
+    /// The provider which gets the attachments.
+    /// </summary>
     [Parameter]
     public AIStudio.Settings.Provider? Provider { get; set; }
+
+    /// <summary>
+    /// What the chat or the assistant demands of a provider which sees its content. A model which describes an image has
+    /// to meet it as well.
+    /// </summary>
+    [Parameter]
+    public ChatRestrictions Restrictions { get; set; } = ChatRestrictions.NONE;
+
+    /// <summary>
+    /// Whether nobody may learn which model answers, so that nothing here names the one which describes the images, see
+    /// AttachedImageCheck.HidesDescribingModel.
+    /// </summary>
+    [Parameter]
+    public bool HidesModelIdentity { get; set; }
 
     /// <summary>
     /// Gets or sets the optional picker and drop filter applied before standard attachment validation.
@@ -104,6 +122,21 @@ public partial class AttachDocuments : MSGComponentBase
     [Parameter]
     public Func<FileAttachment, string, FileVersion, Task>? KeepPreviewedText { get; set; }
 
+    /// <summary>
+    /// Takes the folders the user dropped, which cannot be attached, e.g., for the file search of a chat.
+    /// </summary>
+    /// <remarks>
+    /// Without it, a dropped folder is refused with a message of its own, see FoldersRefusedHint.
+    /// </remarks>
+    [Parameter]
+    public EventCallback<IReadOnlyList<string>> FoldersDropped { get; set; }
+
+    /// <summary>
+    /// A sentence which follows the message about refused folders, e.g., how the user can make use of them instead.
+    /// </summary>
+    [Parameter]
+    public string FoldersRefusedHint { get; set; } = string.Empty;
+
     [Inject]
     private ILogger<AttachDocuments> Logger { get; set; } = null!;
 
@@ -119,8 +152,18 @@ public partial class AttachDocuments : MSGComponentBase
     [Inject]
     private MediaTranscriptionService MediaTranscriptionService { get; init; } = null!;
 
+    [Inject]
+    private AttachedImageService AttachedImageService { get; init; } = null!;
+
     private const Placement TOOLBAR_TOOLTIP_PLACEMENT = Placement.Top;
     private static readonly string DROP_FILES_HERE_TEXT = TB("Drop files here to attach them.");
+
+    /// <summary>
+    /// What the field says while a path hovers over it: it names folders as well when somebody takes them, see FoldersDropped.
+    /// </summary>
+    private string DropFieldText => this.FoldersDropped.HasDelegate
+        ? T("Drop files here to attach them, or folders in which the AI may work with files.")
+        : DROP_FILES_HERE_TEXT;
 
     private bool isFileDialogOpen;
     private ImportOwner EffectiveImportOwner => this.OwnerChat is not null
@@ -201,7 +244,7 @@ public partial class AttachDocuments : MSGComponentBase
         var completed = this.EffectiveImportOwner.Kind.PersistsOwnSources
             ? Array.Empty<FileAttachment>()
             : delivery?.Attachments ?? [];
-        var pending = this.OwnerChat?.Draft.MediaTranscripts ?? [];
+        var pending = this.OwnerChat?.Draft.ManagedAttachments ?? [];
         var changed = false;
 
         foreach (var attachment in completed.Concat(pending))
@@ -286,10 +329,10 @@ public partial class AttachDocuments : MSGComponentBase
             return;
 
         var previousAttachments = this.DocumentPaths.ToHashSet();
-        this.DocumentPaths = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.DocumentPaths, this.AttachDroppedPathsAsync, () => this.IsUnavailable, this.KeepPreviewedText);
+        this.DocumentPaths = await ReviewAttachmentsDialog.OpenDialogAsync(this.DialogService, this.DocumentPaths, this.AttachDroppedPathsAsync, () => this.IsUnavailable, this.KeepPreviewedText, imageCheck: this.CheckImages());
         var removedAttachments = previousAttachments.Except(this.DocumentPaths).ToList();
         foreach (var removedAttachment in removedAttachments)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(removedAttachment);
+            ManagedAttachment.TryDeleteOwnedFile(removedAttachment, this.OwnerChat?.ChatId);
 
         this.RemoveFromOwnerDraft(removedAttachments);
 
@@ -309,7 +352,7 @@ public partial class AttachDocuments : MSGComponentBase
 
         var removedAttachments = this.DocumentPaths.ToList();
         foreach (var attachment in removedAttachments)
-            ManagedTranscriptAttachment.TryDeleteOwnedFile(attachment);
+            ManagedAttachment.TryDeleteOwnedFile(attachment, this.OwnerChat?.ChatId);
 
         this.DocumentPaths.Clear();
         this.RemoveFromOwnerDraft(removedAttachments);
@@ -323,7 +366,7 @@ public partial class AttachDocuments : MSGComponentBase
             return;
 
         this.DocumentPaths.Remove(fileAttachment);
-        ManagedTranscriptAttachment.TryDeleteOwnedFile(fileAttachment);
+        ManagedAttachment.TryDeleteOwnedFile(fileAttachment, this.OwnerChat?.ChatId);
         this.RemoveFromOwnerDraft([fileAttachment]);
 
         await this.DocumentPathsChanged.InvokeAsync(this.DocumentPaths);
@@ -354,6 +397,24 @@ public partial class AttachDocuments : MSGComponentBase
     {
         var attached = new List<FileAttachment>();
         var pathList = paths.ToList();
+
+        //
+        // A folder is no file, so it never becomes an attachment. Before, a dropped folder ended up
+        // among the files which could not be accessed, with a message which sent the user to the file
+        // chooser, which cannot choose folders either:
+        //
+        var folderPaths = pathList.Where(Directory.Exists).ToList();
+        if (folderPaths.Count > 0)
+        {
+            pathList.RemoveAll(path => folderPaths.Contains(path, StringComparer.Ordinal));
+            if (this.FoldersDropped.HasDelegate)
+                await this.FoldersDropped.InvokeAsync(folderPaths);
+            else
+                await this.MessageBus.SendWarning(new(AppIcons.WARNING, string.IsNullOrWhiteSpace(this.FoldersRefusedHint)
+                    ? this.TA("Folders cannot be attached. Please drop files instead.")
+                    : $"{this.T("Folders cannot be attached.")} {this.FoldersRefusedHint}"));
+        }
+
         if (this.AllowedFileTypes is { Length: > 0 })
         {
             var rejectedPaths = pathList.Where(path => !FileTypes.IsAllowedPath(path, this.AllowedFileTypes)).ToArray();
@@ -389,6 +450,7 @@ public partial class AttachDocuments : MSGComponentBase
             canAddPandocFiles = pandocState.IsAvailable;
         }
 
+        var imageCheck = this.ValidateMediaFileTypes ? this.CheckImages() : null;
         foreach (var path in regularPaths)
         {
             if (!canAddPandocFiles && FileTypes.RequiresPandoc(path))
@@ -397,7 +459,7 @@ public partial class AttachDocuments : MSGComponentBase
                 continue;
             }
 
-            if (!await FileExtensionValidation.IsExtensionValidWithNotifyAsync(FileExtensionValidation.UseCase.ATTACHING_CONTENT, path, this.ValidateMediaFileTypes, this.Provider))
+            if (!await FileExtensionValidation.IsExtensionValidWithNotifyAsync(FileExtensionValidation.UseCase.ATTACHING_CONTENT, path, imageCheck))
                 continue;
 
             //
@@ -468,6 +530,18 @@ public partial class AttachDocuments : MSGComponentBase
         return attached;
     }
 
+    /// <summary>
+    /// Tells what the AI gets of the attached images.
+    /// </summary>
+    /// <remarks>
+    /// The provider was selected for its place, so its confidence covers the minimum of that place, and no component is
+    /// needed here.
+    /// </remarks>
+    /// <returns>The check, or null where nobody knows yet, see ValidateMediaFileTypes.</returns>
+    private AttachedImageCheck? CheckImages() => this.ValidateMediaFileTypes || this.Provider is not null
+        ? this.AttachedImageService.Check(this.Provider ?? AIStudio.Settings.Provider.NONE, this.Restrictions, Tools.Components.NONE) with { HidesDescribingModel = this.HidesModelIdentity }
+        : null;
+
     private static bool IsTranscribableMedia(string path) => FileTypes.IsAllowedPath(path, FileTypes.AUDIO) || FileTypes.IsAllowedPath(path, FileTypes.VIDEO);
 
     /// <summary>
@@ -482,6 +556,7 @@ public partial class AttachDocuments : MSGComponentBase
             { x => x.AttachPaths, this.AttachDroppedPathsAsync },
             { x => x.IsAttachingUnavailable, () => this.IsUnavailable },
             { x => x.KeepReadText, this.KeepPreviewedText },
+            { x => x.ImageCheck, this.CheckImages() },
         };
 
         await this.DialogService.ShowAsync<DocumentCheckDialog>(T("Document Preview"), dialogParameters, DialogOptions.FULLSCREEN);

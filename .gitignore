@@ -179,3 +179,4 @@ orleans.codegen.cs
 
 # Ignore what a failing snapshot test leaves behind for comparison:
 /app/Tests/Models/Corpus/CapabilitySnapshot.actual.txt
+/app/Tests/Tools/ToolCalling/ToolSystemSnapshot.actual.txt

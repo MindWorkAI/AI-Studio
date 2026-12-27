@@ -127,6 +127,9 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
 
     public Task QueueAllInternalDataSourcesAsync()
     {
+        foreach (var dataSource in this.GetConfiguredIndexedSources())
+            this.RetryRefusedWatcher(dataSource.Id);
+
         return this.QueueAllInternalDataSourcesAsync(true);
     }
 
@@ -374,8 +377,12 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         if (indexState is null)
             return true;
 
-        // The stored vectors belong to another embedding configuration. They will be thrown away
-        // as soon as the next run starts, and they are of no use before that either.
+        //
+        // The stored vectors belong to another embedding configuration. The next run throws them
+        // away, unless the current embedding provider computes the same vectors, cf.
+        // EmbeddingEquivalenceCheck. Until a run checked that, a question would get its vector from
+        // a provider nobody compared with the index yet, so they are of no use before either.
+        //
         if (!string.Equals(indexState.EmbeddingSignature, currentEmbeddingSignature, StringComparison.Ordinal))
             return true;
 
@@ -409,6 +416,7 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
 
     public Task QueueDataSourceAsync(IDataSourceBase dataSource)
     {
+        this.RetryRefusedWatcher(dataSource.Id);
         return this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.HASH_CHECK);
     }
 
@@ -421,9 +429,11 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
 
     public Task RetryDataSourceAsync(string dataSourceId)
     {
-        return this.TryGetConfiguredIndexedSource(dataSourceId, out var dataSource)
-            ? this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.MANUAL_RETRY)
-            : Task.CompletedTask;
+        if (!this.TryGetConfiguredIndexedSource(dataSourceId, out var dataSource))
+            return Task.CompletedTask;
+
+        this.RetryRefusedWatcher(dataSourceId);
+        return this.QueueDataSourceAsync(dataSource, true, DataSourceEmbeddingRefreshMode.MANUAL_RETRY);
     }
 
     /// <summary>
@@ -436,13 +446,16 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     /// already stays the only one.
     /// </remarks>
     /// <param name="mailboxId">The id of the mailbox.</param>
-    /// <returns>True when a sync is on its way; false when the user switched the automatic refresh off, the mailbox is not configured, or it waits for the user to sign in again.</returns>
+    /// <returns>True when a sync is on its way; false when the user switched the automatic refresh off, the mailbox is not configured, its updates are paused, or it waits for the user to sign in again.</returns>
     public async Task<bool> RequestMailboxSyncAsync(string mailboxId)
     {
         if (!settingsManager.ConfigurationData.App.DataSourceIndexing.AutomaticRefresh)
             return false;
 
         if (!this.TryGetConfiguredIndexedSource(mailboxId, out var dataSource) || dataSource is not DataSourceMailbox || !this.IsSupportedIndexedSource(dataSource))
+            return false;
+
+        if (dataSource.AreUpdatesPaused)
             return false;
 
         if (this.statuses.TryGetValue(mailboxId, out var status) && IsWaitingForSignIn(status))
@@ -456,6 +469,17 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     {
         if (!this.IsSupportedIndexedSource(dataSource))
             return;
+
+        //
+        // Whoever asks, a data source whose updates the user paused gets no run. The settings tell,
+        // not the data source passed along, which may be a copy from before the user paused or
+        // resumed the updates:
+        //
+        if (this.TryGetConfiguredIndexedSource(dataSource.Id, out var configuredDataSource) && configuredDataSource.AreUpdatesPaused)
+        {
+            await this.HoldPausedDataSourceAsync(configuredDataSource, refreshMode);
+            return;
+        }
 
         this.RefreshWatchers();
         logger.LogDebug("Refreshed watcher state for data source '{DataSourceName}' ({DataSourceId}).", dataSource.Name, dataSource.Id);
@@ -506,7 +530,7 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             return;
 
         this.RemoveWatcher(dataSource.Id);
-        var activeRun = this.CancelActiveDataSourceRun(dataSource);
+        var activeRun = this.CancelActiveDataSourceRun(dataSource, "it was deleted");
         this.runQueue.Clear(dataSource.Id);
         this.statuses.TryRemove(dataSource.Id, out _);
         if (activeRun is not null)
@@ -674,6 +698,20 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             return;
         }
 
+        //
+        // Paused after its run was queued, or by the time the startup check came to it. Afterward,
+        // the data source shows as paused, cf. QueuePendingDataSourceRunAsync:
+        //
+        if (dataSource.AreUpdatesPaused)
+        {
+            logger.LogDebug(
+                "Skipping embedding run for data source '{DataSourceName}' ({DataSourceId}) because its updates are paused. RefreshMode={RefreshMode}.",
+                dataSource.Name,
+                dataSource.Id,
+                refreshMode);
+            return;
+        }
+
         var runTokenSource = CancellationTokenSource.CreateLinkedTokenSource(parentToken);
         var runControl = new DataSourceRunControl(
             runTokenSource,
@@ -722,6 +760,16 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
                     return;
                 }
 
+                if (currentDataSource.AreUpdatesPaused)
+                {
+                    logger.LogDebug(
+                        "Skipping embedding run for data source '{DataSourceName}' ({DataSourceId}) because its updates were paused while it waited. RefreshMode={RefreshMode}.",
+                        dataSource.Name,
+                        dataSource.Id,
+                        refreshMode);
+                    return;
+                }
+
                 await this.ProcessDataSourceAsync(currentDataSource, refreshMode, runControl, runTokenSource.Token);
             }
             finally
@@ -732,7 +780,7 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         catch (OperationCanceledException) when (!parentToken.IsCancellationRequested && runTokenSource.IsCancellationRequested)
         {
             logger.LogInformation(
-                "Stopped background embeddings for data source '{DataSourceName}' ({DataSourceId}) because the data source was removed or canceled, or its embedding settings changed. RefreshMode={RefreshMode}.",
+                "Stopped background embeddings for data source '{DataSourceName}' ({DataSourceId}) because the data source was removed or canceled, its updates were paused, or its embedding settings changed. RefreshMode={RefreshMode}.",
                 dataSource.Name,
                 dataSource.Id,
                 refreshMode);
@@ -740,10 +788,11 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             //
             // A data source which is still there has its next run asked for already, which starts
             // over with the current settings, in a pass of its own. Its row says so instead of
-            // showing this run as running.
+            // showing this run as running. A paused one shows as paused instead, once the run is
+            // over, cf. QueuePendingDataSourceRunAsync.
             //
             this.passes.TryRemove(dataSource.Id, out _);
-            if (this.TryGetConfiguredIndexedSource(dataSource.Id, out var configuredDataSource))
+            if (this.TryGetConfiguredIndexedSource(dataSource.Id, out var configuredDataSource) && !configuredDataSource.AreUpdatesPaused)
                 this.UpsertStatus(this.GetQueuedStatus(configuredDataSource));
         }
         finally
@@ -925,8 +974,11 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             token.ThrowIfCancellationRequested();
         }
 
-        var manifest = await this.EnsureCompatibleManifestAsync(dataSource, embeddingProvider, embeddingSignature, collectionName, vectorStore, indexStore, token);
+        var provider = embeddingProvider.CreateProvider();
+        var manifest = await this.EnsureCompatibleManifestAsync(dataSource, embeddingProvider, provider, embeddingSignature, collectionName, vectorStore, indexStore, token);
         token.ThrowIfCancellationRequested();
+        if (manifest is null)
+            return null;
 
         //
         // Only now, with the run signature recorded and checked, and with whatever an outdated
@@ -943,7 +995,7 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
                 pass.FailedDocumentCount,
                 refreshMode);
 
-        return new IndexedRunContext(dataSource, embeddingProvider, embeddingProvider.CreateProvider(), vectorStore, indexStore, manifest, share, pass, promptInjectionScope, settingsManager, this.UpsertStatus, logger);
+        return new IndexedRunContext(dataSource, embeddingProvider, provider, vectorStore, indexStore, manifest, share, pass, promptInjectionScope, settingsManager, this.UpsertStatus, logger);
     }
 
     private async Task ProcessDataSourceAsync(IIndexedDataSource dataSource, DataSourceEmbeddingRefreshMode refreshMode, DataSourceRunControl runControl, CancellationToken token)
@@ -1110,6 +1162,13 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             if (this.statuses.TryGetValue(dataSource.Id, out var knownStatus) && knownStatus.State is DataSourceEmbeddingState.RUNNING)
                 continue;
 
+            // No run comes for a data source whose updates are paused, so it shows as paused right away:
+            if (dataSource.AreUpdatesPaused)
+            {
+                await this.PublishPausedStatusAsync(dataSource, token);
+                continue;
+            }
+
             this.statuses[dataSource.Id] = this.GetQueuedStatus(dataSource);
         }
 
@@ -1119,6 +1178,11 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         foreach (var dataSource in supportedDataSources)
         {
             token.ThrowIfCancellationRequested();
+            if (dataSource.AreUpdatesPaused)
+            {
+                logger.LogInformation("Skipping the initial hash check of data source '{DataSourceName}' ({DataSourceId}) because its updates are paused.", dataSource.Name, dataSource.Id);
+                continue;
+            }
 
             //
             // A data source which runs, or waits in the queue, gets its run that way already.
@@ -1242,9 +1306,33 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     private bool TryResolveEmbeddingProvider(IDataSourceBase dataSource, [NotNullWhen(true)] out EmbeddingProvider? embeddingProvider)
         => DataSourceEmbeddingProviders.TryResolve(settingsManager, dataSource, out embeddingProvider);
 
-    private async Task<DataSourceEmbeddingManifest> EnsureCompatibleManifestAsync(
+    /// <summary>
+    /// Makes the stored index of a data source fit the embedding settings of a run.
+    /// </summary>
+    /// <remarks>
+    /// An index whose embedding signature changed is thrown away, unless only the place of the model
+    /// changed and the embedding provider computes the stored vectors, cf. EmbeddingEquivalenceCheck.
+    /// Then it stays with every document, and the current settings are stored with it. When the check
+    /// cannot ask the embedding provider, the index stays as it is and the run ends here: the data
+    /// source shows the failure, stays out of every search because of the other signature, and the
+    /// next run checks again.
+    ///
+    /// The provider passed the confidence check of the data source before this, so the chunk texts
+    /// the check sends may go to it.
+    /// </remarks>
+    /// <param name="dataSource">The data source of the run.</param>
+    /// <param name="embeddingProvider">The embedding provider of the run.</param>
+    /// <param name="provider">The provider which reaches the embedding provider.</param>
+    /// <param name="embeddingSignature">The embedding signature of the run.</param>
+    /// <param name="collectionName">The name of the vector store of the data source.</param>
+    /// <param name="vectorStore">The vector store.</param>
+    /// <param name="indexStore">The index store.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The manifest to index with, or null when the run ends without touching the index.</returns>
+    private async Task<DataSourceEmbeddingManifest?> EnsureCompatibleManifestAsync(
         IIndexedDataSource dataSource,
         EmbeddingProvider embeddingProvider,
+        IProvider provider,
         string embeddingSignature,
         string collectionName,
         VectorStoreClient vectorStore,
@@ -1263,21 +1351,59 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             ShortHash(manifest.EmbeddingSignature),
             ShortHash(embeddingSignature));
 
-        if (!string.Equals(manifest.EmbeddingSignature, embeddingSignature, StringComparison.Ordinal))
+        var chunkingSignature = BuildChunkingSignature(dataSource, embeddingProvider);
+        EmbeddingEquivalenceResult? equivalence = null;
+        if (EmbeddingEquivalenceCheck.IsCandidate(manifest.EmbeddingSignature, manifest.ChunkingSignature, manifest.VectorSize, embeddingSignature, chunkingSignature))
         {
             logger.LogInformation(
-                "Embedding configuration changed for data source '{DataSourceName}' ({DataSourceId}). Resetting persisted embedding state and collection '{CollectionName}'.",
+                "Only the place of the embedding model changed for data source '{DataSourceName}' ({DataSourceId}). Checking whether embedding provider '{EmbeddingProviderId}' computes the stored vectors before discarding them.",
                 dataSource.Name,
                 dataSource.Id,
-                collectionName);
-            logger.LogDebug(
-                "Embedding signature mismatch for data source '{DataSourceName}' ({DataSourceId}). StoredSignature='{StoredEmbeddingSignature}', CurrentSignature='{CurrentEmbeddingSignature}'.",
-                dataSource.Name,
-                dataSource.Id,
-                manifest.EmbeddingSignature,
-                embeddingSignature);
-            await this.ResetPersistedStateAsync(dataSource.Id, vectorStore, indexStore, token);
-            manifest = await indexStore.GetManifestAsync(dataSource.Id, token);
+                embeddingProvider.Id);
+
+            equivalence = await EmbeddingEquivalenceCheck.RunAsync(dataSource, embeddingProvider, provider, indexStore, vectorStore, settingsManager, null, logger, token);
+        }
+
+        switch (EmbeddingEquivalenceCheck.Decide(manifest.EmbeddingSignature, embeddingSignature, equivalence?.Verdict))
+        {
+            case StoredIndexDecision.HOLD:
+                logger.LogWarning(
+                    "Keeping the index of data source '{DataSourceName}' ({DataSourceId}) and ending the run, since embedding provider '{EmbeddingProviderId}' could not be compared with it.",
+                    dataSource.Name,
+                    dataSource.Id,
+                    embeddingProvider.Id);
+
+                token.ThrowIfCancellationRequested();
+                this.UpsertStatus(this.GetFallbackStatus(dataSource, string.Format(TA("AI Studio could not compare the embedding provider '{0}' with the stored index of this data source, so the index stays as it is. Until the comparison succeeds, the data source stays out of your chats. The next indexing tries again. The provider reported: {1}"), embeddingProvider.Name, equivalence?.Failure?.Message ?? string.Empty)));
+                return null;
+
+            case StoredIndexDecision.ADOPT:
+                logger.LogInformation(
+                    "Embedding provider '{EmbeddingProviderId}' computes the stored vectors of data source '{DataSourceName}' ({DataSourceId}). Keeping the index with its {StoredFiles} documents and storing the new embedding settings.",
+                    embeddingProvider.Id,
+                    dataSource.Name,
+                    dataSource.Id,
+                    manifest.Files.Count);
+                break;
+
+            case StoredIndexDecision.RESET:
+                logger.LogInformation(
+                    "Embedding configuration changed for data source '{DataSourceName}' ({DataSourceId}). Resetting persisted embedding state and collection '{CollectionName}'.",
+                    dataSource.Name,
+                    dataSource.Id,
+                    collectionName);
+                logger.LogDebug(
+                    "Embedding signature mismatch for data source '{DataSourceName}' ({DataSourceId}). StoredSignature='{StoredEmbeddingSignature}', CurrentSignature='{CurrentEmbeddingSignature}'.",
+                    dataSource.Name,
+                    dataSource.Id,
+                    manifest.EmbeddingSignature,
+                    embeddingSignature);
+                await this.ResetPersistedStateAsync(dataSource.Id, vectorStore, indexStore, token);
+                manifest = await indexStore.GetManifestAsync(dataSource.Id, token);
+                break;
+
+            case StoredIndexDecision.KEEP:
+                break;
         }
 
         if (!string.Equals(manifest.EmbeddingProviderId, embeddingProvider.Id, StringComparison.OrdinalIgnoreCase) ||
@@ -1295,6 +1421,16 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             manifest.SourceHash,
             manifest.VectorSize,
             token);
+
+        //
+        // Written right after the embedding signature it belongs to, so that both describe the same
+        // stored chunks. A data source indexed before v26.12.2 gains it with its first run here.
+        //
+        if (!string.Equals(manifest.ChunkingSignature, chunkingSignature, StringComparison.Ordinal))
+        {
+            await indexStore.UpdateChunkingSignatureAsync(dataSource.Id, chunkingSignature, token);
+            manifest.ChunkingSignature = chunkingSignature;
+        }
 
         return manifest;
     }
@@ -1352,7 +1488,8 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     ///
     /// Clears what belongs to a run going on: the current document, and whatever the user was asked
     /// to decide. The next run asks that anew when it still applies. The name comes from the data
-    /// source, since it may have been renamed in the meantime.
+    /// source, since it may have been renamed in the meantime. A data source which waits for a run
+    /// is no longer paused.
     /// </remarks>
     /// <param name="status">The status so far.</param>
     /// <param name="dataSource">The data source.</param>
@@ -1368,6 +1505,8 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         VectorStoreUnreadable = false,
         Attention = DataSourceAttention.NONE,
         PendingRemovalCount = null,
+        PauseReason = DataSourceUpdatesPause.NONE,
+        PausedSinceUtc = null,
     };
 
     private DataSourceEmbeddingStatus GetFallbackStatus(IDataSourceBase dataSource, string errorMessage)
@@ -1415,15 +1554,22 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
             vectorStoreUnreadable: true);
     }
 
-    private DataSourceRunControl? CancelActiveDataSourceRun(IDataSourceBase dataSource)
+    /// <summary>
+    /// Stops the active run of a data source, whatever it works for.
+    /// </summary>
+    /// <param name="dataSource">The data source.</param>
+    /// <param name="reason">Why, for the log, e.g., "it was deleted".</param>
+    /// <returns>The run, or null when none is going on.</returns>
+    private DataSourceRunControl? CancelActiveDataSourceRun(IDataSourceBase dataSource, string reason)
     {
         if (!this.activeRuns.TryGetValue(dataSource.Id, out var activeRun))
             return null;
 
         logger.LogInformation(
-            "Canceling active embedding run for deleted data source '{DataSourceName}' ({DataSourceId}).",
+            "Canceling the active embedding run for data source '{DataSourceName}' ({DataSourceId}) because {Reason}.",
             dataSource.Name,
-            dataSource.Id);
+            dataSource.Id,
+            reason);
 
         return TryCancelRun(activeRun) ? activeRun : null;
     }
@@ -1525,6 +1671,19 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     {
         IIndexedDataSource? dataSource = null;
         var isConfigured = !token.IsCancellationRequested && this.TryGetConfiguredIndexedSource(dataSourceId, out dataSource);
+
+        //
+        // The updates of the data source were paused before or during the run, so there is no
+        // follow-up. Whatever the run published last, e.g., its progress before it noticed being
+        // stopped, the row shows the data source as paused:
+        //
+        if (isConfigured && dataSource is not null && dataSource.AreUpdatesPaused)
+        {
+            this.runQueue.TryComplete(dataSourceId, false, out _);
+            await this.PublishPausedStatusAsync(dataSource, token);
+            return;
+        }
+
         if (!this.runQueue.TryComplete(dataSourceId, isConfigured, out var refreshMode))
             return;
 

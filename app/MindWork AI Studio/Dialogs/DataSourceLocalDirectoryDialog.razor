@@ -63,6 +63,17 @@
                 LabelOff="@T("No, only index files in the selected folder")"
             />
 
+            <MudTextSwitch
+                Label="@T("Keep Git repositories on their indexed branch?")"
+                Value="@this.dataPinGitBranches"
+                ValueChanged="@(value => this.dataPinGitBranches = value)"
+                LabelOn="@T("Yes, keep each repository on the branch the index holds")"
+                LabelOff="@T("No, index whichever branch is checked out")"
+            />
+            <MudJustifiedText Typo="Typo.body2" Class="mb-3">
+                @TA("When you check out another branch in a Git repository of this folder, AI Studio keeps the files of the indexed branch in the index. Otherwise, it would remove the files missing on the other branch and prepare them again once you switch back, which takes time and may cost money. The rest of the folder stays up to date. The embedding page lists such repositories, and you can choose to index the checked-out branch instead.")
+            </MudJustifiedText>
+
             <MudText Typo="Typo.h6" Class="mb-3 mt-6">
                 @T("Files to include")
             </MudText>
@@ -140,6 +151,11 @@
                 <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="@true" Class="mb-3">
                     @mediaTranscriptionHint
                 </MudAlert>
+            }
+
+            @if (this.IsEditing)
+            {
+                <DataSourceUpdatesPauseSwitch @bind-PausedSinceUtc="@this.dataUpdatesPausedSinceUtc" StoredPausedSinceUtc="@this.DataSource.UpdatesPausedSinceUtc" Explanation="@TA("While the updates are paused, AI Studio neither watches this folder nor indexes any change in it, and the data source stays searchable with what its index holds. Pause the updates, e.g., before you check out an old branch of a Git repository: otherwise, AI Studio removes the files missing on that branch from the index and prepares them again once you switch back. When you resume the updates, AI Studio indexes only what changed in the meantime.")"/>
             }
 
             <MudStack Class="mb-3">

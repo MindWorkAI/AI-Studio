@@ -52,6 +52,16 @@ public static class BflStepExtensions
         };
 
         /// <summary>
+        /// Gets whether the lab suggests values for the details of the step from the material, see
+        /// BflFieldSuggestionGenerator.
+        /// </summary>
+        /// <remarks>
+        /// An invitation or a paper often names the event details, an assignment, and what the person knows; what
+        /// matters to the person, how they want to speak, and how they want to practice it never says.
+        /// </remarks>
+        public bool SuggestsFromMaterial => step is BflStep.FRAMEWORK or BflStep.GOALS_AND_ROLE or BflStep.KNOWLEDGE;
+
+        /// <summary>
         /// Gets the name of the folder in which a preparation keeps the files of the step. The prompt of the step
         /// and the ID of its chat follow from this name as well.
         /// </summary>

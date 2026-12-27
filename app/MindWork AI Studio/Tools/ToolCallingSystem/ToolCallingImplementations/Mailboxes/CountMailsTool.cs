@@ -116,7 +116,7 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
     public bool IsAvailable => retrievalService.AreMailboxesEnabled;
 
     // The names of senders and folders were written by others:
-    public bool ReturnsUntrustedExternalContent => true;
+    public ToolResultFiltering ResultFiltering => ToolResultFiltering.BY_TOOL;
 
     // Counting needs no query, so nothing leaves AI Studio but the result for the model:
     public ToolOutboundData OutboundData => ToolOutboundData.NONE;
@@ -131,25 +131,68 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
     public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default) =>
         Task.FromResult(MailToolConfiguration.GetState(settingsManager));
 
-    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+    /// <inheritdoc />
+    /// <remarks>
+    /// Names the mailboxes by the mailboxes offered right now, checked the same way as when the call runs.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        //
-        // Rounds may have passed since the mailboxes were offered. Meanwhile, the user may have
-        // lowered the confidence of a provider or removed a mailbox, so they are checked again:
-        //
-        var offeredMailboxes = retrievalService.GetReadableMailboxes(context.ProviderConfidence);
-        if (offeredMailboxes.Count == 0)
+        var request = ReadRequest(arguments, this.GetCountableMailboxes(context.ProviderConfidence), context.TimeZone);
+        return ValueTask.FromResult<ToolCallDescription?>(DescribeRequest(request, context.TimeZone));
+    }
+
+    /// <summary>
+    /// The mailboxes a call may count, checked again.
+    /// </summary>
+    /// <remarks>
+    /// Rounds may have passed since the mailboxes were offered. Meanwhile, the user may have lowered the confidence of a
+    /// provider or removed a mailbox.
+    /// </remarks>
+    /// <param name="providerConfidence">The confidence of the provider the call came from.</param>
+    /// <returns>The mailboxes, at least one.</returns>
+    /// <exception cref="ToolExecutionBlockedException">No mailbox can be counted.</exception>
+    private IReadOnlyList<DataSourceMailbox> GetCountableMailboxes(ConfidenceLevel providerConfidence)
+    {
+        var mailboxes = retrievalService.GetReadableMailboxes(providerConfidence);
+        if (mailboxes.Count == 0)
             throw new ToolExecutionBlockedException(TB("No mailbox can be counted in this chat right now."));
 
+        return mailboxes;
+    }
+
+    /// <summary>
+    /// Says what a count is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The count, as ReadRequest read it.</param>
+    /// <param name="timeZone">The time zone of the user, in which the points in time are shown.</param>
+    internal static ToolCallDescription DescribeRequest(CountMailsRequest request, TimeZoneInfo timeZone)
+    {
+        List<ToolCallSentence> sentences =
+        [
+            new(request.Mailboxes.Count == 1 ? TB("The AI wants to count the mails in the mailbox '{0}'.") : TB("The AI wants to count the mails in the mailboxes {0}."), [MailCallSentences.Mailboxes(request.Mailboxes)]),
+            ..MailCallSentences.DescribeConditions(request.Conditions, timeZone)
+        ];
+
+        if (request.Grouping is MailCountGrouping.FOLDER)
+            sentences.Add(new(TB("The AI wants the number of each mailbox broken down by folders.")));
+
+        if (request.Grouping is MailCountGrouping.SENDER)
+            sentences.Add(new(TB("The AI wants the number of each mailbox broken down by senders.")));
+
+        return new(sentences);
+    }
+
+    public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
+    {
         var timeZone = TimeZoneInfo.Local;
-        var request = ReadRequest(arguments, offeredMailboxes, timeZone);
+        var request = ReadRequest(arguments, this.GetCountableMailboxes(context.ProviderConfidence), timeZone);
         var counts = await Task.WhenAll(request.Mailboxes.Select(mailbox => this.CountAsync(mailbox, request, context.ProviderConfidence, token)));
 
         // The names of folders and senders came from the mails, so they go through the filter together:
         var texts = new MailTexts();
-        var groupNames = counts.Select(count => (count.Outcome.Count?.Groups ?? []).Take(MAX_GROUPS).Select(group => texts.Add(GetGroupName(group, request.Grouping), count.Mailbox)).ToList()).ToArray();
+        var groupNames = counts.Select(count => (count.Outcome.Count?.Groups ?? []).Take(MAX_GROUPS).Select(group => texts.AddName(GetGroupName(group, request.Grouping), count.Mailbox)).ToList()).ToArray();
         var listedFolders = counts.Select(count => count is { FolderIsMissing: true, Coverage: { } coverage } ? MailToolResults.RegisterFolderList(coverage, count.Mailbox, texts) : null).ToArray();
-        await texts.SanitizeAsync(guardService);
+        await texts.SanitizeAsync(guardService, context.PromptInjectionScope);
 
         var mailboxResults = new JsonArray();
         for (var index = 0; index < counts.Length; index++)

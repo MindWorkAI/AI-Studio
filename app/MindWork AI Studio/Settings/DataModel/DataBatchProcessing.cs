@@ -10,7 +10,7 @@ namespace AIStudio.Settings.DataModel;
 /// Stores managed defaults for the Batch Processing Assistant.
 /// </summary>
 /// <param name="configSelection">The managed-configuration selector.</param>
-public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessing>>? configSelection = null)
+public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessing>>? configSelection = null) : IToolPreselection
 {
     public const string DEFAULT_FILE_PATTERNS = "*.pdf;*.docx;*.pptx;*.xlsx;*.md;*.txt;*.jpg;*.jpeg;*.png;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.mp3;*.wav;*.wave;*.aac;*.flac;*.ogg;*.opus;*.m4a;*.m4b;*.wma;*.alac;*.aif;*.aiff;*.caf;*.mp4;*.m4v;*.avi;*.mkv;*.mov;*.wmv;*.flv;*.webm";
 
@@ -77,6 +77,18 @@ public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessin
     /// </remarks>
     public static bool IsValidResultFileFormat(FileExportFormat format) => FileExportFormat.AnswerFormats.Contains(format);
 
+    /// <summary>
+    /// The ID of the document template the individual result files are written into, e.g., of a Word template
+    /// (.docx, .dotx).
+    /// </summary>
+    /// <remarks>
+    /// Empty for no template, which lets Pandoc write the result files, and so is an ID which names no document
+    /// template of the format. It applies only while the result files are written in a format which takes
+    /// templates, see FileExportFormatExtensions.DocumentTemplateFilter, and, like the other defaults, only while
+    /// preselection is enabled. A configuration plugin names one of the document templates of the organization.
+    /// </remarks>
+    public string ResultDocumentTemplate { get; set; } = ManagedConfiguration.Register(configSelection, value => value.ResultDocumentTemplate, string.Empty);
+
     public string CsvFileName { get; set; } = ManagedConfiguration.Register(configSelection, value => value.CsvFileName, string.Empty);
 
     public string ResultColumnHeader { get; set; } = ManagedConfiguration.Register(configSelection, value => value.ResultColumnHeader, string.Empty);
@@ -92,4 +104,7 @@ public sealed class DataBatchProcessing(Expression<Func<Data, DataBatchProcessin
     public ConfidenceLevel MinimumProviderConfidence { get; set; } = ManagedConfiguration.Register(configSelection, value => value.MinimumProviderConfidence, ConfidenceLevel.NONE);
 
     public string PreselectedProvider { get; set; } = ManagedConfiguration.Register(configSelection, value => value.PreselectedProvider, string.Empty);
+
+    /// <inheritdoc/>
+    public HashSet<string> PreselectedToolIds { get; set; } = ManagedConfiguration.Register(configSelection, x => x.PreselectedToolIds, []);
 }

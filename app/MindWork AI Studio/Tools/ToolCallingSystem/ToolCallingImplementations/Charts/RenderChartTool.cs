@@ -53,15 +53,15 @@ public sealed class RenderChartTool(SettingsManager settingsManager) : IToolImpl
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredEnum(RenderChartArguments.TYPE, "The kind of chart.", [..RenderChartArguments.TYPES])
                 .RequiredString(RenderChartArguments.TITLE, $"The title, which states what the chart shows, in the language of the conversation; at most {ChatChartValidator.MAX_TITLE_LENGTH} characters.")
-                .OptionalString(RenderChartArguments.SUBTITLE, "Optional: a second line, e.g., the period or the source of the data.")
-                .OptionalString(RenderChartArguments.UNIT, "Optional: the unit of all values, e.g., % or million EUR.")
-                .OptionalEnum(RenderChartArguments.X_AXIS, "Optional: what the entries of `x` are. `category` for names (the default), `time` for ISO 8601 timestamps with Z or an offset, strictly increasing, e.g., 2026-03-01T00:00:00Z, and `number` for numbers, as `scatter` needs them.", [..RenderChartArguments.AXES])
-                .OptionalString(RenderChartArguments.X_LABEL, "Optional: the name of the x axis, e.g., Quarter.")
                 .RequiredStringArray(RenderChartArguments.X, $"The entries of the x axis, in order: the categories, timestamps, or numbers. For `heatmap`, the columns; for `kpi`, the names of the figures. At most {ChatChartValidator.MAX_ENTRIES}.")
                 .RequiredObjectArray(RenderChartArguments.SERIES, $"The series, each with exactly one value per entry of `x`, in the same order. At most {ChatChartValidator.MAX_SERIES}; for `heatmap`, the rows, at most {ChatChartValidator.MAX_HEATMAP_ROWS}. `donut` and `kpi` take exactly one series.",
                     ToolParameterSchemaBuilder.Create()
                         .RequiredString(RenderChartArguments.SERIES_NAME, "The name of the series, shown in the legend.")
                         .RequiredNumberArray(RenderChartArguments.SERIES_DATA, "The values, finite numbers, one per entry of `x`."))
+                .OptionalEnum(RenderChartArguments.X_AXIS, "Optional: what the entries of `x` are. `category` for names (the default), `time` for ISO 8601 timestamps with Z or an offset, strictly increasing, e.g., 2026-03-01T00:00:00Z, and `number` for numbers, as `scatter` needs them.", [..RenderChartArguments.AXES])
+                .OptionalString(RenderChartArguments.X_LABEL, "Optional: the name of the x axis, e.g., Quarter.")
+                .OptionalString(RenderChartArguments.UNIT, "Optional: the unit of all values, e.g., % or million EUR.")
+                .OptionalString(RenderChartArguments.SUBTITLE, "Optional: a second line, e.g., the period or the source of the data.")
                 .OptionalString(RenderChartArguments.HIGHLIGHT, "Optional: one entry of `x` to put in focus, e.g., the current year.")
                 .Build(),
         },
@@ -80,6 +80,16 @@ public sealed class RenderChartTool(SettingsManager settingsManager) : IToolImpl
 
     public string GetDescription() => TA("Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.");
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Checks the chart like its run does, so that nobody confirms one which is refused anyway.
+    /// </remarks>
+    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var chart = ReadChart(arguments);
+        return ValueTask.FromResult<ToolCallDescription?>(new([new ToolCallSentence(TB("The AI wants to show the chart '{0}' in its answer."), [ToolCallValue.Of(chart.Title)])]));
+    }
+
     public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default) => Task.FromResult(Execute(arguments));
 
     /// <summary>
@@ -88,11 +98,7 @@ public sealed class RenderChartTool(SettingsManager settingsManager) : IToolImpl
     /// <exception cref="ArgumentException">The arguments are malformed, or the chart breaks a rule; the message lists every issue for the model.</exception>
     internal static ToolExecutionResult Execute(JsonElement arguments)
     {
-        var validation = ChatChartValidator.Check(RenderChartArguments.Read(arguments));
-        if (!validation.IsValid)
-            throw new ArgumentException($"The chart was not shown. Correct the following and call the tool again: {string.Join(" ", validation.Issues)}");
-
-        var spec = validation.Spec!;
+        var spec = ReadChart(arguments);
         return new ToolExecutionResult
         {
             Chart = spec,
@@ -104,5 +110,11 @@ public sealed class RenderChartTool(SettingsManager settingsManager) : IToolImpl
                 ["message"] = SHOWN_MESSAGE,
             },
         };
+    }
+
+    private static ChatChartSpec ReadChart(JsonElement arguments)
+    {
+        var validation = ChatChartValidator.Check(RenderChartArguments.Read(arguments));
+        return validation.Spec ?? throw new ArgumentException($"The chart was not shown. Correct the following and call the tool again: {string.Join(" ", validation.Issues)}");
     }
 }

@@ -7,7 +7,7 @@
     </MudText>
     @if (this.Answer.Completed)
     {
-        <ContentBlockComponent Role="ChatRole.AI" Type="ContentType.TEXT" Time="@this.Time" Content="@this.content" Class="@this.CardClass"/>
+        <ContentBlockComponent Role="ChatRole.AI" Type="ContentType.TEXT" Time="@this.Time" Content="@this.content" Class="@this.CardClass" ExportSourceFunc="@this.ExportSourceOfAnswer"/>
     }
     else
     {

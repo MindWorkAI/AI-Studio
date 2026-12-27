@@ -1,0 +1,281 @@
+using AIStudio.Tools.PluginSystem.Assistants;
+
+namespace AIStudio.Settings.DataModel.PreviousModels;
+
+/// <summary>
+/// The data model of settings files with version V7.
+/// </summary>
+public sealed class DataV7
+{
+    /// <summary>
+    /// The version of the settings file. Allows us to upgrade the settings
+    /// when a new version is available.
+    /// </summary>
+    public Version Version { get; set; } = Version.V7;
+
+    /// <summary>
+    /// List of configured providers.
+    /// </summary>
+    public List<AIStudio.Settings.Provider> Providers { get; set; } = [];
+
+    /// <summary>
+    /// Settings concerning confidence levels.
+    /// </summary>
+    public DataConfidence Confidence { get; set; } = new();
+
+    /// <summary>
+    /// Settings concerning data source security checks.
+    /// </summary>
+    public DataSourceSecuritySettings DataSourceSecurity { get; set; } = new();
+
+    /// <summary>
+    /// A collection of embedding providers configured.
+    /// </summary>
+    public List<EmbeddingProvider> EmbeddingProviders { get; set; } = [];
+
+    /// <summary>
+    /// A collection of speech providers configured.
+    /// </summary>
+    public List<TranscriptionProvider> TranscriptionProviders { get; set; } = [];
+
+    /// <summary>
+    /// A collection of data sources configured.
+    /// </summary>
+    public List<IDataSource> DataSources { get; set; } = [];
+
+    /// <summary>
+    /// A collection of mailboxes configured.
+    /// </summary>
+    /// <remarks>
+    /// A list of its own rather than a part of DataSources: classic RAG, Semantic Search and the
+    /// AI operations read DataSources, and none of them is meant to see a mailbox. It also keeps the
+    /// settings readable for older versions of AI Studio, so the settings version stays the same.
+    /// An older version skips a property it does not know, but would fail to read the whole file
+    /// over a data source type it does not know. It drops the list, though, the next time it stores
+    /// the settings. The numbers come from NextDataSourceNum, which the data sources use as well.
+    /// </remarks>
+    public List<DataSourceMailbox> Mailboxes { get; set; } = [];
+
+    /// <summary>
+    /// Settings which apply to all mailboxes.
+    /// </summary>
+    public DataMailboxes MailboxSettings { get; set; } = new();
+
+    /// <summary>
+    /// List of configured profiles.
+    /// </summary>
+    public List<Profile> Profiles { get; set; } = [];
+
+    /// <summary>
+    /// List of configured chat templates.
+    /// </summary>
+    public List<ChatTemplate> ChatTemplates { get; set; } = [];
+
+    /// <summary>
+    /// List of configured document templates, e.g., Word templates to export into.
+    /// </summary>
+    /// <remarks>
+    /// An older version of AI Studio skips this property, so the settings version stays the same.
+    /// </remarks>
+    public List<DocumentTemplate> DocumentTemplates { get; set; } = [];
+
+    /// <summary>
+    /// List of enabled plugins.
+    /// </summary>
+    public List<Guid> EnabledPlugins { get; set; } = [];
+
+    /// <summary>
+    /// Metadata for managed settings that use a plugin-provided editable default.
+    /// </summary>
+    public Dictionary<string, ManagedEditableDefaultState> ManagedEditableDefaults { get; set; } = [];
+
+    /// <summary>
+    /// The configuration plugin that owns each locked managed setting.
+    /// </summary>
+    public Dictionary<string, Guid> ManagedLockedConfigurations { get; set; } = [];
+
+    /// <summary>
+    /// The value each managed setting had before a configuration plugin took it over, as JSON.
+    /// </summary>
+    /// <remarks>
+    /// A configuration plugin might be removed later, e.g. when a test configuration ends or when an
+    /// organization withdraws its configuration. The value the user had chosen before belongs to the
+    /// user, so we keep it here and restore it instead of falling back to the app's default value.
+    /// The snapshot is taken once, when a setting becomes managed, and is consumed when no
+    /// configuration plugin manages that setting anymore.
+    /// </remarks>
+    public Dictionary<string, string> ManagedUserValueSnapshots { get; set; } = [];
+
+    /// <summary>
+    /// Cached audit results for assistant plugins.
+    /// </summary>
+    public List<PluginAssistantAudit> AssistantPluginAudits { get; set; } = [];
+
+    /// <summary>
+    /// The assistant plugin hashes whose organization default for the activation was already applied.
+    /// </summary>
+    /// <remarks>
+    /// An organization may enable an assistant plugin it approved while still letting the user switch
+    /// it off again. That is a default, not a rule, so it must be applied exactly once: applying it on
+    /// every start would keep switching the assistant back on against the user's decision. We remember
+    /// the hashes it was applied for, and forget one as soon as no approval asks for it anymore, so a
+    /// later rollout of the same plugin takes effect again. Activations the user may not override are
+    /// not listed here: those are decided live and never touch the list of enabled plugins.
+    /// </remarks>
+    public List<string> AppliedEnterpriseAssistantActivations { get; set; } = [];
+
+    /// <summary>
+    /// Whether AI Studio already stored the chats and the settings once more, so that every path below
+    /// the data directory in them is relative.
+    /// </summary>
+    /// <remarks>
+    /// Compatibility shim, see documentation/compatibility-shims/2026-10-relative-data-paths.md.
+    /// Remove after 2027-04-14.
+    /// </remarks>
+    public bool StoredDataPathsAreRelative { get; set; }
+
+    /// <summary>
+    /// The next provider number to use.
+    /// </summary>
+    public uint NextProviderNum { get; set; } = 1;
+
+    /// <summary>
+    /// The next embedding provider number to use.
+    /// </summary>
+    public uint NextEmbeddingNum { get; set; } = 1;
+
+    /// <summary>
+    /// The next transcription provider number to use.
+    /// </summary>
+    public uint NextTranscriptionNum { get; set; } = 1;
+
+    /// <summary>
+    /// The next data source number to use.
+    /// </summary>
+    public uint NextDataSourceNum { get; set; } = 1;
+
+    /// <summary>
+    /// The next profile number to use.
+    /// </summary>
+    public uint NextProfileNum { get; set; } = 1;
+
+    /// <summary>
+    /// The next chat template number to use.
+    /// </summary>
+    public uint NextChatTemplateNum { get; set; } = 1;
+
+    /// <summary>
+    /// The next document template number to use.
+    /// </summary>
+    public uint NextDocumentTemplateNum { get; set; } = 1;
+
+    /// <summary>
+    /// The next document analysis policy number to use.
+    /// </summary>
+    public uint NextDocumentAnalysisPolicyNum { get; set; } = 1;
+
+    public DataApp App { get; set; } = new();
+
+    public DataChat Chat { get; set; } = new();
+
+    /// <summary>
+    /// Gets the settings of the assistants page: collapsed and hidden categories.
+    /// </summary>
+    public DataAssistantsPage AssistantsPage { get; set; } = new();
+
+    public DataWorkspace Workspace { get; set; } = new();
+
+    public DataIconFinder IconFinder { get; set; } = new();
+
+    public DataTranslation Translation { get; set; } = new();
+
+    public DataCoding Coding { get; set; } = new();
+
+    public DataERI ERI { get; set; } = new();
+
+    public DataDocumentAnalysis DocumentAnalysis { get; set; } = new();
+
+    /// <summary>
+    /// Gets the managed Batch Processing Assistant defaults.
+    /// </summary>
+    public DataBatchProcessing BatchProcessing { get; set; } = new();
+
+    public DataMandatoryInformation MandatoryInformation { get; set; } = new();
+
+    public DataTextSummarizer TextSummarizer { get; set; } = new();
+
+    public DataSWOTAnalysis SWOTAnalysis { get; set; } = new();
+
+    public DataTextContentCleaner TextContentCleaner { get; set; } = new();
+
+    public DataDataSourceSelection DataSourceSelection { get; set; } = new();
+
+    public DataRetrievalContextValidation RetrievalContextValidation { get; set; } = new();
+
+    public DataAssistantPluginAudit AssistantPluginAudit { get; set; } = new();
+
+    /// <summary>
+    /// Gets the managed settings of compressing a chat.
+    /// </summary>
+    public DataChatCompression ChatCompression { get; set; } = new();
+
+    /// <summary>
+    /// Gets the managed settings of the AI task which analyzes document templates.
+    /// </summary>
+    public DataDocumentStructureAnalysis DocumentStructureAnalysis { get; set; } = new();
+
+    /// <summary>
+    /// Gets the managed settings of the AI task which fills document templates.
+    /// </summary>
+    public DataDocumentTemplateFilling DocumentTemplateFilling { get; set; } = new();
+
+    public DataAgenda Agenda { get; set; } = new();
+
+    public DataGrammarSpelling GrammarSpelling { get; set; } = new();
+
+    public DataRewriteImprove RewriteImprove { get; set; } = new();
+
+    public DataPromptOptimizer PromptOptimizer { get; set; } = new();
+
+    public DataEMail EMail { get; set; } = new();
+
+    public DataSlideBuilder SlideBuilder { get; set; } = new();
+
+    /// <summary>
+    /// Gets the managed Assistant Builder defaults.
+    /// </summary>
+    public DataAssistantBuilder AssistantBuilder { get; set; } = new();
+
+    /// <summary>
+    /// Gets the managed Visual Briefing Assistant defaults.
+    /// </summary>
+    public DataVisualBriefing VisualBriefing { get; set; } = new();
+
+    /// <summary>
+    /// Gets the managed settings of the BeyondFacts Lab.
+    /// </summary>
+    public DataBeyondFactsLab BeyondFactsLab { get; set; } = new();
+
+    /// <summary>
+    /// Gets the options of the Model Comparison assistant.
+    /// </summary>
+    public DataModelComparison ModelComparison { get; set; } = new();
+
+    public DataLegalCheck LegalCheck { get; set; } = new();
+
+    public DataSynonyms Synonyms { get; set; } = new();
+
+    public DataMyTasks MyTasks { get; set; } = new();
+
+    public DataJobPostings JobPostings { get; set; } = new();
+
+    public DataBiasOfTheDay BiasOfTheDay { get; set; } = new();
+
+    public DataI18N I18N { get; set; } = new();
+
+    /// <summary>
+    /// The settings of the tools, with the tool selection of each component which version V8 moved into
+    /// the settings of the component.
+    /// </summary>
+    public DataToolsV7 Tools { get; set; } = new();
+}

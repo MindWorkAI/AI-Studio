@@ -130,7 +130,7 @@ public sealed class SqliteProvenanceStoreClientImplementation(string name, strin
     private static string GetKindLabel(ProvenanceKind kind) => kind switch
     {
         ProvenanceKind.ATTACHMENT => TB("Attached files"),
-        ProvenanceKind.DATA_SOURCE_PASSAGE => TB("Passages of data sources"),
+        ProvenanceKind.DATA_SOURCE_PASSAGE => TB("Passages of data sources and files"),
         ProvenanceKind.MAIL => TB("Mails"),
         ProvenanceKind.WEB_PAGE => TB("Web pages"),
         _ => kind.ToString(),

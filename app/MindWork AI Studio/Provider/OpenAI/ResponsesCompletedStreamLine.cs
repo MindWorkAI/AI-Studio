@@ -6,7 +6,8 @@ namespace AIStudio.Provider.OpenAI;
 /// <remarks>
 /// Everything the round produced comes back here, reasoning items included, in the same shape a
 /// non-streamed call would have returned. That is why a streamed tool calling round needs no
-/// reassembly: this line is the round.
+/// reassembly: this line is the round. A response which ended as incomplete closes with the same
+/// line under another type, holding what the model wrote until then.
 /// </remarks>
 /// <param name="Type">The type of the stream event.</param>
 /// <param name="Response">The response as a non-streamed call would have returned it.</param>

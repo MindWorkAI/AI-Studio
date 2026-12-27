@@ -1,6 +1,7 @@
 using AIStudio.Assistants.Dynamic;
 using AIStudio.Chat;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.Security;
 
 using Lua;
 
@@ -68,6 +69,31 @@ public sealed class AssistantState : IAssistantSessionValue
     {
         var clone = new AssistantState();
         clone.CopyFrom(this);
+        return clone;
+    }
+
+    /// <summary>
+    /// Creates a copy to build a prompt from, in which the paths of the attached files passed the prompt injection filter.
+    /// </summary>
+    /// <remarks>
+    /// Both ways to a prompt read the copy, the function of the plugin and the fallback. The actions of a plugin get the
+    /// paths as they are, because an action may hand them back to the form, which then has to find the files.<br/><br/>
+    ///
+    /// The files go along as attachments, so the request names each of them once more, and reports what the filter
+    /// removed from its name, see ContentText.PrepareTextContentForAI. The user hears about it only there.
+    /// </remarks>
+    /// <param name="guardService">The prompt injection filter.</param>
+    /// <returns>The copy.</returns>
+    internal async Task<AssistantState> CloneForPromptAsync(PromptInjectionGuardService guardService)
+    {
+        var clone = this.Clone();
+        foreach (var fileState in clone.FileAttachments.Values)
+        {
+            var files = fileState.DocumentPaths.ToList();
+            var paths = await guardService.SanitizeNamesAsync(files.ConvertAll(file => file.PathForAI()), wasReported: true);
+            fileState.DocumentPaths = [..files.Zip(paths, (file, path) => file.WithFilePath(path))];
+        }
+
         return clone;
     }
 

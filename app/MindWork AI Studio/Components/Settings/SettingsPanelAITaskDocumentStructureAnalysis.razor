@@ -1,0 +1,12 @@
+@using AIStudio.Settings
+@inherits SettingsPanelBase
+
+<ExpansionPanel HeaderIcon="@AppIcons.DOCUMENT_STRUCTURE_ANALYSIS" HeaderText="@T("AI Task: Document Structure Analysis")">
+    <MudJustifiedText Typo="Typo.body1" Class="mb-3">
+        @T("Before an export fills a Word template for the first time, a model finds out what its fields and parts mean, e.g., which field takes the date of a letter and where its text goes. Placeholders which tell where the content goes, such as {{content}}, make this unnecessary. AI Studio keeps the result until the template file changes, until no export used it for 90 days, or until an update of AI Studio reads templates in a new way.")
+    </MudJustifiedText>
+    <MudPaper Class="pa-3 mb-8 border-dashed border rounded-lg">
+        <ConfigurationMinConfidenceSelection RestrictToGlobalMinimumConfidence="@true" SelectedValue="@(() => this.SettingsManager.ConfigurationData.DocumentStructureAnalysis.MinimumProviderConfidence)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.DocumentStructureAnalysis.MinimumProviderConfidence = selectedValue)" IsLocked="() => ManagedConfiguration.TryGet(x => x.DocumentStructureAnalysis, x => x.MinimumProviderConfidence, out var meta) && meta.IsLocked"/>
+        <ConfigurationProviderSelection Component="Components.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS" EmptySelectionText="@T("Use the model of the chat or assistant, otherwise the app default")" Data="@this.AvailableLLMProvidersFunc()" SelectedValue="@(() => this.SettingsManager.ConfigurationData.DocumentStructureAnalysis.PreselectedProvider)" SelectionUpdate="@(selectedValue => this.SettingsManager.ConfigurationData.DocumentStructureAnalysis.PreselectedProvider = selectedValue)" HelpText="@(() => TA("Optionally choose a model for analyzing templates. When left empty, the model selected in the chat or assistant you export from analyzes the template, or else the app-wide default provider."))" IsLocked="() => ManagedConfiguration.TryGet(x => x.DocumentStructureAnalysis, x => x.PreselectedProvider, out var meta) && meta.IsLocked"/>
+    </MudPaper>
+</ExpansionPanel>

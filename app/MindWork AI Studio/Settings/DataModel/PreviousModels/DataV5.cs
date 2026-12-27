@@ -133,7 +133,7 @@ public sealed class DataV5
 
     public DataEMail EMail { get; set; } = new();
     
-    public DataSlideBuilder SlideBuilder { get; set; } = new();
+    public DataSlideBuilderV6 SlideBuilder { get; set; } = new();
     
     public DataLegalCheckV6 LegalCheck { get; set; } = new();
     

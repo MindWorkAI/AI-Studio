@@ -95,6 +95,12 @@ public sealed partial class DataSourceEmbeddingService
     /// where it runs, how the text was cut for it, and the chunk metadata version — the things a
     /// vector actually depends on.
     ///
+    /// One exception keeps an index: when only where the model runs changed, cf. BuildChunkingSignature,
+    /// the next run first asks the new place for the vectors of some stored chunks. Should they match
+    /// the stored ones, the index stays, and the new signature is stored with it, cf.
+    /// EmbeddingEquivalenceCheck. The same model behind another server or a gateway then costs no
+    /// second embedding of every document.
+    ///
     /// Two of them are less obvious than they look. The Hugging Face inference provider belongs to
     /// where the model runs: the same model name served by another backend is another vector source.
     /// And a custom tokenizer enters through its content, not through its path, because a tokenizer
@@ -142,6 +148,61 @@ public sealed partial class DataSourceEmbeddingService
             chunkingOptions.MaxChunkTokenLength,
             chunkingOptions.OverlapTokenLength);
 
+        return AppendMailText(dataSource, signature);
+    }
+
+    /// <summary>
+    /// Describes how the text of a data source is cut into chunks, leaving out where its vectors are made.
+    /// </summary>
+    /// <remarks>
+    /// The part of the embedding signature which decides which texts go to the embedding provider:
+    /// the chunk metadata version, the tokenizer, the token limit, the chunk size and the overlap, and
+    /// for a mailbox the version of its mail text and the attachments it reads. What it leaves out names
+    /// where the model runs: the embedding provider, its kind, the name of its model, the host, the
+    /// hostname and the Hugging Face inference provider.
+    ///
+    /// The index store keeps it next to the embedding signature. So a later change of the embedding
+    /// provider can be told apart by the stored state alone: one which leaves this signature as it is
+    /// sends the stored chunks unchanged to another place, while one which changes it cuts every
+    /// document anew. Comparing the two embedding providers would not do, since the one the vectors
+    /// came from may have been deleted or changed since.
+    ///
+    /// BuildEmbeddingSignature stays the single place which decides whether a stored index matches,
+    /// and its format stays as it is: changing it throws away every index anybody has.
+    /// </remarks>
+    /// <param name="dataSource">The data source whose own chunk settings apply.</param>
+    /// <param name="embeddingProvider">The embedding provider whose tokenizer and token limit cut the text.</param>
+    /// <param name="chunkingOptions">The chunk size and overlap which are actually used, cf. GetChunkingOptions.</param>
+    /// <returns>The chunking signature of this pairing.</returns>
+    internal static string BuildChunkingSignature(IDataSourceBase dataSource, EmbeddingProvider embeddingProvider, ChunkingOptions chunkingOptions)
+    {
+        var signature = string.Join('|',
+            CHUNK_METADATA_VERSION,
+            embeddingProvider.TokenizerFingerprint,
+            embeddingProvider.EffectiveTokenLimit,
+            chunkingOptions.MaxChunkTokenLength,
+            chunkingOptions.OverlapTokenLength);
+
+        return AppendMailText(dataSource, signature);
+    }
+
+    /// <summary>
+    /// Describes how the text of a data source is cut into chunks, working the chunking out along the way.
+    /// </summary>
+    /// <param name="dataSource">The data source whose own chunk settings apply.</param>
+    /// <param name="embeddingProvider">The embedding provider whose tokenizer and token limit cut the text.</param>
+    /// <returns>The chunking signature of this pairing.</returns>
+    internal static string BuildChunkingSignature(IDataSourceBase dataSource, EmbeddingProvider embeddingProvider) =>
+        BuildChunkingSignature(dataSource, embeddingProvider, GetChunkingOptions(dataSource, embeddingProvider));
+
+    /// <summary>
+    /// Appends what makes up the text of a mail to a signature of a mailbox, cf. MAIL_TEXT_VERSION.
+    /// </summary>
+    /// <param name="dataSource">The data source the signature belongs to.</param>
+    /// <param name="signature">The signature so far.</param>
+    /// <returns>The signature, extended for a mailbox and unchanged for any other data source.</returns>
+    private static string AppendMailText(IDataSourceBase dataSource, string signature)
+    {
         if (dataSource is not DataSourceMailbox mailbox)
             return signature;
 

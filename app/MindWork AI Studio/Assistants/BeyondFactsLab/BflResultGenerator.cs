@@ -177,7 +177,7 @@ public sealed class BflResultGenerator(BeyondFactsLabStore store, BflConversatio
                 }
             }
 
-            var text = BflReflectionFolder.Build(new BflReflectionFolderInput(projectName, workStates, forms, materials, messages, includePersonalDisclosures, Tools.PluginSystem.I18N.I.Culture));
+            var text = BflReflectionFolder.Build(new BflReflectionFolderInput(projectName, workStates, forms, materials, messages, includePersonalDisclosures, Tools.PluginSystem.I18N.I.Culture, await this.LoadStoriesAsync(projectId)));
             await this.StoreDraftAsync(location, text, BflStaleness.ConfirmedRevisionsOf(workStates));
         }
         catch (FileNotFoundException)
@@ -192,6 +192,24 @@ public sealed class BflResultGenerator(BeyondFactsLabStore store, BflConversatio
         finally
         {
             await this.NotifyAsync(location);
+        }
+    }
+
+    /// <summary>
+    /// Reads the stories of the window "Another reality" for the reflection folder.
+    /// </summary>
+    /// <param name="projectId">The ID of the preparation.</param>
+    /// <returns>The stories, or null when this version cannot read them; the folder then says so.</returns>
+    private async Task<BflStoryCollection?> LoadStoriesAsync(Guid projectId)
+    {
+        try
+        {
+            return await store.LoadStoriesAsync(projectId);
+        }
+        catch (InvalidDataException exception)
+        {
+            logger.LogWarning(exception, "The BeyondFacts Lab could not read the stories of '{ProjectId}' for the reflection folder.", projectId);
+            return null;
         }
     }
 

@@ -4,6 +4,7 @@ using AIStudio.Chat;
 using AIStudio.Chat.Compression;
 using AIStudio.Components;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -32,6 +33,9 @@ public partial class ChatCompressionDialog : MSGComponentBase
 
     [Inject]
     private AIOperationProviderResolver ProviderResolver { get; init; } = null!;
+
+    [Inject]
+    private AttachedImageService AttachedImageService { get; init; } = null!;
 
     /// <summary>
     /// The chat to compress.
@@ -126,6 +130,8 @@ public partial class ChatCompressionDialog : MSGComponentBase
     private bool HasDocumentsToSummarize => this.Plan.ToSummarize.Any(block => block.Content?.FileAttachments.MayContainDocuments() is true);
 
     private bool HasImagesToSummarize => this.Plan.ToSummarize.Any(block => block.Content?.FileAttachments.ContainsImages() is true);
+
+    private bool HasImageTextsToSummarize => this.AttachedImageService.HasKeptTexts(this.Plan.ToSummarize);
 
     private string SummaryScope => this.Plan.ToSummarize.Count is 1
         ? string.Format(T("'{0}' summarizes 1 message."), this.writer.Provider.InstanceName)

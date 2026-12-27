@@ -1,4 +1,6 @@
 @using AIStudio.Tools
+@using AIStudio.Tools.FileWriting
+@using AIStudio.Tools.ToolCallingSystem
 @using MudBlazor
 @using AIStudio.Components
 @using AIStudio.Chat.Charts
@@ -88,10 +90,7 @@
                 {
                     <MudTooltip Text="@this.EffectiveExportTitle" Placement="Placement.Bottom">
                         <MudMenu Icon="@AppIcons.EXPORT" MaxHeight="@MenuDefaults.MAX_HEIGHT">
-                            @foreach (var documentFormat in FileExportFormat.DocumentFormats)
-                            {
-                                <MudMenuItem OnClick="@(() => this.ExportDocument(documentFormat))" Icon="@documentFormat.Icon" Label="@documentFormat.Name"/>
-                            }
+                            <DocumentFormatMenuItems OnExport="@(choice => this.ExportDocument(choice.Format, choice.DocumentTemplate))"/>
                             @if (this.MessageFiles.Count > MAX_FILES_WITHOUT_SUBMENUS)
                             {
                                 <MudDivider/>
@@ -189,6 +188,13 @@
                                             </MudStack>
                                         </MudButton>
 
+                                        @if (invocation.ComputedFormulas > 0)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mt-1">
+                                                @string.Format(T("Formulas computed by AI Studio: {0}"), invocation.ComputedFormulas.CompactCount())
+                                            </MudText>
+                                        }
+
                                         @if (this.IsToolInvocationExpanded(invocation.Order))
                                         {
                                             @if (!string.IsNullOrWhiteSpace(invocation.StatusMessage))
@@ -235,7 +241,7 @@
                             @if (!textContent.ToolRuntimeStatus.IsRunning)
                             {
                                 <MudText Typo="Typo.body2" Class="mb-2">
-                                    @T("Processing the prompt...")
+                                    @this.GetWaitingText(textContent)
                                 </MudText>
                             }
                             <MudSkeleton Width="30%" Height="42px;"/>
@@ -299,13 +305,41 @@
                                 {
                                     <SourcesList @ref="this.sourcesList" Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
                                 }
+
+                                @if (this.Role is ChatRole.AI && textContent.ToolInvocations.CollectWrittenFiles() is { Count: > 0 } writtenFiles)
+                                {
+                                    <WrittenFilesList Files="@writtenFiles"/>
+                                }
+
+                                @if (textContent.PromptInjections.Count > 0 && this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers)
+                                {
+                                    <PromptInjectionsSection Records="@textContent.PromptInjections"/>
+                                }
                             </div>
                         }
 
-                        @if (this.Role is ChatRole.AI && !string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Message))
+                        @if (this.Role is ChatRole.AI)
+                        {
+                            <ToolApprovalNotices Invocations="@this.GetToolInvocations()"/>
+                        }
+
+                        @if (this.Role is ChatRole.AI && !this.Content.IsStreaming && textContent.EarlyEnd is { } earlyEnd)
+                        {
+                            <EarlyAnswerEndNotice EarlyEnd="@earlyEnd" HasText="@(!string.IsNullOrWhiteSpace(textContent.Text))"/>
+                        }
+
+                        @if (this.Role is ChatRole.AI && textContent.PendingToolApproval is { IsAnswered: false } approval)
+                        {
+                            <ToolCallApproval Request="@approval" Class="@GetToolCallApprovalClass(textContent)" Answered="@this.StateHasChanged"/>
+                        }
+                        else if (this.Role is ChatRole.AI && !string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Message))
                         {
                             <MudAlert Dense="@true" Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-4">
                                 @textContent.ToolRuntimeStatus.Message
+                                @if (!string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Progress))
+                                {
+                                    <div>@textContent.ToolRuntimeStatus.Progress</div>
+                                }
                             </MudAlert>
                         }
                     }

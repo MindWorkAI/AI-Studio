@@ -197,11 +197,14 @@ public sealed class DataRestoreService(ILogger<DataRestoreService> logger, Setti
     /// not show for the saved settings means nothing for them. Which of the remaining ones held a
     /// value nobody knows: a backup holds no secrets, so the dialog asks to enter them again if they
     /// were used. A tool the user switched off is left out, since they never need it; should they
-    /// switch it on again, its settings say what is missing.
+    /// switch it on again, its settings say what is missing.<br/><br/>
+    /// Tools which share a settings owner share its secrets as well, so each secret is named once,
+    /// by the first of these tools.
     /// </remarks>
     private List<DataRestoreToolSecret> FindToolSecrets()
     {
         var toolSecrets = new List<DataRestoreToolSecret>();
+        var foundSecretKeys = new HashSet<(string OwnerId, string FieldName)>();
         foreach (var definition in toolRegistry.GetAllDefinitions())
         {
             if (toolRegistry.GetImplementation(definition.ImplementationKey) is not { } implementation)
@@ -210,12 +213,13 @@ public sealed class DataRestoreService(ILogger<DataRestoreService> logger, Setti
             if (toolRegistry.IsSwitchedOffByUser(definition.Id))
                 continue;
 
-            if (!settingsManager.ConfigurationData.Tools.Settings.TryGetValue(definition.Id, out var storedValues))
+            var ownerId = ToolSettingsService.GetSettingsOwnerId(definition);
+            if (!settingsManager.ConfigurationData.Tools.Settings.TryGetValue(ownerId, out var storedValues))
                 continue;
 
             foreach (var (fieldName, field) in definition.SettingsSchema.Properties)
-                if (field.Secret && !toolSettingsService.IsFieldLocked(definition, fieldName) && implementation.IsSettingsFieldVisible(fieldName, storedValues))
-                    toolSecrets.Add(new(definition.Id, fieldName, implementation.GetDisplayName(), implementation.GetSettingsFieldLabel(fieldName, field)));
+                if (field.Secret && !toolSettingsService.IsFieldLocked(definition, fieldName) && implementation.IsSettingsFieldVisible(fieldName, storedValues) && foundSecretKeys.Add((ownerId, fieldName)))
+                    toolSecrets.Add(new(ownerId, fieldName, implementation.GetDisplayName(), implementation.GetSettingsFieldLabel(fieldName, field)));
         }
 
         return toolSecrets;

@@ -17,6 +17,11 @@ public sealed class FilePatternExclusionTests
     [TestCase("*", "draft-*", "draft-", false)]
     [TestCase("*", "report-?.md", "report-a.md", false)]
     [TestCase("*", "report-?.md", "report-ab.md", true)]
+    [TestCase("*März*", "", "Rechnung Ma\u0308rz.pdf", true)]
+    [TestCase("*Ma\u0308rz*", "", "Rechnung März.pdf", true)]
+    [TestCase("*", "*märz*", "Rechnung Ma\u0308rz.pdf", false)]
+    [TestCase("*", "*ma\u0308rz*", "Rechnung März.pdf", false)]
+    [TestCase("*.pdf", "", "Ärger ß € é ø ş ł ж 日本 한.pdf", true)]
     public void ExclusionsOverrideIncludesButNeverSelectOtherFiles(string include, string exclude, string fileName, bool expected)
     {
         var path = Path.Combine(Path.GetTempPath(), "nested", fileName);
@@ -86,8 +91,40 @@ public sealed class FilePatternExclusionTests
         }
     }
 
+    [TestCase("*präsentation*/", "Pra\u0308sentationen", true)]
+    [TestCase("*pra\u0308sentation*/", "Präsentationen", true)]
+    [TestCase("*präsentation*/", "Projekte", false)]
+    public void AFolderExclusionIgnoresTheUnicodeNormalizationOfTheName(string exclusions, string folderName, bool expected)
+    {
+        var folderPath = Path.Combine(Path.GetTempPath(), "nested", folderName);
+
+        Assert.That(FileExclusions.ExcludesFolder(folderPath, FileExclusions.Parse(exclusions)), Is.EqualTo(expected), "The same ä arrives as one code point or as an a with a combining diaeresis.");
+    }
+
     [Test]
-    public void EnvironmentDefaultsExcludeVisibleEnvironmentFoldersRatherThanDotEnvFiles()
+    public void ANameWithALoneSurrogateStillMatches()
+    {
+        // Windows allows such a name, which has no normalized form:
+        var fileName = "bad" + (char)0xD800 + "name.txt";
+        var filePath = Path.Combine(Path.GetTempPath(), "nested", fileName);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FileNamePatterns.Matches(filePath, ["*.txt"]), Is.True);
+            Assert.That(FileExclusions.ExcludesFile(filePath, ["bad*"]), Is.True);
+        }
+    }
+
+    [Test]
+    public void AHiddenFilePatternIgnoresTheUnicodeNormalizationOfTheName()
+    {
+        var filePath = Path.Combine(Path.GetTempPath(), "nested", ".Ma\u0308rz");
+
+        Assert.That(FileNamePatterns.NamesHiddenFile(filePath, [".März"]), Is.True);
+    }
+
+    [Test]
+    public void EnvironmentDefaultsExcludeVisibleEnvironmentFoldersAndDotEnvFiles()
     {
         var defaults = FileExclusions.Parse(FileExclusions.DEFAULT_PATTERNS);
 
@@ -95,9 +132,10 @@ public sealed class FilePatternExclusionTests
         {
             Assert.That(FileExclusions.ExcludesFolder("env", defaults), Is.True);
             Assert.That(FileExclusions.ExcludesFolder("venv", defaults), Is.True);
-            Assert.That(FileExclusions.ExcludesFile(".env", defaults), Is.False);
+            Assert.That(FileExclusions.ExcludesFile(".env", defaults), Is.True,
+                "A .env file holds passwords and keys, and a data source may include hidden files.");
             Assert.That(FileExclusions.ExcludesFolder(".env", defaults), Is.False,
-                "Hidden folders are handled by the hidden-file switch, not by the default exclusion list.");
+                "A hidden folder of this name holds no keys: the hidden-file switch handles it, not the default exclusion list.");
         }
     }
 

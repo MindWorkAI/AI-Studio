@@ -20,7 +20,7 @@ public sealed class SettingsManager
     public readonly record struct ToolMinimumProviderConfidenceResolution(ConfidenceLevel ConfidenceLevel, string Source);
 
     private const string SETTINGS_FILENAME = "settings.json";
-    private const Version CURRENT_SETTINGS_VERSION = Version.V7;
+    private const Version CURRENT_SETTINGS_VERSION = Version.V8;
     
     private readonly record struct SettingsVersionReadResult(Version Version, SettingsWriteBlockReason FailureReason);
     
@@ -1085,32 +1085,13 @@ public sealed class SettingsManager
 
     public bool AreToolsEnabled() => this.ConfigurationData.Tools.EnableTools;
 
+    /// <summary>
+    /// Whether a component shows its tool selection.
+    /// </summary>
     /// <remarks>
-    /// The document analysis is deliberately absent: there its policy names the tools, so the user
-    /// has nothing to select.
+    /// See ComponentsExtensions.GetToolSelection.
     /// </remarks>
-    public bool IsToolSelectionVisible(AIStudio.Tools.Components component) => component switch
-    {
-        AIStudio.Tools.Components.CHAT or
-        AIStudio.Tools.Components.CODING_ASSISTANT or
-        AIStudio.Tools.Components.SLIDE_BUILDER_ASSISTANT => true,
-        _ => this.ConfigurationData.Tools.VisibleToolSelectionComponents.Contains(component.ToString()),
-    };
-
-    public void SetToolSelectionVisibility(AIStudio.Tools.Components component, bool isVisible)
-    {
-        if (component is
-            AIStudio.Tools.Components.CHAT or
-            AIStudio.Tools.Components.CODING_ASSISTANT or
-            AIStudio.Tools.Components.SLIDE_BUILDER_ASSISTANT)
-            return;
-
-        var key = component.ToString();
-        if (isVisible)
-            this.ConfigurationData.Tools.VisibleToolSelectionComponents.Add(key);
-        else
-            this.ConfigurationData.Tools.VisibleToolSelectionComponents.Remove(key);
-    }
+    public bool IsToolSelectionVisible(AIStudio.Tools.Components component) => component.GetToolSelection(this.ConfigurationData).IsVisible;
 
     /// <summary>
     /// Resolves which provider confidence a tool collection needs, and where that value came from.

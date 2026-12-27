@@ -41,7 +41,7 @@
             @if (this.allowedFileTypes is not null)
             {
                 <MudJustifiedText Typo="Typo.body1" Class="mb-2">
-                    @TA("You cannot attach images in this series, since not both models can read them. Other files, such as documents, work as usual.")
+                    @this.ImageIssueText
                 </MudJustifiedText>
             }
 

@@ -1,5 +1,7 @@
+using AIStudio.Chat;
 using AIStudio.Chat.Embedded;
 using AIStudio.Models;
+using AIStudio.Tools.ImageDescriptions;
 
 namespace AIStudio.Assistants.BeyondFactsLab;
 
@@ -20,8 +22,9 @@ namespace AIStudio.Assistants.BeyondFactsLab;
 /// unlike RetrievalContextExtensions.ShortenToFitAsync, which cuts the unfiltered text of a data source.
 /// </para>
 /// <para>
-/// An image takes no characters: as many images as the model takes at once go along with the first message of the
-/// conversation, and each takes TOKENS_PER_IMAGE from the free room before the text gets its half.
+/// An image takes no characters of the prompt: its description goes along with the first message of the conversation, or
+/// the image itself, as many as the model takes at once. Each takes TOKENS_PER_IMAGE from the free room before the text
+/// gets its half.
 /// </para>
 /// </remarks>
 public static class BflMaterialBudget
@@ -63,12 +66,16 @@ public static class BflMaterialBudget
     private const double MAX_SHARE_GIVEN_UP_FOR_A_LINE_END = 0.1;
 
     /// <summary>
-    /// How many tokens the lab expects one image to take.
+    /// How many tokens the lab expects one image to take, or its description.
     /// </summary>
     /// <remarks>
     /// No provider tells beforehand. Anthropic counts about width × height / 750 tokens and first scales an image down
     /// to about 1.15 megapixels, which gives about 1,600 tokens at most; OpenAI counts at most about 1,100 for one image
-    /// in high detail. The lab reserves the larger one for every image it sends.
+    /// in high detail. The lab reserves the larger one for every image it sends.<br/><br/>
+    ///
+    /// A description is written only once the request is on its way, so its length is unknown here as well. The same room
+    /// holds about 6,400 characters: more than a photo needs, less than a page full of text, which repeats its text word
+    /// for word.
     /// </remarks>
     public const int TOKENS_PER_IMAGE = 1_600;
 
@@ -77,30 +84,34 @@ public static class BflMaterialBudget
     /// </summary>
     /// <param name="contextWindow">The context window of the model which answers.</param>
     /// <param name="promptCharacters">How many characters the system prompt has without the material.</param>
-    /// <param name="sentImages">How many images of the material go along with the request; each takes room first.</param>
+    /// <param name="imageCount">How many images of the material go along with the request, as images or as descriptions; each takes room first.</param>
     /// <returns>The characters, between 0 and MAX_CHARACTERS.</returns>
-    public static int CharactersFor(ContextWindow contextWindow, int promptCharacters, int sentImages = 0)
+    public static int CharactersFor(ContextWindow contextWindow, int promptCharacters, int imageCount = 0)
     {
         if (!contextWindow.IsKnown)
             return CHARACTERS_WITHOUT_A_KNOWN_CONTEXT_WINDOW;
 
-        var freeTokens = (long)contextWindow.DefaultTokens - EmbeddedChatTokenBudget.RESERVE_TOKENS - (long)Math.Max(0, sentImages) * TOKENS_PER_IMAGE;
+        var freeTokens = (long)contextWindow.DefaultTokens - EmbeddedChatTokenBudget.RESERVE_TOKENS - (long)Math.Max(0, imageCount) * TOKENS_PER_IMAGE;
         var freeCharacters = freeTokens * CHARACTERS_PER_TOKEN - promptCharacters;
         return (int)Math.Clamp((long)(freeCharacters * SHARE_OF_THE_FREE_CONTEXT), 0, MAX_CHARACTERS);
     }
 
     /// <summary>
-    /// Decides which images of the material go along with a request: as many as the model takes at once, in the order
-    /// the person added them.
+    /// Decides which images of the material go along with a request: the descriptions of all of them, or as many images
+    /// as the model takes at once, in the order the person added them.
     /// </summary>
     /// <param name="images">The images of the material, in the order the person added them.</param>
-    /// <param name="imagesTheModelTakes">How many images the model takes in one message; 0 when it sees none.</param>
+    /// <param name="check">Whether the model gets the images, descriptions of them, or neither.</param>
+    /// <param name="imagesTheModelTakes">How many images the model takes in one message; counts only for the images themselves.</param>
     /// <returns>The share of each image, in the same order.</returns>
-    public static IReadOnlyList<BflMaterialShare> ShareImages(IReadOnlyList<BflMaterial> images, int imagesTheModelTakes) =>
+    public static IReadOnlyList<BflMaterialShare> ShareImages(IReadOnlyList<BflMaterial> images, AttachedImageCheck check, int imagesTheModelTakes) =>
     [
-        .. images.Select((image, index) => new BflMaterialShare(image, 0, imagesTheModelTakes <= 0
-            ? BflImageDelivery.MODEL_SEES_NO_IMAGES
-            : index < imagesTheModelTakes ? BflImageDelivery.SENT : BflImageDelivery.OVER_THE_LIMIT))
+        .. images.Select((image, index) => new BflMaterialShare(image, 0, check.Delivery switch
+        {
+            ImageDelivery.DESCRIBED => BflImageDelivery.DESCRIBED,
+            ImageDelivery.NATIVE => index < imagesTheModelTakes ? BflImageDelivery.SENT : BflImageDelivery.OVER_THE_LIMIT,
+            _ => BflImageDelivery.LEFT_OUT,
+        }, check))
     ];
 
     /// <summary>

@@ -86,6 +86,18 @@ public sealed class ChartRenderPlanTests
     }
 
     [Test]
+    public void AnExportWithAFormulaKeepsTheTitleAndTheTableOfAChart()
+    {
+        var text = $"$$\na = b\n$$\n\n{ChartMarkdown()}\n\nQ2 was the strongest.";
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MarkdownFormulaBlocks.ForPandoc(text), Does.EndWith($"**Sales 2025**\n\n{TABLE}\n\nQ2 was the strongest."));
+            Assert.That(MarkdownFormulaBlocks.ForMarkdig(text), Does.EndWith($"**Sales 2025**\n\n{TABLE}\n\nQ2 was the strongest."));
+        }
+    }
+
+    [Test]
     public void TheRawTextWhileStreamingLeavesOutTheAnchors()
     {
         var text = $"Here is the chart:\n\n{ChartMarkdown()}\n\nDone.";

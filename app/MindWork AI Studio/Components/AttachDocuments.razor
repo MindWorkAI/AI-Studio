@@ -2,35 +2,27 @@
 
 @if (this.UseSmallForm)
 {
-    <MudStack Spacing="0">
+    <MudStack Spacing="0" Class="attach-documents-small">
         <PathDropZone IdPrefix="attach-documents"
                       Frameless="@true"
                       CatchAllDocuments="@this.CatchAllDocuments"
                       Disabled="@(() => this.IsUnavailable)"
                       OnPathsDropped="@this.PathsDropped"
                       Context="isDropTarget">
+            @*
+                The field lies on top of the row and the paperclip keeps its place below it, so nothing
+                moves. Otherwise, a popover anchored to a neighbor of the paperclip would move along, and
+                with it the drop zone inside: the cursor would leave and enter that zone again and again.
+            *@
             @if (isDropTarget)
             {
-                <MudBadge
-                    Content="@this.DocumentPaths.Count"
-                    Color="Color.Primary"
-                    Overlap="true"
-                    Class="cursor-pointer"
-                    OnClick="@this.OpenAttachmentsDialog">
-                    <MudLink OnClick="@this.AddFilesManually" Style="text-decoration: none;">
-                        <MudTextField T="string"
-                                      Text="@DROP_FILES_HERE_TEXT"
-                                      Adornment="Adornment.Start"
-                                      AdornmentIcon="@AppIcons.ATTACH_FILE"
-                                      Typo="Typo.body2"
-                                      Variant="Variant.Outlined"
-                                      ReadOnly="true"
-                                      Disabled="@this.IsUnavailable"
-                        />
-                    </MudLink>
-                </MudBadge>
+                <div class="attach-documents-drop-field">
+                    <MudIcon Icon="@AppIcons.ATTACH_FILE" Color="Color.Primary"/>
+                    <MudText Typo="Typo.body2">@this.DropFieldText</MudText>
+                </div>
             }
-            else if (this.DocumentPaths.Any())
+
+            @if (this.DocumentPaths.Any())
             {
                 <MudTooltip Text="@TA("Click the paperclip to attach files, or click the number to see your attached files.")" Placement="@TOOLBAR_TOOLTIP_PLACEMENT">
                     <MudBadge

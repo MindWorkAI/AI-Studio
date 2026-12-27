@@ -38,4 +38,15 @@ public sealed record ToolCollectionDefinition
     /// What the tools of this collection do, written for a model which picks the tools of an assistant.
     /// </summary>
     public string DescriptionForLLM { get; init; } = string.Empty;
+
+    /// <summary>
+    /// What the model has to know about the tools of this collection together, or empty for nothing.
+    /// </summary>
+    /// <remarks>
+    /// Stands once in the system prompt, ahead of the instructions of the tools, whenever a request
+    /// offers at least one tool of the collection, see ToolSelectionRules.BuildToolPolicyPrompt. It
+    /// suits what concerns all tools alike, such as the service they reach and the order in which to
+    /// call them; what concerns one tool belongs in its own instructions.
+    /// </remarks>
+    public string SystemPromptInstructions { get; init; } = string.Empty;
 }

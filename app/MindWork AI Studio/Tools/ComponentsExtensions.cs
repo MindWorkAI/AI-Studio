@@ -3,6 +3,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Imports;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tools;
 
@@ -128,6 +129,9 @@ public static class ComponentsExtensions
             Components.AI_TASK_RETRIEVAL_CONTEXT_VALIDATION => false,
             Components.AI_TASK_ASSISTANT_PLUGIN_AUDIT => false,
             Components.AI_TASK_CHAT_COMPRESSION => false,
+            Components.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS => false,
+            Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING => false,
+            Components.AI_TASK_IMAGE_DESCRIPTION => false,
             Components.META_ASSISTANT => false,
         
             _ => true,
@@ -232,6 +236,15 @@ public static class ComponentsExtensions
             // Without a switch for its preselection, and only for the provider picked for it, see DataChatCompression:
             Components.AI_TASK_CHAT_COMPRESSION => settingsManager.ConfigurationData.ChatCompression.MinimumProviderConfidence,
 
+            // Without a switch for its preselection, and for every provider which analyzes, see DataDocumentStructureAnalysis:
+            Components.AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS => settingsManager.ConfigurationData.DocumentStructureAnalysis.MinimumProviderConfidence,
+
+            // Without a switch for its preselection, and for every provider which fills, see DataDocumentTemplateFilling:
+            Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING => settingsManager.ConfigurationData.DocumentTemplateFilling.MinimumProviderConfidence,
+
+            // Without a switch for its preselection, and for every provider which describes an image, see DataImageDescription:
+            Components.AI_TASK_IMAGE_DESCRIPTION => settingsManager.ConfigurationData.ImageDescription.MinimumProviderConfidence,
+
             _ => default,
         };
 
@@ -311,6 +324,45 @@ public static class ComponentsExtensions
             Components.DYNAMIC_ASSISTANT or Components.CHAT => settingsManager.ConfigurationData.Chat.PreselectOptions ? settingsManager.GetChatTemplateById(settingsManager.ConfigurationData.Chat.PreselectedChatTemplate) : ChatTemplate.NO_CHAT_TEMPLATE,
         
             _ => ChatTemplate.NO_CHAT_TEMPLATE,
+        };
+
+        /// <summary>
+        /// Gets where a component shows its tool selection, and which of the given settings hold it.
+        /// </summary>
+        /// <remarks>
+        /// This is the single place that maps a component to its tool selection: whether the selection shows, which
+        /// tools it preselects, and what the settings dialog of the component offers all follow it. A configuration
+        /// plugin presets or locks ShowToolSelection and PreselectedToolIds like any other setting of the component.
+        /// The document analysis has no tool selection on purpose: its policy names the tools, so the user has nothing
+        /// to select.
+        /// </remarks>
+        /// <param name="data">The settings to take the tool selection from.</param>
+        /// <returns>The tool selection of the component, or ToolSelectionSettings.NONE.</returns>
+        public ToolSelectionSettings GetToolSelection(Data data) => component switch
+        {
+            Components.CHAT => ToolSelectionSettings.AlwaysVisible(data.Chat),
+            Components.CODING_ASSISTANT => ToolSelectionSettings.AlwaysVisible(data.Coding),
+            Components.SLIDE_BUILDER_ASSISTANT => ToolSelectionSettings.AlwaysVisible(data.SlideBuilder),
+
+            Components.META_ASSISTANT => ToolSelectionSettings.Optional(data.AssistantBuilder),
+            Components.AGENDA_ASSISTANT => ToolSelectionSettings.Optional(data.Agenda),
+            Components.BIAS_DAY_ASSISTANT => ToolSelectionSettings.Optional(data.BiasOfTheDay),
+            Components.EMAIL_ASSISTANT => ToolSelectionSettings.Optional(data.EMail),
+            Components.GRAMMAR_SPELLING_ASSISTANT => ToolSelectionSettings.Optional(data.GrammarSpelling),
+            Components.I18N_ASSISTANT => ToolSelectionSettings.Optional(data.I18N),
+            Components.ICON_FINDER_ASSISTANT => ToolSelectionSettings.Optional(data.IconFinder),
+            Components.JOB_POSTING_ASSISTANT => ToolSelectionSettings.Optional(data.JobPostings),
+            Components.LEGAL_CHECK_ASSISTANT => ToolSelectionSettings.Optional(data.LegalCheck),
+            Components.MY_TASKS_ASSISTANT => ToolSelectionSettings.Optional(data.MyTasks),
+            Components.REWRITE_ASSISTANT => ToolSelectionSettings.Optional(data.RewriteImprove),
+            Components.SWOT_ANALYSIS_ASSISTANT => ToolSelectionSettings.Optional(data.SWOTAnalysis),
+            Components.SYNONYMS_ASSISTANT => ToolSelectionSettings.Optional(data.Synonyms),
+            Components.TEXT_SUMMARIZER_ASSISTANT => ToolSelectionSettings.Optional(data.TextSummarizer),
+            Components.TRANSLATION_ASSISTANT => ToolSelectionSettings.Optional(data.Translation),
+
+            Components.BATCH_PROCESSING_ASSISTANT => ToolSelectionSettings.InOwnField(data.BatchProcessing),
+
+            _ => ToolSelectionSettings.NONE,
         };
     }
 }

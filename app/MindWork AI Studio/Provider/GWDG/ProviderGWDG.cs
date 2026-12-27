@@ -83,9 +83,9 @@ public sealed class ProviderGWDG() : BaseProvider(LLMProviders.GWDG, new Uri("ht
     }
     
     /// <inheritdoc />
-    public override async Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts)
+    public override async Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token = default, params List<string> texts)
     {
-        var requestedSecret = await Program.RUST_SERVICE.GetAPIKey(this, SecretStoreType.EMBEDDING_PROVIDER);
+        var requestedSecret = await this.GetEmbeddingSecret(apiKeyProvisional);
         return await this.PerformStandardTextEmbeddingRequest(requestedSecret, embeddingModel, token: token, texts: texts);
     }
 
@@ -157,10 +157,10 @@ public sealed class ProviderGWDG() : BaseProvider(LLMProviders.GWDG, new Uri("ht
 
     private async Task<ModelLoadResult> LoadModels(SecretStoreType storeType, string? apiKeyProvisional, CancellationToken token)
     {
-        var result = await this.LoadModelsResponse<ModelsResponse>(
+        var result = await this.LoadModelsResponse<GWDGModelsResponse>(
             storeType,
             "models",
-            modelResponse => modelResponse.Data,
+            modelResponse => modelResponse.Data.Select(model => new Model(model.Id, model.Name)),
             apiKeyProvisional, token: token);
 
         if (!result.Success)

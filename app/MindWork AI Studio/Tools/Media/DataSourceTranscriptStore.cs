@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 using AIStudio.Settings;
 
 namespace AIStudio.Tools.Media;
@@ -17,16 +15,9 @@ namespace AIStudio.Tools.Media;
 /// </remarks>
 /// <param name="dataDirectory">The data directory of AI Studio.</param>
 /// <param name="dataSourceId">The id of the data source, a GUID.</param>
-internal sealed partial class DataSourceTranscriptStore(string dataDirectory, string dataSourceId) : IMediaTranscriptLocation
+internal sealed class DataSourceTranscriptStore(string dataDirectory, string dataSourceId) : IMediaTranscriptLocation
 {
-    /// <summary>
-    /// The folder below the data directory which holds the transcripts of all data sources.
-    /// </summary>
-    public const string FOLDER_NAME = "mediaTranscripts";
-
-    private const string FILE_EXTENSION = ".md";
-
-    private readonly string directoryPath = Path.Join(dataDirectory, FOLDER_NAME, NormalizeId(dataSourceId));
+    private readonly string directoryPath = Path.Join(dataDirectory, MediaTranscriptFolder.NAME, NormalizeId(dataSourceId));
 
     /// <summary>
     /// The store of a data source in the data directory of the running app.
@@ -77,24 +68,11 @@ internal sealed partial class DataSourceTranscriptStore(string dataDirectory, st
     }
 
     /// <summary>
-    /// Whether a text is a key of this store, i.e. a lowercase SHA-256 hash.
-    /// </summary>
-    /// <param name="key">The text to check.</param>
-    /// <returns>True for a key.</returns>
-    public static bool IsKey(string key) => KeyPattern().IsMatch(key);
-
-    /// <summary>
     /// The path of the transcript with the given key.
     /// </summary>
     /// <param name="key">The key of the transcript.</param>
     /// <returns>The path, whether or not the transcript exists.</returns>
-    public string GetPath(string key)
-    {
-        if (!IsKey(key))
-            throw new ArgumentException("The key of a media transcript has to be a lowercase SHA-256 hash.", nameof(key));
-
-        return Path.Join(this.directoryPath, key + FILE_EXTENSION);
-    }
+    public string GetPath(string key) => MediaTranscriptFolder.GetTranscriptPath(this.directoryPath, key);
 
     /// <summary>
     /// The keys of all transcripts of this data source.
@@ -102,9 +80,9 @@ internal sealed partial class DataSourceTranscriptStore(string dataDirectory, st
     /// <returns>The keys; empty when the data source has no transcripts.</returns>
     public IReadOnlyList<string> ListKeys()
     {
-        return this.EnumerateOwnFiles()
+        return MediaTranscriptFolder.ListOwnFiles(this.directoryPath)
             .Select(file => Path.GetFileName(file.FullName))
-            .Where(fileName => TranscriptFileNamePattern().IsMatch(fileName))
+            .Where(MediaTranscriptFolder.IsTranscript)
             .Select(Path.GetFileNameWithoutExtension)
             .OfType<string>()
             .ToList();
@@ -135,7 +113,7 @@ internal sealed partial class DataSourceTranscriptStore(string dataDirectory, st
     public int DeleteTemporaryFiles()
     {
         var deleted = 0;
-        foreach (var file in this.EnumerateOwnFiles().Where(file => TemporaryFileNamePattern().IsMatch(file.Name)))
+        foreach (var file in MediaTranscriptFolder.ListOwnFiles(this.directoryPath).Where(file => MediaTranscriptFolder.IsTemporaryFile(file.Name)))
         {
             file.Delete();
             deleted++;
@@ -152,7 +130,7 @@ internal sealed partial class DataSourceTranscriptStore(string dataDirectory, st
     /// </remarks>
     public void DeleteAll()
     {
-        foreach (var file in this.EnumerateOwnFiles())
+        foreach (var file in MediaTranscriptFolder.ListOwnFiles(this.directoryPath))
             file.Delete();
 
         var directory = new DirectoryInfo(this.directoryPath);
@@ -160,71 +138,7 @@ internal sealed partial class DataSourceTranscriptStore(string dataDirectory, st
             directory.Delete();
     }
 
-    /// <summary>
-    /// Copies the transcripts of all data sources, e.g. for a backup.
-    /// </summary>
-    /// <remarks>
-    /// Copies only transcripts, file by file and in pieces. Temporary files of an interrupted write,
-    /// links, and anything else in the folders stay behind.
-    /// </remarks>
-    /// <param name="dataDirectory">The data directory to copy from.</param>
-    /// <param name="targetDirectory">The folder which receives the transcripts below 'mediaTranscripts/', in the same layout.</param>
-    /// <param name="token">The cancellation token.</param>
-    /// <returns>The number of copied transcripts.</returns>
-    public static async Task<int> CopyAllAsync(string dataDirectory, string targetDirectory, CancellationToken token)
-    {
-        var root = new DirectoryInfo(Path.Join(dataDirectory, FOLDER_NAME));
-        if (!root.Exists || root.Attributes.HasFlag(FileAttributes.ReparsePoint))
-            return 0;
-
-        var copied = 0;
-        foreach (var dataSourceFolder in root.EnumerateDirectories("*", new EnumerationOptions { RecurseSubdirectories = false, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false }))
-        {
-            if (!Guid.TryParse(dataSourceFolder.Name, out _))
-                continue;
-
-            var store = new DataSourceTranscriptStore(dataDirectory, dataSourceFolder.Name);
-            foreach (var file in store.EnumerateOwnFiles().Where(file => TranscriptFileNamePattern().IsMatch(file.Name)))
-            {
-                token.ThrowIfCancellationRequested();
-                var targetPath = Path.Join(targetDirectory, FOLDER_NAME, dataSourceFolder.Name, file.Name);
-                Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-
-                await using var source = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read, 65_536, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await using var target = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65_536, FileOptions.Asynchronous);
-                await source.CopyToAsync(target, token);
-                copied++;
-            }
-        }
-
-        return copied;
-    }
-
-    /// <summary>
-    /// The files this store wrote: transcripts and the temporary files of interrupted writes. Links are left out.
-    /// </summary>
-    private IEnumerable<FileInfo> EnumerateOwnFiles()
-    {
-        var directory = new DirectoryInfo(this.directoryPath);
-        if (!directory.Exists || directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
-            return [];
-
-        return directory
-            .EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = false, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true })
-            .Where(file => TranscriptFileNamePattern().IsMatch(file.Name) || TemporaryFileNamePattern().IsMatch(file.Name))
-            .ToList();
-    }
-
     private static string NormalizeId(string dataSourceId) => Guid.TryParse(dataSourceId, out var id)
         ? id.ToString("D")
         : throw new ArgumentException("The id of a data source with media transcripts has to be a GUID.", nameof(dataSourceId));
-
-    [GeneratedRegex("^[0-9a-f]{64}$")]
-    private static partial Regex KeyPattern();
-
-    [GeneratedRegex(@"^[0-9a-f]{64}\.md$")]
-    private static partial Regex TranscriptFileNamePattern();
-
-    [GeneratedRegex(@"^[0-9a-f]{64}\.md\.[0-9a-f]{32}\.tmp$")]
-    private static partial Regex TemporaryFileNamePattern();
 }

@@ -57,7 +57,8 @@ public partial class SourcePassagesDialog : MSGComponentBase
 
     protected override async Task OnInitializedAsync()
     {
-        this.passagesInDocumentOrder = [..this.Passages.OrderBy(passage => passage.GetLocationRange()?.First ?? int.MaxValue)];
+        // The rows of a sheet share the place of their sheet, see FilePassages, and follow it in their own order:
+        this.passagesInDocumentOrder = [..this.Passages.OrderBy(passage => passage.GetLocationRange()?.First ?? int.MaxValue).ThenBy(passage => passage.StartRow ?? 0)];
         this.selectedPassage = this.passagesInDocumentOrder.Count > 0 ? this.passagesInDocumentOrder[0] : new();
         this.fileName = GetFileName(this.Passages);
         this.path = this.Document?.Path ?? this.selectedPassage.Path;

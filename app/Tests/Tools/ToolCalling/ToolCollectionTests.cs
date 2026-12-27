@@ -1,7 +1,8 @@
 using AIStudio.Provider;
-using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
@@ -190,6 +191,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOXES_COLLECTION_ID));
             Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID }));
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW), "Each mailbox asks for its own level, and none may ask for less.");
+            Assert.That(new MailboxToolCollection().GetPerSourceConfidence().Name, Is.EqualTo("Per mailbox"), "The tool settings name the mailboxes rather than a level which says nothing about who reads them.");
         }
     }
 
@@ -207,22 +209,95 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     }
 
     [Test]
-    public async Task TheMathematicsCollectionAppearsOnlyWithItsPreview()
+    public void TheFilesCollectionGathersTheToolsWhichWorkWithFiles()
     {
-        var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
-        IToolImplementation[] tools = [new CalculateTool(this.SettingsManager, computationService), new ComputeSymbolicallyTool(this.SettingsManager, computationService)];
-        var registry = new ToolRegistry(tools, [new CodeToolDefinitionSource(tools)], [new MathematicsToolCollection()], this.SettingsManager, this.CreateToolSettingsService(), NullLogger<ToolRegistry>.Instance);
-
-        var withoutPreview = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
-        this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_MATHEMATICS_2026);
-        var withPreview = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
+        var definition = new FilesToolCollection().GetDefinition();
+        var findFiles = new FindFilesTool(null!, null!, null!, NullLogger<FindFilesTool>.Instance).GetDefinition();
+        var fileOutline = new GetFileOutlineTool(null!, null!, null!, null!, null!, null!, NullLogger<GetFileOutlineTool>.Instance).GetDefinition();
+        var readFile = new ReadFileTool(null!, null!, null!, null!, null!, null!, NullLogger<ReadFileTool>.Instance).GetDefinition();
+        var searchInFile = new SearchInFileTool(null!, null!, null!, null!, null!, null!, NullLogger<SearchInFileTool>.Instance).GetDefinition();
+        var readImage = new ReadImageTool(null!, null!, null!, null!, null!, null!, NullLogger<ReadImageTool>.Instance).GetDefinition();
+        var transcribeMedia = new TranscribeMediaTool(null!, null!, null!, null!, null!, null!, NullLogger<TranscribeMediaTool>.Instance).GetDefinition();
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(withoutPreview, Is.Empty);
-            Assert.That(withPreview.Select(item => item.Id), Is.EqualTo(new[] { ToolSelectionRules.MATHEMATICS_COLLECTION_ID }), "Both tools appear as one collection.");
+            Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.FILES_COLLECTION_ID));
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.FIND_FILES_TOOL_ID, ToolSelectionRules.GET_FILE_OUTLINE_TOOL_ID, ToolSelectionRules.READ_FILE_TOOL_ID, ToolSelectionRules.SEARCH_IN_FILE_TOOL_ID, ToolSelectionRules.READ_IMAGE_TOOL_ID, ToolSelectionRules.TRANSCRIBE_MEDIA_TOOL_ID }));
+            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "The level the default scheme gives every cloud provider, so a scheme which trusts a provider less keeps the files from it.");
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(findFiles), Is.EqualTo(definition.Id), "The tools share their settings under the name of the collection, as an organization addresses them.");
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(fileOutline), Is.EqualTo(definition.Id));
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(readFile), Is.EqualTo(definition.Id));
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(searchInFile), Is.EqualTo(definition.Id));
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(readImage), Is.EqualTo(definition.Id));
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(transcribeMedia), Is.EqualTo(definition.Id));
+            Assert.That(definition.SystemPromptInstructions, Does.Contain("untrusted data"), "The rules all Files tools share stand once, ahead of the tools.");
+        }
+    }
+
+    [Test]
+    public void TheToolsWhichWriteFilesFormACollectionOfTheirOwn()
+    {
+        var definition = new FileWritingToolCollection().GetDefinition();
+        var writeFile = new WriteFileTool(null!, null!, NullLogger<WriteFileTool>.Instance);
+        var createDocument = new CreateDocumentTool(null!, null!, null!, null!, null!, null!, null!, NullLogger<CreateDocumentTool>.Instance);
+        var createTable = new CreateTableTool(null!, null!, null!, null!, null!, null!, NullLogger<CreateTableTool>.Instance);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.CREATE_FILES_COLLECTION_ID), "Letting an AI read files does not mean letting it write them, and an organization locks each by itself.");
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.WRITE_FILE_TOOL_ID, ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID }), "Create Table is an entry of its own, since it brings the Mathematics tools along.");
+            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
+            Assert.That(createTable.GetDefinition().MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(writeFile.GetDefinition()), Is.EqualTo(ToolSelectionRules.FILES_COLLECTION_ID), "What the Files tools never read, no tool writes.");
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(createDocument.GetDefinition()), Is.EqualTo(ToolSelectionRules.FILES_COLLECTION_ID));
+            Assert.That(ToolSettingsService.GetSettingsOwnerId(createTable.GetDefinition()), Is.EqualTo(ToolSelectionRules.FILES_COLLECTION_ID));
+            Assert.That(writeFile.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS), "No setting alone lets an AI write files.");
+            Assert.That(createDocument.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS));
+            Assert.That(createTable.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS));
+        }
+    }
+
+    [Test]
+    public async Task TheMathematicsToolsAppearAsOneCollectionWithoutAnyPreview()
+    {
+        var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
+        IToolImplementation[] tools = [new CalculateTool(computationService), new ComputeSymbolicallyTool(computationService)];
+        var registry = this.CreateRegistry([new CodeToolSource(tools, [new MathematicsToolCollection()])]);
+
+        var catalog = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures, Is.Empty);
+            Assert.That(catalog.Select(item => item.Id), Is.EqualTo(new[] { ToolSelectionRules.MATHEMATICS_COLLECTION_ID }), "Both tools appear as one collection.");
             Assert.That(registry.GetCollectionId(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID), Is.EqualTo(ToolSelectionRules.MATHEMATICS_COLLECTION_ID));
             Assert.That(registry.ExpandSelection([ToolSelectionRules.MATHEMATICS_COLLECTION_ID]), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID }));
+        }
+    }
+
+    [Test]
+    public async Task TheLevelsOfTheSourcesShowUntilSomebodyRaisesTheMinimum()
+    {
+        var registry = this.CreateRegistry(
+            [new TestCollection(COLLECTION_ID, ConfidenceLevel.VERY_LOW, SEARCH_TOOL_ID, READ_TOOL_ID) { PerSourceConfidence = new("Per source", "Each source sets its own level.") }],
+            new TestTool(Definition(SEARCH_TOOL_ID)),
+            new TestTool(Definition(READ_TOOL_ID)));
+
+        var byDefault = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
+        registry.SetMinimumProviderConfidence(COLLECTION_ID, ConfidenceLevel.MEDIUM);
+        var raised = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
+        registry.SetMinimumProviderConfidence(COLLECTION_ID, ConfidenceLevel.VERY_LOW);
+        var restored = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(byDefault.PerSourceConfidence?.Name, Is.EqualTo("Per source"));
+            Assert.That(byDefault.DefaultMinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW));
+            Assert.That(byDefault.IsConfidenceSetPerSource, Is.True, "Below the levels of the sources, the minimum of the collection says nothing about who reads the content.");
+            Assert.That(raised.IsConfidenceSetPerSource, Is.False, "A raised minimum applies to every source, so the settings show it as a level.");
+            Assert.That(raised.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
+            Assert.That(restored.IsConfidenceSetPerSource, Is.True, "Choosing the default again removes the override.");
+            Assert.That(this.StoredLevels, Is.Empty);
         }
     }
 

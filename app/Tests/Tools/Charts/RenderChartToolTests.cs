@@ -5,6 +5,7 @@ using AIStudio.Chat.Charts;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 
@@ -132,7 +133,7 @@ public sealed class RenderChartToolTests
     [TestCase("""{"type": "bar", "title": "T", "x": "a", "series": [{"name": "s", "data": [1]}]}""", "Argument 'x' must be a list", TestName = "An x axis which is no list")]
     [TestCase("""{"type": "bar", "title": "T", "x": [true], "series": [{"name": "s", "data": [1]}]}""", "`x[0]` must be a string", TestName = "An entry which is no string")]
     [TestCase("""{"type": "bar", "title": "T", "x": ["a"]}""", "Missing required argument 'series'", TestName = "A chart without series")]
-    [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": ["s"]}""", "`series[0]` must be an object", TestName = "A series which is no object")]
+    [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": ["s"]}""", "must be an object with the string 'name'", TestName = "A series which is no object")]
     [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": [{"data": [1]}]}""", "`series[0].name` must be a string", TestName = "A series without a name")]
     [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": [{"name": "s", "data": ["1"]}]}""", "`series[0].data[0]` must be a number", TestName = "A value written as a string")]
     [TestCase("""{"type": "bar", "title": "T", "x": ["a"], "series": [{"name": "s", "data": [null]}]}""", "`series[0].data[0]` must be a number", TestName = "A gap in a series")]
@@ -140,6 +141,29 @@ public sealed class RenderChartToolTests
     public void AMalformedCallIsRefusedWithWhatWouldBeRight(string json, string expected)
     {
         Assert.That(Refusal(json), Does.Contain(expected));
+    }
+
+    [Test]
+    public async Task AConfirmationNamesTheChart()
+    {
+        var description = await Tool().DescribeCallAsync(Arguments(BARS), DescribedToolCall.Context());
+
+        Assert.That(DescribedToolCall.Show(description), Is.EqualTo("The AI wants to show the chart '[Sales 2025]' in its answer."));
+    }
+
+    [TestCase("""{"type": "bar", "x": ["a"], "series": [{"name": "s", "data": [1]}]}""", TestName = "Nobody confirms a malformed chart")]
+    [TestCase("""{"type": "bar", "title": "T", "x": ["a", "b"], "series": [{"name": "s", "data": [1]}]}""", TestName = "Nobody confirms a chart which breaks a rule")]
+    public async Task ARefusedChartIsRefusedBeforeAnybodyConfirmsIt(string json) =>
+        Assert.That(await DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(Tool(), json, DescribedToolCall.Context()), Is.Not.Empty);
+
+    [Test]
+    public void ATextWithHalfACharacterIsRefused()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Refusal("""{"type": "bar", "title": "T", "x": ["\ud83d"], "series": [{"name": "s", "data": [1]}]}"""), Does.Contain("`x[0]` must be a string"));
+            Assert.That(Refusal("""{"type": "bar", "title": "T", "x": ["a"], "series": [{"name": "\ud83d", "data": [1]}]}"""), Does.Contain("`series[0].name` must be a string"));
+        }
     }
 
     [Test]

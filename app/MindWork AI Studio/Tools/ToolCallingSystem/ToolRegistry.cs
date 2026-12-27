@@ -1,8 +1,11 @@
+using System.Collections.Frozen;
 using System.Text.Json;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -11,29 +14,32 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// Holds the tools AI Studio knows and decides which of them a request may use.
 /// </summary>
 /// <remarks>
-/// Definitions arrive through tool definition sources — the app's own tools from code, later the
-/// ones plugin authors write. Every definition passes the same validation regardless of where it
-/// came from, which matters most for the ones AI Studio does not control.<br/><br/>
+/// Tools arrive through tool sources — the app's own tools from code, later the ones plugin
+/// authors write. Every tool passes the same validation regardless of where it came from, which
+/// matters most for the ones AI Studio does not control. What the sources supplied is kept as one
+/// snapshot, which Rebuild replaces as a whole whenever a source changes.<br/><br/>
 /// Every tool belongs to exactly one collection, see ToolCollectionDefinition: a declared one, or
 /// one of its own under its own ID. Whether a tool is switched off and which confidence it needs
 /// are questions about its collection, so they are answered here, where the collections are known.
 /// </remarks>
 public sealed class ToolRegistry
 {
+    private static readonly IReadOnlyDictionary<string, string> NO_USER_CHOICES = FrozenDictionary<string, string>.Empty;
+
     private readonly ILogger<ToolRegistry> logger;
     private readonly SettingsManager settingsManager;
     private readonly ToolSettingsService toolSettingsService;
-    private readonly Dictionary<string, ToolDefinition> definitionsById = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, IToolImplementation> implementationsByKey = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, RegisteredCollection> collectionsById = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> collectionIdsByToolId = new(StringComparer.Ordinal);
+    private readonly IReadOnlyList<IToolSource> sources;
+    private readonly Lock rebuildLock = new();
 
     /// <summary>
-    /// A declared collection as registered, holding only the tools which are registered themselves.
+    /// What the sources supplied at the last rebuild.
     /// </summary>
-    /// <param name="Definition">The definition, reduced to the registered tools.</param>
-    /// <param name="Collection">The collection, which presents the definition.</param>
-    private sealed record RegisteredCollection(ToolCollectionDefinition Definition, IToolCollection Collection);
+    /// <remarks>
+    /// Every public method reads it exactly once and passes it on, see ToolRegistrySnapshot. It is
+    /// volatile, so whoever reads it after a rebuild finds the new snapshot complete.
+    /// </remarks>
+    private volatile ToolRegistrySnapshot currentSnapshot = ToolRegistrySnapshot.EMPTY;
 
     /// <summary>
     /// What the checks of a single tool found.
@@ -43,68 +49,192 @@ public sealed class ToolRegistry
     /// <param name="MinimumConfidence">The confidence the tool requires and where that requirement came from, once it was read.</param>
     private readonly record struct ToolCheck(ToolOfferBlockReason BlockReason, IToolImplementation? Implementation, SettingsManager.ToolMinimumProviderConfidenceResolution? MinimumConfidence);
 
-    public ToolRegistry(
-        IEnumerable<IToolImplementation> implementations,
-        IEnumerable<IToolDefinitionSource> definitionSources,
-        IEnumerable<IToolCollection> collections,
-        SettingsManager settingsManager,
-        ToolSettingsService toolSettingsService,
-        ILogger<ToolRegistry> logger)
+    /// <summary>
+    /// The tools and collections registered so far while a snapshot is being built.
+    /// </summary>
+    private sealed class PendingSnapshot
+    {
+        public Dictionary<string, ToolDefinition> DefinitionsById { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, IToolImplementation> ImplementationsByKey { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, RegisteredCollection> CollectionsById { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, string> CollectionIdsByToolId { get; } = new(StringComparer.Ordinal);
+
+        public ToolRegistrySnapshot ToSnapshot() => new(this.DefinitionsById.ToFrozenDictionary(StringComparer.Ordinal), this.ImplementationsByKey.ToFrozenDictionary(StringComparer.Ordinal), this.CollectionsById.ToFrozenDictionary(StringComparer.Ordinal), this.CollectionIdsByToolId.ToFrozenDictionary(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// What one source supplied while a snapshot is being built, and which of it was registered.
+    /// </summary>
+    /// <param name="source">The source.</param>
+    /// <param name="contribution">What the source supplied.</param>
+    private sealed class SourceRegistration(IToolSource source, ToolSourceContribution contribution)
+    {
+        public IToolSource Source => source;
+
+        public ToolSourceContribution Contribution => contribution;
+
+        /// <summary>
+        /// The implementation keys registered for this source, which its definitions may name.
+        /// </summary>
+        public HashSet<string> ImplementationKeys { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The IDs of the tools registered for this source, which its collections may gather.
+        /// </summary>
+        public HashSet<string> ToolIds { get; } = new(StringComparer.Ordinal);
+    }
+
+    public ToolRegistry(IEnumerable<IToolSource> sources, SettingsManager settingsManager, ToolSettingsService toolSettingsService, ILogger<ToolRegistry> logger)
     {
         this.logger = logger;
         this.settingsManager = settingsManager;
         this.toolSettingsService = toolSettingsService;
 
-        foreach (var implementation in implementations)
-        {
-            if (string.IsNullOrWhiteSpace(implementation.ImplementationKey))
-            {
-                this.logger.LogWarning("Skipping a tool implementation with an empty implementation key.");
-                continue;
-            }
+        //
+        // The tools of the app win every conflict, whatever order the sources were registered in:
+        //
+        this.sources = sources.OrderBy(source => source is CodeToolSource ? 0 : 1).ToList();
+        this.Rebuild();
+    }
 
-            if (!this.implementationsByKey.TryAdd(implementation.ImplementationKey, implementation))
-                this.logger.LogWarning("Skipping duplicate tool implementation key '{ImplementationKey}'.", implementation.ImplementationKey);
+    /// <summary>
+    /// Asks all sources again and replaces what the registry knows, e.g., after plugins were loaded or removed.
+    /// </summary>
+    /// <remarks>
+    /// Whoever asks the registry meanwhile gets the previous state, whole, until the new one is
+    /// complete. Two rebuilds at the same time run one after the other, so the last one holds
+    /// what the sources know last.<br/><br/>
+    /// A rebuild cleans nothing up. A stored selection, the defaults of a component, or a list of
+    /// switched-off tools keeps the ID of a tool which is gone, so the tool works as before as soon
+    /// as it comes back.
+    /// </remarks>
+    public void Rebuild()
+    {
+        lock (this.rebuildLock)
+            this.currentSnapshot = this.BuildSnapshot();
+    }
+
+    /// <summary>
+    /// Asks every source for its tools and registers those which pass the checks.
+    /// </summary>
+    /// <remarks>
+    /// The sources are asked in order, the code first, and whatever comes first wins a conflict:
+    /// an implementation key, the ID of a tool or a collection, a function name, or a settings
+    /// owner taken already.
+    /// A conflict is logged, never thrown, so one faulty source cannot take the tools of the others
+    /// down with it; a source which throws is left out as a whole.<br/><br/>
+    /// The implementations of all sources come first, then the definitions, then the collections,
+    /// since a definition needs its implementation and a collection can only gather tools which
+    /// are registered. Both stay within their source, see ToolSourceContribution.
+    /// </remarks>
+    private ToolRegistrySnapshot BuildSnapshot()
+    {
+        var pending = new PendingSnapshot();
+        var registrations = new List<SourceRegistration>(this.sources.Count);
+        foreach (var source in this.sources)
+        {
+            try
+            {
+                registrations.Add(new(source, source.GetContribution()));
+            }
+            catch (Exception exception)
+            {
+                this.logger.LogError(exception, "Skipping all tools of source '{SourceName}' because it could not say which tools it has.", source.SourceName);
+            }
+        }
+
+        foreach (var registration in registrations)
+        {
+            foreach (var implementation in registration.Contribution.Implementations)
+            {
+                if (string.IsNullOrWhiteSpace(implementation.ImplementationKey))
+                {
+                    this.logger.LogWarning("Skipping a tool implementation with an empty implementation key from source '{SourceName}'.", registration.Source.SourceName);
+                    continue;
+                }
+
+                if (pending.ImplementationsByKey.TryAdd(implementation.ImplementationKey, implementation))
+                    registration.ImplementationKeys.Add(implementation.ImplementationKey);
+                else
+                    this.logger.LogWarning("Skipping duplicate tool implementation key '{ImplementationKey}' from source '{SourceName}'.", implementation.ImplementationKey, registration.Source.SourceName);
+            }
         }
 
         //
         // Function names are checked across all sources together: two tools offering the same
-        // name would be indistinguishable to a model, no matter who defined them.
+        // name would be indistinguishable to a model, no matter who defined them. So are settings
+        // owners, each of which belongs to the source which named it first: a tool which named the
+        // owner of a tool from another source would read that tool's settings, its API key included.
         //
         var functionNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var source in definitionSources)
+        var settingsOwners = new Dictionary<string, SourceRegistration>(StringComparer.Ordinal);
+        foreach (var registration in registrations)
         {
-            foreach (var definition in source.GetDefinitions())
+            var sourceName = registration.Source.SourceName;
+            foreach (var definition in registration.Contribution.Definitions)
             {
                 if (!TryValidateDefinition(definition, out var validationIssue))
                 {
-                    this.logger.LogWarning("Skipping tool definition '{ToolId}' from source '{SourceName}': {ValidationIssue}", definition.Id, source.SourceName, validationIssue);
+                    this.logger.LogWarning("Skipping tool definition '{ToolId}' from source '{SourceName}': {ValidationIssue}", definition.Id, sourceName, validationIssue);
                     continue;
                 }
 
-                if (!this.implementationsByKey.ContainsKey(definition.ImplementationKey))
+                if (!pending.ImplementationsByKey.ContainsKey(definition.ImplementationKey))
                 {
                     this.logger.LogWarning("Skipping tool definition '{ToolId}' because implementation key '{ImplementationKey}' is not registered.", definition.Id, definition.ImplementationKey);
                     continue;
                 }
 
-                if (!this.definitionsById.TryAdd(definition.Id, definition))
+                if (!registration.ImplementationKeys.Contains(definition.ImplementationKey))
                 {
-                    this.logger.LogWarning("Skipping duplicate tool definition ID '{ToolId}' from source '{SourceName}'.", definition.Id, source.SourceName);
+                    this.logger.LogWarning("Skipping tool definition '{ToolId}' from source '{SourceName}' because implementation key '{ImplementationKey}' belongs to another source.", definition.Id, sourceName, definition.ImplementationKey);
+                    continue;
+                }
+
+                //
+                // Which collection a tool belongs to is the registry's to say, see RegisterCollection,
+                // so whatever a source wrote there is dropped:
+                //
+                var registeredDefinition = definition.CollectionPrompt is null ? definition : definition with { CollectionPrompt = null };
+                if (!pending.DefinitionsById.TryAdd(definition.Id, registeredDefinition))
+                {
+                    this.logger.LogWarning("Skipping duplicate tool definition ID '{ToolId}' from source '{SourceName}'.", definition.Id, sourceName);
+                    continue;
+                }
+
+                var settingsOwnerId = ToolSettingsService.GetSettingsOwnerId(definition);
+                if (settingsOwners.TryGetValue(settingsOwnerId, out var ownerRegistration) && !ReferenceEquals(ownerRegistration, registration))
+                {
+                    this.logger.LogWarning("Skipping tool definition '{ToolId}' from source '{SourceName}' because settings owner '{SettingsOwnerId}' belongs to another source.", definition.Id, sourceName, settingsOwnerId);
+                    pending.DefinitionsById.Remove(definition.Id);
                     continue;
                 }
 
                 if (!functionNames.Add(definition.Function.Name))
                 {
                     this.logger.LogWarning("Skipping tool definition '{ToolId}' because function name '{FunctionName}' is already registered.", definition.Id, definition.Function.Name);
-                    this.definitionsById.Remove(definition.Id);
+                    pending.DefinitionsById.Remove(definition.Id);
+                    continue;
                 }
+
+                registration.ToolIds.Add(definition.Id);
+                settingsOwners.TryAdd(settingsOwnerId, registration);
             }
         }
 
         // After the tools, since a collection can only gather tools which are registered:
-        foreach (var collection in collections)
-            this.RegisterCollection(collection);
+        foreach (var registration in registrations)
+        {
+            foreach (var collection in registration.Contribution.Collections)
+                this.RegisterCollection(pending, registration, collection);
+        }
+
+        var built = pending.ToSnapshot();
+        this.logger.LogInformation("Built the tool registry from {SourceCount} source(s): {ToolCount} tool(s), {CollectionCount} declared collection(s).", registrations.Count, built.DefinitionsById.Count, built.CollectionsById.Count);
+        return built;
     }
 
     /// <summary>
@@ -113,40 +243,48 @@ public sealed class ToolRegistry
     /// <remarks>
     /// A tool belongs to one collection at most, or switching one collection off would take a tool
     /// of another one along. A collection may not take the ID of a tool either, since a tool which
-    /// belongs to no collection forms one under its own ID. A tool which offers itself from the
-    /// context of a chat stays out, because nobody selects it, see ToolActivation.CONTEXT.<br/><br/>
+    /// belongs to no collection forms one under its own ID. A tool which nobody selects stays out,
+    /// such as one which offers itself from the context of a chat, see ToolActivation.<br/><br/>
     /// A tool the collection names but which is not registered is left out with a warning, so the
-    /// others still work as one. A collection left without any tool is skipped.
+    /// others still work as one. So is a tool of another source, see ToolSourceContribution. A
+    /// collection left without any tool is skipped.<br/><br/>
+    /// A collection with instructions for the system prompt hands them to each of its tools, see
+    /// ToolCollectionPrompt.
     /// </remarks>
-    private void RegisterCollection(IToolCollection collection)
+    /// <param name="pending">The tools and collections registered so far.</param>
+    /// <param name="registration">The source of the collection, with the tools registered for it.</param>
+    /// <param name="collection">The collection to register.</param>
+    private void RegisterCollection(PendingSnapshot pending, SourceRegistration registration, IToolCollection collection)
     {
         var definition = collection.GetDefinition();
         if (string.IsNullOrWhiteSpace(definition.Id))
         {
-            this.logger.LogWarning("Skipping a tool collection with an empty ID.");
+            this.logger.LogWarning("Skipping a tool collection with an empty ID from source '{SourceName}'.", registration.Source.SourceName);
             return;
         }
 
-        if (this.definitionsById.ContainsKey(definition.Id))
+        if (pending.DefinitionsById.ContainsKey(definition.Id))
         {
             this.logger.LogWarning("Skipping tool collection '{CollectionId}' because a tool has the same ID.", definition.Id);
             return;
         }
 
-        if (this.collectionsById.ContainsKey(definition.Id))
+        if (pending.CollectionsById.ContainsKey(definition.Id))
         {
-            this.logger.LogWarning("Skipping duplicate tool collection ID '{CollectionId}'.", definition.Id);
+            this.logger.LogWarning("Skipping duplicate tool collection ID '{CollectionId}' from source '{SourceName}'.", definition.Id, registration.Source.SourceName);
             return;
         }
 
         var toolIds = new List<string>(definition.ToolIds.Count);
         foreach (var toolId in definition.ToolIds.Distinct(StringComparer.Ordinal))
         {
-            if (this.definitionsById.GetValueOrDefault(toolId) is not { } toolDefinition)
+            if (pending.DefinitionsById.GetValueOrDefault(toolId) is not { } toolDefinition)
                 this.logger.LogWarning("Leaving tool '{ToolId}' out of tool collection '{CollectionId}' because the tool is not registered.", toolId, definition.Id);
+            else if (!registration.ToolIds.Contains(toolId))
+                this.logger.LogWarning("Leaving tool '{ToolId}' out of tool collection '{CollectionId}' because the tool comes from another source.", toolId, definition.Id);
             else if (toolDefinition.Activation is not ToolActivation.SELECTION)
                 this.logger.LogWarning("Leaving tool '{ToolId}' out of tool collection '{CollectionId}' because nobody selects the tool.", toolId, definition.Id);
-            else if (this.collectionIdsByToolId.TryGetValue(toolId, out var otherCollectionId))
+            else if (pending.CollectionIdsByToolId.TryGetValue(toolId, out var otherCollectionId))
                 this.logger.LogWarning("Leaving tool '{ToolId}' out of tool collection '{CollectionId}' because it belongs to tool collection '{OtherCollectionId}' already.", toolId, definition.Id, otherCollectionId);
             else
                 toolIds.Add(toolId);
@@ -158,9 +296,19 @@ public sealed class ToolRegistry
             return;
         }
 
-        this.collectionsById[definition.Id] = new(definition with { ToolIds = toolIds }, collection);
+        pending.CollectionsById[definition.Id] = new(definition with { ToolIds = toolIds }, collection);
+
+        //
+        // The instructions of the collection travel with each of its tools: the system prompt is
+        // written from the definitions a request offers, and the token count from the registered ones.
+        //
+        var collectionPrompt = string.IsNullOrWhiteSpace(definition.SystemPromptInstructions) ? null : new ToolCollectionPrompt(definition.Id, definition.SystemPromptInstructions, toolIds);
         foreach (var toolId in toolIds)
-            this.collectionIdsByToolId[toolId] = definition.Id;
+        {
+            pending.CollectionIdsByToolId[toolId] = definition.Id;
+            if (collectionPrompt is not null)
+                pending.DefinitionsById[toolId] = pending.DefinitionsById[toolId] with { CollectionPrompt = collectionPrompt };
+        }
     }
 
     /// <summary>
@@ -196,6 +344,13 @@ public sealed class ToolRegistry
         if (!ToolExecutor.IsValidFunctionName(definition.Function.Name))
         {
             issue = "the function name must contain 1-64 ASCII letters, digits, underscores, or hyphens";
+            return false;
+        }
+
+        // Without an owner of its own, the ID of the tool is the owner, see ToolSettingsService.IsValidSettingsOwnerId:
+        if (!ToolSettingsService.IsValidSettingsOwnerId(ToolSettingsService.GetSettingsOwnerId(definition)))
+        {
+            issue = "the settings owner, or the tool ID when there is none, must contain 1-64 ASCII letters, digits, underscores, or hyphens";
             return false;
         }
 
@@ -279,31 +434,40 @@ public sealed class ToolRegistry
         return true;
     }
 
-    public IReadOnlyList<ToolDefinition> GetDefinitionsForComponent(Components component)
-    {
-        return this.definitionsById.Values
-            .Where(x => x.VisibleIn.IsVisibleIn(component) && !this.IsUnavailable(x))
-            .OrderBy(x => this.implementationsByKey.GetValueOrDefault(x.ImplementationKey)?.GetDisplayName(), StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
+    public IReadOnlyList<ToolDefinition> GetDefinitionsForComponent(Components component) => GetDefinitionsForComponent(this.currentSnapshot, component);
 
-    public IReadOnlyList<ToolDefinition> GetAllDefinitions() => this.definitionsById.Values
-        .Where(x => !this.IsUnavailable(x))
-        .OrderBy(x => this.implementationsByKey.GetValueOrDefault(x.ImplementationKey)?.GetDisplayName(), StringComparer.OrdinalIgnoreCase)
-        .ToList();
+    // A tool which only a harness offers belongs to no component: the harness asks for it by its ID, see ToolActivation.HARNESS.
+    private static List<ToolDefinition> GetDefinitionsForComponent(ToolRegistrySnapshot snapshot, Components component) => SortByDisplayName(snapshot, snapshot.DefinitionsById.Values
+        .Where(x => x.Activation is not ToolActivation.HARNESS && x.VisibleIn.IsVisibleIn(component) && !snapshot.IsUnavailable(x)));
 
     /// <summary>
-    /// Whether the implementation of a tool says it does not exist right now, e.g., while its preview is switched off.
+    /// Every tool people can know about, whether somebody selects it or it offers itself.
     /// </summary>
     /// <remarks>
-    /// A definition without an implementation is not unavailable in this sense: the lists keep it
-    /// as before, and every check leaves it out as a tool nobody knows.
+    /// The tool list of the app settings starts from here. A tool which only a harness offers is left
+    /// out: there is nothing to configure or to switch off about it, see ToolActivation.HARNESS.
     /// </remarks>
-    private bool IsUnavailable(ToolDefinition definition) => this.implementationsByKey.GetValueOrDefault(definition.ImplementationKey) is { IsAvailable: false };
+    public IReadOnlyList<ToolDefinition> GetAllDefinitions()
+    {
+        var snapshot = this.currentSnapshot;
+        return SortByDisplayName(snapshot, snapshot.DefinitionsById.Values.Where(x => x.Activation is not ToolActivation.HARNESS && !snapshot.IsUnavailable(x)));
+    }
 
-    public ToolDefinition? GetDefinition(string toolId) => this.definitionsById.GetValueOrDefault(toolId);
+    /// <summary>
+    /// Orders definitions by the name people see, and by ID where two names are the same.
+    /// </summary>
+    /// <remarks>
+    /// A snapshot keeps its tools in no particular order, so without the ID two tools of the same
+    /// name could swap places from one build to the next.
+    /// </remarks>
+    private static List<ToolDefinition> SortByDisplayName(ToolRegistrySnapshot snapshot, IEnumerable<ToolDefinition> definitions) => definitions
+        .OrderBy(x => snapshot.GetImplementation(x)?.GetDisplayName(), StringComparer.OrdinalIgnoreCase)
+        .ThenBy(x => x.Id, StringComparer.Ordinal)
+        .ToList();
 
-    public IToolImplementation? GetImplementation(string implementationKey) => this.implementationsByKey.GetValueOrDefault(implementationKey);
+    public ToolDefinition? GetDefinition(string toolId) => this.currentSnapshot.GetDefinition(toolId);
+
+    public IToolImplementation? GetImplementation(string implementationKey) => this.currentSnapshot.ImplementationsByKey.GetValueOrDefault(implementationKey);
 
     /// <summary>
     /// The ID of the collection a tool belongs to.
@@ -315,7 +479,24 @@ public sealed class ToolRegistry
     /// </remarks>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
     /// <returns>The ID of the collection.</returns>
-    public string GetCollectionId(string toolOrCollectionId) => this.collectionIdsByToolId.GetValueOrDefault(toolOrCollectionId, toolOrCollectionId);
+    public string GetCollectionId(string toolOrCollectionId) => this.currentSnapshot.GetCollectionId(toolOrCollectionId);
+
+    /// <summary>
+    /// The name under which people select the collection of a tool.
+    /// </summary>
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    /// <returns>The name in the language of AI Studio; the ID when the registry does not know it.</returns>
+    public string GetCollectionDisplayName(string toolOrCollectionId)
+    {
+        var snapshot = this.currentSnapshot;
+        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        if (snapshot.CollectionsById.TryGetValue(collectionId, out var collection))
+            return collection.Collection.GetDisplayName();
+
+        return snapshot.GetDefinition(collectionId) is { } definition && snapshot.GetImplementation(definition) is { } implementation
+            ? implementation.GetDisplayName()
+            : collectionId;
+    }
 
     /// <summary>
     /// Whether a tool may be used at all: tools are switched on, and neither the organization nor the user switched its collection off.
@@ -330,7 +511,7 @@ public sealed class ToolRegistry
     /// </remarks>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
     /// <returns>True when the tool may be used.</returns>
-    public bool IsToolActive(string toolOrCollectionId) => this.GetSwitchOffReason(toolOrCollectionId) is ToolOfferBlockReason.NONE;
+    public bool IsToolActive(string toolOrCollectionId) => this.GetSwitchOffReason(this.currentSnapshot, toolOrCollectionId) is ToolOfferBlockReason.NONE;
 
     /// <summary>
     /// Whether the user switched the collection of a tool off in the tool settings.
@@ -340,10 +521,12 @@ public sealed class ToolRegistry
     /// stays off once the organization lets go of the collection again.
     /// </remarks>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
-    public bool IsSwitchedOffByUser(string toolOrCollectionId)
+    public bool IsSwitchedOffByUser(string toolOrCollectionId) => this.IsSwitchedOffByUser(this.currentSnapshot, toolOrCollectionId);
+
+    private bool IsSwitchedOffByUser(ToolRegistrySnapshot snapshot, string toolOrCollectionId)
     {
         var userDisabledIds = this.settingsManager.ConfigurationData.Tools.UserDisabledToolIds;
-        return this.GetSettingsIds(this.GetCollectionId(toolOrCollectionId)).Any(userDisabledIds.Contains);
+        return snapshot.GetSettingsIds(snapshot.GetCollectionId(toolOrCollectionId)).Any(userDisabledIds.Contains);
     }
 
     /// <summary>
@@ -358,9 +541,10 @@ public sealed class ToolRegistry
     /// <param name="isSwitchedOff">True to switch the collection off, false to switch it on again.</param>
     public void SetSwitchedOffByUser(string toolOrCollectionId, bool isSwitchedOff)
     {
+        var snapshot = this.currentSnapshot;
         var userDisabledIds = this.settingsManager.ConfigurationData.Tools.UserDisabledToolIds;
-        var collectionId = this.GetCollectionId(toolOrCollectionId);
-        userDisabledIds.ExceptWith(this.GetSettingsIds(collectionId));
+        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        userDisabledIds.ExceptWith(snapshot.GetSettingsIds(collectionId));
         if (isSwitchedOff)
             userDisabledIds.Add(collectionId);
     }
@@ -372,14 +556,15 @@ public sealed class ToolRegistry
     /// The organization comes before the user: the user cannot switch on what their organization
     /// switched off, so that is the reason which counts while both apply.
     /// </remarks>
+    /// <param name="snapshot">The state of the registry which finds the collection of the tool.</param>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
     /// <returns>TOOLS_SWITCHED_OFF, TOOL_SWITCHED_OFF, TOOL_SWITCHED_OFF_BY_USER, or NONE.</returns>
-    private ToolOfferBlockReason GetSwitchOffReason(string toolOrCollectionId)
+    private ToolOfferBlockReason GetSwitchOffReason(ToolRegistrySnapshot snapshot, string toolOrCollectionId)
     {
         if (!this.settingsManager.AreToolsEnabled())
             return ToolOfferBlockReason.TOOLS_SWITCHED_OFF;
 
-        var settingsIds = this.GetSettingsIds(this.GetCollectionId(toolOrCollectionId));
+        var settingsIds = snapshot.GetSettingsIds(snapshot.GetCollectionId(toolOrCollectionId));
         if (settingsIds.Any(this.settingsManager.ConfigurationData.Tools.DisabledToolIds.Contains))
             return ToolOfferBlockReason.TOOL_SWITCHED_OFF;
 
@@ -398,7 +583,7 @@ public sealed class ToolRegistry
     /// overrides — so callers holding only a tool ID come here instead of to the settings.
     /// </remarks>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
-    public ConfidenceLevel GetMinimumProviderConfidence(string toolOrCollectionId) => this.GetMinimumProviderConfidenceResolution(toolOrCollectionId).ConfidenceLevel;
+    public ConfidenceLevel GetMinimumProviderConfidence(string toolOrCollectionId) => this.GetMinimumProviderConfidenceResolution(this.currentSnapshot, toolOrCollectionId).ConfidenceLevel;
 
     public ConfidenceLevel GetMinimumProviderConfidence(ToolDefinition definition) => this.GetMinimumProviderConfidence(definition.Id);
 
@@ -413,48 +598,117 @@ public sealed class ToolRegistry
     /// <param name="confidenceLevel">The level the user chose. Choosing the collection's own minimum removes the override.</param>
     public void SetMinimumProviderConfidence(string toolOrCollectionId, ConfidenceLevel confidenceLevel)
     {
-        var collectionId = this.GetCollectionId(toolOrCollectionId);
-        this.settingsManager.SetMinimumProviderConfidence(this.GetSettingsIds(collectionId), confidenceLevel, this.GetDefaultMinimumProviderConfidence(collectionId));
+        var snapshot = this.currentSnapshot;
+        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        this.settingsManager.SetMinimumProviderConfidence(snapshot.GetSettingsIds(collectionId), confidenceLevel, snapshot.GetDefaultMinimumProviderConfidence(collectionId));
     }
 
-    private SettingsManager.ToolMinimumProviderConfidenceResolution GetMinimumProviderConfidenceResolution(string toolOrCollectionId)
+    private SettingsManager.ToolMinimumProviderConfidenceResolution GetMinimumProviderConfidenceResolution(ToolRegistrySnapshot snapshot, string toolOrCollectionId)
     {
-        var collectionId = this.GetCollectionId(toolOrCollectionId);
-        return this.settingsManager.GetMinimumProviderConfidenceResolution(this.GetSettingsIds(collectionId), this.GetDefaultMinimumProviderConfidence(collectionId));
+        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        return this.settingsManager.GetMinimumProviderConfidenceResolution(snapshot.GetSettingsIds(collectionId), snapshot.GetDefaultMinimumProviderConfidence(collectionId));
     }
 
     /// <summary>
-    /// The minimum a collection asks for itself: the one it declares, or that of the tool which forms it.
-    /// </summary>
-    private ConfidenceLevel GetDefaultMinimumProviderConfidence(string collectionId)
-    {
-        if (this.collectionsById.TryGetValue(collectionId, out var collection))
-            return collection.Definition.MinimumProviderConfidence;
-
-        return this.GetDefinition(collectionId)?.MinimumProviderConfidence ?? ConfidenceLevel.NONE;
-    }
-
-    /// <summary>
-    /// The IDs which stand for a collection in the settings: its own first, then those of its tools.
+    /// Whether the calls of the collection of a tool require confirmation, and who decided it.
     /// </summary>
     /// <remarks>
-    /// The ID of a tool stands for its collection, so an entry made for the tool before it joined
-    /// the collection, or by an administrator who named the tool, still counts.
+    /// Counts while DataTools.ToolApprovalMode asks for the tools which require confirmation, see ToolApprovalRules.
+    /// A tool which asks whatever the settings say, see IToolImplementation.ApprovalRequirement, asks also when this
+    /// says NOT_REQUIRED.
     /// </remarks>
-    private IReadOnlyList<string> GetSettingsIds(string collectionId) => [collectionId, ..this.GetToolIdsOfCollection(collectionId).Where(toolId => toolId != collectionId)];
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    public ToolApprovalNeedResolution GetApprovalNeedResolution(string toolOrCollectionId)
+    {
+        var snapshot = this.currentSnapshot;
+        return this.ResolveApprovalNeed(snapshot, snapshot.GetCollectionId(toolOrCollectionId), this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId);
+    }
 
     /// <summary>
-    /// The IDs of the tools of a collection: those of a declared one, or the ID of the tool which forms it.
+    /// Stores whether the calls of the collection of a tool require confirmation, as the user chose it.
     /// </summary>
-    private IReadOnlyList<string> GetToolIdsOfCollection(string collectionId) => this.collectionsById.TryGetValue(collectionId, out var collection)
-        ? collection.Definition.ToolIds
-        : [collectionId];
+    /// <remarks>
+    /// Whatever tool of a collection the user chose this for, it is stored for the collection. Changes nothing when
+    /// the organization fixed the collection, since the user cannot change what it decided.
+    /// </remarks>
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    /// <param name="need">What the user chose.</param>
+    public void SetApprovalNeed(string toolOrCollectionId, ToolApprovalNeed need)
+    {
+        var snapshot = this.currentSnapshot;
+        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        var withoutUserChoice = this.ResolveApprovalNeed(snapshot, collectionId, NO_USER_CHOICES);
+        if (withoutUserChoice.IsLocked)
+            return;
+
+        ToolApprovalNeeds.Store(snapshot.GetSettingsIds(collectionId), need, withoutUserChoice.Need, this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId);
+    }
+
+    /// <summary>
+    /// The collections whose need for confirmation somebody decided, by their IDs.
+    /// </summary>
+    /// <remarks>
+    /// The other collections follow the kind of outbound data of each of their tools, which ToolApprovalRules asks
+    /// for each call, see ToolApprovalPolicy.NeedByCollectionId.
+    /// </remarks>
+    public IReadOnlyDictionary<string, ToolApprovalNeed> GetDecidedApprovalNeeds() => this.GetDecidedApprovalNeeds(this.currentSnapshot);
+
+    /// <summary>
+    /// What the settings say about confirming tool calls, for one request, from one state of the registry.
+    /// </summary>
+    /// <remarks>
+    /// The policy finds the collections of the tools in the snapshot it was read from, not in the registry: it travels
+    /// with a request through all of its rounds, and a rebuild meanwhile must neither move a tool into another
+    /// collection nor make an allowance for the chat hold for a collection the request never offered. See
+    /// ToolApprovalPolicy.From.
+    /// </remarks>
+    /// <returns>The policy for one request.</returns>
+    public ToolApprovalPolicy GetApprovalPolicy() => this.GetApprovalPolicy(this.currentSnapshot);
+
+    private ToolApprovalPolicy GetApprovalPolicy(ToolRegistrySnapshot snapshot) => ToolApprovalPolicy.Create(this.settingsManager, snapshot.GetCollectionId, this.GetDecidedApprovalNeeds(snapshot));
+
+    private IReadOnlyDictionary<string, ToolApprovalNeed> GetDecidedApprovalNeeds(ToolRegistrySnapshot snapshot)
+    {
+        var needs = new Dictionary<string, ToolApprovalNeed>(StringComparer.Ordinal);
+        var userTable = this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId;
+        foreach (var collectionId in snapshot.DefinitionsById.Keys.Select(snapshot.GetCollectionId).Distinct(StringComparer.Ordinal))
+        {
+            var resolution = this.ResolveApprovalNeed(snapshot, collectionId, userTable);
+            if (resolution.Source is not ToolApprovalNeedSource.DEFAULT)
+                needs[collectionId] = resolution.Need;
+        }
+
+        return needs;
+    }
+
+    private ToolApprovalNeedResolution ResolveApprovalNeed(ToolRegistrySnapshot snapshot, string collectionId, IReadOnlyDictionary<string, string> userTable)
+    {
+        // Asked first, since it also brings back a locked table which somebody changed meanwhile:
+        var isOrganizationTableLocked = ManagedConfiguration.TryGet(x => x.Tools, x => x.ToolApprovalByToolId, out var configMeta) && configMeta.IsLocked;
+        return ToolApprovalNeeds.Resolve(snapshot.GetSettingsIds(collectionId), this.settingsManager.ConfigurationData.Tools.ToolApprovalByToolId, isOrganizationTableLocked, userTable, GetDefaultApprovalNeed(snapshot, collectionId));
+    }
+
+    /// <summary>
+    /// Whether a collection requires confirmation when nobody decided: when one of its tools sends its arguments
+    /// beyond AI Studio and the services configured in it, see ToolApprovalRules.RequiresApprovalByDefault.
+    /// </summary>
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    public ToolApprovalNeed GetDefaultApprovalNeed(string toolOrCollectionId) => GetDefaultApprovalNeed(this.currentSnapshot, toolOrCollectionId);
+
+    private static ToolApprovalNeed GetDefaultApprovalNeed(ToolRegistrySnapshot snapshot, string toolOrCollectionId) => snapshot.GetToolIdsOfCollection(snapshot.GetCollectionId(toolOrCollectionId))
+        .Select(snapshot.GetDefinition)
+        .OfType<ToolDefinition>()
+        .Select(snapshot.GetImplementation)
+        .OfType<IToolImplementation>()
+        .Any(implementation => ToolApprovalRules.RequiresApprovalByDefault(implementation.OutboundData))
+        ? ToolApprovalNeed.REQUIRED
+        : ToolApprovalNeed.NOT_REQUIRED;
 
     /// <summary>
     /// Whether this installation knows a tool or a tool collection by this ID.
     /// </summary>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
-    public bool IsKnown(string toolOrCollectionId) => this.definitionsById.ContainsKey(toolOrCollectionId) || this.collectionsById.ContainsKey(toolOrCollectionId);
+    public bool IsKnown(string toolOrCollectionId) => this.currentSnapshot.IsKnown(toolOrCollectionId);
 
     /// <summary>
     /// Turns a selection into the collections which actually run.
@@ -462,13 +716,14 @@ public sealed class ToolRegistry
     /// <remarks>
     /// Every ID turns into the ID of its collection: a selection which names one tool of a
     /// collection, such as one stored before the tool joined it, selects the whole collection.
-    /// Duplicates go, and so do the tools nobody selects. Semantic Search offers itself whenever the
-    /// data sources of a chat call for it, see ToolActivation.CONTEXT; kept in a selection, it would
+    /// Duplicates go, and so do the tools nobody selects, see ToolActivation. Semantic Search, for
+    /// instance, offers itself whenever the data sources of a chat call for it; kept in a selection, it would
     /// appear on the security card of a plugin and in its audit without the selection having any
     /// say in whether it runs. An ID this installation does not know stays, because the tool may
     /// arrive with a plugin installed later.<br/><br/>
-    /// It also adds what a collection depends on: Search Confluence only finds pages, so it brings
-    /// Read Web Page along to open them. An added collection keeps its own rules. It is still
+    /// It also adds what a collection depends on, see ToolSelectionRules.COMPANION_TOOL_IDS: Search
+    /// Confluence only finds pages, so it brings Read Web Page along to open them, and Create Table
+    /// brings the Mathematics tools along. An added collection keeps its own rules. It is still
     /// dropped when it is switched off or the provider's confidence is too low, and Read Web Page
     /// reaches a wiki on a private or VPN address only when its host is allowed there.<br/><br/>
     /// Every place which shows or stores a selection normalizes it, the tool selection fields
@@ -477,13 +732,16 @@ public sealed class ToolRegistry
     /// </remarks>
     /// <param name="selectedIds">The IDs of the selected tools or collections.</param>
     /// <returns>The IDs of the collections, as a new set.</returns>
-    public HashSet<string> NormalizeSelection(IEnumerable<string> selectedIds)
-    {
-        var normalized = selectedIds.Select(this.GetCollectionId).ToHashSet(StringComparer.Ordinal);
-        if (normalized.Contains(this.GetCollectionId(ToolSelectionRules.SEARCH_CONFLUENCE_TOOL_ID)))
-            normalized.Add(this.GetCollectionId(ToolSelectionRules.READ_WEB_PAGE_TOOL_ID));
+    public HashSet<string> NormalizeSelection(IEnumerable<string> selectedIds) => NormalizeSelection(this.currentSnapshot, selectedIds);
 
-        normalized.RemoveWhere(id => this.GetDefinition(id) is { Activation: ToolActivation.CONTEXT });
+    private static HashSet<string> NormalizeSelection(ToolRegistrySnapshot snapshot, IEnumerable<string> selectedIds)
+    {
+        var normalized = selectedIds.Select(snapshot.GetCollectionId).ToHashSet(StringComparer.Ordinal);
+        foreach (var (toolId, companionToolId) in ToolSelectionRules.COMPANION_TOOL_IDS)
+            if (normalized.Contains(snapshot.GetCollectionId(toolId)))
+                normalized.Add(snapshot.GetCollectionId(companionToolId));
+
+        normalized.RemoveWhere(id => snapshot.GetDefinition(id) is { Activation: not ToolActivation.SELECTION });
         return normalized;
     }
 
@@ -498,8 +756,10 @@ public sealed class ToolRegistry
     /// </remarks>
     /// <param name="selectedIds">The IDs of the selected tools or collections.</param>
     /// <returns>The IDs of the tools, as a new set.</returns>
-    public HashSet<string> ExpandSelection(IEnumerable<string> selectedIds) => this.NormalizeSelection(selectedIds)
-        .SelectMany(this.GetToolIdsOfCollection)
+    public HashSet<string> ExpandSelection(IEnumerable<string> selectedIds) => ExpandSelection(this.currentSnapshot, selectedIds);
+
+    private static HashSet<string> ExpandSelection(ToolRegistrySnapshot snapshot, IEnumerable<string> selectedIds) => NormalizeSelection(snapshot, selectedIds)
+        .SelectMany(snapshot.GetToolIdsOfCollection)
         .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
@@ -514,8 +774,9 @@ public sealed class ToolRegistry
     /// <returns>The IDs of the collections to show as selected, as a new set.</returns>
     public HashSet<string> LeaveOutSwitchedOffByUser(IEnumerable<string> selectedIds)
     {
-        var shown = this.NormalizeSelection(selectedIds);
-        shown.RemoveWhere(this.IsSwitchedOffByUser);
+        var snapshot = this.currentSnapshot;
+        var shown = NormalizeSelection(snapshot, selectedIds);
+        shown.RemoveWhere(id => this.IsSwitchedOffByUser(snapshot, id));
         return shown;
     }
 
@@ -532,16 +793,22 @@ public sealed class ToolRegistry
     /// <returns>The IDs of the collections to store, as a new set.</returns>
     public HashSet<string> KeepSwitchedOffByUser(IEnumerable<string> previousIds, IEnumerable<string> changedIds)
     {
-        var kept = this.NormalizeSelection(changedIds);
-        kept.UnionWith(this.NormalizeSelection(previousIds).Where(this.IsSwitchedOffByUser));
+        var snapshot = this.currentSnapshot;
+        var kept = NormalizeSelection(snapshot, changedIds);
+        kept.UnionWith(NormalizeSelection(snapshot, previousIds).Where(id => this.IsSwitchedOffByUser(snapshot, id)));
         return kept;
     }
 
     /// <summary>
-    /// The collections preselected in a component, as the user chose them in the settings.
+    /// The collections preselected in a component, as its settings hold them.
     /// </summary>
-    public HashSet<string> GetDefaultToolIds(Components component) => this.settingsManager.ConfigurationData.Tools.DefaultToolIdsByComponent.TryGetValue(component.ToString(), out var toolIds)
-        ? this.NormalizeSelection(toolIds)
+    /// <remarks>
+    /// The user chooses them in the settings of the component, and a configuration plugin presets
+    /// or locks them there, see ComponentsExtensions.GetToolSelection. Whatever of them cannot run
+    /// is left out when a message is sent.
+    /// </remarks>
+    public HashSet<string> GetDefaultToolIds(Components component) => component.GetToolSelection(this.settingsManager.ConfigurationData).Preselection is { } preselection
+        ? NormalizeSelection(this.currentSnapshot, preselection.PreselectedToolIds)
         : [];
 
     /// <summary>
@@ -570,23 +837,24 @@ public sealed class ToolRegistry
         if (!provider.GetToolCallingAvailability().IsAvailable)
             return [];
 
+        var snapshot = this.currentSnapshot;
         var providerConfidence = provider.UsedLLMProvider.GetConfidence(this.settingsManager).Level;
-        var filtered = this.ExpandSelection(selectedToolIds);
+        var filtered = ExpandSelection(snapshot, selectedToolIds);
         foreach (var toolId in filtered.ToList())
         {
-            if (!this.IsToolActive(toolId))
+            if (this.GetSwitchOffReason(snapshot, toolId) is not ToolOfferBlockReason.NONE)
             {
                 filtered.Remove(toolId);
                 continue;
             }
 
-            if (!ToolSelectionRules.IsProviderConfidenceAllowed(providerConfidence, this.GetMinimumProviderConfidence(toolId)))
+            if (!ToolSelectionRules.IsProviderConfidenceAllowed(providerConfidence, this.GetMinimumProviderConfidenceResolution(snapshot, toolId).ConfidenceLevel))
             {
                 filtered.Remove(toolId);
                 continue;
             }
 
-            if (this.GetDefinition(toolId) is not { } definition || !this.implementationsByKey.TryGetValue(definition.ImplementationKey, out var implementation))
+            if (snapshot.GetDefinition(toolId) is not { } definition || snapshot.GetImplementation(definition) is not { } implementation)
                 continue;
 
             if (!implementation.IsAvailable || !ToolSelectionRules.IsOutboundDataAllowed(outboundDataRestriction, implementation))
@@ -609,10 +877,12 @@ public sealed class ToolRegistry
     /// a collection on again, and an organization can still switch a tool which offers itself off
     /// or set the trust it requires.
     /// </remarks>
-    public async Task<IReadOnlyList<ToolCatalogItem>> GetCatalogAsync(Components component)
+    public Task<IReadOnlyList<ToolCatalogItem>> GetCatalogAsync(Components component) => this.GetCatalogAsync(this.currentSnapshot, component);
+
+    private async Task<IReadOnlyList<ToolCatalogItem>> GetCatalogAsync(ToolRegistrySnapshot snapshot, Components component)
     {
-        var definitions = this.GetDefinitionsForComponent(component).Where(x => x.Activation is ToolActivation.SELECTION);
-        var catalog = await this.GetCatalogAsync(definitions);
+        var definitions = GetDefinitionsForComponent(snapshot, component).Where(x => x.Activation is ToolActivation.SELECTION);
+        var catalog = await this.GetCatalogAsync(snapshot, definitions);
         return catalog.Where(item => item.SwitchOffReason is not ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER).ToList();
     }
 
@@ -629,11 +899,12 @@ public sealed class ToolRegistry
     /// </remarks>
     public async Task<HashSet<string>> FilterSelectableToolIdsAsync(Components component, IEnumerable<string> toolIds)
     {
-        var wantedIds = this.NormalizeSelection(toolIds);
+        var snapshot = this.currentSnapshot;
+        var wantedIds = NormalizeSelection(snapshot, toolIds);
         if (wantedIds.Count is 0 || !this.settingsManager.AreToolsEnabled())
             return [];
 
-        var catalog = await this.GetCatalogAsync(component);
+        var catalog = await this.GetCatalogAsync(snapshot, component);
         return catalog
             .Where(x => wantedIds.Contains(x.Id) && x is { IsActive: true, ConfigurationState.IsConfigured: true })
             .Select(x => x.Id)
@@ -647,11 +918,12 @@ public sealed class ToolRegistry
     /// <returns>The entry, or null when none of its tools exists here.</returns>
     public async Task<ToolCatalogItem?> GetCatalogItemAsync(string toolOrCollectionId)
     {
-        var definitions = this.GetToolIdsOfCollection(this.GetCollectionId(toolOrCollectionId))
-            .Select(this.GetDefinition)
+        var snapshot = this.currentSnapshot;
+        var definitions = snapshot.GetToolIdsOfCollection(snapshot.GetCollectionId(toolOrCollectionId))
+            .Select(snapshot.GetDefinition)
             .OfType<ToolDefinition>();
 
-        return (await this.GetCatalogAsync(definitions)).SingleOrDefault();
+        return (await this.GetCatalogAsync(snapshot, definitions)).SingleOrDefault();
     }
 
     /// <summary>
@@ -661,15 +933,17 @@ public sealed class ToolRegistry
     /// A collection holds only those of its tools which are among the given ones and exist right
     /// now, so it disappears with the last of them, e.g., while the preview of its tools is off.
     /// </remarks>
-    public async Task<IReadOnlyList<ToolCatalogItem>> GetCatalogAsync(IEnumerable<ToolDefinition> definitions)
+    public Task<IReadOnlyList<ToolCatalogItem>> GetCatalogAsync(IEnumerable<ToolDefinition> definitions) => this.GetCatalogAsync(this.currentSnapshot, definitions);
+
+    private async Task<IReadOnlyList<ToolCatalogItem>> GetCatalogAsync(ToolRegistrySnapshot snapshot, IEnumerable<ToolDefinition> definitions)
     {
         var toolsByCollectionId = new Dictionary<string, List<ToolCatalogTool>>(StringComparer.Ordinal);
         foreach (var definition in definitions)
         {
-            if (!this.implementationsByKey.TryGetValue(definition.ImplementationKey, out var implementation) || !implementation.IsAvailable)
+            if (snapshot.GetImplementation(definition) is not { IsAvailable: true } implementation)
                 continue;
 
-            var collectionId = this.GetCollectionId(definition.Id);
+            var collectionId = snapshot.GetCollectionId(definition.Id);
             if (!toolsByCollectionId.TryGetValue(collectionId, out var tools))
             {
                 tools = [];
@@ -679,8 +953,9 @@ public sealed class ToolRegistry
             tools.Add(new(definition, implementation, await this.toolSettingsService.GetConfigurationStateAsync(definition, implementation)));
         }
 
+        var approvalPolicy = this.GetApprovalPolicy(snapshot);
         return toolsByCollectionId
-            .Select(entry => this.CreateCatalogItem(entry.Key, entry.Value))
+            .Select(entry => this.CreateCatalogItem(snapshot, entry.Key, entry.Value, approvalPolicy))
             .OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -688,9 +963,13 @@ public sealed class ToolRegistry
     /// <summary>
     /// Describes one collection with the given tools: a declared one as it presents itself, otherwise the tool which forms it.
     /// </summary>
-    private ToolCatalogItem CreateCatalogItem(string collectionId, List<ToolCatalogTool> tools)
+    /// <param name="snapshot">The state of the registry the whole catalog is built from.</param>
+    /// <param name="collectionId">The ID of the collection.</param>
+    /// <param name="tools">Those of its tools which exist here.</param>
+    /// <param name="approvalPolicy">What the settings say about confirming tool calls, read once for all entries.</param>
+    private ToolCatalogItem CreateCatalogItem(ToolRegistrySnapshot snapshot, string collectionId, List<ToolCatalogTool> tools, ToolApprovalPolicy approvalPolicy)
     {
-        var declaredCollection = this.collectionsById.GetValueOrDefault(collectionId);
+        var declaredCollection = snapshot.CollectionsById.GetValueOrDefault(collectionId);
         if (declaredCollection is not null)
             tools = declaredCollection.Definition.ToolIds.Join(tools, toolId => toolId, tool => tool.Definition.Id, (_, tool) => tool).ToList();
 
@@ -704,13 +983,18 @@ public sealed class ToolRegistry
             DescriptionForLLM = declaredCollection?.Definition.DescriptionForLLM ?? firstTool.Definition.Function.DescriptionForLLM,
             Tools = tools,
             ConfigurationState = tools.FirstOrDefault(tool => !tool.ConfigurationState.IsConfigured)?.ConfigurationState ?? new() { IsConfigured = true },
-            SwitchOffReason = this.GetSwitchOffReason(collectionId),
-            MinimumProviderConfidence = this.GetMinimumProviderConfidence(collectionId),
+            SwitchOffReason = this.GetSwitchOffReason(snapshot, collectionId),
+            MinimumProviderConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, collectionId).ConfidenceLevel,
+            DefaultMinimumProviderConfidence = snapshot.GetDefaultMinimumProviderConfidence(collectionId),
+            PerSourceConfidence = declaredCollection is not null ? declaredCollection.Collection.GetPerSourceConfidence() : firstTool.Implementation.GetPerSourceConfidence(),
+            ApprovalNeed = this.ResolveApprovalNeed(snapshot, collectionId, this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId),
+            MayRequireApproval = tools.Any(tool => ToolApprovalRules.MayRequireApproval(approvalPolicy, tool.Definition.Id, tool.Implementation)),
+            AsksInEveryMode = tools.Any(tool => ToolApprovalRules.AsksInEveryMode(tool.Implementation)),
         };
     }
 
     /// <summary>
-    /// The tools a request offers the model, each with the function it offers in this request.
+    /// What a request offers the model: its tools, each with the function it offers in this request, and a search when they are too many.
     /// </summary>
     /// <remarks>
     /// Model capabilities are not a parameter on purpose: they are read from the given provider,
@@ -719,14 +1003,16 @@ public sealed class ToolRegistry
     /// The candidates are the tools of the selected collections and every tool which offers itself
     /// from the context of the chat, see ToolActivation. Each one passes the same checks, and only
     /// then is it asked what it offers in this request, see IToolImplementation.ResolveFunctionAsync
-    /// and IToolImplementation.ResolveSystemPromptInstructionsAsync.
+    /// and IToolImplementation.ResolveSystemPromptInstructionsAsync.<br/><br/>
+    /// Whether the model has to search its tools is decided before they are asked, because the answer
+    /// changes how they word their instructions, see ToolResolutionContext.SearchesTools.
     /// </remarks>
     /// <param name="context">The request being prepared.</param>
     /// <param name="selectedToolIds">The tools or collections selected for the request.</param>
     /// <param name="mayRunTools">Whether the request may run tools at all, as its caller decides.</param>
     /// <param name="token">The cancellation token of the request.</param>
-    /// <returns>The runnable tools, with their definitions as offered in this request.</returns>
-    public async Task<IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)>> GetRunnableToolsAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default)
+    /// <returns>The offer, empty when the request offers no tool.</returns>
+    public async Task<ToolOffer> GetOfferAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default)
     {
         var provider = context.Provider;
         var component = context.Component;
@@ -734,7 +1020,7 @@ public sealed class ToolRegistry
         if (!this.settingsManager.AreToolsEnabled())
         {
             this.logger.LogDebug("Tool calling is skipped because tools are disabled by managed configuration.");
-            return [];
+            return ToolOffer.EMPTY;
         }
 
         //
@@ -745,35 +1031,36 @@ public sealed class ToolRegistry
         if (!mayRunTools)
         {
             this.logger.LogDebug("Tool calling is skipped for component '{Component}' because its tool selection is hidden and no assistant rule names the tools.", component);
-            return [];
+            return ToolOffer.EMPTY;
         }
 
         var toolCallingAvailability = provider.GetToolCallingAvailability();
         if (!toolCallingAvailability.IsAvailable)
         {
             this.logger.LogDebug("Tool calling is unavailable for provider '{Provider}' with model '{ModelId}': {Reason}", provider.InstanceName, provider.Model.Id, toolCallingAvailability.Message);
-            return [];
+            return ToolOffer.EMPTY;
         }
 
-        var selectedToolIdSet = this.ExpandSelection(selectedToolIds);
+        var snapshot = this.currentSnapshot;
+        var selectedToolIdSet = ExpandSelection(snapshot, selectedToolIds);
         this.logger.LogDebug("Resolving runnable tools for provider '{Provider}' with model '{ModelId}'. Selected tool IDs: [{ToolIds}].", provider.InstanceName, provider.Model.Id, string.Join(", ", selectedToolIdSet.OrderBy(x => x, StringComparer.Ordinal)));
 
-        var definitions = this.GetDefinitionsForComponent(component)
+        var definitions = GetDefinitionsForComponent(snapshot, component)
             .Where(x => x.Activation is ToolActivation.CONTEXT || selectedToolIdSet.Contains(x.Id))
             .ToList();
 
         var outboundDataRestriction = context.ChatThread.RequiredOutboundDataRestriction.Restriction;
-        var candidates = new List<(ToolDefinition Definition, IToolImplementation Implementation)>(definitions.Count);
+        var candidates = new List<RunnableTool>(definitions.Count);
         foreach (var definition in definitions)
         {
-            var check = await this.CheckToolAsync(definition, providerConfidence, outboundDataRestriction);
+            var check = await this.CheckToolAsync(snapshot, definition, providerConfidence, outboundDataRestriction);
             if (check.MinimumConfidence is { } minimumConfidence)
                 this.logger.LogDebug("Tool '{ToolId}' uses minimum provider confidence '{ConfidenceLevel}' from {Source}.", definition.Id, minimumConfidence.ConfidenceLevel, minimumConfidence.Source);
 
             switch (check)
             {
                 case { BlockReason: ToolOfferBlockReason.NONE, Implementation: { } implementation }:
-                    candidates.Add((definition, implementation));
+                    candidates.Add(new RunnableTool(definition, implementation));
                     break;
 
                 case { BlockReason: ToolOfferBlockReason.TOOL_SWITCHED_OFF }:
@@ -810,16 +1097,155 @@ public sealed class ToolRegistry
         // which others the request may offer, and its instructions name no tool the model does
         // not get:
         //
-        var resolutionContext = context with { CandidateToolIds = candidates.Select(candidate => candidate.Definition.Id).ToHashSet(StringComparer.Ordinal) };
+        var loadedToolIds = GetLoadedToolIds(context.ChatThread);
+        var selectedCandidateIds = candidates.Select(candidate => candidate.Definition).Where(definition => definition.Activation is ToolActivation.SELECTION).Select(definition => definition.Id).ToList();
+        var resolutionContext = context with
+        {
+            CandidateToolIds = candidates.Select(candidate => candidate.Definition.Id).ToHashSet(StringComparer.Ordinal),
+            SearchesTools = this.SearchesTools(snapshot, provider, selectedCandidateIds, loadedToolIds),
+        };
 
-        var result = new List<(ToolDefinition, IToolImplementation)>(candidates.Count);
+        var result = new List<RunnableTool>(candidates.Count);
         foreach (var (definition, implementation) in candidates)
         {
-            if (await this.ResolveAsync(definition, implementation, resolutionContext, token) is { } offeredDefinition)
-                result.Add((offeredDefinition, implementation));
+            var toolContext = resolutionContext with { MinimumProviderConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, definition.Id).ConfidenceLevel };
+            if (await this.ResolveAsync(definition, implementation, toolContext, token) is { } offeredDefinition)
+                result.Add(new RunnableTool(offeredDefinition, implementation));
         }
 
-        return result;
+        return resolutionContext.SearchesTools
+            ? await this.CreateOfferWithSearchAsync(snapshot, result, selectedCandidateIds, loadedToolIds, resolutionContext, token)
+            : ToolOffer.Direct(result);
+    }
+
+    /// <summary>
+    /// Whether the model has to search the selected tools of a request instead of getting all of them right away.
+    /// </summary>
+    /// <remarks>
+    /// Tools which offer themselves from the context of the chat do not count: the model gets them either way. Once every
+    /// selected tool is loaded, there is nothing left to search.
+    /// </remarks>
+    /// <param name="snapshot">The registered tools.</param>
+    /// <param name="provider">The provider, whose model has the context window.</param>
+    /// <param name="selectedToolIds">The selected tools which passed every check.</param>
+    /// <param name="loadedToolIds">The tools the model loaded earlier in this chat.</param>
+    private bool SearchesTools(ToolRegistrySnapshot snapshot, AIStudio.Settings.Provider provider, IReadOnlyCollection<string> selectedToolIds, IReadOnlyCollection<string> loadedToolIds)
+    {
+        if (!this.settingsManager.ConfigurationData.Tools.UseToolSearch || snapshot.GetDefinition(ToolSelectionRules.SEARCH_TOOLS_TOOL_ID) is not { Activation: ToolActivation.HARNESS })
+            return false;
+
+        if (selectedToolIds.All(loadedToolIds.Contains))
+            return false;
+
+        return snapshot.EstimateTokens(selectedToolIds) > ToolSearchRules.GetThreshold(provider.GetModelProfile().Context);
+    }
+
+    /// <summary>
+    /// The tools the model loaded earlier in a chat, in the order of loading, each followed by those which come along with it.
+    /// </summary>
+    /// <remarks>
+    /// A tool may have been switched off since, so whoever reads them still has to check which of them the request offers.
+    /// </remarks>
+    private static IReadOnlyList<string> GetLoadedToolIds(ChatThread chatThread) => chatThread.LoadedToolIds
+        .SelectMany(toolId => ToolSelectionRules.GetToolsLoadedAlong(toolId).Prepend(toolId))
+        .Distinct(StringComparer.Ordinal)
+        .ToList();
+
+    /// <summary>
+    /// Offers the search, the tools which offer themselves, and those the model loaded before. The model has to load all others.
+    /// </summary>
+    /// <remarks>
+    /// The loaded tools come last and in the order of loading, so a tool loaded meanwhile only makes the list longer, and
+    /// the prompt cache of a provider keeps working.
+    /// </remarks>
+    /// <param name="snapshot">The registered tools.</param>
+    /// <param name="tools">The tools of the request.</param>
+    /// <param name="selectedToolIds">The selected tools SearchesTools decided about, for the log. Some of them may offer nothing in this request.</param>
+    /// <param name="loadedToolIds">The tools the model loaded earlier in this chat.</param>
+    /// <param name="context">The request being prepared.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    private async Task<ToolOffer> CreateOfferWithSearchAsync(ToolRegistrySnapshot snapshot, IReadOnlyList<RunnableTool> tools, IReadOnlyCollection<string> selectedToolIds, IReadOnlyList<string> loadedToolIds, ToolResolutionContext context, CancellationToken token)
+    {
+        var searchableTools = DescribeForSearch(snapshot, tools.Where(tool => tool.Definition.Activation is ToolActivation.SELECTION));
+
+        // The tools which were left to load may offer nothing in this request:
+        if (searchableTools.All(tool => loadedToolIds.Contains(tool.ToolId, StringComparer.Ordinal)))
+            return ToolOffer.Direct(tools);
+
+        var definition = snapshot.GetDefinition(ToolSelectionRules.SEARCH_TOOLS_TOOL_ID)!;
+        var implementation = snapshot.GetImplementation(definition)!;
+        if (await this.ResolveAsync(definition, implementation, context with { SearchableTools = searchableTools }, token) is not { } offeredDefinition)
+            return ToolOffer.Direct(tools);
+
+        var loadedTools = loadedToolIds.Select(toolId => tools.FirstOrDefault(tool => tool.Definition.Id.Equals(toolId, StringComparison.Ordinal))).OfType<RunnableTool>().ToList();
+        var directTools = tools
+            .Where(tool => tool.Definition.Activation is ToolActivation.CONTEXT && !ToolSelectionRules.ServesAnotherTool(tool.Definition.Id))
+            .Concat(loadedTools)
+            .ToList();
+
+        var directToolIds = directTools.Select(tool => tool.Definition.Id).ToHashSet(StringComparer.Ordinal);
+        var deferredTools = tools.Where(tool => !directToolIds.Contains(tool.Definition.Id)).ToList();
+        this.logger.LogInformation(
+            "The model '{ModelId}' has to search the tools of this request. ToolCount={ToolCount}, LoadedToolCount={LoadedToolCount}, DeferredToolCount={DeferredToolCount}, EstimatedTokens={EstimatedTokens}, Threshold={Threshold}",
+            context.Provider.Model.Id,
+            tools.Count,
+            loadedTools.Count,
+            deferredTools.Count,
+            snapshot.EstimateTokens(selectedToolIds),
+            ToolSearchRules.GetThreshold(context.Provider.GetModelProfile().Context));
+
+        var searchTool = new RunnableTool(offeredDefinition with { AnnouncedTools = Announce(deferredTools.Select(tool => tool.Definition)) }, implementation);
+        return ToolOffer.WithSearch(searchTool, directTools, deferredTools, searchableTools);
+    }
+
+    /// <summary>
+    /// The tools whose rule the model has to know before it loads them, see ToolDefinition.RuleBeforeLoading.
+    /// </summary>
+    private static IReadOnlyList<ToolDefinition> Announce(IEnumerable<ToolDefinition> definitions) => definitions
+        .Select(definition => definition.AnnounceForLoading())
+        .OfType<ToolDefinition>()
+        .ToList();
+
+    /// <summary>
+    /// What the search knows about the given tools.
+    /// </summary>
+    private static IReadOnlyList<ToolSearchEntry> DescribeForSearch(ToolRegistrySnapshot snapshot, IEnumerable<RunnableTool> tools) => tools
+        .Select(tool => ToolSearchEntry.Of(tool, snapshot.CollectionsById.GetValueOrDefault(snapshot.GetCollectionId(tool.Definition.Id))))
+        .ToList();
+
+    /// <summary>
+    /// The tools a request would bring along right away, as far as this can be told without asking them.
+    /// </summary>
+    /// <remarks>
+    /// For the token count below the message field, which cannot wait for the tools. It applies the rule of a request, see
+    /// GetOfferAsync, so the count shows what the model really gets once it has to search its tools. The tools come with
+    /// their registered definitions, though, and a tool which would offer nothing in this chat counts as well.
+    /// </remarks>
+    /// <param name="provider">The provider the request would go to.</param>
+    /// <param name="selectedToolIds">The selected tools which passed the filter, see FilterToolIdsForProvider.</param>
+    /// <param name="toolIdsFromContext">The tools which offer themselves in this chat.</param>
+    /// <param name="chatThread">The chat, which knows the tools the model loaded before.</param>
+    /// <returns>The definitions, with the search in place of the tools the model has to load first.</returns>
+    public IReadOnlyList<ToolDefinition> EstimateToolsAtStart(AIStudio.Settings.Provider provider, IEnumerable<string> selectedToolIds, IEnumerable<string> toolIdsFromContext, ChatThread chatThread)
+    {
+        var snapshot = this.currentSnapshot;
+        var selectedDefinitions = selectedToolIds.Select(snapshot.GetDefinition).OfType<ToolDefinition>().ToList();
+        var definitionsFromContext = toolIdsFromContext.Select(snapshot.GetDefinition).OfType<ToolDefinition>().ToList();
+        var loadedToolIds = GetLoadedToolIds(chatThread);
+        if (!this.SearchesTools(snapshot, provider, selectedDefinitions.Select(definition => definition.Id).ToList(), loadedToolIds))
+            return [..selectedDefinitions, ..definitionsFromContext];
+
+        var searchDefinition = snapshot.GetDefinition(ToolSelectionRules.SEARCH_TOOLS_TOOL_ID)!;
+        var searchableTools = DescribeForSearch(snapshot, selectedDefinitions
+            .Where(definition => snapshot.GetImplementation(definition) is not null)
+            .Select(definition => new RunnableTool(definition, snapshot.GetImplementation(definition)!)));
+
+        return
+        [
+            searchDefinition with { Function = SearchToolsTool.NameTools(searchDefinition, searchableTools), AnnouncedTools = Announce(selectedDefinitions.Where(definition => !loadedToolIds.Contains(definition.Id, StringComparer.Ordinal))) },
+            ..definitionsFromContext,
+            ..selectedDefinitions.Where(definition => loadedToolIds.Contains(definition.Id, StringComparer.Ordinal)),
+        ];
     }
 
     /// <summary>
@@ -850,11 +1276,12 @@ public sealed class ToolRegistry
         if (!provider.GetToolCallingAvailability().IsAvailable)
             return ToolOfferBlockReason.MODEL_CANNOT_USE_TOOLS;
 
-        if (this.GetDefinition(toolId) is not { } definition || !definition.VisibleIn.IsVisibleIn(component))
+        var snapshot = this.currentSnapshot;
+        if (snapshot.GetDefinition(toolId) is not { } definition || !definition.VisibleIn.IsVisibleIn(component))
             return ToolOfferBlockReason.NOT_AVAILABLE_HERE;
 
         var providerConfidence = provider.UsedLLMProvider.GetConfidence(this.settingsManager).Level;
-        return (await this.CheckToolAsync(definition, providerConfidence, OutboundDataRestriction.UNRESTRICTED)).BlockReason;
+        return (await this.CheckToolAsync(snapshot, definition, providerConfidence, OutboundDataRestriction.UNRESTRICTED)).BlockReason;
     }
 
     /// <summary>
@@ -891,20 +1318,20 @@ public sealed class ToolRegistry
     /// drift apart. It reports rather than logs: the preparation of a request writes down why a
     /// tool was left out, while a question asked by the user interface on every render must not.
     /// </remarks>
-    private async Task<ToolCheck> CheckToolAsync(ToolDefinition definition, ConfidenceLevel providerConfidence, OutboundDataRestriction outboundDataRestriction)
+    private async Task<ToolCheck> CheckToolAsync(ToolRegistrySnapshot snapshot, ToolDefinition definition, ConfidenceLevel providerConfidence, OutboundDataRestriction outboundDataRestriction)
     {
-        var switchOffReason = this.GetSwitchOffReason(definition.Id);
+        var switchOffReason = this.GetSwitchOffReason(snapshot, definition.Id);
         if (switchOffReason is not ToolOfferBlockReason.NONE)
             return new(switchOffReason, null, null);
 
-        if (!this.implementationsByKey.TryGetValue(definition.ImplementationKey, out var implementation) || !implementation.IsAvailable)
+        if (snapshot.GetImplementation(definition) is not { IsAvailable: true } implementation)
             return new(ToolOfferBlockReason.NOT_AVAILABLE_HERE, null, null);
 
         var configurationState = await this.toolSettingsService.GetConfigurationStateAsync(definition, implementation);
         if (!configurationState.IsConfigured)
             return new(ToolOfferBlockReason.NOT_CONFIGURED, implementation, null);
 
-        var minimumConfidence = this.GetMinimumProviderConfidenceResolution(definition.Id);
+        var minimumConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, definition.Id);
         if (!ToolSelectionRules.IsProviderConfidenceAllowed(providerConfidence, minimumConfidence.ConfidenceLevel))
             return new(ToolOfferBlockReason.PROVIDER_CONFIDENCE_TOO_LOW, implementation, minimumConfidence);
 

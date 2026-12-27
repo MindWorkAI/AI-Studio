@@ -89,7 +89,7 @@ public sealed class CountMailsToolTests : ToolRegistryTestBase
     [Test]
     public void AFolderGroupTellsWhetherItHoldsTheSentMailsOrTheDrafts()
     {
-        var coverage = new MailboxCoverage(null, null, null, null, [Folder("INBOX", 120, 4), Folder("Sent Items", 40, 0, MailFolderSpecialUse.SENT), Folder("Drafts", 3, 0, MailFolderSpecialUse.DRAFTS)]);
+        var coverage = new MailboxCoverage(null, null, null, null, null, [Folder("INBOX", 120, 4), Folder("Sent Items", 40, 0, MailFolderSpecialUse.SENT), Folder("Drafts", 3, 0, MailFolderSpecialUse.DRAFTS)]);
 
         var sent = CountMailsTool.DescribeGroup(new MailCountGroup("Sent Items", string.Empty, 40), "Sent Items", MailCountGrouping.FOLDER, coverage);
         var drafts = CountMailsTool.DescribeGroup(new MailCountGroup("Drafts", string.Empty, 3), "Drafts", MailCountGrouping.FOLDER, coverage);
@@ -147,7 +147,7 @@ public sealed class CountMailsToolTests : ToolRegistryTestBase
             Assert.That(tool.IsAvailable, Is.False, "Without the previews, the tool does not exist.");
             Assert.That(new MailboxToolCollection().GetDefinition().ToolIds, Does.Contain(ToolSelectionRules.COUNT_MAILS_TOOL_ID), "The mailbox collection states the confidence the tool needs.");
             Assert.That(tool.OutboundData, Is.EqualTo(ToolOutboundData.NONE), "Counting sends no query anywhere.");
-            Assert.That(tool.ReturnsUntrustedExternalContent, Is.True, "The names of senders and folders were written by others.");
+            Assert.That(tool.ResultFiltering, Is.EqualTo(ToolResultFiltering.BY_TOOL),"The names of senders and folders were written by others.");
         }
     }
 

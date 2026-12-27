@@ -660,6 +660,78 @@ public sealed class DataSourceRelocationWorkflowTests
         }
     }
 
+    /// <summary>
+    /// Renaming files, or moving them to another folder of the data source, keeps their size and
+    /// their time. Their chunks and vectors move along, and nothing is read or embedded again.
+    /// </summary>
+    [Test]
+    public async Task FilesRenamedOrMovedWithinTheFolderKeepTheirEmbeddings()
+    {
+        await this.SeedLegacyIndexAsync(false, withContentHash: true);
+        var renamed = Path.Combine(this.OriginalFolder, "notes (renamed).md");
+        var moved = Path.Combine(this.OriginalFolder, "report (moved).md");
+        File.Move(Path.Combine(this.OriginalFolder, "notes.md"), renamed);
+        File.Move(Path.Combine(this.OriginalFolder, "nested", "report.md"), moved);
+
+        await this.service.QueueDataSourceAsync(this.source);
+        await this.RunNextAsync().WaitAsync(TEST_TIMEOUT);
+
+        await this.AssertOriginalChunksAsync();
+        var manifest = await this.store.Client.GetManifestAsync(this.source.Id, CancellationToken.None);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.service.GetStatuses().Single().State, Is.EqualTo(DataSourceEmbeddingState.COMPLETED));
+            Assert.That(manifest.Files.Keys, Is.EquivalentTo(new[] { renamed, moved }));
+            Assert.That(this.vectors.Locations.Values, Is.EquivalentTo(new[] { renamed, moved }), "The vectors know the new paths as well.");
+            Assert.That(this.vectors.DeletedDocuments, Is.Zero);
+            Assert.That(this.vectors.DiscardedAttempts, Is.Zero, "Nothing is read: without a runtime here, reading a file would fail.");
+            Assert.That(this.vectors.InsertedBatches, Is.Zero);
+        }
+    }
+
+    /// <remarks>
+    /// Without the hash of its content, a file can be told only by its size, its time, and its
+    /// extension. Both files of this fixture hold the same text, so only one of them is renamed.
+    /// </remarks>
+    [Test]
+    public async Task AFileRenamedBeforeItsContentHashWasKeptKeepsItsEmbeddings()
+    {
+        await this.SeedLegacyIndexAsync(false);
+        var renamed = Path.Combine(this.OriginalFolder, "notes (renamed).md");
+        File.Move(Path.Combine(this.OriginalFolder, "notes.md"), renamed);
+
+        await this.service.QueueDataSourceAsync(this.source);
+        await this.RunNextAsync().WaitAsync(TEST_TIMEOUT);
+
+        await this.AssertOriginalChunksAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.vectors.RelocatedPaths, Is.EqualTo(new[] { renamed }));
+            Assert.That(this.vectors.DeletedDocuments, Is.Zero);
+            Assert.That(this.vectors.DiscardedAttempts, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task AFileRenamedAndChangedIsReadAsANewFile()
+    {
+        await this.SeedLegacyIndexAsync(false, withContentHash: true);
+        var renamed = Path.Combine(this.OriginalFolder, "notes (renamed).md");
+        File.Move(Path.Combine(this.OriginalFolder, "notes.md"), renamed);
+        await File.WriteAllTextAsync(renamed, "A changed report under a new name");
+
+        await this.service.QueueDataSourceAsync(this.source);
+        await this.RunNextAsync().WaitAsync(TEST_TIMEOUT);
+
+        var manifest = await this.store.Client.GetManifestAsync(this.source.Id, CancellationToken.None);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.vectors.RelocatedPaths, Is.Empty);
+            Assert.That(manifest.Files.Keys, Does.Not.Contain(Path.Combine(this.OriginalFolder, "notes.md")), "The old file is gone.");
+            Assert.That(this.vectors.Locations.Values, Does.Not.Contain(renamed), "The new file is read, which fails without a runtime here.");
+        }
+    }
+
     /// <param name="singleFile">Whether the data source is a single file rather than a folder.</param>
     /// <param name="withContentHash">Whether the rows keep the hash of the content of their file, as rows indexed since v26.10.1 do.</param>
     private async Task SeedLegacyIndexAsync(bool singleFile, bool withContentHash = false)

@@ -8,6 +8,7 @@ using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
 using AIStudio.Tools.PluginSystem.Assistants.DataModel;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using Lua;
 using Microsoft.AspNetCore.Components;
@@ -23,6 +24,9 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
 
     [Inject]
     private DirectChatService DirectChatService { get; init; } = null!;
+
+    [Inject]
+    private PromptInjectionGuardService PromptInjectionGuard { get; init; } = null!;
 
     [Parameter] 
     public AssistantForm? RootComponent { get; set; }
@@ -461,33 +465,25 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
     /// </remarks>
     private HashSet<string>? ReadPluginToolIds(PluginAssistants plugin) => plugin.AssistantToolIds is { } toolIds ? this.ToolRegistry.NormalizeSelection(toolIds) : null;
 
-    private string ResolveImageSource(AssistantImage image)
-    {
-        if (string.IsNullOrWhiteSpace(image.Src))
-            return string.Empty;
-
-        if (this.imageCache.TryGetValue(image.Src, out var cached) && !string.IsNullOrWhiteSpace(cached))
-            return cached;
-
-        var resolved = image.ResolveSource(this.pluginPath);
-        this.imageCache[image.Src] = resolved;
-        return resolved;
-    }
-
     private async Task<string> CollectUserPromptAsync()
     {
-        if (this.assistantPlugin?.HasCustomPromptBuilder != true) return this.CollectUserPromptFallback();
+        var stateForPrompt = await this.assistantState.CloneForPromptAsync(this.PromptInjectionGuard);
+        if (this.assistantPlugin?.HasCustomPromptBuilder != true) return this.CollectUserPromptFallback(stateForPrompt);
         
-        var input = this.BuildPromptInput();
+        var input = this.BuildPluginInput(stateForPrompt);
         var prompt = await this.assistantPlugin.TryBuildPromptAsync(input, this.CancellationTokenSource?.Token ?? CancellationToken.None);
-        return !string.IsNullOrWhiteSpace(prompt) ? prompt : this.CollectUserPromptFallback();
+        return !string.IsNullOrWhiteSpace(prompt) ? prompt : this.CollectUserPromptFallback(stateForPrompt);
     }
 
-    private LuaTable BuildPromptInput()
+    /// <summary>
+    /// Builds what a function of the plugin gets.
+    /// </summary>
+    /// <param name="formState">The state of the form. For a prompt, take the one of AssistantState.CloneForPromptAsync.</param>
+    private LuaTable BuildPluginInput(AssistantState formState)
     {
         var rootComponent = this.RootComponent;
         var state = rootComponent is not null
-            ? this.assistantState.ToLuaTable(rootComponent.Children)
+            ? formState.ToLuaTable(rootComponent.Children)
             : new LuaTable();
 
         var profile = new LuaTable
@@ -502,11 +498,11 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
         return state;
     }
 
-    private string CollectUserPromptFallback()
+    private string CollectUserPromptFallback(AssistantState stateForPrompt)
     {
         var prompt = string.Empty;
         var rootComponent = this.RootComponent;
-        return rootComponent is null ? prompt : this.CollectUserPromptFallback(rootComponent.Children);
+        return rootComponent is null ? prompt : CollectUserPromptFallback(rootComponent.Children, stateForPrompt);
     }
 
     /// <summary>
@@ -586,7 +582,7 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
 
         try
         {
-            var input = this.BuildPromptInput();
+            var input = this.BuildPluginInput(this.assistantState);
             var cancellationToken = this.CancellationTokenSource?.Token ?? CancellationToken.None;
             var result = await this.assistantPlugin.TryInvokeButtonActionAsync(button, input, cancellationToken);
             if (result is not null)
@@ -617,7 +613,7 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
 
         try
         {
-            var input = this.BuildPromptInput();
+            var input = this.BuildPluginInput(this.assistantState);
             var cancellationToken = this.CancellationTokenSource?.Token ?? CancellationToken.None;
             var result = await this.assistantPlugin.TryInvokeSwitchChangedAsync(switchComponent, input, cancellationToken);
             if (result is not null)
@@ -770,22 +766,25 @@ public partial class AssistantDynamic : AssistantBaseCore<NoSettingsPanel>
         }
 
         this.CreateChatThread();
-        var time = this.AddUserRequest(await this.CollectUserPromptAsync(), false, this.CollectFileAttachments());
+
+        // The plugin alone knows what its task needs of an image, and its prompt says so:
+        var prompt = await this.CollectUserPromptAsync();
+        var time = this.AddUserRequest(prompt, hideContentFromUser: false, imageQuestion: prompt, this.CollectFileAttachments());
         await this.AddAIResponseAsync(time);
     }
 
-    private string CollectUserPromptFallback(IEnumerable<IAssistantComponent> components)
+    private static string CollectUserPromptFallback(IEnumerable<IAssistantComponent> components, AssistantState stateForPrompt)
     {
         var prompt = new StringBuilder();
 
         foreach (var component in components)
         {
             if (component is IStatefulAssistantComponent statefulComponent)
-                prompt.Append(statefulComponent.UserPromptFallback(this.assistantState));
+                prompt.Append(statefulComponent.UserPromptFallback(stateForPrompt));
 
             if (component.Children.Count > 0)
             {
-                prompt.Append(this.CollectUserPromptFallback(component.Children));
+                prompt.Append(CollectUserPromptFallback(component.Children, stateForPrompt));
             }
         }
         

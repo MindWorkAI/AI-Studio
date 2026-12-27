@@ -14,6 +14,16 @@ public static class ListContentBlockExtensions
     extension(List<ContentBlock> blocks)
     {
         /// <summary>
+        /// The answer which the request in progress writes, or null when no request is in progress.
+        /// </summary>
+        /// <remarks>
+        /// Always the last block: the answer is added before its request starts. A finished answer is
+        /// none, so that whoever looks at the chat between two requests, such as the estimate of the
+        /// tokens, adds nothing to it.
+        /// </remarks>
+        public ContentText? AnswerBeingWritten => blocks.LastOrDefault() is { Role: ChatRole.AI, Content: ContentText answer } && (answer.InitialRemoteWait || answer.IsStreaming) ? answer : null;
+
+        /// <summary>
         /// Processes a list of content blocks by transforming them into a collection of message results asynchronously.
         /// </summary>
         /// <param name="roleTransformer">A function that transforms each content block into a message result asynchronously.</param>
@@ -35,37 +45,46 @@ public static class ListContentBlockExtensions
             // switched image input on saw it work while attaching the picture and saw it ignored while
             // the message was built -- every chat round and every tool round.
             //
+            // A model which reads images still gets them only when the request was prepared for that. By
+            // default, a message carries a text about each of its images instead, see AttachedImageService.
+            //
             var canProcessImages = provider.SupportsImageInput();
 
             //
             // One report for the whole request: every message of the conversation reads its attached
             // documents anew, all at the same time. Twenty documents must produce one dialog listing
-            // all of them, not twenty dialogs in a row. A request without documents has nothing to
-            // report, and needs no scope.
+            // all of them, not twenty dialogs in a row. A request without attachments has nothing to
+            // report, and needs no scope. The answer lists what was removed as well.
             //
-            await using var reportingScope = blocks.Any(block => block.Content is ContentText text && text.FileAttachments.MayContainDocuments())
-                ? Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>().BeginAction()
+            await using var reportingScope = blocks.Any(block => block.Content is ContentText { FileAttachments.Count: > 0 })
+                ? Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>().BeginAction(recordInto: blocks.AnswerBeingWritten)
                 : null;
+
+            // The user heard about the names of earlier attachments with the message which brought them:
+            var messageToAnswer = blocks.LastOrDefault(block => block.Role is ChatRole.USER);
 
             var messageTaskList = new List<Task<IMessageBase>>(blocks.Count);
             foreach (var block in blocks)
             {
+                //
+                // The answer being written right now is no message of the conversation yet. What it holds
+                // so far, the text the model wrote before a tool call, travels with that call in the tool
+                // conversation of its request, see ChatCompletionToolCallingAdapter, which builds the
+                // messages anew for every round. Sent here as well, the model read its own words twice.
+                //
+                if (block.Content is { IsStreaming: true })
+                    continue;
+
                 switch (block.Content)
                 {
-                    // The prompt may or may not contain image(s), but the provider/model cannot process images.
-                    // Thus, we treat it as a regular text message.
-                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text) && !canProcessImages:
-                        messageTaskList.Add(CreateTextMessageAsync(block, text));
-                        break;
-                
-                    // The regular case for text content without images:
-                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text) && !text.FileAttachments.ContainsImages():
-                        messageTaskList.Add(CreateTextMessageAsync(block, text));
-                        break;
-                
-                    // Text prompt with images as attachments, and the provider/model can process images:
-                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text) && text.FileAttachments.ContainsImages():
+                    // The attached images themselves go along, because the request was prepared for that:
+                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text) && canProcessImages && text.RuntimePreparedImages.Delivery is ImageDelivery.NATIVE && text.FileAttachments.ContainsImages():
                         messageTaskList.Add(CreateMultimodalMessageAsync(block, text));
+                        break;
+
+                    // The regular case: a message without images, or with what the model gets to read about them:
+                    case ContentText text when block.ContentType is ContentType.TEXT && !string.IsNullOrWhiteSpace(text.Text):
+                        messageTaskList.Add(CreateTextMessageAsync(block, text));
                         break;
                 }
             }
@@ -112,7 +131,7 @@ public static class ListContentBlockExtensions
             // Local function to prepare the text of one message. An earlier answer of the model gets the
             // note of the tools and sources it rested on in front, see ToolCallHistoryNote.TextForModel.
             //
-            async Task<string> PrepareTextAsync(ContentBlock block, ContentText text) => ToolCallHistoryNote.TextForModel(block, await text.PrepareTextContentForAI(reportingScope));
+            async Task<string> PrepareTextAsync(ContentBlock block, ContentText text) => ToolCallHistoryNote.TextForModel(block, await text.PrepareTextContentForAI(reportingScope, namesWereReported: !ReferenceEquals(block, messageToAnswer)));
 
             //
             // Local function to prepare one image for the model. An image which cannot be prepared

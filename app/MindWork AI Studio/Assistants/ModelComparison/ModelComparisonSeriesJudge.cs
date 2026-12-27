@@ -53,8 +53,10 @@ public sealed class ModelComparisonSeriesJudge(SettingsManager settingsManager, 
             return;
         }
 
-        var transcriptOfChatOne = ChatTranscript.Of(chatOne);
-        var transcriptOfChatTwo = ChatTranscript.Of(chatTwo);
+        // One action per task: the user hears once, when the judge is done, what the filter removed from the chats.
+        await using var reportingScope = guard.BeginAction();
+        var transcriptOfChatOne = await ChatTranscript.OfAsync(chatOne, guard, reportingScope);
+        var transcriptOfChatTwo = await ChatTranscript.OfAsync(chatTwo, guard, reportingScope);
         var languageName = ModelComparisonFormat.LanguageName;
 
         // The filter only removes text, so the prompt before it is the longest the judge can get:
@@ -64,8 +66,6 @@ public sealed class ModelComparisonSeriesJudge(SettingsManager settingsManager, 
             return;
         }
 
-        // One action per task: the user hears once, when the judge is done, what the filter removed from the chats.
-        await using var reportingScope = guard.BeginAction();
         var runner = new ModelComparisonRunner(logger, ModelComparisonProviderAdapter.CreateJudgeInputFilter(guard, reportingScope, title));
         var judge = ModelComparisonProviderAdapter.CreateParticipant(judgeProvider, settingsManager, Tools.Components.MODEL_COMPARISON_ASSISTANT, title);
         var verdict = await runner.JudgeChatsAsync(judge, transcriptOfChatOne, transcriptOfChatTwo, languageName, series.JudgeInstructions, token);

@@ -1,6 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
-using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Rust;
 
 using ProviderSettings = AIStudio.Settings.Provider;
@@ -82,10 +82,14 @@ public partial class VisualBriefingAssistant
             if (!this.HasSourceMaterial)
                 issues.Add(TA("Please add at least one source material file."));
 
-            // A model can be selected long after the images were attached, so the capability that was
-            // checked while attaching them has to be checked again here:
-            if (this.HasImageSources && this.editor.Provider != ProviderSettings.NONE && !this.editor.Provider.SupportsImageInput())
-                issues.Add(TA("Images are not supported by the selected provider and model. Select a model with image support, or remove the image sources."));
+            // A model can be selected long after the images were attached, and the app settings can change, so
+            // what was checked while attaching them has to be checked again here:
+            if (this.HasImageSources && this.editor.Provider != ProviderSettings.NONE)
+            {
+                var imageCheck = this.AttachedImageService.Check(this.editor.Provider, this.selectedBriefing.Restrictions, Tools.Components.VISUAL_BRIEFING_ASSISTANT);
+                if (!imageCheck.ReachesTheAI)
+                    issues.Add(string.Format(TA("This briefing uses images, which the AI cannot get. {0} You can also remove the images from the briefing."), imageCheck.Issue.Reason));
+            }
 
             foreach (var source in this.selectedBriefing.Sources)
             {

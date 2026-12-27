@@ -38,6 +38,24 @@ public sealed class FileEnumerationResult
     public List<string> UnreadableDirectories { get; } = [];
 
     /// <summary>
+    /// Every Git repository the listing came across, and what the index does with it, cf. GitBranchBinding.
+    /// </summary>
+    public List<DataSourceGitRepository> GitRepositories { get; } = [];
+
+    /// <summary>
+    /// The Git repositories which were left out, since another branch is checked out than the index
+    /// holds, or since Git is at work in them. Like the folders which could not be listed, their
+    /// files are out of reach, not gone.
+    /// </summary>
+    public IReadOnlyList<DataSourceGitRepository> HeldGitRepositories => [.. this.GitRepositories.Where(repository => repository.State.IsKept)];
+
+    /// <summary>
+    /// Every folder whose files are out of reach rather than gone: those which could not be listed,
+    /// and the Git repositories which were left out.
+    /// </summary>
+    public IEnumerable<string> OutOfReachDirectories => this.UnreadableDirectories.Concat(this.HeldGitRepositories.Select(repository => repository.WorkTreePath));
+
+    /// <summary>
     /// Why the file or the folder of the data source itself could not be reached, or null when it could.
     /// </summary>
     public string? UnreachableRootReason { get; set; }

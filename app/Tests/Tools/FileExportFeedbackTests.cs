@@ -48,6 +48,20 @@ public sealed class FileExportFeedbackTests
     }
 
     [Test]
+    public async Task TheRunningNotificationShowsTheProgressOfTheExport()
+    {
+        var sent = new SentNotifications();
+        using var progress = new FileExportProgress(canCancel: true);
+        await using (var feedback = new FileExportFeedback(sent.Send, _ => Task.CompletedTask))
+        {
+            feedback.ShowRunning(FILE_PATH, progress);
+            await sent.RunningShown;
+        }
+
+        Assert.That(((DataFileExportRunningMessage)sent.Data[0]).Progress, Is.SameAs(progress));
+    }
+
+    [Test]
     public async Task AFailedExportRemovesItsRunningNotification()
     {
         var sent = new SentNotifications();

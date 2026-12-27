@@ -1,5 +1,6 @@
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -47,12 +48,27 @@ public partial class ProviderSelection : MSGComponentBase
     [Inject]
     private ILogger<ProviderSelection> Logger { get; init; } = null!;
 
+    [Inject]
+    private ModelListingService ModelListingService { get; init; } = null!;
+
     #region Overrides of ComponentBase
 
     protected override async Task OnInitializedAsync()
     {
         this.ApplyFilters([], [ Event.CONFIGURATION_CHANGED ]);
         await base.OnInitializedAsync();
+    }
+
+    /// <remarks>
+    /// Whatever provider this selection shows, whether somebody picked it or it was preselected, has its
+    /// model list loaded in the background when nothing is known about its context window yet. The chat
+    /// then shows the window before the first message, see ModelListingService. The check is cheap and
+    /// asks a provider at most every few minutes, so it may run with every render.
+    /// </remarks>
+    protected override void OnParametersSet()
+    {
+        this.ModelListingService.LoadIfUnknown(this.ProviderSettings);
+        base.OnParametersSet();
     }
 
     #endregion
@@ -63,6 +79,7 @@ public partial class ProviderSelection : MSGComponentBase
             return;
 
         this.ProviderSettings = provider ?? AIStudio.Settings.Provider.NONE;
+        this.ModelListingService.LoadIfUnknown(this.ProviderSettings);
         await this.ProviderSettingsChanged.InvokeAsync(this.ProviderSettings);
     }
 

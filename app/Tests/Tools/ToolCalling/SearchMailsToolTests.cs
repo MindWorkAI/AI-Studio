@@ -127,7 +127,7 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
         {
             Assert.That(new MailboxToolCollection().GetDefinition().ToolIds, Does.Contain(ToolSelectionRules.SEARCH_MAILS_TOOL_ID), "The mailbox collection states the confidence the tool needs.");
             Assert.That(tool.OutboundData, Is.EqualTo(ToolOutboundData.CONFIGURED_SERVICE), "The query goes to the embedding provider, so a restricted chat may still search.");
-            Assert.That(tool.ReturnsUntrustedExternalContent, Is.True, "Mails are written by others.");
+            Assert.That(tool.ResultFiltering, Is.EqualTo(ToolResultFiltering.BY_TOOL),"Mails are written by others.");
         }
     }
 

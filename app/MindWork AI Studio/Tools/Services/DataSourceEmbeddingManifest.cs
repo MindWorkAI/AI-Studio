@@ -26,6 +26,11 @@ public sealed class DataSourceEmbeddingManifest
 
     public string EmbeddingSignature { get; set; } = string.Empty;
 
+    /// <summary>
+    /// How the stored chunks were cut, cf. DataSourceEmbeddingService.BuildChunkingSignature, or null when unknown.
+    /// </summary>
+    public string? ChunkingSignature { get; set; }
+
     public string SourceHash { get; set; } = string.Empty;
 
     public int VectorSize { get; set; }

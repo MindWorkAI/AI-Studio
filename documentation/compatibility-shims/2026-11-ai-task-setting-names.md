@@ -11,9 +11,9 @@
 
 ## User Impact
 
-AI Studio v26.11.2 took the word "agent" out of the names of the AI tasks, because the agent mode needs that word for real agents. Seven settings which configuration plugins could already set in v26.11.1 changed their names with it:
+AI Studio v26.12.1 took the word "agent" out of the names of the AI tasks, because the agent mode needs that word for real agents. Seven settings which configuration plugins could already set in v26.11.1 changed their names with it:
 
-| Name up to v26.11.1 | Name from v26.11.2 |
+| Name up to v26.11.1 | Name from v26.12.1 |
 |---|---|
 | `DataAgentDataSourceSelection.PreselectAgentOptions` | `DataDataSourceSelection.PreselectOptions` |
 | `DataAgentDataSourceSelection.PreselectedAgentProvider` | `DataDataSourceSelection.PreselectedProvider` |
@@ -23,7 +23,7 @@ AI Studio v26.11.2 took the word "agent" out of the names of the AI tasks, becau
 | `DataAgentRetrievalContextValidation.NumParallelValidations` | `DataRetrievalContextValidation.NumParallelValidations` |
 | `DataAssistantPluginAudit.PreselectedAgentProvider` | `DataAssistantPluginAudit.PreselectedProvider` |
 
-Configuration plugins ignore a name they do not know without a word. Without this shim, an organization which updates to v26.11.2 would silently lose these settings, among them the provider which audits assistant plugins. An organization also rolls out a new version over weeks, and devices with v26.11.1 read only the former names, so its configuration plugin has to serve both versions meanwhile.
+Configuration plugins ignore a name they do not know without a word. Without this shim, an organization which updates to v26.12.1 would silently lose these settings, among them the provider which audits assistant plugins. An organization also rolls out a new version over weeks, and devices with v26.11.1 read only the former names, so its configuration plugin has to serve both versions meanwhile.
 
 The other settings of the AI tasks, such as the minimum provider confidence or the settings of the text content cleaner, came after v26.11.1. No released version knew them under a former name, so they need no shim.
 

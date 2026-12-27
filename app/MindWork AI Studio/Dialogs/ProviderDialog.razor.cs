@@ -653,6 +653,26 @@ public partial class ProviderDialog : MSGComponentBase, ISecretId
     private string ModelsOverviewURL => this.DataLLMProvider.GetModelsOverviewURL(this.HFInferenceProviderId);
 
     /// <summary>
+    /// Whether the provider reported its models, but not the selected one, e.g., because it retired that model.
+    /// </summary>
+    /// <remarks>
+    /// The selection keeps showing such a model, although the list lacks it, so nobody would notice. When loading the
+    /// models failed, the list says nothing about the selected model.
+    /// </remarks>
+    private bool IsSelectedModelUnavailable => !this.DataLLMProvider.IsLLMModelProvidedManually &&
+                                               string.IsNullOrWhiteSpace(this.dataLoadingModelsIssue) &&
+                                               this.availableModels.Count > 0 &&
+                                               !string.IsNullOrWhiteSpace(this.DataModel.Id) &&
+                                               !this.DataModel.IsSystemModel &&
+                                               !this.availableModels.ContainsModel(this.DataModel);
+
+    private string UnavailableModelText => string.Format(
+        this.IsEnterpriseConfiguration
+            ? TA("The selected model '{0}' is no longer available from this provider. Your organization manages this provider, so please contact your IT department.")
+            : TA("The selected model '{0}' is no longer available from this provider. Please select another model."),
+        this.DataModel);
+
+    /// <summary>
     /// Whether the custom tokenizer is offered at all. It is an expert setting which only makes
     /// sense while the RAG preview is enabled.
     /// </summary>

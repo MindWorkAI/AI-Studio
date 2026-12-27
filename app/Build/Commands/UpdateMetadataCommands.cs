@@ -76,6 +76,11 @@ public sealed partial class UpdateMetadataCommands
         Console.WriteLine("  Once the release is published, carry the \"Wiki\" sections of the pull requests merged since the");
         Console.WriteLine("  last release into the wiki, and raise the version in _Footer.md and de/_Footer.md. See step 9 of");
         Console.WriteLine("  \"Release Process\" in app/Build/AGENTS.md.");
+
+        // The update mirrors get the release from the computer of the maintainer only, once it is promoted:
+        Console.WriteLine("- Warning: Remember the update mirrors, updates.mindworkai.org and GitLab.");
+        Console.WriteLine("  Once the release is promoted on GitHub, run 'dotnet run -- mirror-release' from app/Build. See step");
+        Console.WriteLine("  10 of \"Release Process\" in app/Build/AGENTS.md.");
     }
 
     /// <summary>

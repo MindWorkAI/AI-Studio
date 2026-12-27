@@ -94,6 +94,10 @@ public sealed class AIOperationProviderChoiceTests
             Candidate(PREFERRED, callerIssue: AIOperationProviderIssue.CONTEXT_WINDOW_TOO_SMALL), [Candidate(FIRST)], Rules(),
             FIRST, AIOperationProviderIssue.CONTEXT_WINDOW_TOO_SMALL, AIOperationProviderIssue.NONE);
 
+        yield return Row("PreferredWhichReadsNoImagesFallsBack",
+            Candidate(PREFERRED, callerIssue: AIOperationProviderIssue.IMAGES_NOT_SUPPORTED), [Candidate(FIRST)], Rules(),
+            FIRST, AIOperationProviderIssue.IMAGES_NOT_SUPPORTED, AIOperationProviderIssue.NONE);
+
         yield return Row("ReachingTheMinimumExactlyIsEnough",
             Candidate(PREFERRED, ConfidenceLevel.MEDIUM), [], Rules(ConfidenceLevel.MEDIUM, ConfidenceLevel.MEDIUM, ConfidenceLevel.MEDIUM),
             PREFERRED, AIOperationProviderIssue.NONE, AIOperationProviderIssue.NONE);

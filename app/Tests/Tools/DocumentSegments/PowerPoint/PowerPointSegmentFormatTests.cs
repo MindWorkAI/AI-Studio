@@ -172,7 +172,7 @@ public sealed class PowerPointSegmentFormatTests
         using (var document = PresentationDocument.Open(this.target, true))
         {
             foreach (var paragraph in SlideSegmentReader.Read(document))
-                Assert.That(SlideParagraphWriter.Write(paragraph, paragraph.Segment.Key, string.Empty), Is.True, $"'{paragraph.Segment.Key}' keeps its inline structure and formatting.");
+                Assert.That(SlideParagraphWriter.Write(paragraph, new(paragraph.Segment.Key, paragraph.Segment.Source, IsTransformed: true), string.Empty), Is.True, $"'{paragraph.Segment.Key}' keeps its inline structure and formatting.");
         }
 
         using var sourceDocument = PresentationDocument.Open(this.source, false);

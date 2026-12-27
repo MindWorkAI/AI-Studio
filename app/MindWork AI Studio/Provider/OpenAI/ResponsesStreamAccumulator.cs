@@ -16,6 +16,7 @@ namespace AIStudio.Provider.OpenAI;
 public sealed class ResponsesStreamAccumulator
 {
     private const string EVENT_COMPLETED = "response.completed";
+    private const string EVENT_INCOMPLETE = "response.incomplete";
     private const string EVENT_TEXT_DELTA = "response.output_text.delta";
     private const string EVENT_ANNOTATION_ADDED = "response.output_text.annotation.added";
     private const string EVENT_OUTPUT_ITEM_DONE = "response.output_item.done";
@@ -26,12 +27,17 @@ public sealed class ResponsesStreamAccumulator
 
     private readonly List<JsonElement> completedOutputItems = [];
     private ResponsesResponse? completedResponse;
-    
+
+    /// <summary>
+    /// Why the provider ended the response before the model was done with it, or null as long as no line said so.
+    /// </summary>
+    public EarlyAnswerEnd? EarlyEnd { get; private set; }
+
     /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
     /// </summary>
     /// <param name="serverSentEvent">The event to read.</param>
-    /// <returns>The text and sources of this event, both empty when it carried neither, and the usage of the completed event.</returns>
+    /// <returns>The text and sources of this event, both empty when it carried neither, and the usage of the closing event.</returns>
     public ResponsesStreamPart Process(ServerSentEvent serverSentEvent)
     {
         if (serverSentEvent.Data.Length is 0)
@@ -76,9 +82,10 @@ public sealed class ResponsesStreamAccumulator
 
         switch (eventType)
         {
-            case EVENT_COMPLETED:
+            case EVENT_COMPLETED or EVENT_INCOMPLETE:
                 var completedLine = TryDeserialize<ResponsesCompletedStreamLine>(serverSentEvent.Data);
                 this.completedResponse = completedLine?.Response ?? this.completedResponse;
+                this.EarlyEnd ??= ResponsesIncompleteReason.ToEarlyAnswerEnd(completedLine?.Response, eventType is EVENT_INCOMPLETE);
 
                 //
                 // What the request carried, read the same way as on the plain text path and with
@@ -122,14 +129,15 @@ public sealed class ResponsesStreamAccumulator
         if (this.completedResponse is not null)
             return this.completedResponse;
 
-        if (this.completedOutputItems.Count is 0)
+        if (this.completedOutputItems.Count is 0 && this.EarlyEnd is null)
             return null;
 
         //
         // No closing event came, although the provider closed the stream: some gateways never send
         // it. So the round is put back together from the items which did come. Reasoning items are
         // among them, which is what the next request needs to continue. A stream which was cut off
-        // never gets here: its adapter ends the round before, cf. ServerSentEventStreamEnd.
+        // never gets here: its adapter ends the round before, cf. ServerSentEventStreamEnd. A closing
+        // event which could not be read gets here as well, and it still says whether to run the tools.
         //
         return new ResponsesResponse
         {

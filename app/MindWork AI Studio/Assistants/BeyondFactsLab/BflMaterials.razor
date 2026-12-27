@@ -7,7 +7,7 @@
     @* The whole page takes dropped files; the paperclip opens the file chooser. Recordings come to this component,
        which transcribes them through the material service instead of the attachment control. *@
     <div class="border-dashed border rounded-lg pa-2 mb-3">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="attach-documents-row">
             <AttachDocuments Name="BeyondFacts Lab material"
                              DocumentPaths="@this.attachments"
                              OnChange="@this.AttachedAsync"

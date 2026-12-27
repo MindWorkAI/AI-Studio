@@ -53,8 +53,8 @@ public sealed class BflWorkStateGenerator(BeyondFactsLabStore store, BflConversa
     }
 
     /// <summary>
-    /// Lets the model write the draft of the work state of a step and stores it, replacing an earlier draft and
-    /// earlier suggestions.
+    /// Lets the model write the draft of the work state of a step and stores it, replacing an earlier draft. Its
+    /// suggestions join the earlier ones, see BflWorkState.AddSuggestions.
     /// </summary>
     /// <remarks>
     /// What goes wrong is reported through the message bus; the method itself does not fail. A confirmed work state
@@ -115,7 +115,7 @@ public sealed class BflWorkStateGenerator(BeyondFactsLabStore store, BflConversa
 
             var workState = await store.LoadWorkStateAsync(location.ProjectId, location.Step);
             workState.Draft = BflWorkStateSections.ForStep(location.Step).ToDictionary(section => section.Key, section => answer.Sections.GetValueOrDefault(section.Key, string.Empty), StringComparer.Ordinal);
-            workState.FieldSuggestions = new(answer.FieldSuggestions, StringComparer.Ordinal);
+            workState.AddSuggestions(answer.FieldSuggestions);
             await store.SaveWorkStateAsync(location.ProjectId, location.Step, workState);
             status = AssistantSessionStatus.COMPLETED;
         }

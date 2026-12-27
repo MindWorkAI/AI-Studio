@@ -15,8 +15,8 @@ public static class TextSegmentWriter
     /// <para>
     /// A new text whose tags do not fit those of its segment still gets written: its pairs whose both tags
     /// arrived go back, the others go, and the tags of their own which the model dropped follow the words,
-    /// unless the segment names them optional, see TextSegment.OptionalPlaceholders. A segment whose new text
-    /// equals its source stays exactly as the source holds it.
+    /// unless the segment names them optional, see TextSegment.OptionalPlaceholders. A segment without a
+    /// replacement stays exactly as the source holds it.
     /// </para>
     /// <para>
     /// White space at the inner edges of a pair goes outside of its markup, see TaggedText.WithWhiteSpaceOutsideOfPairs.
@@ -55,14 +55,14 @@ public static class TextSegmentWriter
         {
             builder.Append(source, position, segment.Start - position);
             position = segment.End;
-            if (!results.TryGetText(segment.Segment, out var newText) || newText == segment.Segment.Key)
+            if (!results.TryGetReplacement(segment.Segment, out var replacement))
             {
                 builder.Append(source, segment.Start, segment.End - segment.Start);
                 continue;
             }
 
             var newSegmentText = segment.FormatNewText is null ? builder : new StringBuilder();
-            var fits = Render(segment, newText, formatWords, newSegmentText);
+            var fits = Render(segment, replacement, formatWords, newSegmentText);
             if (segment.FormatNewText is { } formatNewText)
                 builder.Append(formatNewText(newSegmentText.ToString()));
 
@@ -89,18 +89,18 @@ public static class TextSegmentWriter
     /// <summary>
     /// Writes the new text of a segment with the markup of its tags.
     /// </summary>
-    /// <returns>Whether the tags of the new text fit those of the segment.</returns>
-    private static bool Render(TextSegment segment, string newText, Func<string, string> formatWords, StringBuilder builder)
+    /// <returns>Whether the tags of the new text fit those of its source.</returns>
+    private static bool Render(TextSegment segment, SegmentReplacement replacement, Func<string, string> formatWords, StringBuilder builder)
     {
         formatWords = segment.FormatWords ?? formatWords;
-        if (!TaggedText.TryRead(newText, out var taggedText, out _))
+        if (!TaggedText.TryRead(replacement.Text, out var taggedText, out _))
         {
-            builder.Append(formatWords(TaggedText.RemoveTags(newText)));
+            builder.Append(formatWords(TaggedText.RemoveTags(replacement.Text)));
             AppendMissingPlaceholders(segment, [], builder);
             return false;
         }
 
-        var fits = taggedText.HasSameTagsAs(segment.Segment.Source, out _);
+        var fits = taggedText.HasSameTagsAs(replacement.Source, out _);
         var openIds = taggedText.Tokens.Where(token => token.Kind is TaggedTokenKind.OPEN).Select(token => token.Id).ToHashSet();
         var closeIds = taggedText.Tokens.Where(token => token.Kind is TaggedTokenKind.CLOSE).Select(token => token.Id).ToHashSet();
         var writtenPlaceholders = new HashSet<int>();

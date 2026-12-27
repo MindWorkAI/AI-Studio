@@ -2,12 +2,18 @@ using System.Text.Json;
 
 using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
+using AIStudio.Provider.DeepSeek;
 using AIStudio.Provider.Google;
 using AIStudio.Provider.Groq;
+using AIStudio.Provider.GWDG;
+using AIStudio.Provider.Helmholtz;
+using AIStudio.Provider.Hetzner;
 using AIStudio.Provider.HuggingFace;
+using AIStudio.Provider.LiteLLM;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Provider.OpenRouter;
 using AIStudio.Provider.Requesty;
+using AIStudio.Provider.X;
 
 using AnthropicResponseStreamLine = AIStudio.Provider.Anthropic.ResponseStreamLine;
 using FireworksResponseStreamLine = AIStudio.Provider.Fireworks.ResponseStreamLine;
@@ -48,6 +54,9 @@ public static partial class JsonTestRoots
         yield return CaseWithNamespace(typeof(ChatCompletionFunctionTool), options);
         yield return CaseWithNamespace(typeof(ResponsesFunctionTool), options);
         yield return CaseWithNamespace(typeof(ResponsesFunctionCallOutputItem), options);
+        yield return CaseWithNamespace(typeof(ResponsesAdditionalToolsItem), options);
+        yield return CaseWithNamespace(typeof(AnthropicToolResultContent), options);
+        yield return CaseWithNamespace(typeof(AnthropicToolReferenceResultContent), options);
     }
 
     /// <summary>
@@ -67,6 +76,13 @@ public static partial class JsonTestRoots
         yield return CaseWithNamespace(typeof(RequestyModelsResponse), options);
         yield return CaseWithNamespace(typeof(OpenRouterModelsResponse), options);
         yield return CaseWithNamespace(typeof(GroqModelsResponse), options);
+        yield return CaseWithNamespace(typeof(HetznerModelsResponse), options);
+        yield return CaseWithNamespace(typeof(LiteLLMModelsResponse), options);
+        yield return CaseWithNamespace(typeof(AnthropicModelsResponse), options);
+        yield return CaseWithNamespace(typeof(XModelsResponse), options);
+        yield return CaseWithNamespace(typeof(DeepSeekModelsResponse), options);
+        yield return CaseWithNamespace(typeof(GWDGModelsResponse), options);
+        yield return CaseWithNamespace(typeof(HelmholtzModelsResponse), options);
 
         // The lines of streamed answers:
         yield return CaseWithNamespace(typeof(ChatCompletionDeltaStreamLine), options);

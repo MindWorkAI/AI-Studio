@@ -1,6 +1,8 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -28,6 +30,37 @@ public sealed class ToolExecutionContext
     /// </remarks>
     public required IProvider Provider { get; init; }
 
+    /// <summary>
+    /// The settings of the provider and model the call came from, see IProvider.CreateSettingsProvider.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which measures its result against the context window of the model, see ContextWindowRoom.
+    /// Settings.Provider.NONE when the caller does not know them, and the window then counts as unknown.
+    /// </remarks>
+    public AIStudio.Settings.Provider ProviderSettings { get; init; } = AIStudio.Settings.Provider.NONE;
+
+    /// <summary>
+    /// The tools offered in the request of the call, whose schemas take their share of the context window.
+    /// </summary>
+    public IReadOnlyList<ToolDefinition> OfferedToolDefinitions { get; init; } = [];
+
+    /// <summary>
+    /// The tools of the answer, for Search Tools, which finds the ones the model does not know yet.
+    /// </summary>
+    /// <remarks>
+    /// A tool reads it only. Which tools the model gets to know goes back through ToolExecutionResult.LoadedToolIds.
+    /// </remarks>
+    public ToolOffer Offer { get; init; } = ToolOffer.EMPTY;
+
+    /// <summary>
+    /// What the model knows of the files of the user in this answer, because earlier calls read or wrote them.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which replaces a file. A tool reads it only; what its own call lets the model know goes back through
+    /// ToolExecutionResult.KnownFileContents.
+    /// </remarks>
+    public KnownFileContents KnownFileContents { get; init; } = new();
+
     public string ToolCallId { get; init; } = string.Empty;
 
     public required SettingsManager SettingsManager { get; init; }
@@ -35,4 +68,44 @@ public sealed class ToolExecutionContext
     public required IReadOnlyDictionary<string, string> SettingsValues { get; init; }
 
     public ConfidenceLevel ProviderConfidence { get; init; } = ConfidenceLevel.UNKNOWN;
+
+    /// <summary>
+    /// The provider confidence the collection of the tool needs right now, see ToolRegistry.GetMinimumProviderConfidence.
+    /// </summary>
+    /// <remarks>
+    /// Unlike the minimum of the definition, this is what the user or the organization chose. A tool whose
+    /// content has no level of its own, as a data source or a mailbox has, raises the chat to this level once
+    /// it brought content in. Otherwise, a less trusted provider would read that content later in the chat.
+    /// </remarks>
+    public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+
+    /// <summary>
+    /// The requirement of the call when the user allowed it, see IToolImplementation.GetCallApprovalRequirementAsync.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which raises single calls: it checks again what the call would do and refuses to change or delete
+    /// something unless this says EVERY_CALL. The user may have allowed the call as one which creates a new file, and
+    /// somebody else created that file meanwhile. BY_MODE when nobody was asked.
+    /// </remarks>
+    public ToolApprovalRequirement ConfirmedRequirement { get; init; } = ToolApprovalRequirement.BY_MODE;
+
+    /// <summary>
+    /// The action of this call, which reports what the filter removes and lists it below the answer.
+    /// </summary>
+    /// <remarks>
+    /// A tool which filters its result itself does so within this action: it hands the scope to
+    /// PromptInjectionGuardService.SanitizeAsync, or begins its own action within it when it filters in
+    /// several steps. What it filters without the scope is reported, but missing below the answer. Null
+    /// when the tool does not run for an answer, such as in a test.
+    /// </remarks>
+    public PromptInjectionReportingScope? PromptInjectionScope { get; init; }
+
+    /// <summary>
+    /// Tells the user how far the call has got.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which may keep the user waiting for minutes, such as one which transcribes a recording. It may report as
+    /// often as it likes, from any thread, and the model never sees any of it. Where nobody sees the call, nothing happens.
+    /// </remarks>
+    public Action<ToolProgress> ReportProgress { get; init; } = _ => { };
 }

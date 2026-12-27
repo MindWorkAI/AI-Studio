@@ -221,6 +221,25 @@ public sealed class SourceExtensionsTests
         }
     }
 
+    [TestCase("Angebot #2.pdf")]
+    [TestCase("100%41 Rabatt.pdf")]
+    [TestCase("Frage?.txt")]
+    [TestCase("Bericht ä ß € é ø ş ł ж 日本 한.pdf")]
+    [TestCase("Ma\u0308rz.pdf")]
+    public void AFileKeepsItsWholePathOnTheWayThroughItsAddress(string name)
+    {
+        // What the address escapes must come back as it was, or the list of sources opens another file, or none:
+        var path = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "Ordner mit Leerzeichen", name));
+        ISource source = new Source(name, SourceExtensions.CreateFileSourceUrl(path), SourceOrigin.TOOL);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(source.TryGetDocumentLocation(out var location), Is.True);
+            Assert.That(location.Path, Is.EqualTo(path), "Neither # nor ? may end the path, and % names no escaped character.");
+            Assert.That(location.PageNumber, Is.Null);
+        }
+    }
+
     [Test]
     public void AWebSourceNamesNoDocumentAtAll()
     {

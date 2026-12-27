@@ -16,8 +16,7 @@ namespace AIStudio.Provider.OpenAI;
 public sealed class ChatCompletionToolCallingAdapter<TRequest>(
     Func<TextMessage, IDictionary<string, object>, IList<object>?, Task<TRequest>> requestFactory,
     TextMessage systemPrompt, IDictionary<string, object> apiParameters,
-    IList<object> providerTools, bool mayAskForSequentialToolCalls,
-    IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools,
+    ToolOffer offer, bool enforcesStrictToolSchemas, bool mayAskForSequentialToolCalls,
     Func<ChatCompletionAPIRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync,
     Func<ServerSentEvent, IList<ISource>> readSources,
     ILogger logger)
@@ -33,6 +32,11 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
     /// </summary>
     private const string EMPTY_ARGUMENTS = "{}";
 
+    /// <summary>
+    /// The tools offered to the model, the loaded ones at the end.
+    /// </summary>
+    private IList<object> offeredTools = ToChatCompletionTools(offer.ToolsAtStart, enforcesStrictToolSchemas);
+
     private readonly List<IMessageBase> internalMessages = [];
     private readonly List<string> recordedRequestTexts = [];
     private ChatCompletionResponseMessage? lastResponseMessage;
@@ -42,7 +46,7 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
     public IReadOnlyList<string> RecordedRequestTexts => this.recordedRequestTexts;
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+    public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
     {
         var requestSystemPrompt = finalResponseInstruction is null
             ? systemPrompt : systemPrompt with
@@ -50,7 +54,7 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
                 Content = $"{systemPrompt.Content}\n\n{finalResponseInstruction}",
             };
 
-        ChatCompletionAPIRequest requestDtoBase = await requestFactory(requestSystemPrompt, apiParameters, includeTools ? providerTools : null);
+        ChatCompletionAPIRequest requestDtoBase = await requestFactory(requestSystemPrompt, apiParameters, mayCallTools ? this.offeredTools : null);
         var requestDto = requestDtoBase with
         {
             Messages = [..requestDtoBase.Messages, ..this.internalMessages],
@@ -97,7 +101,10 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
             preparedCalls
                 .Select(x => new ToolCallingRequestedCall(x.ToolCall.Id!, x.ToolCall.Function!.Name!, x.ToolCall.Function!.Arguments!, x.IsValid))
                 .ToList(),
-            []));
+            [])
+        {
+            EarlyEnd = accumulator.EarlyEnd,
+        });
     }
 
     /// <inheritdoc />
@@ -135,6 +142,17 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
         });
 
         this.Record(content);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The list of tools is the only way this API has. A server which caches the beginning of a request
+    /// reads it anew once, because the tools stand in front of the conversation.
+    /// </remarks>
+    public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools)
+    {
+        this.offeredTools = [..this.offeredTools, ..ToChatCompletionTools(loadedTools, enforcesStrictToolSchemas)];
+        this.RecordToolResult(callId, content);
     }
 
     /// <summary>
@@ -190,9 +208,7 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
             // that rule decides below whether a name may go back at all.
             //
             var trimmedFunctionName = returnedFunctionName?.Trim();
-            var canonicalName = runnableTools
-                .Select(x => x.Definition.Function.Name)
-                .FirstOrDefault(x => x.Equals(trimmedFunctionName, StringComparison.Ordinal));
+            var canonicalName = trimmedFunctionName is null ? null : offer.Find(trimmedFunctionName)?.Definition.Function.Name;
 
             if (canonicalName is not null && !canonicalName.Equals(returnedFunctionName, StringComparison.Ordinal))
                 logger.LogWarning("Canonicalized tool call function name '{ReturnedFunctionName}' to '{CanonicalFunctionName}'.", returnedFunctionName, canonicalName);
@@ -243,6 +259,8 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
 
         return preparedToolCalls;
     }
+
+    private static List<object> ToChatCompletionTools(IReadOnlyList<RunnableTool> tools, bool enforcesStrictToolSchemas) => tools.Select(tool => (object)ProviderToolAdapters.ToChatCompletionTool(tool.Definition, enforcesStrictToolSchemas)).ToList();
 
     private readonly record struct PreparedChatCompletionToolCall(ChatCompletionToolCall ToolCall, bool IsValid);
 }

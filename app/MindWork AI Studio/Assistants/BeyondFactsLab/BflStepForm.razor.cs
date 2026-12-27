@@ -37,6 +37,13 @@ public partial class BflStepForm : MSGComponentBase
     [Parameter]
     public EventCallback FormChanged { get; set; }
 
+    /// <summary>
+    /// Gets or sets the window "Another reality", which the form shows below the fields of its section; the page passes
+    /// it, since it belongs to the preparation rather than to the form.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? OtherReality { get; set; }
+
     private IReadOnlyList<BflFieldDefinition> Fields => BflFieldCatalog.ForStep(this.Step);
 
     /// <summary>

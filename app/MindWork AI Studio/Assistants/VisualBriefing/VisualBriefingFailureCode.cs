@@ -29,6 +29,11 @@ public enum VisualBriefingFailureCode
     MODEL_CAPABILITY_MISSING,
 
     /// <summary>
+    /// The model gets neither an image of the briefing nor a description of it.
+    /// </summary>
+    IMAGES_UNAVAILABLE,
+
+    /// <summary>
     /// A required source cannot be reached.
     /// </summary>
     SOURCE_UNREACHABLE,

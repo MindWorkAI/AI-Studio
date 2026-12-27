@@ -894,10 +894,11 @@ jobs:
           # directories, notices and tokenizers, are in the repository and need nothing.
           #
           # This job never bundles anything and never starts the app; it compiles, tests and lints
-          # the Rust code, and no test opens either file. Empty stand-ins are therefore enough,
-          # while publishing the sidecar and downloading the library would cost minutes for files
-          # nobody here reads. Should a Rust test ever need the real library, this job has to
-          # deploy it the way build_main does instead of placing a stand-in.
+          # the Rust code, and no test opens either file: the tests which read a PDF end at once
+          # without the library, see `pdfium_is_there` in `file_data/test_support.rs`, and run on
+          # the computers of the developers. Empty stand-ins are therefore enough, while publishing
+          # the sidecar and downloading the library would cost minutes. To run those tests here as
+          # well, this job has to deploy the library the way build_main does.
           mkdir -p "app/MindWork AI Studio/bin/dist"
           touch "app/MindWork AI Studio/bin/dist/mindworkAIStudioServer-x86_64-unknown-linux-gnu"
           chmod +x "app/MindWork AI Studio/bin/dist/mindworkAIStudioServer-x86_64-unknown-linux-gnu"
@@ -1854,6 +1855,28 @@ jobs:
               exit 1
             fi
           done
+
+          # Every signature has to name the version of the release in its trusted comment, which the
+          # signature covers. Every installation rejects an update whose signature names another version,
+          # and since v26.12.1, `requireSignedVersion` rejects one whose signature names none. The Tauri CLI
+          # writes the version while it bundles; a file signed by hand needs `--app-version`:
+          release_version=$(jq -r '.version' $GITHUB_WORKSPACE/release/assets/latest.json)
+          release_version="${release_version#v}"
+          while IFS= read -r platform; do
+            trusted_comment=$(jq -r --arg platform "$platform" '.platforms[$platform].signature' $GITHUB_WORKSPACE/release/assets/latest.json | base64 --decode | sed -n 's/^trusted comment: //p')
+            signed_version=$(printf '%s\n' "$trusted_comment" | tr '\t' '\n' | sed -n 's/^version://p')
+            if [[ -z "$signed_version" ]]; then
+              echo "The signature of platform '$platform' names no version: '$trusted_comment'"
+              exit 1
+            fi
+
+            if [[ "${signed_version#v}" != "$release_version" ]]; then
+              echo "The signature of platform '$platform' names version '$signed_version' instead of '$release_version'."
+              exit 1
+            fi
+          done < <(jq -r '.platforms | keys[]' $GITHUB_WORKSPACE/release/assets/latest.json)
+
+          echo "Every signature names version '$release_version'."
 
       - name: Show all release assets
         run: ls -Rlhat $GITHUB_WORKSPACE/release/assets

@@ -100,6 +100,17 @@ public abstract class BaseProvider : IProvider, ISecretId
 
     internal ProviderCapabilityOverrides? CapabilityOverrides { get; set; }
 
+    /// <summary>
+    /// Whether this instance loads its model lists on its own, without anybody waiting for them.
+    /// </summary>
+    /// <remarks>
+    /// The app loads model lists in the background to learn the context windows the providers state,
+    /// e.g., right after it started. A provider which does not answer then is something nobody asked
+    /// about, so a timeout goes to the log only instead of in front of the user. Everything else the
+    /// load does, such as reporting the windows, stays the same.
+    /// </remarks>
+    internal bool LoadsModelsQuietly { get; set; }
+
     /// <inheritdoc />
     public string TokenizerPath { get; init; } = string.Empty;
 
@@ -116,8 +127,11 @@ public abstract class BaseProvider : IProvider, ISecretId
     public abstract Task<TranscriptionResult> TranscribeAudioAsync(Model transcriptionModel, string audioFilePath, SettingsManager settingsManager, CancellationToken token = default);
     
     /// <inheritdoc />
-    public abstract Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts);
-    
+    public Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, CancellationToken token = default, params List<string> texts) => this.EmbedTextAsync(embeddingModel, settingsManager, null, token, texts);
+
+    /// <inheritdoc />
+    public abstract Task<IReadOnlyList<IReadOnlyList<float>>> EmbedTextAsync(Model embeddingModel, SettingsManager settingsManager, string? apiKeyProvisional, CancellationToken token = default, params List<string> texts);
+
     /// <inheritdoc />
     public abstract Task<ModelLoadResult> GetTextModels(string? apiKeyProvisional = null, CancellationToken token = default);
     
@@ -172,6 +186,14 @@ public abstract class BaseProvider : IProvider, ISecretId
             action)));
 
     /// <summary>
+    /// Tells the user that loading the model list timed out, unless nobody is waiting for it.
+    /// </summary>
+    /// <remarks>
+    /// Every model list goes through here when it times out, see LoadsModelsQuietly.
+    /// </remarks>
+    protected Task SendModelLoadTimeoutError() => this.LoadsModelsQuietly ? Task.CompletedTask : this.SendTimeoutError("loading the available models");
+
+    /// <summary>
     /// Gets the API key for loading the models: the one the user is entering, or else the stored one.
     /// </summary>
     /// <remarks>
@@ -200,6 +222,29 @@ public abstract class BaseProvider : IProvider, ISecretId
 
         this.logger.LogWarning("The API key for loading the models of '{ProviderInstanceName}' (provider={ProviderType}) contains a character which an API key cannot contain ({IssueKind}). The models were not requested.", this.InstanceName, this.Provider, issue.Kind);
         return ModelLoadingSecretKey.UNUSABLE;
+    }
+
+    /// <summary>
+    /// Gets the API key for an embedding request: the one the user is entering, or else the stored one.
+    /// </summary>
+    /// <remarks>
+    /// A key the user is entering takes the way of a stored one, so that DecryptAPIKey checks it alike
+    /// before it goes into a header. An empty one means no key, as for loading the models, cf.
+    /// GetModelLoadingSecretKey: a self-hosted server then gets no header, and every other provider
+    /// fails as without a key.
+    /// </remarks>
+    /// <param name="apiKeyProvisional">The key the user is entering and did not store yet, or null for the stored one.</param>
+    /// <param name="isTryingSecret">Whether a missing stored key is fine, so that the keyring logs no error for it.</param>
+    /// <returns>The key as the keyring would return it.</returns>
+    protected async Task<RequestedSecret> GetEmbeddingSecret(string? apiKeyProvisional, bool isTryingSecret = false)
+    {
+        if (apiKeyProvisional is null)
+            return await Program.RUST_SERVICE.GetAPIKey(this, SecretStoreType.EMBEDDING_PROVIDER, isTrying: isTryingSecret);
+
+        if (string.IsNullOrWhiteSpace(apiKeyProvisional))
+            return new RequestedSecret(false, new EncryptedText(string.Empty), string.Empty);
+
+        return new RequestedSecret(true, await apiKeyProvisional.Encrypt(Program.ENCRYPTION), string.Empty);
     }
 
     /// <summary>
@@ -314,7 +359,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         }
         catch (Exception e) when (this.IsTimeoutException(e, token))
         {
-            await this.SendTimeoutError("loading the available models");
+            await this.SendModelLoadTimeoutError();
             this.logger.LogError(e, "Timed out while loading models from provider '{ProviderInstanceName}' (provider={ProviderType}).", this.InstanceName, this.Provider);
             return FailedModelLoadResult(ModelLoadFailureReason.PROVIDER_UNAVAILABLE, e.Message);
         }
@@ -1161,18 +1206,33 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <summary>
     /// Streams the chat completion from the provider using the Chat Completion API.
     /// </summary>
+    /// <remarks>
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator. When the
+    /// provider ended the answer early, the last chunk says why, cf. ContentStreamExtensions.
+    /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
     /// <param name="token">The cancellation token to use.</param>
     /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
-    protected async IAsyncEnumerable<ContentStreamChunk> StreamChatCompletionInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+    protected IAsyncEnumerable<ContentStreamChunk> StreamChatCompletionInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+        => InlineThinkingSeparator.SeparateAsync(ReadChatCompletionStream<TDelta, TAnnotation>(this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, streamEnd: null, token), token), token).WithEarlyEndLast(this.logger, this.InstanceName, this.Provider, token);
+
+    /// <summary>
+    /// Reads the chat completion from the provider using the Chat Completion API, as the provider sends it.
+    /// </summary>
+    /// <param name="serverSentEvents">The events of the stream, cf. ReadServerSentEventsAsync.</param>
+    /// <param name="token">The cancellation token to use.</param>
+    /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
+    /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
+    /// <returns>The stream of content chunks.</returns>
+    internal static async IAsyncEnumerable<ContentStreamChunk> ReadChatCompletionStream<TDelta, TAnnotation>(IAsyncEnumerable<ServerSentEvent> serverSentEvents, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
     {
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
         
-        await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, streamEnd: null, token))
+        await foreach (var serverSentEvent in serverSentEvents.WithCancellation(token))
         {
             // Skip lines without a payload. According to the specification,
             // we only want to read the data lines:
@@ -1206,12 +1266,15 @@ public abstract class BaseProvider : IProvider, ISecretId
                     continue;
                 }
 
+                // The same line may say why the answer ended early, which only the type of the delta lines knows:
+                var earlyEnd = ReadEarlyEnd<TDelta>(serverSentEvent.Data);
+
                 // Skip empty responses:
-                if (!providerResponse.ContainsSources())
+                if (!providerResponse.ContainsSources() && earlyEnd is null)
                     continue;
 
                 // Yield the response:
-                yield return new(string.Empty, providerResponse.GetSources());
+                yield return new(string.Empty, providerResponse.GetSources()) { EarlyEnd = earlyEnd };
             }
             
             //
@@ -1237,15 +1300,15 @@ public abstract class BaseProvider : IProvider, ISecretId
                 //
                 // The line stating what the request cost carries no content of its own: providers
                 // send it as the last line of the stream, with no choices at all. It is handled
-                // before the check below, which would otherwise drop it as an empty response.
+                // before the check below, which would otherwise drop it as an empty response. The
+                // same goes for the line which says why the answer ended early.
                 //
                 var usage = providerResponse.GetUsage();
-                if (usage.IsKnown)
+                var earlyEnd = providerResponse.GetEarlyEnd();
+                if (usage.IsKnown || earlyEnd is not null)
                 {
-                    yield return providerResponse.ContainsContent()
-                        ? providerResponse.GetContent() with { Usage = usage }
-                        : new(string.Empty, [], Usage: usage);
-
+                    var chunk = providerResponse.ContainsContent() ? providerResponse.GetContent() : new(string.Empty, []);
+                    yield return chunk with { Usage = usage, EarlyEnd = earlyEnd };
                     continue;
                 }
 
@@ -1260,27 +1323,68 @@ public abstract class BaseProvider : IProvider, ISecretId
     }
 
     /// <summary>
+    /// Reads why the answer ended early from a line which was read as something else already.
+    /// </summary>
+    /// <param name="data">The payload of the line.</param>
+    /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
+    /// <returns>The early end, or null when the line states none.</returns>
+    private static EarlyAnswerEnd? ReadEarlyEnd<TDelta>(string data) where TDelta : IResponseStreamLine
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<TDelta>(data, JSON_SERIALIZER_OPTIONS)?.GetEarlyEnd();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Streams the chat completion from the provider using the Responses API.
     /// </summary>
+    /// <remarks>
+    /// The thinking which a server leaves in the answer does not come along, cf. InlineThinkingSeparator. When the
+    /// provider ended the answer early, the last chunk says why, cf. ContentStreamExtensions.
+    /// </remarks>
     /// <param name="providerName">The name of the provider.</param>
     /// <param name="requestBuilder">A function that builds the request.</param>
     /// <param name="token">The cancellation token to use.</param>
     /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
-    protected async IAsyncEnumerable<ContentStreamChunk> StreamResponsesInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+    protected IAsyncEnumerable<ContentStreamChunk> StreamResponsesInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
+        => InlineThinkingSeparator.SeparateAsync(ReadResponsesStream<TDelta, TAnnotation>(this.ReadServerSentEventsAsync(providerName, "responses call", requestBuilder, streamEnd: null, token), token), token).WithEarlyEndLast(this.logger, this.InstanceName, this.Provider, token);
+
+    /// <summary>
+    /// Reads the chat completion from the provider using the Responses API, as the provider sends it.
+    /// </summary>
+    /// <param name="serverSentEvents">The events of the stream, cf. ReadServerSentEventsAsync.</param>
+    /// <param name="token">The cancellation token to use.</param>
+    /// <typeparam name="TDelta">The type of the delta lines inside the stream.</typeparam>
+    /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
+    /// <returns>The stream of content chunks.</returns>
+    internal static async IAsyncEnumerable<ContentStreamChunk> ReadResponsesStream<TDelta, TAnnotation>(IAsyncEnumerable<ServerSentEvent> serverSentEvents, [EnumeratorCancellation] CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
     {
         // Check if annotations are supported:
         var annotationSupported = typeof(TAnnotation) != typeof(NoResponsesAnnotationStreamLine) && typeof(TAnnotation) != typeof(NoChatCompletionAnnotationStreamLine);
         
         var isCompleted = false;
-        await foreach (var serverSentEvent in this.ReadServerSentEventsAsync(providerName, "responses call", requestBuilder, streamEnd: null, token))
+        var isIncomplete = false;
+        await foreach (var serverSentEvent in serverSentEvents.WithCancellation(token))
         {
             // Check if the line announces the end of the stream. This one is read off the raw
             // line rather than off a payload, because it has none:
             if (serverSentEvent.Line.StartsWith("event: response.completed", StringComparison.InvariantCulture))
             {
                 isCompleted = true;
+                continue;
+            }
+
+            // A response which the model did not finish ends with an event of its own:
+            if (serverSentEvent.Line.StartsWith("event: response.incomplete", StringComparison.InvariantCulture))
+            {
+                isIncomplete = true;
                 continue;
             }
             
@@ -1290,23 +1394,26 @@ public abstract class BaseProvider : IProvider, ISecretId
 
             //
             // The payload after the announcement is the whole response, and the only line which
-            // states what the request cost. The stream ends here whether that can be read or not,
-            // which keeps the end independent of how a gateway orders the fields of the payload.
+            // states what the request cost and why the response is incomplete. The stream ends here
+            // whether that can be read or not, which keeps the end independent of how a gateway
+            // orders the fields of the payload.
             //
-            if (isCompleted)
+            if (isCompleted || isIncomplete)
             {
-                var usage = TokenUsage.UNKNOWN;
+                ResponsesCompletedStreamLine? closingLine = null;
                 try
                 {
-                    usage = JsonSerializer.Deserialize<ResponsesCompletedStreamLine>(serverSentEvent.Data, JSON_SERIALIZER_OPTIONS)?.GetUsage() ?? TokenUsage.UNKNOWN;
+                    closingLine = JsonSerializer.Deserialize<ResponsesCompletedStreamLine>(serverSentEvent.Data, JSON_SERIALIZER_OPTIONS);
                 }
                 catch
                 {
-                    // Invalid JSON data states nothing, and the answer is complete either way.
+                    // Invalid JSON data states nothing. Whether the answer is complete, the announcement said already.
                 }
 
-                if (usage.IsKnown)
-                    yield return new(string.Empty, [], Usage: usage);
+                var usage = closingLine?.GetUsage() ?? TokenUsage.UNKNOWN;
+                var earlyEnd = ResponsesIncompleteReason.ToEarlyAnswerEnd(closingLine?.Response, isIncomplete);
+                if (usage.IsKnown || earlyEnd is not null)
+                    yield return new(string.Empty, [], Usage: usage) { EarlyEnd = earlyEnd };
 
                 yield break;
             }
@@ -1462,7 +1569,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         if (toolRegistry is not null && toolExecutor is not null)
         {
             var providerSettings = this.CreateSettingsProvider(chatModel);
-            var runnableTools = await toolRegistry.GetRunnableToolsAsync(
+            var offer = await toolRegistry.GetOfferAsync(
                 new ToolResolutionContext
                 {
                     Provider = providerSettings,
@@ -1477,13 +1584,12 @@ public abstract class BaseProvider : IProvider, ISecretId
             systemPrompt = new TextMessage
             {
                 Role = systemPromptRole,
-                Content = chatThread.PrepareSystemPrompt(settingsManager, runnableTools.Select(x => x.Definition)),
+                Content = chatThread.PrepareSystemPrompt(settingsManager, offer.ToolsAtStart.Select(x => x.Definition)),
             };
 
-            if (runnableTools.Count > 0)
+            if (!offer.IsEmpty)
             {
-                var adapter = new ChatCompletionToolCallingAdapter<TRequest>(requestFactory, systemPrompt, apiParameters,
-                    runnableTools.Select(x => (object)ProviderToolAdapters.ToChatCompletionTool(x.Definition, enforcesStrictToolSchemas)).ToList(), mayAskForSequentialToolCalls, runnableTools,
+                var adapter = new ChatCompletionToolCallingAdapter<TRequest>(requestFactory, systemPrompt, apiParameters, offer, enforcesStrictToolSchemas, mayAskForSequentialToolCalls,
                     (requestDto, streamEnd, requestToken) => this.StreamChatCompletionRequest(requestDto, providerName, requestPath, requestedSecret, requestHeadersAction, streamEnd, requestToken),
                     ChatCompletionSourceReader.Read<TDelta, TAnnotation>,
                     this.logger);
@@ -1492,13 +1598,15 @@ public abstract class BaseProvider : IProvider, ISecretId
                 var loopContext = new ToolCallingLoopContext
                 {
                     ChatThread = chatThread,
-                    RunnableTools = runnableTools,
+                    Offer = offer,
                     ToolExecutor = toolExecutor,
                     Provider = this,
+                    ProviderSettings = providerSettings,
                     CurrentAssistantContent = currentAssistantContent,
                     ProviderInstanceName = this.InstanceName,
                     ProviderType = this.Provider,
                     ModelId = chatModel.Id,
+                    ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
                 };
 
                 await foreach (var content in loop.RunAsync(adapter, loopContext, token))

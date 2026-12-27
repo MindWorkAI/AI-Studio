@@ -4,7 +4,6 @@ using AIStudio.Chat;
 using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Tests.Tools.ToolCalling;
-using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
@@ -73,6 +72,42 @@ public sealed class ChartInAnswerTests : ToolRegistryTestBase
             Assert.That(answer.Text, Is.EqualTo(MarkdownOf("c1")));
             Assert.That(answer.Text, Does.Not.Contain(NO_ANSWER), "The user sees the chart, so the answer did not end without one.");
             Assert.That(answer.EndedWithoutAnswer, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task AChartStaysWhenLaterTextIsTakenBack()
+    {
+        var discarded = await this.Run(new ScriptedAdapter(
+            [Text(PREAMBLE), Completed(PREAMBLE, [Call("call-1")])],
+            [Text("Unusable words"), ToolCallingStreamEvent.RoundDiscarded("synthetic_reason")],
+            [Text(ANSWER), Completed(ANSWER)]), _ => Chart());
+
+        var declined = await this.Run(new ScriptedAdapter(
+            [Text(PREAMBLE), Completed(PREAMBLE, [Call("call-1")])],
+            [Text("Words before the refusal"), EndedEarly(EarlyAnswerEndReason.REFUSAL, "Words before the refusal")]), _ => Chart());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(discarded.Text, Is.EqualTo($"{PREAMBLE}\n\n{MarkdownOf("c1")}\n\n{ANSWER}"), "Only the text of the discarded attempt goes away.");
+            Assert.That(discarded.Charts, Has.Count.EqualTo(1));
+            Assert.That(declined.Text, Is.EqualTo($"{PREAMBLE}\n\n{MarkdownOf("c1")}"), "Only the text of the declined round goes away.");
+            Assert.That(declined.Charts, Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task AChartIsAnAnswerAlthoughTheNextRoundEndsBeforeItsFirstWord()
+    {
+        var answer = await this.Run(new ScriptedAdapter(
+            [Completed(string.Empty, [Call("call-1")])],
+            [EndedEarly(EarlyAnswerEndReason.OUTPUT_LIMIT, string.Empty)]), _ => Chart());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Text, Is.EqualTo(MarkdownOf("c1")));
+            Assert.That(answer.EndedWithoutAnswer, Is.False, "The user sees the chart.");
+            Assert.That(answer.EarlyEnd, Is.Not.Null, "The chat still says why nothing follows.");
         }
     }
 
@@ -169,8 +204,8 @@ public sealed class ChartInAnswerTests : ToolRegistryTestBase
         var context = new ToolCallingLoopContext
         {
             ChatThread = new ChatThread(),
-            RunnableTools = [(tool.GetDefinition(), tool)],
-            ToolExecutor = new ToolExecutor(this.CreateToolSettingsService(), NullLogger<ToolExecutor>.Instance),
+            Offer = OfferOf(tool),
+            ToolExecutor = this.CreateToolExecutor(),
             Provider = new NoProvider(),
             CurrentAssistantContent = answer,
             ProviderInstanceName = "Test provider",
@@ -188,6 +223,9 @@ public sealed class ChartInAnswerTests : ToolRegistryTestBase
 
     private static ToolCallingStreamEvent Completed(string text, IReadOnlyList<ToolCallingRequestedCall>? calls = null) =>
         ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(text, calls ?? [], []));
+
+    private static ToolCallingStreamEvent EndedEarly(EarlyAnswerEndReason reason, string text) =>
+        ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(text, [], []) { EarlyEnd = EarlyAnswerEnd.Of(reason, "synthetic_reason", string.Empty) });
 
     private static ToolCallingRequestedCall Call(string callId) => new(callId, TOOL_ID, "{}", true);
 
@@ -207,7 +245,7 @@ public sealed class ChartInAnswerTests : ToolRegistryTestBase
         public IReadOnlyList<string> RecordedRequestTexts => [];
 
         /// <inheritdoc />
-        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
         {
             await Task.Yield();
             if (this.remainingRounds.Count is 0)
@@ -224,5 +262,8 @@ public sealed class ChartInAnswerTests : ToolRegistryTestBase
 
         /// <inheritdoc />
         public void RecordToolResult(string callId, string content, bool isError = false) => this.RecordedResults.Add(content);
+
+        /// <inheritdoc />
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.RecordedResults.Add(content);
     }
 }
