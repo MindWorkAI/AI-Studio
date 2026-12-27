@@ -20,7 +20,7 @@ public sealed class MathematicsCallDescriptionTests
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
     private static readonly CalculateTool CALCULATE = new(SERVICE);
     private static readonly ComputeSymbolicallyTool COMPUTE_SYMBOLICALLY = new(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance);
-    private static readonly LinearAlgebraTool LINEAR_ALGEBRA = new(SERVICE, NullLogger<LinearAlgebraTool>.Instance);
+    private static readonly LinearAlgebraTool LINEAR_ALGEBRA = new(SERVICE, null!, NullLogger<LinearAlgebraTool>.Instance);
 
     [TestCase("""{"expression":"547 / 57576"}""", "The AI wants to calculate '[547 / 57576]' to [20] significant digits.")]
     [TestCase("""{"expression":"integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15","digits":50}""", "The AI wants to calculate '[integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15]' to [50] significant digits.")]

@@ -17,10 +17,13 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <param name="operationName">The operation, as the model names it.</param>
 /// <param name="question">The computation as the tool read it, which every answer begins with.</param>
 /// <param name="result">The result.</param>
+/// <param name="givenConditions">Where the vectors hold which the result was computed from, since it holds nowhere else either.</param>
 /// <param name="issues">What the model has to know about the result.</param>
-internal sealed class LinearAlgebraAnswer(string operationName, JsonObject question, VectorResult result, IReadOnlyList<string> issues)
+internal sealed class LinearAlgebraAnswer(string operationName, JsonObject question, VectorResult result, IReadOnlyList<string> givenConditions, IReadOnlyList<string> issues)
 {
-    private readonly string? condition = result.Condition is null ? null : MathFormatting.ToText(result.Condition, "The condition of the result");
+    private const string CONDITION_NAME = "The condition of the result";
+
+    private readonly string? condition = Combine(result.Condition is null ? givenConditions : [..givenConditions, MathFormatting.ToText(result.Condition, CONDITION_NAME)]);
 
     private readonly string? exactDegrees = result.ExactDegrees is null ? null : MathFormatting.ToText(result.ExactDegrees, "The angle in degrees");
 
@@ -97,5 +100,16 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
             json["issues"] = new JsonArray([..allIssues.Select(issue => JsonValue.Create(issue))]);
 
         return json;
+    }
+
+    private static string? Combine(IReadOnlyList<string> conditions)
+    {
+        string[] different = [..conditions.Distinct(StringComparer.Ordinal)];
+        return different.Length switch
+        {
+            0 => null,
+            1 => different[0],
+            _ => MathFormatting.EnsureLength(string.Join(" and ", different.Select(condition => $"({condition})")), CONDITION_NAME),
+        };
     }
 }

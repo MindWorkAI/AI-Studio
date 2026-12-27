@@ -219,7 +219,7 @@ public static class MathematicsChecks
 
     private static Func<JsonObject> Symbolic(SymbolicOperation operation, string expression, string? lowerBound = null, string? upperBound = null, string? approach = null, Domain? domain = null) => () => SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, null, 1, lowerBound, upperBound, approach, ApproachFrom.BothSides, domain), NullLogger.Instance)).GetAwaiter().GetResult();
 
-    private static Func<JsonObject> Vectors(LinearAlgebraOperation operation, params string[][] vectors) => () => SERVICE.ComputeAsync(token => LinearAlgebraTool.Compute(new LinearAlgebraRequest(operation, vectors, []), NullLogger.Instance, token).ToJson()).GetAwaiter().GetResult();
+    private static Func<JsonObject> Vectors(LinearAlgebraOperation operation, params string[][] vectors) => () => SERVICE.ComputeAsync(token => LinearAlgebraTool.Compute(new LinearAlgebraRequest(operation, [..vectors.Select(entries => new VectorArgument(entries))], []), NullLogger.Instance, token).ToJson()).GetAwaiter().GetResult();
 
     /// <summary>
     /// Runs a computation and compares the values of its result with the expected ones.

@@ -23,7 +23,7 @@ public sealed class LinearAlgebraToolTests
 {
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
-    private static readonly LinearAlgebraTool TOOL = new(SERVICE, NullLogger<LinearAlgebraTool>.Instance);
+    private static readonly LinearAlgebraTool TOOL = new(SERVICE, null!, NullLogger<LinearAlgebraTool>.Instance);
 
     private static JsonElement Arguments(string json)
     {

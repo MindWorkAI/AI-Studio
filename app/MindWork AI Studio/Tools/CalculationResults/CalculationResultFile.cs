@@ -44,7 +44,7 @@ public static class CalculationResultFile
 
     private const string ROW_INDENT = "    ";
 
-    private const string EXTENSION = ".json";
+    internal const string EXTENSION = ".json";
 
     /// <summary>
     /// The options of the header, with one line for each property.
