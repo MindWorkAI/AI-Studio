@@ -25,7 +25,7 @@ public sealed class ChatChartValidatorTests
     {
         var validation = ChatChartValidator.Check(Bars());
 
-        Assert.That(validation.IsValid, Is.True, string.Join('\n', validation.Issues));
+        Assert.That(validation.Spec, Is.Not.Null, string.Join('\n', validation.Issues));
         Assert.That(validation.Issues, Is.Empty);
     }
 
@@ -50,9 +50,33 @@ public sealed class ChatChartValidatorTests
 
         var validation = ChatChartValidator.Check(spec);
 
-        Assert.That(validation.IsValid, Is.True, string.Join('\n', validation.Issues));
+        Assert.That(validation.Spec, Is.Not.Null, string.Join('\n', validation.Issues));
         Assert.That(validation.Spec!.Title, Is.EqualTo("ä ß € é ø ş ł ж 日本 한"));
         Assert.That(validation.Spec.X, Is.EqualTo(new[] { "日本", "한", "ж" }));
+    }
+
+    [TestCase("Q1\u2028Q2", "Q1 Q2", TestName = "A line separator becomes a space")]
+    [TestCase("Q1\u2029Q2", "Q1 Q2", TestName = "A paragraph separator becomes a space")]
+    [TestCase("\u202E2025\u202C", "2025", TestName = "An override of the direction is left out")]
+    [TestCase("\u2067Q1\u2069", "Q1", TestName = "An isolate is left out")]
+    [TestCase("\u202E", "", TestName = "Nothing remains of a text without any visible character")]
+    public void ATextStaysOnOneLineAndInItsDirection(string written, string expected)
+    {
+        var spec = Bars();
+        spec.Subtitle = written;
+
+        Assert.That(ChatChartValidator.Check(spec).Spec!.Subtitle ?? string.Empty, Is.EqualTo(expected));
+    }
+
+    [TestCase("مبيعات ٢٠٢٥")]
+    [TestCase("מכירות 2025")]
+    [TestCase("👩\u200D🔬")]
+    public void NamesWhichNeedInvisibleCharactersOrRunToTheLeftStayAsTheyAre(string name)
+    {
+        var spec = Bars();
+        spec.Series[0].Name = name;
+
+        Assert.That(ChatChartValidator.Check(spec).Spec!.Series[0].Name, Is.EqualTo(name));
     }
 
     [Test]
@@ -74,7 +98,7 @@ public sealed class ChatChartValidatorTests
 
         var validation = ChatChartValidator.Check(spec);
 
-        Assert.That(validation.IsValid, Is.False);
+        Assert.That(validation.Spec, Is.Null);
         Assert.That(validation.Issues, Has.Some.Contains("more than once"));
     }
 
@@ -158,7 +182,7 @@ public sealed class ChatChartValidatorTests
         spec.Type = ChatChartType.HEATMAP;
         spec.Series = [..Enumerable.Range(1, 24).Select(i => new ChatChartSeries { Name = $"{i}:00", Data = [1, 2, 3] })];
 
-        Assert.That(ChatChartValidator.Check(spec).IsValid, Is.True);
+        Assert.That(ChatChartValidator.Check(spec).Spec, Is.Not.Null);
     }
 
     [Test]
@@ -218,7 +242,7 @@ public sealed class ChatChartValidatorTests
 
         spec.XAxis = ChatChartAxis.NUMBER;
         spec.X = ["1.5", "-2", "1e3"];
-        Assert.That(ChatChartValidator.Check(spec).IsValid, Is.True);
+        Assert.That(ChatChartValidator.Check(spec).Spec, Is.Not.Null);
     }
 
     [Test]
@@ -251,7 +275,7 @@ public sealed class ChatChartValidatorTests
         spec.XAxis = ChatChartAxis.TIME;
         spec.X = ["2026-03-01T00:00:00Z", "2026-03-01T02:00:00+01:00", "2026-03-01T03:30:00.5+01:00"];
 
-        Assert.That(ChatChartValidator.Check(spec).IsValid, Is.True, string.Join('\n', ChatChartValidator.Check(spec).Issues));
+        Assert.That(ChatChartValidator.Check(spec).Spec, Is.Not.Null, string.Join('\n', ChatChartValidator.Check(spec).Issues));
     }
 
     [TestCase("2026-03-01T00:00:00", TestName = "A timestamp without an offset")]
@@ -296,7 +320,7 @@ public sealed class ChatChartValidatorTests
     {
         var spec = Bars();
         spec.Highlight = "Q2";
-        Assert.That(ChatChartValidator.Check(spec).IsValid, Is.True);
+        Assert.That(ChatChartValidator.Check(spec).Spec, Is.Not.Null);
 
         spec.Highlight = "Q4";
         Assert.That(ChatChartValidator.Check(spec).Issues, Has.Some.Contains("`highlight`"));

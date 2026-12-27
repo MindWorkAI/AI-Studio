@@ -25,6 +25,14 @@ public static partial class ChatChartValidator
     public const int MAX_SCATTER_SERIES = 3;
     public const int MAX_KPI_FIGURES = 6;
 
+    // Characters without a visible form, see CleanText:
+    private const char LINE_SEPARATOR = '\u2028';
+    private const char PARAGRAPH_SEPARATOR = '\u2029';
+    private const char FIRST_EMBEDDING = '\u202A';
+    private const char LAST_OVERRIDE = '\u202E';
+    private const char FIRST_ISOLATE = '\u2066';
+    private const char LAST_ISOLATE = '\u2069';
+
     /// <summary>
     /// Checks the spec and returns a cleaned copy of it, or the issues which keep it from being shown.
     /// </summary>
@@ -61,11 +69,13 @@ public static partial class ChatChartValidator
     };
 
     /// <summary>
-    /// Makes a text fit for a single line: the same characters as NFC, no control characters, no space around it.
+    /// Makes a text fit for a single line: the same characters as NFC, nothing which breaks the line or turns the
+    /// direction of the text around, no space around it.
     /// </summary>
     /// <remarks>
     /// NFC, because the same letter may arrive decomposed, and two names which look the same have to be the same.
-    /// A line break would end the table row or the anchor in the text of the answer.
+    /// A line break would end the table row or the anchor in the text of the answer. A character which overrides the
+    /// direction of the text could show a name or a number backward, and everything after it as well.
     /// </remarks>
     private static string CleanText(string? text)
     {
@@ -74,10 +84,19 @@ public static partial class ChatChartValidator
 
         var builder = new StringBuilder(text.Length);
         foreach (var character in text.Normalize(NormalizationForm.FormC))
-            builder.Append(char.IsControl(character) ? ' ' : character);
+        {
+            if (!TurnsDirection(character))
+                builder.Append(char.IsControl(character) || character is LINE_SEPARATOR or PARAGRAPH_SEPARATOR ? ' ' : character);
+        }
 
         return builder.ToString().Trim();
     }
+
+    /// <summary>
+    /// Whether the character starts or ends an embedding, an override, or an isolate of the bidirectional text
+    /// algorithm. Arabic and Hebrew names read correctly without them.
+    /// </summary>
+    private static bool TurnsDirection(char character) => character is >= FIRST_EMBEDDING and <= LAST_OVERRIDE or >= FIRST_ISOLATE and <= LAST_ISOLATE;
 
     private static string? CleanOptionalText(string? text)
     {

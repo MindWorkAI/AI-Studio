@@ -1,6 +1,5 @@
 @namespace AIStudio.Chat.Charts
 @using AIStudio.Components
-@using AIStudio.Tools.PluginSystem
 @using MudBlazor
 @inherits AIStudio.Components.MSGComponentBase
 
@@ -18,10 +17,10 @@
         </div>
         <div class="chat-chart-actions">
             <MudTooltip Text="@T("Show as chart")" Placement="Placement.Top">
-                <MudIconButton Icon="@AppIcons.CHAT_CHART" Size="Size.Small" Color="Color.Primary" Variant="@(this.showTable ? Variant.Text : Variant.Filled)" OnClick="@(() => this.ShowTableAsync(false))"/>
+                <MudIconButton Icon="@AppIcons.CHAT_CHART" Size="Size.Small" Color="Color.Primary" Variant="@(this.showTable ? Variant.Text : Variant.Filled)" OnClick="@(() => this.ShowTable(false))"/>
             </MudTooltip>
             <MudTooltip Text="@T("Show as table")" Placement="Placement.Top">
-                <MudIconButton Icon="@AppIcons.CHAT_CHART_TABLE" Size="Size.Small" Color="Color.Primary" Variant="@(this.showTable ? Variant.Filled : Variant.Text)" OnClick="@(() => this.ShowTableAsync(true))"/>
+                <MudIconButton Icon="@AppIcons.CHAT_CHART_TABLE" Size="Size.Small" Color="Color.Primary" Variant="@(this.showTable ? Variant.Filled : Variant.Text)" OnClick="@(() => this.ShowTable(true))"/>
             </MudTooltip>
             @if (this.TableFile is not null && this.SaveButton is not null)
             {
@@ -36,28 +35,13 @@
             <ExportableMarkdown Value="@this.Table" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE"/>
         </div>
     }
-    else if (!ChatChartOptions.UsesECharts(this.Chart.Spec))
+    else if (ChatChartOptions.UsesECharts(this.Chart.Spec))
     {
-        <div class="chat-chart-kpis">
-            @for (var i = 0; i < this.Chart.Spec.X.Count; i++)
-            {
-                var isHighlight = string.Equals(this.Chart.Spec.X[i], this.Chart.Spec.Highlight, StringComparison.Ordinal);
-                <div class="@(isHighlight ? "chat-chart-kpi chat-chart-kpi-highlight" : "chat-chart-kpi")">
-                    <div class="chat-chart-kpi-value">
-                        @ChatChartNumberFormat.Display(this.Chart.Spec.Series[0].Data[i], I18N.I.Culture)
-                        @if (this.Chart.Spec.Unit is { } unit)
-                        {
-                            <span class="chat-chart-kpi-unit">@unit</span>
-                        }
-                    </div>
-                    <div class="chat-chart-kpi-label">@this.Chart.Spec.X[i]</div>
-                </div>
-            }
-        </div>
+        <ChatChartPlot Chart="@this.Chart"/>
     }
     else
     {
-        <div @ref="this.plot" class="chat-chart-plot" style="@($"height: {ChatChartOptions.PlotHeight(this.Chart.Spec)}px;")" role="img" aria-label="@this.Chart.Spec.Title"></div>
+        <ChatChartFigures Spec="@this.Chart.Spec"/>
     }
 
     <div class="chat-chart-footer">

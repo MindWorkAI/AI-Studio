@@ -1,4 +1,4 @@
-// Draws the charts of chat answers with ECharts, see ChatChartBlock.
+// Draws the charts of chat answers with ECharts, see ChatChartPlot.
 //
 // The window loads ECharts only when it shows its first chart. The Visual Briefing embeds the same copy
 // into its exports. Every chart keeps one ECharts instance, which follows the size of its element and
@@ -132,6 +132,13 @@ function disposeState(element) {
     chartStates.delete(element)
 }
 
+// Disposes the charts whose elements left the page before Blazor could name them:
+function disposeRemovedCharts() {
+    for (const element of [...chartStates.keys()])
+        if (!element.isConnected)
+            disposeState(element)
+}
+
 window.chatChart = {
     // Draws the chart with the option as JSON, or updates the one drawn before. The culture is the one of the
     // language of the app, e.g., de-DE:
@@ -142,10 +149,9 @@ window.chatChart = {
         const culture = cultureName || 'en-US'
         const option = localize(JSON.parse(optionJson), culture)
         ensureEChartsLoaded().then(() => {
-            if (!element.isConnected) {
-                disposeState(element)
+            disposeRemovedCharts()
+            if (!element.isConnected)
                 return
-            }
 
             // ECharts takes the language only when it starts:
             if (chartStates.has(element) && chartStates.get(element).culture !== culture)
@@ -170,5 +176,7 @@ window.chatChart = {
     dispose(element) {
         if (element)
             disposeState(element)
+
+        disposeRemovedCharts()
     }
 }

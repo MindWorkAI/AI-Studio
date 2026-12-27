@@ -31,7 +31,7 @@ public sealed class ChatChartOptionsTests
 
         change?.Invoke(spec);
         var validation = ChatChartValidator.Check(spec);
-        Assert.That(validation.IsValid, Is.True, string.Join('\n', validation.Issues));
+        Assert.That(validation.Spec, Is.Not.Null, string.Join('\n', validation.Issues));
         return validation.Spec!;
     }
 
