@@ -10,47 +10,33 @@ namespace AIStudio.Tests.Chat.Charts;
 [TestFixture]
 public sealed class ChartRenderPlanTests
 {
-    private static string ChartMarkdown(string id = "c1") => ChatChartMarkdown.ToMarkdown(new ChatChart
-    {
-        Id = id,
-        Spec = ChatChartValidator.Check(new ChatChartSpec
-        {
-            Type = ChatChartType.BAR,
-            Title = "Sales 2025",
-            XLabel = "Quarter",
-            X = ["Q1", "Q2"],
-            Series = [new() { Name = "Product A", Data = [12, 15] }],
-        }).Spec!,
-    });
-
-    private const string TABLE = "| Quarter | Product A |\n|---|---:|\n| Q1 | 12 |\n| Q2 | 15 |";
-
     [Test]
     public void AChartBetweenTwoTextsBecomesAPartOfItsOwn()
     {
-        var plan = MarkdownRenderPlanner.Build($"Here is the chart:\n\n{ChartMarkdown()}\n\nQ2 was the strongest.");
+        var plan = MarkdownRenderPlanner.Build($"Here is the chart:\n\n{TestChart.Markdown()}\n\nQ2 was the strongest.");
         var parts = plan.Segments.Select(segment => $"{segment.Type}: {segment.GetContent(plan.Source)}");
 
-        Assert.That(parts, Is.EqualTo(new[] { "MARKDOWN: Here is the chart:\n\n", $"CHART: {TABLE}", "MARKDOWN: \nQ2 was the strongest." }));
+        Assert.That(parts, Is.EqualTo(new[] { "MARKDOWN: Here is the chart:\n\n", $"CHART: {TestChart.TABLE}", "MARKDOWN: \nQ2 was the strongest." }));
     }
 
     [Test]
-    public void TheChartPartKnowsItsChartAndItsWholeBlock()
+    public void TheChartPartKnowsItsChartItsTitleAndItsTable()
     {
-        var plan = MarkdownRenderPlanner.Build($"Intro\n\n{ChartMarkdown("c7")}");
+        var plan = MarkdownRenderPlanner.Build($"Intro\n\n{TestChart.Markdown("c7")}");
         var chart = plan.Segments.Single(segment => segment.Type is MarkdownRenderSegmentType.CHART);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(chart.ChartId, Is.EqualTo("c7"));
-            Assert.That(chart.GetBlock(plan.Source), Is.EqualTo(ChartMarkdown("c7")), "Without its chart, the answer shows the whole block as Markdown.");
+            Assert.That(chart.GetTitleAndTable(plan.Source), Is.EqualTo($"**{TestChart.TITLE}**\n\n{TestChart.TABLE}"), "Without its chart, the answer shows the title and the table as Markdown.");
+            Assert.That(plan.Source[chart.TitleStart..], Does.StartWith($"**{TestChart.TITLE}**"), "The files of the answer are found by where they start in its text.");
         }
     }
 
     [Test]
     public void AnAnswerWhichStartsWithAChartIsNoHtml()
     {
-        var plan = MarkdownRenderPlanner.Build($"{ChartMarkdown()}\n\nDone.");
+        var plan = MarkdownRenderPlanner.Build($"{TestChart.Markdown()}\n\nDone.");
 
         using (Assert.EnterMultipleScope())
         {
@@ -62,7 +48,7 @@ public sealed class ChartRenderPlanTests
     [Test]
     public void AnAnchorInACodeBlockIsCode()
     {
-        var text = $"```\n{ChartMarkdown()}\n```";
+        var text = $"```\n{TestChart.Markdown()}\n```";
 
         Assert.That(MarkdownRenderPlanner.Build(text).Segments.Select(segment => segment.Type), Is.EqualTo(new[] { MarkdownRenderSegmentType.MARKDOWN }));
     }
@@ -78,7 +64,7 @@ public sealed class ChartRenderPlanTests
     [Test]
     public void TheTableOfAChartStaysAFileToSave()
     {
-        var plan = MarkdownRenderPlanner.Build($"Here is the chart:\n\n{ChartMarkdown()}\n\nQ2 was the strongest.");
+        var plan = MarkdownRenderPlanner.Build($"Here is the chart:\n\n{TestChart.Markdown()}\n\nQ2 was the strongest.");
         var chart = plan.Segments.Single(segment => segment.Type is MarkdownRenderSegmentType.CHART);
         var files = PlainFileExport.ExtractFiles(plan, ';');
 
@@ -88,19 +74,19 @@ public sealed class ChartRenderPlanTests
     [Test]
     public void AnExportWithAFormulaKeepsTheTitleAndTheTableOfAChart()
     {
-        var text = $"$$\na = b\n$$\n\n{ChartMarkdown()}\n\nQ2 was the strongest.";
+        var text = $"$$\na = b\n$$\n\n{TestChart.Markdown()}\n\nQ2 was the strongest.";
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(MarkdownFormulaBlocks.ForPandoc(text), Does.EndWith($"**Sales 2025**\n\n{TABLE}\n\nQ2 was the strongest."));
-            Assert.That(MarkdownFormulaBlocks.ForMarkdig(text), Does.EndWith($"**Sales 2025**\n\n{TABLE}\n\nQ2 was the strongest."));
+            Assert.That(MarkdownFormulaBlocks.ForPandoc(text), Does.EndWith($"**{TestChart.TITLE}**\n\n{TestChart.TABLE}\n\nQ2 was the strongest."));
+            Assert.That(MarkdownFormulaBlocks.ForMarkdig(text), Does.EndWith($"**{TestChart.TITLE}**\n\n{TestChart.TABLE}\n\nQ2 was the strongest."));
         }
     }
 
     [Test]
     public void TheRawTextWhileStreamingLeavesOutTheAnchors()
     {
-        var text = $"Here is the chart:\n\n{ChartMarkdown()}\n\nDone.";
+        var text = $"Here is the chart:\n\n{TestChart.Markdown()}\n\nDone.";
 
         var shown = ChatChartMarkdown.WithoutAnchors(text);
 

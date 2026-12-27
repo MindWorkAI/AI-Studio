@@ -647,7 +647,7 @@ public partial class ContentBlockComponent : MSGComponentBase
 
         // An answer whose charts the planner did not find, e.g., inside a code block, keeps its raw text:
         if (parts.Count == 0)
-            return WholeText(ChatChartMarkdown.WithoutAnchors(text.Text.RemoveTextNotMeantForUser()));
+            return WholeText(text.Text.RemoveTextNotMeantOutsideTheChat());
 
         AddText(plan.Source[position..]);
         return parts;

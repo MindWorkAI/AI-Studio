@@ -122,7 +122,7 @@ internal static class MarkdownRenderPlanner
                 && TryFindChartTable(textSpan, nextLineStart, out var tableStart, out var tableEnd, out var afterTable))
             {
                 AddMarkdownSegment(markdownSegmentStart, lineStart);
-                segments.Add(new(MarkdownRenderSegmentType.CHART, tableStart, tableEnd - tableStart, lineStart, chartId));
+                segments.Add(new(MarkdownRenderSegmentType.CHART, tableStart, tableEnd - tableStart, lineStart, chartId, nextLineStart));
                 markdownSegmentStart = afterTable;
                 lineStart = afterTable;
                 continue;

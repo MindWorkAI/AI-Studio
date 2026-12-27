@@ -288,7 +288,7 @@
                                             var chart = textContent.Charts.FirstOrDefault(candidate => string.Equals(candidate.Id, segment.ChartId, StringComparison.Ordinal));
                                             if (chart is null)
                                             {
-                                                <ExportableMarkdown @key="@segment.RenderKey" Value="@segment.GetBlock(renderPlan.Source)" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segment.FileStart" CodeBlockActions="@saveButton"/>
+                                                <ExportableMarkdown @key="@segment.RenderKey" Value="@segment.GetTitleAndTable(renderPlan.Source)" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segment.TitleStart" CodeBlockActions="@saveButton"/>
                                             }
                                             else
                                             {

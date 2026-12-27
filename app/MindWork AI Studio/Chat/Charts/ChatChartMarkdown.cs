@@ -19,7 +19,9 @@ namespace AIStudio.Chat.Charts;
 /// |---|---|
 /// | Q1 | 12 |
 /// </code>
-/// The anchor is an HTML comment, which Markdown renderers and Pandoc leave out of what they show.
+/// The anchor is an HTML comment. AI Studio renders no HTML of an answer, though: both the chat and the exports
+/// would show the comment as text. Whatever leaves the chat therefore goes without the anchors, see
+/// StringExtensions.RemoveTextNotMeantOutsideTheChat.
 /// </remarks>
 public static class ChatChartMarkdown
 {
@@ -76,6 +78,7 @@ public static class ChatChartMarkdown
     /// <summary>
     /// Leaves out the lines which are anchors, e.g., for the raw text the chat shows while an answer streams.
     /// </summary>
+    /// <returns>The text without its anchors, or the very same instance when it holds none.</returns>
     public static string WithoutAnchors(string text)
     {
         if (!text.Contains(ANCHOR_START, StringComparison.Ordinal))

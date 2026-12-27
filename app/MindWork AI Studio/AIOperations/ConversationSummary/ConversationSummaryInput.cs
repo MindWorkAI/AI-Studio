@@ -89,8 +89,9 @@ public static class ConversationSummaryInput
     /// </summary>
     /// <remarks>
     /// An answer reads as the user reads it: without the thinking which an answer stored by an older
-    /// version of AI Studio may still hold, and without a note which the model wrote itself, see
-    /// StringExtensions.RemoveTextNotMeantForUser. A message of the user keeps its text.
+    /// version of AI Studio may still hold, without a note which the model wrote itself, and with the tables of
+    /// its charts, but without their anchors, see StringExtensions.RemoveTextNotMeantOutsideTheChat. A message of
+    /// the user keeps its text.
     /// </remarks>
     /// <param name="block">The block of the message.</param>
     /// <returns>The text, or an empty string when the message carries none.</returns>
@@ -99,7 +100,7 @@ public static class ConversationSummaryInput
         if (block.Content is not ContentText text)
             return string.Empty;
 
-        return block.Role is ChatRole.AI ? text.Text.RemoveTextNotMeantForUser() : text.Text;
+        return block.Role is ChatRole.AI ? text.Text.RemoveTextNotMeantOutsideTheChat() : text.Text;
     }
 
     /// <summary>

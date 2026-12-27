@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Chat.Charts;
 using AIStudio.Tests.Tools.Security;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.Security;
@@ -87,6 +88,17 @@ public sealed class ChatMessagePayloadTests
             Assert.That(payload!.Text, Is.EqualTo(text));
             Assert.That(payload.Restrictions.WebAddressesWrittenByModels, Is.Empty, "The user wrote the address.");
         }
+    }
+
+    [Test]
+    public async Task AChartIsSentAsItsTitleAndItsTable()
+    {
+        var chat = this.NewChat();
+        var answer = AddMessage(chat, ChatRole.AI, TestChart.Answer().Text);
+
+        var payload = await this.launchService.CreateTextPayloadAsync(chat, answer);
+
+        Assert.That(payload?.Text, Is.EqualTo(TestChart.ANSWER_OUTSIDE_THE_CHAT), "Only the chat shows charts, and it finds them by their anchors.");
     }
 
     [Test]

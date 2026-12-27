@@ -10,7 +10,8 @@ namespace AIStudio.Chat;
 /// such as the $$ before a formula or the anchor before the table of a chart. A formula finds its file by
 /// it, see PlainFileExport.ExtractFiles.</param>
 /// <param name="chartId">The ID of the chart, for a part of the type CHART; otherwise null.</param>
-internal sealed class MarkdownRenderSegment(MarkdownRenderSegmentType type, int start, int length, int fileStart, string? chartId = null)
+/// <param name="titleStart">Where the title of the chart starts, below its anchor, for a part of the type CHART.</param>
+internal sealed class MarkdownRenderSegment(MarkdownRenderSegmentType type, int start, int length, int fileStart, string? chartId = null, int titleStart = -1)
 {
     private string? cachedContent;
 
@@ -23,6 +24,8 @@ internal sealed class MarkdownRenderSegment(MarkdownRenderSegmentType type, int 
     public int FileStart { get; } = fileStart;
 
     public string? ChartId { get; } = chartId;
+
+    public int TitleStart { get; } = titleStart;
 
     public int RenderKey { get; } = HashCode.Combine(type, start, length, chartId);
 
@@ -39,8 +42,8 @@ internal sealed class MarkdownRenderSegment(MarkdownRenderSegmentType type, int 
     }
 
     /// <summary>
-    /// The whole block of the part, its markers included, e.g., the anchor and the title of a chart before its
-    /// table. The chat renders it as Markdown when it cannot show the chart.
+    /// The title and the table of a chart, without its anchor. The chat renders them as Markdown when it cannot show
+    /// the chart.
     /// </summary>
-    public string GetBlock(string source) => source.Substring(this.FileStart, this.Start + this.Length - this.FileStart);
+    public string GetTitleAndTable(string source) => source[this.TitleStart..(this.Start + this.Length)];
 }

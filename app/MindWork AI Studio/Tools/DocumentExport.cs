@@ -424,7 +424,7 @@ public static class DocumentExport
     {
         try
         {
-            var headingLevels = content.TryGetMarkdownText(out var answer) ? MarkdownWordConverter.HeadingLevelsOf(answer.RemoveTextNotMeantForUser()) : WordHeadingLevels.AS_THEY_ARE;
+            var headingLevels = content.TryGetMarkdownText(out var answer) ? MarkdownWordConverter.HeadingLevelsOf(answer.RemoveTextNotMeantOutsideTheChat()) : WordHeadingLevels.AS_THEY_ARE;
             var template = new DocumentWriteTemplate(documentTemplate.FilePath, wordContent, headingLevels, PlaceholderOptions(), filling is null ? null : cancellation => PrepareFillingAsync(documentTemplate, wordContent, filling, progress, cancellation));
             var result = await DocumentWriter.WriteAsync(request with { Template = template }, rustService, LOGGER, token);
             if (result.Outcome is not DocumentWriteOutcome.WRITTEN)

@@ -4,6 +4,8 @@ using System.IO.Compression;
 using System.Net;
 using System.Text.RegularExpressions;
 
+using AIStudio.Chat;
+using AIStudio.Tests.Chat.Charts;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.Services;
@@ -135,6 +137,20 @@ public sealed partial class PandocExportTests
             Assert.That(page, Does.Contain("&lt;script&gt;alert(1)&lt;/script&gt;"));
             Assert.That(page, Does.Contain("Line<br>break"));
             Assert.That(page, Does.Contain("H<sub>2</sub>O"));
+        }
+    }
+
+    [Test]
+    public async Task AWebPageHoldsTheTableOfAChartButNoAnchor()
+    {
+        TestChart.Answer().TryGetExportMarkdown(out var markdown);
+
+        var page = await this.ReadPageAsync(markdown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page, Does.Contain($"<strong>{TestChart.TITLE}</strong>").And.Contain("<table"));
+            Assert.That(page, Does.Not.Contain("aistudio-chart"));
         }
     }
 

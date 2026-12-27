@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Settings;
+using AIStudio.Tests.Chat.Charts;
 using AIStudio.Tests.Tools;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -67,6 +68,12 @@ public sealed class ChatTranscriptTests
             Assert.That(transcript, Does.Not.Contain("Many results."));
             Assert.That(transcript, Does.Not.Contain("The whole page."));
         }
+    }
+
+    [Test]
+    public async Task AChartIsItsTitleAndItsTable()
+    {
+        Assert.That(await this.TranscriptAsync(Thread(Block(ChatRole.AI, TestChart.Answer()))), Is.EqualTo($"[Assistant]\n{TestChart.ANSWER_OUTSIDE_THE_CHAT}"));
     }
 
     [Test]

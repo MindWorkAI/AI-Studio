@@ -1,4 +1,5 @@
 using AIStudio.Chat;
+using AIStudio.Chat.Charts;
 using AIStudio.Settings;
 using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.PluginSystem;
@@ -62,7 +63,8 @@ public sealed class AssistantLaunchService(SettingsManager settingsManager, Assi
     /// <remarks>
     /// A message of the AI counts as written by a model, a message of the user does not, see the overload
     /// for a text. The restrictions are those of the chat as it is now: a message of the user written before
-    /// the chat read a mailbox demands what the chat demands since, which is the safe side.
+    /// the chat read a mailbox demands what the chat demands since, which is the safe side.<br/><br/>
+    /// Only the chat shows charts, so an answer is sent with the table of each chart, but without its anchor.
     /// </remarks>
     /// <param name="sourceChat">The chat the message belongs to.</param>
     /// <param name="content">The content of the message.</param>
@@ -74,7 +76,7 @@ public sealed class AssistantLaunchService(SettingsManager settingsManager, Assi
             return null;
 
         var sourceName = string.IsNullOrWhiteSpace(sourceChat.Name) ? TB("Unnamed chat") : sourceChat.Name;
-        return await this.CreateTextPayloadAsync(text, writtenByModel: block.Role is ChatRole.AI, sourceChat.CaptureRestrictions(), sourceName);
+        return await this.CreateTextPayloadAsync(ChatChartMarkdown.WithoutAnchors(text), writtenByModel: block.Role is ChatRole.AI, sourceChat.CaptureRestrictions(), sourceName);
     }
 
     /// <summary>
