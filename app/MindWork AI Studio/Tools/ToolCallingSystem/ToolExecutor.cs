@@ -528,6 +528,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 Attachments = result.Attachments,
                 KnownFileContents = result.KnownFileContents,
                 LoadedToolIds = result.LoadedToolIds,
+                Chart = result.Chart,
             };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

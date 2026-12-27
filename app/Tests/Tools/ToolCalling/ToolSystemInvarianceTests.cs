@@ -95,13 +95,8 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     }
 
     /// <summary>
-    /// Checks that every tool of the app says in sentences what a call is about to do.
+    /// Checks that the rule which the model gets about a tool before it loads it begins the instructions of the tool.
     /// </summary>
-    /// <remarks>
-    /// The default of IToolImplementation.DescribeCallAsync describes nothing, and the confirmation then lists the
-    /// arguments as the model wrote them, which suits a tool from a plugin but nobody who has to decide about a call
-    /// of the app. The test looks at the assembly instead of the list above, so a new tool cannot slip past it.
-    /// </remarks>
     [Test]
     public void EveryRuleBeforeLoadingBeginsTheInstructionsOfItsTool()
     {
@@ -112,11 +107,19 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(definitions.Select(definition => definition.Id), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.WEB_SEARCH_TOOL_ID }), "Each rule costs context in every request which searches its tools.");
+            Assert.That(definitions.Select(definition => definition.Id), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.RENDER_CHART_TOOL_ID, ToolSelectionRules.WEB_SEARCH_TOOL_ID }), "Each rule costs context in every request which searches its tools.");
             Assert.That(definitions.Where(definition => !definition.SystemPromptInstructions.StartsWith(definition.RuleBeforeLoading, StringComparison.Ordinal)).Select(definition => definition.Id), Is.Empty, "The model must not read two versions of one rule.");
         }
     }
 
+    /// <summary>
+    /// Checks that every tool of the app says in sentences what a call is about to do.
+    /// </summary>
+    /// <remarks>
+    /// The default of IToolImplementation.DescribeCallAsync describes nothing, and the confirmation then lists the
+    /// arguments as the model wrote them, which suits a tool from a plugin but nobody who has to decide about a call
+    /// of the app. The test looks at the assembly instead of the list above, so a new tool cannot slip past it.
+    /// </remarks>
     [Test]
     public void EveryToolOfTheAppDescribesItsCalls()
     {

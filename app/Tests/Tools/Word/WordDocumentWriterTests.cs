@@ -1,3 +1,5 @@
+using AIStudio.Chat;
+using AIStudio.Tests.Chat.Charts;
 using AIStudio.Tools.Word;
 
 using DocumentFormat.OpenXml;
@@ -1082,6 +1084,21 @@ public sealed class WordDocumentWriterTests
             Assert.That(paragraphs[1].ParagraphProperties?.ParagraphStyleId?.Val?.Value, Is.EqualTo(TestWordTemplate.HEADING_1_STYLE_ID));
             Assert.That(paragraphs.Skip(3).Take(2).Select(paragraph => paragraph.Descendants<W.Hyperlink>().Count()), Is.All.EqualTo(1), "Each source links to where it came from.");
             Assert.That(paragraphs[^1].Descendants<W.Bold>(), Is.Not.Empty);
+        }
+    }
+
+    [Test]
+    public void AChartComesAlongAsItsTitleAndItsTable()
+    {
+        TestChart.Answer().TryGetExportMarkdown(out var markdown);
+        using var file = Write(markdown);
+        using var document = WordprocessingDocument.Open(file, false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(document.MainDocumentPart!.Document!.Body!.InnerText, Does.Contain(TestChart.TITLE).And.Not.Contain("aistudio-chart"));
+            Assert.That(document.MainDocumentPart.Document.Body.Descendants<W.Table>().Any(table => table.InnerText.Contains("Product A", StringComparison.Ordinal)), Is.True);
         }
     }
 

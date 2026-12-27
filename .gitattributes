@@ -20,8 +20,9 @@ media/**/*.icns filter=lfs diff=lfs merge=lfs -text
 # the files the app embeds.
 *.woff2 binary
 
-# MathJax stays byte for byte as its developers published it, also on Windows.
+# MathJax and Apache ECharts stay byte for byte as their developers published them, also on Windows.
 **/wwwroot/mathjax/** -text
+**/wwwroot/echarts/** -text
 
 # The texts which test the filter against prompt injection arrive the same everywhere, line breaks included.
 runtime/tests/fixtures/texts/** -text

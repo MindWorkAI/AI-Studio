@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
+using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.FileWriting;
@@ -54,6 +55,15 @@ public sealed class ToolExecutionResult
     /// passage belongs to one of the Sources, see SourcePassageExtensions.GetPassagesOf.
     /// </remarks>
     public IReadOnlyList<SourcePassage> Passages { get; init; } = [];
+
+    /// <summary>
+    /// A chart which the user sees in the answer, at the place where the model called the tool.
+    /// </summary>
+    /// <remarks>
+    /// Only for the chat view; the model reads the content of the result as usual. The spec passed
+    /// ChatChartValidator, see RenderChartTool.
+    /// </remarks>
+    public ChatChartSpec? Chart { get; init; }
 
     public ConfidenceLevel RequiredProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 

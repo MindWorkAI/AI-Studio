@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 
 using AIStudio.Chat;
+using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Tools.RAG;
 
@@ -52,6 +53,13 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         var isFirstRound = true;
         var discardedAttempts = 0;
         var loadingCalls = new ToolLoadingCalls(context, logger);
+
+        //
+        // A chart the user already sees counts as an answer, should the model say nothing more. The IDs of the
+        // charts are unique within their answer, also of one which is continued and keeps its earlier charts:
+        //
+        var hasShownChart = false;
+        var chartIds = new HashSet<string>(context.CurrentAssistantContent?.Charts.Select(chart => chart.Id) ?? [], StringComparer.Ordinal);
 
         while (true)
         {
@@ -213,8 +221,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             // Every round gets its attempts anew:
             discardedAttempts = 0;
             
-            // A round which only thought gave no answer, even though its text is not empty:
-            var roundAnswered = roundStreamedText || round.TextOutput.HasTextBeyondThinkTags;
+            // A round which only thought gave no answer, even though its text is not empty. A chart the user sees is one:
+            var roundHasText = roundStreamedText || round.TextOutput.HasTextBeyondThinkTags;
+            var roundAnswered = roundHasText || hasShownChart;
             var takesBackText = round.EarlyEnd is { TakesBackText: true };
             if (round.Sources.Count > 0 && !takesBackText)
             {
@@ -237,7 +246,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     earlyEnd.Reason,
                     earlyEnd.ProviderReason,
                     round.Calls.Count,
-                    roundAnswered,
+                    roundHasText,
                     context.ProviderInstanceName,
                     context.ProviderType,
                     context.ModelId);
@@ -443,6 +452,33 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // one does: in both cases it did not get the data it asked for.
                     adapter.RecordToolResult(call.CallId, resultForModel, outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS);
                     await context.PublishPendingToolConversationAsync(adapter);
+
+                    //
+                    // The chart goes into the answer right where the model called for it: after the text it wrote
+                    // so far, before the text of its next round. Its anchor and its table travel in the same chunk
+                    // as the chart itself, so the text never names a chart the answer lacks. The model's own turn
+                    // was recorded before, without them: it wrote neither.
+                    //
+                    if (outcome.Chart is not null)
+                    {
+                        var chart = new ChatChart
+                        {
+                            Id = NextChartId(chartIds),
+                            ToolCallId = call.CallId,
+                            Spec = outcome.Chart,
+                        };
+
+                        //
+                        // The anchor has to stand on a line of its own, or the chat does not find it: after the
+                        // text of this run, and also after the text of an answer which is continued, which this
+                        // run did not write.
+                        //
+                        var markdown = ChatChartMarkdown.ToMarkdown(chart);
+                        var followsText = hasStreamedTextBefore || !string.IsNullOrEmpty(context.CurrentAssistantContent?.Text);
+                        yield return new ContentStreamChunk(followsText ? $"{ROUND_TEXT_SEPARATOR}{markdown}" : markdown, []) { Charts = [chart] };
+                        hasStreamedTextBefore = true;
+                        hasShownChart = true;
+                    }
                 }
 
                 // Only now does the model read the results, so only the calls of its next round can build on them:
@@ -467,6 +503,20 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         // the two apart without reading the text:
         //
         ContentStreamChunk WithoutAnswer(string notice) => WithWhatTheToolsContributed(notice) with { EndsWithoutAnswer = true };
+    }
+
+    /// <summary>
+    /// Gives the next free ID of a chart in the answer, c1, c2, and so on, and notes it as taken.
+    /// </summary>
+    private static string NextChartId(HashSet<string> takenIds)
+    {
+        var number = takenIds.Count + 1;
+        while (takenIds.Contains($"c{number}"))
+            number++;
+
+        var id = $"c{number}";
+        takenIds.Add(id);
+        return id;
     }
 
     /// <summary>

@@ -2,11 +2,13 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -253,6 +255,22 @@ public sealed class ToolLoadingCallsTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task AFoundToolShowsItsChart()
+    {
+        const string CHART_ARGUMENTS = """{"type": "bar", "title": "Sales 2025", "x_axis": "category", "x": ["Q1", "Q2"], "series": [{"name": "Product A", "data": [12, 15]}]}""";
+
+        var offer = await this.OfferAsync(new ChatThread(), this.WeatherTool(), this.TrainTool(), new RenderChartTool());
+        var run = await this.RunAsync(offer, new ChatThread(), WITHOUT_QUESTIONS, null, [Search("bar chart")], [new("call", ToolSelectionRules.RENDER_CHART_TOOL_ID, CHART_ARGUMENTS, true)]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(offer.ToolsAtStart.Select(tool => tool.Definition.Id), Does.Not.Contain(ToolSelectionRules.RENDER_CHART_TOOL_ID), "The model has to load the tool first.");
+            Assert.That(run.Adapter.Loaded, Is.EqualTo(new[] { ToolSelectionRules.RENDER_CHART_TOOL_ID }));
+            Assert.That(run.Text, Does.StartWith(ChatChartMarkdown.Anchor("c1")).And.Contain("Sales 2025").And.EndWith(ANSWER));
+        }
+    }
+
+    [Test]
     public void ACopyOfTheChatLoadsForBoth()
     {
         // A profile change, for example, continues the answer with a copy of the chat:
@@ -286,7 +304,7 @@ public sealed class ToolLoadingCallsTests : ToolRegistryTestBase
     /// <summary>
     /// Offers the tools to a model whose context window is so small that it has to search them.
     /// </summary>
-    private Task<ToolOffer> OfferAsync(ChatThread thread, params TestTool[] tools)
+    private Task<ToolOffer> OfferAsync(ChatThread thread, params IToolImplementation[] tools)
     {
         var registry = this.CreateRegistry([new CodeToolSource([..tools, new SearchToolsTool()], [new TestCollection(TRAVEL, ConfidenceLevel.NONE, WEATHER, TRAINS) { SystemPromptInstructions = TRAVEL_RULES }])]);
         var provider = ToolCapableProvider() with { CapabilityOverrides = new() { FunctionCalling = true, ContextWindowTokens = 100 } };
@@ -301,6 +319,11 @@ public sealed class ToolLoadingCallsTests : ToolRegistryTestBase
         // The offer is made before the chat keeps any tool back, as in an answer which reads a mail first:
         //
         var offer = await this.OfferAsync(new ChatThread(), this.WeatherTool(), this.TrainTool());
+        return await this.RunAsync(offer, thread, approval, onStreaming, rounds);
+    }
+
+    private async Task<Run> RunAsync(ToolOffer offer, ChatThread thread, ToolApprovalPolicy approval, Action<ContentText>? onStreaming, params ToolCallingRequestedCall[][] rounds)
+    {
         var answer = new ContentText();
         answer.StreamingEvent = () =>
         {

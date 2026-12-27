@@ -1,3 +1,4 @@
+using AIStudio.Chat.Charts;
 using AIStudio.Tools.RAG;
 
 namespace AIStudio.Provider;
@@ -23,6 +24,17 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     /// of their conversation, cf. ToolCallingLoop. A provider's own stream brings none.
     /// </remarks>
     public IReadOnlyList<SourcePassage> Passages { get; init; } = [];
+
+    /// <summary>
+    /// The charts whose anchors are in the content of this chunk, see ChatChartMarkdown.
+    /// </summary>
+    /// <remarks>
+    /// They travel with their anchors, so that the answer never holds an anchor whose chart came
+    /// later, or a chart whose anchor is missing. Whoever reads only the content gets the table of
+    /// the data, which stands next to each anchor. A provider's own stream brings none; the tool
+    /// calling loop sends them, cf. ToolCallingLoop.
+    /// </remarks>
+    public IReadOnlyList<ChatChart> Charts { get; init; } = [];
 
     /// <summary>
     /// Whether the model was reasoning when this chunk arrived.

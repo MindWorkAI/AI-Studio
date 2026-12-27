@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json.Serialization;
 
+using AIStudio.Chat.Charts;
 using AIStudio.Components;
 using AIStudio.Provider;
 using AIStudio.Settings;
@@ -1139,7 +1140,7 @@ public sealed record ChatThread
             var (contentData, contentType) = block.Content switch
             {
                 ContentImage image => (await image.TryAsBase64(token) is (success: true, { } base64Image) ? base64Image : string.Empty, Tools.ERIClient.DataModel.ContentType.IMAGE),
-                ContentText text => (text.Text, Tools.ERIClient.DataModel.ContentType.TEXT),
+                ContentText text => (ChatChartMarkdown.WithoutAnchors(text.Text), Tools.ERIClient.DataModel.ContentType.TEXT),
                 
                 _ => (string.Empty, Tools.ERIClient.DataModel.ContentType.UNKNOWN),
             };

@@ -1,9 +1,11 @@
+using AIStudio.Chat.Charts;
+
 namespace AIStudio.Chat;
 
 /// <summary>
 /// Cuts the text of a message into the parts the chat renders one by one: Markdown, and the formulas
 /// between $$ or \[ and \] on lines of their own, or in a code block of latex, tex, or math which holds
-/// nothing but a formula, see LatexFormula.
+/// nothing but a formula, see LatexFormula. The chat also gets the charts of an answer, see ChatChartMarkdown.
 /// </summary>
 /// <remarks>
 /// MudMarkdown shows a formula block as code, so a formula block has to leave the Markdown around it for
@@ -43,16 +45,21 @@ internal static class MarkdownRenderPlanner
     public static MarkdownRenderPlan Build(string text)
     {
         var normalized = NormalizeMarkdownForRendering(text);
-        return string.IsNullOrWhiteSpace(normalized) ? MarkdownRenderPlan.EMPTY : Cut(normalized);
+        return string.IsNullOrWhiteSpace(normalized) ? MarkdownRenderPlan.EMPTY : Cut(normalized, findsCharts: true);
     }
 
     /// <summary>
     /// Cuts a text into Markdown and the formulas between it, without changing the text beforehand. An
     /// export finds its formulas this way, so that it knows the same ones as the chat, see MarkdownFormulaBlocks.
     /// </summary>
+    /// <remarks>
+    /// Only the chat shows charts. Everywhere else, the title and the table of a chart are Markdown like any other.
+    /// </remarks>
     /// <param name="text">The text.</param>
     /// <returns>The plan. Its parts cover the whole text, except for the markers around the formulas.</returns>
-    public static MarkdownRenderPlan Cut(string text)
+    public static MarkdownRenderPlan Cut(string text) => Cut(text, findsCharts: false);
+
+    private static MarkdownRenderPlan Cut(string text, bool findsCharts)
     {
         var textSpan = text.AsSpan();
         var segments = new List<MarkdownRenderSegment>();
@@ -106,6 +113,18 @@ internal static class MarkdownRenderPlanner
             if (activeCodeFenceMarker != '\0')
             {
                 lineStart = nextLineStart;
+                continue;
+            }
+
+            if (findsCharts
+                && activeMathBlockFenceType is MathBlockFenceType.NONE
+                && ChatChartMarkdown.TryReadAnchor(trimmedLine, out var chartId)
+                && TryFindChartTable(textSpan, nextLineStart, out var tableStart, out var tableEnd, out var afterTable))
+            {
+                AddMarkdownSegment(markdownSegmentStart, lineStart);
+                segments.Add(new(MarkdownRenderSegmentType.CHART, tableStart, tableEnd - tableStart, lineStart, chartId, nextLineStart));
+                markdownSegmentStart = afterTable;
+                lineStart = afterTable;
                 continue;
             }
 
@@ -193,6 +212,12 @@ internal static class MarkdownRenderPlanner
             start++;
 
         content = content[start..];
+
+        // An answer which starts with a chart starts with its anchor, which is an HTML comment, but no HTML:
+        var firstLineEnd = content.IndexOfAny('\r', '\n');
+        if (ChatChartMarkdown.TryReadAnchor(firstLineEnd < 0 ? content : content[..firstLineEnd], out _))
+            return false;
+
         if (!content.StartsWith(HTML_START_TAG.AsSpan(), StringComparison.Ordinal))
             return false;
 
@@ -249,6 +274,57 @@ internal static class MarkdownRenderPlanner
             end++;
 
         return info[..end];
+    }
+
+    /// <summary>
+    /// Finds the table of a chart below its anchor, see ChatChartMarkdown.ToMarkdown: a few lines with the
+    /// title, then the rows of the table, each starting with a pipe.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="searchStart">Where the line after the anchor starts.</param>
+    /// <param name="tableStart">Where the first row of the table starts.</param>
+    /// <param name="tableEnd">Where the last row of the table ends, before its line break.</param>
+    /// <param name="afterTable">Where the line after the table starts.</param>
+    /// <returns>Whether a table of at least a header and its separator follows the anchor.</returns>
+    private static bool TryFindChartTable(ReadOnlySpan<char> text, int searchStart, out int tableStart, out int tableEnd, out int afterTable)
+    {
+        const int MAX_LINES_BEFORE_TABLE = 3;
+
+        tableStart = -1;
+        tableEnd = -1;
+        afterTable = -1;
+        var linesBeforeTable = 0;
+        var tableRows = 0;
+        for (var lineStart = searchStart; lineStart < text.Length;)
+        {
+            var lineEnd = lineStart;
+            while (lineEnd < text.Length && text[lineEnd] is not '\r' and not '\n')
+                lineEnd++;
+
+            var nextLineStart = lineEnd;
+            if (nextLineStart < text.Length && text[nextLineStart] == '\r')
+                nextLineStart++;
+
+            if (nextLineStart < text.Length && text[nextLineStart] == '\n')
+                nextLineStart++;
+
+            var isTableRow = TrimWhitespace(text[lineStart..lineEnd]).StartsWith('|');
+            if (isTableRow)
+            {
+                if (tableRows == 0)
+                    tableStart = lineStart;
+
+                tableRows++;
+                tableEnd = lineEnd;
+                afterTable = nextLineStart;
+            }
+            else if (tableRows > 0 || ++linesBeforeTable > MAX_LINES_BEFORE_TABLE)
+                break;
+
+            lineStart = nextLineStart;
+        }
+
+        return tableRows >= 2;
     }
 
     /// <summary>

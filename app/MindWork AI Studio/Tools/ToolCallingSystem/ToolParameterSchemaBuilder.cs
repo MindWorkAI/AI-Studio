@@ -83,6 +83,25 @@ public sealed class ToolParameterSchemaBuilder
     }
 
     /// <summary>
+    /// An argument the model always has to pass, as a list of numbers, such as the values of a series.
+    /// </summary>
+    /// <remarks>
+    /// How many entries the list holds is for the tool to check, like everything else a model passes.
+    /// </remarks>
+    public ToolParameterSchemaBuilder RequiredNumberArray(string name, string description)
+    {
+        this.properties[name] = new JsonObject
+        {
+            ["type"] = "array",
+            ["description"] = description,
+            ["items"] = new JsonObject { ["type"] = "number" }
+        };
+
+        this.requiredNames.Add(name);
+        return this;
+    }
+
+    /// <summary>
     /// An argument the model always has to pass, as a list of lists of strings, such as the rows of a table.
     /// </summary>
     /// <remarks>

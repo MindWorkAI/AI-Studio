@@ -32,6 +32,7 @@ public sealed class ToolSearchIndexTests
         ["read_image"] = "Bild lesen",
         ["read_mail"] = "E-Mails lesen",
         ["read_web_page"] = "Webseite lesen",
+        ["render_chart"] = "Diagramme",
         ["search_confluence"] = "Confluence durchsuchen",
         ["search_in_file"] = "In Datei suchen",
         ["search_mails"] = "E-Mails durchsuchen",
@@ -39,6 +40,14 @@ public sealed class ToolSearchIndexTests
         ["transcribe_media"] = "Audio und Video transkribieren",
         ["web_search"] = "Websuche",
         ["write_file"] = "Datei schreiben",
+    };
+
+    /// <summary>
+    /// What the app says about a tool in German, for the tools whose names alone do not hold the words people search for.
+    /// </summary>
+    private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
+    {
+        ["render_chart"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt.",
     };
 
     private ToolSearchIndex index = null!;
@@ -54,7 +63,12 @@ public sealed class ToolSearchIndexTests
         this.index = new ToolSearchIndex(tools.Select(tool =>
         {
             var collection = collections.FirstOrDefault(candidate => candidate.GetDefinition().ToolIds.Contains(tool.Definition.Id));
-            return ToolSearchEntry.Of(tool, collection is null ? null : new(collection.GetDefinition(), collection)) with { DisplayNames = [GERMAN_NAMES[tool.Definition.Id]] };
+            var entry = ToolSearchEntry.Of(tool, collection is null ? null : new(collection.GetDefinition(), collection));
+            return entry with
+            {
+                DisplayNames = [GERMAN_NAMES[tool.Definition.Id]],
+                Descriptions = GERMAN_DESCRIPTIONS.TryGetValue(tool.Definition.Id, out var description) ? [..entry.Descriptions, description] : entry.Descriptions,
+            };
         }));
     }
 
@@ -69,6 +83,12 @@ public sealed class ToolSearchIndexTests
     [TestCase("look at a photo", "read_image")]
     [TestCase("internal wiki of the company", "search_confluence")]
     [TestCase("save source code to disk", "write_file")]
+    [TestCase("draw a chart", "render_chart")]
+    [TestCase("plot a graph", "render_chart")]
+    [TestCase("bar chart of the sales", "render_chart")]
+    [TestCase("pie chart", "render_chart")]
+    [TestCase("visualize the numbers", "render_chart")]
+    [TestCase("heatmap", "render_chart")]
     public void TheBestToolForAnEnglishQueryComesFirst(string query, string expectedToolId)
     {
         Assert.That(this.index.Search(query).FirstOrDefault(), Is.EqualTo(expectedToolId), string.Join(", ", this.index.Search(query)));
@@ -95,6 +115,10 @@ public sealed class ToolSearchIndexTests
     [TestCase("Dokumente erstellen", "create_document")]
     [TestCase("Dateien finden", "find_files")]
     [TestCase("ein Bild auf meinem Rechner lesen", "read_image")]
+    [TestCase("ein Diagramm erstellen", "render_chart")]
+    [TestCase("Zahlen als Balkendiagramm zeigen", "render_chart")]
+    [TestCase("Liniendiagramm der Umsätze", "render_chart")]
+    [TestCase("Kreisdiagramme", "render_chart")]
     public void TheBestToolForAGermanQueryComesFirst(string query, string expectedToolId)
     {
         using (Assert.EnterMultipleScope())

@@ -61,6 +61,19 @@ public sealed class ToolParameterSchemaBuilderTests
     }
 
     [Test]
+    public void ARequiredListOfNumbersIsRequired()
+    {
+        var schema = Built(ToolParameterSchemaBuilder.Create().RequiredNumberArray("data", "The values."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(schema["properties"]!["data"]!["type"]!.GetValue<string>(), Is.EqualTo("array"));
+            Assert.That(schema["properties"]!["data"]!["items"]!["type"]!.GetValue<string>(), Is.EqualTo("number"));
+            Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "data" }));
+        }
+    }
+
+    [Test]
     public void ARequiredListTakesAnyStringAndIsRequired()
     {
         var schema = Built(ToolParameterSchemaBuilder.Create()

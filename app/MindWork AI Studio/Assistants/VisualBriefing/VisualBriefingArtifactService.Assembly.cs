@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
@@ -21,8 +22,8 @@ public sealed partial class VisualBriefingArtifactService
     /// Assembles one self-contained briefing HTML file from validated parts.
     /// </summary>
     /// <remarks>
-    /// Assembly itself is synchronous; the task-based signature exists because callers run it inside
-    /// cancellable pipeline stages.
+    /// Assembly itself is synchronous, apart from reading the chart runtime which a new briefing with
+    /// charts embeds.
     /// </remarks>
     /// <param name="manifest">The briefing manifest.</param>
     /// <param name="request">The validated revision request.</param>
@@ -30,7 +31,7 @@ public sealed partial class VisualBriefingArtifactService
     /// <param name="lockedEChartsScript">An existing chart runtime to reuse, keeping a revision reproducible.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The complete standalone HTML document.</returns>
-    public Task<string> BuildAsync(VisualBriefingManifest manifest, VisualBriefingRevisionRequest request, string? lockedRuntimeScript = null, string? lockedEChartsScript = null, CancellationToken token = default)
+    public async Task<string> BuildAsync(VisualBriefingManifest manifest, VisualBriefingRevisionRequest request, string? lockedRuntimeScript = null, string? lockedEChartsScript = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var data = AddProtectedArtifactData(manifest, request);
@@ -47,9 +48,9 @@ public sealed partial class VisualBriefingArtifactService
         
         var runtimeAIStudioVersion = ExtractRuntimeAIStudioVersion(runtime) ?? throw new InvalidDataException("The AI Studio runtime does not contain a valid originating app version.");
         
-        var echarts = usesCharts ? lockedEChartsScript ?? ECHARTS_SCRIPT.Value : null;
+        var echarts = usesCharts ? lockedEChartsScript ?? await webRootFiles.ReadTextAsync(ECHARTS_PATH) : null;
         if (usesCharts && string.IsNullOrWhiteSpace(echarts))
-            throw new InvalidOperationException("Apache ECharts 6.1.0 common is not available in this AI Studio build.");
+            throw new InvalidOperationException("Apache ECharts is not available in this AI Studio build.");
 
         var exportMetadata = request.ExportMetadataSource;
         var htmlLanguage = GetHtmlLanguage(
@@ -64,7 +65,7 @@ public sealed partial class VisualBriefingArtifactService
         var placeholderDocument = AssembleDocument(exportManifest, htmlLanguage, briefingName, dataJson, template, css, runtime, echarts, csp);
 
         exportManifest.DocumentHash = VisualBriefingHashing.Compute(placeholderDocument);
-        return Task.FromResult(AssembleDocument(exportManifest, htmlLanguage, briefingName, dataJson, template, css, runtime, echarts, csp));
+        return AssembleDocument(exportManifest, htmlLanguage, briefingName, dataJson, template, css, runtime, echarts, csp);
     }
 
     /// <summary>
@@ -288,12 +289,14 @@ public sealed partial class VisualBriefingArtifactService
     /// Defines <c>BuildRuntimeScript</c> for the visual briefing feature.
     /// </summary>
     private static string BuildRuntimeScript(string aiStudioVersion) =>
-        RUNTIME_SCRIPT.Replace(
-            """
-            "__MWAI_AI_STUDIO_VERSION__"
-            """,
-            JsonSerializer.Serialize(aiStudioVersion, JSON_OPTIONS),
-            StringComparison.Ordinal);
+        RUNTIME_SCRIPT
+            .Replace("__MWAI_RUNTIME_VERSION__", VisualBriefingVersions.RUNTIME.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace(
+                """
+                "__MWAI_AI_STUDIO_VERSION__"
+                """,
+                JsonSerializer.Serialize(aiStudioVersion, JSON_OPTIONS),
+                StringComparison.Ordinal);
 
     /// <summary>
     /// Defines <c>ExtractRuntimeAIStudioVersion</c> for the visual briefing feature.
