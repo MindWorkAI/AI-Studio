@@ -16,7 +16,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 /// <param name="contextWindowRoom">Measures the room and counts the text.</param>
 /// <param name="logger">Notes why a document could not be kept.</param>
 /// <param name="getProvenanceStore">Gets the provenance store, or null when there is none; null for the one of the app, see ChatProvenance.GetStoreAsync. Tests pass one of their own.</param>
-public sealed class WebDocumentAttacher(ContextWindowRoom contextWindowRoom, ILogger<WebDocumentAttacher> logger, Func<Task<ProvenanceStoreClient?>>? getProvenanceStore = null)
+public sealed class WebDocumentAttacher(ContextWindowRoom contextWindowRoom, ILogger<WebDocumentAttacher> logger, Func<CancellationToken, Task<ProvenanceStoreClient?>>? getProvenanceStore = null)
 {
     /// <summary>
     /// How many characters of a document are read at most for each token of room.
@@ -32,14 +32,14 @@ public sealed class WebDocumentAttacher(ContextWindowRoom contextWindowRoom, ILo
     /// Measures the room for a whole document in the chat of a call.
     /// </summary>
     /// <param name="context">The context of the call.</param>
-    /// <param name="token">Ends the count when nobody needs it anymore.</param>
+    /// <param name="token">Ends the wait for the store and the count when nobody needs them anymore.</param>
     /// <returns>The tokens a document may take, or why no document can be attached: outside a chat, without a provenance store, without a known context window, or without any room.</returns>
     public async Task<DocumentRoom> MeasureRoomAsync(ToolExecutionContext context, CancellationToken token)
     {
         if (context.ChatThread.RuntimeComponent is not Components.CHAT)
             return DocumentRoom.None(DocumentNotAttachedReason.NOT_A_CHAT);
 
-        if (await this.GetProvenanceStoreAsync() is null)
+        if (await this.GetProvenanceStoreAsync(token) is null)
             return DocumentRoom.None(DocumentNotAttachedReason.NO_PROVENANCE_STORE);
 
         var measured = await contextWindowRoom.MeasureAsync(context, token);
@@ -87,7 +87,7 @@ public sealed class WebDocumentAttacher(ContextWindowRoom contextWindowRoom, ILo
     /// <returns>The staged attachment with its stored text, or null when the document could not be kept.</returns>
     public async Task<ManagedWebDocumentAttachment?> AttachAsync(string downloadedPath, string extension, string sourceAddress, string title, string text, Guid chatId)
     {
-        if (await this.GetProvenanceStoreAsync() is not { } store)
+        if (await this.GetProvenanceStoreAsync(CancellationToken.None) is not { } store)
             return null;
 
         ManagedWebDocumentAttachment? staged = null;
@@ -111,5 +111,5 @@ public sealed class WebDocumentAttacher(ContextWindowRoom contextWindowRoom, ILo
         return null;
     }
 
-    private Task<ProvenanceStoreClient?> GetProvenanceStoreAsync() => (getProvenanceStore ?? ChatProvenance.GetStoreAsync)();
+    private Task<ProvenanceStoreClient?> GetProvenanceStoreAsync(CancellationToken token) => (getProvenanceStore ?? ChatProvenance.GetStoreAsync)(token);
 }

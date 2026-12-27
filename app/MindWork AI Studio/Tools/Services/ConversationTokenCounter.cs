@@ -326,12 +326,13 @@ public sealed class ConversationTokenCounter(RustService rustService, DatabaseCl
     /// Counts a text which a chat received, by its entry in the provenance store.
     /// </summary>
     /// <remarks>
-    /// The entry never changes, so its id is key enough.
+    /// The entry never changes, so its id is key enough. An answer waits for this count as well, e.g.,
+    /// to learn how much a tool may return, so the wait for the store has a limit.
     /// </remarks>
     /// <param name="provider">The configured provider, which decides the tokenizer.</param>
     /// <param name="provenanceId">The id of the entry, or null when there is none.</param>
     /// <param name="token">Ends the counting when nobody needs the answer anymore.</param>
-    /// <returns>The tokens of the text, or null without an entry.</returns>
+    /// <returns>The tokens of the text, or null without an entry or without the store.</returns>
     private async Task<int?> CountStoredTextAsync(Provider provider, Guid? provenanceId, CancellationToken token)
     {
         if (provenanceId is not { } id)
@@ -341,7 +342,9 @@ public sealed class ConversationTokenCounter(RustService rustService, DatabaseCl
         if (this.counted.TryGetValue(key, out var known))
             return known;
 
-        var store = await databaseClientProvider.GetProvenanceStoreAsync(token);
+        if (await databaseClientProvider.TryGetProvenanceStoreAsync(token) is not { } store)
+            return null;
+
         var entries = await store.GetEntriesAsync([id], token);
         if (!entries.TryGetValue(id, out var entry))
             return null;

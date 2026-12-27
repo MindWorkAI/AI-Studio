@@ -18,8 +18,6 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
     private const int MAX_FTS_QUERY_TERMS = 32;
     private const int CHUNK_UPSERT_BATCH_SIZE = 500;
 
-    private static readonly Regex FTS_TOKEN_REGEX = new(@"[\p{L}\p{Nd}_]+", RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
     private readonly string databasePath = databasePath;
     private readonly DbContextOptions<IndexStoreDbContext> dbContextOptions = IndexStoreDbContext.CreateOptions(databasePath);
 
@@ -46,12 +44,18 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
 
             var databasePath = Path.Combine(basePath, DATABASE_FILENAME);
             var client = new SqliteIndexStoreClientImplementation(DATABASE_NAME, databasePath, basePath, string.Empty);
-            await client.InitializeAsync(cancellationToken);
+            await client.InitializeAsync(logger, cancellationToken);
             var version = await client.GetSqliteVersionAsync(cancellationToken);
 
             client = new SqliteIndexStoreClientImplementation(DATABASE_NAME, databasePath, basePath, version);
             client.SetLogger(databaseClientLogger);
             return client;
+        }
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // Nothing is wrong with the store, e.g., when the user stopped an answer which waited for it:
+            logger.LogInformation("Opening the index store ({DatabaseName}) was cancelled. The next access opens it.", DATABASE_NAME);
+            return CreateNoIndexStoreClient(DATABASE_NAME, exception.Message, DatabaseClientStatus.UNAVAILABLE, databaseClientLogger);
         }
         catch (Exception exception)
         {
@@ -757,10 +761,10 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
         }
     }
 
-    private async Task InitializeAsync(CancellationToken token)
+    private async Task InitializeAsync(ILogger logger, CancellationToken token)
     {
         await using var context = this.CreateContext();
-        await IndexStoreSchemaMigrator.MigrateAsync(context, token);
+        await IndexStoreSchemaMigrator.MigrateAsync(context, logger, token);
     }
 
     private async Task<string> GetSqliteVersionAsync(CancellationToken token)
@@ -885,7 +889,7 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
 
     private static string BuildFtsQuery(string query)
     {
-        var terms = FTS_TOKEN_REGEX
+        var terms = SearchTerm()
             .Matches(query)
             .Select(match => match.Value)
             .Where(term => !string.IsNullOrWhiteSpace(term))
@@ -903,4 +907,10 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
         client.SetLogger(databaseClientLogger);
         return client;
     }
+
+    /// <summary>
+    /// A word or a number in the question of a full-text search.
+    /// </summary>
+    [GeneratedRegex(@"[\p{L}\p{Nd}_]+", RegexOptions.CultureInvariant)]
+    private static partial Regex SearchTerm();
 }

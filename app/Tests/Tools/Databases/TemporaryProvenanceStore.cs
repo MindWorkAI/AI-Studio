@@ -31,9 +31,17 @@ internal sealed class TemporaryProvenanceStore(string directory, string database
         Directory.CreateDirectory(directory);
 
         var store = new TemporaryProvenanceStore(directory, Path.Combine(directory, "provenance.sqlite3"));
-        await using var context = store.CreateContext();
-        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, CancellationToken.None);
+        await store.MigrateAsync();
         return store;
+    }
+
+    /// <summary>
+    /// Applies every migration which is still missing, the way the app does when it starts.
+    /// </summary>
+    public async Task MigrateAsync()
+    {
+        await using var context = this.CreateContext();
+        await ProvenanceStoreSchemaMigrator.MigrateAsync(context, NullLogger.Instance, CancellationToken.None);
     }
 
     /// <summary>
@@ -44,6 +52,18 @@ internal sealed class TemporaryProvenanceStore(string directory, string database
         var databases = new DatabaseClientProvider(null!, NullLoggerFactory.Instance);
         var clients = (Dictionary<DatabaseRole, DatabaseClient>)typeof(DatabaseClientProvider).GetField("clients", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(databases)!;
         clients.Add(DatabaseRole.PROVENANCE_STORE, this.Client);
+        return databases;
+    }
+
+    /// <summary>
+    /// Makes a provider of the database clients whose provenance store never opens, as if an earlier
+    /// attempt to open it went on forever.
+    /// </summary>
+    public static DatabaseClientProvider CreateBusyClientProvider()
+    {
+        var databases = new DatabaseClientProvider(null!, NullLoggerFactory.Instance);
+        var locks = (Dictionary<DatabaseRole, SemaphoreSlim>)typeof(DatabaseClientProvider).GetField("locks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(databases)!;
+        locks.Add(DatabaseRole.PROVENANCE_STORE, new SemaphoreSlim(0, 1));
         return databases;
     }
 

@@ -226,7 +226,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         {
             await using var reportingScope = guardService.BeginAction(within, recordInto: answer);
             using var slots = new SemaphoreSlim(MAX_IMAGES_AT_ONCE);
-            var storedTexts = await this.ReadStoredTextsAsync(blocks, reportingScope);
+            var storedTexts = await this.ReadStoredTextsAsync(blocks, reportingScope, token);
             var run = new DescribingRun(thread, hidesModelIdentity ? null : answer, provider.Id, describer, this.RestrictionsForDescribing(provider.GetConfidenceLevel(settingsManager), restrictions, thread.RuntimeComponent), keepsTexts, storedTexts, reportingScope, slots, hidesModelIdentity);
             try
             {
@@ -290,7 +290,7 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         await using var reportingScope = guardService.BeginAction(within);
         var asked = messages.ToHashSet<ContentBlock>(ReferenceEqualityComparer.Instance);
         var blocks = MessagesWithImagesOf(thread);
-        var storedTexts = await this.ReadStoredTextsAsync(blocks.Where(asked.Contains).ToList(), reportingScope);
+        var storedTexts = await this.ReadStoredTextsAsync(blocks.Where(asked.Contains).ToList(), reportingScope, CancellationToken.None);
         var number = 1;
         foreach (var block in blocks)
         {
@@ -349,8 +349,9 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
     /// </remarks>
     /// <param name="blocks">The messages with images.</param>
     /// <param name="reportingScope">The action which reports what the filter removed.</param>
-    /// <returns>The filtered texts by the IDs of their entries. An entry which the store lacks, or cannot read, is missing.</returns>
-    private async Task<IReadOnlyDictionary<Guid, string>> ReadStoredTextsAsync(IReadOnlyList<ContentBlock> blocks, PromptInjectionReportingScope reportingScope)
+    /// <param name="token">Ends the wait for the store and the reading when nobody needs the texts anymore; only then, this throws.</param>
+    /// <returns>The filtered texts by the IDs of their entries. An entry which the store lacks, or cannot read, is missing, and without a store, all are.</returns>
+    private async Task<IReadOnlyDictionary<Guid, string>> ReadStoredTextsAsync(IReadOnlyList<ContentBlock> blocks, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         var filePaths = new Dictionary<Guid, string>();
         foreach (var image in blocks.SelectMany(block => TextOf(block).AttachedImages))
@@ -363,10 +364,13 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
         IReadOnlyDictionary<Guid, ProvenanceEntry> entries;
         try
         {
-            var store = await databaseClientProvider.GetProvenanceStoreAsync(CancellationToken.None);
-            entries = await store.GetEntriesAsync(filePaths.Keys, CancellationToken.None);
+            // The answer waits for this, so never without a limit:
+            if (await databaseClientProvider.TryGetProvenanceStoreAsync(token) is not { } store)
+                return new Dictionary<Guid, string>();
+
+            entries = await store.GetEntriesAsync(filePaths.Keys, token);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Failed to read the stored texts about the attached images. The images are described again instead.");
             return new Dictionary<Guid, string>();
@@ -485,8 +489,10 @@ public sealed class AttachedImageService(SettingsManager settingsManager, ImageD
 
         try
         {
-            // Not cancellable: what the model wrote is what the request sends.
-            var store = await databaseClientProvider.GetProvenanceStoreAsync(CancellationToken.None);
+            // Not cancellable: what the model wrote is what the request sends. The answer waits for this, though, so never without a limit:
+            if (await databaseClientProvider.TryGetProvenanceStoreAsync(CancellationToken.None) is not { } store)
+                return image;
+
             if (description is not null)
             {
                 if (await store.StoreAsync(chatId, ProvenanceKind.ATTACHMENT, description, null, CancellationToken.None) is not { } descriptionId)

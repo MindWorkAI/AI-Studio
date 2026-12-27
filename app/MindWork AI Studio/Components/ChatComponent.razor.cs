@@ -1745,7 +1745,9 @@ public partial class ChatComponent : MSGComponentBase
             if (chat.Draft.GetPreviewedText(attachment.FilePath)?.Version == version)
                 return;
 
-            var store = await this.DatabaseClientProvider.GetProvenanceStoreAsync();
+            if (await this.DatabaseClientProvider.TryGetProvenanceStoreAsync() is not { } store)
+                return;
+
             var provenanceId = await store.StoreAsync(chat.ChatId, ProvenanceKind.ATTACHMENT, text, null, CancellationToken.None);
             if (provenanceId is null)
                 return;
@@ -1814,7 +1816,10 @@ public partial class ChatComponent : MSGComponentBase
 
         try
         {
-            var store = await this.DatabaseClientProvider.GetProvenanceStoreAsync();
+            // Sending a message waits for this, so never without a limit:
+            if (await this.DatabaseClientProvider.TryGetProvenanceStoreAsync() is not { } store)
+                return;
+
             await store.DeleteEntriesAsync(chatId, provenanceIds, CancellationToken.None);
         }
         catch (Exception exception)

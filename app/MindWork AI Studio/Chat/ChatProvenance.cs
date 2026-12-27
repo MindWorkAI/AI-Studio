@@ -97,12 +97,14 @@ public static class ChatProvenance
     /// </summary>
     /// <remarks>
     /// The one way to the store for code which the app's services do not create, such as a chat or a
-    /// message. Components and services get the DatabaseClientProvider injected instead. It never
-    /// throws: there is no store while the app has not started its services, e.g., in a test, or when
-    /// the store is not available. Every caller carries on without it then.
+    /// message. Components and services get the DatabaseClientProvider injected instead, whose
+    /// TryGetProvenanceStoreAsync says how long this waits. It never throws unless it is cancelled:
+    /// there is no store while the app has not started its services, e.g., in a test, or when the
+    /// store is not available or does not open in time. Every caller carries on without it then.
     /// </remarks>
+    /// <param name="token">Ends the wait for the store when nobody needs it anymore.</param>
     /// <returns>The provenance store, or null when there is none.</returns>
-    internal static async Task<ProvenanceStoreClient?> GetStoreAsync()
+    internal static async Task<ProvenanceStoreClient?> GetStoreAsync(CancellationToken token = default)
     {
         try
         {
@@ -111,10 +113,9 @@ public static class ChatProvenance
             if (Program.SERVICE_PROVIDER?.GetService<DatabaseClientProvider>() is not { } databaseClientProvider)
                 return null;
 
-            var store = await databaseClientProvider.GetProvenanceStoreAsync();
-            return store is NoProvenanceStoreClient ? null : store;
+            return await databaseClientProvider.TryGetProvenanceStoreAsync(token);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
         {
             LOGGER.LogWarning(exception, "The provenance store is not available to the chats.");
             return null;

@@ -23,7 +23,7 @@ namespace AIStudio.Tools.PluginSystem.Assistants;
 /// otherwise.
 /// </para>
 /// </remarks>
-public static class DirectChatLauncherLuaWriter
+public static partial class DirectChatLauncherLuaWriter
 {
     private const string PLUGIN_FILE_NAME = "plugin.lua";
 
@@ -38,13 +38,6 @@ public static class DirectChatLauncherLuaWriter
     private const string FALLBACK_CATEGORY = nameof(PluginCategory.COMMON);
     private const string FALLBACK_TARGET_GROUP = nameof(PluginTargetGroup.EVERYONE);
 
-    //
-    // An inline icon or a companion file would be dropped by a canonical rewrite, and neither is
-    // recoverable from the loaded plugin: the icon is kept as a data URL, and companion files are
-    // pulled in by Lua itself.
-    //
-    private static readonly Regex NON_CANONICAL_CONTENT = new(@"\bICON_SVG\b|\brequire\s*\(", RegexOptions.CultureInvariant);
-
     /// <summary>
     /// Whether this plugin is a locally managed launcher whose settings a user may edit at all.
     /// This check reads no files, so it is safe to call while rendering.
@@ -57,7 +50,7 @@ public static class DirectChatLauncherLuaWriter
     /// Whether the current plugin.lua holds nothing a canonical rewrite would throw away.
     /// </summary>
     /// <param name="currentLua">The current plugin.lua content.</param>
-    public static bool IsCanonicalSource(string currentLua) => !string.IsNullOrWhiteSpace(currentLua) && !NON_CANONICAL_CONTENT.IsMatch(currentLua);
+    public static bool IsCanonicalSource(string currentLua) => !string.IsNullOrWhiteSpace(currentLua) && !NonCanonicalContent().IsMatch(currentLua);
 
     /// <summary>
     /// Whether the plugin directory holds a single plugin.lua and no companion Lua files.
@@ -270,4 +263,14 @@ public static class DirectChatLauncherLuaWriter
         .Replace("\r", "\\r", StringComparison.Ordinal)
         .Replace("\n", "\\n", StringComparison.Ordinal)
         .Replace("\t", "\\t", StringComparison.Ordinal);
+
+    /// <summary>
+    /// What a canonical rewrite would drop: an inline icon or a companion file.
+    /// </summary>
+    /// <remarks>
+    /// Neither is recoverable from the loaded plugin: the icon is kept as a data URL, and companion
+    /// files are pulled in by Lua itself.
+    /// </remarks>
+    [GeneratedRegex(@"\bICON_SVG\b|\brequire\s*\(", RegexOptions.CultureInvariant)]
+    private static partial Regex NonCanonicalContent();
 }

@@ -80,7 +80,7 @@ public sealed class ReadWebPageAttachDocumentTests
         this.hasStore = true;
         this.store = await TemporaryProvenanceStore.CreateAsync();
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
-        this.attacher = new WebDocumentAttacher(new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance), NullLogger<WebDocumentAttacher>.Instance, () => Task.FromResult<ProvenanceStoreClient?>(this.hasStore ? this.store.Client : null));
+        this.attacher = new WebDocumentAttacher(new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance), NullLogger<WebDocumentAttacher>.Instance, _ => Task.FromResult<ProvenanceStoreClient?>(this.hasStore ? this.store.Client : null));
         this.log = new LogRecorder();
         this.tool = new ReadWebPageTool(null!, this.guardService, null!, this.log, this.attacher);
     }
@@ -242,6 +242,22 @@ public sealed class ReadWebPageAttachDocumentTests
         var room = await this.attacher.MeasureRoomAsync(this.Context(Chat()), CancellationToken.None);
 
         AssertNoRoom(room, DocumentNotAttachedReason.NO_PROVENANCE_STORE, "Every later request would read the file again.");
+    }
+
+    [Test]
+    public void ACancelledCallDoesNotWaitForTheProvenanceStore()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var waitingAttacher = new WebDocumentAttacher(null!, NullLogger<WebDocumentAttacher>.Instance, async token =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return null;
+        });
+
+        var measuring = waitingAttacher.MeasureRoomAsync(this.Context(Chat()), cancellation.Token);
+        cancellation.Cancel();
+
+        Assert.That(async () => await measuring.WaitAsync(TimeSpan.FromSeconds(20)), Throws.InstanceOf<OperationCanceledException>());
     }
 
     [Test]

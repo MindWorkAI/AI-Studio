@@ -181,6 +181,13 @@ pipeline, how to add a kind of data source, and the rules which are easy to brea
 `DatabaseClientProvider` is the only way to a client. It caches one per role and guards each role
 with its own semaphore, so never construct a client yourself.
 
+**Sending and answering never wait for the provenance store without a limit.** A database which does not
+open must not keep a chat from going on. So everything a message or its answer waits for, components included,
+gets the store through `DatabaseClientProvider.TryGetProvenanceStoreAsync`, which waits ten seconds at most and
+then returns null, and carries on without it. Code which the services do not create, such as a message, asks
+`ChatProvenance.GetStoreAsync`, which ends up there. Only work in the background and code which shows what the
+store holds, such as `SourcePassageView`, may wait for it with `GetProvenanceStoreAsync`.
+
 **Counts in the UI go through `long.CompactCount()` / `int.CompactCount()`** (`Tools/LongExtensions.cs`),
 which shortens anything above 999 to `1.46k` or `4.51M` and formats it with the culture of the
 active language plugin. Storage sizes are the exception: they keep using the byte formatters.

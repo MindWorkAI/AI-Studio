@@ -7,6 +7,11 @@ namespace AIStudio.Tools.Databases;
 
 public sealed class DatabaseClientProvider(RustService rustService, ILoggerFactory loggerFactory) : IDisposable
 {
+    /// <summary>
+    /// How long a chat waits for the provenance store to open before it carries on without it.
+    /// </summary>
+    private static readonly TimeSpan PROVENANCE_STORE_PATIENCE = TimeSpan.FromSeconds(10);
+
     private readonly Dictionary<DatabaseRole, DatabaseClient> clients = new();
     private readonly Dictionary<DatabaseRole, SemaphoreSlim> locks = new();
     private readonly Lock locksLock = new();
@@ -70,6 +75,15 @@ public sealed class DatabaseClientProvider(RustService rustService, ILoggerFacto
             client.Status);
     }
 
+    /// <summary>
+    /// Gets the provenance store and waits for it as long as it takes.
+    /// </summary>
+    /// <remarks>
+    /// For work in the background and for places which only show what the store holds. Whatever sending
+    /// a message or answering it waits for uses TryGetProvenanceStoreAsync instead.
+    /// </remarks>
+    /// <param name="cancellationToken">Ends the wait when nobody needs the store anymore.</param>
+    /// <returns>The provenance store, or a stand-in which stores and finds nothing when it is not available.</returns>
     public async Task<ProvenanceStoreClient> GetProvenanceStoreAsync(CancellationToken cancellationToken = default)
     {
         var client = await this.GetClientAsync(DatabaseRole.PROVENANCE_STORE, cancellationToken);
@@ -80,6 +94,56 @@ public sealed class DatabaseClientProvider(RustService rustService, ILoggerFacto
             client.Name,
             "The configured database client does not support provenance operations.",
             client.Status);
+    }
+
+    /// <summary>
+    /// Gets the provenance store for a chat, which waits for it only so long and then carries on without it.
+    /// </summary>
+    /// <remarks>
+    /// For everything sending a message or answering it waits for: a database which does not open, e.g.,
+    /// because something else locks it, must never keep a chat from going on. Code which the app's
+    /// services do not create, such as a message, gets the store through ChatProvenance.GetStoreAsync,
+    /// which ends up here.
+    /// </remarks>
+    /// <param name="cancellationToken">Ends the wait when nobody needs the store anymore; only then, this throws.</param>
+    /// <returns>The provenance store, or null when it is not available or did not open in time.</returns>
+    public Task<ProvenanceStoreClient?> TryGetProvenanceStoreAsync(CancellationToken cancellationToken = default) => TryOpenProvenanceStoreAsync(this.GetProvenanceStoreAsync, PROVENANCE_STORE_PATIENCE, this.logger, cancellationToken);
+
+    /// <summary>
+    /// Opens the provenance store, but waits for it only so long, and answers every failure with null.
+    /// </summary>
+    /// <remarks>
+    /// On a thread of its own, since SQLite works synchronously behind its async methods: otherwise,
+    /// the limit would only be checked once the database had answered. An attempt nobody waits for
+    /// anymore is cancelled, or it would keep its place in the queue for the store and hold up later
+    /// ones. A migration which began still finishes, see SqliteSchemaMigration, so the next attempt
+    /// opens the store.
+    /// </remarks>
+    /// <param name="openStore">Opens the store.</param>
+    /// <param name="patience">How long to wait.</param>
+    /// <param name="logger">Notes why there is no store.</param>
+    /// <param name="cancellationToken">Ends the wait when nobody needs the store anymore; only then, this throws.</param>
+    /// <returns>The provenance store, or null when it is not available or did not open in time.</returns>
+    internal static async Task<ProvenanceStoreClient?> TryOpenProvenanceStoreAsync(Func<CancellationToken, Task<ProvenanceStoreClient>> openStore, TimeSpan patience, ILogger logger, CancellationToken cancellationToken)
+    {
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var attemptToken = attempt.Token;
+        try
+        {
+            var store = await Task.Run(() => openStore(attemptToken), attemptToken).WaitAsync(patience, cancellationToken);
+            return store is NoProvenanceStoreClient ? null : store;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "The provenance store is not available to the chats.");
+            return null;
+        }
+        finally
+        {
+            // Also when the caller cancelled: the wait may end, and the source be disposed, before the
+            // cancellation reaches the attempt. An attempt which opened the store does not notice it.
+            await attempt.CancelAsync();
+        }
     }
 
     /// <summary>

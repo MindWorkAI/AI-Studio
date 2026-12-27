@@ -1086,7 +1086,7 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     /// <param name="reportingScope">The request this message is part of, which tells the user once about everything filtered out of its attachments, or null when the request has no attachments.</param>
     /// <param name="namesWereReported">Whether the user heard about the names of the attachments before, as for every message but the one the AI answers.</param>
     /// <returns>The text for the AI.</returns>
-    public Task<string> PrepareTextContentForAI(PromptInjectionReportingScope? reportingScope, bool namesWereReported = false) => this.PrepareTextContentForAI(reportingScope, Program.RUST_SERVICE, ChatProvenance.GetStoreAsync, () => Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>(), namesWereReported);
+    public Task<string> PrepareTextContentForAI(PromptInjectionReportingScope? reportingScope, bool namesWereReported = false) => this.PrepareTextContentForAI(reportingScope, Program.RUST_SERVICE, () => ChatProvenance.GetStoreAsync(), () => Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>(), namesWereReported);
 
     /// <summary>
     /// Builds the text the AI gets for this message, with the content of its attached documents and what the request says about its attached images.
