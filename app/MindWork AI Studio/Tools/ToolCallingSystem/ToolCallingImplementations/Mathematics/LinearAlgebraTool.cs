@@ -92,6 +92,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
                                    - Pass exact entries, such as `1/3` or `sqrt(2)`, never rounded ones, such as `0.333`. `vectors` in the result shows how they were read.
                                    - `result` is the exact answer in plain syntax, and `result_latex` the same for your reply, where a vector stands as a column. A `condition` says where the result holds, e.g., `not (a = 0 and b = 0)`; mention it.
                                    - `decimal`, or `decimals` with one for each entry of a vector, comes with a result without variables. Give it with the `digits` returned, never more.
+                                   - A result with more than {{MathLimits.MAX_ENTRIES_SHOWN_IN_FULL}} entries is stored with the chat, and `stored_result` names it by an ID, such as `r1`. The stored result keeps all exact entries and digits. Unless they are whole numbers or have variables, you get no `result`, only `decimals` rounded to {{MathLimits.ROUNDED_DIGITS}} digits.
                                    - `angle` gives the angle in radians, with `degrees` for its decimal in degrees and `degrees_exact` when that is a rational number.
                                    - `verification` says how the result was checked: `proved` for all numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
                                    """,
@@ -166,8 +167,13 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-        var result = await computationService.ComputeAsync(computationToken => Compute(request, logger, computationToken), token);
-        return new ToolExecutionResult { JsonContent = result };
+        var answer = await computationService.ComputeAsync(computationToken => Compute(request, logger, computationToken), token);
+        if (context.CalculationResults is not { } store || !answer.IsWorthStoring)
+            return new() { JsonContent = answer.ToJson() };
+
+        return await store.StoreAsync(answer.ToNewResult(context.ToolCallId), token) is { } stored
+            ? new() { JsonContent = answer.ToJson(stored), StoredResults = [stored] }
+            : new() { JsonContent = answer.ToJson(null, "The result could not be stored, so no ID names it.") };
     }
 
     /// <summary>
@@ -236,28 +242,28 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     }
 
     /// <summary>
-    /// Carries out the operation and writes the result for the model.
+    /// Carries out the operation.
     /// </summary>
     /// <param name="request">The computation, as ReadRequest read it.</param>
     /// <param name="logger">Hears about proofs which contradict the values of the expressions.</param>
     /// <param name="token">The cancellation token of the computation.</param>
-    /// <returns>The result as JSON.</returns>
-    internal static JsonObject Compute(LinearAlgebraRequest request, ILogger logger, CancellationToken token)
+    /// <returns>What the model gets to know, before the result is stored.</returns>
+    internal static LinearAlgebraAnswer Compute(LinearAlgebraRequest request, ILogger logger, CancellationToken token)
     {
         var operationName = OPERATIONS.First(pair => pair.Value == request.Operation).Key;
         IReadOnlyList<Entity>[] vectors = [..request.Vectors.Select((vector, number) => (IReadOnlyList<Entity>)[..vector.Select((entry, index) => VectorEntryReader.Read(entry, $"{VECTORS_ARGUMENT}, entry {index + 1} of vector {number + 1}"))])];
         Entity[] coefficients = [..request.Coefficients.Select((coefficient, index) => VectorEntryReader.Read(coefficient, $"{COEFFICIENTS_ARGUMENT}, entry {index + 1}"))];
-        var json = new JsonObject
+        var question = new JsonObject
         {
             ["operation"] = operationName,
             ["vectors"] = new JsonArray([..vectors.Select((vector, number) => JsonValue.Create(MathFormatting.ToText(MathS.Vector([..vector]), $"Vector {number + 1} as read")))]),
         };
 
         if (coefficients.Length > 0)
-            json["coefficients"] = new JsonArray([..coefficients.Select(coefficient => JsonValue.Create(MathFormatting.ToText(coefficient, "A coefficient as read")))]);
+            question["coefficients"] = new JsonArray([..coefficients.Select(coefficient => JsonValue.Create(MathFormatting.ToText(coefficient, "A coefficient as read")))]);
 
         if (request.Operation is LinearAlgebraOperation.NORM or LinearAlgebraOperation.DISTANCE)
-            json["norm_type"] = NORM_TYPES.First(pair => pair.Value == request.Norm).Key;
+            question["norm_type"] = NORM_TYPES.First(pair => pair.Value == request.Norm).Key;
 
         var issues = new List<string>();
         var domain = coefficients.All(VectorEntryReader.IsReal) && vectors.All(vector => vector.All(VectorEntryReader.IsReal)) ? Domain.Real : Domain.Complex;
@@ -270,12 +276,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
                 issues.Add("The variables stand for real numbers.");
         }
 
-        var result = Compute(request, new VectorAlgebra(domain, issues, logger, token), vectors, coefficients);
-        Write(json, result);
-        if (issues.Count > 0)
-            json["issues"] = new JsonArray([..issues.Select(issue => JsonValue.Create(issue))]);
-
-        return json;
+        return new(operationName, question, Compute(request, new VectorAlgebra(domain, issues, logger, token), vectors, coefficients), issues);
     }
 
     private static VectorResult Compute(LinearAlgebraRequest request, VectorAlgebra algebra, IReadOnlyList<Entity>[] vectors, Entity[] coefficients) => request.Operation switch
@@ -299,31 +300,5 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         var number = Array.FindIndex(vectors, vector => !vector.All(VectorEntryReader.IsReal));
         var index = vectors[number].TakeWhile(VectorEntryReader.IsReal).Count();
         return new($"Entry {index + 1} of vector {number + 1} is '{MathFormatting.ToText(vectors[number][index], "An entry as read")}', which is not real, but the operation '{operationName}' takes real numbers only. For complex ones, a dot product is defined in two ways, with and without conjugation, and lengths, distances, angles, and projections depend on it.");
-    }
-
-    private static void Write(JsonObject json, VectorResult result)
-    {
-        json["result"] = result.Text;
-        json["result_latex"] = result.Latex;
-        if (result.Condition is not null)
-            json["condition"] = MathFormatting.ToText(result.Condition, "The condition of the result");
-
-        if (result.Decimals.Count > 0)
-        {
-            if (result.Value is Entity.Matrix)
-                json["decimals"] = new JsonArray([..result.Decimals.Select(text => JsonValue.Create(text))]);
-            else
-                json["decimal"] = result.Decimals[0];
-
-            json["digits"] = result.Digits;
-        }
-
-        if (result.Degrees is not null)
-            json["degrees"] = result.Degrees;
-
-        if (result.ExactDegrees is not null)
-            json["degrees_exact"] = MathFormatting.ToText(result.ExactDegrees, "The angle in degrees");
-
-        json["verification"] = result.Verification.ResultName;
     }
 }

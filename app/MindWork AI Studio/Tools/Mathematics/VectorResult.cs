@@ -17,9 +17,22 @@ public sealed record VectorResult(Entity Value, string Text, string Latex, Symbo
     public Entity? Condition { get; init; }
 
     /// <summary>
+    /// The exact entries of a vector; empty for a single expression.
+    /// </summary>
+    public IReadOnlyList<Entity> Entries { get; init; } = [];
+
+    /// <summary>
     /// The decimals of the result, one for each entry of a vector; empty when the result has variables or no decimals.
     /// </summary>
     public IReadOnlyList<string> Decimals { get; init; } = [];
+
+    /// <summary>
+    /// The same decimals with MathLimits.ROUNDED_DIGITS significant digits at most.
+    /// </summary>
+    /// <remarks>
+    /// Rounded from the values, not from Decimals: rounding twice may give another last digit.
+    /// </remarks>
+    public IReadOnlyList<string> RoundedDecimals { get; init; } = [];
 
     /// <summary>
     /// How many significant digits every decimal has for certain.

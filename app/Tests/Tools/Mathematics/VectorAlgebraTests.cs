@@ -309,4 +309,17 @@ public sealed class VectorAlgebraTests
             Assert.That(this.issues, Is.Empty);
         }
     }
+
+    [Test]
+    public async Task RoundsTheValueAndNotItsDecimals()
+    {
+        // With 15 digits, the entry reads 0.12345, and half of the last digit of that would round to the even 0.1234:
+        var result = await this.Compute((algebra, vectors) => algebra.Combine(vectors[1], [vectors[0]]), "1/8;0.12345000000000001;12345;1/3+i/7", "1");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Entries, Has.Count.EqualTo(4));
+            Assert.That(result.Decimals, Is.EqualTo(new[] { "0.125", "0.12345", "12345", "0.333333333333333 + 0.142857142857143i" }));
+            Assert.That(result.RoundedDecimals, Is.EqualTo(new[] { "0.125", "0.1235", "12340", "0.3333 + 0.1429i" }));
+        }
+    }
 }
