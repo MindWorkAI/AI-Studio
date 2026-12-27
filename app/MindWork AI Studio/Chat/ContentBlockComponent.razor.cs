@@ -693,6 +693,13 @@ public partial class ContentBlockComponent : MSGComponentBase
             return;
 
         //
+        // An answer is complete shortly before it is rendered as such. Until then, there is no container, and the
+        // browser would get an empty reference. The render which follows brings the container and gets here again.
+        //
+        if (string.IsNullOrEmpty(this.mathContentContainer.Id))
+            return;
+
+        //
         // Remember what the browser shows only when it really got the call: otherwise, a call which was
         // lost while the connection was down would make us skip the math rendering after the reconnect.
         //
