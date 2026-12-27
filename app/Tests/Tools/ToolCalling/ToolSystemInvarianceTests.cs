@@ -95,13 +95,8 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     }
 
     /// <summary>
-    /// Checks that every tool of the app says in sentences what a call is about to do.
+    /// Checks that the rule which the model gets about a tool before it loads it begins the instructions of the tool.
     /// </summary>
-    /// <remarks>
-    /// The default of IToolImplementation.DescribeCallAsync describes nothing, and the confirmation then lists the
-    /// arguments as the model wrote them, which suits a tool from a plugin but nobody who has to decide about a call
-    /// of the app. The test looks at the assembly instead of the list above, so a new tool cannot slip past it.
-    /// </remarks>
     [Test]
     public void EveryRuleBeforeLoadingBeginsTheInstructionsOfItsTool()
     {
@@ -117,6 +112,14 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         }
     }
 
+    /// <summary>
+    /// Checks that every tool of the app says in sentences what a call is about to do.
+    /// </summary>
+    /// <remarks>
+    /// The default of IToolImplementation.DescribeCallAsync describes nothing, and the confirmation then lists the
+    /// arguments as the model wrote them, which suits a tool from a plugin but nobody who has to decide about a call
+    /// of the app. The test looks at the assembly instead of the list above, so a new tool cannot slip past it.
+    /// </remarks>
     [Test]
     public void EveryToolOfTheAppDescribesItsCalls()
     {
