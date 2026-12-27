@@ -102,10 +102,11 @@ public sealed class NumericCheckTests
         }
     }
 
-    [TestCase("1/sqrt(1 - x^2)", "arcsin(x)", NumericCheckOutcome.PASSED, "Beyond x = 1, the root and the arcsine take different branches.")]
-    [TestCase("1/sqrt(a^2 - x^2)", "arcsin(x/abs(a))", NumericCheckOutcome.PASSED, "Real for |x| < |a| only.")]
-    [TestCase("2/sqrt(1 - x^2)", "arcsin(x)", NumericCheckOutcome.FAILED, "It differs where both are real, too.")]
-    [TestCase("1/sqrt(1/100 - x^2)", "arcsin(10*x)", NumericCheckOutcome.NOT_POSSIBLE, "No point lies where it is real.")]
+    [TestCase("1/sqrt(1 - x^2)", "-arcsin(-x)", NumericCheckOutcome.PASSED, "Beyond x = 1, the root and the arcsine take different branches.")]
+    [TestCase("1/sqrt(a^2 - x^2)", "-arcsin(-x/abs(a))", NumericCheckOutcome.PASSED, "Real for |x| < |a| only.")]
+    [TestCase("2/sqrt(1 - x^2)", "-arcsin(-x)", NumericCheckOutcome.FAILED, "It differs where both are real, too.")]
+    [TestCase("1/sqrt(1/100 - x^2)", "arcsin(10*x)", NumericCheckOutcome.PASSED, "No point lies where it is real, but both take the same branch.")]
+    [TestCase("1/sqrt(1/100 - x^2)", "-arcsin(-10*x)", NumericCheckOutcome.NOT_POSSIBLE, "No point lies where it is real.")]
     [TestCase("i*e^(i*x)", "e^(i*x)", NumericCheckOutcome.PASSED, "A function with complex values is checked as well.")]
     [TestCase("2*i*e^(i*x)", "e^(i*x)", NumericCheckOutcome.NOT_POSSIBLE, "Where nothing is real, an error looks like another branch.")]
     [TestCase("1/(x - 1)", "ln(x - 1)", NumericCheckOutcome.PASSED, "Below x = 1, the logarithm is complex, but its derivative is real.")]
