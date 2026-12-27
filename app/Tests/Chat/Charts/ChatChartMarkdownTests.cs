@@ -109,6 +109,20 @@ public sealed class ChatChartMarkdownTests
         Assert.That(markdown, Does.Contain("| März |"), "The decomposed letter arrives composed.");
     }
 
+    [TestCase("2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z", "2026-01-01", TestName = "Dates stand without their time")]
+    [TestCase("2026-03-01T00:00:00+01:00", "2026-04-01T00:00:00+02:00", "2026-03-01", TestName = "Dates stand without their time, also across daylight saving time")]
+    [TestCase("2026-01-01T00:00:00+01:00", "2026-01-01T12:00:00+01:00", "2026-01-01T00:00:00+01:00", TestName = "Times stay as the model wrote them")]
+    public void TheTableHoldsTheTimestamps(string first, string second, string expected)
+    {
+        var markdown = ChatChartMarkdown.ToMarkdown(Chart(spec =>
+        {
+            spec.XAxis = ChatChartAxis.TIME;
+            spec.X = [first, second];
+        }));
+
+        Assert.That(markdown, Does.Contain($"| {expected} | 12 |"));
+    }
+
     [Test]
     public void APipeInALabelKeepsTheTableIntact()
     {

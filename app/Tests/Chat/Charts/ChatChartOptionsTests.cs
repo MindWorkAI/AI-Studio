@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat.Charts;
@@ -10,6 +11,9 @@ namespace AIStudio.Tests.Chat.Charts;
 [TestFixture]
 public sealed class ChatChartOptionsTests
 {
+    private static readonly CultureInfo ENGLISH = CultureInfo.GetCultureInfo("en-US");
+    private static readonly CultureInfo GERMAN = CultureInfo.GetCultureInfo("de-DE");
+
     private static ChatChartSpec Spec(ChatChartType type, Action<ChatChartSpec>? change = null)
     {
         var spec = new ChatChartSpec
@@ -31,7 +35,7 @@ public sealed class ChatChartOptionsTests
         return validation.Spec!;
     }
 
-    private static JsonObject Build(ChatChartSpec spec, bool isDarkMode = false) => ChatChartOptions.Build(spec, ChatChartTheme.For(isDarkMode));
+    private static JsonObject Build(ChatChartSpec spec, bool isDarkMode = false, CultureInfo? culture = null) => ChatChartOptions.Build(spec, ChatChartTheme.For(isDarkMode), culture ?? ENGLISH);
 
     private static IEnumerable<string> Colors(JsonObject option) => option["color"]!.AsArray().Select(color => color!.GetValue<string>());
 
@@ -129,8 +133,99 @@ public sealed class ChatChartOptionsTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(option["xAxis"]!["type"]!.GetValue<string>(), Is.EqualTo("time"));
-            Assert.That(option["series"]![0]!["data"]![0]![0]!.GetValue<string>(), Is.EqualTo("2026-01-01T00:00:00Z"));
+            Assert.That(option["series"]![0]!["data"]![0]![0]!.GetValue<string>(), Is.EqualTo("2026-01-01T00:00:00.000Z"));
             Assert.That(option["series"]![0]!["data"]![0]![1]!.GetValue<double>(), Is.EqualTo(12));
+        }
+    }
+
+    [Test]
+    public void ATimeAxisShowsTheTimesAsTheModelWroteThem()
+    {
+        var option = Build(Spec(ChatChartType.LINE, spec =>
+        {
+            spec.XAxis = ChatChartAxis.TIME;
+            spec.X = ["2026-06-01T00:00:00+02:00", "2026-07-01T00:00:00+02:00", "2026-11-01T00:00:00+01:00"];
+        }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(option["useUTC"]!.GetValue<bool>(), Is.True, "ECharts would convert the times to the time zone of the computer.");
+            Assert.That(
+                option["series"]![0]!["data"]!.AsArray().Select(point => point![0]!.GetValue<string>()),
+                Is.EqualTo(new[] { "2026-06-01T00:00:00.000Z", "2026-07-01T00:00:00.000Z", "2026-11-01T00:00:00.000Z" }));
+        }
+    }
+
+    [TestCase(ChatChartType.BAR)]
+    [TestCase(ChatChartType.STACKED)]
+    public void TheTooltipOfABarNamesItsTime(ChatChartType type)
+    {
+        var times = Build(Spec(type, spec =>
+        {
+            spec.XAxis = ChatChartAxis.TIME;
+            spec.X = ["2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z", "2026-03-01T00:00:00Z"];
+        }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(times["tooltip"]!["trigger"]!.GetValue<string>(), Is.EqualTo("axis"), "Only the tooltip of the axis has the time as its heading.");
+            Assert.That(Build(Spec(type))["tooltip"]!["trigger"]!.GetValue<string>(), Is.EqualTo("item"));
+        }
+    }
+
+    [Test]
+    public void TheTooltipOfAPointNamesItsPlace()
+    {
+        var series = Build(Spec(ChatChartType.SCATTER, spec =>
+        {
+            spec.XAxis = ChatChartAxis.NUMBER;
+            spec.X = ["45", "60.5", "82"];
+            spec.XLabel = "Area in m²";
+        }))["series"]![0]!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(series["dimensions"]!.ToJsonString(), Is.EqualTo(new JsonArray("Area in m²", "million EUR").ToJsonString()));
+            Assert.That(series["encode"]!["tooltip"]!.ToJsonString(), Is.EqualTo("[0,1]"));
+        }
+    }
+
+    [Test]
+    public void TheNumbersFollowTheLanguageOfTheApp()
+    {
+        var bar = Spec(ChatChartType.BAR, spec =>
+        {
+            spec.Highlight = "Q2";
+            spec.Series[0].Data = [12, 15000.5, 9];
+        });
+        var donut = Spec(ChatChartType.DONUT, spec => spec.Series = [new() { Name = "Product A", Data = [1, 1, 2] }]);
+        var heatmap = Spec(ChatChartType.HEATMAP, spec => spec.Series[0].Data = [0.5, 15000.5, 9]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Build(bar, culture: ENGLISH)["series"]![0]!["data"]![1]!["label"]!["formatter"]!.GetValue<string>(), Is.EqualTo("15,000.5"));
+            Assert.That(Build(bar, culture: GERMAN)["series"]![0]!["data"]![1]!["label"]!["formatter"]!.GetValue<string>(), Is.EqualTo("15.000,5"));
+            Assert.That(Build(donut, culture: GERMAN)["series"]![0]!["data"]![0]!["label"]!["formatter"]!.GetValue<string>(), Does.StartWith("{b}\n25,0"));
+            Assert.That(Build(heatmap, culture: GERMAN)["series"]![0]!["data"]![0]!["label"]!["formatter"]!.GetValue<string>(), Is.EqualTo("0,5"));
+            Assert.That(Build(heatmap, culture: GERMAN)["visualMap"]!["text"]!.ToJsonString(), Is.EqualTo("[\"15.000,5\",\"0,5\"]"));
+        }
+    }
+
+    [Test]
+    public void AHeatmapNamesItsTimesInTheLanguageOfTheApp()
+    {
+        var heatmap = Spec(ChatChartType.HEATMAP, spec =>
+        {
+            spec.XAxis = ChatChartAxis.TIME;
+            spec.X = ["2026-01-31T00:00:00Z", "2026-02-28T00:00:00Z", "2026-03-31T00:00:00Z"];
+            spec.Highlight = "2026-02-28T00:00:00Z";
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Build(heatmap, culture: GERMAN)["xAxis"]!["data"]![0]!.GetValue<string>(), Is.EqualTo("31.01.2026"));
+            Assert.That(Build(heatmap, culture: GERMAN)["xAxis"]!["data"]![1]!["value"]!.GetValue<string>(), Is.EqualTo("28.02.2026"));
+            Assert.That(Build(heatmap, culture: ENGLISH)["xAxis"]!["data"]![0]!.GetValue<string>(), Is.EqualTo("1/31/2026"));
         }
     }
 

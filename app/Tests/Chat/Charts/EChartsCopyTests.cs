@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -47,7 +48,7 @@ public sealed partial class EChartsCopyTests
             Series = [new() { Name = "Product A", Data = [12, 15, 9] }],
         });
 
-        var option = ChatChartOptions.Build(validation.Spec!, ChatChartTheme.LIGHT);
+        var option = ChatChartOptions.Build(validation.Spec!, ChatChartTheme.LIGHT, CultureInfo.InvariantCulture);
         Assert.That(SeriesTypes(option), Is.Not.Empty.And.SubsetOf(this.knownNames));
     }
 

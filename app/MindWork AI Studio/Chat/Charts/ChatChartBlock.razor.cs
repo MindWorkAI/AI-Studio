@@ -1,4 +1,5 @@
 using AIStudio.Components;
+using AIStudio.Tools.PluginSystem;
 
 using Microsoft.AspNetCore.Components;
 
@@ -83,7 +84,8 @@ public partial class ChatChartBlock : MSGComponentBase
             return;
 
         var isDarkMode = this.SettingsManager.IsDarkMode;
-        var signature = $"{this.Chart.Id}|{isDarkMode}";
+        var culture = I18N.I.Culture;
+        var signature = $"{this.Chart.Id}|{isDarkMode}|{culture.Name}";
         if (string.Equals(signature, this.lastRenderSignature, StringComparison.Ordinal))
             return;
 
@@ -91,8 +93,8 @@ public partial class ChatChartBlock : MSGComponentBase
         // Remember what the browser shows only when it really got the call: a call which was lost while the
         // connection was down has to be made again after the reconnect.
         //
-        var optionJson = ChatChartOptions.Build(this.Chart.Spec, ChatChartTheme.For(isDarkMode)).ToJsonString();
-        if (!await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, RENDER_FUNCTION, this.plot, optionJson))
+        var optionJson = ChatChartOptions.Build(this.Chart.Spec, ChatChartTheme.For(isDarkMode), culture).ToJsonString();
+        if (!await this.JsRuntime.TryInvokeVoidAsync(this.CircuitState, RENDER_FUNCTION, this.plot, optionJson, culture.Name))
             return;
 
         this.lastRenderSignature = signature;

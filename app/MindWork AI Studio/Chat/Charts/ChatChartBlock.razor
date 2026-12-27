@@ -1,5 +1,6 @@
 @namespace AIStudio.Chat.Charts
 @using AIStudio.Components
+@using AIStudio.Tools.PluginSystem
 @using MudBlazor
 @inherits AIStudio.Components.MSGComponentBase
 
@@ -43,7 +44,7 @@
                 var isHighlight = string.Equals(this.Chart.Spec.X[i], this.Chart.Spec.Highlight, StringComparison.Ordinal);
                 <div class="@(isHighlight ? "chat-chart-kpi chat-chart-kpi-highlight" : "chat-chart-kpi")">
                     <div class="chat-chart-kpi-value">
-                        @ChatChartMarkdown.FormatValue(this.Chart.Spec.Series[0].Data[i])
+                        @ChatChartNumberFormat.Display(this.Chart.Spec.Series[0].Data[i], I18N.I.Culture)
                         @if (this.Chart.Spec.Unit is { } unit)
                         {
                             <span class="chat-chart-kpi-unit">@unit</span>

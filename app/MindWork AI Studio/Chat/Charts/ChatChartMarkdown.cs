@@ -127,10 +127,11 @@ public static class ChatChartMarkdown
         //
         // One row per entry of the x axis:
         //
+        var entries = spec.XAxis is ChatChartAxis.TIME ? ChatChartTimeFormat.ForTheTable(spec.X) : spec.X;
         for (var row = 0; row < spec.X.Count; row++)
         {
             builder.AppendLineLF();
-            builder.Append("| ").Append(Escape(spec.X[row])).Append(" |");
+            builder.Append("| ").Append(Escape(entries[row])).Append(" |");
             foreach (var series in spec.Series)
                 builder.Append(' ').Append(FormatValue(series.Data[row])).Append(" |");
         }

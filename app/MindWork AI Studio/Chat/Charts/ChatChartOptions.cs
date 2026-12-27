@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace AIStudio.Chat.Charts;
@@ -7,7 +8,9 @@ namespace AIStudio.Chat.Charts;
 /// </summary>
 /// <remarks>
 /// The option is plain JSON, without functions, so that it can travel to the browser as it is: labels use
-/// the templates of ECharts, such as {b}. A KPI chart gets no option, see UsesECharts. The rules of the
+/// the templates of ECharts, such as {b}. Numbers and times which only the browser knows, i.e., those of the
+/// axes and the tooltip, get their format there, see chat-chart.js. ECharts shows all times in UTC, so that
+/// they appear as ChatChartTimeFormat gives them. A KPI chart gets no option, see UsesECharts. The rules of the
 /// design system shape the option: hairline grid, no left axis line, at most five ticks, bars rounded only
 /// at their data end, lines of 2 px with markers only on hover, a legend above the plot from two series on,
 /// and the highlight as a band of sun behind its entry, or as a frame of sun around its cells in a heatmap.
@@ -72,12 +75,14 @@ public static class ChatChartOptions
     /// </summary>
     /// <param name="spec">A spec which passed ChatChartValidator.</param>
     /// <param name="theme">The colors for the light or the dark app.</param>
-    public static JsonObject Build(ChatChartSpec spec, ChatChartTheme theme)
+    /// <param name="culture">The culture of the language of the app.</param>
+    public static JsonObject Build(ChatChartSpec spec, ChatChartTheme theme, CultureInfo culture)
     {
         var option = new JsonObject
         {
             ["backgroundColor"] = "transparent",
             ["animationDuration"] = 300,
+            ["useUTC"] = true,
             ["color"] = Strings(theme.Series),
             ["textStyle"] = new JsonObject
             {
@@ -101,7 +106,7 @@ public static class ChatChartOptions
                 throw new ArgumentException("A KPI chart is not drawn with ECharts, see UsesECharts.", nameof(spec));
 
             case ChatChartType.DONUT:
-                BuildDonut(spec, theme, option);
+                BuildDonut(spec, theme, culture, option);
                 break;
 
             case ChatChartType.SCATTER:
@@ -109,11 +114,11 @@ public static class ChatChartOptions
                 break;
 
             case ChatChartType.HEATMAP:
-                BuildHeatmap(spec, theme, option);
+                BuildHeatmap(spec, theme, culture, option);
                 break;
 
             default:
-                BuildCartesian(spec, theme, option);
+                BuildCartesian(spec, theme, culture, option);
                 break;
         }
 
@@ -123,9 +128,12 @@ public static class ChatChartOptions
     private static JsonObject Tooltip(ChatChartSpec spec, ChatChartTheme theme)
     {
         var showsLines = spec.Type is ChatChartType.LINE or ChatChartType.AREA;
+
+        // The tooltip of a single bar names its category, but not its time. The one of the axis has a heading:
+        var showsAxis = showsLines || spec is { Type: ChatChartType.BAR or ChatChartType.STACKED, XAxis: ChatChartAxis.TIME };
         var tooltip = new JsonObject
         {
-            ["trigger"] = showsLines ? "axis" : "item",
+            ["trigger"] = showsAxis ? "axis" : "item",
             ["backgroundColor"] = theme.Forest,
             ["borderWidth"] = 0,
             ["padding"] = new JsonArray(8, 12),
@@ -138,10 +146,10 @@ public static class ChatChartOptions
             ["extraCssText"] = "border-radius: 8px; box-shadow: none;",
         };
 
-        if (showsLines)
+        if (showsAxis)
             tooltip["axisPointer"] = new JsonObject
             {
-                ["type"] = "line",
+                ["type"] = showsLines ? "line" : "none",
                 ["lineStyle"] = new JsonObject { ["color"] = theme.Baseline, ["width"] = 1 },
             };
 
@@ -169,15 +177,15 @@ public static class ChatChartOptions
         ["containLabel"] = true,
     };
 
-    private static JsonObject CategoryAxis(ChatChartSpec spec, ChatChartTheme theme, bool isVertical) => new()
+    private static JsonObject CategoryAxis(IEnumerable<string> categories, string? name, ChatChartTheme theme, bool isVertical) => new()
     {
         ["type"] = "category",
-        ["data"] = Strings(spec.X),
+        ["data"] = Strings(categories),
         ["inverse"] = isVertical,
         ["axisTick"] = new JsonObject { ["show"] = false },
         ["axisLine"] = new JsonObject { ["show"] = !isVertical, ["lineStyle"] = new JsonObject { ["color"] = theme.Baseline } },
         ["axisLabel"] = isVertical ? RowLabel(theme) : AxisLabel(theme),
-        ["name"] = spec.XLabel,
+        ["name"] = name,
         ["nameLocation"] = "middle",
         ["nameGap"] = isVertical ? 0 : 28,
         ["nameTextStyle"] = AxisName(theme),
@@ -222,7 +230,7 @@ public static class ChatChartOptions
         ["align"] = "left",
     };
 
-    private static void BuildCartesian(ChatChartSpec spec, ChatChartTheme theme, JsonObject option)
+    private static void BuildCartesian(ChatChartSpec spec, ChatChartTheme theme, CultureInfo culture, JsonObject option)
     {
         var isHorizontal = spec.Type is ChatChartType.HBAR;
         var isLine = spec.Type is ChatChartType.LINE or ChatChartType.AREA;
@@ -234,7 +242,7 @@ public static class ChatChartOptions
         {
             ChatChartAxis.TIME => TimeOrNumberAxis("time", spec, theme),
             ChatChartAxis.NUMBER => TimeOrNumberAxis("value", spec, theme),
-            _ => CategoryAxis(spec, theme, isVertical: isHorizontal),
+            _ => CategoryAxis(spec.X, spec.XLabel, theme, isVertical: isHorizontal),
         };
 
         //
@@ -249,6 +257,7 @@ public static class ChatChartOptions
         option["yAxis"] = isHorizontal ? xAxis : valueAxis;
 
         var highlightIndex = spec.Highlight is null ? -1 : spec.X.IndexOf(spec.Highlight);
+        var times = spec.XAxis is ChatChartAxis.TIME ? ChatChartTimeFormat.WrittenTimes(spec.X) : [];
         var series = new JsonArray();
         for (var i = 0; i < spec.Series.Count; i++)
         {
@@ -257,7 +266,7 @@ public static class ChatChartOptions
             {
                 ["name"] = spec.Series[i].Name,
                 ["type"] = isLine ? "line" : "bar",
-                ["data"] = SeriesData(spec, spec.Series[i], highlightIndex, isHorizontal, theme),
+                ["data"] = SeriesData(spec, spec.Series[i], times, highlightIndex, isHorizontal, theme, culture),
             };
 
             if (isLine)
@@ -293,14 +302,14 @@ public static class ChatChartOptions
     /// The data of one series: plain values on a category axis, pairs on a time or number axis, and the
     /// highlighted entry with its direct label, the only one of the chart.
     /// </summary>
-    private static JsonArray SeriesData(ChatChartSpec spec, ChatChartSeries series, int highlightIndex, bool isHorizontal, ChatChartTheme theme)
+    private static JsonArray SeriesData(ChatChartSpec spec, ChatChartSeries series, IReadOnlyList<DateTime> times, int highlightIndex, bool isHorizontal, ChatChartTheme theme, CultureInfo culture)
     {
         var data = new JsonArray();
         for (var i = 0; i < series.Data.Count; i++)
         {
             JsonNode value = spec.XAxis switch
             {
-                ChatChartAxis.TIME => new JsonArray(spec.X[i], series.Data[i]),
+                ChatChartAxis.TIME => new JsonArray(ChatChartTimeFormat.ForECharts(times[i]), series.Data[i]),
                 ChatChartAxis.NUMBER => new JsonArray(ChatChartValidator.TryReadNumber(spec.X[i], out var number) ? number : 0, series.Data[i]),
                 _ => JsonValue.Create(series.Data[i]),
             };
@@ -318,6 +327,7 @@ public static class ChatChartOptions
                 {
                     ["show"] = true,
                     ["position"] = isHorizontal ? "right" : "top",
+                    ["formatter"] = ChatChartNumberFormat.Display(series.Data[i], culture),
                     ["color"] = theme.Ink,
                     ["fontSize"] = VALUE_LABEL_FONT_SIZE,
                     ["fontWeight"] = 500,
@@ -388,10 +398,11 @@ public static class ChatChartOptions
         };
     }
 
-    private static void BuildDonut(ChatChartSpec spec, ChatChartTheme theme, JsonObject option)
+    private static void BuildDonut(ChatChartSpec spec, ChatChartTheme theme, CultureInfo culture, JsonObject option)
     {
         var data = new JsonArray();
         var values = spec.Series[0].Data;
+        var total = values.Sum();
         for (var i = 0; i < spec.X.Count; i++)
         {
             var isHighlight = string.Equals(spec.X[i], spec.Highlight, StringComparison.Ordinal);
@@ -400,6 +411,7 @@ public static class ChatChartOptions
                 ["name"] = spec.X[i],
                 ["value"] = values[i],
                 ["selected"] = isHighlight,
+                ["label"] = new JsonObject { ["formatter"] = $"{{b}}\n{ChatChartNumberFormat.DisplayPercentage(values[i] / total, culture)}" },
             });
         }
 
@@ -416,7 +428,6 @@ public static class ChatChartOptions
             ["label"] = new JsonObject
             {
                 ["show"] = true,
-                ["formatter"] = "{b}\n{d} %",
                 ["color"] = theme.Text,
                 ["fontSize"] = VALUE_LABEL_FONT_SIZE,
             },
@@ -442,6 +453,10 @@ public static class ChatChartOptions
             {
                 ["name"] = entry.Name,
                 ["type"] = "scatter",
+
+                // Without these, the tooltip of a point leaves out its place on the x axis:
+                ["dimensions"] = new JsonArray(spec.XLabel ?? "x", spec.Unit ?? "y"),
+                ["encode"] = new JsonObject { ["x"] = 0, ["y"] = 1, ["tooltip"] = new JsonArray(0, 1) },
                 ["symbolSize"] = MARKER_SIZE,
                 ["itemStyle"] = new JsonObject { ["borderColor"] = theme.Plot, ["borderWidth"] = MARK_GAP },
                 ["emphasis"] = new JsonObject { ["focus"] = "series" },
@@ -455,7 +470,7 @@ public static class ChatChartOptions
     /// <summary>
     /// Builds a heatmap, with one ECharts series per row, so that the tooltip of a cell names its row.
     /// </summary>
-    private static void BuildHeatmap(ChatChartSpec spec, ChatChartTheme theme, JsonObject option)
+    private static void BuildHeatmap(ChatChartSpec spec, ChatChartTheme theme, CultureInfo culture, JsonObject option)
     {
         var values = spec.Series.SelectMany(row => row.Data).ToList();
         var min = values.Min();
@@ -466,11 +481,12 @@ public static class ChatChartOptions
         option["grid"] = grid;
 
         var highlightIndex = spec.Highlight is null ? -1 : spec.X.IndexOf(spec.Highlight);
-        var xAxis = CategoryAxis(spec, theme, isVertical: false);
+        var categories = spec.XAxis is ChatChartAxis.TIME ? ChatChartTimeFormat.AsCategories(spec.X, culture) : spec.X;
+        var xAxis = CategoryAxis(categories, spec.XLabel, theme, isVertical: false);
         if (highlightIndex >= 0)
             xAxis["data"]![highlightIndex] = new JsonObject
             {
-                ["value"] = spec.Highlight,
+                ["value"] = categories[highlightIndex],
                 ["textStyle"] = new JsonObject { ["color"] = theme.Ink, ["fontWeight"] = 500 },
             };
 
@@ -502,7 +518,7 @@ public static class ChatChartOptions
             ["itemHeight"] = HEATMAP_SCALE_WIDTH,
 
             // ECharts expects the text at the end of the scale first:
-            ["text"] = new JsonArray(ChatChartMarkdown.FormatValue(max), ChatChartMarkdown.FormatValue(min)),
+            ["text"] = new JsonArray(ChatChartNumberFormat.Display(max, culture), ChatChartNumberFormat.Display(min, culture)),
             ["textStyle"] = new JsonObject { ["color"] = theme.Muted, ["fontSize"] = AXIS_FONT_SIZE },
         };
 
@@ -510,7 +526,7 @@ public static class ChatChartOptions
         // ECharts draws a value even when it is wider than its cell. In a heatmap with many columns, only the
         // colors and the tooltip tell the values:
         //
-        var valueWidth = (values.Max(value => ChatChartMarkdown.FormatValue(value).Length) + 1) * HEATMAP_DIGIT_WIDTH;
+        var valueWidth = (values.Max(value => ChatChartNumberFormat.Display(value, culture).Length) + 1) * HEATMAP_DIGIT_WIDTH;
         var showsValues = valueWidth * spec.X.Count <= HEATMAP_COLUMNS_WIDTH;
 
         var series = new JsonArray();
@@ -523,7 +539,7 @@ public static class ChatChartOptions
                 var cell = new JsonObject
                 {
                     ["value"] = new JsonArray(column, row, value),
-                    ["label"] = new JsonObject { ["color"] = CellTextColor(value, min, max, theme) },
+                    ["label"] = new JsonObject { ["color"] = CellTextColor(value, min, max, theme), ["formatter"] = ChatChartNumberFormat.Display(value, culture) },
                 };
 
                 // A band of sun, as other charts have it, would hide behind the cells:
