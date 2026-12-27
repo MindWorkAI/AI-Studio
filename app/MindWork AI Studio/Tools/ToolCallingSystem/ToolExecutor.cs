@@ -171,12 +171,12 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <param name="requirement">How firmly the call insists on being confirmed with these arguments, see GetCallApprovalRequirementAsync.</param>
     /// <param name="chatThread">The chat the call was made in.</param>
     /// <param name="provider">The provider the call came from.</param>
-    /// <param name="runnableTools">The tools offered in the request of the call.</param>
+    /// <param name="offer">The tools of the answer.</param>
     /// <param name="knownFileContents">What the model knows of the files of the user in this answer.</param>
     /// <param name="recordInto">The answer which lists what the filter removed from the message of a refusal, or null.</param>
     /// <param name="token">The cancellation token of the request.</param>
     /// <returns>The call for the confirmation, or its refusal.</returns>
-    public async Task<ToolCallProposal> ProposeCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ToolApprovalRequirement requirement, ChatThread chatThread, IProvider provider, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools, KnownFileContents knownFileContents, IPromptInjectionRecorder? recordInto, CancellationToken token)
+    public async Task<ToolCallProposal> ProposeCallAsync(ToolDefinition definition, IToolImplementation implementation, string argumentsJson, ToolApprovalRequirement requirement, ChatThread chatThread, IProvider provider, ToolOffer offer, KnownFileContents knownFileContents, IPromptInjectionRecorder? recordInto, CancellationToken token)
     {
         JsonDocument document;
         try
@@ -198,7 +198,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             try
             {
                 CheckMayRun(implementation, chatThread);
-                context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, runnableTools, knownFileContents, reportingScope);
+                context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, offer, knownFileContents, reportingScope);
                 description = await implementation.DescribeCallAsync(document.RootElement, context, token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -302,7 +302,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson, EXECUTION_ARGUMENT_OPTIONS);
-            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, runnableTools: [], knownFileContents);
+            var context = await this.CreateDescriptionContextAsync(definition, chatThread, provider, ToolOffer.EMPTY, knownFileContents);
             return ToolApprovalRules.StricterOf(requirement, await implementation.GetCallApprovalRequirementAsync(document.RootElement, context, token));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -323,7 +323,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
     /// <summary>
     /// What a tool needs to describe a call, to say what the user may change about it, or whether it has to be confirmed by itself.
     /// </summary>
-    private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools, KnownFileContents knownFileContents, PromptInjectionReportingScope? reportingScope = null)
+    private async Task<ToolCallDescriptionContext> CreateDescriptionContextAsync(ToolDefinition definition, ChatThread chatThread, IProvider provider, ToolOffer offer, KnownFileContents knownFileContents, PromptInjectionReportingScope? reportingScope = null)
     {
         var settingsManager = Program.SERVICE_PROVIDER.GetRequiredService<SettingsManager>();
         return new ToolCallDescriptionContext
@@ -332,7 +332,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             Provider = provider,
             ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
             MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
-            OfferedToolDefinitions = runnableTools.Select(tool => tool.Definition).ToList(),
+            OfferedToolDefinitions = offer.Tools.Select(tool => tool.Definition).ToList(),
             KnownFileContents = knownFileContents,
             SettingsManager = settingsManager,
             SettingsValues = await toolSettingsService.GetSettingsAsync(definition),
@@ -381,7 +381,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         string toolCallId,
         string toolName,
         string argumentsJson,
-        IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools,
+        ToolOffer offer,
         IProvider provider,
         ChatThread chatThread,
         int order,
@@ -392,14 +392,14 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         KnownFileContents? knownFileContents = null,
         CancellationToken token = default)
     {
-        var runnableTool = runnableTools.FirstOrDefault(x => x.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
+        var runnableTool = offer.Find(toolName);
         Dictionary<string, string> formattedArguments = [];
         var traceArgumentsJson = string.Empty;
         try
         {
             using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(argumentsJson) ? "{}" : argumentsJson);
-            formattedArguments = FormatArguments(document.RootElement, runnableTool.Implementation);
-            traceArgumentsJson = WriteTraceArgumentsJson(document.RootElement, runnableTool.Implementation);
+            formattedArguments = FormatArguments(document.RootElement, runnableTool?.Implementation);
+            traceArgumentsJson = WriteTraceArgumentsJson(document.RootElement, runnableTool?.Implementation);
         }
 
         // The latter for a text which ends in the middle of a character, see FormatTraceArguments:
@@ -419,7 +419,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             toolName,
             toolCallId);
         var stopwatch = Stopwatch.StartNew();
-        if (runnableTool.Definition is null || runnableTool.Implementation is null)
+        if (runnableTool is null)
         {
             var error = this.CreateError(toolName);
             logger.LogWarning("Completed tool execution. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.BLOCKED);
@@ -465,7 +465,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 ChatThread = chatThread,
                 Provider = provider,
                 ProviderSettings = providerSettings ?? AIStudio.Settings.Provider.NONE,
-                OfferedToolDefinitions = runnableTools.Select(tool => tool.Definition).ToList(),
+                OfferedToolDefinitions = offer.Tools.Select(tool => tool.Definition).ToList(),
                 KnownFileContents = knownFileContents ?? new(),
                 ToolCallId = toolCallId,
                 SettingsManager = settingsManager,

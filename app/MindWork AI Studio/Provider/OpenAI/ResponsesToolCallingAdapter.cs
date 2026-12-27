@@ -14,7 +14,7 @@ namespace AIStudio.Provider.OpenAI;
 /// back for the next one, reasoning items included, or the API refuses to continue.
 /// </remarks>
 public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> baseInput, IDictionary<string, object> apiParameters,
-    IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools,
+    ToolOffer offer,
     Func<ResponsesAPIRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync) : IToolCallingProviderAdapter
 {
     private readonly List<object> internalItems = [];
@@ -27,7 +27,7 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, IList<object> b
     /// <summary>
     /// The tools offered to the model: our local functions.
     /// </summary>
-    private readonly IList<object> offeredTools = runnableTools.Select(x => (object)ProviderToolAdapters.ToResponsesTool(x.Definition)).ToList();
+    private readonly IList<object> offeredTools = offer.ToolsAtStart.Select(x => (object)ProviderToolAdapters.ToResponsesTool(x.Definition)).ToList();
 
     /// <inheritdoc />
     public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)

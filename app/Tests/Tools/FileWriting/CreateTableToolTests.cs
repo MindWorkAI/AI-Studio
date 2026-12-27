@@ -123,7 +123,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
         var adjustment = await tool.GetCallAdjustmentAsync(DescribedToolCall.Arguments(Arguments("Neu.csv", ROWS).ToJsonString()), DescribedToolCall.Context(chatThread: this.chat, knownFileContents: this.known));
 
         var adjusted = await adjustment!.ApplyAsync(archive);
-        var outcome = await this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_TABLE_TOOL_ID, adjusted.ArgumentsJson!, [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.ALWAYS);
+        var outcome = await this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_TABLE_TOOL_ID, adjusted.ArgumentsJson!, OfferOf(tool), new NoProvider(), this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.ALWAYS);
 
         using (Assert.EnterMultipleScope())
         {
@@ -843,7 +843,7 @@ public sealed class CreateTableToolTests : ToolRegistryTestBase
     private async Task<ToolCallOutcome> CallAsync(string name, string rows, string? ifExists = null, string columns = """[{"name":"Artikel","type":"text"},{"name":"Preis €","type":"number"}]""", ToolApprovalRequirement confirmed = ToolApprovalRequirement.EVERY_CALL, string? sheet = null, string? inputs = null)
     {
         var tool = this.CreateTool();
-        var outcome = await this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_TABLE_TOOL_ID, Arguments(name, rows, ifExists, columns, sheet, inputs).ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed, knownFileContents: this.known);
+        var outcome = await this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_TABLE_TOOL_ID, Arguments(name, rows, ifExists, columns, sheet, inputs).ToJsonString(), OfferOf(tool), new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed, knownFileContents: this.known);
         this.known.AddFinishedCall(outcome.KnownFileContents);
         return outcome;
     }

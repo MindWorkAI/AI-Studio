@@ -78,6 +78,11 @@ public abstract class ToolRegistryTestBase
     /// <param name="registry">Where the executor reads the minimum provider confidence of a tool; when left out, a registry without tools.</param>
     protected ToolExecutor CreateToolExecutor(RustService? runtime = null, ILogger<ToolExecutor>? logger = null, ToolRegistry? registry = null) => new(this.CreateToolSettingsService(), registry ?? this.CreateRegistry(), new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), logger ?? NullLogger<ToolExecutor>.Instance);
 
+    /// <summary>
+    /// Offers the given tools to a model right away, as they are defined.
+    /// </summary>
+    protected static ToolOffer OfferOf(params IToolImplementation[] tools) => ToolOffer.Direct([..tools.Select(tool => new RunnableTool(tool.GetDefinition(), tool))]);
+
     protected ToolResolutionContext ContextFor(AIStudio.Settings.Provider provider) => new()
     {
         Provider = provider,

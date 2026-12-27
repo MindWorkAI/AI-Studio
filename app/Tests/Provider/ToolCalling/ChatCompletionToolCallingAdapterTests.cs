@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
+using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -244,9 +245,9 @@ public sealed class ChatCompletionToolCallingAdapterTests
             async (systemPrompt, _, tools) => new ChatCompletionAPIRequest("model-a", [systemPrompt, ..await thread.Blocks.BuildMessagesUsingNestedImageUrlAsync(provider)], true) { Tools = tools },
             new TextMessage("You are a helpful assistant.", "system"),
             new Dictionary<string, object>(),
-            [],
+            ToolOffer.EMPTY,
+            false,
             true,
-            [],
             (request, streamEnd, token) =>
             {
                 sent.Add(request);
@@ -359,9 +360,9 @@ public sealed class ChatCompletionToolCallingAdapterTests
             (_, _, tools) => Task.FromResult(new ChatCompletionAPIRequest("model-a", [], true) { Tools = tools }),
             new TextMessage("You are a helpful assistant.", "system"),
             new Dictionary<string, object>(),
-            [],
+            ToolOffer.EMPTY,
+            false,
             mayAskForSequentialToolCalls,
-            [],
             (request, streamEnd, token) =>
             {
                 sent(request);

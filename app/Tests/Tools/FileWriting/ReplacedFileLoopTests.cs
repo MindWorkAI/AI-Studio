@@ -135,7 +135,7 @@ public sealed class ReplacedFileLoopTests : ToolRegistryTestBase
         var context = new ToolCallingLoopContext
         {
             ChatThread = thread,
-            RunnableTools = [(readFile.GetDefinition(), readFile), (writeFile.GetDefinition(), writeFile)],
+            Offer = OfferOf(readFile, writeFile),
             ToolExecutor = this.CreateToolExecutor(),
             Provider = new NoProvider(),
             CurrentAssistantContent = answer,

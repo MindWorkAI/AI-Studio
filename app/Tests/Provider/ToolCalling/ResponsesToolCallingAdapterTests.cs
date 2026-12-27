@@ -3,6 +3,7 @@ using System.Text.Json;
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Tests.Serialization;
+using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tests.Provider.ToolCalling;
 
@@ -242,7 +243,7 @@ public sealed class ResponsesToolCallingAdapterTests
     private static ResponsesToolCallingAdapter Adapter(params string[][] rounds)
     {
         var nextRound = 0;
-        return new(new Model("gpt-5", null), [], new Dictionary<string, object>(), [], (_, streamEnd, token) => ScriptedStream.Lines(rounds[nextRound++], streamEnd, token));
+        return new(new Model("gpt-5", null), [], new Dictionary<string, object>(), ToolOffer.EMPTY, (_, streamEnd, token) => ScriptedStream.Lines(rounds[nextRound++], streamEnd, token));
     }
 
     /// <summary>
@@ -258,7 +259,7 @@ public sealed class ResponsesToolCallingAdapterTests
         List<object> baseInput = [new TextMessage("You are a helpful assistant.", "developer"), new TextMessage("How is the weather?", "user")];
 
         // The adapter only reads how the tool is defined and never runs it:
-        return new(new Model("gpt-5", null), baseInput, apiParameters, [(JsonSampleRequests.Tool(), null!)], (request, streamEnd, token) =>
+        return new(new Model("gpt-5", null), baseInput, apiParameters, ToolOffer.Direct([new(JsonSampleRequests.Tool(), null!)]), (request, streamEnd, token) =>
         {
             requests.Add(JsonSerializer.Serialize(request, ProviderJsonOptions.OPTIONS));
             return ScriptedStream.Lines(rounds[nextRound++], streamEnd, token);

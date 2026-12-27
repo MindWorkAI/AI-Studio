@@ -992,6 +992,16 @@ public sealed class ToolRegistry
     }
 
     /// <summary>
+    /// What a request offers the model, see ToolOffer.
+    /// </summary>
+    /// <param name="context">The request being prepared.</param>
+    /// <param name="selectedToolIds">The tools or collections selected for the request.</param>
+    /// <param name="mayRunTools">Whether the request may run tools at all, as its caller decides.</param>
+    /// <param name="token">The cancellation token of the request.</param>
+    /// <returns>The offer, empty when the request offers no tool.</returns>
+    public async Task<ToolOffer> GetOfferAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default) => ToolOffer.Direct(await this.GetRunnableToolsAsync(context, selectedToolIds, mayRunTools, token));
+
+    /// <summary>
     /// The tools a request offers the model, each with the function it offers in this request.
     /// </summary>
     /// <remarks>
@@ -1008,7 +1018,7 @@ public sealed class ToolRegistry
     /// <param name="mayRunTools">Whether the request may run tools at all, as its caller decides.</param>
     /// <param name="token">The cancellation token of the request.</param>
     /// <returns>The runnable tools, with their definitions as offered in this request.</returns>
-    public async Task<IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)>> GetRunnableToolsAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default)
+    public async Task<IReadOnlyList<RunnableTool>> GetRunnableToolsAsync(ToolResolutionContext context, IEnumerable<string> selectedToolIds, bool mayRunTools, CancellationToken token = default)
     {
         var provider = context.Provider;
         var component = context.Component;
@@ -1046,7 +1056,7 @@ public sealed class ToolRegistry
             .ToList();
 
         var outboundDataRestriction = context.ChatThread.RequiredOutboundDataRestriction.Restriction;
-        var candidates = new List<(ToolDefinition Definition, IToolImplementation Implementation)>(definitions.Count);
+        var candidates = new List<RunnableTool>(definitions.Count);
         foreach (var definition in definitions)
         {
             var check = await this.CheckToolAsync(snapshot, definition, providerConfidence, outboundDataRestriction);
@@ -1056,7 +1066,7 @@ public sealed class ToolRegistry
             switch (check)
             {
                 case { BlockReason: ToolOfferBlockReason.NONE, Implementation: { } implementation }:
-                    candidates.Add((definition, implementation));
+                    candidates.Add(new RunnableTool(definition, implementation));
                     break;
 
                 case { BlockReason: ToolOfferBlockReason.TOOL_SWITCHED_OFF }:
@@ -1095,12 +1105,12 @@ public sealed class ToolRegistry
         //
         var resolutionContext = context with { CandidateToolIds = candidates.Select(candidate => candidate.Definition.Id).ToHashSet(StringComparer.Ordinal) };
 
-        var result = new List<(ToolDefinition, IToolImplementation)>(candidates.Count);
+        var result = new List<RunnableTool>(candidates.Count);
         foreach (var (definition, implementation) in candidates)
         {
             var toolContext = resolutionContext with { MinimumProviderConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, definition.Id).ConfidenceLevel };
             if (await this.ResolveAsync(definition, implementation, toolContext, token) is { } offeredDefinition)
-                result.Add((offeredDefinition, implementation));
+                result.Add(new RunnableTool(offeredDefinition, implementation));
         }
 
         return result;

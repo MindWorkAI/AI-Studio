@@ -1,9 +1,13 @@
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Models;
 using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
 using AIStudio.Provider.OpenAI;
+using AIStudio.Tools.ToolCallingSystem;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Provider.ToolCalling;
 
@@ -215,14 +219,16 @@ public sealed class AnthropicStopReasonTests
     /// <param name="rounds">The payloads of each round.</param>
     private static AnthropicToolCallingAdapter Adapter(List<string> requests, params string[][] rounds) => new(
         new Model("claude-test", null),
+        ModelProfile.UNKNOWN,
         [new TextMessage("How is the weather?", "user")],
         "You are a helpful assistant.",
         1024,
         new Dictionary<string, object>(),
-        [],
+        ToolOffer.EMPTY,
         (request, streamEnd, token) =>
         {
             requests.Add(JsonSerializer.Serialize(request, ProviderJsonOptions.OPTIONS));
             return ScriptedStream.Lines(rounds[requests.Count - 1], streamEnd, token);
-        });
+        },
+        NullLogger.Instance);
 }

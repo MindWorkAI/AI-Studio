@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using AIStudio.Models;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
@@ -16,10 +17,16 @@ namespace AIStudio.Provider.Anthropic;
 /// provider hard to support before the loop and the wire format were separated — it is now the
 /// only thing this class is about.
 /// </remarks>
-public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageBase> baseMessages, string systemPrompt, int maxTokens,
-    IDictionary<string, object> apiParameters, IList<AnthropicTool> offeredTools,
-    Func<ChatRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync) : IToolCallingProviderAdapter
+public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile modelProfile, IList<IMessageBase> baseMessages, string systemPrompt, int maxTokens,
+    IDictionary<string, object> apiParameters, ToolOffer offer,
+    Func<ChatRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync,
+    ILogger logger) : IToolCallingProviderAdapter
 {
+    /// <summary>
+    /// The tools of every request of this conversation, each as strict as the model allows.
+    /// </summary>
+    private readonly IList<AnthropicTool> offeredTools = OfferTools(chatModel, modelProfile, offer, logger);
+
     private readonly List<IMessageBase> internalMessages = [];
     private readonly List<AnthropicToolResultContent> pendingToolResults = [];
     private readonly List<string> recordedRequestTexts = [];
@@ -63,8 +70,8 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
             System = systemPrompt,
             MaxTokens = maxTokens,
             Stream = true,
-            Tools = offeredTools.Count > 0 ? offeredTools : null,
-            ToolChoice = !mayCallTools && offeredTools.Count > 0 ? AnthropicToolChoice.NONE : null,
+            Tools = this.offeredTools.Count > 0 ? this.offeredTools : null,
+            ToolChoice = !mayCallTools && this.offeredTools.Count > 0 ? AnthropicToolChoice.NONE : null,
 
             // A tool choice from the settings of the provider holds only while the model may call tools. From a copy,
             // because the parameters serve every round:
@@ -159,5 +166,16 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
         //
         if (!string.IsNullOrWhiteSpace(content))
             this.recordedRequestTexts.Add(content);
+    }
+
+    private static IList<AnthropicTool> OfferTools(Model chatModel, ModelProfile modelProfile, ToolOffer offer, ILogger logger)
+    {
+        var tools = offer.ToolsAtStart.Select(tool => ProviderToolAdapters.ToAnthropicTool(tool.Definition)).ToList();
+        var offeredTools = AnthropicStrictToolBudget.Apply(tools, modelProfile.StrictTools);
+        var toolsBeyondLimits = tools.Zip(offeredTools).Where(x => x.First.Strict && !x.Second.Strict).Select(x => x.Second.Name).ToList();
+        if (toolsBeyondLimits.Count > 0)
+            logger.LogInformation("The selected tools exceed what the model '{ChatModelId}' allows in strict mode. These tools go out without it: {ToolNames}.", chatModel.Id, string.Join(", ", toolsBeyondLimits));
+
+        return offeredTools;
     }
 }

@@ -358,17 +358,17 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // refused before anybody was asked, so a model cannot try forever. A tool which
                     // is not runnable here needs no confirmation, since the executor refuses it anyway:
                     //
-                    var (definition, implementation) = FindRunnableTool(context, call.ToolName);
-                    var approval = implementation is null
+                    var tool = context.Offer.Find(call.ToolName);
+                    var approval = tool is null
                         ? ToolCallApproval.NOT_NEEDED
-                        : await context.ApproveToolCallAsync(definition, implementation, call.ArgumentsJson, token);
+                        : await context.ApproveToolCallAsync(tool.Definition, tool.Implementation, call.ArgumentsJson, token);
 
-                    var withoutRun = implementation is null
+                    var withoutRun = tool is null
                         ? null
                         : approval switch
                         {
-                            { Refusal: { } refusal } => context.ToolExecutor.CreateRefusedResult(call.CallId, definition, implementation, call.ArgumentsJson, toolCallCount, refusal),
-                            { DeclinedMessage: { } declinedMessage } => context.ToolExecutor.CreateDeclinedResult(call.CallId, definition, implementation, call.ArgumentsJson, toolCallCount, declinedMessage, approval.Decision),
+                            { Refusal: { } refusal } => context.ToolExecutor.CreateRefusedResult(call.CallId, tool.Definition, tool.Implementation, call.ArgumentsJson, toolCallCount, refusal),
+                            { DeclinedMessage: { } declinedMessage } => context.ToolExecutor.CreateDeclinedResult(call.CallId, tool.Definition, tool.Implementation, call.ArgumentsJson, toolCallCount, declinedMessage, approval.Decision),
                             _ => null,
                         };
 
@@ -396,7 +396,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                             call.CallId,
                             call.ToolName,
                             changedArgumentsJson ?? call.ArgumentsJson,
-                            context.RunnableTools,
+                            context.Offer,
                             context.Provider,
                             context.ChatThread,
                             toolCallCount,
@@ -411,7 +411,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // The answer keeps saying that the user allowed what the tool sent:
                     outcome.Trace.Approval = approval.Decision;
 
-                    var resultForModel = changedArgumentsJson is null ? outcome.Content : ToolApprovalRules.WithArgumentsChangedByUser(ToolExecutor.DescribeChangedArguments(changedArgumentsJson, implementation), outcome.Content);
+                    var resultForModel = changedArgumentsJson is null ? outcome.Content : ToolApprovalRules.WithArgumentsChangedByUser(ToolExecutor.DescribeChangedArguments(changedArgumentsJson, tool?.Implementation), outcome.Content);
                     toolResultCharacterCount += outcome.ResultBudgetCharacters + resultForModel.Length - outcome.Content.Length;
                     context.KeepAttachmentsFromTools(outcome.Attachments);
                     context.KnownFileContents.Add(outcome.KnownFileContents);
@@ -477,8 +477,5 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         return needsSeparator;
     }
 
-    private static string GetDisplayName(ToolCallingLoopContext context, string toolName) => FindRunnableTool(context, toolName).Implementation?.GetDisplayName() ?? toolName;
-
-    private static (ToolDefinition Definition, IToolImplementation Implementation) FindRunnableTool(ToolCallingLoopContext context, string toolName) => context.RunnableTools
-            .FirstOrDefault(tool => tool.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
+    private static string GetDisplayName(ToolCallingLoopContext context, string toolName) => context.Offer.Find(toolName)?.Implementation.GetDisplayName() ?? toolName;
 }

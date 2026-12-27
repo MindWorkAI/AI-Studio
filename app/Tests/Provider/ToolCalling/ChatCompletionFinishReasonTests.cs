@@ -3,6 +3,7 @@ using System.Text.Json;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
+using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -204,9 +205,9 @@ public sealed class ChatCompletionFinishReasonTests
         (_, _, tools) => Task.FromResult(new ChatCompletionAPIRequest("model-a", [], true) { Tools = tools }),
         new TextMessage("You are a helpful assistant.", "system"),
         new Dictionary<string, object>(),
-        [],
+        ToolOffer.EMPTY,
+        false,
         true,
-        [],
         (request, streamEnd, token) =>
         {
             requests.Add(JsonSerializer.Serialize(request, ProviderJsonOptions.OPTIONS));

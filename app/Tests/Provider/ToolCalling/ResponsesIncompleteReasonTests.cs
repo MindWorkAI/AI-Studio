@@ -3,6 +3,7 @@ using System.Text.Json;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
+using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tests.Provider.ToolCalling;
 
@@ -159,7 +160,7 @@ public sealed class ResponsesIncompleteReasonTests
         new Model("test-model", null),
         [],
         new Dictionary<string, object>(),
-        [],
+        ToolOffer.EMPTY,
         (request, streamEnd, token) =>
         {
             requests.Add(JsonSerializer.Serialize(request, ProviderJsonOptions.OPTIONS));

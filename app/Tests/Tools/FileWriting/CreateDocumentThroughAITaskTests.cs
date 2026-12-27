@@ -304,6 +304,6 @@ public sealed class CreateDocumentThroughAITaskTests : ToolRegistryTestBase
     private Task<ToolCallOutcome> CallAsync(string content)
     {
         var tool = this.CreateTool();
-        return this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, Arguments(content).ToJsonString(), [(tool.GetDefinition(), tool)], this.provider, this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.EVERY_CALL);
+        return this.CreateToolExecutor(this.filteringService).ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, Arguments(content).ToJsonString(), OfferOf(tool), this.provider, this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.EVERY_CALL);
     }
 }

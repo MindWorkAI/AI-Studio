@@ -407,7 +407,7 @@ public sealed class CreateDocumentFromTemplateTests : ToolRegistryTestBase
             arguments["if_exists"] = ifExists;
 
         var tool = this.CreateTool();
-        var outcome = await this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, arguments.ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.EVERY_CALL, knownFileContents: this.known);
+        var outcome = await this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, arguments.ToJsonString(), OfferOf(tool), new NoProvider(), this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.EVERY_CALL, knownFileContents: this.known);
         this.known.AddFinishedCall(outcome.KnownFileContents);
         return outcome;
     }

@@ -721,7 +721,7 @@ public sealed class ToolCallingLoopTests
     private static ToolCallingLoopContext CreateContext() => new()
     {
         ChatThread = new(),
-        RunnableTools = [],
+        Offer = ToolOffer.EMPTY,
         ToolExecutor = new(null!, null!, null!, NullLogger<ToolExecutor>.Instance),
         Provider = new NoProvider(),
         CurrentAssistantContent = null,

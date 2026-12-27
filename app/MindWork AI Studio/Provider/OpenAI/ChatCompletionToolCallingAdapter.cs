@@ -16,8 +16,7 @@ namespace AIStudio.Provider.OpenAI;
 public sealed class ChatCompletionToolCallingAdapter<TRequest>(
     Func<TextMessage, IDictionary<string, object>, IList<object>?, Task<TRequest>> requestFactory,
     TextMessage systemPrompt, IDictionary<string, object> apiParameters,
-    IList<object> providerTools, bool mayAskForSequentialToolCalls,
-    IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools,
+    ToolOffer offer, bool enforcesStrictToolSchemas, bool mayAskForSequentialToolCalls,
     Func<ChatCompletionAPIRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync,
     Func<ServerSentEvent, IList<ISource>> readSources,
     ILogger logger)
@@ -32,6 +31,11 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
     /// The arguments an invalid call goes back with when its own arguments may not go back.
     /// </summary>
     private const string EMPTY_ARGUMENTS = "{}";
+
+    /// <summary>
+    /// The tools offered to the model.
+    /// </summary>
+    private readonly IList<object> offeredTools = offer.ToolsAtStart.Select(x => (object)ProviderToolAdapters.ToChatCompletionTool(x.Definition, enforcesStrictToolSchemas)).ToList();
 
     private readonly List<IMessageBase> internalMessages = [];
     private readonly List<string> recordedRequestTexts = [];
@@ -50,7 +54,7 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
                 Content = $"{systemPrompt.Content}\n\n{finalResponseInstruction}",
             };
 
-        ChatCompletionAPIRequest requestDtoBase = await requestFactory(requestSystemPrompt, apiParameters, mayCallTools ? providerTools : null);
+        ChatCompletionAPIRequest requestDtoBase = await requestFactory(requestSystemPrompt, apiParameters, mayCallTools ? this.offeredTools : null);
         var requestDto = requestDtoBase with
         {
             Messages = [..requestDtoBase.Messages, ..this.internalMessages],
@@ -193,9 +197,7 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
             // that rule decides below whether a name may go back at all.
             //
             var trimmedFunctionName = returnedFunctionName?.Trim();
-            var canonicalName = runnableTools
-                .Select(x => x.Definition.Function.Name)
-                .FirstOrDefault(x => x.Equals(trimmedFunctionName, StringComparison.Ordinal));
+            var canonicalName = trimmedFunctionName is null ? null : offer.Find(trimmedFunctionName)?.Definition.Function.Name;
 
             if (canonicalName is not null && !canonicalName.Equals(returnedFunctionName, StringComparison.Ordinal))
                 logger.LogWarning("Canonicalized tool call function name '{ReturnedFunctionName}' to '{CanonicalFunctionName}'.", returnedFunctionName, canonicalName);

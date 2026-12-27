@@ -96,11 +96,11 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         var registry = this.CreateRegistry(tool);
         var executor = this.CreateToolExecutor(registry: registry);
 
-        await executor.ExecuteAsync("call-1", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 1);
+        await executor.ExecuteAsync("call-1", TOOL_ID, "{}", OfferOf(tool), new NoProvider(), new ChatThread(), order: 1);
         var defaultMinimum = seenMinimum;
 
         registry.SetMinimumProviderConfidence(TOOL_ID, ConfidenceLevel.HIGH);
-        await executor.ExecuteAsync("call-2", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 2);
+        await executor.ExecuteAsync("call-2", TOOL_ID, "{}", OfferOf(tool), new NoProvider(), new ChatThread(), order: 2);
 
         using (Assert.EnterMultipleScope())
         {
@@ -239,7 +239,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         Exception error = status is ToolInvocationTraceStatus.BLOCKED ? new ToolExecutionBlockedException(message, SUSPICIOUS_PASSAGE) : new ArgumentException(message);
         var tool = new TestTool(Definition()) { Describe = (_, _) => throw error, ResultFiltering = ToolResultFiltering.BY_HOST };
 
-        var proposal = await this.CreateToolExecutor(rustService).ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], new KnownFileContents(), answer, CancellationToken.None);
+        var proposal = await this.CreateToolExecutor(rustService).ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), OfferOf(tool), new KnownFileContents(), answer, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -263,7 +263,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             },
         };
 
-        await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], new KnownFileContents(), answer, CancellationToken.None);
+        await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), OfferOf(tool), new KnownFileContents(), answer, CancellationToken.None);
 
         Assert.That(seenScope?.Recorder, Is.SameAs(answer), "What the tool removes would never show up below the answer.");
     }
@@ -786,7 +786,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         var answer = new ContentText();
         var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = $"The service answered: {SUSPICIOUS_PASSAGE}" }) { ResultFiltering = ToolResultFiltering.BY_HOST };
 
-        await this.CreateToolExecutor(rustService).ExecuteAsync("call-1", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 1, recordInto: answer);
+        await this.CreateToolExecutor(rustService).ExecuteAsync("call-1", TOOL_ID, "{}", OfferOf(tool), new NoProvider(), new ChatThread(), order: 1, recordInto: answer);
 
         Assert.That(answer.PromptInjections.Select(record => record.Source), Is.EqualTo(new[] { PromptInjectionSource.ToolResult(tool.GetDisplayName()) }));
     }
@@ -874,7 +874,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         };
 
         var thread = new ChatThread();
-        var proposal = await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", ToolApprovalRequirement.ALWAYS, thread, new NoProvider(), [(tool.GetDefinition(), tool)], new KnownFileContents(), null, CancellationToken.None);
+        var proposal = await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", ToolApprovalRequirement.ALWAYS, thread, new NoProvider(), OfferOf(tool), new KnownFileContents(), null, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -1016,7 +1016,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         return new()
         {
             ChatThread = thread,
-            RunnableTools = [(tool.GetDefinition(), tool)],
+            Offer = OfferOf(tool),
             ToolExecutor = this.CreateToolExecutor(),
             Provider = new NoProvider(),
             CurrentAssistantContent = answer,
@@ -1030,14 +1030,14 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     private Task<ToolCallOutcome> Execute(TestTool tool, ChatThread thread, string argumentsJson = "{}", RustService? runtime = null, ILogger<ToolExecutor>? logger = null, CancellationToken token = default)
     {
         var executor = this.CreateToolExecutor(runtime, logger);
-        return executor.ExecuteAsync("call-1", TOOL_ID, argumentsJson, [(tool.GetDefinition(), tool)], new NoProvider(), thread, order: 1, token: token);
+        return executor.ExecuteAsync("call-1", TOOL_ID, argumentsJson, OfferOf(tool), new NoProvider(), thread, order: 1, token: token);
     }
 
     /// <summary>
     /// Prepares a call of the test tool for its confirmation.
     /// </summary>
     private Task<ToolCallProposal> Propose(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null, CancellationToken token = default) =>
-        this.CreateToolExecutor(logger: logger).ProposeCallAsync(tool.GetDefinition(), tool, argumentsJson, ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), [(tool.GetDefinition(), tool)], new KnownFileContents(), null, token);
+        this.CreateToolExecutor(logger: logger).ProposeCallAsync(tool.GetDefinition(), tool, argumentsJson, ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), OfferOf(tool), new KnownFileContents(), null, token);
 
     /// <summary>
     /// Describes a call of the test tool which the user is asked about.

@@ -243,7 +243,7 @@ public sealed class AttachmentsFromToolsTests
     private static ToolCallingLoopContext Context(ChatThread chat, ContentText? answer) => new()
     {
         ChatThread = chat,
-        RunnableTools = [],
+        Offer = ToolOffer.EMPTY,
         ToolExecutor = new(null!, null!, null!, NullLogger<ToolExecutor>.Instance),
         Provider = new NoProvider(),
         CurrentAssistantContent = answer,
