@@ -311,7 +311,7 @@ public sealed class AISrcSelWithRetCtxVal : IRagProcess
     /// change nothing.<br/><br/>
     /// The answer which follows does not offer the web search any more: the request reads the
     /// restriction from this very thread when it puts its tools together, after this process, see
-    /// ToolRegistry.GetRunnableToolsAsync.
+    /// ToolRegistry.GetOfferAsync.
     /// </remarks>
     /// <param name="chatThread">The chat thread.</param>
     /// <param name="selectedDataSources">The data sources searched.</param>

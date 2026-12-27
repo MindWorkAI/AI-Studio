@@ -76,6 +76,18 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
         true);
 
     /// <summary>
+    /// Whether the model searches its tools when the selected ones would take too much of its context window.
+    /// </summary>
+    /// <remarks>
+    /// When this is off, every request brings all selected tools along. Somebody may want that for a model which
+    /// does not get along with the search. How much is too much, see ToolSearchRules.
+    /// </remarks>
+    public bool UseToolSearch { get; set; } = ManagedConfiguration.Register(
+        configSelection,
+        x => x.UseToolSearch,
+        true);
+
+    /// <summary>
     /// The tool collections an organization switched off.
     /// </summary>
     /// <remarks>

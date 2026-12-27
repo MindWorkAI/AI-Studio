@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -11,7 +12,7 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// IToolImplementation.ResolveFunctionAsync. Semantic Search, for instance, reads the data sources
 /// of the chat and describes exactly those which this provider may search.<br/><br/>
 /// A record, so whoever adds to a request copies it with all it holds, see
-/// ToolRegistry.GetRunnableToolsAsync, and a property added later is not lost on the way.
+/// ToolRegistry.GetOfferAsync, and a property added later is not lost on the way.
 /// </remarks>
 public sealed record ToolResolutionContext
 {
@@ -36,7 +37,7 @@ public sealed record ToolResolutionContext
     /// <remarks>
     /// The provider of the request reached it already. It is there for a tool which hands what it reads to another
     /// model, such as Read Image, and stays out of the request when no such model may see it. Filled for each tool by
-    /// ToolRegistry.GetRunnableToolsAsync.
+    /// ToolRegistry.GetOfferAsync.
     /// </remarks>
     public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 
@@ -51,10 +52,24 @@ public sealed record ToolResolutionContext
     /// </summary>
     /// <remarks>
     /// Lets a tool word its instructions after the other tools of the request: a rule about a tool
-    /// the model does not get would only confuse it. Filled by ToolRegistry.GetRunnableToolsAsync.
+    /// the model does not get would only confuse it. Filled by ToolRegistry.GetOfferAsync.
     /// A candidate may still offer nothing in the end, see IToolImplementation.ResolveFunctionAsync.
     /// </remarks>
     public IReadOnlySet<string>? CandidateToolIds { get; init; }
+
+    /// <summary>
+    /// Whether the model has to load most tools of this request before it can call them.
+    /// </summary>
+    /// <remarks>
+    /// The candidates are within its reach all the same, so a rule about another tool still holds. A tool cannot rely on
+    /// the instructions of another one, though, since the model may never load that one. Filled by ToolRegistry.GetOfferAsync.
+    /// </remarks>
+    public bool SearchesTools { get; init; }
+
+    /// <summary>
+    /// The tools a search reaches in this request. Only Search Tools asks for them, and gets them last of all tools.
+    /// </summary>
+    public IReadOnlyList<ToolSearchEntry> SearchableTools { get; init; } = [];
 
     /// <summary>
     /// Whether this request may offer the given tool as well.

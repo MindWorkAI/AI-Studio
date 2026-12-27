@@ -28,11 +28,12 @@ internal static class FileWritingInstructions
                                          """;
 
     /// <summary>
-    /// Whether the request offers a tool of the collection, whose section then holds the shared rules.
+    /// Whether the model surely gets a tool of the collection, whose section then holds the shared rules.
     /// </summary>
     /// <remarks>
-    /// Without the candidates, nobody knows, and rules which stand there twice are better than none.
+    /// Without the candidates, nobody knows, and rules which stand there twice are better than none. The same holds when
+    /// the model searches its tools: it may load Create Table alone.
     /// </remarks>
     /// <param name="context">The request.</param>
-    internal static bool ComeWithTheCollection(ToolResolutionContext context) => context.CandidateToolIds is { } candidateToolIds && FileWritingToolCollection.TOOL_IDS.Any(candidateToolIds.Contains);
+    internal static bool ComeWithTheCollection(ToolResolutionContext context) => !context.SearchesTools && context.CandidateToolIds is { } candidateToolIds && FileWritingToolCollection.TOOL_IDS.Any(candidateToolIds.Contains);
 }

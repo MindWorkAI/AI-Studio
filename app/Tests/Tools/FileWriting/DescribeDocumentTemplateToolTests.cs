@@ -195,7 +195,7 @@ public sealed class DescribeDocumentTemplateToolTests : ToolRegistryTestBase
     private Task<ToolCallOutcome> CallAsync(string template)
     {
         var tool = this.CreateTool();
-        return this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID, new JsonObject { ["template"] = template }.ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), new AIStudio.Chat.ChatThread(), order: 1);
+        return this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID, new JsonObject { ["template"] = template }.ToJsonString(), OfferOf(tool), new NoProvider(), new AIStudio.Chat.ChatThread(), order: 1);
     }
 
     private async Task AddTemplateAsync(string name, string fileName, Stream template)

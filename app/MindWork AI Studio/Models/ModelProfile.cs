@@ -110,6 +110,15 @@ public readonly record struct ModelProfile
     public SystemPromptRole SystemPromptRole { get; init; }
 
     /// <summary>
+    /// How the model gets a further tool in the middle of an answer.
+    /// </summary>
+    /// <remarks>
+    /// Stated by the rules of Claude and of the newer GPT models alone, and unknown for everything
+    /// else: the tool then goes to the end of the list of tools.
+    /// </remarks>
+    public ToolLoading ToolLoading { get; init; }
+
+    /// <summary>
     /// Whether the model has every one of the given capabilities.
     /// </summary>
     /// <remarks>

@@ -135,7 +135,7 @@ public sealed class ReplacedFileLoopTests : ToolRegistryTestBase
         var context = new ToolCallingLoopContext
         {
             ChatThread = thread,
-            RunnableTools = [(readFile.GetDefinition(), readFile), (writeFile.GetDefinition(), writeFile)],
+            Offer = OfferOf(readFile, writeFile),
             ToolExecutor = this.CreateToolExecutor(),
             Provider = new NoProvider(),
             CurrentAssistantContent = answer,
@@ -186,5 +186,7 @@ public sealed class ReplacedFileLoopTests : ToolRegistryTestBase
 
         /// <inheritdoc />
         public void RecordToolResult(string callId, string content, bool isError = false) => this.RecordedResults.Add(content);
+
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.RecordedResults.Add(content);
     }
 }

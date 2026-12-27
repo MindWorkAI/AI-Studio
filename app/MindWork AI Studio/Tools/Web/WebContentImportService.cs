@@ -241,6 +241,12 @@ public sealed class WebContentImportService(
             logger.LogWarning("Could not load the web content from '{ProvidedUrl}', because the server could not be reached. Reason={Reason}", request.Url, exception.Reason);
             return new(request.Url, markdown, WebContentImportIssue.LOAD_FAILED, exception.Message);
         }
+        catch (WebPageUnsupportedContentTypeException exception)
+        {
+            // And an address which leads to something else than a page, such as a PDF:
+            logger.LogWarning("Could not load the web content from '{ProvidedUrl}', because it is neither a web page nor a text. Reason={Reason}", request.Url, exception.Message);
+            return new(request.Url, markdown, WebContentImportIssue.LOAD_FAILED, exception.Message);
+        }
         catch (Exception exception)
         {
             logger.LogWarning(exception, "Could not load the web content from '{ProvidedUrl}'.", request.Url);

@@ -72,7 +72,8 @@ internal static class ToolResultHostFilter
 
         //
         // Every property of ToolExecutionResult, see its remarks, but the attachments: the filter never
-        // saw their text, so ToolExecutor.DiscardAttachments drops them before.
+        // saw their text, so ToolExecutor.DiscardAttachments drops them before. Such a tool loads no
+        // other tools either.
         //
         return new ToolExecutionResult
         {

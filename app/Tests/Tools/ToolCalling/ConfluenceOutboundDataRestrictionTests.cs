@@ -82,7 +82,7 @@ public sealed class ConfluenceOutboundDataRestrictionTests : ToolRegistryTestBas
         }) { OutboundData = ToolOutboundData.THIRD_PARTY_QUERIES };
 
         var executor = this.CreateToolExecutor();
-        var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", [(webSearch.GetDefinition(), webSearch)], new NoProvider(), ChatAfterASearch(), order: 1);
+        var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", OfferOf(webSearch), new NoProvider(), ChatAfterASearch(), order: 1);
 
         using (Assert.EnterMultipleScope())
         {

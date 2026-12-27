@@ -27,6 +27,9 @@ public static class ModelCorpus
     /// </summary>
     private static readonly CorpusEntry[] OPEN_AI_ENTRIES =
     [
+        new(OPEN_AI, "gpt-6.3-astra", NAMED_BY_A_RULE),
+        new(OPEN_AI, "gpt-6.2-sol", NAMED_BY_A_RULE),
+        new(OPEN_AI, "gpt-6.1-terra", NAMED_BY_A_RULE),
         new(OPEN_AI, "gpt-6-astra", NAMED_BY_A_RULE),
         new(OPEN_AI, "gpt-6-astra-mini", NAMED_BY_A_RULE),
         new(OPEN_AI, "gpt-6-sol", NAMED_BY_NO_RULE),

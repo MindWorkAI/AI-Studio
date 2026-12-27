@@ -35,6 +35,7 @@ public sealed class ModelRuleBuilder(string patternText, ModelRuleKind ruleKind,
     private ImageLimits? images;
     private StrictToolLimits? strictTools;
     private SystemPromptRole? systemPromptRole;
+    private ToolLoading? toolLoading;
 
     /// <summary>
     /// The text this rule answers for, before anything was stated about it.
@@ -257,6 +258,17 @@ public sealed class ModelRuleBuilder(string patternText, ModelRuleKind ruleKind,
     }
 
     /// <summary>
+    /// How the model gets a further tool in the middle of an answer.
+    /// </summary>
+    /// <param name="loading">The way the model takes it.</param>
+    /// <returns>The rule, to go on stating.</returns>
+    public ModelRuleBuilder ToolLoading(ToolLoading loading)
+    {
+        this.toolLoading = loading;
+        return this;
+    }
+
+    /// <summary>
     /// Takes everything the rule stated before this one and goes on from there.
     /// </summary>
     /// <returns>The rule, to go on stating.</returns>
@@ -374,6 +386,7 @@ public sealed class ModelRuleBuilder(string patternText, ModelRuleKind ruleKind,
         Images = this.images ?? basis?.Images,
         StrictTools = this.strictTools ?? basis?.StrictTools,
         SystemPromptRole = this.systemPromptRole ?? basis?.SystemPromptRole,
+        ToolLoading = this.toolLoading ?? basis?.ToolLoading,
     };
 
     private ModelRuleBuilder MatchingAs(MatchKind kind)

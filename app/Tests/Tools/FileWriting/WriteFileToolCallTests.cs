@@ -88,7 +88,7 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
         await File.WriteAllTextAsync(Path.Combine(this.writeFolder, "Notiz.md"), "alt");
         var tool = this.CreateTool();
         var readFile = new TestTool(Definition(ToolSelectionRules.READ_FILE_TOOL_ID));
-        (ToolDefinition, IToolImplementation)[] offered = isReadingOffered ? [(tool.GetDefinition(), tool), (readFile.GetDefinition(), readFile)] : [(tool.GetDefinition(), tool)];
+        var offered = isReadingOffered ? OfferOf(tool, readFile) : OfferOf(tool);
 
         var outcome = await this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.WRITE_FILE_TOOL_ID, """{"path":"Ablage/Notiz.md","content":"neu","if_exists":"overwrite"}""", offered, new NoProvider(), this.chat, order: 1, confirmedRequirement: ToolApprovalRequirement.EVERY_CALL);
 
@@ -182,6 +182,6 @@ public sealed class WriteFileToolCallTests : ToolRegistryTestBase
     private Task<ToolCallOutcome> CallAsync(JsonObject arguments, ToolApprovalRequirement confirmed)
     {
         var tool = this.CreateTool();
-        return this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.WRITE_FILE_TOOL_ID, arguments.ToJsonString(), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed);
+        return this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.WRITE_FILE_TOOL_ID, arguments.ToJsonString(), OfferOf(tool), new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed);
     }
 }

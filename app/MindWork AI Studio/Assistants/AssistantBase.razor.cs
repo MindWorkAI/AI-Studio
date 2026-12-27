@@ -1244,13 +1244,14 @@ public abstract partial class AssistantBase<TSettings> : AssistantLowerBase wher
             //
             // A chat of its own, so it starts without the tools the user allowed for the rest of this assistant: a
             // set shared with the thread of the assistant would carry what the user allows in the chat back into
-            // the assistant, and the other way round:
+            // the assistant, and the other way round. The same holds for the tools the model loaded:
             //
             var convertedChatThread = this.WithChatSystemPrompt(this.ConvertToChatThread with
             {
                 SelectedProvider = this.ProviderSettings.Id,
                 ApprovedToolCollectionIds = new(StringComparer.Ordinal),
                 ApprovedToolIds = new(StringComparer.Ordinal),
+                LoadedToolIds = [],
             });
 
             //

@@ -1569,7 +1569,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         if (toolRegistry is not null && toolExecutor is not null)
         {
             var providerSettings = this.CreateSettingsProvider(chatModel);
-            var runnableTools = await toolRegistry.GetRunnableToolsAsync(
+            var offer = await toolRegistry.GetOfferAsync(
                 new ToolResolutionContext
                 {
                     Provider = providerSettings,
@@ -1584,13 +1584,12 @@ public abstract class BaseProvider : IProvider, ISecretId
             systemPrompt = new TextMessage
             {
                 Role = systemPromptRole,
-                Content = chatThread.PrepareSystemPrompt(settingsManager, runnableTools.Select(x => x.Definition)),
+                Content = chatThread.PrepareSystemPrompt(settingsManager, offer.ToolsAtStart.Select(x => x.Definition)),
             };
 
-            if (runnableTools.Count > 0)
+            if (!offer.IsEmpty)
             {
-                var adapter = new ChatCompletionToolCallingAdapter<TRequest>(requestFactory, systemPrompt, apiParameters,
-                    runnableTools.Select(x => (object)ProviderToolAdapters.ToChatCompletionTool(x.Definition, enforcesStrictToolSchemas)).ToList(), mayAskForSequentialToolCalls, runnableTools,
+                var adapter = new ChatCompletionToolCallingAdapter<TRequest>(requestFactory, systemPrompt, apiParameters, offer, enforcesStrictToolSchemas, mayAskForSequentialToolCalls,
                     (requestDto, streamEnd, requestToken) => this.StreamChatCompletionRequest(requestDto, providerName, requestPath, requestedSecret, requestHeadersAction, streamEnd, requestToken),
                     ChatCompletionSourceReader.Read<TDelta, TAnnotation>,
                     this.logger);
@@ -1599,7 +1598,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                 var loopContext = new ToolCallingLoopContext
                 {
                     ChatThread = chatThread,
-                    RunnableTools = runnableTools,
+                    Offer = offer,
                     ToolExecutor = toolExecutor,
                     Provider = this,
                     ProviderSettings = providerSettings,

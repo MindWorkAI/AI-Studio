@@ -29,7 +29,7 @@ internal static class ScriptedAnswer
         var context = new ToolCallingLoopContext
         {
             ChatThread = new(),
-            RunnableTools = [],
+            Offer = ToolOffer.EMPTY,
             ToolExecutor = new(null!, null!, null!, NullLogger<ToolExecutor>.Instance),
             Provider = new NoProvider(),
             CurrentAssistantContent = null,

@@ -78,6 +78,21 @@ public interface IToolCallingProviderAdapter
     public void RecordToolResult(string callId, string content, bool isError = false);
 
     /// <summary>
+    /// Records the result of one call which loaded tools, so that the model knows them from the next round on.
+    /// </summary>
+    /// <remarks>
+    /// Takes the place of RecordToolResult for this call. How the tools reach the model is the
+    /// adapter's business as well: some models take a longer list of tools in the middle of an
+    /// answer, while others refuse it, or forget what they thought before, see ToolLoading.<br/><br/>
+    /// Whatever the adapter changes, a request it sent before is still the beginning of the next
+    /// one for a model which checks that.
+    /// </remarks>
+    /// <param name="callId">The ID of the call this result belongs to.</param>
+    /// <param name="content">What the model should read about the tools.</param>
+    /// <param name="loadedTools">The tools which the model did not know before, at least one, as ToolOffer.Load returned them.</param>
+    public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools);
+
+    /// <summary>
     /// The texts which everything recorded so far adds to the request of every following round.
     /// </summary>
     /// <remarks>
@@ -86,6 +101,7 @@ public interface IToolCallingProviderAdapter
     /// those; what the Responses API additionally demands back -- its reasoning items -- never
     /// passes through the loop at all, and a conversation whose largest part is invisible is the
     /// very thing this is here to rule out.<br/><br/>
+    /// The definitions of loaded tools are missing here: ToolOffer.ToolsInContext knows them.<br/><br/>
     /// These texts exist for as long as the adapter does, which is one streaming call. Nothing of
     /// this reaches the next request the user sends: the accumulated conversation goes away with
     /// the adapter.

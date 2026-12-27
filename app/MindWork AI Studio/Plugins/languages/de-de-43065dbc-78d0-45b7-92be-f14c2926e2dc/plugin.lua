@@ -12357,6 +12357,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1725856265
 -- Icon
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1759955728"] = "Symbol"
 
+-- The AI needs a description of every tool it may use. Many tools therefore leave less room for your conversation, above all with small models. When enabled, the AI gets a search in this case and loads the tools it needs. It only finds tools you selected, and with a few tools, nothing changes. Disable this when your model does not get along with the search.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1936464454"] = "Die KI benötigt eine Beschreibung jedes Werkzeugs, das sie verwenden darf. Viele Werkzeuge lassen deshalb weniger Platz für Ihr Gespräch, vor allem bei kleinen Modellen. Wenn diese Option aktiviert ist, erhält die KI bei vielen Werkzeugen eine Suche und lädt die Werkzeuge, die sie benötigt. Die Suche findet nur Werkzeuge, die Sie ausgewählt haben. Bei wenigen Werkzeugen ändert sich nichts. Deaktivieren Sie diese Option, wenn Ihr Modell mit der Suche nicht zurechtkommt."
+
+-- The AI needs a description of every tool it may use. Many tools therefore leave less room for your conversation, above all with small models. When enabled, the AI gets a search in this case and loads the tools it needs. It only finds tools you selected, and with a few tools, nothing changes. Disable this when your model does not get along with the search.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1936464454::INFORMAL"] = "Die KI benötigt eine Beschreibung jedes Werkzeugs, das sie verwenden darf. Viele Werkzeuge lassen deshalb weniger Platz für dein Gespräch, vor allem bei kleinen Modellen. Wenn diese Option aktiviert ist, erhält die KI bei vielen Werkzeugen eine Suche und lädt die Werkzeuge, die sie benötigt. Die Suche findet nur Werkzeuge, die du ausgewählt hast. Bei wenigen Werkzeugen ändert sich nichts. Deaktiviere diese Option, wenn dein Modell mit der Suche nicht zurechtkommt."
+
 -- Allow a tool for the rest of the chat or for the assistant?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1942977831"] = "Ein Werkzeug für den restlichen Chat bzw. den Assistenten erlauben?"
 
@@ -12368,6 +12374,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2076919763
 
 -- You confirm the calls of this tool before they run.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2076919763::INFORMAL"] = "Du bestätigst die Aufrufe dieses Werkzeugs, bevor sie ausgeführt werden."
+
+-- When there are many tools, the AI searches for those it needs
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T211433654"] = "Bei vielen Werkzeugen sucht die KI nach denen, die sie benötigt"
 
 -- Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517"] = "Deaktivieren Sie die Werkzeuge, die Sie nie benötigen. Diese erscheinen dann in keiner Werkzeugauswahl, und die KI kann sie nicht verwenden."
@@ -12392,6 +12401,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2347358565
 
 -- Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2347358565::INFORMAL"] = "Assistenten, die im Hintergrund arbeiten, können keinen Werkzeugaufruf zur Bestätigung anzeigen. Sobald du jeden Aufruf einzeln bestätigst, nutzen sie keine bestätigungspflichtigen Werkzeuge mehr:"
+
+-- The AI always gets all selected tools
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2479216219"] = "Die KI erhält immer alle ausgewählten Werkzeuge"
 
 -- Missing required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2588115579"] = "Fehlende erforderliche Einstellungen: {0}"
@@ -12443,6 +12455,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3461070436
 
 -- Tool Settings
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3730473128"] = "Werkzeugeinstellungen"
+
+-- Use the tool search?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3758946442"] = "Werkzeugsuche verwenden?"
 
 -- This tool has been disabled by your organization.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684"] = "Dieses Werkzeug wurde von Ihrer Organisation deaktiviert."

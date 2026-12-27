@@ -95,9 +95,9 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
         currentAssistantContent?.BeginToolRun();
 
         var providerSettings = this.CreateSettingsProvider(chatModel);
-        var runnableTools = toolRegistry is null
-            ? []
-            : await toolRegistry.GetRunnableToolsAsync(new ToolResolutionContext
+        var offer = toolRegistry is null
+            ? ToolOffer.EMPTY
+            : await toolRegistry.GetOfferAsync(new ToolResolutionContext
                 {
                     Provider = providerSettings,
                     Component = chatThread.RuntimeComponent,
@@ -105,22 +105,17 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
                     ChatThread = chatThread,
                 }, chatThread.RuntimeSelectedToolIds, chatThread.MayRunTools(settingsManager), token);
 
-        var systemPrompt = chatThread.PrepareSystemPrompt(settingsManager, runnableTools.Select(x => x.Definition));
-        if (toolExecutor is not null && runnableTools.Count > 0)
+        var systemPrompt = chatThread.PrepareSystemPrompt(settingsManager, offer.ToolsAtStart.Select(x => x.Definition));
+        if (toolExecutor is not null && !offer.IsEmpty)
         {
-            var offeredTools = AnthropicStrictToolBudget.Apply(runnableTools.Select(x => ProviderToolAdapters.ToAnthropicTool(x.Definition)), providerSettings.GetModelProfile().StrictTools);
-            var toolsBeyondLimits = runnableTools.Zip(offeredTools).Where(x => x.First.Definition.Function.Strict && !x.Second.Strict).Select(x => x.Second.Name).ToList();
-            if (toolsBeyondLimits.Count > 0)
-                LOGGER.LogInformation("The selected tools exceed what the model '{ChatModelId}' allows in strict mode. These tools go out without it: {ToolNames}.", chatModel.Id, string.Join(", ", toolsBeyondLimits));
-
-            var adapter = new AnthropicToolCallingAdapter(chatModel, [..messages], systemPrompt, maxTokens, apiParameters, offeredTools,
-                (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestToken));
+            var adapter = new AnthropicToolCallingAdapter(chatModel, providerSettings.GetModelProfile(), [..messages], systemPrompt, maxTokens, apiParameters, offer,
+                (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestToken), LOGGER);
 
             var loop = Program.SERVICE_PROVIDER.GetRequiredService<IToolCallingLoop>();
             var loopContext = new ToolCallingLoopContext
             {
                 ChatThread = chatThread,
-                RunnableTools = runnableTools,
+                Offer = offer,
                 ToolExecutor = toolExecutor,
                 Provider = this,
                 ProviderSettings = this.CreateSettingsProvider(chatModel),

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json.Serialization;
@@ -378,6 +379,29 @@ public sealed record ChatThread
     /// own as well.
     /// </remarks>
     public HashSet<string> ApprovedToolIds { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The tools the model loaded in this chat, in the order of loading, see ToolLoadingCalls.
+    /// </summary>
+    /// <remarks>
+    /// Stored with the chat, so the model gets them right away with the next message instead of searching for them
+    /// again. This is no permission: each request still offers only the tools which are selected and may run, and
+    /// ignores the others.<br/><br/>
+    /// Tools are only ever added, while the chat may be stored or its tokens counted, so the collection takes both at the
+    /// same time. A copy made with a with expression shares it, as it shares the allowances above, and a copy which
+    /// starts another chat gets a collection of its own.
+    /// </remarks>
+    public ConcurrentQueue<string> LoadedToolIds { get; set; } = [];
+
+    /// <summary>
+    /// Notes the tools the model loaded, so that it keeps them for the rest of the chat.
+    /// </summary>
+    /// <param name="toolIds">The IDs of the tools, in the order of loading.</param>
+    public void RememberLoadedTools(IEnumerable<string> toolIds)
+    {
+        foreach (var toolId in toolIds.Where(toolId => !this.LoadedToolIds.Contains(toolId, StringComparer.Ordinal)))
+            this.LoadedToolIds.Enqueue(toolId);
+    }
 
     /// <summary>
     /// The web addresses tools returned in this chat since it was opened, as request keys, see

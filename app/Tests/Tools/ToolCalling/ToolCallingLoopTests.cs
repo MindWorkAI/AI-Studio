@@ -721,7 +721,7 @@ public sealed class ToolCallingLoopTests
     private static ToolCallingLoopContext CreateContext() => new()
     {
         ChatThread = new(),
-        RunnableTools = [],
+        Offer = ToolOffer.EMPTY,
         ToolExecutor = new(null!, null!, null!, NullLogger<ToolExecutor>.Instance),
         Provider = new NoProvider(),
         CurrentAssistantContent = null,
@@ -793,6 +793,8 @@ public sealed class ToolCallingLoopTests
         
         /// <inheritdoc />
         public void RecordToolResult(string callId, string content, bool isError = false) => this.Recordings.Add($"result:{callId}");
+
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.Recordings.Add($"loaded:{callId}");
     }
 
     /// <summary>

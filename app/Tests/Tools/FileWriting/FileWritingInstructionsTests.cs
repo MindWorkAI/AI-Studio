@@ -8,6 +8,7 @@ using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -50,6 +51,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
             new CreateTableTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService),
+            new SearchToolsTool(),
         ];
 
         this.registry = this.CreateRegistry([new CodeToolSource(tools, [new FileWritingToolCollection(), new MathematicsToolCollection()])]);
@@ -156,6 +158,24 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
             Assert.That(this.registry.GetCollectionDisplayName(ToolSelectionRules.WRITE_FILE_TOOL_ID), Is.EqualTo("Create & Export Files"), "People select a tool of a collection by selecting the collection.");
             Assert.That(this.registry.GetCollectionDisplayName(CREATE_TABLE), Is.EqualTo("Create Table"));
             Assert.That(this.registry.GetCollectionDisplayName("tool_of_a_plugin"), Is.EqualTo("tool_of_a_plugin"));
+        }
+    }
+
+    [Test]
+    public async Task CreateTableBringsTheSharedRulesItselfWhenTheModelSearchesItsTools()
+    {
+        //
+        // The model may load Create Table alone, so it must not rely on the rules of the collection, which the request
+        // offers as well:
+        //
+        var provider = ToolCapableProvider() with { CapabilityOverrides = new() { FunctionCalling = true, ContextWindowTokens = 1_000 } };
+        var offer = await this.registry.GetOfferAsync(this.ContextFor(provider), [CREATE_FILES, CREATE_TABLE], mayRunTools: true);
+        var alone = (await this.OfferAsync(CREATE_TABLE)).Single(definition => definition.Id == CREATE_TABLE);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(offer.SearchTool, Is.Not.Null);
+            Assert.That(offer.Get(CREATE_TABLE)?.Definition.SystemPromptInstructions, Is.EqualTo(alone.SystemPromptInstructions));
         }
     }
 

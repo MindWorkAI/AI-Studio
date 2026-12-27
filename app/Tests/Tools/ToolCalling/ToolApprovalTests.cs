@@ -892,7 +892,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     private ToolCallingLoopContext Context(TestTool tool, ChatThread thread, ContentText answer, bool mayApproveForWholeChat, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null, string? collectionId = null) => new()
     {
         ChatThread = thread,
-        RunnableTools = [(tool.GetDefinition(), tool)],
+        Offer = OfferOf(tool),
         ToolExecutor = this.CreateToolExecutor(),
         Provider = new NoProvider(),
         CurrentAssistantContent = answer,
@@ -957,5 +957,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             this.RecordedResults.Add(content);
             this.RecordedErrors.Add(isError);
         }
+
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.RecordToolResult(callId, content);
     }
 }

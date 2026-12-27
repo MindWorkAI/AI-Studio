@@ -287,6 +287,6 @@ public sealed class CreateDocumentToolTests : ToolRegistryTestBase
     private Task<ToolCallOutcome> CallAsync(string path, string content, string? ifExists = null, ToolApprovalRequirement confirmed = ToolApprovalRequirement.ALWAYS, RustService? rustService = null)
     {
         var tool = this.CreateTool(rustService);
-        return this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, ArgumentsOf(path, content, ifExists), [(tool.GetDefinition(), tool)], new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed, knownFileContents: this.known);
+        return this.CreateToolExecutor().ExecuteAsync("call-1", ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, ArgumentsOf(path, content, ifExists), OfferOf(tool), new NoProvider(), this.chat, order: 1, confirmedRequirement: confirmed, knownFileContents: this.known);
     }
 }

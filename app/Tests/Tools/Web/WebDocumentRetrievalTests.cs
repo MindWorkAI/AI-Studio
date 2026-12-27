@@ -262,7 +262,7 @@ public sealed class WebDocumentRetrievalTests
         using var server = new LoopbackWebServer(document: new(mediaType, Encoding.UTF8.GetBytes(DOCUMENT_TEXT)));
         var asked = false;
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => this.service.RetrieveAsync(server.Address("/document"), Options((_, _) => asked = true)));
+        var exception = await Assert.ThrowsAsync<WebPageUnsupportedContentTypeException>(() => this.service.RetrieveAsync(server.Address("/document"), Options((_, _) => asked = true)));
 
         using (Assert.EnterMultipleScope())
         {
@@ -281,7 +281,7 @@ public sealed class WebDocumentRetrievalTests
         using var server = new LoopbackWebServer(document: new(mediaType, Encoding.UTF8.GetBytes(DOCUMENT_TEXT)));
         var asked = false;
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => this.service.RetrieveAsync(server.Address("/document"), Options((_, _) => asked = true)));
+        var exception = await Assert.ThrowsAsync<WebPageUnsupportedContentTypeException>(() => this.service.RetrieveAsync(server.Address("/document"), Options((_, _) => asked = true)));
 
         using (Assert.EnterMultipleScope())
         {
@@ -308,7 +308,7 @@ public sealed class WebDocumentRetrievalTests
     {
         using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => this.service.RetrieveAsync(server.Address("/document"), new WebPageRetrievalOptions
+        var exception = await Assert.ThrowsAsync<WebPageUnsupportedContentTypeException>(() => this.service.RetrieveAsync(server.Address("/document"), new WebPageRetrievalOptions
         {
             TimeoutSeconds = 10,
             TargetChosenByUser = true,

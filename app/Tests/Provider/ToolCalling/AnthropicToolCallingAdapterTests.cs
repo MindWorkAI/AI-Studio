@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Models;
 using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
 using AIStudio.Provider.OpenAI;
@@ -396,7 +397,7 @@ public sealed class AnthropicToolCallingAdapterTests
     /// <summary>
     /// The tools a request offers: a single one, the web search which the rounds above call.
     /// </summary>
-    private static List<AnthropicTool> OfferedTools() => [ProviderToolAdapters.ToAnthropicTool(JsonSampleRequests.Tool())];
+    private static ToolOffer OfferedTools() => ToolOffer.Direct([new(JsonSampleRequests.Tool(), null!)]);
 
     /// <summary>
     /// Runs a round which calls a tool, and records the call and its result, as the loop does it.
@@ -434,7 +435,7 @@ public sealed class AnthropicToolCallingAdapterTests
     private static ToolCallingLoopContext LoopContext() => new()
     {
         ChatThread = new(),
-        RunnableTools = [],
+        Offer = ToolOffer.EMPTY,
         ToolExecutor = new(null!, null!, null!, NullLogger<ToolExecutor>.Instance),
         Provider = new NoProvider(),
         CurrentAssistantContent = null,
@@ -466,22 +467,22 @@ public sealed class AnthropicToolCallingAdapterTests
     /// </summary>
     /// <param name="requests">Gets the JSON of every request.</param>
     /// <param name="rounds">The payloads of each round.</param>
-    private static AnthropicToolCallingAdapter RecordingAdapter(List<string> requests, params string[][] rounds) => RecordingAdapter(requests, [], [], rounds);
+    private static AnthropicToolCallingAdapter RecordingAdapter(List<string> requests, params string[][] rounds) => RecordingAdapter(requests, ToolOffer.EMPTY, [], rounds);
 
     /// <summary>
     /// Builds an adapter which offers tools, and whose requests are answered and kept in the same way.
     /// </summary>
     /// <param name="requests">Gets the JSON of every request.</param>
-    /// <param name="offeredTools">The tools of the conversation.</param>
+    /// <param name="offer">The tools of the conversation.</param>
     /// <param name="apiParameters">The additional API parameters from the settings of the provider.</param>
     /// <param name="rounds">The payloads of each round.</param>
-    private static AnthropicToolCallingAdapter RecordingAdapter(List<string> requests, List<AnthropicTool> offeredTools, Dictionary<string, object> apiParameters, params string[][] rounds)
+    private static AnthropicToolCallingAdapter RecordingAdapter(List<string> requests, ToolOffer offer, Dictionary<string, object> apiParameters, params string[][] rounds)
     {
         var nextRound = 0;
-        return new(new Model("claude-test", null), [new TextMessage("How is the weather?", "user")], "You are a helpful assistant.", 1024, apiParameters, offeredTools, (request, streamEnd, token) =>
+        return new(new Model("claude-test", null), ModelProfile.UNKNOWN, [new TextMessage("How is the weather?", "user")], "You are a helpful assistant.", 1024, apiParameters, offer, (request, streamEnd, token) =>
         {
             requests.Add(JsonSerializer.Serialize(request, ProviderJsonOptions.OPTIONS));
             return ScriptedStream.Lines(rounds[nextRound++], streamEnd, token);
-        });
+        }, NullLogger.Instance);
     }
 }

@@ -2037,6 +2037,19 @@ CONFIG["SETTINGS"] = {}
 -- but users can still switch it on or off in the tool settings.
 -- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat.AllowUserOverride"] = true
 
+-- The AI needs a description of every tool it may use. When the descriptions of the selected tools
+-- would take more than 10 percent of the context window of the model, or more than about 10,000 tokens,
+-- the AI gets a search instead and loads the tools it needs. The search finds only tools which are
+-- selected and which the AI may use anyway. Set this to false when every request should bring all
+-- selected tools along, e.g., because your model does not get along with the search. The default is true.
+-- CONFIG["SETTINGS"]["DataTools.UseToolSearch"] = false
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured value becomes the organization default,
+-- but users can still switch it on or off in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.UseToolSearch.AllowUserOverride"] = true
+
 -- Tools and tool collections:
 -- Some tools only make sense together, e.g., searching, reading, and counting mails. They form a
 -- tool collection: users select it as one, it needs one minimum provider confidence, and you
