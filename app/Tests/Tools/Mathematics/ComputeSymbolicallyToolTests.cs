@@ -116,6 +116,15 @@ public sealed class ComputeSymbolicallyToolTests
         }
     }
 
+    [TestCase("1/sqrt(1 - x^2)")]
+    [TestCase("sqrt(1 - x^2)")]
+    [TestCase("1/sqrt(a^2 - x^2)")]
+    public async Task ChecksAnAntiderivativeWhereItIsReal(string integrand)
+    {
+        var result = await Compute(SymbolicOperation.INTEGRATE, integrand, "x");
+        Assert.That(Text(result, "verification"), Is.EqualTo("passed"), "Beyond the real numbers, the root and the arcsine take different branches.");
+    }
+
     [Test]
     public async Task IntegratesWithBoundsAndChecksByQuadrature()
     {

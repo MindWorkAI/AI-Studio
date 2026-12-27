@@ -123,6 +123,12 @@ public static class NumericCheck
     /// <summary>
     /// Checks whether one expression is the derivative of another, by a central difference at each sample point.
     /// </summary>
+    /// <remarks>
+    /// Where neither the function nor its derivative is real, a difference between both says nothing: a root and an
+    /// arcsine, as in 1 / sqrt(1 - x^2) and arcsin(x) beyond x = 1, may have continued on different branches, although
+    /// the derivative is right wherever it is real. Such a point is left out, further points take its place, and only
+    /// those with real values count then.
+    /// </remarks>
     /// <param name="derivative">The claimed derivative.</param>
     /// <param name="function">The function.</param>
     /// <param name="variable">The variable of the derivative.</param>
@@ -135,7 +141,9 @@ public static class NumericCheck
 
         using var precision = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(DERIVATIVE_PRECISION));
         var validPoints = 0;
-        for (var point = 0; point < SAMPLE_POINTS; point++)
+        var realPoints = 0;
+        var hasDifferentBranches = false;
+        for (var point = 0; point < (hasDifferentBranches ? SAMPLE_HUNDREDTHS.Length : SAMPLE_POINTS); point++)
         {
             var assignment = SampleAssignment(point, variables);
             var at = assignment[variable];
@@ -155,12 +163,19 @@ public static class NumericCheck
                 continue;
 
             var difference = NumericEvaluator.EvaluateAt(((Entity)above - below) / TWO_DERIVATIVE_STEPS, digits);
-            validPoints++;
-            if (!AreClose(claimed, difference, DERIVATIVE_TOLERANCE))
+            var isReal = IsReal(claimed) || IsReal(value);
+            if (AreClose(claimed, difference, DERIVATIVE_TOLERANCE))
+            {
+                validPoints++;
+                realPoints += isReal ? 1 : 0;
+            }
+            else if (isReal)
                 return NumericCheckOutcome.FAILED;
+            else
+                hasDifferentBranches = true;
         }
 
-        return validPoints >= MIN_VALID_POINTS ? NumericCheckOutcome.PASSED : NumericCheckOutcome.NOT_POSSIBLE;
+        return (hasDifferentBranches ? realPoints : validPoints) >= MIN_VALID_POINTS ? NumericCheckOutcome.PASSED : NumericCheckOutcome.NOT_POSSIBLE;
     }
 
     /// <summary>
@@ -305,6 +320,11 @@ public static class NumericCheck
     /// <param name="number">The number.</param>
     /// <returns>True for 0, but not for a value which only comes close to it.</returns>
     public static bool IsZero(Entity.Number.Complex number) => number.RealPart.EDecimal.IsZero && number.ImaginaryPart.EDecimal.IsZero;
+
+    /// <summary>
+    /// Whether a number is real, apart from the rounding noise of its imaginary part.
+    /// </summary>
+    private static bool IsReal(Entity.Number.Complex number) => number.ImaginaryPart.EDecimal.Abs().CompareTo(TOLERANCE.Multiply(EDecimal.Max(EDecimal.One, number.RealPart.EDecimal.Abs()), EContext.ForPrecision(PRECISION))) <= 0;
 
     private static bool IsFinite(EDecimal value) => !value.IsNaN() && !value.IsInfinity();
 
