@@ -481,9 +481,6 @@ internal sealed class Program
         // Serves committed briefing revisions to the assistant's live preview iframe:
         app.MapVisualBriefingPreview();
 
-        // Serves ECharts to the window, which draws the charts of chat answers with it:
-        app.MapChatChartScript();
-
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();
 

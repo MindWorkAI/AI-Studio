@@ -46,6 +46,16 @@ public sealed record ChatChartTheme
 
     public const string FONT_FAMILY = "Roboto, Helvetica, Arial, sans-serif";
 
+    /// <summary>
+    /// The text on the light steps of the sequential scale, which are the same in the light and the dark app.
+    /// </summary>
+    public const string TEXT_ON_LIGHT_CELL = "#172a24";
+
+    /// <summary>
+    /// The text on the dark steps of the sequential scale, which are the same in the light and the dark app.
+    /// </summary>
+    public const string TEXT_ON_DARK_CELL = "#fffefa";
+
     private static readonly IReadOnlyList<string> SEQUENTIAL = ["#ecf9ee", "#d3ecdb", "#b3d8c1", "#8dc2a5", "#67a986", "#438f6a", "#267450", "#14583d", "#0b3c2b"];
 
     public static readonly ChatChartTheme LIGHT = new()

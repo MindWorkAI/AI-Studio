@@ -49,7 +49,7 @@ public sealed class ChatChartOptionsTests
     [Test]
     public void TheOptionHoldsNoFunctions()
     {
-        foreach (var type in Enum.GetValues<ChatChartType>().Where(type => type is not ChatChartType.KPI and not ChatChartType.HEATMAP and not ChatChartType.SCATTER and not ChatChartType.DONUT))
+        foreach (var type in Enum.GetValues<ChatChartType>().Where(type => type is not ChatChartType.KPI and not ChatChartType.SCATTER and not ChatChartType.DONUT))
             Assert.That(Build(Spec(type)).ToJsonString(), Does.Not.Contain("function"), $"The option of {type} travels to the browser as JSON.");
     }
 
@@ -134,41 +134,110 @@ public sealed class ChatChartOptionsTests
         }
     }
 
-    [TestCase(7, 0)]
-    [TestCase(15, 8)]
-    [TestCase(11, 4)]
-    [TestCase(8, 1)]
-    public void AHeatmapCellTakesTheStepOfItsValue(double value, int expectedStep)
+    [Test]
+    public void AHeatmapHasOneSeriesPerRow()
     {
-        Assert.That(ChatChartHeatmap.StepOf(value, 7, 15, 9), Is.EqualTo(expectedStep));
+        var option = Build(Spec(ChatChartType.HEATMAP));
+        var series = option["series"]!.AsArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(series.Select(row => row!["type"]!.GetValue<string>()), Is.All.EqualTo("heatmap"));
+            Assert.That(series.Select(row => row!["name"]!.GetValue<string>()), Is.EqualTo(new[] { "Product A", "Product B" }), "The tooltip of a cell names its row.");
+            Assert.That(series[1]!["data"]![2]!["value"]!.ToJsonString(), Is.EqualTo("[2,1,11]"), "A cell is its column, its row, and its value.");
+            Assert.That(option["yAxis"]!["inverse"]!.GetValue<bool>(), Is.True, "The first row stands on top, as in the table.");
+            Assert.That(option["legend"], Is.Null, "The rows stand at the y axis.");
+        }
     }
 
     [Test]
-    public void AHeatmapOfEqualValuesTakesTheMiddleStep()
+    public void AHeatmapIsColoredFromItsSmallestToItsLargestValue()
     {
-        Assert.That(ChatChartHeatmap.StepOf(5, 5, 5, 9), Is.EqualTo(4));
+        var scale = Build(Spec(ChatChartType.HEATMAP))["visualMap"]!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(scale["min"]!.GetValue<double>(), Is.EqualTo(7));
+            Assert.That(scale["max"]!.GetValue<double>(), Is.EqualTo(15));
+            Assert.That(scale["inRange"]!["color"]!.AsArray().Select(color => color!.GetValue<string>()), Is.EqualTo(ChatChartTheme.LIGHT.Sequential));
+        }
     }
 
     [Test]
     public void TheTextOfAHeatmapCellStaysReadable()
     {
+        var series = Build(Spec(ChatChartType.HEATMAP, spec =>
+        {
+            spec.X = ["Q1", "Q2", "Q3", "Q4"];
+            spec.Series = [new() { Name = "Product A", Data = [0, 4.9, 5, 8] }];
+        }))["series"]!;
+
+        Assert.That(
+            series[0]!["data"]!.AsArray().Select(cell => cell!["label"]!["color"]!.GetValue<string>()),
+            Is.EqualTo(new[] { "#172a24", "#172a24", "#fffefa", "#fffefa" }),
+            "Dark text on mist, light text on forest.");
+    }
+
+    [Test]
+    public void AHeatmapOfEqualValuesKeepsReadableText()
+    {
+        var series = Build(Spec(ChatChartType.HEATMAP, spec => spec.Series = [new() { Name = "Product A", Data = [5, 5, 5] }]))["series"]!;
+        Assert.That(series[0]!["data"]![0]!["label"]!["color"]!.GetValue<string>(), Is.EqualTo("#172a24"), "The scale shows its middle, which is light.");
+    }
+
+    [Test]
+    public void AHeatmapOfEqualValuesShowsNoScale()
+    {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ChatChartHeatmap.CellColors(7, 7, 15, ChatChartTheme.LIGHT), Is.EqualTo(("#ecf9ee", "#172a24")), "Dark text on mist.");
-            Assert.That(ChatChartHeatmap.CellColors(15, 7, 15, ChatChartTheme.LIGHT), Is.EqualTo(("#0b3c2b", "#fffefa")), "Light text on forest.");
+            Assert.That(ShowsScale([5, 5, 5]), Is.False);
+            Assert.That(ShowsScale([5, 5, 6]), Is.True);
+        }
+
+        static bool ShowsScale(List<double> values) => Build(Spec(ChatChartType.HEATMAP, spec => spec.Series = [new() { Name = "Product A", Data = values }]))["visualMap"]!["show"]!.GetValue<bool>();
+    }
+
+    [TestCase(7, 12, true)]
+    [TestCase(24, 12, false)]
+    [TestCase(7, 1234567.25, false)]
+    public void AHeatmapShowsItsValuesOnlyWhenTheyFitIntoTheirCells(int columns, double value, bool showsValues)
+    {
+        var option = Build(Spec(ChatChartType.HEATMAP, spec =>
+        {
+            spec.X = [.. Enumerable.Range(1, columns).Select(column => $"Day {column}")];
+            spec.Series = [new() { Name = "Product A", Data = [.. Enumerable.Repeat(value, columns)] }];
+        }));
+
+        Assert.That(option["series"]![0]!["label"]!["show"]!.GetValue<bool>(), Is.EqualTo(showsValues));
+    }
+
+    [TestCase(ChatChartType.HBAR)]
+    [TestCase(ChatChartType.HEATMAP)]
+    public void ALongNameOfARowLeavesSpaceForThePlot(ChatChartType type)
+    {
+        Assert.That(Build(Spec(type))["yAxis"]!["axisLabel"]!["overflow"]!.GetValue<string>(), Is.EqualTo("truncate"));
+    }
+
+    [Test]
+    public void AHeatmapFramesItsHighlightedColumn()
+    {
+        var option = Build(Spec(ChatChartType.HEATMAP, spec => spec.Highlight = "Q2"));
+        var rows = option["series"]!.AsArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rows.Select(row => row!["data"]![1]!["itemStyle"]!["borderColor"]!.GetValue<string>()), Is.All.EqualTo("#f2d264"));
+            Assert.That(rows.Select(row => row!["data"]![0]!["itemStyle"]), Is.All.Null, "Every other column stays without a frame.");
+            Assert.That(option["xAxis"]!["data"]![1]!["value"]!.GetValue<string>(), Is.EqualTo("Q2"), "The name of the column stands out, too.");
         }
     }
 
     [Test]
-    public void AHeatmapIsNotDrawnWithECharts()
+    public void AHeatmapGrowsWithItsRows()
     {
-        var heatmap = Spec(ChatChartType.HEATMAP);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(ChatChartOptions.UsesECharts(heatmap), Is.False, "The common build of ECharts which comes with the app has no heatmaps.");
-            Assert.That(() => Build(heatmap), Throws.ArgumentException);
-        }
+        var two = Spec(ChatChartType.HEATMAP);
+        var three = Spec(ChatChartType.HEATMAP, spec => spec.Series.Add(new() { Name = "Product C", Data = [1, 2, 3] }));
+        Assert.That(ChatChartOptions.PlotHeight(three), Is.GreaterThan(ChatChartOptions.PlotHeight(two)));
     }
 
     [Test]
@@ -191,9 +260,12 @@ public sealed class ChatChartOptionsTests
     [Test]
     public void AKpiChartNeedsNoECharts()
     {
+        var figures = Spec(ChatChartType.KPI, spec => spec.Series.RemoveAt(1));
+
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ChatChartOptions.UsesECharts(Spec(ChatChartType.KPI, spec => spec.Series.RemoveAt(1))), Is.False);
+            Assert.That(ChatChartOptions.UsesECharts(figures), Is.False);
+            Assert.That(() => Build(figures), Throws.ArgumentException);
             Assert.That(ChatChartOptions.UsesECharts(Spec(ChatChartType.BAR)), Is.True);
         }
     }

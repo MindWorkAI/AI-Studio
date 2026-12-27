@@ -7,10 +7,10 @@ namespace AIStudio.Chat.Charts;
 /// </summary>
 /// <remarks>
 /// The option is plain JSON, without functions, so that it can travel to the browser as it is: labels use
-/// the templates of ECharts, such as {b}. Only what the common build of ECharts knows may appear here, the
-/// build which comes with the app: a KPI chart and a heatmap get no option, see <see cref="UsesECharts"/>. The rules of the design system shape the option: hairline grid, no left axis
-/// line, at most five ticks, bars rounded only at their data end, lines of 2 px with markers only on hover,
-/// a legend above the plot from two series on, and the highlight as a band of sun behind its entry.
+/// the templates of ECharts, such as {b}. A KPI chart gets no option, see UsesECharts. The rules of the
+/// design system shape the option: hairline grid, no left axis line, at most five ticks, bars rounded only
+/// at their data end, lines of 2 px with markers only on hover, a legend above the plot from two series on,
+/// and the highlight as a band of sun behind its entry, or as a frame of sun around its cells in a heatmap.
 /// </remarks>
 public static class ChatChartOptions
 {
@@ -25,13 +25,36 @@ public static class ChatChartOptions
     private const double SUN_OPACITY = 0.28;
     private const double AREA_OPACITY = 0.16;
     private const int MAX_END_LABELS = 4;
+    private const int HEATMAP_ROW_HEIGHT = 32;
+    private const int HEATMAP_SCALE_WIDTH = 160;
+    private const int HEATMAP_SCALE_HEIGHT = 10;
+    private const int HEATMAP_SCALE_SPACE = 44;
+    private const int HEATMAP_FRAME_WIDTH = 3;
 
     /// <summary>
-    /// Whether the chart is drawn with ECharts. A KPI chart shows its figures as tiles instead, and a heatmap
-    /// its cells as a grid, see ChatChartHeatmap: the common build of ECharts which comes with the app has no
-    /// heatmaps.
+    /// The width in pixels which the columns of a heatmap have together, even in a narrow window.
     /// </summary>
-    public static bool UsesECharts(ChatChartSpec spec) => spec.Type is not ChatChartType.KPI and not ChatChartType.HEATMAP;
+    private const int HEATMAP_COLUMNS_WIDTH = 480;
+
+    /// <summary>
+    /// The width in pixels of a digit in a cell of a heatmap, and of the space around a value.
+    /// </summary>
+    private const int HEATMAP_DIGIT_WIDTH = 7;
+
+    /// <summary>
+    /// The width in pixels from which on the name of a row gets shortened, so that it leaves space for the plot.
+    /// </summary>
+    private const int ROW_NAME_WIDTH = 220;
+
+    /// <summary>
+    /// From this step of the sequential scale on, a cell of a heatmap is dark enough for light text.
+    /// </summary>
+    private const int FIRST_DARK_STEP = 5;
+
+    /// <summary>
+    /// Whether the chart is drawn with ECharts. A KPI chart shows its figures as tiles instead.
+    /// </summary>
+    public static bool UsesECharts(ChatChartSpec spec) => spec.Type is not ChatChartType.KPI;
 
     /// <summary>
     /// The height of the plot in pixels, which grows with the number of rows where a chart has them.
@@ -40,6 +63,7 @@ public static class ChatChartOptions
     {
         ChatChartType.HBAR => Math.Clamp(80 + 32 * spec.X.Count, 240, 720),
         ChatChartType.DONUT => 300,
+        ChatChartType.HEATMAP => 80 + HEATMAP_SCALE_SPACE + HEATMAP_ROW_HEIGHT * spec.Series.Count,
         _ => 320,
     };
 
@@ -68,13 +92,13 @@ public static class ChatChartOptions
             ["tooltip"] = Tooltip(spec, theme),
         };
 
-        if (spec.Series.Count > 1 && spec.Type is not ChatChartType.DONUT)
+        if (spec.Series.Count > 1 && spec.Type is not ChatChartType.DONUT and not ChatChartType.HEATMAP)
             option["legend"] = Legend(spec.Series.Select(series => series.Name), theme);
 
         switch (spec.Type)
         {
-            case ChatChartType.KPI or ChatChartType.HEATMAP:
-                throw new ArgumentException($"A chart of the type {spec.Type} is not drawn with ECharts, see UsesECharts.", nameof(spec));
+            case ChatChartType.KPI:
+                throw new ArgumentException("A KPI chart is not drawn with ECharts, see UsesECharts.", nameof(spec));
 
             case ChatChartType.DONUT:
                 BuildDonut(spec, theme, option);
@@ -82,6 +106,10 @@ public static class ChatChartOptions
 
             case ChatChartType.SCATTER:
                 BuildScatter(spec, theme, option);
+                break;
+
+            case ChatChartType.HEATMAP:
+                BuildHeatmap(spec, theme, option);
                 break;
 
             default:
@@ -148,7 +176,7 @@ public static class ChatChartOptions
         ["inverse"] = isVertical,
         ["axisTick"] = new JsonObject { ["show"] = false },
         ["axisLine"] = new JsonObject { ["show"] = !isVertical, ["lineStyle"] = new JsonObject { ["color"] = theme.Baseline } },
-        ["axisLabel"] = AxisLabel(theme),
+        ["axisLabel"] = isVertical ? RowLabel(theme) : AxisLabel(theme),
         ["name"] = spec.XLabel,
         ["nameLocation"] = "middle",
         ["nameGap"] = isVertical ? 0 : 28,
@@ -175,6 +203,17 @@ public static class ChatChartOptions
         ["fontSize"] = AXIS_FONT_SIZE,
         ["hideOverlap"] = true,
     };
+
+    /// <summary>
+    /// The label of a row, whose name may be long: the tooltip and the table show it in full.
+    /// </summary>
+    private static JsonObject RowLabel(ChatChartTheme theme)
+    {
+        var label = AxisLabel(theme);
+        label["width"] = ROW_NAME_WIDTH;
+        label["overflow"] = "truncate";
+        return label;
+    }
 
     private static JsonObject AxisName(ChatChartTheme theme) => new()
     {
@@ -370,7 +409,7 @@ public static class ChatChartOptions
             ["type"] = "pie",
             ["radius"] = new JsonArray("52%", "78%"),
             ["center"] = new JsonArray("50%", "52%"),
-            ["selectedMode"] = spec.Highlight is null ? (JsonNode)false : "single",
+            ["selectedMode"] = spec.Highlight is null ? false : "single",
             ["selectedOffset"] = 6,
             ["avoidLabelOverlap"] = true,
             ["itemStyle"] = new JsonObject { ["borderColor"] = theme.Plot, ["borderWidth"] = MARK_GAP, ["borderRadius"] = MARK_RADIUS },
@@ -411,6 +450,111 @@ public static class ChatChartOptions
         }
 
         option["series"] = series;
+    }
+
+    /// <summary>
+    /// Builds a heatmap, with one ECharts series per row, so that the tooltip of a cell names its row.
+    /// </summary>
+    private static void BuildHeatmap(ChatChartSpec spec, ChatChartTheme theme, JsonObject option)
+    {
+        var values = spec.Series.SelectMany(row => row.Data).ToList();
+        var min = values.Min();
+        var max = values.Max();
+
+        var grid = Grid(spec, hasLegend: false, hasEndLabels: false);
+        grid["bottom"] = (spec.XLabel is null ? 8 : 28) + HEATMAP_SCALE_SPACE;
+        option["grid"] = grid;
+
+        var highlightIndex = spec.Highlight is null ? -1 : spec.X.IndexOf(spec.Highlight);
+        var xAxis = CategoryAxis(spec, theme, isVertical: false);
+        if (highlightIndex >= 0)
+            xAxis["data"]![highlightIndex] = new JsonObject
+            {
+                ["value"] = spec.Highlight,
+                ["textStyle"] = new JsonObject { ["color"] = theme.Ink, ["fontWeight"] = 500 },
+            };
+
+        option["xAxis"] = xAxis;
+        option["yAxis"] = new JsonObject
+        {
+            ["type"] = "category",
+            ["data"] = Strings(spec.Series.Select(row => row.Name)),
+
+            // The first row stands on top, as in the table:
+            ["inverse"] = true,
+            ["axisTick"] = new JsonObject { ["show"] = false },
+            ["axisLine"] = new JsonObject { ["show"] = false },
+            ["axisLabel"] = RowLabel(theme),
+        };
+
+        option["visualMap"] = new JsonObject
+        {
+            // Without a difference between the values, there is no scale to show:
+            ["show"] = max > min,
+            ["type"] = "continuous",
+            ["min"] = min,
+            ["max"] = max,
+            ["inRange"] = new JsonObject { ["color"] = Strings(theme.Sequential) },
+            ["orient"] = "horizontal",
+            ["left"] = "center",
+            ["bottom"] = 0,
+            ["itemWidth"] = HEATMAP_SCALE_HEIGHT,
+            ["itemHeight"] = HEATMAP_SCALE_WIDTH,
+
+            // ECharts expects the text at the end of the scale first:
+            ["text"] = new JsonArray(ChatChartMarkdown.FormatValue(max), ChatChartMarkdown.FormatValue(min)),
+            ["textStyle"] = new JsonObject { ["color"] = theme.Muted, ["fontSize"] = AXIS_FONT_SIZE },
+        };
+
+        //
+        // ECharts draws a value even when it is wider than its cell. In a heatmap with many columns, only the
+        // colors and the tooltip tell the values:
+        //
+        var valueWidth = (values.Max(value => ChatChartMarkdown.FormatValue(value).Length) + 1) * HEATMAP_DIGIT_WIDTH;
+        var showsValues = valueWidth * spec.X.Count <= HEATMAP_COLUMNS_WIDTH;
+
+        var series = new JsonArray();
+        for (var row = 0; row < spec.Series.Count; row++)
+        {
+            var data = new JsonArray();
+            for (var column = 0; column < spec.X.Count; column++)
+            {
+                var value = spec.Series[row].Data[column];
+                var cell = new JsonObject
+                {
+                    ["value"] = new JsonArray(column, row, value),
+                    ["label"] = new JsonObject { ["color"] = CellTextColor(value, min, max, theme) },
+                };
+
+                // A band of sun, as other charts have it, would hide behind the cells:
+                if (column == highlightIndex)
+                    cell["itemStyle"] = new JsonObject { ["borderColor"] = theme.Sun, ["borderWidth"] = HEATMAP_FRAME_WIDTH };
+
+                data.Add(cell);
+            }
+
+            series.Add(new JsonObject
+            {
+                ["name"] = spec.Series[row].Name,
+                ["type"] = "heatmap",
+                ["itemStyle"] = new JsonObject { ["borderColor"] = theme.Plot, ["borderWidth"] = MARK_GAP / 2, ["borderRadius"] = MARK_GAP },
+                ["label"] = new JsonObject { ["show"] = showsValues, ["fontSize"] = VALUE_LABEL_FONT_SIZE, ["fontWeight"] = 500 },
+                ["labelLayout"] = new JsonObject { ["hideOverlap"] = true },
+                ["data"] = data,
+            });
+        }
+
+        option["series"] = series;
+    }
+
+    /// <summary>
+    /// The color of the text in a cell, which stays readable on the color which the scale gives the cell.
+    /// </summary>
+    private static string CellTextColor(double value, double min, double max, ChatChartTheme theme)
+    {
+        // The scale shows its middle when all values are the same:
+        var position = max > min ? (value - min) / (max - min) : 0.5;
+        return position * (theme.Sequential.Count - 1) >= FIRST_DARK_STEP ? ChatChartTheme.TEXT_ON_DARK_CELL : ChatChartTheme.TEXT_ON_LIGHT_CELL;
     }
 
     private static JsonArray Strings(IEnumerable<string> values) => new([..values.Select(value => (JsonNode?)JsonValue.Create(value))]);

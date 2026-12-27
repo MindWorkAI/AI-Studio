@@ -8,7 +8,7 @@ public sealed partial class VisualBriefingArtifactService
     private const string RUNTIME_SCRIPT = """
                                           (() => {
                                             "use strict";
-                                            const VERSION = 1;
+                                            const VERSION = __MWAI_RUNTIME_VERSION__;
                                             const AI_STUDIO_VERSION = "__MWAI_AI_STUDIO_VERSION__";
                                             const dataElement = document.getElementById("mwai-briefing-data");
                                             const root = document.getElementById("mwai-briefing-root");

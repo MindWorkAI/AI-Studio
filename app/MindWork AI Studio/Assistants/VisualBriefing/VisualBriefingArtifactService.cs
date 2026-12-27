@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -12,7 +11,8 @@ namespace AIStudio.Assistants.VisualBriefing;
 /// <summary>
 /// Defines <c>VisualBriefingArtifactService</c> for the visual briefing feature.
 /// </summary>
-public sealed partial class VisualBriefingArtifactService
+/// <param name="webRootFiles">Reads the files below wwwroot, such as the copy of Apache ECharts.</param>
+public sealed partial class VisualBriefingArtifactService(WebRootFiles webRootFiles)
 {
     /// <summary>
     /// Marks the Base64 artifact header embedded at the start of standalone HTML.
@@ -40,17 +40,12 @@ public sealed partial class VisualBriefingArtifactService
     private static readonly Regex HTML_LANGUAGE_TAG = HtmlLanguageTagRegex();
 
     /// <summary>
-    /// Lazily loads the pinned ECharts common distribution.
-    /// </summary>
-    private static readonly Lazy<string?> ECHARTS_SCRIPT = new(LoadECharts);
-
-    /// <summary>
-    /// The script of ECharts which comes with the app, or null when it is missing.
+    /// The pinned copy of Apache ECharts below wwwroot, which briefings with charts embed.
     /// </summary>
     /// <remarks>
-    /// The chat shows charts with the same copy, see ChatChartScriptEndpoint.
+    /// The chat draws its charts with the same copy, see chat-chart.js.
     /// </remarks>
-    internal static string? EChartsScript => ECHARTS_SCRIPT.Value;
+    internal const string ECHARTS_PATH = "echarts/echarts.min.js";
 
     /// <summary>
     /// Defines <c>AIStudioVersion</c> for the visual briefing feature.
@@ -122,25 +117,6 @@ public sealed partial class VisualBriefingArtifactService
         CommonLanguages.OTHER when HTML_LANGUAGE_TAG.IsMatch(customLanguage.Trim()) => customLanguage.Trim(),
         _ => "und",
     };
-
-    /// <summary>
-    /// Defines <c>LoadECharts</c> for the visual briefing feature.
-    /// </summary>
-    private static string? LoadECharts()
-    {
-        var assembly = Assembly.GetExecutingAssembly();
-        var resourceName = assembly.GetManifestResourceNames()
-            .FirstOrDefault(name => name.EndsWith("Assistants.VisualBriefing.Runtime.echarts.common.min.js", StringComparison.Ordinal));
-        if (resourceName is null)
-            return null;
-
-        using var stream = assembly.GetManifestResourceStream(resourceName);
-        if (stream is null)
-            return null;
-
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
 
     /// <summary>
     /// Defines <c>HtmlLanguageTagRegex</c> for the visual briefing feature.

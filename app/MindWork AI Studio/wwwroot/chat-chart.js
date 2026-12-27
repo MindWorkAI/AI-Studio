@@ -1,11 +1,11 @@
 // Draws the charts of chat answers with ECharts, see ChatChartBlock.
 //
-// ECharts comes with the app once, for the Visual Briefing. The window loads that copy from the app
-// server only when it shows its first chart, see ChatChartScriptEndpoint. Every chart keeps one
-// ECharts instance, which follows the size of its element and goes away with it.
+// The window loads ECharts only when it shows its first chart. The Visual Briefing embeds the same copy
+// into its exports. Every chart keeps one ECharts instance, which follows the size of its element and
+// goes away with it.
 
 const ECHARTS_SCRIPT_ID = 'chat-chart-echarts'
-const ECHARTS_SCRIPT_SRC = 'chat-chart/echarts.js'
+const ECHARTS_SCRIPT_SRC = 'echarts/echarts.min.js'
 const chartStates = new Map()
 
 let echartsReadyPromise = null
