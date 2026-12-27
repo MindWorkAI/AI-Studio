@@ -5,7 +5,6 @@ using System.Text.Json.Nodes;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Tests.Tools.ToolCalling;
-using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
