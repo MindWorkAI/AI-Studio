@@ -12355,6 +12355,12 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1725856265
 -- Icon
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1759955728"] = "Icon"
 
+-- The AI needs a description of every tool it may use. Many tools therefore leave less room for your conversation, above all with small models. When enabled, the AI gets a search in this case and loads the tools it needs. It only finds tools you selected, and with a few tools, nothing changes. Disable this when your model does not get along with the search.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1936464454"] = "The AI needs a description of every tool it may use. Many tools therefore leave less room for your conversation, above all with small models. When enabled, the AI gets a search in this case and loads the tools it needs. It only finds tools you selected, and with a few tools, nothing changes. Disable this when your model does not get along with the search."
+
+-- The AI needs a description of every tool it may use. Many tools therefore leave less room for your conversation, above all with small models. When enabled, the AI gets a search in this case and loads the tools it needs. It only finds tools you selected, and with a few tools, nothing changes. Disable this when your model does not get along with the search.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1936464454::INFORMAL"] = "The AI needs a description of every tool it may use. Many tools therefore leave less room for your conversation, above all with small models. When enabled, the AI gets a search in this case and loads the tools it needs. It only finds tools you selected, and with a few tools, nothing changes. Disable this when your model does not get along with the search."
+
 -- Allow a tool for the rest of the chat or for the assistant?
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T1942977831"] = "Allow a tool for the rest of the chat or for the assistant?"
 
@@ -12366,6 +12372,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2076919763
 
 -- You confirm the calls of this tool before they run.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2076919763::INFORMAL"] = "You confirm the calls of this tool before they run."
+
+-- When there are many tools, the AI searches for those it needs
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T211433654"] = "When there are many tools, the AI searches for those it needs"
 
 -- Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2160193517"] = "Switch off the tools you never need: they then appear in no tool selection, and the AI cannot use them."
@@ -12390,6 +12399,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2347358565
 
 -- Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2347358565::INFORMAL"] = "Assistants which work in the background cannot show a tool call for confirmation. Once you confirm every call individually, they no longer use the tools which require your confirmation:"
+
+-- The AI always gets all selected tools
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2479216219"] = "The AI always gets all selected tools"
 
 -- Missing required settings: {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T2588115579"] = "Missing required settings: {0}"
@@ -12441,6 +12453,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3461070436
 
 -- Tool Settings
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3730473128"] = "Tool Settings"
+
+-- Use the tool search?
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3758946442"] = "Use the tool search?"
 
 -- This tool has been disabled by your organization.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T3794167684"] = "This tool has been disabled by your organization."
