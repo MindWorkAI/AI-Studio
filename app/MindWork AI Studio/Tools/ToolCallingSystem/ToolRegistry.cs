@@ -1102,7 +1102,7 @@ public sealed class ToolRegistry
         var resolutionContext = context with
         {
             CandidateToolIds = candidates.Select(candidate => candidate.Definition.Id).ToHashSet(StringComparer.Ordinal),
-            SearchesTools = SearchesTools(snapshot, provider, selectedCandidateIds, loadedToolIds),
+            SearchesTools = this.SearchesTools(snapshot, provider, selectedCandidateIds, loadedToolIds),
         };
 
         var result = new List<RunnableTool>(candidates.Count);
@@ -1129,9 +1129,12 @@ public sealed class ToolRegistry
     /// <param name="provider">The provider, whose model has the context window.</param>
     /// <param name="selectedToolIds">The selected tools which passed every check.</param>
     /// <param name="loadedToolIds">The tools the model loaded earlier in this chat.</param>
-    private static bool SearchesTools(ToolRegistrySnapshot snapshot, AIStudio.Settings.Provider provider, IReadOnlyCollection<string> selectedToolIds, IReadOnlyCollection<string> loadedToolIds)
+    private bool SearchesTools(ToolRegistrySnapshot snapshot, AIStudio.Settings.Provider provider, IReadOnlyCollection<string> selectedToolIds, IReadOnlyCollection<string> loadedToolIds)
     {
-        if (snapshot.GetDefinition(ToolSelectionRules.SEARCH_TOOLS_TOOL_ID) is not { Activation: ToolActivation.HARNESS } || selectedToolIds.All(loadedToolIds.Contains))
+        if (!this.settingsManager.ConfigurationData.Tools.UseToolSearch || snapshot.GetDefinition(ToolSelectionRules.SEARCH_TOOLS_TOOL_ID) is not { Activation: ToolActivation.HARNESS })
+            return false;
+
+        if (selectedToolIds.All(loadedToolIds.Contains))
             return false;
 
         return snapshot.EstimateTokens(selectedToolIds) > ToolSearchRules.GetThreshold(provider.GetModelProfile().Context);
@@ -1219,7 +1222,7 @@ public sealed class ToolRegistry
         var selectedDefinitions = selectedToolIds.Select(snapshot.GetDefinition).OfType<ToolDefinition>().ToList();
         var definitionsFromContext = toolIdsFromContext.Select(snapshot.GetDefinition).OfType<ToolDefinition>().ToList();
         var loadedToolIds = GetLoadedToolIds(chatThread);
-        if (!SearchesTools(snapshot, provider, selectedDefinitions.Select(definition => definition.Id).ToList(), loadedToolIds))
+        if (!this.SearchesTools(snapshot, provider, selectedDefinitions.Select(definition => definition.Id).ToList(), loadedToolIds))
             return [..selectedDefinitions, ..definitionsFromContext];
 
         var searchDefinition = snapshot.GetDefinition(ToolSelectionRules.SEARCH_TOOLS_TOOL_ID)!;

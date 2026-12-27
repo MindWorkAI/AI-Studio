@@ -382,6 +382,9 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: may the user allow a tool which needs confirmation for a whole chat?
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.AllowApprovingToolsForWholeChat, this.Id, settingsTable, dryRun);
 
+        // Config: does the AI search its tools when there are too many for its context window?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.UseToolSearch, this.Id, settingsTable, dryRun);
+
         // Config: which tool collections require confirmation; the user decides the collections it leaves out
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.ToolApprovalByToolId, this.Id, settingsTable, dryRun);
 

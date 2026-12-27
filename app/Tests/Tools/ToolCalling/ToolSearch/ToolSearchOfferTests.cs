@@ -83,6 +83,25 @@ public sealed class ToolSearchOfferTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task WithoutTheSettingEveryRequestBringsAllToolsAlong()
+    {
+        this.SettingsManager.ConfigurationData.Tools.UseToolSearch = false;
+        var registry = this.CreateRegistryWithSearch([], Tool(FIRST, THRESHOLD), Tool(SECOND, THRESHOLD));
+        var context = this.ContextFor(Provider());
+        context.ChatThread.RememberLoadedTools([SECOND]);
+
+        var offer = await registry.GetOfferAsync(context, [FIRST, SECOND], mayRunTools: true);
+        var estimate = registry.EstimateToolsAtStart(context.Provider, [FIRST, SECOND], [], context.ChatThread);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(offer.SearchTool, Is.Null);
+            Assert.That(Ids(offer.ToolsAtStart), Is.EqualTo(new[] { FIRST, SECOND }));
+            Assert.That(estimate.Select(definition => definition.Id), Is.EqualTo(new[] { FIRST, SECOND }));
+        }
+    }
+
+    [Test]
     public async Task ARegistryWithoutTheSearchOffersEveryTool()
     {
         var registry = this.CreateRegistry(Tool(FIRST, THRESHOLD * 2));
