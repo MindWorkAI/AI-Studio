@@ -39,7 +39,9 @@ internal static class SqliteSchemaMigration
     /// </summary>
     /// <remarks>
     /// A migration which began is neither cancelled nor limited in time: a large index may take a
-    /// while, and EF Core may keep its lock when it is cancelled right after it took it.
+    /// while, and EF Core may keep its lock when it is cancelled right after it took it. The same may
+    /// happen when it fails there. Such a lock is from this very process, so every further attempt
+    /// gives up on it, and only the next start removes it.
     /// </remarks>
     /// <param name="context">The context of the database.</param>
     /// <param name="logger">Notes a lock which was removed.</param>
@@ -67,7 +69,10 @@ internal static class SqliteSchemaMigration
         var waiting = Stopwatch.StartNew();
         while (await ReadLockTimestampAsync(context, token) is { } timestamp)
         {
-            // A lock from the future is from an earlier run as well: the clock was set back since.
+            //
+            // A lock from the future is from an earlier run as well: the clock was set back since. A time
+            // nobody can read counts as 1970, so its lock goes, too. This process writes only readable ones.
+            //
             var takenAt = IndexStoreDateTimeOffset.ParseUtc(timestamp);
             if (takenAt < PROCESS_STARTED_AT || takenAt > DateTimeOffset.UtcNow)
             {

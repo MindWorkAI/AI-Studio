@@ -53,6 +53,12 @@ public sealed partial class SqliteIndexStoreClientImplementation(string name, st
             client.SetLogger(databaseClientLogger);
             return client;
         }
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // Nothing is wrong with the store, e.g., when the user stopped an answer which waited for it:
+            logger.LogInformation("Opening the index store ({DatabaseName}) was cancelled. The next access opens it.", DATABASE_NAME);
+            return CreateNoIndexStoreClient(DATABASE_NAME, exception.Message, DatabaseClientStatus.UNAVAILABLE, databaseClientLogger);
+        }
         catch (Exception exception)
         {
             logger.LogWarning(exception, "{DatabaseName} is not available. Indexed file fingerprints and search chunks are disabled.", DATABASE_NAME);
