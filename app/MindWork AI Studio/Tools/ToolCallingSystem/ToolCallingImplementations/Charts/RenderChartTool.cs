@@ -2,8 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat.Charts;
-using AIStudio.Settings;
-using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
@@ -20,7 +18,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 /// next to the chart, so that copying, exporting, and the model in a later message keep the data, see
 /// ChatChartMarkdown.
 /// </remarks>
-public sealed class RenderChartTool(SettingsManager settingsManager) : IToolImplementation
+public sealed class RenderChartTool : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(RenderChartTool).Namespace, nameof(RenderChartTool));
 
@@ -68,8 +66,6 @@ public sealed class RenderChartTool(SettingsManager settingsManager) : IToolImpl
     };
 
     public string Icon => AppIcons.CHAT_CHART;
-
-    public bool IsAvailable => PreviewFeatures.PRE_CHAT_CHARTS_2026.IsEnabled(settingsManager);
 
     // The chart is drawn in the chat view, on the computer of the user:
     public ToolOutboundData OutboundData => ToolOutboundData.NONE;

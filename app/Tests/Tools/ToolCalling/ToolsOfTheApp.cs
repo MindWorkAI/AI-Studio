@@ -50,7 +50,7 @@ internal static class ToolsOfTheApp
             new CountMailsTool(settingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService),
-            new RenderChartTool(settingsManager),
+            new RenderChartTool(),
             new FindFilesTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, NullLogger<FindFilesTool>.Instance),
             new GetFileOutlineTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, null!, NullLogger<GetFileOutlineTool>.Instance),
             new ReadFileTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, null!, NullLogger<ReadFileTool>.Instance),

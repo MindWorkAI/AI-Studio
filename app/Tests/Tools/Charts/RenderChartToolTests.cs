@@ -3,13 +3,9 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Chat.Charts;
 using AIStudio.Provider.OpenAI;
-using AIStudio.Settings;
-using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
-
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.Charts;
 
@@ -34,6 +30,8 @@ public sealed class RenderChartToolTests
         }
         """;
 
+    private static readonly RenderChartTool TOOL = new();
+
     private static JsonElement Arguments(string json)
     {
         using var document = JsonDocument.Parse(json);
@@ -41,8 +39,6 @@ public sealed class RenderChartToolTests
     }
 
     private static string Refusal(string json) => Assert.Throws<ArgumentException>(() => RenderChartTool.Execute(Arguments(json)))!.Message;
-
-    private static RenderChartTool Tool(SettingsManager? settingsManager = null) => new(settingsManager ?? new SettingsManager(NullLogger<SettingsManager>.Instance, null!));
 
     [Test]
     public void AWellFormedChartReachesTheAnswer()
@@ -146,7 +142,7 @@ public sealed class RenderChartToolTests
     [Test]
     public async Task AConfirmationNamesTheChart()
     {
-        var description = await Tool().DescribeCallAsync(Arguments(BARS), DescribedToolCall.Context());
+        var description = await TOOL.DescribeCallAsync(Arguments(BARS), DescribedToolCall.Context());
 
         Assert.That(DescribedToolCall.Show(description), Is.EqualTo("The AI wants to show the chart '[Sales 2025]' in its answer."));
     }
@@ -154,7 +150,7 @@ public sealed class RenderChartToolTests
     [TestCase("""{"type": "bar", "x": ["a"], "series": [{"name": "s", "data": [1]}]}""", TestName = "Nobody confirms a malformed chart")]
     [TestCase("""{"type": "bar", "title": "T", "x": ["a", "b"], "series": [{"name": "s", "data": [1]}]}""", TestName = "Nobody confirms a chart which breaks a rule")]
     public async Task ARefusedChartIsRefusedBeforeAnybodyConfirmsIt(string json) =>
-        Assert.That(await DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(Tool(), json, DescribedToolCall.Context()), Is.Not.Empty);
+        Assert.That(await DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(TOOL, json, DescribedToolCall.Context()), Is.Not.Empty);
 
     [Test]
     public void ATextWithHalfACharacterIsRefused()
@@ -187,26 +183,15 @@ public sealed class RenderChartToolTests
     }
 
     [Test]
-    public void TheToolNeedsItsPreview()
-    {
-        var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
-        var tool = Tool(settingsManager);
-        Assert.That(tool.IsAvailable, Is.False);
-
-        settingsManager.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_CHAT_CHARTS_2026);
-        Assert.That(tool.IsAvailable, Is.True);
-    }
-
-    [Test]
     public void NothingLeavesAIStudio()
     {
-        Assert.That(Tool().OutboundData, Is.EqualTo(ToolOutboundData.NONE));
+        Assert.That(TOOL.OutboundData, Is.EqualTo(ToolOutboundData.NONE));
     }
 
     [Test]
     public void TheSchemaOffersEveryTypeAndAxis()
     {
-        var properties = JsonNode.Parse(Tool().GetDefinition().Function.Parameters.GetRawText())!["properties"]!;
+        var properties = JsonNode.Parse(TOOL.GetDefinition().Function.Parameters.GetRawText())!["properties"]!;
 
         using (Assert.EnterMultipleScope())
         {
@@ -218,7 +203,7 @@ public sealed class RenderChartToolTests
     [Test]
     public void TheSchemaStaysValidInStrictMode()
     {
-        var schema = JsonNode.Parse(OpenAIStrictToolSchema.FromToolParameters(Tool().GetDefinition().Function.Parameters).GetRawText())!;
+        var schema = JsonNode.Parse(OpenAIStrictToolSchema.FromToolParameters(TOOL.GetDefinition().Function.Parameters).GetRawText())!;
         var series = schema["properties"]!["series"]!;
 
         using (Assert.EnterMultipleScope())

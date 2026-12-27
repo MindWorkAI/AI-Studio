@@ -50,6 +50,29 @@ Use `calculate` for every number you work out, however simple the computation lo
 - For an equation, `numerically_equal` means that both sides agree in all `matching_digits`. That supports the equation, but does not prove it; say so. Only when both sides are exact, `exactly_equal` settles it.
 - When the tool refuses an expression, its message says how the tool reads it and how it is written instead.
 
+### render_chart
+schema version: 1
+implementation key: render_chart
+collection: render_chart
+settings owner: render_chart
+activation: SELECTION
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[], denied=[]
+function: render_chart, strict=True
+function description: Show data to the user as a chart inside your answer, styled by the app. The chart appears at the point of your answer where you call this tool, together with a table of its data.
+function parameters: {"type":"object","properties":{"type":{"type":"string","description":"The kind of chart.","enum":["bar","hbar","stacked","line","area","donut","scatter","heatmap","kpi"]},"title":{"type":"string","description":"The title, which states what the chart shows, in the language of the conversation; at most 160 characters."},"x":{"type":"array","description":"The entries of the x axis, in order: the categories, timestamps, or numbers. For \u0060heatmap\u0060, the columns; for \u0060kpi\u0060, the names of the figures. At most 200.","items":{"type":"string"}},"series":{"type":"array","description":"The series, each with exactly one value per entry of \u0060x\u0060, in the same order. At most 8; for \u0060heatmap\u0060, the rows, at most 50. \u0060donut\u0060 and \u0060kpi\u0060 take exactly one series.","items":{"type":"object","properties":{"name":{"type":"string","description":"The name of the series, shown in the legend."},"data":{"type":"array","description":"The values, finite numbers, one per entry of \u0060x\u0060.","items":{"type":"number"}}},"required":["name","data"],"additionalProperties":false}},"x_axis":{"type":"string","description":"Optional: what the entries of \u0060x\u0060 are. \u0060category\u0060 for names (the default), \u0060time\u0060 for ISO 8601 timestamps with Z or an offset, strictly increasing, e.g., 2026-03-01T00:00:00Z, and \u0060number\u0060 for numbers, as \u0060scatter\u0060 needs them.","enum":["category","time","number"]},"x_label":{"type":"string","description":"Optional: the name of the x axis, e.g., Quarter."},"unit":{"type":"string","description":"Optional: the unit of all values, e.g., % or million EUR."},"subtitle":{"type":"string","description":"Optional: a second line, e.g., the period or the source of the data."},"highlight":{"type":"string","description":"Optional: one entry of \u0060x\u0060 to put in focus, e.g., the current year."}},"required":["type","title","x","series"],"additionalProperties":false}
+settings schema: type=object, required=[]
+result filtering: NONE, execution timeout: none
+outbound data: NONE, enforces outbound data restriction: False, approval requirement: BY_MODE
+system prompt instructions:
+Use `render_chart` when the user asks for a chart, or when a chart shows numbers more clearly than text: comparisons, developments over time, shares of a whole, or distributions.
+- Chart only data you have: from the conversation, from attachments, or from the results of other tools. Never make up numbers for a chart; say what is missing instead.
+- The chart appears where you call the tool. Write the text which leads to it first, then call the tool, then continue with what the chart shows.
+- The user also gets a table of the data, so do not repeat the data as a table or list.
+- Choose the type by the question: `bar` compares categories, `hbar` suits long names and rankings, `stacked` shows parts per category, `line` and `area` show developments, `donut` shows up to five shares of one whole, `scatter` relates two numbers, `heatmap` shows a grid of values, and `kpi` shows up to six key figures.
+- Give no colors; the app styles the chart.
+- When the tool refuses a chart, its message lists everything to correct.
+
 ### compute_symbolically
 schema version: 1
 implementation key: compute_symbolically
@@ -577,44 +600,44 @@ system prompt instructions:
 
 
 ## Definitions per component
-NONE: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-GRAMMAR_SPELLING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-ICON_FINDER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-REWRITE_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-PROMPT_OPTIMIZER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-TRANSLATION_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AGENDA_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-CODING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-TEXT_SUMMARIZER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-SWOT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-EMAIL_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-LEGAL_CHECK_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-SYNONYMS_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-MY_TASKS_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-JOB_POSTING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-BIAS_DAY_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-ERI_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-DOCUMENT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-SLIDE_BUILDER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-META_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-I18N_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-CHAT: ask_about_attached_image, calculate, compute_symbolically, count_mails, create_document, create_table, describe_document_template, get_file_outline, find_files, read_file, read_image, read_mail, read_web_page, search_confluence, search_in_file, search_mails, semantic_search, transcribe_media, web_search, write_file
-DYNAMIC_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-WRITER: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-APP_SETTINGS: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_TEXT_CONTENT_CLEANER: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_DATA_SOURCE_SELECTION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_RETRIEVAL_CONTEXT_VALIDATION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_ASSISTANT_PLUGIN_AUDIT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-LOG_VIEWER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-VISUAL_BRIEFING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-BATCH_PROCESSING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-BEYOND_FACTS_LAB_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-MODEL_COMPARISON_ASSISTANT: ask_about_attached_image, calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, semantic_search, web_search
-AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_IMAGE_DESCRIPTION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+NONE: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+GRAMMAR_SPELLING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+ICON_FINDER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+REWRITE_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+PROMPT_OPTIMIZER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+TRANSLATION_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AGENDA_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+CODING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+TEXT_SUMMARIZER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+SWOT_ANALYSIS_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+EMAIL_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+LEGAL_CHECK_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+SYNONYMS_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+MY_TASKS_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+JOB_POSTING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+BIAS_DAY_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+ERI_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+DOCUMENT_ANALYSIS_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+SLIDE_BUILDER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+META_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+I18N_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+CHAT: ask_about_attached_image, calculate, render_chart, compute_symbolically, count_mails, create_document, create_table, describe_document_template, get_file_outline, find_files, read_file, read_image, read_mail, read_web_page, search_confluence, search_in_file, search_mails, semantic_search, transcribe_media, web_search, write_file
+DYNAMIC_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+WRITER: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+APP_SETTINGS: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_TEXT_CONTENT_CLEANER: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_DATA_SOURCE_SELECTION: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_RETRIEVAL_CONTEXT_VALIDATION: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_ASSISTANT_PLUGIN_AUDIT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+LOG_VIEWER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+VISUAL_BRIEFING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+BATCH_PROCESSING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+BEYOND_FACTS_LAB_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+MODEL_COMPARISON_ASSISTANT: ask_about_attached_image, calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, semantic_search, web_search
+AI_TASK_CHAT_COMPRESSION: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_IMAGE_DESCRIPTION: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 
 ## Catalog of all definitions
 ### ask_about_attached_image
@@ -623,6 +646,18 @@ icon: lucide/
 description: Lets the AI ask about details of the images you attached to a chat. An AI model which reads images looks at them and answers.
 description for the LLM: Ask a question about an image which is attached to a message of this chat, e.g., about a detail which its description leaves out. Another AI model looks at the image and answers.
 tools: ask_about_attached_image
+configured: True, missing=[], message=
+switch-off reason: NONE
+minimum provider confidence: NONE
+per-source confidence: none, shown instead of the minimum: False
+approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks in every mode: False
+
+### render_chart
+display name: Charts
+icon: lucide/
+description: Lets the AI show data as a chart right in its answer, together with a table of the data. The chart is drawn on your computer.
+description for the LLM: Show data to the user as a chart inside your answer, styled by the app. The chart appears at the point of your answer where you call this tool, together with a table of its data.
+tools: render_chart
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: NONE
@@ -750,7 +785,7 @@ per-source confidence: none, shown instead of the minimum: False
 approval need: REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: False
 
 ## Catalog of the chat
-create_files, create_table, files, mailboxes, mathematics, read_web_page, search_confluence, web_search
+render_chart, create_files, create_table, files, mailboxes, mathematics, read_web_page, search_confluence, web_search
 
 ## Tool usage instructions of all definitions
 # Tool usage instructions:
@@ -772,6 +807,15 @@ Use `calculate` for every number you work out, however simple the computation lo
 - When `approximate` is true, a definite integral was integrated numerically: say so, together with its `estimated_error`.
 - For an equation, `numerically_equal` means that both sides agree in all `matching_digits`. That supports the equation, but does not prove it; say so. Only when both sides are exact, `exactly_equal` settles it.
 - When the tool refuses an expression, its message says how the tool reads it and how it is written instead.
+
+## Tool `render_chart`
+Use `render_chart` when the user asks for a chart, or when a chart shows numbers more clearly than text: comparisons, developments over time, shares of a whole, or distributions.
+- Chart only data you have: from the conversation, from attachments, or from the results of other tools. Never make up numbers for a chart; say what is missing instead.
+- The chart appears where you call the tool. Write the text which leads to it first, then call the tool, then continue with what the chart shows.
+- The user also gets a table of the data, so do not repeat the data as a table or list.
+- Choose the type by the question: `bar` compares categories, `hbar` suits long names and rankings, `stacked` shows parts per category, `line` and `area` show developments, `donut` shows up to five shares of one whole, `scatter` relates two numbers, `heatmap` shows a grid of values, and `kpi` shows up to six key figures.
+- Give no colors; the app styles the chart.
+- When the tool refuses a chart, its message lists everything to correct.
 
 ## Tool `compute_symbolically`
 Use `compute_symbolically` to simplify, expand, or factor an expression, to differentiate or integrate it, to take a limit, or to solve an equation or an inequality, also to rearrange a formula for one of its variables. Never do the algebra yourself.
