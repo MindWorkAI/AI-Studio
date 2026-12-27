@@ -79,6 +79,26 @@ public static class StoredResultArguments
     }
 
     /// <summary>
+    /// Opens the file of a stored result.
+    /// </summary>
+    /// <param name="result">The reference, as Find returned it.</param>
+    /// <param name="store">The results of the conversation.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The reader, which the caller disposes. While it reads, it may still find out that the file is damaged, see Refuse.</returns>
+    /// <exception cref="ArgumentException">The file cannot be used.</exception>
+    public static async Task<CalculationResultReader> OpenAsync(StoredCalculationResult result, CalculationResultStore store, CancellationToken token)
+    {
+        try
+        {
+            return await store.OpenAsync(result, token);
+        }
+        catch (CalculationResultException exception)
+        {
+            throw Refuse(result, store, exception);
+        }
+    }
+
+    /// <summary>
     /// Reads the exact entries of a stored vector.
     /// </summary>
     /// <param name="result">The reference, as FindVector returned it.</param>
@@ -91,11 +111,10 @@ public static class StoredResultArguments
     public static async Task<StoredVectorEntries> ReadVectorAsync(StoredCalculationResult result, CalculationResultStore store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
         List<string> entries = [];
-        string? condition;
+        await using var reader = await OpenAsync(result, store, token);
+        var condition = reader.Header.Condition;
         try
         {
-            await using var reader = await store.OpenAsync(result, token);
-            condition = reader.Header.Condition;
             await foreach (var row in reader.ReadRowsAsync(token))
             {
                 if (row.Exact is not { } exact)

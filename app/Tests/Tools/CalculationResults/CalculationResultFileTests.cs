@@ -183,6 +183,33 @@ public sealed class CalculationResultFileTests
         await this.AssertRefusedAsync(CalculationResultIssue.UNREADABLE);
     }
 
+    /// <summary>
+    /// No tool writes such a text, and a single one would fill the context of the model.
+    /// </summary>
+    [TestCase("[\"1/3\"]", "[\"{0}\"]", TestName = "Refuses an endless exact entry")]
+    [TestCase("[\"0.333333333333333\"]", "[\"{0}\"]", TestName = "Refuses an endless decimal")]
+    [TestCase("\"operation\": \"scale\"", "\"operation\": \"{0}\"", TestName = "Refuses an endless operation")]
+    public Task AFileWithAnEndlessTextIsRefused(string original, string replacement) => this.ADamagedFileIsRefused(original, replacement.Replace("{0}", new('1', CalculationResultLimits.MAX_TEXT_LENGTH + 1), StringComparison.Ordinal));
+
+    [Test]
+    public async Task TheLongestPossibleTextsComeBack()
+    {
+        var longest = new string('1', CalculationResultLimits.MAX_TEXT_LENGTH);
+        await this.WriteAsync(VECTOR with { RowCount = 1, Condition = longest }, [new() { Exact = [longest] }]);
+
+        await using var reader = await CalculationResultReader.OpenAsync(this.FilePath, CancellationToken.None);
+        var rows = await reader.ReadRowsAsync().ToListAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reader.Header.Condition, Is.EqualTo(longest));
+            Assert.That(rows.Single().Exact, Is.EqualTo(new[] { longest }));
+        }
+    }
+
+    [Test]
+    public Task ATooLongTextIsAMistakeOfTheCaller() => Assert.ThatAsync(() => this.WriteAsync(VECTOR with { Condition = new('1', CalculationResultLimits.MAX_TEXT_LENGTH + 1) }, VECTOR_ROWS), Throws.InvalidOperationException);
+
     [Test]
     public async Task AFileWithInvalidBytesIsRefused()
     {

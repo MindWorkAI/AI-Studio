@@ -3226,7 +3226,8 @@ public partial class ChatComponent : MSGComponentBase
     /// Semantic Search is no selected tool, so it comes on top when it is offered. It counts with
     /// its static definition: the one a request offers lists the data sources as well, which only
     /// the request asks for. Ask About Attached Image comes on top the same way, once the chat or the
-    /// message being written has an image to ask about.
+    /// message being written has an image to ask about, and Read Result next to a tool which stores
+    /// results, or once the chat holds some.
     ///
     /// Read Web Page, Search Confluence, Search Mails, and Semantic Search likewise count with their
     /// registered instructions, which assume the default settings and a chat which holds no internal
@@ -3249,7 +3250,11 @@ public partial class ChatComponent : MSGComponentBase
         if (asksAboutImages)
             toolIdsFromContext.Add(ToolSelectionRules.ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID);
 
-        return this.ToolRegistry.EstimateToolsAtStart(this.Provider, this.GetSelectedToolIdsForRequest(thread), toolIdsFromContext, thread);
+        var selectedToolIds = this.GetSelectedToolIdsForRequest(thread);
+        if (this.ToolRegistry.IsToolActive(ToolSelectionRules.READ_RESULT_TOOL_ID) && (selectedToolIds.Overlaps(ToolSelectionRules.TOOLS_STORING_RESULTS) || thread.FindCalculationResults().Count > 0))
+            toolIdsFromContext.Add(ToolSelectionRules.READ_RESULT_TOOL_ID);
+
+        return this.ToolRegistry.EstimateToolsAtStart(this.Provider, selectedToolIds, toolIdsFromContext, thread);
     }
 
     /// <summary>

@@ -229,9 +229,11 @@ public sealed class ToolLoadingCallsTests : ToolRegistryTestBase
         var calculate = new TestTool(Definition(ToolSelectionRules.CALCULATE_TOOL_ID));
         var createDocument = new TestTool(Definition(ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID));
         var describeTemplate = new TestTool(Definition(ToolSelectionRules.DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID, activation: ToolActivation.CONTEXT));
-        var offer = await this.OfferAsync(new ChatThread(), createTable, calculate, createDocument, describeTemplate, this.WeatherTool());
+        var linearAlgebra = new TestTool(Definition(ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID));
+        var readResult = new TestTool(Definition(ToolSelectionRules.READ_RESULT_TOOL_ID, activation: ToolActivation.CONTEXT));
+        var offer = await this.OfferAsync(new ChatThread(), createTable, calculate, createDocument, describeTemplate, linearAlgebra, readResult, this.WeatherTool());
 
-        var bySearch = ToolLoad.Prepare(offer, new ChatThread(), [ToolSelectionRules.CREATE_TABLE_TOOL_ID, ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID]);
+        var bySearch = ToolLoad.Prepare(offer, new ChatThread(), [ToolSelectionRules.CREATE_TABLE_TOOL_ID, ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID]);
 
         Assert.That(bySearch.NewTools.Select(tool => tool.Definition.Id), Is.EqualTo(new[]
         {
@@ -239,6 +241,8 @@ public sealed class ToolLoadingCallsTests : ToolRegistryTestBase
             ToolSelectionRules.CALCULATE_TOOL_ID,
             ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID,
             ToolSelectionRules.DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID,
+            ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID,
+            ToolSelectionRules.READ_RESULT_TOOL_ID,
         }));
     }
 

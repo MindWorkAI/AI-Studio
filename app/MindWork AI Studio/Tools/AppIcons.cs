@@ -1280,6 +1280,9 @@ public static class AppIcons
     /// <summary>Marks the tool that computes with vectors.</summary>
     public const string TOOL_LINEAR_ALGEBRA = LucideIcons.MOVE_3D;
 
+    /// <summary>Marks the tool that reads the stored results of calculations.</summary>
+    public const string TOOL_READ_RESULT = LucideIcons.FILE_DIGIT;
+
     /// <summary>Marks a tool whose calls the user confirms before they run, such as in the tool settings.</summary>
     public const string TOOL_REQUIRES_CONFIRMATION = LucideIcons.HAND;
 

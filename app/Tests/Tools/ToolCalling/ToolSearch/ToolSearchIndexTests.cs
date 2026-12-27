@@ -32,6 +32,7 @@ public sealed class ToolSearchIndexTests
         ["read_file"] = "Datei lesen",
         ["read_image"] = "Bild lesen",
         ["read_mail"] = "E-Mails lesen",
+        ["read_result"] = "Gespeichertes Ergebnis lesen",
         ["read_web_page"] = "Webseite lesen",
         ["render_chart"] = "Diagramme",
         ["search_confluence"] = "Confluence durchsuchen",
