@@ -273,6 +273,15 @@ public sealed class ReadResultToolTests
     }
 
     [Test]
+    public async Task AFileOfAnUnknownKindIsRefusedAsOneOfANewerVersion()
+    {
+        await this.AddMatrixAsync();
+        await File.WriteAllTextAsync(this.place.PathOf("r1"), (await File.ReadAllTextAsync(this.place.PathOf("r1"))).Replace("\"kind\": \"matrix\"", "\"kind\": \"table\"", StringComparison.Ordinal));
+
+        Assert.That(await this.RefusalAsync("r1", "all", string.Empty, 1), Does.StartWith("The stored result r1 (2 x 3 matrix) comes from a newer version of AI Studio, whose files this version cannot read. "));
+    }
+
+    [Test]
     public async Task ADamagedRowIsRefusedInTheRun()
     {
         await this.AddMatrixAsync();

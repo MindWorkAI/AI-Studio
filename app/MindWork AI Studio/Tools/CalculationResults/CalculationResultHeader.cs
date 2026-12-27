@@ -1,11 +1,13 @@
+using System.Text.Json.Serialization;
+
 namespace AIStudio.Tools.CalculationResults;
 
 /// <summary>
 /// What the file of a calculation result says about the result before it lists the values.
 /// </summary>
 /// <remarks>
-/// A newer version of AI Studio may add properties, which an older one skips. Only a change which an older version would
-/// read wrongly raises the version, see CalculationResultFile.VERSION.
+/// A newer version of AI Studio may add properties, which an older one skips, and kinds of results, which an older one
+/// refuses. Only a change which an older version would read wrongly raises the version, see CalculationResultFile.VERSION.
 /// </remarks>
 public sealed record CalculationResultHeader
 {
@@ -40,9 +42,23 @@ public sealed record CalculationResultHeader
     public DateTimeOffset Created { get; set; }
 
     /// <summary>
-    /// What the result is.
+    /// What the result is, by the name the file keeps, e.g., vector.
     /// </summary>
-    public CalculationResultKind Kind { get; set; }
+    /// <remarks>
+    /// Read as a text, so that a name which only a newer version of AI Studio knows can be told from a damaged file.
+    /// </remarks>
+    [JsonPropertyName("kind")]
+    public string KindName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What the result is, as far as this version of AI Studio knows its kind.
+    /// </summary>
+    [JsonIgnore]
+    public CalculationResultKind Kind
+    {
+        get => CalculationResultKind.FromName(this.KindName);
+        set => this.KindName = value.ToString().ToLowerInvariant();
+    }
 
     /// <summary>
     /// How many rows follow.
