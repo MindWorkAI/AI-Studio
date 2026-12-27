@@ -1,0 +1,66 @@
+namespace AIStudio.Tools.CalculationResults;
+
+/// <summary>
+/// What the file of a calculation result says about the result before it lists the values.
+/// </summary>
+/// <remarks>
+/// A newer version of AI Studio may add properties, which an older one skips. Only a change which an older version would
+/// read wrongly raises the version, see CalculationResultFile.VERSION.
+/// </remarks>
+public sealed record CalculationResultHeader
+{
+    /// <summary>
+    /// The version of the file format, see CalculationResultFile.VERSION.
+    /// </summary>
+    public int Version { get; set; }
+
+    /// <summary>
+    /// The ID of the result within its chat, e.g., r1.
+    /// </summary>
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>
+    /// What the result is to the call which computed it. A call with several results names each of them.
+    /// </summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The ID of the tool which computed the result.
+    /// </summary>
+    public string Tool { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The operation of the tool, as the model names it.
+    /// </summary>
+    public string Operation { get; set; } = string.Empty;
+
+    /// <summary>
+    /// When the result was computed.
+    /// </summary>
+    public DateTimeOffset Created { get; set; }
+
+    /// <summary>
+    /// What the result is.
+    /// </summary>
+    public CalculationResultKind Kind { get; set; }
+
+    /// <summary>
+    /// How many rows follow.
+    /// </summary>
+    public int RowCount { get; set; }
+
+    /// <summary>
+    /// How many values each row has.
+    /// </summary>
+    public int ColumnCount { get; set; }
+
+    /// <summary>
+    /// How many significant digits every decimal has for certain; null for a result without decimals.
+    /// </summary>
+    public int? Digits { get; set; }
+
+    /// <summary>
+    /// Where the result holds, in the syntax of the Mathematics tools; null when it holds everywhere, or when nothing is known about it.
+    /// </summary>
+    public string? Condition { get; set; }
+}
