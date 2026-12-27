@@ -3,8 +3,12 @@ using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.Databases;
+using AIStudio.Tools.Databases;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.ImageDescriptions;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.ImageDescriptions;
 
@@ -214,6 +218,47 @@ public sealed partial class AttachedImageServiceTests
             Assert.That(ImageOf(thread).AnswerProvenanceId, Is.Not.Null);
             Assert.That(await this.TextForTheModelAsync(thread), Does.Contain("A photo of a bicycle."));
         }
+    }
+
+    /// <summary>
+    /// Checks that a chat goes on while its provenance store cannot open, and still refers to the texts it kept before.
+    /// </summary>
+    [Test]
+    public async Task WithoutAStoreAnImageIsDescribedAgain()
+    {
+        var thread = Chat(this.Message(QUESTION, "photo.png"));
+        await this.PrepareAndKeepAsync(thread);
+        var keptImage = ImageOf(thread);
+
+        // A file where the folder of the databases belongs keeps the store from opening:
+        await File.WriteAllTextAsync(Path.Combine(SettingsManager.DataDirectory!, "databases"), string.Empty);
+        using var databases = new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance);
+        this.ForgetSharedDescriptions();
+        this.descriptionOperation.Answers(new DescribedImage { Description = "The same bicycle once more." });
+        await this.CreateService(databases).PrepareAsync(thread, this.localProvider, keepsTexts: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await this.TextForTheModelAsync(thread), Does.Contain("The same bicycle once more."));
+            Assert.That(ImageOf(thread), Is.EqualTo(keptImage), "The next message finds the texts again once the store opens.");
+            Assert.That(this.notifications.Errors, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task StoppingTheAnswerEndsTheWaitForTheStore()
+    {
+        var thread = Chat(this.Message(QUESTION, "photo.png"));
+        thread.Blocks[0].Content!.FileAttachments = [ImageOf(thread) with { ProvenanceId = Guid.NewGuid() }];
+        using var databases = TemporaryProvenanceStore.CreateBusyClientProvider();
+        using var cancellation = new CancellationTokenSource();
+        var preparing = this.CreateService(databases).PrepareAsync(thread, this.localProvider, keepsTexts: true, token: cancellation.Token);
+
+        await cancellation.CancelAsync();
+
+        // Far less than the ten seconds after which the chat would carry on without the store:
+        await Assert.ThatAsync(() => preparing.WaitAsync(TimeSpan.FromSeconds(5)), Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(this.descriptionOperation.Requests, Is.Empty, "Nobody waits for the image anymore.");
     }
 
     private static FileAttachmentImage ImageOf(ChatThread thread) => (FileAttachmentImage)thread.Blocks[0].Content!.FileAttachments.Single();

@@ -10,6 +10,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.Databases;
 using AIStudio.Tools;
+using AIStudio.Tools.Databases;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Security;
@@ -89,8 +90,7 @@ public sealed partial class AttachedImageServiceTests
         this.questionOperation = new PlayedImageQuestion();
         this.notifications = new NotificationCollector();
         this.store = await TemporaryProvenanceStore.CreateAsync();
-        var descriptionService = new ImageDescriptionService(this.settingsManager, new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance), this.descriptionOperation, this.questionOperation, this.guardService, NullLogger<ImageDescriptionService>.Instance);
-        this.service = new AttachedImageService(this.settingsManager, descriptionService, this.store.CreateClientProvider(), this.guardService, MessageBus.INSTANCE, NullLogger<AttachedImageService>.Instance);
+        this.service = this.CreateService(this.store.CreateClientProvider());
     }
 
     [TearDown]
@@ -806,6 +806,15 @@ public sealed partial class AttachedImageServiceTests
         }
 
         return block;
+    }
+
+    /// <summary>
+    /// Makes the service under test, which keeps the texts in the provenance store of the given databases.
+    /// </summary>
+    private AttachedImageService CreateService(DatabaseClientProvider databases)
+    {
+        var descriptionService = new ImageDescriptionService(this.settingsManager, new AIOperationProviderResolver(this.settingsManager, NullLogger<AIOperationProviderResolver>.Instance), this.descriptionOperation, this.questionOperation, this.guardService, NullLogger<ImageDescriptionService>.Instance);
+        return new AttachedImageService(this.settingsManager, descriptionService, databases, this.guardService, MessageBus.INSTANCE, NullLogger<AttachedImageService>.Instance);
     }
 
     private Task PrepareAsync(ChatThread thread, AIStudio.Settings.Provider provider) => this.service.PrepareAsync(thread, provider);

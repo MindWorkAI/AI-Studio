@@ -50,7 +50,3 @@ When working on these, keep in mind:
   takes the lock only for pending migrations, removes one from before this process started or from the
   future, and waits for any other only so long. Never cancel a migration which began: EF Core may then
   keep its lock.
-- **Sending and answering never wait for the provenance store without a limit.** Such code, components
-  included, gets it through `ChatProvenance.GetStoreAsync`, which waits ten seconds at most and then
-  returns null, so that the chat carries on without it. Code which only shows or counts stored texts,
-  such as `SourcePassageView`, may ask `DatabaseClientProvider` directly.

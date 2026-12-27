@@ -56,6 +56,18 @@ internal sealed class TemporaryProvenanceStore(string directory, string database
     }
 
     /// <summary>
+    /// Makes a provider of the database clients whose provenance store never opens, as if an earlier
+    /// attempt to open it went on forever.
+    /// </summary>
+    public static DatabaseClientProvider CreateBusyClientProvider()
+    {
+        var databases = new DatabaseClientProvider(null!, NullLoggerFactory.Instance);
+        var locks = (Dictionary<DatabaseRole, SemaphoreSlim>)typeof(DatabaseClientProvider).GetField("locks", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(databases)!;
+        locks.Add(DatabaseRole.PROVENANCE_STORE, new SemaphoreSlim(0, 1));
+        return databases;
+    }
+
+    /// <summary>
     /// Opens the database directly, to check what the client does not show.
     /// </summary>
     public ProvenanceStoreDbContext CreateContext() => new(ProvenanceStoreDbContext.CreateOptions(databasePath));
