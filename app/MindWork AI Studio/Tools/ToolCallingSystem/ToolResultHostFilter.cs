@@ -88,6 +88,7 @@ internal static class ToolResultHostFilter
             WrittenFiles = result.WrittenFiles,
             KnownFileContents = result.KnownFileContents,
             ComputedFormulas = result.ComputedFormulas,
+            StoredResults = result.StoredResults,
         };
     }
 

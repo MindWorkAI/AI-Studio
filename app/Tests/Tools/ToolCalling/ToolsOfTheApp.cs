@@ -5,6 +5,7 @@ using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
@@ -50,7 +51,8 @@ internal static class ToolsOfTheApp
             new CountMailsTool(settingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
-            new LinearAlgebraTool(computationService, NullLogger<LinearAlgebraTool>.Instance),
+            new LinearAlgebraTool(computationService, null!, NullLogger<LinearAlgebraTool>.Instance),
+            new ReadResultTool(null!),
             new RenderChartTool(),
             new FindFilesTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, NullLogger<FindFilesTool>.Instance),
             new GetFileOutlineTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, null!, NullLogger<GetFileOutlineTool>.Instance),

@@ -2,7 +2,13 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using AIStudio.Chat;
+using AIStudio.Provider;
+using AIStudio.Settings;
+using AIStudio.Tests.Tools.CalculationResults;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,7 +23,7 @@ public sealed class LinearAlgebraToolTests
 {
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
-    private static readonly LinearAlgebraTool TOOL = new(SERVICE, NullLogger<LinearAlgebraTool>.Instance);
+    private static readonly LinearAlgebraTool TOOL = new(SERVICE, null!, NullLogger<LinearAlgebraTool>.Instance);
 
     private static JsonElement Arguments(string json)
     {
@@ -25,7 +31,18 @@ public sealed class LinearAlgebraToolTests
         return document.RootElement.Clone();
     }
 
-    private static async Task<JsonObject> Execute(string json) => (JsonObject)(await TOOL.ExecuteAsync(Arguments(json), null!)).JsonContent!;
+    private static Task<ToolExecutionResult> Run(string json, CalculationResultStore? store = null) => TOOL.ExecuteAsync(Arguments(json), new ToolExecutionContext
+    {
+        Definition = TOOL.GetDefinition(),
+        ChatThread = new ChatThread(),
+        Provider = new NoProvider(),
+        SettingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!),
+        SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
+        ToolCallId = "call-1",
+        CalculationResults = store,
+    });
+
+    private static async Task<JsonObject> Execute(string json) => (JsonObject)(await Run(json)).JsonContent!;
 
     private static string Text(JsonObject json, string property) => json[property]!.GetValue<string>();
 
@@ -232,6 +249,127 @@ public sealed class LinearAlgebraToolTests
             Assert.That(Texts(normalized, "decimals"), Has.Exactly(100).Items);
             Assert.That(Text(normalized, "verification"), Is.EqualTo("passed"));
             Assert.That(await Refusal($$"""{"operation": "normalize", "vectors": [[{{variables}}]]}"""), Does.EndWith("but at most 5,000 are computed exactly."));
+        }
+    }
+
+    [Test]
+    public async Task ALongResultIsStoredAndComesBackRounded()
+    {
+        using var place = new TemporaryResultPlace();
+        var entries = string.Join(',', Enumerable.Range(1, 26).Select(number => string.Create(CultureInfo.InvariantCulture, $"\"sqrt({number})\"")));
+
+        var result = await Run($$"""{"operation": "scale", "vectors": [[{{entries}}]], "coefficients": ["1/3"]}""", place.Store);
+
+        var json = (JsonObject)result.JsonContent!;
+        var stored = result.StoredResults.Single();
+        await using var reader = await place.Store.OpenAsync(stored, CancellationToken.None);
+        var rows = await reader.ReadRowsAsync().ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json.Select(property => property.Key), Is.EqualTo(new[] { "operation", "vectors", "coefficients", "stored_result", "decimals", "digits", "verification" }));
+            Assert.That(Text(json, "stored_result"), Is.EqualTo("r1"));
+            Assert.That(Texts(json, "decimals"), Has.Exactly(26).Items);
+            Assert.That(Texts(json, "decimals").Take(4), Is.EqualTo(new[] { "0.3333", "0.4714", "0.5774", "0.6667" }));
+            Assert.That(json["digits"]!.GetValue<int>(), Is.EqualTo(4));
+
+            Assert.That(stored, Is.EqualTo(new StoredCalculationResult { Id = "r1", ToolCallId = "call-1", Name = "result", ToolId = "linear_algebra", Operation = "scale", Kind = CalculationResultKind.VECTOR, RowCount = 26, ColumnCount = 1 }));
+            Assert.That(reader.Header.Digits, Is.EqualTo(15));
+            Assert.That(rows, Has.Count.EqualTo(26));
+            Assert.That(rows[1].Exact, Is.EqualTo(new[] { "sqrt(2) / 3" }));
+            Assert.That(rows[1].Decimals, Is.EqualTo(new[] { "0.471404520791032" }));
+        }
+    }
+
+    [Test]
+    public async Task AResultOfTheUsualLengthIsNotStored()
+    {
+        using var place = new TemporaryResultPlace();
+
+        var result = await Run($$"""{"operation": "scale", "vectors": [{{Entries(25, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
+
+        var json = (JsonObject)result.JsonContent!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.StoredResults, Is.Empty);
+            Assert.That(json.ContainsKey("stored_result"), Is.False);
+            Assert.That(json.ContainsKey("result"), Is.True);
+            Assert.That(Texts(json, "decimals"), Is.All.EqualTo("0.333333333333333"));
+            Assert.That(File.Exists(place.PathOf("r1")), Is.False);
+        }
+    }
+
+    [TestCase("123456789", "decimals", TestName = "ALongResultOfWholeNumbersKeepsAllDigits")]
+    [TestCase("123456789*x", null, TestName = "ALongResultWithVariablesKeepsItsEntries")]
+    public async Task ALongResultStaysExactWhereRoundingDoesNotHelp(string entry, string? decimals)
+    {
+        using var place = new TemporaryResultPlace();
+
+        var result = await Run($$"""{"operation": "scale", "vectors": [{{Entries(26, $"\"{entry}\"")}}], "coefficients": ["1"]}""", place.Store);
+
+        var json = (JsonObject)result.JsonContent!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(json, "stored_result"), Is.EqualTo("r1"));
+            Assert.That(Text(json, "result"), Does.StartWith("[123456789"));
+            Assert.That(json.ContainsKey("result_latex"), Is.True);
+            Assert.That(json.ContainsKey("decimals"), Is.EqualTo(decimals is not null));
+            Assert.That(Texts(json, "decimals"), Is.All.EqualTo("123456789"));
+        }
+
+        await using var reader = await place.Store.OpenAsync(result.StoredResults.Single(), CancellationToken.None);
+        var row = await reader.ReadRowsAsync().FirstAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reader.Header.Digits, Is.EqualTo(decimals is null ? null : 15));
+            Assert.That(row.Decimals is null, Is.EqualTo(decimals is null));
+        }
+    }
+
+    [Test]
+    public async Task ALongResultKeepsItsConditionInTheFile()
+    {
+        using var place = new TemporaryResultPlace();
+
+        var result = await Run($$"""{"operation": "normalize", "vectors": [["a", "b", {{Entries(24, "\"0\"")[1..^1]}}]]}""", place.Store);
+
+        await using var reader = await place.Store.OpenAsync(result.StoredResults.Single(), CancellationToken.None);
+        var condition = Text((JsonObject)result.JsonContent!, "condition");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(condition, Is.EqualTo("not (a = 0 and b = 0)"));
+            Assert.That(reader.Header.Condition, Is.EqualTo(condition));
+        }
+    }
+
+    [Test]
+    public async Task ALongResultWithoutAStoreKeepsAllDigits()
+    {
+        var json = await Execute($$"""{"operation": "scale", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json.ContainsKey("stored_result"), Is.False);
+            Assert.That(json.ContainsKey("result"), Is.True);
+            Assert.That(Texts(json, "decimals"), Is.All.EqualTo("0.333333333333333"));
+            Assert.That(json.ContainsKey("issues"), Is.False, "Where no chat keeps results, nobody expects an ID.");
+        }
+    }
+
+    [Test]
+    public async Task ALongResultWhichCannotBeStoredKeepsAllDigits()
+    {
+        using var place = new TemporaryResultPlace();
+        place.LastNumber = ulong.MaxValue;
+
+        var result = await Run($$"""{"operation": "scale", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
+
+        var json = (JsonObject)result.JsonContent!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.StoredResults, Is.Empty);
+            Assert.That(json.ContainsKey("stored_result"), Is.False);
+            Assert.That(Texts(json, "decimals"), Is.All.EqualTo("0.333333333333333"));
+            Assert.That(json["digits"]!.GetValue<int>(), Is.EqualTo(15));
+            Assert.That(Texts(json, "issues"), Is.EqualTo(new[] { "The result could not be stored, so no ID names it." }));
         }
     }
 }

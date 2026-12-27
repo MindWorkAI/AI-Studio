@@ -33,6 +33,7 @@ using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
@@ -238,6 +239,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();
         builder.Services.AddSingleton<IToolImplementation, LinearAlgebraTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
+        builder.Services.AddSingleton<IToolImplementation, ReadResultTool>();
         builder.Services.AddSingleton<IToolImplementation, RenderChartTool>();
         builder.Services.AddSingleton<IToolImplementation, FindFilesTool>();
         builder.Services.AddSingleton<IToolImplementation, GetFileOutlineTool>();

@@ -3,6 +3,7 @@ using System.Text.Json;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -33,7 +34,8 @@ internal static class DescribedToolCall
     /// <param name="confidence">How much the user trusts the provider; when left out, highly.</param>
     /// <param name="settingsManager">The settings of the app; when left out, those of a new installation.</param>
     /// <param name="knownFileContents">What the AI knows of the files in its answer; when left out, nothing.</param>
-    public static ToolCallDescriptionContext Context(IReadOnlyDictionary<string, string>? settingsValues = null, ChatThread? chatThread = null, ConfidenceLevel confidence = ConfidenceLevel.HIGH, SettingsManager? settingsManager = null, KnownFileContents? knownFileContents = null) => new()
+    /// <param name="calculationResults">The calculation results of the chat; when left out, the chat keeps none.</param>
+    public static ToolCallDescriptionContext Context(IReadOnlyDictionary<string, string>? settingsValues = null, ChatThread? chatThread = null, ConfidenceLevel confidence = ConfidenceLevel.HIGH, SettingsManager? settingsManager = null, KnownFileContents? knownFileContents = null, CalculationResultStore? calculationResults = null) => new()
     {
         SettingsManager = settingsManager ?? new SettingsManager(NullLogger<SettingsManager>.Instance, null!),
         ChatThread = chatThread ?? new ChatThread(),
@@ -42,6 +44,7 @@ internal static class DescribedToolCall
         SettingsValues = settingsValues ?? new Dictionary<string, string>(StringComparer.Ordinal),
         TimeZone = TimeZoneInfo.Utc,
         KnownFileContents = knownFileContents ?? new KnownFileContents(),
+        CalculationResults = calculationResults,
     };
 
     /// <summary>
@@ -77,6 +80,7 @@ internal static class DescribedToolCall
             SettingsValues = context.SettingsValues,
             OfferedToolDefinitions = context.OfferedToolDefinitions,
             KnownFileContents = context.KnownFileContents,
+            CalculationResults = context.CalculationResults,
         }));
 
         Assert.That(beforehand, Is.EqualTo(inTheRun!.Message), "The model reads the same refusal, whether or not the call had to be confirmed.");

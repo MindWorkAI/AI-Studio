@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Chat.Compression;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Tests.Chat.Compression;
@@ -219,7 +220,7 @@ public sealed class ChatCompressionTests
     [Test]
     public void TheSummaryMessageNamesTheChatItContinues()
     {
-        var message = ChatCompression.SummaryMessage(ChatCompressionTarget.NEW_CHAT, "Budget 2027", "  1. Primary request and intent: ...  ");
+        var message = ChatCompression.SummaryMessage(ChatCompressionTarget.NEW_CHAT, "Budget 2027", "  1. Primary request and intent: ...  ", []);
 
         using (Assert.EnterMultipleScope())
         {
@@ -231,12 +232,52 @@ public sealed class ChatCompressionTests
     [Test]
     public void TheSummaryWithinTheSameChatNamesNoOtherChat()
     {
-        var message = ChatCompression.SummaryMessage(ChatCompressionTarget.SAME_CHAT, "Budget 2027", "The summary");
+        var message = ChatCompression.SummaryMessage(ChatCompressionTarget.SAME_CHAT, "Budget 2027", "The summary", []);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(message, Does.StartWith("**Summary of the earlier conversation**"), "The conversation goes on where it was, so there is no other chat to name.");
             Assert.That(message, Does.Not.Contain("Budget 2027"));
+        }
+    }
+
+    /// <summary>
+    /// The model which writes the summary may forget an ID or get it wrong, so AI Studio names them itself.
+    /// </summary>
+    [TestCase(ChatCompressionTarget.NEW_CHAT)]
+    [TestCase(ChatCompressionTarget.SAME_CHAT)]
+    public void TheSummaryMessageNamesTheStoredResults(ChatCompressionTarget target)
+    {
+        var message = ChatCompression.SummaryMessage(target, "Budget 2027", "The summary", [Result("r1"), Result("r4") with { Kind = CalculationResultKind.MATRIX, RowCount = 6, ColumnCount = 5 }]);
+
+        Assert.That(message, Does.EndWith("\n\nThe AI can still compute with these stored results of the conversation:\n\n- Stored result r1: vector with 40 entries\n- Stored result r4: 6 × 5 matrix\n\n---\n\nThe summary"));
+    }
+
+    [TestCase(ChatCompressionTarget.NEW_CHAT)]
+    [TestCase(ChatCompressionTarget.SAME_CHAT)]
+    public void TheStoredResultsOutliveTheirAnswers(ChatCompressionTarget target)
+    {
+        var chat = Chat(
+            Block(ChatRole.USER, "First question", 1),
+            Block(ChatRole.AI, "First answer", 2),
+            Block(ChatRole.USER, "Second question", 3),
+            Block(ChatRole.AI, "Second answer", 4),
+            Block(ChatRole.USER, "Third question", 5),
+            Block(ChatRole.AI, "Third answer", 6));
+        chat.LastCalculationResultNumber = 9;
+        chat.KeptCalculationResults = [Result("r1")];
+        ((ContentText)chat.Blocks[1].Content!).StoredResults = [Result("r2")];
+        ((ContentText)chat.Blocks[3].Content!).StoredResults = [Result("r3"), Result("r4")];
+        ((ContentText)chat.Blocks[5].Content!).StoredResults = [Result("r9")];
+
+        ChatCompression.TurnIntoContinuation(chat, 0, target, "The summary", ChatRestrictions.NONE, "provider-1");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chat.KeptCalculationResults.Select(result => result.Id), Is.EqualTo(new[] { "r1", "r2", "r3", "r4" }), "A chat compressed twice keeps the results of the first time as well.");
+            Assert.That(((ContentText)chat.Blocks[^1].Content!).StoredResults.Single().Id, Is.EqualTo("r9"), "The last answer stays, and with it its result.");
+            Assert.That(chat.FindCalculationResults(), Has.Count.EqualTo(5));
+            Assert.That(chat.LastCalculationResultNumber, Is.EqualTo(9UL));
         }
     }
 
@@ -299,6 +340,8 @@ public sealed class ChatCompressionTests
         Role = role,
         HideFromUser = hidden,
     };
+
+    private static StoredCalculationResult Result(string id) => new() { Id = id, Kind = CalculationResultKind.VECTOR, RowCount = 40, ColumnCount = 1 };
 
     private static string[] Texts(ChatThread chat) => chat.Blocks.OrderBy(block => block.Time).Select(block => ((ContentText)block.Content!).Text).ToArray();
 

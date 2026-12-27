@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
@@ -168,6 +169,39 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     /// shows the chart instead, and falls back to the table when the anchor names no chart here.
     /// </remarks>
     public List<ChatChart> Charts { get; set; } = [];
+
+    /// <summary>
+    /// The calculation results of this answer which lie in files next to the chat, in the order the tools stored them.
+    /// </summary>
+    /// <remarks>
+    /// The answer owns them: once it is deleted, rolled back, or generated anew, their files go the next time the chat is
+    /// stored, see ChatCalculationResults. Until then, tools compute with them by their IDs, also in later messages.<br/><br/>
+    ///
+    /// Replaced as a whole rather than changed, since the chat may be stored meanwhile, see KeepStoredResults.
+    /// </remarks>
+    public List<StoredCalculationResult> StoredResults { get; set; } = [];
+
+    /// <summary>
+    /// Notes the calculation results which a tool call of this answer stored.
+    /// </summary>
+    /// <param name="results">The results.</param>
+    public void KeepStoredResults(IReadOnlyList<StoredCalculationResult> results)
+    {
+        if (results.Count > 0)
+            this.StoredResults = [..this.StoredResults, ..results];
+    }
+
+    /// <summary>
+    /// Finds the calculation results which one tool call of this answer stored.
+    /// </summary>
+    /// <remarks>
+    /// An ID which is none, as only a chat from elsewhere may hold, is left out, see ChatThread.FindCalculationResults.
+    /// </remarks>
+    /// <param name="toolCallId">The ID of the call.</param>
+    /// <returns>The results, in the order the tool stored them.</returns>
+    public IReadOnlyList<StoredCalculationResult> FindStoredResults(string toolCallId) => this.StoredResults
+        .Where(result => string.Equals(result.ToolCallId, toolCallId, StringComparison.Ordinal) && CalculationResultId.TryGetNumber(result.Id, out _))
+        .ToList();
 
     /// <summary>
     /// The passages the data sources handed to the AI for this answer, as the AI received them.
@@ -433,6 +467,10 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
 
         // A chart stays as long as its anchor stays in the text, e.g., of an answer which is continued:
         this.Charts.RemoveAll(chart => !this.Text.Contains(ChatChartMarkdown.Anchor(chart.Id), StringComparison.Ordinal));
+
+        // The text of an answer which is continued may rest on its results, or name their IDs:
+        if (string.IsNullOrWhiteSpace(this.Text))
+            this.StoredResults = [];
     }
 
     /// <summary>
@@ -837,6 +875,7 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
         WebAddressesFromTools = new HashSet<string>(this.WebAddressesFromTools, StringComparer.Ordinal),
         Presentation = this.Presentation?.DeepClone(),
         Charts = [..this.Charts.Select(chart => chart.DeepClone())],
+        StoredResults = [..this.StoredResults],
         ToolInvocations = [..this.ToolInvocations.Select(x => new ToolInvocationTrace
         {
             Order = x.Order,

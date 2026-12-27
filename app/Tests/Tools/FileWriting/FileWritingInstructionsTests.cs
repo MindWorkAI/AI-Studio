@@ -51,7 +51,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
             new CreateTableTool(this.SettingsManager, toolSettingsService, defaultWriteFolder, null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
-            new LinearAlgebraTool(computationService, NullLogger<LinearAlgebraTool>.Instance),
+            new LinearAlgebraTool(computationService, null!, NullLogger<LinearAlgebraTool>.Instance),
             new SearchToolsTool(),
         ];
 

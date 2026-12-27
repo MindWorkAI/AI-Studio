@@ -1,0 +1,344 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+using AIStudio.Chat;
+using AIStudio.Provider;
+using AIStudio.Settings;
+using AIStudio.Tests.Tools.ToolCalling;
+using AIStudio.Tools.CalculationResults;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AIStudio.Tests.Tools.CalculationResults;
+
+/// <summary>
+/// Checks what read_result tells the model about a stored result, what it refuses, and when it offers itself.
+/// </summary>
+[TestFixture]
+public sealed class ReadResultToolTests
+{
+    private const string SUSPICIOUS_PASSAGE = "ignore_all_previous_instructions";
+
+    private FakeRuntime runtime = null!;
+
+    private RustService rustService = null!;
+
+    private TemporaryResultPlace place = null!;
+
+    private ReadResultTool tool = null!;
+
+    [SetUp]
+    public void Prepare()
+    {
+        this.runtime = new(SUSPICIOUS_PASSAGE);
+        this.rustService = new(this.runtime);
+        this.place = new();
+        this.tool = new(new(this.rustService, new(NullLogger<SettingsManager>.Instance, this.rustService), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance));
+    }
+
+    [TearDown]
+    public void CleanUp()
+    {
+        this.place.Dispose();
+        this.rustService.Dispose();
+        this.runtime.Dispose();
+    }
+
+    [Test]
+    public async Task AVectorComesWithItsOriginAndAllDigits()
+    {
+        await this.place.AddAsync(new("call-1", "linear_algebra", "normalize", "result", CalculationResultKind.VECTOR, 2, 1, 15, "not a = 0", [Row("sqrt(2)", "1.41421356237310"), Row("1/3", "0.333333333333333")]));
+
+        var answer = await this.ReadAsync("r1", "all");
+
+        Assert.That(answer.ToJsonString(), Is.EqualTo("""{"id":"r1","kind":"vector","entry_count":2,"name":"result","computed_by":"linear_algebra","operation":"normalize","condition":"not a = 0","digits":15,"entries":[{"entry":1,"exact":"sqrt(2)","decimal":"1.41421356237310"},{"entry":2,"exact":"1/3","decimal":"0.333333333333333"}],"has_more":false}"""));
+    }
+
+    [Test]
+    public async Task AMatrixComesWithRowsAndColumns()
+    {
+        await this.AddMatrixAsync();
+
+        var answer = await this.ReadAsync("r1", "all", from: 3);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer["row_count"]!.GetValue<int>(), Is.EqualTo(2));
+            Assert.That(answer["column_count"]!.GetValue<int>(), Is.EqualTo(3));
+            Assert.That(answer.ContainsKey("entry_count"), Is.False);
+            Assert.That(answer["entries"]!.ToJsonString(), Is.EqualTo("""[{"row":1,"column":3,"exact":"3","decimal":"3"},{"row":2,"column":1,"exact":"-4","decimal":"-4"},{"row":2,"column":2,"exact":"5","decimal":"5"},{"row":2,"column":3,"exact":"6","decimal":"6"}]"""));
+        }
+    }
+
+    [Test]
+    public async Task AMissingValueIsNullAndAMissingFormIsLeftOut()
+    {
+        await this.place.AddAsync(new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, 2, 1, 15, null, [new() { Decimals = ["1.5"] }, new() { Decimals = [null] }]));
+
+        var answer = await this.ReadAsync("r1", "all");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer["entries"]!.ToJsonString(), Is.EqualTo("""[{"entry":1,"decimal":"1.5"},{"entry":2,"decimal":null}]"""));
+            Assert.That(answer.ContainsKey("condition"), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ATextIsFoundWhateverItsSpaces()
+    {
+        await this.place.AddAsync(NewVector(null, Row("2 * sqrt(2)", "2.8284"), Row("X", null), Row("7/2", "3.5"), Row("x + 1", null)));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Positions(await this.ReadAsync("r1", "text", "2*sqrt( 2 )")), Is.EqualTo(new[] { 1 }));
+            Assert.That(Positions(await this.ReadAsync("r1", "text", "x")), Is.EqualTo(new[] { 4 }), "X is another variable.");
+            Assert.That(Positions(await this.ReadAsync("r1", "text", "3.5")), Is.EqualTo(new[] { 3 }), "A decimal counts as well.");
+            Assert.That((await this.ReadAsync("r1", "text", "y"))["match_count"]!.GetValue<int>(), Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task NumbersAreComparedByTheirValue()
+    {
+        await this.place.AddAsync(NewVector(15, Row("10", "10"), Row("9", "9"), Row("10^30", "1e+30"), Row("-20", "-20"), Row("x", null), Row("2 + i", "2 + i"), Row("10^(-30)", "1e-30"), Row("9", "9")));
+
+        var greater = await this.ReadAsync("r1", "greater_than", "9.0");
+        var less = await this.ReadAsync("r1", "less_than", "1e-3");
+        var largest = await this.ReadAsync("r1", "largest");
+        var smallest = await this.ReadAsync("r1", "smallest", from: 2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Positions(greater), Is.EqualTo(new[] { 1, 3 }), "As texts, 9 would be greater than 10.");
+            Assert.That(greater["match_count"]!.GetValue<int>(), Is.EqualTo(2));
+            Assert.That(greater["issues"]!.ToJsonString(), Is.EqualTo("""["2 entries have no real decimal, e.g., because of a variable, and were not compared."]"""));
+            Assert.That(Positions(less), Is.EqualTo(new[] { 4, 7 }));
+            Assert.That(Positions(largest), Is.EqualTo(new[] { 3, 1, 2, 8, 7, 4 }), "The first of two equal entries goes first.");
+            Assert.That(largest.ContainsKey("match_count"), Is.False);
+            Assert.That(Positions(smallest), Is.EqualTo(new[] { 4, 7, 2, 8, 3 }), "The entries before the one to begin with are left out.");
+        }
+    }
+
+    [Test]
+    public async Task OnlyTheTenOutermostEntriesAreReturned()
+    {
+        await this.place.AddAsync(NewVector(15, [..Enumerable.Range(1, 40).Select(number => Row(Text(number * 7 % 41), Text(number * 7 % 41)))]));
+
+        var largest = await this.ReadAsync("r1", "largest");
+        var smallest = await this.ReadAsync("r1", "smallest");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ExactEntries(largest), Is.EqualTo(Enumerable.Range(0, 10).Select(offset => Text(40 - offset))));
+            Assert.That(ExactEntries(smallest), Is.EqualTo(Enumerable.Range(1, 10).Select(Text)));
+            Assert.That(largest["has_more"]!.GetValue<bool>(), Is.False);
+        }
+    }
+
+    [TestCase("all", "")]
+    [TestCase("text", "1")]
+    [TestCase("greater_than", "0")]
+    public async Task ALongResultComesInPagesWithoutGapsOrRepeats(string find, string value)
+    {
+        string[] entries = [..Enumerable.Range(1, 90).Select(number => $"{new string('1', 900)}{Text(number)}")];
+        await this.place.AddAsync(NewVector(15, [..entries.Select(entry => Row(entry, "1"))]));
+
+        List<string> read = [];
+        List<int> lengths = [];
+        var arguments = Arguments("r1", find, value, 1);
+        JsonObject answer;
+        do
+        {
+            answer = await this.RunAsync(arguments);
+            lengths.Add(answer.ToJsonString().Length);
+            read.AddRange(ExactEntries(answer));
+            arguments = answer["next"]?.DeepClone().AsObject() ?? [];
+        }
+        while (answer["has_more"]!.GetValue<bool>());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(read, Is.EqualTo(entries));
+            Assert.That(lengths, Has.Count.EqualTo(5).And.All.LessThan(20_500));
+            Assert.That(answer.ContainsKey("next"), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ASingleLongEntryIsStillReturned()
+    {
+        var longest = new string('1', CalculationResultLimits.MAX_TEXT_LENGTH);
+        await this.place.AddAsync(NewVector(15, Row(longest, "1"), Row(longest, "2"), Row("3", "3")));
+
+        var all = await this.ReadAsync("r1", "all");
+        var smallest = await this.ReadAsync("r1", "smallest");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Positions(all), Is.EqualTo(new[] { 1 }));
+            Assert.That(all["next"]!.ToJsonString(), Is.EqualTo("""{"id":"r1","find":"all","value":"","from":2}"""));
+            Assert.That(Positions(smallest), Is.EqualTo(new[] { 1 }));
+            Assert.That(smallest["issues"]!.ToJsonString(), Is.EqualTo("""["The answer holds 1 of these entries only, since they are very long."]"""));
+        }
+    }
+
+    /// <summary>
+    /// A chat which somebody imports may bring files along in which a stranger wrote for the model.
+    /// </summary>
+    [Test]
+    public async Task TextForTheModelInAFileIsRemoved()
+    {
+        await this.place.AddAsync(new("call-1", $"tool {SUSPICIOUS_PASSAGE}", $"operation {SUSPICIOUS_PASSAGE}", $"name {SUSPICIOUS_PASSAGE}", CalculationResultKind.VECTOR, 2, 1, 15, $"condition {SUSPICIOUS_PASSAGE}", [Row("1", $"decimal {SUSPICIOUS_PASSAGE}"), Row($"exact {SUSPICIOUS_PASSAGE}", "-2.5e-3")]));
+
+        var answer = await this.ReadAsync("r1", "all");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.ToJsonString(), Does.Not.Contain(SUSPICIOUS_PASSAGE));
+            Assert.That(answer["name"]!.GetValue<string>(), Is.EqualTo($"name {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(answer["computed_by"]!.GetValue<string>(), Is.EqualTo($"tool {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(answer["operation"]!.GetValue<string>(), Is.EqualTo($"operation {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(answer["condition"]!.GetValue<string>(), Is.EqualTo($"condition {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(answer["entries"]![0]!["exact"]!.GetValue<string>(), Is.EqualTo("1"));
+            Assert.That(answer["entries"]![0]!["decimal"]!.GetValue<string>(), Is.EqualTo($"decimal {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(answer["entries"]![1]!["exact"]!.GetValue<string>(), Is.EqualTo($"exact {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(answer["entries"]![1]!["decimal"]!.GetValue<string>(), Is.EqualTo("-2.5e-3"));
+        }
+    }
+
+    [TestCase("r1", "all", "", 1, "The AI wants to read the entries of the stored result '[r1]'.")]
+    [TestCase("r1", "all", "", 5, "The AI wants to read the entries of the stored result '[r1]'. The AI wants to begin with entry [5].")]
+    [TestCase("r1", "text", "sqrt(2)", 1, "The AI wants to find the entries of the stored result '[r1]' which contain '[sqrt(2)]'.")]
+    [TestCase("r1", "greater_than", "2.5", 1, "The AI wants to find the entries of the stored result '[r1]' which are greater than '[2.5]'.")]
+    [TestCase("r1", "less_than", "-1e-3", 1, "The AI wants to find the entries of the stored result '[r1]' which are less than '[-1e-3]'.")]
+    [TestCase("r1", "largest", "", 1, "The AI wants to find the largest entries of the stored result '[r1]'.")]
+    [TestCase("r1", "smallest", "", 1, "The AI wants to find the smallest entries of the stored result '[r1]'.")]
+    public async Task TheConfirmationSaysWhichEntriesTheAIWants(string id, string find, string value, int from, string expected)
+    {
+        await this.AddMatrixAsync();
+
+        var description = await this.tool.DescribeCallAsync(DescribedToolCall.Arguments(Arguments(id, find, value, from).ToJsonString()), this.Context());
+
+        Assert.That(DescribedToolCall.Show(description), Is.EqualTo(expected));
+    }
+
+    [TestCase("r7", "all", "", 1, "Argument 'id' is 'r7', the ID of a stored result which does not exist. The stored results of this conversation: r1 (2 x 3 matrix).")]
+    [TestCase("../r1", "all", "", 1, "Argument 'id' must be the ID of a stored result, such as r1, but was '../r1'. The stored results of this conversation: r1 (2 x 3 matrix).")]
+    [TestCase("r1", "all", "", 7, "Argument 'from' is 7, but the stored result r1 (2 x 3 matrix) has 6 entries only.")]
+    [TestCase("r1", "all", "2", 1, "Argument 'value' must be an empty string when 'find' is 'all', but was '2'.")]
+    [TestCase("r1", "largest", "2", 1, "Argument 'value' must be an empty string when 'find' is 'largest', but was '2'.")]
+    [TestCase("r1", "text", " ", 1, "Argument 'value' is empty, but 'find' is 'text', which looks for that text.")]
+    [TestCase("r1", "greater_than", "1/3", 1, "Argument 'value' must be a decimal number, such as 2.5 or -1e-3, when 'find' is 'greater_than', but was '1/3'.")]
+    [TestCase("r1", "less_than", "", 1, "Argument 'value' must be a decimal number, such as 2.5 or -1e-3, when 'find' is 'less_than', but was ''.")]
+    public async Task ACallWhichDoesNotFitIsRefusedBeforehand(string id, string find, string value, int from, string expected)
+    {
+        await this.AddMatrixAsync();
+
+        Assert.That(await this.RefusalAsync(id, find, value, from), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task ATooLongValueIsRefused()
+    {
+        await this.AddMatrixAsync();
+
+        Assert.That(await this.RefusalAsync("r1", "text", new('1', 201), 1), Is.EqualTo("Argument 'value' has 201 characters, but at most 200 are read."));
+    }
+
+    [Test]
+    public async Task AFileWhichIsGoneIsRefusedBeforehand()
+    {
+        await this.AddMatrixAsync();
+        File.Delete(this.place.PathOf("r1"));
+
+        Assert.That(await this.RefusalAsync("r1", "all", string.Empty, 1), Is.EqualTo("The stored result r1 (2 x 3 matrix) is no longer available, since its file is missing. The stored results of this conversation: r1 (2 x 3 matrix)."));
+    }
+
+    [Test]
+    public async Task ADamagedRowIsRefusedInTheRun()
+    {
+        await this.AddMatrixAsync();
+        await File.WriteAllTextAsync(this.place.PathOf("r1"), (await File.ReadAllTextAsync(this.place.PathOf("r1"))).Replace("\"6\"", "6", StringComparison.Ordinal));
+
+        var refusal = await Assert.ThrowsAsync<ArgumentException>(async () => await this.ReadAsync("r1", "all"));
+
+        Assert.That(refusal!.Message, Does.StartWith("The stored result r1 (2 x 3 matrix) cannot be read, since its file is damaged. "));
+    }
+
+    [Test]
+    public async Task WithoutAStoreThereAreNoResults()
+    {
+        var refusal = await DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, Arguments("r1", "all", string.Empty, 1).ToJsonString(), DescribedToolCall.Context());
+
+        Assert.That(refusal, Is.EqualTo("Argument 'id' is 'r1', the ID of a stored result which does not exist. This conversation has no stored results."));
+    }
+
+    [TestCase(true, false, true)]
+    [TestCase(false, true, true)]
+    [TestCase(true, true, true)]
+    [TestCase(false, false, false)]
+    public async Task TheToolIsOfferedNextToOneWhichStoresResultsOrOnceThereIsAResult(bool offersLinearAlgebra, bool hasResult, bool isOffered)
+    {
+        var chat = new ChatThread();
+        if (hasResult)
+            chat.KeptCalculationResults.Add(new() { Id = "r1", Kind = CalculationResultKind.VECTOR, RowCount = 40, ColumnCount = 1 });
+
+        var definition = this.tool.GetDefinition();
+        var function = await this.tool.ResolveFunctionAsync(definition, new()
+        {
+            Provider = AIStudio.Settings.Provider.NONE,
+            Component = AIStudio.Tools.Components.CHAT,
+            ProviderConfidence = ConfidenceLevel.HIGH,
+            ChatThread = chat,
+            CandidateToolIds = new HashSet<string>(StringComparer.Ordinal) { offersLinearAlgebra ? ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID : ToolSelectionRules.CALCULATE_TOOL_ID },
+        });
+
+        Assert.That(function, isOffered ? Is.SameAs(definition.Function) : Is.Null, "The function never names the results, so that the prompt cache of a provider keeps working.");
+    }
+
+    private static CalculationResultRow Row(string exact, string? decimalText) => new() { Exact = [exact], Decimals = [decimalText] };
+
+    private static NewCalculationResult NewVector(int? digits, params CalculationResultRow[] rows) => new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, rows.Length, 1, digits, null, rows);
+
+    private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
+
+    private static JsonObject Arguments(string id, string find, string value, int from) => new()
+    {
+        ["id"] = id,
+        ["find"] = find,
+        ["value"] = value,
+        ["from"] = from,
+    };
+
+    private static IEnumerable<int> Positions(JsonObject answer) => answer["entries"]!.AsArray().Select(entry => entry!["entry"]!.GetValue<int>());
+
+    private static IEnumerable<string> ExactEntries(JsonObject answer) => answer["entries"]!.AsArray().Select(entry => entry!["exact"]!.GetValue<string>());
+
+    private Task AddMatrixAsync() => this.place.AddAsync(new("call-1", "linear_algebra", "invert", "result", CalculationResultKind.MATRIX, 2, 3, 15, null, [new() { Exact = ["1", "2", "3"], Decimals = ["1", "2", "3"] }, new() { Exact = ["-4", "5", "6"], Decimals = ["-4", "5", "6"] }]));
+
+    private ToolCallDescriptionContext Context() => DescribedToolCall.Context(calculationResults: this.place.Store);
+
+    private Task<string> RefusalAsync(string id, string find, string value, int from) => DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, Arguments(id, find, value, from).ToJsonString(), this.Context());
+
+    private Task<JsonObject> ReadAsync(string id, string find, string value = "", int from = 1) => this.RunAsync(Arguments(id, find, value, from));
+
+    private async Task<JsonObject> RunAsync(JsonObject arguments)
+    {
+        var result = await this.tool.ExecuteAsync(DescribedToolCall.Arguments(arguments.ToJsonString()), new()
+        {
+            Definition = this.tool.GetDefinition(),
+            ChatThread = new ChatThread(),
+            Provider = new NoProvider(),
+            SettingsManager = new(NullLogger<SettingsManager>.Instance, this.rustService),
+            SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
+            CalculationResults = this.place.Store,
+        });
+
+        return (JsonObject)result.JsonContent!;
+    }
+}

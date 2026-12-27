@@ -327,7 +327,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
             verification = SymbolicResultCheck.Combined(verification, this.IsSimplified(raw[index], result[index], $"Entry {index + 1} of the result", "entry"));
         }
 
-        return this.WithDecimals(written with { Verification = verification }, result);
+        return this.WithDecimals(written with { Verification = verification, Entries = result }, result);
     }
 
     private SymbolicVerification IsEveryFactorRight()
@@ -359,22 +359,24 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
             return result;
 
         var decimals = this.DecimalsOf(values);
-        return result with { Decimals = decimals.Texts, Digits = decimals.Digits };
+        return result with { Decimals = decimals.Texts, RoundedDecimals = decimals.RoundedTexts, Digits = decimals.Digits };
     }
 
     private DecimalTexts DecimalsOf(IReadOnlyList<Entity> values)
     {
         var texts = new List<string>(values.Count);
+        var roundedTexts = new List<string>(values.Count);
         var digits = DIGITS;
         foreach (var value in values)
         {
             var number = NumericEvaluator.Evaluate(value, DIGITS, token);
             texts.Add(MathFormatting.FormatNumber(number.Value, Math.Max(number.Digits, 1)));
+            roundedTexts.Add(MathFormatting.FormatNumber(number.Value, Math.Clamp(number.Digits, 1, MathLimits.ROUNDED_DIGITS)));
             digits = Math.Min(digits, number.Digits);
             issues.AddRange(number.Issues.Select(issue => values.Count == 1 ? issue : $"Entry {texts.Count}: {issue}"));
         }
 
-        return new(texts, digits);
+        return new(texts, roundedTexts, digits);
     }
 
     /// <summary>
@@ -567,7 +569,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     private sealed record SimplifiedFactor(Entity Raw, Entity Simplified);
 
     /// <summary>
-    /// The decimals of a result, and how many digits each of them has for certain.
+    /// The decimals of a result, the same ones rounded, and how many digits each of the first ones has for certain.
     /// </summary>
-    private sealed record DecimalTexts(IReadOnlyList<string> Texts, int Digits);
+    private sealed record DecimalTexts(IReadOnlyList<string> Texts, IReadOnlyList<string> RoundedTexts, int Digits);
 }

@@ -1,5 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 using AngouriMath;
 
@@ -14,8 +16,13 @@ namespace AIStudio.Tools.Mathematics;
 /// Every number is written the same way whatever the language of the user, because it goes to a
 /// model and comes back in the plain syntax of the tools.
 /// </remarks>
-public static class MathFormatting
+public static partial class MathFormatting
 {
+    /// <summary>
+    /// The longest text TryReadDecimal reads: MathLimits.MAX_DIGITS digits, written out with the zeros around them.
+    /// </summary>
+    private const int MAX_DECIMAL_LENGTH = 200;
+
     /// <summary>
     /// The smallest decimal exponent written without scientific notation.
     /// </summary>
@@ -98,6 +105,24 @@ public static class MathFormatting
         scientific.Append('e').Append(exponent < 0 ? '-' : '+').Append(Math.Abs(exponent).ToString(CultureInfo.InvariantCulture));
         return scientific.ToString();
     }
+
+    /// <summary>
+    /// Reads a decimal back, as FormatDecimal writes it, or as a model does.
+    /// </summary>
+    /// <remarks>
+    /// Takes a real, finite number only, and nothing which had to be computed, such as a fraction.
+    /// </remarks>
+    /// <param name="text">The text, e.g., -1.5 or 6.02214076e+23.</param>
+    /// <param name="value">The number; null when the method returns false.</param>
+    /// <returns>False when the text is no such number.</returns>
+    public static bool TryReadDecimal(string? text, [NotNullWhen(true)] out EDecimal? value)
+    {
+        value = text is { Length: <= MAX_DECIMAL_LENGTH } && DecimalRegex().IsMatch(text) ? EDecimal.FromString(text) : null;
+        return value is not null;
+    }
+
+    [GeneratedRegex(@"\A[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]{1,9})?\z", RegexOptions.CultureInvariant)]
+    private static partial Regex DecimalRegex();
 
     /// <summary>
     /// A double, rounded to the given number of significant digits.

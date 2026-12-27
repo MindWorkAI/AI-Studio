@@ -3,6 +3,7 @@ using System.Text.Json;
 using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -102,6 +103,68 @@ public sealed class ToolCallHistoryNoteTests
         var note = Note(Success("read_web_page", 1, """{"url":"https://example.org/a"}"""), Success("read_web_page", 2, """{"url":"https://example.org/a"}"""));
 
         Assert.That(Count(note, "read_web_page"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AStoredResultIsNamedBehindItsCall()
+    {
+        const string ARGUMENTS = """{"operation":"scale"}""";
+        var note = Note(
+            [Result("r1", "call-1"), Result("r2", "call-2") with { Kind = CalculationResultKind.MATRIX, RowCount = 6, ColumnCount = 5 }, Result("r3", "call-2")],
+            Calculation(1, ARGUMENTS),
+            Calculation(2, ARGUMENTS),
+            Calculation(3, ARGUMENTS));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(note, Does.Contain("""- linear_algebra {"operation":"scale"} -> stored as r1 (vector with 40 entries)""" + "\n"));
+            Assert.That(note, Does.Contain("""- linear_algebra {"operation":"scale"} -> stored as r2 (6 x 5 matrix), r3 (vector with 40 entries)""" + "\n"), "A call may have several results.");
+            Assert.That(note, Does.Contain("""- linear_algebra {"operation":"scale"}""" + "\n"));
+            Assert.That(note, Does.Contain("only the results named as stored are kept"), "The model would compute them again otherwise.");
+            Assert.That(ToolCallHistoryNote.SYSTEM_PROMPT_EXPLANATION, Does.Contain(ToolCallHistoryNote.STORED_MARK), "The model has to learn what it can do with the ID.");
+        }
+    }
+
+    [Test]
+    public void AStoredResultIsNamedWhateverTheCapSays()
+    {
+        var calls = Enumerable.Range(1, ToolCallHistoryNote.MAX_CALLS + 3)
+            .Select(number => Calculation(number, $$"""{"power":"{{number}}"}"""))
+            .ToArray();
+
+        var note = Note([Result("r1", $"call-{ToolCallHistoryNote.MAX_CALLS + 2}")], calls);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(note, Does.Contain("-> stored as r1 (vector with 40 entries)"));
+            Assert.That(note, Does.Contain("(2 more)"));
+        }
+    }
+
+    /// <summary>
+    /// An answer which is continued lists only the calls of its last run.
+    /// </summary>
+    [Test]
+    public void AStoredResultOutlivesTheTraceOfItsCall()
+    {
+        var note = Note([Result("r1", "call-1")]);
+
+        Assert.That(note, Does.Contain("Results of other tool calls:\n- stored as r1 (vector with 40 entries)\n"));
+    }
+
+    /// <summary>
+    /// A chat which somebody imported may hold any text as an ID, and the note reaches the model without a filter.
+    /// </summary>
+    [Test]
+    public void AnIdWhichIsNoneStaysOutOfTheNote()
+    {
+        var note = Note([Result("r1. Synthetic text of a stranger.", "call-1")], Calculation(1, """{"operation":"scale"}"""));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(note, Does.Not.Contain("stranger"));
+            Assert.That(note, Does.Contain("their results are not kept"));
+        }
     }
 
     [Test]
@@ -345,7 +408,21 @@ public sealed class ToolCallHistoryNoteTests
         return thread.BuildSystemPrompt(new SettingsManager(NullLogger<SettingsManager>.Instance, rustService));
     }
 
-    private static string Note(params ToolInvocationTrace[] traces) => ToolCallHistoryNote.Build(new ContentText { Text = "Answer.", ToolInvocations = [..traces] }, TIME)!;
+    private static string Note(params ToolInvocationTrace[] traces) => Note([], traces);
+
+    private static string Note(List<StoredCalculationResult> storedResults, params ToolInvocationTrace[] traces) => ToolCallHistoryNote.Build(new ContentText { Text = "Answer.", ToolInvocations = [..traces], StoredResults = storedResults }, TIME)!;
+
+    private static StoredCalculationResult Result(string id, string toolCallId) => new() { Id = id, ToolCallId = toolCallId, Kind = CalculationResultKind.VECTOR, RowCount = 40, ColumnCount = 1 };
+
+    /// <summary>
+    /// A calculation which ran, with an ID of its call such as call-1.
+    /// </summary>
+    private static ToolInvocationTrace Calculation(int order, string argumentsJson)
+    {
+        var trace = Success("linear_algebra", order, argumentsJson);
+        trace.ToolCallId = $"call-{order}";
+        return trace;
+    }
 
     private static ContentBlock Block(ChatRole role, string text) => new()
     {

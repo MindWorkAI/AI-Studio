@@ -48,6 +48,8 @@ internal static class TemporaryFiles
     /// </summary>
     private static readonly EnumerationOptions ALL_FOLDERS = new() { AttributesToSkip = FileAttributes.None };
 
+    private const string NOT_SET_MESSAGE = "The temporary folder of AI Studio is not set yet.";
+
     private static string? FOLDER_PATH;
 
     /// <summary>
@@ -95,6 +97,17 @@ internal static class TemporaryFiles
     }
 
     /// <summary>
+    /// The path of a folder with a fixed name in the folder, for files which a later operation has to find again.
+    /// </summary>
+    /// <remarks>
+    /// The folder is not created. Its files go like all others when AI Studio starts or stops.
+    /// </remarks>
+    /// <param name="name">The name of the folder.</param>
+    /// <returns>The path of the folder, which may not exist.</returns>
+    /// <exception cref="InvalidOperationException">AI Studio has not set the folder yet.</exception>
+    public static string GetPathOfDirectory(string name) => Path.Join(FOLDER_PATH ?? throw new InvalidOperationException(NOT_SET_MESSAGE), name);
+
+    /// <summary>
     /// Deletes everything in the folder. AI Studio does so when it starts and when it stops.
     /// </summary>
     /// <param name="logger">Where to report a folder which cannot be deleted.</param>
@@ -125,7 +138,7 @@ internal static class TemporaryFiles
 
     private static string GetDirectory()
     {
-        var path = FOLDER_PATH ?? throw new InvalidOperationException("The temporary folder of AI Studio is not set yet.");
+        var path = FOLDER_PATH ?? throw new InvalidOperationException(NOT_SET_MESSAGE);
         Directory.CreateDirectory(path);
         return path;
     }

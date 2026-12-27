@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 
@@ -35,7 +36,16 @@ public static class ToolSelectionRules
     public const string CREATE_TABLE_TOOL_ID = "create_table";
     public const string CREATE_FILES_COLLECTION_ID = "create_files";
     public const string DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID = "describe_document_template";
+    public const string READ_RESULT_TOOL_ID = "read_result";
     public const string SEARCH_TOOLS_TOOL_ID = "search_tools";
+
+    /// <summary>
+    /// The tools which store long results with the chat, see CalculationResultStore.
+    /// </summary>
+    /// <remarks>
+    /// Next to each of them, the request offers Read Result, which looks into what they stored.
+    /// </remarks>
+    public static readonly IReadOnlyList<string> TOOLS_STORING_RESULTS = [LINEAR_ALGEBRA_TOOL_ID];
 
     /// <summary>
     /// The tools which bring another one along when somebody selects them, because they do half their work without it.
@@ -60,10 +70,10 @@ public static class ToolSelectionRules
     /// together with the tool they serve and are left out of the request until then, unlike any other tool which offers
     /// itself from the context of a chat.
     /// </remarks>
-    private static readonly FrozenDictionary<string, string> TOOLS_SERVING_ANOTHER_ONE = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        [CREATE_DOCUMENT_TOOL_ID] = DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID,
-    }.ToFrozenDictionary(StringComparer.Ordinal);
+    private static readonly FrozenDictionary<string, string> TOOLS_SERVING_ANOTHER_ONE = TOOLS_STORING_RESULTS
+        .ToDictionary(toolId => toolId, _ => READ_RESULT_TOOL_ID, StringComparer.Ordinal)
+        .Append(new(CREATE_DOCUMENT_TOOL_ID, DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID))
+        .ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
     /// The tools which a tool brings along when the model loads it, see ToolLoad.
@@ -80,9 +90,17 @@ public static class ToolSelectionRules
     }
 
     /// <summary>
-    /// Whether a tool offers itself only next to another one, see TOOLS_SERVING_ANOTHER_ONE.
+    /// Whether a tool which offers itself is of no use before the model loaded another one, see TOOLS_SERVING_ANOTHER_ONE.
     /// </summary>
-    public static bool ServesAnotherTool(string toolId) => TOOLS_SERVING_ANOTHER_ONE.Values.Contains(toolId, StringComparer.Ordinal);
+    /// <remarks>
+    /// Read Result also works alone once the chat holds a result: the earlier answers name its ID, but the search reaches no
+    /// tool which offers itself, so the model could not find it.
+    /// </remarks>
+    /// <param name="toolId">The tool which offers itself.</param>
+    /// <param name="chatThread">The chat of the request.</param>
+    /// <returns>True when the tool has to wait until the model loads the one it serves.</returns>
+    public static bool WaitsForAnotherTool(string toolId, ChatThread chatThread) =>
+        TOOLS_SERVING_ANOTHER_ONE.Values.Contains(toolId, StringComparer.Ordinal) && (toolId is not READ_RESULT_TOOL_ID || chatThread.FindCalculationResults().Count == 0);
 
     /// <summary>
     /// The entries of the tool selection which work with the folders the user chose for a chat, in the order in which

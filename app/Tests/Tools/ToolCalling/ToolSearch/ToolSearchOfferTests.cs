@@ -210,6 +210,40 @@ public sealed class ToolSearchOfferTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task TheToolForStoredResultsWaitsUntilThereIsAResult()
+    {
+        const string LINEAR_ALGEBRA = ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID;
+        const string READ_RESULT = ToolSelectionRules.READ_RESULT_TOOL_ID;
+        const string SEARCH = ToolSelectionRules.SEARCH_TOOLS_TOOL_ID;
+        string[] selected = [LINEAR_ALGEBRA, FIRST];
+        var registry = this.CreateRegistryWithSearch([], Tool(LINEAR_ALGEBRA, THRESHOLD), Tool(FIRST, THRESHOLD), Tool(READ_RESULT, 400, activation: ToolActivation.CONTEXT));
+        var context = this.ContextFor(Provider());
+
+        var before = await registry.GetOfferAsync(context, selected, mayRunTools: true);
+        var estimateBefore = Estimate();
+        context.ChatThread.KeptCalculationResults.Add(new() { Id = "r1" });
+        var withResult = await registry.GetOfferAsync(context, selected, mayRunTools: true);
+        var estimateWithResult = Estimate();
+        context.ChatThread.RememberLoadedTools([LINEAR_ALGEBRA]);
+        var loaded = await registry.GetOfferAsync(context, selected, mayRunTools: true);
+        var estimateLoaded = Estimate();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Ids(before.ToolsAtStart), Is.EqualTo(new[] { SEARCH }));
+            Assert.That(Ids(withResult.ToolsAtStart), Is.EqualTo(new[] { SEARCH, READ_RESULT }), "The model knows the ID from an earlier answer, but could not find the tool.");
+            Assert.That(Ids(loaded.ToolsAtStart), Is.EqualTo(new[] { SEARCH, LINEAR_ALGEBRA, READ_RESULT }), "Only once, and in the place where it was loaded.");
+            Assert.That(estimateBefore, Is.EquivalentTo(Ids(before.ToolsAtStart)));
+            Assert.That(estimateWithResult, Is.EquivalentTo(Ids(withResult.ToolsAtStart)));
+            Assert.That(estimateLoaded, Is.EquivalentTo(Ids(loaded.ToolsAtStart)));
+        }
+
+        return;
+
+        string[] Estimate() => [..registry.EstimateToolsAtStart(context.Provider, selected, [READ_RESULT], context.ChatThread).Select(definition => definition.Id)];
+    }
+
+    [Test]
     public async Task TheToolsLearnWhetherTheModelSearchesThem()
     {
         var tool = Tool(FIRST, THRESHOLD, INSTRUCTIONS);

@@ -51,6 +51,68 @@ public sealed class MathFormattingTests
         }
     }
 
+    [TestCase("0.0095004863137418368765")]
+    [TestCase("-0.000001234")]
+    [TestCase("6.02214076e+23")]
+    [TestCase("-1.5e-7")]
+    [TestCase("0")]
+    [TestCase("120")]
+    public void ReadsBackTheDecimalsItWrites(string text)
+    {
+        var isDecimal = MathFormatting.TryReadDecimal(text, out var value);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isDecimal, Is.True);
+            Assert.That(MathFormatting.FormatDecimal(value!, 100), Is.EqualTo(text));
+        }
+    }
+
+    [TestCase("+2.50", "2.5")]
+    [TestCase(".5", "0.5")]
+    [TestCase("3.", "3")]
+    [TestCase("1E3", "1000")]
+    public void ReadsDecimalsAsAModelWritesThem(string text, string expected) => Assert.That(MathFormatting.TryReadDecimal(text, out var value) ? MathFormatting.FormatDecimal(value, 20) : null, Is.EqualTo(expected));
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase(" 1")]
+    [TestCase("1\n")]
+    [TestCase("1/3")]
+    [TestCase("1,5")]
+    [TestCase("1.5 - 2i")]
+    [TestCase("2i")]
+    [TestCase("NaN")]
+    [TestCase("+oo")]
+    [TestCase("Infinity")]
+    [TestCase("0x10")]
+    [TestCase("\u0661")]
+    [TestCase("1e")]
+    [TestCase("1e1000000000")]
+    public void ReadsNothingElseAsADecimal(string? text) => Assert.That(MathFormatting.TryReadDecimal(text, out _), Is.False);
+
+    [Test]
+    public void ReadsNoEndlessDecimal() => Assert.That(MathFormatting.TryReadDecimal(new('1', 201), out _), Is.False);
+
+    /// <summary>
+    /// A number may come from a file which somebody changed, so comparing it must not write all of its zeros out.
+    /// </summary>
+    [Test]
+    [CancelAfter(5_000)]
+    public void ComparesDecimalsOfAnySizeQuickly()
+    {
+        MathFormatting.TryReadDecimal("1e999999999", out var huge);
+        MathFormatting.TryReadDecimal("-1e-999999999", out var tiny);
+        MathFormatting.TryReadDecimal("12.5", out var number);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(huge!.CompareTo(number), Is.Positive);
+            Assert.That(number!.CompareTo(tiny), Is.Positive);
+            Assert.That(tiny!.CompareTo(huge), Is.Negative);
+        }
+    }
+
     [Test]
     public void CountsTheDigitsTwoValuesShare()
     {

@@ -6,6 +6,7 @@ using AIStudio.Chat;
 using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
 
@@ -139,6 +140,19 @@ public sealed class ToolExecutionResult
     /// ToolInvocationTrace.ComputedFormulas.
     /// </remarks>
     public int ComputedFormulas { get; init; }
+
+    /// <summary>
+    /// The calculation results which the call stored with the chat, see ToolExecutionContext.CalculationResults.
+    /// </summary>
+    /// <remarks>
+    /// The answer keeps the references, so that later calls find the results by their IDs, see
+    /// ContentText.StoredResults. A result which is missing here is lost, even though its file was written. The model
+    /// learns the IDs only when the tool returns them to it as well.<br/><br/>
+    ///
+    /// The IDs are all the model needs to get at the values again. So a tool which computed with internal content states
+    /// what that content demands with this result already, e.g., in RequiredProviderConfidence.
+    /// </remarks>
+    public IReadOnlyList<StoredCalculationResult> StoredResults { get; init; } = [];
 
     /// <summary>
     /// The tools the model gets to know with this result. Only Search Tools loads any, see ToolLoadingCalls.

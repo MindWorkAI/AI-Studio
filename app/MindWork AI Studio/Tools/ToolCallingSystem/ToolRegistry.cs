@@ -1179,7 +1179,8 @@ public sealed class ToolRegistry
 
         var loadedTools = loadedToolIds.Select(toolId => tools.FirstOrDefault(tool => tool.Definition.Id.Equals(toolId, StringComparison.Ordinal))).OfType<RunnableTool>().ToList();
         var directTools = tools
-            .Where(tool => tool.Definition.Activation is ToolActivation.CONTEXT && !ToolSelectionRules.ServesAnotherTool(tool.Definition.Id))
+            .Where(tool => tool.Definition.Activation is ToolActivation.CONTEXT && !ToolSelectionRules.WaitsForAnotherTool(tool.Definition.Id, context.ChatThread))
+            .Except(loadedTools)
             .Concat(loadedTools)
             .ToList();
 
@@ -1243,7 +1244,7 @@ public sealed class ToolRegistry
         return
         [
             searchDefinition with { Function = SearchToolsTool.NameTools(searchDefinition, searchableTools), AnnouncedTools = Announce(selectedDefinitions.Where(definition => !loadedToolIds.Contains(definition.Id, StringComparer.Ordinal))) },
-            ..definitionsFromContext,
+            ..definitionsFromContext.Where(definition => loadedToolIds.Contains(definition.Id, StringComparer.Ordinal) || !ToolSelectionRules.WaitsForAnotherTool(definition.Id, chatThread)),
             ..selectedDefinitions.Where(definition => loadedToolIds.Contains(definition.Id, StringComparer.Ordinal)),
         ];
     }

@@ -8,6 +8,7 @@ using AIStudio.Components;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
@@ -43,6 +44,24 @@ public sealed record ChatThread
     /// The monotonically increasing number used for the filenames of the documents the AI loaded from the web.
     /// </summary>
     public ulong LastWebDocumentNumber { get; set; }
+
+    /// <summary>
+    /// The highest number a calculation result of this chat ever had, also after the result is gone.
+    /// </summary>
+    /// <remarks>
+    /// An ID which a message names must never lead to another result, so no number is used twice. The number of the next
+    /// result follows from more than this counter, see ChatCalculationResults: a copy of this thread made with a with
+    /// expression, which is still the same chat, counts on its own.
+    /// </remarks>
+    public ulong LastCalculationResultNumber { get; set; }
+
+    /// <summary>
+    /// The calculation results which outlive their answers, since a summary took the place of these answers.
+    /// </summary>
+    /// <remarks>
+    /// They stay for as long as the chat does. Replaced as a whole rather than changed, since the chat may be stored meanwhile.
+    /// </remarks>
+    public List<StoredCalculationResult> KeptCalculationResults { get; set; } = [];
 
     /// <summary>
     /// The message the user is writing in this chat and has not sent yet.
@@ -1080,6 +1099,19 @@ public sealed record ChatThread
     /// Under which key the documents the AI loaded are told apart, see FindLoadedWebDocument.
     /// </summary>
     private static string WebDocumentKey(string address) => WebAddresses.TryCreateRequestKey(address, out var requestKey) ? requestKey : address;
+
+    /// <summary>
+    /// The calculation results a tool of this chat may compute with: those of its answers, and those which outlive them.
+    /// </summary>
+    /// <remarks>
+    /// An ID which is none, as only a chat from elsewhere may hold, is left out.
+    /// </remarks>
+    /// <returns>The results, the oldest first.</returns>
+    public IReadOnlyList<StoredCalculationResult> FindCalculationResults() => this.KeptCalculationResults
+        .Concat(this.Blocks.Select(block => block.Content).OfType<ContentText>().SelectMany(text => text.StoredResults))
+        .Where(result => CalculationResultId.TryGetNumber(result.Id, out _))
+        .DistinctBy(result => result.Id, StringComparer.Ordinal)
+        .ToList();
 
     /// <summary>
     /// Finds the question an answer belongs to, see AttachToQuestion.

@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 using AIStudio.Chat;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -18,7 +19,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// The results of the tools do not travel into later messages, see ToolInvocationTrace.Result. Without
 /// this note a model would see only the answers it wrote, believe it never read a web page, and refuse
 /// to read it again. The note names what was fetched, never its content: the model calls the tool again
-/// when it needs the content, which costs nothing while it does not.<br/><br/>
+/// when it needs the content, which costs nothing while it does not. Of a calculation result stored with the
+/// chat, it names the ID, since tools compute with the result by that.<br/><br/>
 ///
 /// The note stands in front of the answer in the request only, never in ContentText.Text, so it does not
 /// reach a copy, an export, or a text sent on. It never goes into the system prompt either: the addresses
@@ -79,6 +81,11 @@ public static partial class ToolCallHistoryNote
     public const string LEFT_OUT_MARK = "(left out by AI Studio)";
 
     /// <summary>
+    /// What a note puts before the ID of a result which is stored with the chat, see StoredCalculationResult.
+    /// </summary>
+    public const string STORED_MARK = "stored as";
+
+    /// <summary>
     /// What the system prompt tells the model about the notes, once a conversation holds one.
     /// </summary>
     /// <remarks>
@@ -88,7 +95,7 @@ public static partial class ToolCallHistoryNote
     /// </remarks>
     public const string SYSTEM_PROMPT_EXPLANATION = """
         # Notes from AI Studio in your earlier answers
-        Some of your earlier answers start with a note between <ai_studio_history_note> tags. AI Studio wrote it, not you: it names the tools you called and the sources you used for that answer, and when you wrote it. The results of those tool calls are not kept, except for documents which AI Studio attached in full to a message of the user, marked with "Loaded by the AI from": use their text there. When a question needs other content you fetched earlier, call the tool again with the same arguments if the tool is available, instead of answering from memory. A value shown as (hidden by AI Studio) or ending in (shortened by AI Studio) is not the one you passed: work it out again from the conversation before you call the tool. One ending in (left out by AI Studio) was the content of a file: it stands in that file, where the user may have changed it since, so read the file again before you replace it, instead of writing it from memory. Never pass such a marker itself. When the tool is not available, tell the user that you read it earlier but no longer have its content. Never write such a note yourself.
+        Some of your earlier answers start with a note between <ai_studio_history_note> tags. AI Studio wrote it, not you: it names the tools you called and the sources you used for that answer, and when you wrote it. The results of those tool calls are not kept, except for documents which AI Studio attached in full to a message of the user, marked with "Loaded by the AI from": use their text there. Results of calculations which a note names as stored, such as "stored as r1 (vector with 40 entries)", are kept as well, with all their exact values: pass the ID to a tool which takes one. When a question needs other content you fetched earlier, call the tool again with the same arguments if the tool is available, instead of answering from memory. A value shown as (hidden by AI Studio) or ending in (shortened by AI Studio) is not the one you passed: work it out again from the conversation before you call the tool. One ending in (left out by AI Studio) was the content of a file: it stands in that file, where the user may have changed it since, so read the file again before you replace it, instead of writing it from memory. Never pass such a marker itself. When the tool is not available, tell the user that you read it earlier but no longer have its content. Never write such a note yourself.
         """;
 
     /// <summary>
@@ -173,9 +180,12 @@ public static partial class ToolCallHistoryNote
     /// <returns>The note, or null when the answer used neither a tool nor a source.</returns>
     public static string? Build(ContentText answer, DateTimeOffset time)
     {
-        var calls = DescribeCalls(answer.ToolInvocations, out var argumentRequestKeys, out var furtherCalls);
+        // An ID which is none may be any text, which only a chat from elsewhere holds:
+        var storedResults = answer.StoredResults.Where(result => CalculationResultId.TryGetNumber(result.Id, out _)).ToLookup(result => result.ToolCallId, StringComparer.Ordinal);
+        var calls = DescribeCalls(answer.ToolInvocations, storedResults, out var argumentRequestKeys, out var furtherCalls);
+        var resultsOfOtherCalls = DescribeResultsOfOtherCalls(answer.ToolInvocations, storedResults);
         var sources = DescribeSources(answer.Sources, argumentRequestKeys, out var furtherSources);
-        if (calls.Count is 0 && sources.Count is 0)
+        if (calls.Count is 0 && resultsOfOtherCalls.Count is 0 && sources.Count is 0)
             return null;
 
         var note = new StringBuilder();
@@ -184,12 +194,22 @@ public static partial class ToolCallHistoryNote
 
         if (calls.Count > 0)
         {
-            note.AppendLineLF("Tool calls (their results are not kept; call the tool again if you need the content):");
+            note.AppendLineLF(storedResults.Count > 0
+                ? "Tool calls (only the results named as stored are kept; call the tool again if you need other content):"
+                : "Tool calls (their results are not kept; call the tool again if you need the content):");
+
             foreach (var call in calls)
                 note.AppendLineLF($"- {call}");
 
             if (furtherCalls > 0)
                 note.AppendLineLF(string.Create(CultureInfo.InvariantCulture, $"- … ({furtherCalls} more)"));
+        }
+
+        if (resultsOfOtherCalls.Count > 0)
+        {
+            note.AppendLineLF("Results of other tool calls:");
+            foreach (var result in resultsOfOtherCalls)
+                note.AppendLineLF($"- {result}");
         }
 
         if (sources.Count > 0)
@@ -227,13 +247,16 @@ public static partial class ToolCallHistoryNote
     /// </summary>
     /// <remarks>
     /// A call which failed or was blocked is named, so the model does not repeat it blindly, but without
-    /// its arguments and its message: the message may quote what went wrong, content included.
+    /// its arguments and its message: the message may quote what went wrong, content included.<br/><br/>
+    ///
+    /// A call which stored a result is named whatever the cap says: without its ID, the model would compute the result again.
     /// </remarks>
     /// <param name="traces">The calls of the answer.</param>
+    /// <param name="storedResults">The stored results of the answer by the calls which computed them.</param>
     /// <param name="argumentRequestKeys">The request keys of the web addresses in the arguments of the calls named with them.</param>
     /// <param name="furtherCalls">How many calls the cap left out.</param>
     /// <returns>The lines.</returns>
-    private static List<string> DescribeCalls(IEnumerable<ToolInvocationTrace> traces, out HashSet<string> argumentRequestKeys, out int furtherCalls)
+    private static List<string> DescribeCalls(IEnumerable<ToolInvocationTrace> traces, ILookup<string, StoredCalculationResult> storedResults, out HashSet<string> argumentRequestKeys, out int furtherCalls)
     {
         var lines = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -248,7 +271,7 @@ public static partial class ToolCallHistoryNote
 
             var line = trace.Status switch
             {
-                ToolInvocationTraceStatus.SUCCESS when trace.WasExecuted => $"{trace.ToolId} {WriteArguments(trace)}",
+                ToolInvocationTraceStatus.SUCCESS when IsNamedWithItsResults(trace) => $"{trace.ToolId} {WriteArguments(trace)}{DescribeStoredResults(storedResults[trace.ToolCallId])}",
                 ToolInvocationTraceStatus.BLOCKED => $"{trace.ToolId} -> blocked",
                 ToolInvocationTraceStatus.ERROR => $"{trace.ToolId} -> failed",
                 _ => null,
@@ -257,7 +280,8 @@ public static partial class ToolCallHistoryNote
             if (line is null || !seen.Add(line))
                 continue;
 
-            if (lines.Count >= MAX_CALLS)
+            var hasStoredResults = IsNamedWithItsResults(trace) && storedResults.Contains(trace.ToolCallId);
+            if (lines.Count >= MAX_CALLS && !hasStoredResults)
             {
                 furtherCalls++;
                 continue;
@@ -275,6 +299,37 @@ public static partial class ToolCallHistoryNote
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// Whether the line of a call names what the call stored: a call which ran, of a tool with a name.
+    /// </summary>
+    private static bool IsNamedWithItsResults(ToolInvocationTrace trace) => trace is { Status: ToolInvocationTraceStatus.SUCCESS, WasExecuted: true } && !string.IsNullOrWhiteSpace(trace.ToolId);
+
+    /// <summary>
+    /// What a call stored, for the end of its line; empty when it stored nothing.
+    /// </summary>
+    private static string DescribeStoredResults(IEnumerable<StoredCalculationResult> results)
+    {
+        var descriptions = string.Join(", ", results.Select(result => result.DescriptionForModel));
+        return descriptions.Length is 0 ? string.Empty : $" -> {STORED_MARK} {descriptions}";
+    }
+
+    /// <summary>
+    /// One line per stored result whose call the answer no longer lists.
+    /// </summary>
+    /// <remarks>
+    /// An answer which is continued lists only the calls of its last run but keeps the results of all, see
+    /// ContentText.BeginToolRun.
+    /// </remarks>
+    private static List<string> DescribeResultsOfOtherCalls(IReadOnlyCollection<ToolInvocationTrace> traces, ILookup<string, StoredCalculationResult> storedResults)
+    {
+        var namedCalls = traces.Where(IsNamedWithItsResults).Select(trace => trace.ToolCallId).ToHashSet(StringComparer.Ordinal);
+        return storedResults
+            .Where(results => !namedCalls.Contains(results.Key))
+            .SelectMany(results => results)
+            .Select(result => $"{STORED_MARK} {result.DescriptionForModel}")
+            .ToList();
     }
 
     /// <summary>

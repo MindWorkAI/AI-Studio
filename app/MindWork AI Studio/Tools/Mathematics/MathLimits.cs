@@ -182,6 +182,20 @@ public static class MathLimits
     public const int MAX_VECTOR_INPUT_LENGTH = 20_000;
 
     /// <summary>
+    /// The most entries of a result which the model reads with all of their digits, when the chat can store it.
+    /// </summary>
+    /// <remarks>
+    /// A model copies long lists of long numbers with mistakes, and they take much of its context. It therefore reads a
+    /// longer result rounded and names it by its ID, see CalculationResultStore.
+    /// </remarks>
+    public const int MAX_ENTRIES_SHOWN_IN_FULL = 25;
+
+    /// <summary>
+    /// How many significant digits the entries of such a longer result have.
+    /// </summary>
+    public const int ROUNDED_DIGITS = 4;
+
+    /// <summary>
     /// The largest result with vectors which is computed, before it is simplified, see ExpressionSize.
     /// </summary>
     /// <remarks>

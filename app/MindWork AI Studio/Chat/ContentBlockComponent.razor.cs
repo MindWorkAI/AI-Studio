@@ -500,6 +500,7 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(text.PromptInjections);
                 hash.Add(this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers);
                 hash.Add(text.ToolInvocations.Count);
+                hash.Add(text.StoredResults.Count);
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
                 hash.Add(text.Charts.Count);
@@ -689,6 +690,13 @@ public partial class ContentBlockComponent : MSGComponentBase
         }
 
         if (string.Equals(this.lastMathRenderSignature, mathRenderSignature, StringComparison.Ordinal))
+            return;
+
+        //
+        // An answer is complete shortly before it is rendered as such. Until then, there is no container, and the
+        // browser would get an empty reference. The render which follows brings the container and gets here again.
+        //
+        if (string.IsNullOrEmpty(this.mathContentContainer.Id))
             return;
 
         //

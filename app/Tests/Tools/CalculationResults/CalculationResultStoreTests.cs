@@ -1,0 +1,208 @@
+using AIStudio.Chat;
+using AIStudio.Settings;
+using AIStudio.Tools;
+using AIStudio.Tools.CalculationResults;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AIStudio.Tests.Tools.CalculationResults;
+
+/// <summary>
+/// Checks how the results of a chat are stored, numbered, and opened again, before and after the chat has a folder.
+/// </summary>
+[TestFixture]
+[NonParallelizable]
+public sealed class CalculationResultStoreTests
+{
+    private string? previousDataDirectory;
+
+    private string dataDirectory = null!;
+
+    [SetUp]
+    public void CreateDataDirectory()
+    {
+        this.previousDataDirectory = SettingsManager.DataDirectory;
+        this.dataDirectory = Directory.CreateTempSubdirectory("calculation-result-store-").FullName;
+        SettingsManager.DataDirectory = this.dataDirectory;
+        TemporaryFiles.Initialize(this.dataDirectory, NullLogger.Instance);
+    }
+
+    [TearDown]
+    public void DeleteDataDirectory()
+    {
+        SettingsManager.DataDirectory = this.previousDataDirectory;
+        TemporaryFiles.Initialize(TestHost.DATA_DIRECTORY, NullLogger.Instance);
+        Directory.Delete(this.dataDirectory, true);
+    }
+
+    [Test]
+    public async Task AResultComesBackByItsReference()
+    {
+        var chat = CreateChat();
+
+        var result = await StoreAsync(chat);
+
+        await using var reader = await StoreOf(chat).OpenAsync(result, CancellationToken.None);
+        var rows = await reader.ReadRowsAsync().ToListAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.EqualTo(new StoredCalculationResult
+            {
+                Id = "r1",
+                ToolCallId = "call-1",
+                Name = "result",
+                ToolId = "linear_algebra",
+                Operation = "scale",
+                Kind = CalculationResultKind.VECTOR,
+                RowCount = 2,
+                ColumnCount = 1,
+            }));
+
+            Assert.That(reader.Header.Id, Is.EqualTo("r1"));
+            Assert.That(reader.Header.Tool, Is.EqualTo("linear_algebra"));
+            Assert.That(reader.Header.Digits, Is.EqualTo(15));
+            Assert.That(reader.Header.Condition, Is.EqualTo("not a = 0"));
+            Assert.That(reader.Header.Created, Is.EqualTo(DateTimeOffset.UtcNow).Within(TimeSpan.FromMinutes(5)));
+            Assert.That(rows.Select(row => row.Exact!.Single()), Is.EqualTo(new[] { "sqrt(2)", "1/3" }));
+            Assert.That(Directory.Exists(WorkspaceBehaviour.GetChatDirectory(chat.WorkspaceId, chat.ChatId)), Is.False, "Only storing a chat creates its folder.");
+        }
+    }
+
+    [Test]
+    public async Task EveryResultGetsANumberOfItsOwn()
+    {
+        var chat = CreateChat();
+
+        var first = await StoreAsync(chat);
+        var second = await StoreAsync(chat);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.Id, Is.EqualTo("r1"));
+            Assert.That(second.Id, Is.EqualTo("r2"));
+        }
+    }
+
+    [Test]
+    public async Task ANumberIsNeverUsedAgain()
+    {
+        var chat = CreateChat();
+        var answer = new ContentText { Text = "Done." };
+        answer.KeepStoredResults([await StoreAsync(chat), await StoreAsync(chat)]);
+        chat.Blocks.Add(new() { ContentType = ContentType.TEXT, Role = ChatRole.AI, Content = answer });
+
+        chat.Remove(answer);
+        ChatCalculationResults.DeleteStagedFiles(chat.ChatId, NullLogger.Instance);
+
+        Assert.That((await StoreAsync(chat)).Id, Is.EqualTo("r3"), "A message may still name r1 or r2.");
+    }
+
+    /// <summary>
+    /// Choosing another profile copies the thread, while the running answer still counts in the thread it began with.
+    /// </summary>
+    [Test]
+    public async Task ACopyOfTheThreadWhichIsStillTheSameChatUsesNoNumberTwice()
+    {
+        var chat = CreateChat();
+        var sameChat = chat with { SelectedProfile = Guid.NewGuid().ToString() };
+        await StoreAsync(chat);
+
+        Assert.That((await StoreAsync(sameChat)).Id, Is.EqualTo("r2"), "The counter of the copy does not know r1, but the files do.");
+    }
+
+    [Test]
+    public async Task TheReferencesOfAChatCountWhenItsFilesAreGone()
+    {
+        var chat = CreateChat();
+        chat.KeptCalculationResults = [new() { Id = "r7" }];
+
+        Assert.That((await StoreAsync(chat)).Id, Is.EqualTo("r8"));
+    }
+
+    [Test]
+    public async Task WhenNoNumberIsLeftNothingIsStored()
+    {
+        var chat = CreateChat();
+        chat.KeptCalculationResults = [new() { Id = $"r{ulong.MaxValue}" }];
+
+        Assert.That(await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None), Is.Null);
+    }
+
+    [Test]
+    public async Task ATooLargeResultIsNotStored()
+    {
+        var chat = CreateChat();
+        var row = new CalculationResultRow { Exact = [new string('1', 2_000)] };
+
+        var result = await StoreOf(chat).StoreAsync(NewResult() with { RowCount = 600, Rows = Enumerable.Repeat(row, 600) }, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.Null);
+            Assert.That((await StoreAsync(chat)).Id, Is.EqualTo("r2"));
+        }
+    }
+
+    [Test]
+    public async Task AFolderWhichCannotBeWrittenLosesOnlyTheReference()
+    {
+        var chat = CreateChat();
+
+        // A file lies where the folder should be:
+        await File.WriteAllTextAsync(Path.Join(this.dataDirectory, "tmp"), string.Empty);
+
+        Assert.That(await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None), Is.Null);
+    }
+
+    [Test]
+    public async Task AMissingFileIsNamedAsSuch()
+    {
+        var chat = CreateChat();
+        var result = await StoreAsync(chat);
+        ChatCalculationResults.DeleteStagedFiles(chat.ChatId, NullLogger.Instance);
+
+        await AssertRefusedAsync(chat, result, CalculationResultIssue.MISSING);
+    }
+
+    [Test]
+    public async Task AFileWhichHoldsAnotherResultThanItsReferenceSaysIsRefused()
+    {
+        var chat = CreateChat();
+        var result = await StoreAsync(chat);
+
+        await AssertRefusedAsync(chat, result with { RowCount = 3 }, CalculationResultIssue.UNREADABLE);
+    }
+
+    [Test]
+    public Task AnIdWhichIsNoneNeverLeadsToAFile() => AssertRefusedAsync(CreateChat(), new() { Id = "../../settings" }, CalculationResultIssue.MISSING);
+
+    [Test]
+    public void OnlyTheChatPageKeepsResults()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ChatCalculationResults.For(new() { RuntimeComponent = AIStudio.Tools.Components.CHAT }), Is.Not.Null);
+            Assert.That(ChatCalculationResults.For(new() { RuntimeComponent = AIStudio.Tools.Components.TRANSLATION_ASSISTANT }), Is.Null);
+            Assert.That(ChatCalculationResults.For(new()), Is.Null);
+        }
+    }
+
+    private static ChatThread CreateChat() => new() { ChatId = Guid.NewGuid(), RuntimeComponent = AIStudio.Tools.Components.CHAT };
+
+    private static CalculationResultStore StoreOf(ChatThread chat) => new(ChatCalculationResults.For(chat)!, NullLogger.Instance);
+
+    private static async Task<StoredCalculationResult> StoreAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None))!;
+
+    private static NewCalculationResult NewResult() => new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, 2, 1, 15, "not a = 0",
+    [
+        new() { Exact = ["sqrt(2)"], Decimals = ["1.41421356237310"] },
+        new() { Exact = ["1/3"], Decimals = ["0.333333333333333"] },
+    ]);
+
+    private static async Task AssertRefusedAsync(ChatThread chat, StoredCalculationResult result, CalculationResultIssue issue)
+    {
+        var exception = await Assert.ThrowsAsync<CalculationResultException>(() => StoreOf(chat).OpenAsync(result, CancellationToken.None));
+        Assert.That(exception?.Issue, Is.EqualTo(issue));
+    }
+}

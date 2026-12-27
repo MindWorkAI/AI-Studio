@@ -2081,6 +2081,10 @@ CONFIG["SETTINGS"] = {}
 -- creates a document from the template. Nobody selects it either: it offers itself whenever a chat
 -- offers create_document and there is a Word template to fill. Disabling it makes the model fill
 -- such templates without knowing their placeholders beforehand.
+-- read_result lets the model look into long results of calculations, which AI Studio stores with the
+-- chat. Nobody selects it either: it offers itself whenever a chat offers mathematics or holds such a
+-- result. Disabling it leaves the model with the rounded values; it can still compute with the
+-- stored ones.
 -- Disable both create_files and create_table when the AI must not write any files onto the computers
 -- of your users. They can still export answers themselves.
 -- Users can switch off further tools themselves in the tool settings, e.g., one they never need.
@@ -2101,8 +2105,8 @@ CONFIG["SETTINGS"] = {}
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
 -- create_files and create_table let the model write files onto the computer of the user, so they
 -- start with the same level: a scheme which trusts a provider less keeps it from writing any.
--- mathematics computes locally and sees nothing but what the model writes into its arguments,
--- so it needs no minimum of its own.
+-- mathematics computes locally and sees nothing but what the model writes into its arguments and
+-- what it stored in the same chat, so it needs no minimum of its own.
 -- search_confluence always searches with a HIGH-confidence provider only, whatever value is
 -- set here.
 -- semantic_search offers a provider only the data sources whose own confidence level it meets,
