@@ -8535,6 +8535,9 @@ UI_TEXT_CONTENT["AISTUDIO::CHAT::COMPRESSION::CHATCOMPRESSION::T3611731843::INFO
 -- Summary of the chat '{0}'
 UI_TEXT_CONTENT["AISTUDIO::CHAT::COMPRESSION::CHATCOMPRESSION::T3701997113"] = "Summary of the chat '{0}'"
 
+-- The AI can still compute with these stored results of the conversation:
+UI_TEXT_CONTENT["AISTUDIO::CHAT::COMPRESSION::CHATCOMPRESSION::T4254398984"] = "The AI can still compute with these stored results of the conversation:"
+
 -- Edit Message
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1183581066"] = "Edit Message"
 
@@ -22530,6 +22533,15 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::AUTHMETHODSV1EXTENSIONS::T810547195"] = "No au
 -- Username & Password
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AUTHMETHODSV1EXTENSIONS::T863358904"] = "Username & Password"
 
+-- Stored result {0}: {1} × {2} matrix
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T2132880628"] = "Stored result {0}: {1} × {2} matrix"
+
+-- Stored result {0}: vector with {1} entries
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3357038567"] = "Stored result {0}: vector with {1} entries"
+
+-- Stored result {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T4009985741"] = "Stored result {0}"
+
 -- Unexpected error: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CHATARCHIVE::CHATARCHIVEIMPORTER::T2350673880"] = "Unexpected error: {0}"
 
@@ -27617,6 +27629,36 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- AI Studio sends the image to an AI model, which answers the question.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T756538864"] = "AI Studio sends the image to an AI model, which answers the question."
+
+-- The AI wants to read the entries of the stored result '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1117035447"] = "The AI wants to read the entries of the stored result '{0}'."
+
+-- The AI wants to find the smallest entries of the stored result '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1216132553"] = "The AI wants to find the smallest entries of the stored result '{0}'."
+
+-- Read Stored Result
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1664882309"] = "Read Stored Result"
+
+-- The AI wants to find the entries of the stored result '{0}' which are less than '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T2661595702"] = "The AI wants to find the entries of the stored result '{0}' which are less than '{1}'."
+
+-- The AI wants to find the largest entries of the stored result '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3053588152"] = "The AI wants to find the largest entries of the stored result '{0}'."
+
+-- The AI wants to begin with entry {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3880026627"] = "The AI wants to begin with entry {0}."
+
+-- Lets the AI look into long results of calculations, which AI Studio stores with your chat: read their exact entries, search them, and find the largest or smallest ones.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3967053755"] = "Lets the AI look into long results of calculations, which AI Studio stores with your chat: read their exact entries, search them, and find the largest or smallest ones."
+
+-- Lets the AI look into long results of calculations, which AI Studio stores with your chat: read their exact entries, search them, and find the largest or smallest ones.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3967053755::INFORMAL"] = "Lets the AI look into long results of calculations, which AI Studio stores with your chat: read their exact entries, search them, and find the largest or smallest ones."
+
+-- The AI wants to find the entries of the stored result '{0}' which contain '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3989315416"] = "The AI wants to find the entries of the stored result '{0}' which contain '{1}'."
+
+-- The AI wants to find the entries of the stored result '{0}' which are greater than '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T500827107"] = "The AI wants to find the entries of the stored result '{0}' which are greater than '{1}'."
 
 -- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396"] = "Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer."
