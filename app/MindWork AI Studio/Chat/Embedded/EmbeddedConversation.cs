@@ -51,7 +51,7 @@ public sealed class EmbeddedConversation
     public ContentBlock? FirstUserMessage => this.Thread?.Blocks.FirstOrDefault(block => block is { Role: ChatRole.USER, HideFromUser: false });
 
     /// <summary>
-    /// Whether the chat holds an answer of the model which the user sees.
+    /// Whether the chat holds an answer of the model which the user sees. The bare reason why there is no answer is none.
     /// </summary>
-    public bool HasAnswer => this.Thread?.Blocks.Any(block => block is { Role: ChatRole.AI, HideFromUser: false }) ?? false;
+    public bool HasAnswer => this.Thread?.Blocks.Any(block => block is { Role: ChatRole.AI, HideFromUser: false, Content: not ContentText { Text: "", EarlyEnd: not null } }) ?? false;
 }

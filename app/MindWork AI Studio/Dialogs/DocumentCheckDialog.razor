@@ -71,14 +71,14 @@
                 Kind="@this.ViewerKind"
                 Text="@this.fileContent"
                 MediaUrl="@(this.document?.FilePathAsUrl ?? string.Empty)"
-                HelperText="@(this.showsStoredText ? TA("This is the text the AI received from your file when you first sent it. Later changes to the file do not reach the AI in this chat.") : TA("This is the content we loaded from your file — including headings, lists, and formatting. Use this to verify your file loads as expected."))"
+                HelperText="@this.HelperText"
                 CharacterLimit="@PREVIEW_CHARACTER_LIMIT"
                 CutOffNotice="@this.CutOffNotice"
                 MaxHeight="@ContentViewer.NO_HEIGHT_LIMIT">
                 <Toolbar>
                     @* The label takes the free width, so the button stands right, next to the views. *@
                     <MudText Typo="Typo.subtitle2" Class="flex-grow-1">
-                        @(this.showsStoredText ? T("Text the AI received") : T("Loaded Content"))
+                        @this.ContentTitle
                     </MudText>
 
                     @* At its beginning: the preview shows how we read the file, not a place in it. *@

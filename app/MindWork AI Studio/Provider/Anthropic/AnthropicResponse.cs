@@ -9,6 +9,21 @@ public sealed record AnthropicResponse
 {
     public string StopReason { get; init; } = string.Empty;
 
+    /// <summary>
+    /// What Anthropic says about the stop reason, which it does for a refusal.
+    /// </summary>
+    public AnthropicStopDetails? StopDetails { get; init; }
+
+    /// <summary>
+    /// Whether Anthropic could not hold the model to the schema of a strict tool or of the output format.
+    /// </summary>
+    /// <remarks>
+    /// Nothing of such an answer may be used: a tool call may be cut off or missing, and even one which looks complete
+    /// is not safe to run. The answer must not go back to the model either. Models released after Claude 5.5 may end
+    /// this way, with the HTTP status 200.
+    /// </remarks>
+    public bool FailedSchemaEnforcement => this.StopReason.Equals(AnthropicStopReason.SCHEMA_ENFORCEMENT_FAILED, StringComparison.Ordinal);
+
     public IList<JsonElement> Content { get; init; } = [];
 
     /// <summary>

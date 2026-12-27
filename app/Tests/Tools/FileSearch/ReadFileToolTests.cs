@@ -6,13 +6,17 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -70,7 +74,7 @@ public sealed class ReadFileToolTests
 
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         this.contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
-        this.tool = new ReadFileTool(null!, this.rustService, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
+        this.tool = new ReadFileTool(null!, null!, this.rustService, null!, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
     }
 
     [TearDown]
@@ -158,6 +162,50 @@ public sealed class ReadFileToolTests
             Assert.That(second.JsonContent!["has_more"]!.GetValue<bool>(), Is.False);
             Assert.That(second.JsonContent!["next"], Is.Null);
         }
+    }
+
+    [Test]
+    public async Task AFileReadInPartsIsKnownAsAWhole()
+    {
+        var path = await this.WriteFileAsync("Lang.txt", string.Join('\n', Enumerable.Range(1, 5).Select(number => new string((char)('a' + number), 300))));
+        var settings = new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["maxCharactersPerRead"] = "1000" };
+        var known = new KnownFileContents();
+
+        var first = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Lang.txt"}""", settings);
+        var next = NextOf(first);
+        known.Add(first.KnownFileContents);
+        known.EndRound();
+        var afterTheFirstPart = KnownFileContents.KnowledgeOf(known.FindParts(FileState.Read(path)!));
+        var second = await this.ReadAsync(new JsonObject { ["path"] = next["path"], ["from"] = int.Parse(next["from"], CultureInfo.InvariantCulture), ["skip_characters"] = int.Parse(next["skip_characters"], CultureInfo.InvariantCulture) }.ToJsonString(), settings);
+        known.Add(second.KnownFileContents);
+        known.EndRound();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(afterTheFirstPart, Is.EqualTo(FileContentKnowledge.PART));
+            Assert.That(KnownFileContents.KnowledgeOf(known.FindParts(FileState.Read(path)!)), Is.EqualTo(FileContentKnowledge.WHOLE));
+        }
+    }
+
+    [Test]
+    public async Task AWorkbookReadSheetBySheetIsKnownAsAWhole()
+    {
+        this.runtime.SheetHeading = "### ";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\nAda;1\n### Q2 日本\nname;sum\nBob;2");
+
+        var whole = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""");
+        var lastSheet = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","sheet":"Q2 日本"}""");
+        var firstSheet = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","sheet":"Q1 a{{"\u0308"}}"}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(KnowledgeOf(whole), Is.EqualTo(FileContentKnowledge.WHOLE));
+            Assert.That(KnowledgeOf(lastSheet), Is.EqualTo(FileContentKnowledge.PART));
+            Assert.That(KnowledgeOf(firstSheet), Is.EqualTo(FileContentKnowledge.PART));
+            Assert.That(KnowledgeOf(lastSheet, firstSheet), Is.EqualTo(FileContentKnowledge.WHOLE));
+        }
+
+        static FileContentKnowledge KnowledgeOf(params ToolExecutionResult[] results) => KnownFileContents.KnowledgeOf([..results.SelectMany(result => result.KnownFileContents).SelectMany(content => content.Parts)]);
     }
 
     [Test]
@@ -259,6 +307,86 @@ public sealed class ReadFileToolTests
     }
 
     [Test]
+    public async Task TheFormulasOfAWorkbookStandNextToTheContent()
+    {
+        this.runtime.SheetHeading = "### ";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\nAda;1\n### Q2 日本\nname;sum\nBob;2");
+
+        var withoutFormulas = (await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""")).JsonContent!;
+        this.runtime.FormulasOfPart = """{"sheets":[{"sheet_name":"Q1 ä","first_column":"B","formulas":[{"column":"C","first_row":2,"last_row":2,"formula":"=1&\" < \""},{"column":"D","first_row":2,"last_row":181,"formula":"=C2*Zins"}],"has_hidden":false,"incomplete_row":null},{"sheet_name":"Q2 日本","first_column":"A","formulas":[],"has_hidden":true,"incomplete_row":null}],"names":[{"name":"Zins","target":"Inputs!$B$2"}]}""";
+        var withFormulas = (await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""")).JsonContent!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.runtime.RequestedParts.Select(query => query["with_formulas"]), Is.All.EqualTo("true"));
+            Assert.That(withoutFormulas["formulas"], Is.Null, "Most workbooks hold no formulas, and the model needs no word about that.");
+            Assert.That(withoutFormulas["issues"], Is.Null);
+            Assert.That(withFormulas["content"]!.GetValue<string>(), Is.EqualTo(withoutFormulas["content"]!.GetValue<string>()));
+            Assert.That(withFormulas["formulas"]!.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS), Is.EqualTo("""{"sheets":[{"sheet":"Q1 ä","first_column":"B","formulas":[{"cells":"C2","formula":"=1&\" < \""},{"cells":"D2:D181","formula":"=C2*Zins"}]}],"names":[{"name":"Zins","refers_to":"Inputs!$B$2"}]}"""));
+            Assert.That(withFormulas["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Is.EqualTo(new[] { "These rows hold formulas which this tool cannot show, in the sheet 'Q2 日本'. The content holds only their results." }));
+        }
+    }
+
+    [Test]
+    public async Task TheUserReadsTheFormulasOfEachSheetBehindItsRows()
+    {
+        this.runtime.SheetHeading = "### ";
+        this.runtime.FormulasOfPart = """{"sheets":[{"sheet_name":"Q1 ä","first_column":"A","formulas":[{"column":"B","first_row":2,"last_row":181,"formula":"=A2*Größe"},{"column":"C","first_row":2,"last_row":2,"formula":"=\"```\""}],"has_hidden":false,"incomplete_row":null},{"sheet_name":"Q2 日本","first_column":"A","formulas":[],"has_hidden":true,"incomplete_row":null}],"names":[{"name":"Größe","target":"Inputs!$B$2"}]}""";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\nAda;1\n### Q2 日本\nname;sum\nBob;2");
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""");
+
+        var content = result.JsonContent!["content"]!.GetValue<string>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Passages, Has.Count.EqualTo(2));
+            Assert.That(result.Passages[0].Text, Does.EndWith("\n\n**Formulas behind these rows**\n\n````\nB2:B181: =A2*Größe\nC2: =\"```\"\nGröße: Inputs!$B$2\n````"), "The dialog shows all the AI received.");
+            Assert.That(content, Does.StartWith(result.Passages[0].Text.Split("\n\n**Formulas")[0]));
+            Assert.That(result.Passages[1].Text, Does.Not.Contain("Formulas behind these rows"));
+        }
+    }
+
+    [Test]
+    public async Task FormulasOnlyBehindRowsWhichCannotBeShownAreNoted()
+    {
+        this.runtime.SheetHeading = "### ";
+        this.runtime.FormulasOfPart = """{"sheets":[{"sheet_name":"Q1 ä","first_column":"A","formulas":[],"has_hidden":true,"incomplete_row":null}],"names":[]}""";
+        await this.WriteFileAsync("Mappe.ods", "### Q1 ä\nname;sum\nAda;1");
+
+        var json = (await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.ods"}""")).JsonContent!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json["formulas"], Is.Null);
+            Assert.That(json["issues"]!.AsArray().Single()!.GetValue<string>(), Does.StartWith("These rows hold formulas which this tool cannot show, in the sheet 'Q1 ä'."));
+        }
+    }
+
+    [Test]
+    public async Task TheFormulasCountAgainstTheRoomOfTheContextWindow()
+    {
+        this.runtime.SheetHeading = "### ";
+        await this.WriteFileAsync("Mappe.xlsx", $"### Plan\n{string.Join('\n', Enumerable.Range(1, 400).Select(row => $"{row};{row * 2}"))}");
+        var formulas = string.Join(',', Enumerable.Range(1, 400).Select(row => $$"""{"column":"B","first_row":{{row}},"last_row":{{row}},"formula":"=A{{row}}*2+{{row * row}}"}"""));
+        this.runtime.FormulasOfPart = $$"""{"sheets":[{"sheet_name":"Plan","first_column":"A","formulas":[{{formulas}}],"has_hidden":false,"incomplete_row":null}],"names":[]}""";
+        var context = this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, KnownWindow(3_000));
+        var room = (await this.contextWindowRoom.MeasureAsync(context, CancellationToken.None)).Tokens!.Value;
+
+        using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Mappe.xlsx"}""");
+        var result = await this.tool.ExecuteAsync(arguments.RootElement, context);
+
+        var json = result.JsonContent!;
+        var lastRead = json["read"]![0]!["to"]!.GetValue<int>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FakeRuntime.CountTokens(json["content"]!.GetValue<string>() + json["formulas"]!.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS)), Is.LessThanOrEqualTo(room));
+            Assert.That(lastRead, Is.InRange(2, 399));
+            Assert.That(json["formulas"]!["sheets"]![0]!["formulas"]!.AsArray().Last()!["cells"]!.GetValue<string>(), Is.EqualTo($"B{lastRead}"), "The formulas end with the rows they belong to.");
+            Assert.That(NextOf(result)["from"], Is.EqualTo((lastRead + 1).ToString(CultureInfo.InvariantCulture)));
+        }
+    }
+
+    [Test]
     public async Task AWorkbookRefusesARangeWhichNamesNoSheetOrAnUnknownOne()
     {
         this.runtime.SheetHeading = "### ";
@@ -300,12 +428,40 @@ public sealed class ReadFileToolTests
         Directory.CreateDirectory(Path.Combine(this.projects, "Ordner"));
 
         var exception = await Assert.ThrowsAsync<ArgumentException>(async () => await this.ReadAsync(json));
+        var beforehand = await DescribedToolCall.RefusalOf<ArgumentException>(this.tool, json, this.DescriptionContext());
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Does.Contain(expectedReason));
+            Assert.That(beforehand, Is.EqualTo(exception.Message), "Nobody is asked about a call which cannot run.");
             Assert.That(this.runtime.ReadFiles, Is.Empty);
         }
+    }
+
+    [Test]
+    public async Task WithoutAFolderNobodyIsAskedAboutAFile()
+    {
+        const string JSON = $$"""{"path":"{{FOLDER}}/Notizen.txt"}""";
+        await this.WriteFileAsync("Notizen.txt", Lines(3));
+        using var arguments = JsonDocument.Parse(JSON);
+        var chat = new ChatThread();
+
+        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.tool.ExecuteAsync(arguments.RootElement, this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, chat: chat)));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.tool, JSON, DescribedToolCall.Context(CHAT_FOLDERS_ONLY, chat));
+
+        Assert.That(beforehand, Is.EqualTo(exception!.Message).And.StartsWith("None of the folders chosen in this chat can be reached right now"));
+    }
+
+    [Test]
+    public async Task NobodyIsAskedAboutAnImageWhichTheToolDoesNotRead()
+    {
+        const string JSON = $$"""{"path":"{{FOLDER}}/Foto.png"}""";
+        await this.WriteFileAsync("Foto.png", "PNG");
+
+        var exception = await Assert.ThrowsAsync<FileUnreadableException>(async () => await this.ReadAsync(JSON));
+        var beforehand = await DescribedToolCall.RefusalOf<FileUnreadableException>(this.tool, JSON, this.DescriptionContext());
+
+        Assert.That(beforehand, Is.EqualTo(exception!.Message).And.StartsWith("The file is an image"));
     }
 
     [Test]
@@ -340,12 +496,14 @@ public sealed class ReadFileToolTests
         });
 
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizen.txt"}""", providerConfidence: ConfidenceLevel.MEDIUM));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.tool, $$"""{"path":"{{FOLDER}}/Notizen.txt"}""", this.DescriptionContext(ConfidenceLevel.MEDIUM));
         var nothingReadBelowTheLevel = this.runtime.ReadFiles.Count == 0;
         var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizen.txt"}""", providerConfidence: ConfidenceLevel.HIGH);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Is.EqualTo("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
+            Assert.That(beforehand, Is.EqualTo(exception.Message));
             Assert.That(nothingReadBelowTheLevel, Is.True, "A provider below the level never sees a word of the file.");
             Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
             Assert.That(result.RequiredOutboundDataRestriction.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES), "The stricter level of the data source wins.");
@@ -378,7 +536,7 @@ public sealed class ReadFileToolTests
     {
         await this.WriteFileAsync("Notizen.txt", Lines(3));
         var question = new ContentText { Text = new string('q', 8_000) };
-        var chat = new ChatThread { SearchFolders = [this.projects], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.projects)], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
         var context = this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, KnownWindow(1_000), chat);
 
         using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Notizen.txt"}""");
@@ -422,7 +580,7 @@ public sealed class ReadFileToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(description!.Sentences.Select(sentence => sentence.Template), Is.EqualTo(new[] { "The AI wants to read the file '{1}' from line {0} on.", "The AI received the first {0} characters of this part already, so it reads on behind them." }));
+            Assert.That(description!.Sentences.Select(sentence => sentence.Template), Is.EqualTo(new[] { "The AI wants to read the file '{1}' from line {0} on.", "It starts behind the first {0} characters of this part." }));
             Assert.That(description.Sentences[1].Values[0].Items, Is.EqualTo(new[] { 1500.ToString("N0", AIStudio.Tools.PluginSystem.I18N.I.Culture) }));
         }
     }
@@ -430,7 +588,7 @@ public sealed class ReadFileToolTests
     [Test]
     public void TheModelLearnsTheFoldersByTheirLabels()
     {
-        var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { SearchFolders = [this.projects] }, this.testRoot);
+        var roots = FilesRoots.Resolve(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, this.testRoot);
 
         var function = FilesToolReading.DescribeFolders(this.tool.GetDefinition().Function, roots.Roots);
 
@@ -460,30 +618,45 @@ public sealed class ReadFileToolTests
         return path;
     }
 
+    [Test]
+    public async Task AFileInTheFolderForNewFilesIsReadWhileTheRequestMayWriteIntoIt()
+    {
+        var writeFolder = Directory.CreateDirectory(Path.Combine(this.testRoot, "Ablage")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(writeFolder, "Umsatz.txt"), "Berlin: 1.200 €");
+        this.settingsManager.ConfigurationData.Tools.Settings[FilesToolSettingsFields.OWNER_ID] = new(CHAT_FOLDERS_ONLY) { [FileWritingSettings.WRITE_FOLDER_SETTING] = writeFolder };
+        var toolSettingsService = new ToolSettingsService(this.settingsManager, this.rustService, NullLogger<ToolSettingsService>.Instance);
+        var guardService = this.serviceProvider.GetRequiredService<PromptInjectionGuardService>();
+        var readFile = new ReadFileTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.NOT_APPLICABLE), this.rustService, null!, this.contextWindowRoom, guardService, NullLogger<ReadFileTool>.Instance);
+        var writeFile = new WriteFileTool(null!, null!, NullLogger<WriteFileTool>.Instance).GetDefinition();
+        var arguments = DescribedToolCall.Arguments("""{"path":"Ablage/Umsatz.txt"}""");
+
+        var result = await readFile.ExecuteAsync(arguments, this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH, offeredTools: [writeFile]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.JsonContent!["content"]!.GetValue<string>(), Does.Contain("Berlin: 1.200 €"), "The user asks about the file which the AI just wrote.");
+            Assert.That(async () => await readFile.ExecuteAsync(arguments, this.Context(CHAT_FOLDERS_ONLY, ConfidenceLevel.HIGH)), Throws.ArgumentException, "Without a tool which writes, only the folders for reading count.");
+        }
+    }
+
     private async Task<ToolExecutionResult> ReadAsync(string json, IReadOnlyDictionary<string, string>? settingsValues = null, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH)
     {
         using var arguments = JsonDocument.Parse(json);
         return await this.tool.ExecuteAsync(arguments.RootElement, this.Context(settingsValues ?? CHAT_FOLDERS_ONLY, providerConfidence));
     }
 
-    private ToolExecutionContext Context(IReadOnlyDictionary<string, string> settingsValues, ConfidenceLevel providerConfidence, AIStudio.Settings.Provider? provider = null, ChatThread? chat = null) => new()
+    private ToolExecutionContext Context(IReadOnlyDictionary<string, string> settingsValues, ConfidenceLevel providerConfidence, AIStudio.Settings.Provider? provider = null, ChatThread? chat = null, IReadOnlyList<ToolDefinition>? offeredTools = null) => new()
     {
         Definition = this.tool.GetDefinition(),
-        ChatThread = chat ?? new ChatThread { SearchFolders = [this.projects] },
+        ChatThread = chat ?? new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
         Provider = new NoProvider(),
         ProviderSettings = provider ?? AIStudio.Settings.Provider.NONE,
         SettingsManager = this.settingsManager,
         SettingsValues = settingsValues,
         MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
-        ProviderConfidence = providerConfidence
+        ProviderConfidence = providerConfidence,
+        OfferedToolDefinitions = offeredTools ?? []
     };
 
-    private ToolCallDescriptionContext DescriptionContext() => new()
-    {
-        ChatThread = new ChatThread { SearchFolders = [this.projects] },
-        Provider = new NoProvider(),
-        ProviderConfidence = ConfidenceLevel.HIGH,
-        SettingsValues = CHAT_FOLDERS_ONLY,
-        TimeZone = TimeZoneInfo.Utc
-    };
+    private ToolCallDescriptionContext DescriptionContext(ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH) => DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, providerConfidence, this.settingsManager);
 }

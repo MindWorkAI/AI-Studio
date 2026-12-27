@@ -56,7 +56,10 @@ to `app/AGENTS.md`, which apply here as well.
 - **Pictures for the slides are not source material.** The user attaches them in a zone of their own;
   each goes on exactly one slide, which the validator checks. Images among the documents are source
   material, which the model reads and never places. A file is never both: the pictures for the slides
-  win. Pictures go to the model as images only when it reads images; otherwise their names are all it has.
+  win. By default, the model gets a text which describes each picture, never the picture itself, see
+  `AttachedImageService`; without either, their names are all it has. So a picture for a slide can be
+  attached whatever the model gets of it. `PromptPictureList` ties the numbers of the pictures to those of
+  these texts, which rests on the pictures for the slides being the first attachments of the request.
 - **A picture library offers names, never pictures.** `PictureLibrary` reads PNG and JPEG files of a
   folder, at most `MAX_LIBRARY_PICTURES`, sampled anew for every planning. Their numbers follow those
   of the pictures for the slides. The names are content of a folder which others may write to, so

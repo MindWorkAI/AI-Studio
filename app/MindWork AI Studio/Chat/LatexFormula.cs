@@ -64,8 +64,9 @@ internal static class LatexFormula
     /// </summary>
     private static readonly FrozenSet<string> MATH_ENVIRONMENTS = FrozenSet.Create(StringComparer.Ordinal,
         "align", "align*", "alignat", "alignat*", "aligned", "alignedat", "array", "Bmatrix", "bmatrix", "cases", "CD",
-        "eqnarray", "eqnarray*", "equation", "equation*", "flalign", "flalign*", "gather", "gather*", "gathered", "matrix",
-        "multline", "multline*", "pmatrix", "smallmatrix", "split", "subarray", "Vmatrix", "vmatrix");
+        "dcases", "drcases", "eqnarray", "eqnarray*", "equation", "equation*", "flalign", "flalign*", "gather", "gather*",
+        "gathered", "matrix", "multline", "multline*", "multlined", "pmatrix", "rcases", "smallmatrix", "split", "subarray",
+        "Vmatrix", "vmatrix");
 
     /// <summary>
     /// The markers a model sometimes puts around the formula inside the block, too.

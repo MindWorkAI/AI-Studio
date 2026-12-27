@@ -96,13 +96,22 @@ public sealed class ToolSettingsSchemaBuilder
     /// </remarks>
     public ToolSettingsSchemaBuilder OptionalFolderList(string name) => this.Add(name, isRequired: false, isFolderList: true);
 
+    /// <summary>
+    /// An optional folder, which the user picks through the folder dialog of the system.
+    /// </summary>
+    /// <remarks>
+    /// The tool names its default through the settings field default value hook, or none when it has no folder to
+    /// suggest. See the field definition for how it differs from a list of folders.
+    /// </remarks>
+    public ToolSettingsSchemaBuilder OptionalFolder(string name) => this.Add(name, isRequired: false, isFolder: true);
+
     public ToolSettingsSchema Build() => new()
     {
         Properties = new(this.properties, StringComparer.Ordinal),
         Required = [..this.requiredNames],
     };
 
-    private ToolSettingsSchemaBuilder Add(string name, bool isRequired, string optionSource = "", bool isSecret = false, IReadOnlyList<string>? enumValues = null, bool isAPIKey = false, bool isFileExclusionList = false, bool isFolderList = false)
+    private ToolSettingsSchemaBuilder Add(string name, bool isRequired, string optionSource = "", bool isSecret = false, IReadOnlyList<string>? enumValues = null, bool isAPIKey = false, bool isFileExclusionList = false, bool isFolderList = false, bool isFolder = false)
     {
         this.properties[name] = new ToolSettingsFieldDefinition
         {
@@ -112,6 +121,7 @@ public sealed class ToolSettingsSchemaBuilder
             IsAPIKey = isAPIKey,
             IsFileExclusionList = isFileExclusionList,
             IsFolderList = isFolderList,
+            IsFolder = isFolder,
             Group = this.currentGroup,
         };
 

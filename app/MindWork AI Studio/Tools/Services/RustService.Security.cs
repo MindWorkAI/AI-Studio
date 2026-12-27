@@ -69,12 +69,13 @@ public sealed partial class RustService
     /// </remarks>
     /// <param name="texts">The contents to filter.</param>
     /// <param name="kind">What all the contents consist of.</param>
+    /// <param name="withParts">Whether each result also takes its content apart, for a caller which has to know where something was removed.</param>
     /// <returns>
     /// One result per text, in the same order, or null when the runtime could not be reached or
     /// answered with a different number of results than were requested. Callers match results to
     /// their texts by index, so a mismatched answer is unusable rather than partially usable.
     /// </returns>
-    public async Task<IReadOnlyList<SanitizePromptInjectionsResponse>?> SanitizePromptInjectionsBatch(IReadOnlyList<string> texts, PromptInjectionTextKind kind)
+    public async Task<IReadOnlyList<SanitizePromptInjectionsResponse>?> SanitizePromptInjectionsBatch(IReadOnlyList<string> texts, PromptInjectionTextKind kind, bool withParts = false)
     {
         if (texts.Count is 0)
             return [];
@@ -84,7 +85,7 @@ public sealed partial class RustService
             using var timeoutTokenSource = new CancellationTokenSource(SANITIZE_BATCH_TIMEOUT);
             using var response = await this.http.PostAsJsonAsync(
                 "/security/prompt-injection/sanitize-batch",
-                new SanitizePromptInjectionsBatchRequest(texts, kind),
+                new SanitizePromptInjectionsBatchRequest(texts, kind, withParts),
                 PROMPT_INJECTION_JSON_OPTIONS,
                 timeoutTokenSource.Token);
 

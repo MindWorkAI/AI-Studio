@@ -117,6 +117,26 @@ public sealed class WordTemplateFillerRegionsTests
     }
 
     [Test]
+    public void TheFormulasOfTheContentAndOfTheAIBecomeWordFormulas()
+    {
+        const string MARKDOWN = "# 1. $a$\n\nThe sum $a$.\n\n# 2. Mars\n\nThe text.";
+        using var stream = Create();
+        NumberTheChapters(stream);
+
+        var outcome = Fill(stream, MARKDOWN, map => RewrittenRegionPlan(IndexOf(map, SAMPLE_CHAPTER), LastIndexOf(map, SAMPLE_TEXT), ["Written with $b$:\n\n$$\nc\n$$"], WordBlockReference.OfContent(0), WordBlockReference.OfContent(1), WordBlockReference.OfRewritten(0)));
+
+        using var document = WordprocessingDocument.Open(stream, false);
+        var shown = TestWordFormulas.ShownParagraphsOf(document);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(WordFillOutcome.FILLED));
+            Assert.That(shown, Does.Contain("[a]·"), "The template numbers its chapters itself, also when nothing but a formula follows the number.");
+            Assert.That(shown, Does.Contain("The sum [a].").And.Contain("Written with [b]:").And.Contain("[[c]]"));
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
+    [Test]
     public void TheMarksOfARegionWrapItsNewContent()
     {
         using var stream = Create(new TestWordFormTemplateOptions(Bookmarks: true, PropertyFields: true));
@@ -1066,7 +1086,7 @@ public sealed class WordTemplateFillerRegionsTests
         }
 
         stream.Position = 0;
-        var outcome = WordTemplateFiller.Fill(stream, WordContent.Of(markdown, disclosure), filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance).Outcome;
+        var outcome = WordTemplateFiller.Fill(stream, WordContent.Of(markdown, disclosure), filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance, TestWordFormulas.Of("a", "b", "c")).Outcome;
         stream.Position = 0;
         return outcome;
     }

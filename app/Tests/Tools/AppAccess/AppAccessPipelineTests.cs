@@ -16,14 +16,22 @@ public sealed class AppAccessPipelineTests
 {
     private static string ReadProgramSource([CallerFilePath] string sourceFilePath = "") => File.ReadAllText(Path.Combine(Path.GetDirectoryName(sourceFilePath)!, "..", "..", "..", "MindWork AI Studio", "Program.cs"));
 
+    private static List<string> ReadPipeline() => Regex.Matches(ReadProgramSource(), @"\bapp\.(Use|Map)\w*(<\w+>)?\(")
+        .Select(match => match.Value)
+        .ToList();
+
     [Test]
     public void TheAccessChecksComeBeforeEveryOtherMiddlewareAndEndpoint()
     {
-        var calls = Regex.Matches(ReadProgramSource(), @"\bapp\.(Use|Map)\w*(<\w+>)?\(")
-            .Select(match => match.Value)
-            .ToList();
+        var calls = ReadPipeline();
 
         Assert.That(calls, Has.Count.GreaterThan(2), "The test found no middleware or endpoint after the access checks.");
         Assert.That(calls.Take(2), Is.EqualTo(new[] { "app.UseHostFiltering(", "app.UseMiddleware<AppAccessMiddleware>(" }));
+    }
+
+    [Test]
+    public void TheContentSecurityPolicyCoversEverythingBehindTheAccessChecks()
+    {
+        Assert.That(ReadPipeline().ElementAtOrDefault(2), Is.EqualTo("app.UseMiddleware<AppContentSecurityMiddleware>("));
     }
 }

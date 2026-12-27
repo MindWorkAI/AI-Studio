@@ -34,7 +34,7 @@ One command checks that what you are about to build is sound:
 2. Navigate to the `/app/Build` directory within the repository.
 3. Run `dotnet run -- verify`.
 
-It runs the .NET tests, the trim smoke test, the Rust tests, Clippy (`cargo clippy --all-targets -- -D warnings`), and a report on the pages the model rules were written from. Every check runs, even after one of them has failed, so that a single run tells you everything that is wrong instead of the first thing.
+It runs the .NET tests, the trim smoke test, the Rust tests, Clippy (`cargo clippy --workspace --all-targets -- -D warnings`), and a report on the pages the model rules were written from. Every check runs, even after one of them has failed, so that a single run tells you everything that is wrong instead of the first thing.
 
 `dotnet run -- build` runs the gate first and stops when it does not pass. For the quick loop while you are working on something, use `dotnet run -- build --skip-verify`, and let the gate run before you open a pull request. The same command runs in our GitHub workflow as the `verify` job, on every pull request which changes more than the documentation — including those without the `run-pipeline` label, because a gate which is closed exactly while nobody is looking is not a gate.
 

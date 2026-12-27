@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Web;
 
 namespace AIStudio.Tests.Tools;
@@ -41,6 +42,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private readonly ConcurrentQueue<NameValueCollection> requestedParts = new();
     private readonly ConcurrentQueue<NameValueCollection> requestedSearches = new();
     private readonly ConcurrentQueue<PreparedAnswer> searchAnswers = new();
+    private readonly ConcurrentQueue<string> computedTables = new();
 
     /// <summary>
     /// The keys of the secrets the app asked the keyring for, in order, such as "tool::web_search::tavily.apiKey".
@@ -92,6 +94,18 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public string? SheetHeading { get; set; }
 
     /// <summary>
+    /// The formulas behind the rows of each part of a workbook, as the runtime words them in JSON, or null when no part
+    /// holds any. Like the runtime, the test runtime sends them only when the app asks for them.
+    /// </summary>
+    public string? FormulasOfPart { get; set; }
+
+    /// <summary>
+    /// How many formulas each sheet of every workbook holds, null for a sheet which the runtime cannot look through, or
+    /// null when no file is a workbook. The test runtime sends them when the app asks to count formulas.
+    /// </summary>
+    public IReadOnlyList<int?>? FormulaCounts { get; set; }
+
+    /// <summary>
     /// Whether a part of a file goes beyond the character limit of the app, as a broken runtime would send it.
     /// </summary>
     public bool IgnoresCharacterLimit { get; set; }
@@ -112,6 +126,11 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public IReadOnlyList<string> FilteredKinds => [..this.filteredKinds];
 
     /// <summary>
+    /// Whether the first part of a text gets lost when the filter takes it apart, as a broken runtime would send it.
+    /// </summary>
+    public bool LosesFirstPart { get; set; }
+
+    /// <summary>
     /// How long reading a file takes before its text arrives, for a test of a timeout.
     /// </summary>
     public TimeSpan ReadDelay { get; set; } = TimeSpan.Zero;
@@ -127,6 +146,21 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// <param name="body">The JSON the runtime answers with.</param>
     /// <param name="status">The status of the answer, such as 422 for a file the runtime does not search.</param>
     public void AnswerNextSearch(string body, HttpStatusCode status = HttpStatusCode.OK) => this.searchAnswers.Enqueue(new(status, body));
+
+    /// <summary>
+    /// What the runtime answers for each table with formulas, in its wire format, see RustService.ComputeFormulasAsync.
+    /// Null fails as a route the runtime does not know.
+    /// </summary>
+    /// <remarks>
+    /// The test runtime does not compute: how the runtime does, its own tests check, see
+    /// runtime/src/spreadsheet_formulas/tests.rs.
+    /// </remarks>
+    public string? ComputedFormulas { get; set; }
+
+    /// <summary>
+    /// The tables with formulas the app asked to compute, in order, as JSON.
+    /// </summary>
+    public IReadOnlyList<string> ComputedTables => [..this.computedTables];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -158,6 +192,11 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 if (!File.Exists(outlinePath))
                     return new HttpResponseMessage(HttpStatusCode.UnprocessableEntity) { Content = new StringContent(JsonSerializer.Serialize(new { code = "FILE_NOT_FOUND", message = "The file does not exist." }), Encoding.UTF8, "application/json") };
 
+                if (outlineQuery["with_formula_counts"] == "true")
+                    return this.FormulaCounts is { } formulaCounts
+                        ? Answer(JsonSerializer.Serialize(new { format = "xlsx", unit = "row", entries = formulaCounts.Select((count, index) => new { title = $"Blatt {index + 1}", level = 1, formula_count = count }), has_more = false, findings = Array.Empty<object>(), redacted_count = 0 }), "application/json")
+                        : new HttpResponseMessage(HttpStatusCode.UnprocessableEntity) { Content = new StringContent(JsonSerializer.Serialize(new { code = "NOT_A_VALID_SPREADSHEET", message = "The spreadsheet could not be opened." }), Encoding.UTF8, "application/json") };
+
                 return Answer(this.OutlineOf(await File.ReadAllTextAsync(outlinePath, cancellationToken), outlineQuery), "application/json");
 
             case "/retrieval/fs/search":
@@ -167,6 +206,10 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                 return this.searchAnswers.TryDequeue(out var searchAnswer)
                     ? new HttpResponseMessage(searchAnswer.Status) { Content = new StringContent(searchAnswer.Body, Encoding.UTF8, "application/json") }
                     : new HttpResponseMessage(HttpStatusCode.NotFound);
+
+            case "/spreadsheet/formulas/compute":
+                this.computedTables.Enqueue(await request.Content!.ReadAsStringAsync(cancellationToken));
+                return this.ComputedFormulas is { } computedFormulas ? Answer(computedFormulas, "application/json") : new HttpResponseMessage(HttpStatusCode.NotFound);
 
             case "/security/prompt-injection/sanitize":
                 using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
@@ -188,7 +231,8 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
                     foreach (var text in texts)
                         this.filteredTexts.Enqueue(text);
 
-                    return Answer(JsonSerializer.Serialize(new { results = texts.Select(text => ToResponse(this.Filter(text))) }), "application/json");
+                    var withParts = body.RootElement.GetProperty("with_parts").GetBoolean();
+                    return Answer(JsonSerializer.Serialize(new { results = texts.Select(text => withParts ? this.ToResponseWithParts(text) : ToResponse(this.Filter(text))) }), "application/json");
                 }
 
             case "/secrets/get":
@@ -226,7 +270,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// Without a limit, a text file goes as one line, as far as the tests need it. With a limit, it goes line by line, as
     /// the runtime sends it, until the lines fill the limit; the notice that the file holds more follows, if it does. The
     /// runtime counts each line with the line break the app adds, and a line of nothing but whitespace not at all, see
-    /// CharacterBudget in runtime/src/file_data.rs. Pages, see PageBreak, go and count the same way.
+    /// CharacterBudget in runtime/src/file_data/budget.rs. Pages, see PageBreak, go and count the same way.
     /// </remarks>
     private string StreamFile(string streamId, string content, int? maxCharacters)
     {
@@ -397,6 +441,9 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
         if (findings.Count > 0)
             AppendEvent(string.Empty, new { PromptInjection = new { findings, redacted_count = findings.Count } });
 
+        if (query["with_formulas"] == "true" && this.FormulasOfPart is { } formulas)
+            AppendEvent(string.Empty, new { Formulas = JsonNode.Parse(formulas) });
+
         var rowsOfLastRead = sheets[lastRead].Rows.Length;
         var readToTheEnd = resumeUnit is null && (to is null || to >= rowsOfLastRead);
         AppendEvent(string.Empty, new { PartEnd = new { is_complete = resumeUnit is null, resume_unit = resumeUnit, resume_sheet = resumeSheet, more_follows = !readToTheEnd, last_unit = readToTheEnd ? rowsOfLastRead : (int?)null } });
@@ -516,7 +563,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private FilteredText Filter(string text)
     {
         var occurrences = text.Split(suspiciousPassage).Length - 1;
-        var findings = Enumerable.Repeat<object>(new { rule_id = "instruction_override", category = "override", snippet = suspiciousPassage }, occurrences).ToArray();
+        var findings = Enumerable.Repeat<object>(new { rule_id = "instruction_override", category = "override", before = "", removed = suspiciousPassage, after = "" }, occurrences).ToArray();
         return new(text.Replace(suspiciousPassage, REDACTION_MARKER, StringComparison.Ordinal), findings);
     }
 
@@ -527,12 +574,40 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
 
     private static object ToResponse(FilteredText filtered) => new { sanitized_text = filtered.Text, findings = filtered.Findings, redacted_count = filtered.Findings.Length };
 
+    /// <summary>
+    /// Answers with the text in parts as well, as the runtime takes it apart at each removed passage.
+    /// </summary>
+    private object ToResponseWithParts(string text)
+    {
+        var filtered = this.Filter(text);
+        var parts = new List<FilteredPart>();
+        foreach (var words in text.Split(suspiciousPassage))
+        {
+            if (parts.Count > 0)
+                parts.Add(new("suspicious", suspiciousPassage));
+
+            parts.Add(new("kept", words));
+        }
+
+        var sentParts = parts
+            .Where(part => part.Text.Length > 0)
+            .Skip(this.LosesFirstPart ? 1 : 0)
+            .Select(part => new { kind = part.Kind, text = part.Text });
+
+        return new { sanitized_text = filtered.Text, findings = filtered.Findings, redacted_count = filtered.Findings.Length, parts = sentParts };
+    }
+
     private static HttpResponseMessage Answer(string body, string mediaType) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
 
     /// <summary>
     /// A text after the filter, with one finding per removed passage in the wire format of the runtime.
     /// </summary>
     private sealed record FilteredText(string Text, object[] Findings);
+
+    /// <summary>
+    /// A part of a text the filter took apart, with its kind as the runtime spells it.
+    /// </summary>
+    private sealed record FilteredPart(string Kind, string Text);
 
     /// <summary>
     /// A sheet of a workbook written as text, see SheetHeading.

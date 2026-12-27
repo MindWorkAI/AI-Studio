@@ -3,7 +3,7 @@ using AIStudio.Chat.Embedded;
 using AIStudio.Components;
 using AIStudio.Dialogs;
 using AIStudio.Provider;
-using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.ToolCallingSystem;
 
@@ -31,7 +31,7 @@ public partial class ModelComparisonSeriesView : MSGComponentBase
     private const Tools.Components COMPONENT = Tools.Components.MODEL_COMPARISON_ASSISTANT;
 
     /// <summary>
-    /// What the user may attach when not both models can read images.
+    /// What the user may attach when not both models would learn what an image shows.
     /// </summary>
     private static readonly FileTypeFilter[] FILES_WITHOUT_IMAGES = [FileTypes.DOCUMENT, FileTypes.MAIL, FileTypes.AUDIO, FileTypes.VIDEO];
 
@@ -49,6 +49,9 @@ public partial class ModelComparisonSeriesView : MSGComponentBase
 
     [Inject]
     private ToolRegistry ToolRegistry { get; init; } = null!;
+
+    [Inject]
+    private AttachedImageService AttachedImageService { get; init; } = null!;
 
     [Inject]
     private ModelComparisonSeriesJudge SeriesJudge { get; init; } = null!;
@@ -72,12 +75,12 @@ public partial class ModelComparisonSeriesView : MSGComponentBase
     /// <summary>
     /// The provider of the first model of the series, or NONE when it is no longer available as it was.
     /// </summary>
-    private AIStudio.Settings.Provider firstProvider = AIStudio.Settings.Provider.NONE;
+    private AIStudio.Settings.Provider firstProvider = Settings.Provider.NONE;
 
     /// <summary>
     /// The provider of the second model of the series, or NONE when it is no longer available as it was.
     /// </summary>
-    private AIStudio.Settings.Provider secondProvider = AIStudio.Settings.Provider.NONE;
+    private AIStudio.Settings.Provider secondProvider = Settings.Provider.NONE;
 
     /// <summary>
     /// Why the user cannot work with the models of the series, or null when the user can.
@@ -85,10 +88,15 @@ public partial class ModelComparisonSeriesView : MSGComponentBase
     private string? seriesIssue;
 
     /// <summary>
-    /// What the user may attach, or null for every file a chat takes. Images only when both models can read them, so
-    /// that the second chat can start with the same first message.
+    /// What the user may attach, or null for every file a chat takes. Images only when both models get them or
+    /// descriptions of them, so that the second chat can start with the same first message.
     /// </summary>
     private FileTypeFilter[]? allowedFileTypes;
+
+    /// <summary>
+    /// Why the user cannot attach images, or NONE. It does not tell which of the two models gets none.
+    /// </summary>
+    private AttachedImageIssue imageIssue;
 
     /// <summary>
     /// The chat the user works in right now, or null while the user decides or no task is open.
@@ -179,8 +187,25 @@ public partial class ModelComparisonSeriesView : MSGComponentBase
         else
             this.seriesIssue = ModelComparisonProviderCheck.IssueOf(this.SettingsManager, this.firstProvider) ?? ModelComparisonProviderCheck.IssueOf(this.SettingsManager, this.secondProvider);
 
-        this.allowedFileTypes = this.firstProvider.SupportsImageInput() && this.secondProvider.SupportsImageInput() ? null : FILES_WITHOUT_IMAGES;
+        this.imageIssue = this.ImageIssueOf(this.firstProvider) is not AttachedImageIssue.NONE and var issue ? issue : this.ImageIssueOf(this.secondProvider);
+        this.allowedFileTypes = this.imageIssue is AttachedImageIssue.NONE ? null : FILES_WITHOUT_IMAGES;
     }
+
+    /// <summary>
+    /// Why a model of the series would learn nothing about an attached image.
+    /// </summary>
+    /// <remarks>
+    /// A chat which became stricter meanwhile checks once more when the user attaches an image, see EmbeddedChat.
+    /// </remarks>
+    /// <param name="provider">The provider of the model.</param>
+    private AttachedImageIssue ImageIssueOf(AIStudio.Settings.Provider provider) => this.AttachedImageService.Check(provider, ChatRestrictions.NONE, COMPONENT).Issue;
+
+    /// <summary>
+    /// Tells the user why they cannot attach images.
+    /// </summary>
+    private string ImageIssueText => this.imageIssue is AttachedImageIssue.MODEL_READS_NO_IMAGES
+        ? TA("You cannot attach images in this series: The app settings send images to the AI themselves, but not both models can read them. Other files, such as documents, work as usual.")
+        : string.Format(TA("You cannot attach images in this series. {0} Other files, such as documents, work as usual."), this.imageIssue.Reason);
 
     /// <summary>
     /// Shows the task the user works on, as far as it got, and what the chat of that step needs.

@@ -1,4 +1,6 @@
 using AIStudio.Tools.Mail;
+using AIStudio.Tools.Rust;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Tests.Tools.Mail;
 
@@ -157,6 +159,35 @@ public sealed class MailTextBuilderTests
             Assert.That(Build("injection-hidden-elements.eml").BodySource, Is.EqualTo(MailBodySource.HTML), "The plain text part was read, although the mail has an HTML part.");
             Assert.That(Build("priority-with-attachment.eml").BodySource, Is.EqualTo(MailBodySource.PLAIN_TEXT));
             Assert.That(Build("smime-enveloped.eml").BodySource, Is.EqualTo(MailBodySource.NONE), "An encrypted mail names a part its text was read from.");
+        }
+    }
+
+    /// <remarks>
+    /// Filtered as one text, a suspicious subject would take the sender and the date with it.
+    /// </remarks>
+    [Test]
+    public void EachHeaderLineIsFilteredOnItsOwn()
+    {
+        var text = Build("priority-with-attachment.eml");
+        var textsToFilter = text.HeaderLines.Select(line => line.TextToFilter(PromptInjectionSource.MailContent("Mailbox"))).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(textsToFilter.Where(toFilter => toFilter.TextKind is PromptInjectionTextKind.CONTENT).Select(toFilter => toFilter.Text), Is.EqualTo(new[] { "Board report due today" }), "The subject is prose, and nothing else is.");
+            Assert.That(textsToFilter.Where(toFilter => toFilter.TextKind is PromptInjectionTextKind.NAMES).Select(toFilter => toFilter.Text), Does.Contain("Erin <erin@example.org>").And.Contain("board-report.pdf"));
+        }
+    }
+
+    [Test]
+    public void AFilteredSubjectIsTheOneOfTheHeaderBlock()
+    {
+        var text = Build("priority-with-attachment.eml");
+        var filtered = text with { HeaderLines = [..text.HeaderLines.Select(line => line.Label is MailHeaderLine.SUBJECT ? line with { Value = "Removed ß 日本" } : line)] };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(filtered.Subject, Is.EqualTo("Removed ß 日本"));
+            Assert.That(filtered.FullText, Does.Contain("\nSubject: Removed ß 日本\nDate: ").And.Not.Contain(text.Subject));
         }
     }
 

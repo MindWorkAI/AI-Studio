@@ -17,7 +17,7 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// stored analysis, see DocumentTemplateStructureService, filters the content for prompt injections, and lets the AI
 /// task place it. It keeps nothing of a call itself, so one instance serves every export at once.
 /// </remarks>
-public sealed class DocumentTemplateFillingService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, DocumentTemplateFillingOperation operation, DocumentTemplateStructureService structureService, PromptInjectionGuardService guardService, ILogger<DocumentTemplateFillingService> logger)
+public sealed class DocumentTemplateFillingService(SettingsManager settingsManager, AIOperationProviderResolver providerResolver, IAIOperation<DocumentTemplateFillingRequest, DocumentTemplateFillingResult> operation, DocumentTemplateStructureService structureService, PromptInjectionGuardService guardService, ILogger<DocumentTemplateFillingService> logger)
 {
     /// <summary>
     /// The providers which may fill a template, besides the one of the AI task: the one which the chat or assistant
@@ -56,7 +56,32 @@ public sealed class DocumentTemplateFillingService(SettingsManager settingsManag
     /// <returns>The restrictions.</returns>
     internal static ChatRestrictions RestrictionsOf(DocumentExportSource source, DocumentTemplateAnalysisResult analysis, SettingsManager settingsManager) => analysis.IsPrepared
         ? source.Restrictions
-        : source.Restrictions.StricterOf(ChatRestrictions.NONE with { ProviderConfidence = DocumentStructureAnalysisOperation.GetProviderSettings(settingsManager).MinimumConfidence });
+        : RestrictionsOfAnalyzed(source, settingsManager);
+
+    private static ChatRestrictions RestrictionsOfAnalyzed(DocumentExportSource source, SettingsManager settingsManager) =>
+        source.Restrictions.StricterOf(ChatRestrictions.NONE with { ProviderConfidence = DocumentStructureAnalysisOperation.GetProviderSettings(settingsManager).MinimumConfidence });
+
+    /// <summary>
+    /// Chooses the provider which would see the content and fill a template whose placeholders do not tell where the
+    /// content goes, without filling anything.
+    /// </summary>
+    /// <remarks>
+    /// For whoever has to name the provider beforehand, e.g., the confirmation of a tool call.
+    /// </remarks>
+    /// <param name="source">Where the content comes from.</param>
+    /// <returns>The provider, or that there is none.</returns>
+    public AIOperationProviderChoice PreviewProvider(DocumentExportSource source)
+    {
+        var restrictions = RestrictionsOfAnalyzed(source, settingsManager);
+        return providerResolver.Preview(DocumentTemplateFillingOperation.GetProviderSettings(settingsManager), restrictions.ProviderConfidence, GetProviderOptions(source.ProviderId, restrictions, settingsManager));
+    }
+
+    /// <summary>
+    /// Chooses the provider which would analyze a template that has no stored analysis yet, without analyzing anything.
+    /// </summary>
+    /// <param name="source">Where the content comes from.</param>
+    /// <returns>The provider, or that there is none.</returns>
+    public AIOperationProviderChoice PreviewAnalysisProvider(DocumentExportSource source) => structureService.PreviewProvider(source.ProviderId);
 
     /// <summary>
     /// Has a Word template analyzed ahead of several exports into it, e.g., those of a batch run, so that each of them

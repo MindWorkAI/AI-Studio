@@ -147,7 +147,8 @@ public sealed class ChatDraft
     /// <remarks>
     /// Text and attachments of the message replace what the draft held so far, except for its managed
     /// attachments, such as transcripts: the draft is their only owner, so dropping them would leave their
-    /// files behind.
+    /// files behind. An image keeps its description, but not what it contributed to the message, since the
+    /// user is about to change that.
     /// </remarks>
     /// <param name="message">The message to edit.</param>
     public void RestoreFromMessage(ContentText message)
@@ -155,7 +156,7 @@ public sealed class ChatDraft
         lock (this.stateLock)
         {
             this.Text = message.Text;
-            this.FileAttachments = Combine(message.FileAttachments, this.ManagedAttachments);
+            this.FileAttachments = Combine(message.FileAttachments.Select(attachment => attachment is FileAttachmentImage image ? image.WithoutAnswer() : attachment), this.ManagedAttachments);
         }
     }
 

@@ -1,4 +1,4 @@
-using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 
@@ -39,10 +39,9 @@ public static class FileExtensionValidation
     /// </summary>
     /// <param name="useCae">The validation use case.</param>
     /// <param name="filePath">The file path to validate.</param>
-    /// <param name="validateMediaFileTypes">Whether to validate media file types against provider capabilities.</param>
-    /// <param name="provider">The selected provider.</param>
+    /// <param name="imageCheck">What happens to attached images, or null when nobody knows yet, e.g., for a chat template.</param>
     /// <returns>True if valid, false if invalid (error/warning already sent via MessageBus).</returns>
-    public static async Task<bool> IsExtensionValidWithNotifyAsync(UseCase useCae, string filePath, bool validateMediaFileTypes = true, Settings.Provider? provider = null)
+    public static async Task<bool> IsExtensionValidWithNotifyAsync(UseCase useCae, string filePath, AttachedImageCheck? imageCheck = null)
     {
         if (string.Equals(Path.GetExtension(filePath), ".doc", StringComparison.OrdinalIgnoreCase))
         {
@@ -82,19 +81,15 @@ public static class FileExtensionValidation
                         string.Format(TA("AI Studio cannot give {0} images to an AI model. Please convert the image to JPG or PNG."), Path.GetExtension(filePath).TrimStart('.').ToUpperInvariant())));
                     return false;
 
-                // In this use case, we don't validate the provider capabilities:
-                case UseCase.ATTACHING_CONTENT when !validateMediaFileTypes:
+                // The AI gets the image or a description of it, or nobody knows yet:
+                case UseCase.ATTACHING_CONTENT when imageCheck is null or { ReachesTheAI: true }:
                     return true;
                 
-                // In this use case, we can check the provider capabilities:
-                case UseCase.ATTACHING_CONTENT when provider?.SupportsImageInput() is true:
-                    return true;
-                
-                // We know that images are not supported:
+                // We know that the AI would learn nothing about the image:
                 case UseCase.ATTACHING_CONTENT:
                     await MessageBus.INSTANCE.SendWarning(new(
                         AppIcons.IMAGE_NOT_SUPPORTED,
-                        TB("Images are not supported by the selected provider and model")));
+                        string.Format(imageCheck.Issue.MessageForAttaching, Path.GetFileName(filePath))));
                     return false;
                 
                 default:

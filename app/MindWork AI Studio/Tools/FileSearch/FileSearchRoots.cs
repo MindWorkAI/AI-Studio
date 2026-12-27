@@ -109,7 +109,14 @@ internal static class FileSearchRoots
         return new FileSearchRootSet(roots, missingFolders, excludedFolders, missingFixedFolders, excludedFixedFolders);
     }
 
-    private static FileSearchRoot CreateRoot(string fullPath, string? fullHomeFolder, FileSearchRootKind kind, HashSet<string> usedLabels)
+    /// <summary>
+    /// Creates a folder with a label nobody uses yet.
+    /// </summary>
+    /// <param name="fullPath">The full path of the folder, see NormalizeFolderPath.</param>
+    /// <param name="fullHomeFolder">The full path of the home folder of the user, or null when there is none.</param>
+    /// <param name="kind">Where the folder comes from.</param>
+    /// <param name="usedLabels">The labels in use, which the new one joins.</param>
+    internal static FileSearchRoot CreateRoot(string fullPath, string? fullHomeFolder, FileSearchRootKind kind, HashSet<string> usedLabels)
     {
         var isHomeFolder = fullHomeFolder is not null && string.Equals(fullPath, fullHomeFolder, PathTools.COMPARISON);
         return new FileSearchRoot(UniqueLabel(isHomeFolder ? HOME_FOLDER_LABEL : NameOf(fullPath), usedLabels), fullPath, isHomeFolder, kind);
@@ -282,7 +289,14 @@ internal static class FileSearchRoots
         return root.Label.EndsWith('/') ? root.Label + relativePath : $"{root.Label}/{relativePath}";
     }
 
-    private static bool TryFindLabel(IReadOnlyList<FileSearchRoot> roots, string path, out FileSearchRoot root, out string relativePath)
+    /// <summary>
+    /// Finds the folder whose label a path begins with. Of several labels which fit, the longest wins.
+    /// </summary>
+    /// <param name="roots">The folders.</param>
+    /// <param name="path">The path.</param>
+    /// <param name="root">The folder; null when no label fits.</param>
+    /// <param name="relativePath">The part of the path behind the label and its slash.</param>
+    internal static bool TryFindLabel(IReadOnlyList<FileSearchRoot> roots, string path, out FileSearchRoot root, out string relativePath)
     {
         root = null!;
         relativePath = string.Empty;
@@ -339,7 +353,7 @@ internal static class FileSearchRoots
     /// Finds a path whose names are the same in the composed form (NFC) as those of a path which does not exist.
     /// </summary>
     /// <returns>The path on the computer; null when a name has no such entry in its folder, or more than one.</returns>
-    private static string? FindByComposedNames(string rootPath, string fullPath)
+    internal static string? FindByComposedNames(string rootPath, string fullPath)
     {
         var currentPath = rootPath;
         try
@@ -380,7 +394,10 @@ internal static class FileSearchRoots
         }
     }
 
-    private static string Compose(string text) => text.IsNormalized(NormalizationForm.FormC) ? text : text.Normalize(NormalizationForm.FormC);
+    /// <summary>
+    /// The composed form (NFC) of a name or a path.
+    /// </summary>
+    internal static string Compose(string text) => text.IsNormalized(NormalizationForm.FormC) ? text : text.Normalize(NormalizationForm.FormC);
 
     /// <summary>
     /// The full path of a folder, without a separator at its end, as AI Studio keeps it.

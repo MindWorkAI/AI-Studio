@@ -5,6 +5,7 @@ using AIStudio.Components;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.RAG.DataSourceSelectionProcesses;
 
@@ -26,7 +27,7 @@ public class AISrcSelWithDynHeur : IDataSourceSelectionProcess
     public string Description => TB("Automatically selects the appropriate data sources based on the last prompt. Applies a heuristic reduction at the end to reduce the number of data sources.");
     
     /// <inheritdoc />
-    public async Task<DataSelectionResult> SelectDataSourcesAsync(IProvider provider, IContent lastUserPrompt, ChatThread chatThread, AllowedSelectedDataSources dataSources, CancellationToken token = default)
+    public async Task<DataSelectionResult> SelectDataSourcesAsync(IProvider provider, IContent lastUserPrompt, ChatThread chatThread, AllowedSelectedDataSources dataSources, PromptInjectionReportingScope reportingScope, CancellationToken token = default)
     {
         var proceedWithRAG = true;
         IReadOnlyList<IDataSource> selectedDataSources = [];
@@ -54,7 +55,7 @@ public class AISrcSelWithDynHeur : IDataSourceSelectionProcess
             }
 
             // Let the AI do its work:
-            var choiceResult = await choiceOperation.RunAsync(request, new(choice.Provider), token);
+            var choiceResult = await choiceOperation.RunAsync(request, new(choice.Provider, reportingScope), token);
             if (!choiceResult.IsAnswered)
             {
                 LOGGER.LogWarning("The AI gave no usable answer to the selection of data sources. The RAG process is skipped.");

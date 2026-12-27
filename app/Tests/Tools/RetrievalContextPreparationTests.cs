@@ -122,7 +122,7 @@ public sealed class RetrievalContextPreparationTests
 
         var expected = new StringBuilder();
         expected.AppendLineLF("# Retrieval context");
-        RetrievalContextExtensions.AppendContextDescription(expected, image);
+        RetrievalContextExtensions.AppendContextDescription(expected, image, RetrievalContextLabels.Of(image));
         RetrievalContextExtensions.AppendImageMatch(expected);
         expected.AppendLineLF();
 
@@ -144,20 +144,51 @@ public sealed class RetrievalContextPreparationTests
 
         await this.PrepareAsync(context);
 
-        var batch = this.runtime.FilteredBatches.Single();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(batch, Has.Count.EqualTo(3), "The description, the matched text, and each part of the surrounding content are filtered one by one.");
-            Assert.That(batch[0], Does.StartWith($"Data source name: {this.labelPrefix}"));
-            Assert.That(batch[1], Is.EqualTo(context.MatchedText));
-            Assert.That(batch[2], Is.EqualTo("It has 24 channels."));
+            Assert.That(this.runtime.FilteredKinds, Is.EqualTo(new[] { "names", "content" }), "The runtime reads names differently from other content.");
+            Assert.That(this.runtime.FilteredBatches, Is.EqualTo(new[]
+            {
+                new[] { this.labelPrefix, AbsolutePath("handbook.pdf"), "https://example.org/handbook" },
+                new[] { "manual", context.MatchedText, "It has 24 channels." },
+            }), "The names, the category, the matched text, and each part of the surrounding content are filtered one by one.");
             Assert.That(this.runtime.FilteredTexts, Has.None.Contains("# Retrieval context"), "The app writes the header itself, so it needs no filter.");
             Assert.That(this.runtime.FilteredTexts, Has.None.Contains("Matched text content:"), "The labels and the fences are written by the app as well.");
         }
     }
 
     [Test]
-    public async Task AllContextsAreFilteredInOneRequestAndReportedOnce()
+    public async Task TheAIReadsFilteredNamesWhileTheUserStillFindsTheFile()
+    {
+        var path = AbsolutePath($"Größe ß 日本 {SUSPICIOUS_PASSAGE}xlsx");
+        var context = new RetrievalTextContext
+        {
+            DataSourceName = this.labelPrefix,
+            Category = RetrievalContentCategory.TEXT,
+            Type = RetrievalContentType.TEXT_SPREADSHEET,
+            Path = path,
+            Links = ["https://example.org/budget", $"https://example.org/{SUSPICIOUS_PASSAGE}"],
+            MatchedText = "Revenue rose.",
+            SheetName = $"Budget {SUSPICIOUS_PASSAGE}",
+            StartRow = 3,
+            EndRow = 9,
+        };
+
+        var prepared = (await this.PrepareAsync(context)).Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(prepared.Body, Does.Not.Contain(SUSPICIOUS_PASSAGE), "A name reached the AI unfiltered.");
+            Assert.That(prepared.Body, Does.Contain($"Content path: {AbsolutePath($"Größe ß 日本 {FakeRuntime.REDACTION_MARKER}xlsx")}\n"));
+            Assert.That(prepared.Body, Does.Contain($"Content location: sheet \"Budget {FakeRuntime.REDACTION_MARKER}\", rows 3 to 9\n"));
+            Assert.That(prepared.Body, Does.Contain($"- https://example.org/budget\n- https://example.org/{FakeRuntime.REDACTION_MARKER}\n"));
+            Assert.That(prepared.Passage?.Path, Is.EqualTo(path), "The user could not open the file any more.");
+            Assert.That(this.collector.Alerts, Is.EqualTo(new[] { new[] { $"{this.labelPrefix}: {path}" } }), "The user hears once about the context, not once per name.");
+        }
+    }
+
+    [Test]
+    public async Task AllContextsAreFilteredTogetherAndReportedOnce()
     {
         await this.PrepareAsync(
             this.TextContext(AbsolutePath("handbook.pdf"), matchedText: $"The console. {SUSPICIOUS_PASSAGE}"),
@@ -165,7 +196,7 @@ public sealed class RetrievalContextPreparationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.runtime.FilteredBatches, Has.Count.EqualTo(1), "A search may bring dozens of passages, and each one asked the runtime on its own.");
+            Assert.That(this.runtime.FilteredBatches, Has.Count.EqualTo(2), "A search may bring dozens of passages, so all names go in one request, and all texts in another.");
             Assert.That(this.collector.Alerts, Is.EqualTo(new[] { new[] { $"{this.labelPrefix}: {AbsolutePath("handbook.pdf")}", $"{this.labelPrefix}: {AbsolutePath("manual.pdf")}" } }), "The user wants to know once that something was filtered, not once per passage.");
         }
     }

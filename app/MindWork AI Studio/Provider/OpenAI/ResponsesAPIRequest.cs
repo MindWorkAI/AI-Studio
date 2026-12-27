@@ -29,6 +29,16 @@ public record ResponsesAPIRequest(
     public bool Store { get; set; } = Store;
     public IList<object> Tools { get; set; } = Tools;
 
+    /// <summary>
+    /// Whether the model may call the tools, or null to leave that to the model.
+    /// </summary>
+    /// <remarks>
+    /// The way to forbid tool calls in a running conversation, with "none": when the tools themselves change, newer
+    /// models drop the reasoning items of the earlier rounds.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ToolChoice { get; set; }
+
     public ResponsesAPIRequest() : this(string.Empty, [], true, false, [])
     {
     }

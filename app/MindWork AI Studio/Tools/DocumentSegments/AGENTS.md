@@ -12,13 +12,15 @@ the repository root and to `app/AGENTS.md`, which apply here as well.
    numbered tags for the inline structure: a pair such as `<1>…</1>` for something with words, e.g., a link
    or a bold run, and a tag of its own such as `<2/>` for something without, e.g., a tab or a picture. Only
    the format knows what a number stands for.
-2. `SegmentBatchPlanner` groups the segments with letters into batches, each text once.
-3. The assistant passes the texts through `PromptInjectionGuardService`, within one scope for the whole run.
-   A segment which the filter changed never reaches a model and stays as it is (`SegmentOutcome.FILTERED`).
+2. `FilteredSegments` passes the words of the segments with letters through `PromptInjectionGuardService`,
+   within one scope for the whole run. In each segment, a tag of its own takes the place of a suspicious passage
+   (`FilteredSegment`), and only what is left goes to a model.
+3. `SegmentBatchPlanner` groups these segments into batches, each text once.
 4. `SegmentTransformer` sends each batch as JSON (`SegmentBatch`, written and read by `SegmentJson`) with the
    instructions of the assistant, checks the answer, and asks once more for what is missing or whose tags do
    not fit. An answer which breaks off splits its batch.
-5. `SegmentResults` keeps what became of each segment, by its text. The format reads the source again, writes
+5. `FilteredSegments.ResultsOf` puts a notice in place of each suspicious passage, and `SegmentResults` keeps what
+   became of each segment, by its text. The format reads the source again, writes
    nothing when the results miss one of its segments (`SegmentWriteOutcome.SOURCE_CHANGED`), and otherwise
    writes the new texts into a copy of the source, which goes into the file the user chose.
 
@@ -33,6 +35,11 @@ the repository root and to `app/AGENTS.md`, which apply here as well.
   sends it without tags when it has no markup to guard. Check the words of the built segment
   (`TaggedText.HasTagLikeWords`), not each part of the source: `<1` in bold and `>` in plain type
   become `<1>` once both get the same formatting.
+- **A suspicious passage reaches neither the model nor the new document.** A notice takes its place, also when no
+  model answered for the segment (`SegmentOutcome.WithNotices`), and the rest of the segment gets its new words. A
+  format therefore writes whatever `SegmentResults.TryGetReplacement` hands it, and compares the tags with the source
+  of that replacement: a pair whose words all belonged to a passage, e.g., a link, is gone on purpose. The filter gets
+  the words without tags (`FilteredSegment.WordsOf`), since a word in bold would hide an instruction from it.
 - **A pair stays within its pair, a tag of its own may move.** `TaggedText.HasSameTagsAs` checks exactly
   this, so a format can nest its parts again as before. Whatever must keep its order, such as the start
   and the end of a field, belongs into one pair.

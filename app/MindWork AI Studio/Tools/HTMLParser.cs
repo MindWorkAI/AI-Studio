@@ -9,7 +9,10 @@ namespace AIStudio.Tools;
 
 public sealed class HTMLParser
 {
-    private const string USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) MindWorkAIStudio/1.0";
+    /// <summary>
+    /// What AI Studio calls itself when it loads something from the web. Many servers refuse a request without a name.
+    /// </summary>
+    public const string USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) MindWorkAIStudio/1.0";
     private const int MAX_REDIRECTS = 10;
     private const int DEFAULT_MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 

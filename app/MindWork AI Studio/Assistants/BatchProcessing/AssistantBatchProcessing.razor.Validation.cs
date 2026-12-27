@@ -1,5 +1,5 @@
-using AIStudio.Settings;
 using AIStudio.Tools.DocumentSegments;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.Word;
@@ -238,13 +238,13 @@ public partial class AssistantBatchProcessing
         }
 
         //
-        // A model that cannot read images would get the text of the request alone, without the
-        // image, and answer about nothing. Such images fail one by one, see LoadImageAsync, while the
-        // documents next to them are processed. A run of nothing but images does not start at all:
+        // Without the image or a description of it, the model would get the text of the request alone
+        // and answer about nothing. Such images fail one by one, see LoadImageAsync, while the documents
+        // next to them are processed. A run of nothing but images does not start at all:
         //
-        if (files.All(IsImage) && !this.ProviderSettings.SupportsImageInput())
+        if (files.All(IsImage) && this.CheckImages() is { ReachesTheAI: false } check)
         {
-            this.AddInputIssue(TA("All selected files are images, but the selected model cannot read images. Select a model with image support."));
+            this.AddInputIssue(string.Format(T("All selected files are images, which the AI cannot get. {0}"), check.Issue.Reason));
             return null;
         }
 

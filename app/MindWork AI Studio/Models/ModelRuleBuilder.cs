@@ -33,7 +33,9 @@ public sealed class ModelRuleBuilder(string patternText, ModelRuleKind ruleKind,
     private ContextWindow? context;
     private TokenizerRef? tokenizer;
     private ImageLimits? images;
+    private StrictToolLimits? strictTools;
     private SystemPromptRole? systemPromptRole;
+    private ToolLoading? toolLoading;
 
     /// <summary>
     /// The text this rule answers for, before anything was stated about it.
@@ -228,6 +230,23 @@ public sealed class ModelRuleBuilder(string patternText, ModelRuleKind ruleKind,
     }
 
     /// <summary>
+    /// How much one request may ask of strict mode for tools, counted over all its strict tools.
+    /// </summary>
+    /// <remarks>
+    /// Replaces all three numbers a rule inherited: a generation whose vendor names fewer limits
+    /// than for the one before has to get rid of the others.
+    /// </remarks>
+    /// <param name="maxTools">How many tools may be strict, where that is documented.</param>
+    /// <param name="maxOptionalParameters">How many of their parameters may be left out, where that is documented.</param>
+    /// <param name="maxUnionParameters">How many of their parameters may take values of several types, where that is documented.</param>
+    /// <returns>The rule, to go on stating.</returns>
+    public ModelRuleBuilder StrictTools(int? maxTools = null, int? maxOptionalParameters = null, int? maxUnionParameters = null)
+    {
+        this.strictTools = new StrictToolLimits(maxTools, maxOptionalParameters, maxUnionParameters);
+        return this;
+    }
+
+    /// <summary>
     /// Which role the model takes its system prompt in.
     /// </summary>
     /// <param name="role">The role.</param>
@@ -235,6 +254,17 @@ public sealed class ModelRuleBuilder(string patternText, ModelRuleKind ruleKind,
     public ModelRuleBuilder SystemPromptRole(SystemPromptRole role)
     {
         this.systemPromptRole = role;
+        return this;
+    }
+
+    /// <summary>
+    /// How the model gets a further tool in the middle of an answer.
+    /// </summary>
+    /// <param name="loading">The way the model takes it.</param>
+    /// <returns>The rule, to go on stating.</returns>
+    public ModelRuleBuilder ToolLoading(ToolLoading loading)
+    {
+        this.toolLoading = loading;
         return this;
     }
 
@@ -354,7 +384,9 @@ public sealed class ModelRuleBuilder(string patternText, ModelRuleKind ruleKind,
         Context = this.context ?? basis?.Context,
         Tokenizer = this.tokenizer ?? basis?.Tokenizer,
         Images = this.images ?? basis?.Images,
+        StrictTools = this.strictTools ?? basis?.StrictTools,
         SystemPromptRole = this.systemPromptRole ?? basis?.SystemPromptRole,
+        ToolLoading = this.toolLoading ?? basis?.ToolLoading,
     };
 
     private ModelRuleBuilder MatchingAs(MatchKind kind)

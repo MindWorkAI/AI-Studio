@@ -32,6 +32,12 @@ internal sealed class LocalFileRequirements
     }
 
     /// <summary>
+    /// Prepares the comparison with the local data sources of the user, as the settings list them right now.
+    /// </summary>
+    /// <param name="configuration">The settings.</param>
+    public static LocalFileRequirements Create(Data configuration) => Create(configuration.DataSources, configuration.DataSourceSecurity.MinimumOutboundDataRestriction);
+
+    /// <summary>
     /// Prepares the comparison with the local data sources of the user.
     /// </summary>
     /// <remarks>
@@ -73,18 +79,28 @@ internal sealed class LocalFileRequirements
     }
 
     /// <summary>
-    /// What a file demands of the chat once its name or its content reached the model.
+    /// What files demand of the chat once their names or their contents reached the model.
+    /// </summary>
+    /// <param name="filePaths">The full paths of the files, usually a single one.</param>
+    /// <returns>What their data sources demand; DataSourceRequirements.NONE when they lie in none.</returns>
+    public DataSourceRequirements Of(params IReadOnlyList<string> filePaths)
+    {
+        var dataSources = filePaths.SelectMany(this.DataSourcesOf).Distinct().ToList();
+        return DataSourceRequirements.Of(dataSources, [..dataSources.Select(_ => 1)], this.organizationMinimum);
+    }
+
+    /// <summary>
+    /// The local data sources which hold a file.
     /// </summary>
     /// <param name="filePath">The full path of the file.</param>
-    /// <returns>What its data sources demand; DataSourceRequirements.NONE when it lies in none.</returns>
-    public DataSourceRequirements Of(string filePath)
+    /// <returns>The data sources; empty when the file lies in none.</returns>
+    public IReadOnlyList<IDataSource> DataSourcesOf(string filePath)
     {
         if (this.places.Count == 0 || !TryGetFullPath(filePath, out var fullPath))
-            return DataSourceRequirements.NONE;
+            return [];
 
         var resolvedPath = Compose(PathTools.ResolveLinks(fullPath));
-        var dataSources = this.places.Where(place => Holds(place, fullPath, resolvedPath)).Select(place => place.DataSource).ToList();
-        return DataSourceRequirements.Of(dataSources, [..dataSources.Select(_ => 1)], this.organizationMinimum);
+        return [..this.places.Where(place => Holds(place, fullPath, resolvedPath)).Select(place => place.DataSource)];
     }
 
     private static bool Holds(LocalDataSourcePlace place, string fullPath, string resolvedPath) => place.IsFolder

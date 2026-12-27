@@ -3,7 +3,7 @@ namespace AIStudio.Tools.FileSearch;
 /// <summary>
 /// The folders a file search may look in, and the folders it may not.
 /// </summary>
-/// <param name="Roots">The folders to search: the fixed folders first, in their order, then the folders of the chat.</param>
+/// <param name="Roots">The folders to search: the fixed folders first, in their order, then the folders of the chat, then the write folder while the AI may write into it, see FilesRoots.</param>
 /// <param name="MissingFolders">The folders of the chat which do not exist on this computer, as the chat names them.</param>
 /// <param name="ExcludedFolders">The folders of the chat which the exclusion list leaves out, as the chat names them.</param>
 /// <param name="MissingFixedFolders">The fixed folders which name no folder of this computer, or one which does not exist right now.</param>

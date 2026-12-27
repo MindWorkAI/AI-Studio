@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using System.Globalization;
 
-using AIStudio.Settings;
+using AIStudio.Chat;
+using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.DocumentWriting;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Word;
@@ -151,8 +154,8 @@ public partial class AssistantBatchProcessing
     }
 
     /// <summary>
-    /// Tells the user before the first file when the images of the run will fail, because the
-    /// selected model cannot read images.
+    /// Tells the user before the first file when the images of the run will fail, e.g., because no
+    /// model may describe them.
     /// </summary>
     /// <remarks>
     /// Counts only the images which this run still processes. Images done by an earlier run of a
@@ -161,12 +164,16 @@ public partial class AssistantBatchProcessing
     private async Task WarnAboutUnreadableImagesAsync()
     {
         var numImages = this.fileResults.Count(fileResult => fileResult.Status is not BatchProcessingFileStatus.DONE && IsImage(fileResult.FilePath));
-        if (numImages == 0 || this.ProviderSettings.SupportsImageInput())
+        if (numImages == 0)
+            return;
+
+        var check = this.CheckImages();
+        if (check.ReachesTheAI)
             return;
 
         var warning = numImages == 1
-            ? T("The selected model cannot read images, so the image among the selected files will fail. All other files are processed as usual.")
-            : string.Format(T("The selected model cannot read images, so the {0} images among the selected files will fail. All other files are processed as usual."), numImages);
+            ? string.Format(T("The image among the selected files will fail, while all other files are processed as usual. {0}"), check.Issue.Reason)
+            : string.Format(T("The {0} images among the selected files will fail, while all other files are processed as usual. {1}"), numImages, check.Issue.Reason);
 
         await this.MessageBus.SendWarning(new(AppIcons.IMAGE_NOT_SUPPORTED, warning));
     }
@@ -273,14 +280,28 @@ public partial class AssistantBatchProcessing
     /// </remarks>
     private async Task ProcessOneFileAsync(BatchProcessingFileResult fileResult, string resolvedOutputDirectory, ResultTemplateFilling? templateFilling, CancellationToken token)
     {
-        var input = await this.LoadInputContentAsync(fileResult, token);
-        if (input is null)
-            return;
+        BatchInput? input;
+        string fileNameForAI;
+        var aiText = new ContentText();
+
+        //
+        // The user hears once about everything the filter removed from this file, its name included, and right away
+        // instead of when the run ends, which may be hours later. The answer keeps the results, so that the request,
+        // which names an image once more, does not report its name again:
+        //
+        await using (var reportingScope = this.PromptInjectionGuard.BeginAction(recordInto: aiText))
+        {
+            input = await this.LoadInputContentAsync(fileResult, reportingScope, token);
+            if (input is null)
+                return;
+
+            fileNameForAI = await this.PromptInjectionGuard.SanitizeNamesAsync(new TextWithNames(PromptInjectionSource.FileName(fileResult.FilePath), "{0}", fileResult.FileName), reportingScope);
+        }
 
         BatchProcessingAnswer answer;
         try
         {
-            answer = await this.CallAIAsync(fileResult.FileName, input.Value, token);
+            answer = await this.CallAIAsync(fileNameForAI, input.Value, aiText, token);
             fileResult.UsedTools = answer.UsedTools;
         }
         catch (OperationCanceledException)
@@ -306,13 +327,23 @@ public partial class AssistantBatchProcessing
         }
 
         //
-        // The request reads the image anew in every round with the model, e.g., after each tool
-        // call, and quietly leaves out an image which is gone by then. The answer would be about
+        // A request which sends the image itself reads it anew in every round with the model, e.g., after
+        // each tool call, and quietly leaves out an image which is gone by then. The answer would be about
         // nothing and must not count as a result, so that continuing the run processes the image again:
         //
-        if (input.Value.Image is { Exists: false })
+        if (input.Value is { ImageText: null, Image.Exists: false })
         {
             this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The image was no longer available while the model was asked about it."));
+            return;
+        }
+
+        //
+        // An answer which its provider ended early is incomplete, although it may read like a finished one. In the
+        // results table, nobody would notice, and continuing the run later would skip the document:
+        //
+        if (aiText.EarlyEnd is { } earlyEnd)
+        {
+            this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, earlyEnd.Reason.ResultFailure);
             return;
         }
 
@@ -333,8 +364,8 @@ public partial class AssistantBatchProcessing
                 // the notice would repeat in every row and get in the way of whoever processes the table.
                 //
                 var disclosure = this.DisclosureService.DisclosureOf(aiAnswer);
-                var resultText = AIGeneratedContentDisclosureService.AppendDisclosure(aiAnswer, disclosure);
                 var resultFilePath = Path.Join(resolvedOutputDirectory, this.CreateResultFileName(fileResult.FileName));
+                var request = new DocumentWriteRequest(aiAnswer, disclosure, this.resultFileFormat, resultFilePath);
                 if (this.ResultFilesTemplatePath is { Length: > 0 } templatePath)
                 {
                     // A result file replaces a file of the same name as a whole, so a template there would be lost:
@@ -349,7 +380,7 @@ public partial class AssistantBatchProcessing
                     // tools of this file read tightened its own thread, and filling the template has to respect that:
                     //
                     var fillingOfTheFile = templateFilling is null ? null : templateFilling with { Source = templateFilling.Source.RestrictedBy(answer.Restrictions) };
-                    if (!await this.WriteIntoTemplateAsync(fileResult, templatePath, resultFilePath, resultText, aiAnswer, disclosure, fillingOfTheFile, token))
+                    if (!await this.WriteIntoTemplateAsync(fileResult, templatePath, request, fillingOfTheFile, token))
                     {
                         this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("The template changed while the result file was written into it, e.g., because Word saved it."));
                         return;
@@ -361,14 +392,14 @@ public partial class AssistantBatchProcessing
                     // Pandoc reports a failure instead of throwing, because one document which
                     // cannot be converted must not end a run over hundreds of them:
                     //
-                    if (!await PandocExport.ConvertAsync(this.RustService, resultText, resultFilePath, this.resultFileFormat, token))
+                    if ((await DocumentWriter.WriteAsync(request, this.RustService, this.Logger, token)).Outcome is not DocumentWriteOutcome.WRITTEN)
                     {
                         this.FinishFileResult(fileResult, BatchProcessingFileStatus.FAILED, T("Was not able to convert the answer into the chosen file format."));
                         return;
                     }
                 }
                 else
-                    await File.WriteAllTextAsync(resultFilePath, resultText, this.resultFileFormat.FileEncoding, CancellationToken.None);
+                    await File.WriteAllTextAsync(resultFilePath, AIGeneratedContentDisclosureService.AppendDisclosure(aiAnswer, disclosure), this.resultFileFormat.FileEncoding, CancellationToken.None);
 
                 this.FinishFileResult(fileResult, BatchProcessingFileStatus.DONE, Path.GetFileName(resultFilePath));
             }
@@ -391,43 +422,40 @@ public partial class AssistantBatchProcessing
     /// answer in place of the sample text.
     /// </summary>
     /// <remarks>
-    /// Only Word templates serve a format so far, so the Word writer takes every template, as in DocumentExport. The
-    /// top heading level of the answer becomes the first heading level of the template, read from the answer alone,
+    /// The top heading level of the answer becomes the first heading level of the template, read from the answer alone,
     /// without the notice that AI generated it. The AI task which fills the template never sees that notice, so that
     /// the AI neither places it nor leaves it out; the writer puts it after the answer. When the AI task cannot fill
     /// the template, the result file takes the answer as without it, and the row of the file notes it;
-    /// so it does with the parts of the answer which the AI left out of a filled template and the values which AI Studio
-    /// cannot write into it.
+    /// so it does with the parts of the answer which the AI left out of a filled template, the values which AI Studio
+    /// cannot write into it, and formulas which stay LaTeX because Pandoc is missing.
     /// </remarks>
     /// <returns>Whether the file was written; false when the template changed meanwhile, e.g., because Word saved it.</returns>
-    private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, string resultFilePath, string resultText, string aiAnswer, string disclosure, ResultTemplateFilling? templateFilling, CancellationToken token)
+    private async Task<bool> WriteIntoTemplateAsync(BatchProcessingFileResult fileResult, string templatePath, DocumentWriteRequest request, ResultTemplateFilling? templateFilling, CancellationToken token)
     {
-        var headingLevels = MarkdownWordConverter.HeadingLevelsOf(aiAnswer);
-        if (templateFilling is not null)
+        var content = WordContent.Of(request.Markdown, request.Disclosure);
+        var placeholders = new WordPlaceholderFallbackOptions(this.SettingsManager.ConfigurationData.DocumentTemplateFilling.UnfilledFields, Tools.PluginSystem.I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
+        var template = new DocumentWriteTemplate(templatePath, content, MarkdownWordConverter.HeadingLevelsOf(request.Markdown), placeholders, templateFilling is null ? null : cancellation => this.TemplateFillingService.PrepareAsync(templatePath, content, templateFilling.Source, templateFilling.PromptInjectionScope, null, cancellation));
+        var result = await DocumentWriter.WriteAsync(request with { Template = template }, this.RustService, this.Logger, token);
+        if (result.Outcome is not DocumentWriteOutcome.WRITTEN)
+            return false;
+
+        List<string> notices = [];
+        if (result.LacksItsPlan)
         {
-            var content = WordContent.Of(aiAnswer, disclosure);
-            var preparation = await this.TemplateFillingService.PrepareAsync(templatePath, content, templateFilling.Source, templateFilling.PromptInjectionScope, null, token);
-            if (preparation.Filling is { } filling)
-            {
-                var result = await WordDocumentFile.CreateAsync(templatePath, resultFilePath, content, filling, headingLevels, this.Logger, token);
-                if (result.Outcome is not WordFillOutcome.FILLED and not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE)
-                    fileResult.Notice = this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent);
-
-                // The AI may be wrong about a part of the answer it left out, and a value may not fit where the template
-                // wants it, so the row of the file names what the result file lacks:
-                var notices = DocumentExport.NoticesOf(this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), content, result).ToList();
-                if (notices.Count > 0)
-                    fileResult.Notice = string.Join(' ', notices);
-
-                return result.Outcome is not WordFillOutcome.TEMPLATE_CHANGED_MEANWHILE;
-            }
-
-            this.Logger.LogWarning("The result file of '{FilePath}' does not fill the template: {Issue}", fileResult.FilePath, preparation.Issue);
-            fileResult.Notice = this.NotFilledNoticeOf(preparation.HoldsPlaceholderOfTheContent);
+            this.Logger.LogWarning("The result file of '{FilePath}' does not fill the template: {Issue}, {Outcome}", fileResult.FilePath, result.Preparation?.Issue, result.FillResult?.Outcome);
+            notices.Add(this.NotFilledNoticeOf(result.Preparation?.HoldsPlaceholderOfTheContent is true));
         }
 
-        var placeholders = new WordPlaceholderFallbackOptions(this.SettingsManager.ConfigurationData.DocumentTemplateFilling.UnfilledFields, Tools.PluginSystem.I18N.I.Culture, DateOnly.FromDateTime(DateTime.Now));
-        return await WordDocumentFile.CreateAsync(templatePath, resultFilePath, resultText, headingLevels, this.Logger, token, placeholders);
+        // The AI may be wrong about a part of the answer it left out, and a value may not fit where the template
+        // wants it, so the row of the file names what the result file lacks:
+        if (result.FillResult is { } fillResult)
+            notices.AddRange(DocumentExport.NoticesOf(this.ResultDocumentTemplate?.Name ?? Path.GetFileName(templatePath), content, fillResult));
+
+        if (DocumentExport.FormulaNoticeOf(result.FormulaOutcome) is { } formulaNotice)
+            notices.Add(formulaNotice);
+
+        fileResult.Notice = string.Join(' ', notices);
+        return true;
     }
 
     /// <summary>

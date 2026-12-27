@@ -20,6 +20,10 @@ static RUSTLS_CRYPTO_PROVIDER_INIT: Once = Once::new();
 /// what a tool returns to a model well below this. The limit is headroom, not a working constraint.
 const PROMPT_INJECTION_BODY_LIMIT_BYTES: usize = 16 * 1024 * 1024;
 
+/// The request body limit for a table whose formulas are computed. A model writes such a table within one
+/// answer, so it is far smaller. Axum's 2 MB default, however, would refuse a table of 50,000 cells.
+const SPREADSHEET_BODY_LIMIT_BYTES: usize = 16 * 1024 * 1024;
+
 /// The request body limit for a batch of log events from the .NET server. A batch rarely takes more
 /// than a few hundred kilobytes; the limit leaves room for a batch full of stack traces.
 const LOG_EVENTS_BODY_LIMIT_BYTES: usize = 16 * 1024 * 1024;
@@ -98,6 +102,8 @@ fn create_router() -> Router {
         .route("/media/jobs/{id}", delete(crate::media::cancel_job))
         .route("/image/prepare", post(crate::image::prepare_image))
         .route("/image/prepare-for-model", post(crate::image::prepare_image_for_model))
+        .route("/spreadsheet/formulas/compute", post(crate::spreadsheet_formulas::compute_formulas)
+            .layer(DefaultBodyLimit::max(SPREADSHEET_BODY_LIMIT_BYTES)))
         .route("/log/paths", get(crate::log::get_log_paths))
         //
         // A batch holds up to a few hundred log events of the .NET server, some with a stack trace,

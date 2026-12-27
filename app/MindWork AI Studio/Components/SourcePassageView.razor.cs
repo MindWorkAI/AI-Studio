@@ -13,8 +13,9 @@ namespace AIStudio.Components;
 /// <remarks>
 /// The content is the filtered one, see SourcePassage. The bar above it says where in the document
 /// the passage stands, and whether it is the transcript of a recording, since the AI then read the
-/// words of the recording rather than the recording itself. An image the AI was only told about is
-/// said to be one, rather than shown as if the AI had seen it.<br/><br/>
+/// words of the recording rather than the recording itself. The same goes for the description of an
+/// image. An image the AI was only told about is said to be one, rather than shown as if the AI had
+/// seen it.<br/><br/>
 ///
 /// The texts of a passage lie in the provenance store once its answer is complete, and are read
 /// from there. Should the store no longer hold them, the view says so instead of showing nothing.
@@ -93,7 +94,7 @@ public partial class SourcePassageView : MSGComponentBase
 
     protected override async Task OnParametersSetAsync()
     {
-        var parts = new[] { this.Passage.GetLocationLabel(), this.GetTranscriptLabel() }.Where(part => part.Length > 0).ToList();
+        var parts = new[] { this.Passage.GetLocationLabel(), this.GetKindLabel() }.Where(part => part.Length > 0).ToList();
         this.heading = parts.Count > 0 ? string.Join(" · ", parts) : T("Text the AI received");
 
         //
@@ -179,14 +180,17 @@ public partial class SourcePassageView : MSGComponentBase
         : $"{matchedText}{PART_SEPARATOR}**{T("Surrounding content")}**{PART_SEPARATOR}{string.Join(PART_SEPARATOR, surroundingContent)}";
 
     /// <summary>
-    /// Says what the passage is a transcript of, or nothing when it is no transcript.
+    /// Says what the AI read instead of the file itself: the description of an image or a transcript, or nothing for any other passage.
     /// </summary>
     /// <remarks>
     /// Asked by the extension of the path only: the file may be gone by now, and reading it would
     /// tell nothing more about what the AI received.
     /// </remarks>
-    private string GetTranscriptLabel()
+    private string GetKindLabel()
     {
+        if (this.Passage.IsImageDescription)
+            return T("Description of the image, which an AI model wrote");
+
         if (!this.Passage.IsTranscript)
             return string.Empty;
 

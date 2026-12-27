@@ -7,8 +7,9 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// Most tools leave it to the user and to the organization how much they are asked, see DataTools.ToolApprovalMode.
 /// Some tools act in a way nobody should allow by a setting alone, such as searching the computer of the user or
 /// changing files: they ask whatever the mode says, and neither the user nor the organization can switch that
-/// off. The tool decides this for itself, since only the tool knows what its calls do. See "Confirming Tool Calls"
-/// in documentation/Tools.md.
+/// off. The tool decides this for itself, since only the tool knows what its calls do. It may raise a single call as
+/// well, see IToolImplementation.GetCallApprovalRequirementAsync. The members go from the loosest to the strictest,
+/// which ToolApprovalRules.StricterOf relies on. See "Confirming Tool Calls" in documentation/Tools.md.
 /// </remarks>
 public enum ToolApprovalRequirement
 {
@@ -32,7 +33,8 @@ public enum ToolApprovalRequirement
     /// </summary>
     /// <remarks>
     /// No allowance counts, neither for the whole chat nor one given beforehand, so the tool never runs where
-    /// nobody can confirm a call, such as in a request an assistant runs out of sight.
+    /// nobody can confirm a call, such as in a request an assistant runs out of sight. The same holds for a single
+    /// call which a tool raised to this requirement, while its other calls keep to the one of the tool.
     /// </remarks>
     EVERY_CALL,
 }

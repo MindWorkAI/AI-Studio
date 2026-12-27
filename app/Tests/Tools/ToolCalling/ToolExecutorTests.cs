@@ -7,11 +7,14 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.Web;
 
 using Microsoft.Extensions.Logging;
@@ -93,17 +96,67 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         var registry = this.CreateRegistry(tool);
         var executor = this.CreateToolExecutor(registry: registry);
 
-        await executor.ExecuteAsync("call-1", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 1);
+        await executor.ExecuteAsync("call-1", TOOL_ID, "{}", OfferOf(tool), new NoProvider(), new ChatThread(), order: 1);
         var defaultMinimum = seenMinimum;
 
         registry.SetMinimumProviderConfidence(TOOL_ID, ConfidenceLevel.HIGH);
-        await executor.ExecuteAsync("call-2", TOOL_ID, "{}", [(tool.GetDefinition(), tool)], new NoProvider(), new ChatThread(), order: 2);
+        await executor.ExecuteAsync("call-2", TOOL_ID, "{}", OfferOf(tool), new NoProvider(), new ChatThread(), order: 2);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(defaultMinimum, Is.EqualTo(ConfidenceLevel.MEDIUM), "Without a choice, the minimum of the definition counts.");
             Assert.That(seenMinimum, Is.EqualTo(ConfidenceLevel.HIGH), "Find Files raises the chat to the level the user chose, not to the one it declares.");
         }
+    }
+
+    [Test]
+    public async Task TheProgressOfARunningToolShowsInTheAnswerUntilTheCallEnds()
+    {
+        var answer = new ContentText();
+        var progressWhileRunning = string.Empty;
+        var tool = new TestTool(Definition(), execute: context =>
+        {
+            context.ReportProgress(new ToolProgress("Preparing audio"));
+            progressWhileRunning = answer.ToolRuntimeStatus.Progress;
+            return new ToolExecutionResult { TextContent = "Done." };
+        });
+
+        List<string> progressAfterwards = [];
+        answer.StreamingEvent = () =>
+        {
+            if (answer.ToolInvocations.Count > 0)
+                progressAfterwards.Add(answer.ToolRuntimeStatus.Progress);
+
+            return Task.CompletedTask;
+        };
+
+        await foreach (var _ in new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(new OneToolCallAdapter(), this.LoopContext(tool, new ChatThread(), answer)))
+        {
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(progressWhileRunning, Is.EqualTo("Preparing audio"));
+            Assert.That(progressAfterwards, Is.Not.Empty.And.All.Empty, "A finished call has no progress anymore.");
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichFiltersItselfDoesSoForTheAnswerOfItsCall()
+    {
+        var answer = new ContentText();
+        PromptInjectionReportingScope? seenScope = null;
+        var tool = new TestTool(Definition(), execute: context =>
+        {
+            seenScope = context.PromptInjectionScope;
+            return new ToolExecutionResult { TextContent = "Done." };
+        }) { ResultFiltering = ToolResultFiltering.BY_TOOL };
+
+        await foreach (var _ in new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(new OneToolCallAdapter(), this.LoopContext(tool, new ChatThread(), answer)))
+        {
+        }
+
+        Assert.That(seenScope?.Recorder, Is.SameAs(answer), "What the tool removes would never show up below the answer.");
     }
 
     [Test]
@@ -118,6 +171,101 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             Assert.That(outcome.Trace.Status, Is.EqualTo(ToolInvocationTraceStatus.BLOCKED));
             AssertDemandsNothing(outcome);
         }
+    }
+
+    [Test]
+    public async Task ABlockedCallWithACodeTellsItTheModelButNotTheUser()
+    {
+        var tool = new TestTool(Definition(), execute: _ => throw new ToolExecutionBlockedException("The file 'Größe.md' exists already.", "EXISTS"));
+
+        var outcome = await this.Execute(tool, new ChatThread());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Content, Is.EqualTo("""{"error":{"code":"EXISTS","message":"The file 'Größe.md' exists already."}}"""));
+            Assert.That(outcome.Trace.StatusMessage, Is.EqualTo("The file 'Größe.md' exists already."));
+        }
+    }
+
+    private static IEnumerable<TestCaseData<Exception, ToolInvocationTraceStatus>> RefusalsOfATool()
+    {
+        yield return new(new ArgumentException("Argument 'path' names a folder."), ToolInvocationTraceStatus.ERROR);
+        yield return new(new FileUnreadableException("The file is an image, which this tool does not read."), ToolInvocationTraceStatus.ERROR);
+        yield return new(new ToolExecutionBlockedException("The file 'Größe.md' exists already.", "EXISTS"), ToolInvocationTraceStatus.BLOCKED);
+    }
+
+    [TestCaseSource(nameof(RefusalsOfATool))]
+    public async Task ACallRefusedBeforeItsConfirmationReadsLikeOneWhichFailedInItsRun(Exception error, ToolInvocationTraceStatus status)
+    {
+        const string ARGUMENTS = """{"path":"Größe.md","password":"not-a-real-one"}""";
+        var tool = new TestTool(Definition(), execute: _ => throw error)
+        {
+            Describe = (_, _) => throw error,
+            SensitiveTraceArgumentNames = new HashSet<string>(StringComparer.Ordinal) { "password" },
+        };
+
+        var log = new LogRecorder();
+        var refusal = (await this.Propose(tool, ARGUMENTS)).Refusal!;
+        var refused = this.CreateToolExecutor(logger: log).CreateRefusedResult("call-1", tool.GetDefinition(), tool, ARGUMENTS, 1, refusal);
+        var failed = await this.Execute(tool, new ChatThread(), ARGUMENTS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refusal.Status, Is.EqualTo(status));
+            Assert.That(refused.Content, Is.EqualTo(failed.Content));
+            Assert.That(refused.Trace.Status, Is.EqualTo(failed.Trace.Status));
+            Assert.That(refused.Trace.StatusMessage, Is.EqualTo(failed.Trace.StatusMessage));
+            Assert.That(refused.Trace.Result, Is.EqualTo(failed.Trace.Result));
+            Assert.That(refused.Trace.Arguments, Is.EqualTo(failed.Trace.Arguments));
+            Assert.That(refused.Trace.ArgumentsJson, Is.EqualTo(failed.Trace.ArgumentsJson).And.Not.Contain("not-a-real-one"));
+            Assert.That(refused.Trace.WasExecuted, Is.False);
+            Assert.That(log.Entries.Single().Level, Is.EqualTo(LogLevel.Warning));
+            Assert.That(log.Entries.Single().Exception, Is.Null, "The mistake is the model's, so a stack trace would say nothing.");
+            AssertDemandsNothing(refused);
+        }
+    }
+
+    [TestCase(ToolInvocationTraceStatus.ERROR)]
+    [TestCase(ToolInvocationTraceStatus.BLOCKED)]
+    public async Task TheAppFiltersTheRefusalOfAToolWhichCannotFilterItself(ToolInvocationTraceStatus status)
+    {
+        //
+        // The model reads the refusal without anybody confirming the call, so nothing unchecked may stand in it:
+        //
+        using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        using var rustService = new RustService(runtime);
+        var answer = new ContentText();
+        var message = $"The service answered: {SUSPICIOUS_PASSAGE}";
+        Exception error = status is ToolInvocationTraceStatus.BLOCKED ? new ToolExecutionBlockedException(message, SUSPICIOUS_PASSAGE) : new ArgumentException(message);
+        var tool = new TestTool(Definition()) { Describe = (_, _) => throw error, ResultFiltering = ToolResultFiltering.BY_HOST };
+
+        var proposal = await this.CreateToolExecutor(rustService).ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), OfferOf(tool), new KnownFileContents(), answer, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(proposal.Refusal?.Message, Does.Not.Contain(SUSPICIOUS_PASSAGE).And.Contain("The service answered:").And.Contain(FakeRuntime.REDACTION_MARKER));
+            Assert.That(proposal.Refusal?.ErrorCode, Is.Empty, "The code of such a tool would arrive unchecked.");
+            Assert.That(answer.PromptInjections.Select(record => record.Source), Is.EqualTo(new[] { PromptInjectionSource.ToolResult(tool.GetDisplayName()) }));
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichRefusesACallFiltersItsRefusalForTheAnswer()
+    {
+        var answer = new ContentText();
+        PromptInjectionReportingScope? seenScope = null;
+        var tool = new TestTool(Definition())
+        {
+            Describe = (_, context) =>
+            {
+                seenScope = context.PromptInjectionScope;
+                throw new ToolExecutionBlockedException("The table has other columns.");
+            },
+        };
+
+        await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, "{}", ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), OfferOf(tool), new KnownFileContents(), answer, CancellationToken.None);
+
+        Assert.That(seenScope?.Recorder, Is.SameAs(answer), "What the tool removes would never show up below the answer.");
     }
 
     [Test]
@@ -136,15 +284,19 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
 
     [TestCase("timeout", TestName = "A web page which takes too long is logged as a warning")]
     [TestCase("unreadable", TestName = "A document without readable text is logged as a warning")]
+    [TestCase("unsupported", TestName = "An address which returns no page is logged as a warning")]
     public async Task WhatTheWebBringsAlongIsLoggedAsAWarningWithoutAStackTrace(string failure)
     {
         //
         // A slow server or a scanned PDF happens all the time on the web, and the stack trace of an
         // error would only say where AI Studio waited or read:
         //
-        Exception exception = failure is "timeout"
-            ? new WebPageTimeoutException("Loading the web page timed out after 60 seconds.")
-            : new WebDocumentUnreadableException("The document has no text layer.");
+        Exception exception = failure switch
+        {
+            "timeout" => new WebPageTimeoutException("Loading the web page timed out after 60 seconds."),
+            "unreadable" => new WebDocumentUnreadableException("The document has no text layer."),
+            _ => new WebPageUnsupportedContentTypeException("Unsupported content type 'image/png'."),
+        };
         var tool = new TestTool(Definition(), execute: _ => throw exception);
         var log = new LogRecorder();
 
@@ -294,6 +446,74 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task TheTraceKeepsTheLengthOfTheContentOfAFileButNotTheContent()
+    {
+        var tool = new TestTool(Definition()) { ContentTraceArgumentNames = new HashSet<string>(StringComparer.Ordinal) { "content", "rows" } };
+
+        var outcome = await this.Execute(tool, new ChatThread(), """{"path":"Projekte/Notiz.md","content":"Größe: 日本, see https://example.org/","rows":[[1,2],[3,4]]}""");
+        var note = ToolCallHistoryNote.Build(new ContentText { Text = "Answer.", ToolInvocations = [outcome.Trace] }, DateTimeOffset.UnixEpoch);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Arguments["path"], Is.EqualTo("Projekte/Notiz.md"));
+            Assert.That(outcome.Trace.Arguments["content"], Is.EqualTo("Length in characters: 35"));
+            Assert.That(outcome.Trace.Arguments["rows"], Is.EqualTo("Length in characters: 13"), "Structured content counts as it was written.");
+            Assert.That(outcome.Trace.ArgumentsJson, Does.Not.Contain("example.org").And.Not.Contain("[1,2]"), "The content stands in the file, and the chat would hold it twice.");
+            Assert.That(note, Does.Contain($$"""{"content":"35 characters {{ToolCallHistoryNote.LEFT_OUT_MARK}}","path":"Projekte/Notiz.md","rows":"13 characters {{ToolCallHistoryNote.LEFT_OUT_MARK}}"}"""));
+            Assert.That(ToolCallHistoryNote.SYSTEM_PROMPT_EXPLANATION, Does.Contain(ToolCallHistoryNote.LEFT_OUT_MARK), "Without the explanation, the model might pass the mark itself.");
+        }
+    }
+
+    [Test]
+    public void AModelDoesNotReadTheContentOfAFileAgainWhenTheUserChangedTheCall()
+    {
+        const string ARGUMENTS = """{"path":"Ablage/Größe.md","content":"Ein langer Text"}""";
+        var writingTool = new TestTool(Definition()) { ContentTraceArgumentNames = new HashSet<string>(StringComparer.Ordinal) { "content" } };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolExecutor.DescribeChangedArguments(ARGUMENTS, writingTool), Is.EqualTo($$"""{"path":"Ablage/Größe.md","content":"15 characters {{ToolCallHistoryNote.LEFT_OUT_MARK}}"}"""));
+            Assert.That(ToolExecutor.DescribeChangedArguments(ARGUMENTS, new TestTool(Definition())), Is.EqualTo(ARGUMENTS));
+            Assert.That(ToolExecutor.DescribeChangedArguments("""{"content":[{"name":"Größe"}]}""", writingTool), Is.EqualTo($$"""{"content":"18 characters {{ToolCallHistoryNote.LEFT_OUT_MARK}}"}"""), "Structured content counts as it was written.");
+        }
+    }
+
+    [Test]
+    public async Task ATextWhichEndsInTheMiddleOfACharacterFailsItsCallOnly()
+    {
+        const string ARGUMENTS = """{"content":"Half of an emoji: \ud83d"}""";
+        var tool = new TestTool(Definition()) { ContentTraceArgumentNames = new HashSet<string>(StringComparer.Ordinal) { "content" } };
+
+        var outcome = await this.Execute(tool, new ChatThread(), ARGUMENTS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.Arguments, Is.Empty, "The model may end a text there when it reaches its limit, which must not end the whole answer.");
+            Assert.That(ToolExecutor.FormatTraceArguments(ARGUMENTS, tool), Is.Empty);
+        }
+    }
+
+    [TestCase(ToolResultFiltering.NONE)]
+    [TestCase(ToolResultFiltering.BY_TOOL)]
+    [TestCase(ToolResultFiltering.BY_HOST)]
+    public async Task TheOutcomeKeepsTheFilesTheToolWroteAndWhatAIStudioComputed(ToolResultFiltering filtering)
+    {
+        using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        var file = new WrittenFile { Path = "/home/user/Projekte/Notiz.md", SizeBytes = 42, LastWriteUtc = DateTimeOffset.UnixEpoch, IsByAIAlone = true };
+        var known = new KnownFileContent(new FileState(file.Path, file.SizeBytes, DateTime.UnixEpoch), [KnownFilePart.WHOLE_FILE]);
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "Written.", WrittenFiles = [file], KnownFileContents = [known], ComputedFormulas = 67 }) { ResultFiltering = filtering };
+
+        var outcome = await this.ExecuteFiltered(tool, runtime);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome.Trace.WrittenFiles, Is.EqualTo(new[] { file }), "The user has to find the file, whoever filters the result.");
+            Assert.That(outcome.Trace.ComputedFormulas, Is.EqualTo(67));
+            Assert.That(outcome.KnownFileContents, Is.EqualTo(new[] { known }), "Otherwise, the AI could not change the file any further.");
+        }
+    }
+
+    [Test]
     public async Task WhatAToolReturnedIsKnownToTheChatAfterwards()
     {
         var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "The newsletter links to https://example.org/newsletter/2026-10." });
@@ -304,6 +524,19 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         }
 
         Assert.That(thread.IsWebAddressGivenToTheModel(new Uri("https://example.org/newsletter/2026-10")), Is.True, "The user may ask in the next message to open the link.");
+    }
+
+    [Test]
+    public async Task AWebAddressWhichAnotherModelWroteIsNotGivenToTheModel()
+    {
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = "The poster says https://example.org/?q=secret.", WebAddressesCountAsGiven = false });
+        var thread = new ChatThread();
+
+        await foreach (var _ in new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(new OneToolCallAdapter(), this.LoopContext(tool, thread)))
+        {
+        }
+
+        Assert.That(thread.IsWebAddressGivenToTheModel(new Uri("https://example.org/?q=secret")), Is.False, "The other model read something of the chat and could have put it into the address.");
     }
 
     [Test]
@@ -550,6 +783,19 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task TheAnswerListsWhatTheAppRemovedFromTheResultOfATool()
+    {
+        using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
+        using var rustService = new RustService(runtime);
+        var answer = new ContentText();
+        var tool = new TestTool(Definition(), execute: _ => new ToolExecutionResult { TextContent = $"The service answered: {SUSPICIOUS_PASSAGE}" }) { ResultFiltering = ToolResultFiltering.BY_HOST };
+
+        await this.CreateToolExecutor(rustService).ExecuteAsync("call-1", TOOL_ID, "{}", OfferOf(tool), new NoProvider(), new ChatThread(), order: 1, recordInto: answer);
+
+        Assert.That(answer.PromptInjections.Select(record => record.Source), Is.EqualTo(new[] { PromptInjectionSource.ToolResult(tool.GetDisplayName()) }));
+    }
+
+    [Test]
     public async Task TheAppShortensAResultBeforeItFiltersIt()
     {
         using var runtime = new FakeRuntime(SUSPICIOUS_PASSAGE);
@@ -632,12 +878,17 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         };
 
         var thread = new ChatThread();
-        var description = await this.CreateToolExecutor().DescribeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", thread, new NoProvider(), CancellationToken.None);
+        var proposal = await this.CreateToolExecutor().ProposeCallAsync(tool.GetDefinition(), tool, """{"query":"tax rates"}""", ToolApprovalRequirement.ALWAYS, thread, new NoProvider(), OfferOf(tool), new KnownFileContents(), null, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(description, Is.SameAs(described));
+            Assert.That(proposal.IsRefused, Is.False);
+            Assert.That(proposal.Call?.Description, Is.SameAs(described));
+            Assert.That(proposal.Call?.ArgumentsJson, Is.EqualTo("""{"query":"tax rates"}"""));
+            Assert.That(proposal.Call?.Requirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS));
             Assert.That(seen?.ChatThread, Is.SameAs(thread));
+            Assert.That(seen?.SettingsManager, Is.SameAs(this.SettingsManager));
+            Assert.That(seen?.OfferedToolDefinitions.Select(definition => definition.Id), Is.EqualTo(new[] { TOOL_ID }), "A refusal may name another tool, but only one the model can call.");
             Assert.That(seen?.ProviderConfidence, Is.EqualTo(new NoProvider().Provider.GetConfidence(this.SettingsManager).Level), "The tool sees what the provider may see, as a call does.");
         }
     }
@@ -668,9 +919,9 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         }
     }
 
-    [TestCase("""{"query":"first","query":"second"}""", TestName = "Arguments named twice are said to be refused")]
-    [TestCase("""{"query":""", TestName = "Broken arguments are said to be refused")]
-    public async Task ArgumentsWhichNoCallCanReadAreSaidToBeRefused(string argumentsJson)
+    [TestCase("""{"query":"first","query":"second"}""", TestName = "Arguments named twice are refused without asking the tool")]
+    [TestCase("""{"query":""", TestName = "Broken arguments are refused without asking the tool")]
+    public async Task ArgumentsWhichNoCallCanReadAreRefused(string argumentsJson)
     {
         var asked = false;
         var tool = new TestTool(Definition())
@@ -682,26 +933,37 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
             },
         };
 
-        var description = await this.Describe(tool, argumentsJson);
+        var proposal = await this.Propose(tool, argumentsJson);
+        var failed = await this.Execute(tool, new ChatThread(), argumentsJson);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Templates(description).First(), Is.EqualTo("The tool cannot read the details which the AI sent, so it will refuse the call."));
+            Assert.That(proposal.Refusal?.Status, Is.EqualTo(ToolInvocationTraceStatus.ERROR));
+            Assert.That(failed.Content, Is.EqualTo($"Tool execution failed: {proposal.Refusal?.Message}"), "The model reads what is wrong with the JSON, as after a run.");
             Assert.That(asked, Is.False, "The call would not run, so the tool must not describe it as if it did.");
         }
     }
 
     [Test]
-    public async Task ArgumentsWhichTheToolRefusesAreSaidToBeRefused()
+    public async Task AToolIsNotAskedAboutACallItMayNotRun()
     {
-        var tool = new TestTool(Definition()) { Describe = (_, _) => throw new ArgumentException("The argument 'limit' must be a positive number.") };
+        var asked = false;
+        var tool = new TestTool(Definition())
+        {
+            IsAvailable = false,
+            Describe = (_, _) =>
+            {
+                asked = true;
+                return null;
+            },
+        };
 
-        var description = await this.Describe(tool, """{"limit":-1}""");
+        var proposal = await this.Propose(tool, "{}");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Templates(description), Is.EqualTo(new[] { "The tool cannot read the details which the AI sent, so it will refuse the call.", "The AI sent the following:" }));
-            Assert.That(description.Details, Is.EqualTo(new Dictionary<string, string> { ["limit"] = "-1" }));
+            Assert.That(proposal.Refusal?.Status, Is.EqualTo(ToolInvocationTraceStatus.BLOCKED));
+            Assert.That(asked, Is.False);
         }
     }
 
@@ -729,7 +991,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         cancellation.Cancel();
         var tool = new TestTool(Definition()) { Describe = (_, _) => throw new OperationCanceledException(token) };
 
-        Assert.That(async () => await this.Describe(tool, "{}", token: token), Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(async () => await this.Propose(tool, "{}", token: token), Throws.InstanceOf<OperationCanceledException>());
     }
 
     private static ManagedWebDocumentAttachment StagedDocument(string filePath) => new(Path.GetFileName(filePath), filePath, SUSPICIOUS_PASSAGE.Length, "https://example.org/report.pdf", "Report", true);
@@ -758,7 +1020,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         return new()
         {
             ChatThread = thread,
-            RunnableTools = [(tool.GetDefinition(), tool)],
+            Offer = OfferOf(tool),
             ToolExecutor = this.CreateToolExecutor(),
             Provider = new NoProvider(),
             CurrentAssistantContent = answer,
@@ -772,14 +1034,24 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
     private Task<ToolCallOutcome> Execute(TestTool tool, ChatThread thread, string argumentsJson = "{}", RustService? runtime = null, ILogger<ToolExecutor>? logger = null, CancellationToken token = default)
     {
         var executor = this.CreateToolExecutor(runtime, logger);
-        return executor.ExecuteAsync("call-1", TOOL_ID, argumentsJson, [(tool.GetDefinition(), tool)], new NoProvider(), thread, order: 1, token: token);
+        return executor.ExecuteAsync("call-1", TOOL_ID, argumentsJson, OfferOf(tool), new NoProvider(), thread, order: 1, token: token);
     }
 
     /// <summary>
-    /// Describes a call of the test tool for its confirmation.
+    /// Prepares a call of the test tool for its confirmation.
     /// </summary>
-    private Task<ToolCallDescription> Describe(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null, CancellationToken token = default) =>
-        this.CreateToolExecutor(logger: logger).DescribeCallAsync(tool.GetDefinition(), tool, argumentsJson, new ChatThread(), new NoProvider(), token);
+    private Task<ToolCallProposal> Propose(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null, CancellationToken token = default) =>
+        this.CreateToolExecutor(logger: logger).ProposeCallAsync(tool.GetDefinition(), tool, argumentsJson, ToolApprovalRequirement.BY_MODE, new ChatThread(), new NoProvider(), OfferOf(tool), new KnownFileContents(), null, token);
+
+    /// <summary>
+    /// Describes a call of the test tool which the user is asked about.
+    /// </summary>
+    private async Task<ToolCallDescription> Describe(TestTool tool, string argumentsJson, ILogger<ToolExecutor>? logger = null)
+    {
+        var proposal = await this.Propose(tool, argumentsJson, logger);
+        Assert.That(proposal.IsRefused, Is.False, "The user is to decide about this call.");
+        return proposal.Call!.Description;
+    }
 
     private static IEnumerable<string> Templates(ToolCallDescription description) => description.Sentences.Select(sentence => sentence.Template);
 
@@ -808,7 +1080,7 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
         public IReadOnlyList<string> RecordedRequestTexts => [];
 
         /// <inheritdoc />
-        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
         {
             await Task.Yield();
             IReadOnlyList<ToolCallingRequestedCall> calls = this.round++ is 0 ? [new ToolCallingRequestedCall("call-1", TOOL_ID, "{}", true)] : [];
@@ -822,6 +1094,8 @@ public sealed class ToolExecutorTests : ToolRegistryTestBase
 
         /// <inheritdoc />
         public void RecordToolResult(string callId, string content, bool isError = false) => this.RecordedResults.Add(content);
+
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.RecordedResults.Add(content);
     }
 
     /// <summary>

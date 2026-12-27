@@ -37,6 +37,26 @@ public sealed class ProvenanceCleanupTests
     }
 
     [Test]
+    public void AChatRefersToBothTextsAboutAnImage()
+    {
+        var descriptionId = Guid.NewGuid();
+        var answerId = Guid.NewGuid();
+        var draftDescriptionId = Guid.NewGuid();
+        var draftAnswerId = Guid.NewGuid();
+        var chat = new ChatThread
+        {
+            ChatId = Guid.NewGuid(),
+            Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "What does the chart show?", FileAttachments = [ImageWith("chart.png", descriptionId, answerId)] } }],
+        };
+
+        chat.Draft.AddAttachments([ImageWith("draft.png", draftDescriptionId, draftAnswerId)]);
+
+        Assert.That(chat.CollectProvenanceIds(), Is.EquivalentTo(new[] { descriptionId, answerId, draftDescriptionId, draftAnswerId }));
+
+        static FileAttachmentImage ImageWith(string fileName, Guid descriptionId, Guid answerId) => new(fileName, $"/tmp/{fileName}", 12) { ProvenanceId = descriptionId, AnswerProvenanceId = answerId };
+    }
+
+    [Test]
     public async Task WhatNoChatRefersToIsRemoved()
     {
         await using var store = await TemporaryProvenanceStore.CreateAsync();

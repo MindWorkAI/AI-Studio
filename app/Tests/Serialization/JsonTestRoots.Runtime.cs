@@ -37,6 +37,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(CountTokensRequest), options));
         yield return Case(new(typeof(PrepareImageRequest), options));
         yield return Case(new(typeof(PrepareImageForModelRequest), options));
+        yield return Case(new(typeof(ComputeFormulasRequest), options));
 
         // Every request of the vector store:
         foreach (var type in typeof(QdrantEdgeClientImplementation).GetNestedTypes(BindingFlags.NonPublic).Where(type => type.Name.EndsWith("Request", StringComparison.Ordinal)).OrderBy(type => type.Name, StringComparer.Ordinal))
@@ -82,6 +83,7 @@ public static partial class JsonTestRoots
         yield return Case(new(typeof(List<EnterpriseConfig>), options));
         yield return Case(new(typeof(GetLogPathsResponse), options));
         yield return Case(new(typeof(TokenizerResponse), options));
+        yield return Case(new(typeof(ComputeFormulasResponse), options));
 
         // The vector store, with the result of every query its client sends:
         yield return Case(new(typeof(QdrantEdgeInfo), options));

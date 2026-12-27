@@ -1,0 +1,58 @@
+@using AIStudio.Tools.Security
+@inherits MSGComponentBase
+
+<MudSimpleTable Dense="@true" Elevation="0" Outlined="@true" Style="overflow-x: auto;">
+    <thead>
+        <tr>
+            <th style="width: 30%; min-width: 10rem;">
+                @T("Suspected attack")
+            </th>
+            <th>
+                <div class="d-flex align-center justify-space-between">
+                    @T("Removed passage")
+                    <MudCopyClipboardButton StringContent="@this.Records.ToMarkdownTable()" TooltipMessage="@T("Copies the table as Markdown, e.g., to report a false alarm. The passages may contain confidential content.")"/>
+                </div>
+            </th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var record in this.Records)
+        {
+            <tr>
+                <th colspan="2" scope="colgroup" style="overflow-wrap: anywhere; background-color: var(--mud-palette-table-striped);">
+                    @if (record.SourceLabel == record.SourceName)
+                    {
+                        @($"{record.SourceKind.DisplayName}: {record.SourceName}")
+                    }
+                    else
+                    {
+                        <MudTooltip Text="@record.SourceLabel" Placement="Placement.Top">
+                            @($"{record.SourceKind.DisplayName}: {record.SourceName}")
+                        </MudTooltip>
+                    }
+                </th>
+            </tr>
+            @foreach (var finding in record.Findings)
+            {
+                <tr>
+                    <td>
+                        @finding.Category.DisplayName
+                    </td>
+                    <td style="overflow-wrap: anywhere;">
+                        @finding.Before<mark>@finding.Removed</mark>@finding.After
+                    </td>
+                </tr>
+            }
+
+            @* A record holds only so many passages, while every one of them was removed. *@
+            @if (record.UnlistedPassagesNote is { Length: > 0 } note)
+            {
+                <tr>
+                    <td colspan="2">
+                        @note
+                    </td>
+                </tr>
+            }
+        }
+    </tbody>
+</MudSimpleTable>

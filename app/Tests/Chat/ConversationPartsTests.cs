@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Tests.Chat;
@@ -22,6 +23,9 @@ namespace AIStudio.Tests.Chat;
 [TestFixture]
 public sealed class ConversationPartsTests
 {
+    private static readonly AttachedImageCheck SENT_THEMSELVES = new(ImageDelivery.NATIVE, AttachedImageIssue.NONE, AIStudio.Settings.Provider.NONE);
+    private static readonly AttachedImageCheck DESCRIBED = new(ImageDelivery.DESCRIBED, AttachedImageIssue.NONE, AIStudio.Settings.Provider.NONE);
+
     private string directory = string.Empty;
 
     [SetUp]
@@ -51,7 +55,7 @@ public sealed class ConversationPartsTests
             ],
         };
 
-        var parts = ConversationParts.Of(thread, "You are helpful.", "And of Italy?", null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(thread, "You are helpful.", "And of Italy?", null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -73,7 +77,7 @@ public sealed class ConversationPartsTests
         ((ContentText)streaming.Content!).IsStreaming = true;
         var thread = new ChatThread { Blocks = [Block("A question."), streaming] };
 
-        var parts = ConversationParts.Of(thread, string.Empty, "a draft", null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(thread, string.Empty, "a draft", null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -95,7 +99,7 @@ public sealed class ConversationPartsTests
         var time = new DateTimeOffset(2026, 11, 5, 14, 32, 0, TimeSpan.Zero);
         var thread = new ChatThread { Blocks = [new ContentBlock { Role = ChatRole.AI, ContentType = ContentType.TEXT, Content = answer, Time = time }] };
 
-        var parts = ConversationParts.Of(thread, string.Empty, string.Empty, null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(thread, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         Assert.That(parts.Texts, Is.EqualTo(new[] { $"{ToolCallHistoryNote.Build(answer, time)}\n\n{answer.Text}" }), "The message builder sends the note in front of the answer.");
     }
@@ -106,7 +110,7 @@ public sealed class ConversationPartsTests
         var finished = Block("The whole answer.");
         ((ContentText)finished.Content!).IsStreaming = false;
 
-        var parts = ConversationParts.Of(new() { Blocks = [finished] }, string.Empty, string.Empty, null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(new() { Blocks = [finished] }, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -126,7 +130,7 @@ public sealed class ConversationPartsTests
         //
         var thread = new ChatThread { SystemPrompt = "What the person typed." };
 
-        var parts = ConversationParts.Of(thread, "What the request carries.", string.Empty, null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(thread, "What the request carries.", string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         Assert.That(parts.Texts, Is.EqualTo(new[] { "What the request carries." }));
     }
@@ -141,7 +145,7 @@ public sealed class ConversationPartsTests
         var hidden = Block("An instruction the user does not see.");
         var thread = new ChatThread { Blocks = [new() { ContentType = hidden.ContentType, Role = hidden.Role, Content = hidden.Content, HideFromUser = true }] };
 
-        var parts = ConversationParts.Of(thread, string.Empty, string.Empty, null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(thread, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         Assert.That(parts.Texts, Is.EqualTo(new[] { "An instruction the user does not see." }));
     }
@@ -149,7 +153,7 @@ public sealed class ConversationPartsTests
     [Test]
     public void WithoutAConversationOnlyTheDraftCounts()
     {
-        var parts = ConversationParts.Of(null, string.Empty, "Hello", null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(null, string.Empty, "Hello", null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -162,7 +166,7 @@ public sealed class ConversationPartsTests
     [TestCase("   ")]
     public void NothingWrittenIsNothingToCount(string draft)
     {
-        var parts = ConversationParts.Of(null, string.Empty, draft, null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(null, string.Empty, draft, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -184,7 +188,7 @@ public sealed class ConversationPartsTests
         var empty = Block(string.Empty);
         ((ContentText)empty.Content!).FileAttachments.Add(FileAttachment.FromPath(document));
 
-        var parts = ConversationParts.Of(new() { Blocks = [empty] }, string.Empty, string.Empty, null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(new() { Blocks = [empty] }, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -206,7 +210,7 @@ public sealed class ConversationPartsTests
         var block = Block("Please read this.");
         ((ContentText)block.Content!).FileAttachments.Add(FileAttachment.FromPath(older));
 
-        var parts = ConversationParts.Of(new() { Blocks = [block] }, string.Empty, "And this one.", [FileAttachment.FromPath(draft)], imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(new() { Blocks = [block] }, string.Empty, "And this one.", [FileAttachment.FromPath(draft)], imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -223,7 +227,7 @@ public sealed class ConversationPartsTests
         //
         var attachment = FileAttachment.FromPath(Path.Combine(this.directory, "never-existed.txt"));
 
-        var parts = ConversationParts.Of(null, string.Empty, "Here", [attachment], imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(null, string.Empty, "Here", [attachment], imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         Assert.That(parts.DraftDocuments, Is.Empty);
     }
@@ -237,7 +241,7 @@ public sealed class ConversationPartsTests
         //
         var webDocument = new ManagedWebDocumentAttachment("paper-0001.pdf", Path.Combine(this.directory, "paper-0001.pdf"), 2_048, "https://example.org/paper.pdf", "paper", false) { ProvenanceId = Guid.NewGuid() };
 
-        var parts = ConversationParts.Of(null, string.Empty, "Here", [webDocument], imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(null, string.Empty, "Here", [webDocument], imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         Assert.That(parts.DraftDocuments, Is.EqualTo(new[] { webDocument }));
     }
@@ -248,7 +252,7 @@ public sealed class ConversationPartsTests
         var document = this.WriteFile("notes.txt", "content");
         var image = this.WriteFile("photo.png", "not really a png");
 
-        var parts = ConversationParts.Of(null, string.Empty, "Look", [FileAttachment.FromPath(document), FileAttachment.FromPath(image)], imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(null, string.Empty, "Look", [FileAttachment.FromPath(document), FileAttachment.FromPath(image)], imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -269,7 +273,7 @@ public sealed class ConversationPartsTests
         var block = Block("Look at this.");
         ((ContentText)block.Content!).FileAttachments.Add(FileAttachment.FromPath(sent));
 
-        var parts = ConversationParts.Of(new() { Blocks = [block] }, string.Empty, "And at this.", [FileAttachment.FromPath(waiting)], imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(new() { Blocks = [block] }, string.Empty, "And at this.", [FileAttachment.FromPath(waiting)], imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -287,9 +291,85 @@ public sealed class ConversationPartsTests
         //
         var image = this.WriteFile("photo.png", "not really a png");
 
-        var parts = ConversationParts.Of(null, string.Empty, "Look", [FileAttachment.FromPath(image)], imagesAreSent: false, toolDefinitions: null);
+        var parts = ConversationParts.Of(null, string.Empty, "Look", [FileAttachment.FromPath(image)], imageCheck: AttachedImageCheck.LeftOut(AttachedImageIssue.MODEL_READS_NO_IMAGES), toolDefinitions: null);
 
         Assert.That(parts.DraftImages, Is.Zero);
+    }
+
+    [Test]
+    public void ADescribedImageCountsWithItsTexts()
+    {
+        var path = this.WriteFile("photo.png", "not really a png");
+        var block = Block("Look at this.");
+        var text = (ContentText)block.Content!;
+        text.FileAttachments.Add(FileAttachment.FromPath(path));
+        text.RuntimePreparedImages = new(ImageDelivery.DESCRIBED, 1, new Dictionary<string, AttachedImageText> { [path] = new("A red bicycle.", "It is red.") });
+
+        var next = ConversationParts.Of(new() { Blocks = [block] }, string.Empty, string.Empty, null, imageCheck: DESCRIBED, toolDefinitions: null);
+        var running = ConversationParts.Of(new() { Blocks = [block] }, string.Empty, string.Empty, null, imageCheck: null, toolDefinitions: null);
+        var afterSwitching = ConversationParts.Of(new() { Blocks = [block] }, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(next.Texts, Is.EqualTo(new[] { "Look at this.", "A red bicycle.", "It is red." }));
+            Assert.That(next.Images, Is.Zero);
+            Assert.That(running.Texts, Is.EqualTo(next.Texts), "The messages of a running request say themselves what it sends.");
+            Assert.That(afterSwitching.Texts, Is.EqualTo(new[] { "Look at this." }));
+            Assert.That(afterSwitching.Images, Is.EqualTo(1), "The next request sends the image itself.");
+        }
+    }
+
+    [Test]
+    public void AnImageWithStoredTextsCountsLikeADocument()
+    {
+        // The texts go along whether the file is still there or not, and also when no model describes further images:
+        var stored = new FileAttachmentImage("photo.png", Path.Combine(this.directory, "gone.png"), 12) { ProvenanceId = Guid.NewGuid(), AnswerProvenanceId = Guid.NewGuid() };
+        var block = Block("Look at this.");
+        ((ContentText)block.Content!).FileAttachments.Add(stored);
+        var thread = new ChatThread { Blocks = [block] };
+
+        var described = ConversationParts.Of(thread, string.Empty, string.Empty, [stored], imageCheck: DESCRIBED, toolDefinitions: null);
+        var withoutModel = ConversationParts.Of(thread, string.Empty, string.Empty, null, imageCheck: AttachedImageCheck.LeftOut(AttachedImageIssue.NO_DESCRIBING_MODEL), toolDefinitions: null);
+        var switchedOff = ConversationParts.Of(thread, string.Empty, string.Empty, null, imageCheck: AttachedImageCheck.LeftOut(AttachedImageIssue.IMAGES_DISABLED), toolDefinitions: null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(described.Documents, Is.EqualTo(new[] { stored }));
+            Assert.That(described.DraftDocuments, Is.EqualTo(new[] { stored }));
+            Assert.That(withoutModel.Documents, Is.EqualTo(new[] { stored }));
+            Assert.That(switchedOff.Documents, Is.Empty);
+            Assert.That(described.Images + described.DraftImages, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void AnImageNobodyDescribedYetIsNamedAndNotCounted()
+    {
+        var image = FileAttachment.FromPath(this.WriteFile("photo.png", "not really a png"));
+
+        var described = ConversationParts.Of(null, string.Empty, "Look", [image], imageCheck: DESCRIBED, toolDefinitions: null);
+        var sentThemselves = ConversationParts.Of(null, string.Empty, "Look", [image], imageCheck: SENT_THEMSELVES, toolDefinitions: null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(described.DraftImages, Is.EqualTo(1));
+            Assert.That(described.ImagesAreDescribed, Is.True);
+            Assert.That(sentThemselves.ImagesAreDescribed, Is.False);
+        }
+    }
+
+    [Test]
+    public void AnImageWithoutADescriptionStaysOutOfARunningRequest()
+    {
+        var path = this.WriteFile("photo.png", "not really a png");
+        var block = Block("Look at this.");
+        var text = (ContentText)block.Content!;
+        text.FileAttachments.Add(FileAttachment.FromPath(path));
+        text.RuntimePreparedImages = PreparedImages.Without(ImageDelivery.DESCRIBED, 1);
+
+        var parts = ConversationParts.Of(new() { Blocks = [block] }, string.Empty, string.Empty, null, imageCheck: null, toolDefinitions: null);
+
+        Assert.That(parts.Images, Is.Zero, "Describing it failed, and the request goes on without it.");
     }
 
     [Test]
@@ -304,7 +384,7 @@ public sealed class ConversationPartsTests
         var running = Block(string.Empty);
         ((ContentText)running.Content!).PendingToolConversation = ["What the web search found.", "What the page said."];
 
-        var parts = ConversationParts.Of(new() { Blocks = [running] }, string.Empty, string.Empty, null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(new() { Blocks = [running] }, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -325,7 +405,7 @@ public sealed class ConversationPartsTests
         var running = Block(string.Empty);
         ((ContentText)running.Content!).PendingToolConversation = ["The same page.", "The same page."];
 
-        var parts = ConversationParts.Of(new() { Blocks = [running] }, string.Empty, string.Empty, null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(new() { Blocks = [running] }, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         Assert.That(parts.ToolConversation, Is.EqualTo(new[] { "The same page.", "The same page." }));
     }
@@ -343,7 +423,7 @@ public sealed class ConversationPartsTests
         content.PendingToolConversation = ["What the web search found."];
         content.EndToolRun();
 
-        var parts = ConversationParts.Of(new() { Blocks = [answered] }, string.Empty, string.Empty, null, imagesAreSent: true, toolDefinitions: null);
+        var parts = ConversationParts.Of(new() { Blocks = [answered] }, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions: null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -360,7 +440,7 @@ public sealed class ConversationPartsTests
         // single one of them. They belong with the lasting texts: a schema is the same string all
         // session long, so its count is worth remembering.
         //
-        var parts = ConversationParts.Of(null, string.Empty, string.Empty, null, imagesAreSent: true, toolDefinitions:
+        var parts = ConversationParts.Of(null, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions:
         [
             Tool("web_search", "Searches the web.", """{"type":"object"}"""),
             Tool("read_web_page", "Reads one page.", """{"type":"string"}"""),
@@ -387,7 +467,7 @@ public sealed class ConversationPartsTests
         // say nothing about its arguments, and the number under the input field is not the place
         // to find that out.
         //
-        var parts = ConversationParts.Of(null, string.Empty, string.Empty, null, imagesAreSent: true, toolDefinitions:
+        var parts = ConversationParts.Of(null, string.Empty, string.Empty, null, imageCheck: SENT_THEMSELVES, toolDefinitions:
         [
             new() { Function = new() { Name = "ping", DescriptionForLLM = "Says hello." } },
         ]);

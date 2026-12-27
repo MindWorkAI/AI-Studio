@@ -5,6 +5,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.FileReading;
@@ -66,7 +67,7 @@ public sealed class GetFileOutlineToolTests
 
         var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
         var contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
-        this.tool = new GetFileOutlineTool(null!, this.rustService, contextWindowRoom, guardService, NullLogger<GetFileOutlineTool>.Instance);
+        this.tool = new GetFileOutlineTool(null!, null!, this.rustService, null!, contextWindowRoom, guardService, NullLogger<GetFileOutlineTool>.Instance);
     }
 
     [TearDown]
@@ -184,12 +185,14 @@ public sealed class GetFileOutlineToolTests
         });
 
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.OutlineAsync($$"""{"path":"{{FOLDER}}/Bericht.md"}""", ConfidenceLevel.MEDIUM));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.tool, $$"""{"path":"{{FOLDER}}/Bericht.md"}""", DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, ConfidenceLevel.MEDIUM, this.settingsManager));
         var nothingReadBelowTheLevel = this.runtime.ReadFiles.Count == 0;
         var result = await this.OutlineAsync($$"""{"path":"{{FOLDER}}/Bericht.md"}""");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Is.EqualTo("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
+            Assert.That(beforehand, Is.EqualTo(exception.Message));
             Assert.That(nothingReadBelowTheLevel, Is.True, "A provider below the level never sees a title of the file.");
             Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
             Assert.That(result.RequiredOutboundDataRestriction.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES));
@@ -290,7 +293,8 @@ public sealed class GetFileOutlineToolTests
 
         var description = await this.tool.DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
-            ChatThread = new ChatThread { SearchFolders = [this.projects] },
+            SettingsManager = this.settingsManager,
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,
             SettingsValues = CHAT_FOLDERS_ONLY,
@@ -325,7 +329,7 @@ public sealed class GetFileOutlineToolTests
         return await this.tool.ExecuteAsync(arguments.RootElement, new ToolExecutionContext
         {
             Definition = this.tool.GetDefinition(),
-            ChatThread = new ChatThread { SearchFolders = [this.projects] },
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
             Provider = new NoProvider(),
             ProviderSettings = AIStudio.Settings.Provider.NONE,
             SettingsManager = this.settingsManager,

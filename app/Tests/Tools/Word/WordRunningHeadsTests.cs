@@ -89,6 +89,20 @@ public sealed class WordRunningHeadsTests
         }
     }
 
+    [Test]
+    public void ARunningHeadShowsTheLatexOfAFormula()
+    {
+        using var stream = Fill("# The Novel\n\n## The sum $a$\n\nIt began.");
+        using var document = WordprocessingDocument.Open(stream, false);
+        var body = document.MainDocumentPart!.Document!.Body!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ShownTextOf(SentenceOf(body)), Is.EqualTo("Chapter: The sum $a$, scene: ."));
+            Assert.That(TestWordFormulas.ShownParagraphsOf(document), Does.Contain("The sum [a]"), "The heading itself holds a Word formula.");
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+        }
+    }
+
     /// <summary>
     /// Fills the prepared test template, without its table of contents, as an export without the AI task would, with a
     /// running head in its header and, when wanted, a sentence with both running heads at the start of its text.
@@ -120,7 +134,7 @@ public sealed class WordRunningHeadsTests
         }
 
         stream.Position = 0;
-        Assert.That(WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance).Outcome, Is.EqualTo(WordFillOutcome.FILLED));
+        Assert.That(WordTemplateFiller.Fill(stream, content, filling, MarkdownWordConverter.HeadingLevelsOf(markdown), NullLogger.Instance, TestWordFormulas.Of("a")).Outcome, Is.EqualTo(WordFillOutcome.FILLED));
         stream.Position = 0;
         return stream;
     }

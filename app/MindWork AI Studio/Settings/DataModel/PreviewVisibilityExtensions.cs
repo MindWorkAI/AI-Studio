@@ -13,7 +13,6 @@ public static class PreviewVisibilityExtensions
         
             if (visibility >= PreviewVisibility.BETA)
             {
-                features.Add(PreviewFeatures.PRE_DOCUMENT_ANALYSIS_2025);
                 features.Add(PreviewFeatures.PRE_META_ASSISTANT_V1);
                 features.Add(PreviewFeatures.PRE_RAG_2024);
                 features.Add(PreviewFeatures.PRE_VISUAL_BRIEFING_ASSISTANT_2026);
@@ -26,7 +25,6 @@ public static class PreviewVisibilityExtensions
             if (visibility >= PreviewVisibility.PROTOTYPE)
             {
                 features.Add(PreviewFeatures.PRE_MAILBOXES_2026);
-                features.Add(PreviewFeatures.PRE_MATHEMATICS_2026);
                 features.Add(PreviewFeatures.PRE_BEYOND_FACTS_LAB_2026);
             }
 

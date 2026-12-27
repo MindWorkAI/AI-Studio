@@ -14,4 +14,10 @@ internal enum MarkdownRenderSegmentType
     /// A formula of its own, which the chat renders with MathJaxBlock.
     /// </summary>
     MATH_BLOCK,
+
+    /// <summary>
+    /// A chart which a tool placed into the answer, which the chat renders with ChatChartBlock. The part is
+    /// the table of its data; its block starts at the anchor, see ChatChartMarkdown.
+    /// </summary>
+    CHART,
 }

@@ -293,6 +293,14 @@ public sealed class PlainFileExportTests
     }
 
     [Test]
+    public void ALineBreakInACellBecomesASpace()
+    {
+        var files = PlainFileExport.ExtractFiles(MarkdownRenderPlanner.Build(Lines("| City<br>Country | Size |", "|---|---|", "| Köln <br/> 日本 | 1<br>2 |")), ',');
+
+        Assert.That(files.Single().Content, Is.EqualTo("City Country,Size\r\nKöln 日本,1 2\r\n"));
+    }
+
+    [Test]
     public void ACellWhichStartsLikeAFormulaStaysText()
     {
         var files = PlainFileExport.ExtractFiles(MarkdownRenderPlanner.Build(Lines("| Formula | Result |", "|---|---|", "| =1+1 | 2 |", "| -5 | -5 |")), ',');

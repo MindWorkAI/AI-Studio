@@ -43,6 +43,7 @@ public static class PreviewFeaturesExtensions
             PreviewFeatures.PRE_PLUGINS_2025 => true,
             PreviewFeatures.PRE_DOCUMENT_ANALYSIS_2025 => true,
             PreviewFeatures.PRE_SPEECH_TO_TEXT_2026 => true,
+            PreviewFeatures.PRE_MATHEMATICS_2026 => true,
         
             _ => false
         };

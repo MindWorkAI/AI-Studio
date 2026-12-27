@@ -1,3 +1,4 @@
+using AIStudio.Chat.Charts;
 using AIStudio.Components;
 using AIStudio.Dialogs;
 using AIStudio.Settings;
@@ -258,6 +259,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     private bool ShowsThinkingStatus => this.Content is ContentText { IsThinking: true, ToolRuntimeStatus.IsRunning: false };
 
     /// <summary>
+    /// What the user reads while the answer waits for its first words.
+    /// </summary>
+    /// <param name="text">The waiting answer.</param>
+    private string GetWaitingText(ContentText text) => text.RuntimeImageDescriber is { } describer
+        ? string.Format(T("The model '{0}' of the provider '{1}' describes the attached images for the AI..."), describer.Model, describer.InstanceName)
+        : T("Processing the prompt...");
+
+    /// <summary>
     /// The files this block holds, tables, code blocks, and formulas, so that the export menu can offer each of them.
     /// </summary>
     /// <remarks>
@@ -486,12 +495,22 @@ public partial class ContentBlockComponent : MSGComponentBase
                 hash.Add(textValue.GetHashCode(StringComparison.Ordinal));
                 hash.Add(text.Sources.Count);
                 hash.Add(text.SourcePassages.Count);
+
+                // The instance, since every new finding replaces the list, also one of a source already in it:
+                hash.Add(text.PromptInjections);
+                hash.Add(this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers);
                 hash.Add(text.ToolInvocations.Count);
                 hash.Add(text.Presentation?.Kind);
                 hash.Add(text.Presentation?.GetDataHashCode() ?? 0);
+                hash.Add(text.Charts.Count);
+                foreach (var chart in text.Charts)
+                    hash.Add(chart.Id);
                 hash.Add(text.IsThinking);
+                hash.Add(text.EarlyEnd);
                 hash.Add(text.ToolRuntimeStatus.IsRunning);
                 hash.Add(text.ToolRuntimeStatus.Message);
+                hash.Add(text.ToolRuntimeStatus.Progress);
+                hash.Add(text.RuntimeImageDescriber);
 
                 // The instance, not only whether there is one: a call may wait right after the one before.
                 hash.Add(text.PendingToolApproval);
@@ -592,6 +611,62 @@ public partial class ContentBlockComponent : MSGComponentBase
         ? this.T("No result")
         : invocation.Result;
 
+    /// <summary>
+    /// Cuts the text of an answer which still streams into its raw text and its charts, in their order.
+    /// </summary>
+    /// <remarks>
+    /// While an answer streams, the chat shows its text as it is, not as Markdown: half a table or half a code
+    /// block would jump around with every chunk. A chart is different, since it always arrives whole, its anchor,
+    /// table, and data in one chunk, see ToolCallingLoop. The chat therefore shows it right away, in place of its
+    /// table, and the user does not wait for the end of the answer to see it. Without charts, the text stays one
+    /// part, and no render plan is built while streaming.<br/><br/>
+    /// An answer has no part as long as there is nothing to read, e.g., while a tool call waits for confirmation, or
+    /// while it holds only a note which the model wrote itself: an empty paragraph would only leave a gap above it.
+    /// </remarks>
+    private IReadOnlyList<StreamingPart> GetStreamingParts(ContentText text)
+    {
+        if (text.Charts.Count == 0)
+            return WholeText(text.Text.RemoveTextNotMeantForUser());
+
+        var plan = this.GetMarkdownRenderPlan(text.Text);
+        var parts = new List<StreamingPart>();
+        var position = 0;
+        foreach (var segment in plan.Segments)
+        {
+            if (segment.Type is not MarkdownRenderSegmentType.CHART)
+                continue;
+
+            var chart = text.Charts.FirstOrDefault(candidate => string.Equals(candidate.Id, segment.ChartId, StringComparison.Ordinal));
+            if (chart is null)
+                continue;
+
+            AddText(plan.Source[position..segment.FileStart]);
+            parts.Add(new(null, chart, segment.GetContent(plan.Source)));
+            position = segment.Start + segment.Length;
+        }
+
+        // An answer whose charts the planner did not find, e.g., inside a code block, keeps its raw text:
+        if (parts.Count == 0)
+            return WholeText(text.Text.RemoveTextNotMeantOutsideTheChat());
+
+        AddText(plan.Source[position..]);
+        return parts;
+
+        IReadOnlyList<StreamingPart> WholeText(string visibleText) => string.IsNullOrWhiteSpace(visibleText) ? [] : [new(visibleText, null)];
+
+        void AddText(string part)
+        {
+            var trimmed = ChatChartMarkdown.WithoutAnchors(part).Trim('\r', '\n');
+            if (!string.IsNullOrWhiteSpace(trimmed))
+                parts.Add(new(trimmed, null));
+        }
+    }
+
+    /// <summary>
+    /// A part of an answer which still streams: either raw text, or a chart together with the table of its data.
+    /// </summary>
+    private readonly record struct StreamingPart(string? Text, ChatChart? Chart, string Table = "");
+
     private MarkdownRenderPlan GetMarkdownRenderPlan(string text)
     {
         if (ReferenceEquals(this.cachedMarkdownRenderPlanInput, text) || string.Equals(this.cachedMarkdownRenderPlanInput, text, StringComparison.Ordinal))
@@ -653,6 +728,13 @@ public partial class ContentBlockComponent : MSGComponentBase
         return !string.IsNullOrEmpty(mathRenderSignature);
     }
 
+    /// <summary>
+    /// Describes the parts of a text which may hold a formula for MathJax, so that the script runs again once one of them changes.
+    /// </summary>
+    /// <remarks>
+    /// A part of Markdown counts as soon as it has the marker of a formula, a dollar sign. That may be a price as well: the
+    /// script finds no formula then and does nothing, which costs less than parsing the text a second time here.
+    /// </remarks>
     private static string CreateMathRenderSignature(MarkdownRenderPlan renderPlan)
     {
         var hash = new HashCode();
@@ -660,13 +742,14 @@ public partial class ContentBlockComponent : MSGComponentBase
 
         foreach (var segment in renderPlan.Segments)
         {
-            if (segment.Type is not MarkdownRenderSegmentType.MATH_BLOCK)
+            var content = segment.GetContent(renderPlan.Source);
+            if (segment.Type is not MarkdownRenderSegmentType.MATH_BLOCK && !content.Contains('$'))
                 continue;
 
             mathSegmentCount++;
             hash.Add(segment.Start);
             hash.Add(segment.Length);
-            hash.Add(segment.GetContent(renderPlan.Source).GetHashCode(StringComparison.Ordinal));
+            hash.Add(content.GetHashCode(StringComparison.Ordinal));
         }
 
         return mathSegmentCount == 0

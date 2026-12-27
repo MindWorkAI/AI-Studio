@@ -1,3 +1,4 @@
+using AIStudio.Chat.Charts;
 using AIStudio.Tools.RAG;
 
 namespace AIStudio.Provider;
@@ -25,6 +26,17 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     public IReadOnlyList<SourcePassage> Passages { get; init; } = [];
 
     /// <summary>
+    /// The charts whose anchors are in the content of this chunk, see ChatChartMarkdown.
+    /// </summary>
+    /// <remarks>
+    /// They travel with their anchors, so that the answer never holds an anchor whose chart came
+    /// later, or a chart whose anchor is missing. Whoever reads only the content gets the table of
+    /// the data, which stands next to each anchor. A provider's own stream brings none; the tool
+    /// calling loop sends them, cf. ToolCallingLoop.
+    /// </remarks>
+    public IReadOnlyList<ChatChart> Charts { get; init; } = [];
+
+    /// <summary>
     /// Whether the model was reasoning when this chunk arrived.
     /// </summary>
     /// <remarks>
@@ -44,6 +56,25 @@ public sealed record ContentStreamChunk(string Content, IList<ISource> Sources, 
     /// the answer as a result, such as an agent which stores it, asks this instead of reading the text.
     /// </remarks>
     public bool EndsWithoutAnswer { get; init; }
+
+    /// <summary>
+    /// How many characters at the end of the text streamed so far this chunk takes back, before its own content follows.
+    /// </summary>
+    /// <remarks>
+    /// The text of an answer goes out while the model still writes it, and a provider may say only at the end that the
+    /// answer is unusable. The tool calling loop then takes back what the user read of it, cf. ToolCallingLoop. Counted
+    /// from the end, so that the text of earlier rounds stays without anybody knowing how long it is.
+    /// </remarks>
+    public int CharactersTakenBack { get; init; }
+
+    /// <summary>
+    /// Why the provider ended the answer before the model was done with it, or null when it did not.
+    /// </summary>
+    /// <remarks>
+    /// Comes with the last chunk of an answer at most. The user reads about it below the answer, never in its text,
+    /// see EarlyAnswerEnd.
+    /// </remarks>
+    public EarlyAnswerEnd? EarlyEnd { get; init; }
 
     /// <summary>
     /// Implicit conversion to string.

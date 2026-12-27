@@ -144,7 +144,7 @@ public sealed class RetrievalContextDescriptionTests
         };
 
         var builder = new StringBuilder();
-        RetrievalContextExtensions.AppendContextDescription(builder, image);
+        RetrievalContextExtensions.AppendContextDescription(builder, image, RetrievalContextLabels.Of(image));
         RetrievalContextExtensions.AppendImageMatch(builder);
         var description = builder.ToString();
 
@@ -161,7 +161,7 @@ public sealed class RetrievalContextDescriptionTests
     private static string Describe(IRetrievalContext retrievalContext)
     {
         var builder = new StringBuilder();
-        RetrievalContextExtensions.AppendContextDescription(builder, retrievalContext);
+        RetrievalContextExtensions.AppendContextDescription(builder, retrievalContext, RetrievalContextLabels.Of(retrievalContext));
         return builder.ToString();
     }
 

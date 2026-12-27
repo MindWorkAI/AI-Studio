@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AIStudio.Assistants.VisualBriefing;
 
 /// <summary>
@@ -10,4 +12,10 @@ namespace AIStudio.Assistants.VisualBriefing;
 /// <param name="Kind">The kind of the source.</param>
 /// <param name="AssetId">The asset ID of the source, or null when it is no picture of the briefing.</param>
 /// <param name="Name">The file name of the source.</param>
-internal sealed record VisualBriefingSourcePrompt(string SourceId, VisualBriefingSourceKind Kind, string? AssetId, string Name);
+/// <param name="ImageNumber">The number of the attached image which the source is, or null when it is none.</param>
+internal sealed record VisualBriefingSourcePrompt(
+    string SourceId,
+    VisualBriefingSourceKind Kind,
+    string? AssetId,
+    string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ImageNumber);

@@ -3,8 +3,10 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
+using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -15,8 +17,9 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// <remarks>
 /// ToolResultHostFilter.FilterAsync builds a new result from a filtered one and copies every
 /// property by name. A new property has to be copied there as well, or a tool whose result the host
-/// filters loses it, see ToolResultFiltering.BY_HOST. Attachments is the one it leaves out on
-/// purpose, since their text would reach the model without passing the filter.
+/// filters loses it, see ToolResultFiltering.BY_HOST. It leaves out two on purpose: Attachments, since
+/// their text would reach the model without passing the filter, and LoadedToolIds, since only a tool
+/// of AI Studio loads others.
 /// </remarks>
 public sealed class ToolExecutionResult
 {
@@ -53,6 +56,15 @@ public sealed class ToolExecutionResult
     /// </remarks>
     public IReadOnlyList<SourcePassage> Passages { get; init; } = [];
 
+    /// <summary>
+    /// A chart which the user sees in the answer, at the place where the model called the tool.
+    /// </summary>
+    /// <remarks>
+    /// Only for the chat view; the model reads the content of the result as usual. The spec passed
+    /// ChatChartValidator, see RenderChartTool.
+    /// </remarks>
+    public ChatChartSpec? Chart { get; init; }
+
     public ConfidenceLevel RequiredProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 
     /// <summary>
@@ -78,6 +90,16 @@ public sealed class ToolExecutionResult
     public OutboundDataRequirement RequiredOutboundDataRestriction { get; init; } = OutboundDataRequirement.NONE;
 
     /// <summary>
+    /// Whether the web addresses in this result count as given to the model, see ChatThread.IsWebAddressGivenToTheModel.
+    /// </summary>
+    /// <remarks>
+    /// They do for what a tool found, such as a link in a mail. They do not for a text which another model wrote after
+    /// it read something of the chat, such as the answer to a question about an image: that model could have put
+    /// anything it read into an address, and reading that address would send it out.
+    /// </remarks>
+    public bool WebAddressesCountAsGiven { get; init; } = true;
+
+    /// <summary>
     /// Files the chat keeps as attachments of the question the answer belongs to, such as a whole document.
     /// </summary>
     /// <remarks>
@@ -90,6 +112,38 @@ public sealed class ToolExecutionResult
     /// the executor drops them, see ToolResultFiltering.BY_HOST.
     /// </remarks>
     public IReadOnlyList<ManagedAttachment> Attachments { get; init; } = [];
+
+    /// <summary>
+    /// The files the call wrote onto the computer of the user, each with its state right after the call.
+    /// </summary>
+    /// <remarks>
+    /// The trace of the call keeps them, and the answer lists them, see ToolInvocationTrace.WrittenFiles. They are for
+    /// the user and for AI Studio: what the model needs to know, such as the path, the tool returns to it as well.
+    /// </remarks>
+    public IReadOnlyList<WrittenFile> WrittenFiles { get; init; } = [];
+
+    /// <summary>
+    /// What the call lets the model know of the files of the user, because it read or wrote them.
+    /// </summary>
+    /// <remarks>
+    /// Kept only until the answer ends, see Tools.FileWriting.KnownFileContents. A tool which returns the content of a file
+    /// says so here, unless it returns something else in its place, such as the transcript of a recording.
+    /// </remarks>
+    public IReadOnlyList<KnownFileContent> KnownFileContents { get; init; } = [];
+
+    /// <summary>
+    /// How many formulas of a table AI Studio computed for the call.
+    /// </summary>
+    /// <remarks>
+    /// The trace of the call keeps the number, and the list of the tool calls shows it, see
+    /// ToolInvocationTrace.ComputedFormulas.
+    /// </remarks>
+    public int ComputedFormulas { get; init; }
+
+    /// <summary>
+    /// The tools the model gets to know with this result. Only Search Tools loads any, see ToolLoadingCalls.
+    /// </summary>
+    public IReadOnlyList<string> LoadedToolIds { get; init; } = [];
 
     public string ToModelContent()
     {

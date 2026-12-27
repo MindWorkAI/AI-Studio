@@ -108,6 +108,14 @@
                                 <MudJustifiedText Typo="Typo.body2" Class="mb-3">@folderDescription</MudJustifiedText>
                             }
                         }
+                        else if (field.Definition.IsFolder)
+                        {
+                            <FolderEditor Text="@GetValue(ownerSection, field.Name)" TextChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Label="@GetFieldLabel(field)" Disabled="@this.IsFieldDisabled(field)" DefaultFolder="@GetFieldDefaultValue(field)"/>
+                            @if (GetFieldDescriptionWithoutDefault(field) is { Length: > 0 } singleFolderDescription)
+                            {
+                                <MudJustifiedText Typo="Typo.body2" Class="mb-3">@singleFolderDescription</MudJustifiedText>
+                            }
+                        }
                         else if (fieldOptions.Count > 0)
                         {
                             <MudSelect T="string" Label="@GetFieldLabel(field)" Value="@GetValue(ownerSection, field.Name)" ValueChanged="@(value => this.UpdateValue(ownerSection, field.Name, value))" Variant="Variant.Outlined" Margin="Margin.Dense" HelperText="@GetFieldDescriptionWithoutDefault(field)" Placeholder="@this.GetChoicePlaceholder(ownerSection, field, fieldOptions)" Class="mb-3" Disabled="@this.IsFieldDisabled(field)">

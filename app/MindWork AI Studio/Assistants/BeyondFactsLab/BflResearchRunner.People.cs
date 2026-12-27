@@ -212,7 +212,8 @@ public sealed partial class BflResearchRunner
         var answer = await BflHiddenRequest.AskForAnswerAsync(hidden, provider, REQUEST, [], string.Empty, token);
         token.ThrowIfCancellationRequested();
 
-        // A notice of the app in place of the answer is no stage, and the stages found so far stay:
+        // Neither an incomplete answer nor a notice of the app in its place is a stage, and the stages found so far stay:
+        BflHiddenRequest.ThrowIfEndedEarly(answer, token);
         if (answer.EndedWithoutAnswer)
         {
             logger.LogWarning("The agent of the stage '{Stage}' of the research '{Location}' of the BeyondFacts Lab used up its tools without an answer.", stage, location.Key);

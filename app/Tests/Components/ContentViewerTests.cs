@@ -62,10 +62,7 @@ public sealed class ContentViewerTests
     [Test]
     public void DollarSignsInContentAreNoMath()
     {
-        //
-        // Taken for math, the text would have MudMarkdown typeset the whole page with MathJax, which
-        // replaces elements Blazor renders, so that the next render of the viewer fails:
-        //
+        // Taken for math, the text between two dollar signs would turn into a formula which nobody wrote:
         const string TEXT = "The budget $\\rho$ is spent on the hardest tokens.";
         static bool HasMath(Markdig.MarkdownPipeline pipeline) => Markdig.Markdown.Parse(TEXT, pipeline).Descendants<MathInline>().Any();
 

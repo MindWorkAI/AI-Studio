@@ -5,8 +5,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// </summary>
 /// <remarks>
 /// The confirmation of a call shows it, see ToolApprovalRequest. A tool of the app describes its own calls, see
-/// IToolImplementation.DescribeCallAsync; for a tool which does not, and for a call whose arguments the tool cannot
-/// read, ToolExecutor.DescribeCallAsync lists the arguments as the model sent them instead, in Details.
+/// IToolImplementation.DescribeCallAsync; for a tool which does not, or which fails to, ToolExecutor.ProposeCallAsync
+/// lists the arguments as the model sent them instead, in Details.
 /// </remarks>
 /// <param name="Sentences">The sentences, in the order they are read.</param>
 public sealed record ToolCallDescription(IReadOnlyList<ToolCallSentence> Sentences)

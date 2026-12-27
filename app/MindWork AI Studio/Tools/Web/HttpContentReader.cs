@@ -24,6 +24,24 @@ public static class HttpContentReader
     /// <exception cref="HttpRequestException">The body exceeds the limit.</exception>
     public static async Task<string> ReadAsStringWithLimitAsync(HttpContent content, int maxResponseBytes, CancellationToken token)
     {
+        var bytes = await ReadAsBytesWithLimitAsync(content, maxResponseBytes, token);
+        return (TryGetContentEncoding(content) ?? Encoding.UTF8).GetString(bytes);
+    }
+
+    /// <summary>
+    /// Reads the body as bytes, refusing anything beyond the given limit.
+    /// </summary>
+    /// <remarks>
+    /// Counted the same way as ReadAsStringWithLimitAsync. The body sits in memory as a whole, so this is for small ones,
+    /// such as a picture.
+    /// </remarks>
+    /// <param name="content">The response body.</param>
+    /// <param name="maxResponseBytes">The most that may be read.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The body.</returns>
+    /// <exception cref="HttpRequestException">The body exceeds the limit.</exception>
+    public static async Task<byte[]> ReadAsBytesWithLimitAsync(HttpContent content, long maxResponseBytes, CancellationToken token)
+    {
         if (content.Headers.ContentLength is { } contentLength && contentLength > maxResponseBytes)
             throw new HttpRequestException($"The response body is too large. Maximum allowed size is {maxResponseBytes} bytes.");
 
@@ -42,7 +60,7 @@ public static class HttpContentReader
             buffer.Write(chunk, 0, read);
         }
 
-        return (TryGetContentEncoding(content) ?? Encoding.UTF8).GetString(buffer.ToArray());
+        return buffer.ToArray();
     }
 
     /// <summary>

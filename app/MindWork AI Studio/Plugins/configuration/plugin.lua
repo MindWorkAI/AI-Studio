@@ -472,6 +472,31 @@ CONFIG["SETTINGS"] = {}
 -- A short notification is still shown when this setting is disabled.
 -- CONFIG["SETTINGS"]["DataApp.ShowPromptInjectionAlert"] = true
 
+-- Configure whether an answer lists below its sources which suspicious instructions AI Studio
+-- removed from the content it rests on, e.g., web pages and attached documents. The list starts
+-- folded and appears only when something was removed. It leaves out what AI Studio already removed
+-- and reported while indexing local data sources and mailboxes. It does not depend on the dialog above.
+-- CONFIG["SETTINGS"]["DataApp.ShowPromptInjectionsBelowAnswers"] = true
+
+-- Configure how the AI gets images, no matter whether users attach them to a chat or an assistant, or
+-- whether the tool "Read Image" reads them in the folders of the users. Somebody may hide instructions
+-- to the AI in an image (prompt injection). AI Studio finds such instructions in texts, but not in
+-- images. Allowed values are:
+--   DESCRIBE  -> a model which accepts images describes each image in words and answers questions about
+--                it. The AI gets only these texts, after AI Studio checked them. This is the default.
+--                DataImageDescription sets which model that is, and the confidence it needs. That model
+--                sees the image unchecked, so a manipulated image might lead it to a wrong description.
+--   DISABLED  -> the AI gets no images, and no descriptions of them either.
+--   NATIVE    -> the AI gets attached images themselves, without any check. Images in the folders of the
+--                users still reach it as a description.
+-- This setting needs AI Studio v26.12.2 or newer; older versions ignore it and always send attached
+-- images themselves.
+-- CONFIG["SETTINGS"]["DataApp.ImageInputMode"] = "DESCRIBE"
+--
+-- Allow users to change how the AI gets images.
+-- Allowed values are: true, false
+-- CONFIG["SETTINGS"]["DataApp.ImageInputMode.AllowUserOverride"] = true
+
 -- Configure the master permission to add providers. When set to false, the add
 -- buttons stay visible but are disabled regardless of the provider-specific settings.
 -- CONFIG["SETTINGS"]["DataApp.AllowUserToAddProvider"] = false
@@ -935,8 +960,8 @@ CONFIG["SETTINGS"] = {}
 --
 -- Configure the Word template (.docx, .dotx) the result files are written into, when their
 -- format is MICROSOFT_WORD. The result files then keep the styles, the page layout, the headers
--- and footers, and the logos of the template, and AI Studio writes them without Pandoc. Leave it
--- empty for no template. Requires AI Studio v26.12.1 or newer; older versions ignore it.
+-- and footers, and the logos of the template, and AI Studio needs Pandoc only for their
+-- formulas. Leave it empty for no template. Requires AI Studio v26.12.1 or newer; older versions ignore it.
 --
 -- Users choose the template from the Word templates among their document templates, see
 -- CONFIG["DOCUMENT_TEMPLATES"] below. To preselect one of the document templates of this plugin,
@@ -996,6 +1021,9 @@ CONFIG["SETTINGS"] = {}
 -- Please note: an empty string ("") locks the selection to no transcription provider, which disables
 -- dictation/transcription. This needs AI Studio v26.11.1 or newer; older versions ignore the empty
 -- string and leave the choice to the user.
+-- With AI Studio v26.12.2 or newer, the AI also uses this provider to transcribe audio and video files
+-- in the folders which the Files tools reach, once the user confirmed it. An empty string ends that as
+-- well; the AI then reads only the transcripts which AI Studio already has.
 -- CONFIG["SETTINGS"]["DataApp.UseTranscriptionProvider"] = "00000000-0000-0000-0000-000000000000"
 
 -- Configure the Opus bitrate used when normalizing uploaded audio/video for transcription.
@@ -2009,6 +2037,19 @@ CONFIG["SETTINGS"] = {}
 -- but users can still switch it on or off in the tool settings.
 -- CONFIG["SETTINGS"]["DataTools.AllowApprovingToolsForWholeChat.AllowUserOverride"] = true
 
+-- The AI needs a description of every tool it may use. When the descriptions of the selected tools
+-- would take more than 10 percent of the context window of the model, or more than about 10,000 tokens,
+-- the AI gets a search instead and loads the tools it needs. The search finds only tools which are
+-- selected and which the AI may use anyway. Set this to false when every request should bring all
+-- selected tools along, e.g., because your model does not get along with the search. The default is true.
+-- CONFIG["SETTINGS"]["DataTools.UseToolSearch"] = false
+--
+-- Allow users to change this setting locally.
+-- Allowed values are: true, false
+-- When set to true, the configured value becomes the organization default,
+-- but users can still switch it on or off in the tool settings.
+-- CONFIG["SETTINGS"]["DataTools.UseToolSearch.AllowUserOverride"] = true
+
 -- Tools and tool collections:
 -- Some tools only make sense together, e.g., searching, reading, and counting mails. They form a
 -- tool collection: users select it as one, it needs one minimum provider confidence, and you
@@ -2019,8 +2060,12 @@ CONFIG["SETTINGS"] = {}
 -- whole collection or sets its confidence, and of several levels set for a collection and its
 -- tools, the highest applies.
 -- Collection IDs include: mailboxes (search_mails, read_mail, and count_mails; while the mailbox
--- preview is enabled), mathematics (calculate and compute_symbolically; while the mathematics
--- preview is enabled)
+-- preview is enabled), mathematics (calculate and compute_symbolically), files (find_files,
+-- get_file_outline, search_in_file, read_file, read_image, and transcribe_media), create_files
+-- (write_file and create_document)
+-- Two tools bring others along wherever somebody selects them: search_confluence brings
+-- read_web_page, which opens the pages found, and create_table brings mathematics, which computes
+-- the numbers of a table. They work without them as well, e.g., when you disable mathematics.
 
 -- Disable individual tools or tool collections by their stable ID. The default is an empty set.
 -- Unknown IDs are safely ignored and can be deployed before a future tool is installed.
@@ -2028,20 +2073,34 @@ CONFIG["SETTINGS"] = {}
 -- it offers itself whenever a chat has data sources to search. Disabling it makes AI Studio
 -- search the data sources with every message instead, the way it does for models without
 -- tool usage.
+-- ask_about_attached_image lets the model ask about details of attached images, which it knows only
+-- from their descriptions while DataApp.ImageInputMode is DESCRIBE. Nobody selects it either: it
+-- offers itself whenever a chat has attached images. Disabling it leaves the model with the
+-- descriptions.
+-- describe_document_template tells the model which placeholders a document template has, before it
+-- creates a document from the template. Nobody selects it either: it offers itself whenever a chat
+-- offers create_document and there is a Word template to fill. Disabling it makes the model fill
+-- such templates without knowing their placeholders beforehand.
+-- Disable both create_files and create_table when the AI must not write any files onto the computers
+-- of your users. They can still export answers themselves.
 -- Users can switch off further tools themselves in the tool settings, e.g., one they never need.
 -- They can never switch on a tool you disable here.
 -- CONFIG["SETTINGS"]["DataTools.DisabledToolIds"] = { "web_search" }
 
 -- Configure the minimum provider confidence level required for individual tools or tool
 -- collections.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
--- Collection IDs include: mailboxes, mathematics, files
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
+-- ask_about_attached_image, create_table
+-- Collection IDs include: mailboxes, mathematics, files, create_files
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
--- semantic_search = NONE, mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM
+-- semantic_search = NONE, ask_about_attached_image = NONE, create_table = MEDIUM,
+-- mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM, create_files = MEDIUM
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
+-- create_files and create_table let the model write files onto the computer of the user, so they
+-- start with the same level: a scheme which trusts a provider less keeps it from writing any.
 -- mathematics computes locally and sees nothing but what the model writes into its arguments,
 -- so it needs no minimum of its own.
 -- search_confluence always searches with a HIGH-confidence provider only, whatever value is
@@ -2049,14 +2108,19 @@ CONFIG["SETTINGS"] = {}
 -- semantic_search offers a provider only the data sources whose own confidence level it meets,
 -- so it needs no minimum of its own. A provider below a minimum set here has the data sources
 -- searched with every message instead.
+-- ask_about_attached_image needs none either: the provider of the chat reads the descriptions of the
+-- images anyway, and a model which looks at them has to be trusted at least as much as that provider.
 -- CONFIG["SETTINGS"]["DataTools.MinimumProviderConfidenceByToolId"] = {
 --     ["web_search"] = "VERY_LOW",
 --     ["read_web_page"] = "VERY_LOW",
 --     ["search_confluence"] = "HIGH",
 --     ["semantic_search"] = "NONE",
+--     ["ask_about_attached_image"] = "NONE",
+--     ["create_table"] = "MEDIUM",
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
---     ["files"] = "MEDIUM"
+--     ["files"] = "MEDIUM",
+--     ["create_files"] = "MEDIUM"
 -- }
 
 -- Configure which tools or tool collections require confirmation. This counts while
@@ -2064,14 +2128,16 @@ CONFIG["SETTINGS"] = {}
 -- worth protecting depends on where its data goes: when your mails live with a provider in the
 -- cloud, a search of the mailboxes sends queries there, while it stays on your own servers when
 -- you run them yourself.
--- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search
--- Collection IDs include: mailboxes, mathematics, files
+-- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
+-- ask_about_attached_image, create_table
+-- Collection IDs include: mailboxes, mathematics, files, create_files
 -- Allowed values are: REQUIRED, NOT_REQUIRED
 -- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
 -- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
 -- or one a search returned, since such an address carries nothing the AI chose.
 -- Tools which delete or change something may ask for every call, whatever is set here, and
--- the tools of files ask before every call on the computer of the user, whatever is set here.
+-- create_table and the tools of files and create_files ask before every call on the computer of the
+-- user, whatever is set here.
 -- You decide only the tools you name: users decide the others themselves, in the settings of
 -- each tool. Without AllowUserOverride, users cannot change the tools you name.
 -- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {
@@ -2289,6 +2355,10 @@ CONFIG["SETTINGS"] = {}
 --                                                     is the default.
 --                   CHAT_FOLDERS_ONLY              -> only the folders the user chooses in a chat.
 --                                                     Without any, the tools are not offered.
+--                 With both values, the AI also finds and reads the files in the folder of
+--                 writeFolder, as long as a chat offers a tool which writes files; otherwise, it
+--                 could not read its own files. To rule this out, switch off the tools which write
+--                 files, or preset a folder there which holds nothing else.
 --                 A misspelled value keeps the tools from running.
 --   fixedFolders  The folders in which the AI may find and read files in every chat while
 --                 searchScope is FIXED_FOLDERS_AND_CHAT_FOLDERS, separated by semicolons. Write
@@ -2334,6 +2404,41 @@ CONFIG["SETTINGS"] = {}
 --                 300000. Default: 50000. When the context window of the model has less room
 --                 left, the AI reads less. A value outside of this range keeps the tools from
 --                 running.
+--   Whether the AI may read images in these folders is set by DataApp.ImageInputMode, and which
+--   provider transcribes audio and video files there by DataApp.UseTranscriptionProvider.
+--
+-- The tools which write files, those of the collection create_files and create_table, share these
+-- settings under the name files as well: exclusions holds for them, too, so the AI writes no file
+-- the list names. Write File, write_file, saves a text, such as source code or Markdown, as a file.
+-- Create Document, create_document, saves a Word document or an OpenDocument text, also from a
+-- document template. When the template does not tell where the text goes, the AI task of
+-- DataDocumentTemplateFilling fills it, with the provider and the minimum confidence set there.
+-- Create Table, create_table, saves a table as an Excel, CSV, or TSV file. AI Studio computes the
+-- formulas in such a table itself, on the computer of the user. The tools write only into the
+-- folders which the user opens for reading and writing in a chat and into the one of writeFolder,
+-- never into the other folders of fixedFolders. They ask the user before every call, whatever
+-- DataTools.ToolApprovalMode says. An allowance for the rest of a chat, where you permit such
+-- allowances, covers only new files and additions to files the AI wrote in the same chat: replacing
+-- a file, changing one of the user, and writing a file which the system runs with a double click,
+-- such as a script, ask every single time.
+-- Requires AI Studio v26.12.2 or newer; older versions ignore these fields.
+--   writeFolder   The folder into which the AI writes files in every chat, next to the folders the
+--                 user chooses there. Write it as a full path or start it with a placeholder, as in
+--                 fixedFolders. AI Studio creates the folder with the first file, as long as the
+--                 folder around it exists. The default, also for an empty string, is the folder
+--                 "AI Studio" inside the documents folder of the user, wherever the system keeps
+--                 that, e.g., in OneDrive. A Flatpak may write only into this default folder and into
+--                 folders the user chose through the folder dialog, so another folder you name here
+--                 needs a permission of its own there, e.g., through flatpak override. A folder of
+--                 another system or a variable which is not set leaves only the folders of the chat;
+--                 the settings of the tools warn about it. The same goes for a folder which exclusions
+--                 names. More than one folder, or an entry which is neither a full path nor starts with
+--                 a placeholder, keeps the tools from running. As long as a chat offers a tool which
+--                 writes files, the AI also finds and reads every file in this folder, whatever
+--                 searchScope says, so do not name a folder whose content the AI must not read.
+--   maxFileMegabytes
+--                 How large a file may become which the AI writes, in megabytes, from 1 to 1000.
+--                 Default: 50. A value outside of this range keeps the tools from running.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
@@ -2348,7 +2453,8 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence.baseUrl"] = "https://wiki.example.org/confluence/",
 --     ["files.searchScope"] = "CHAT_FOLDERS_ONLY",
 --     ["files.exclusions"] = "*finances*/; *salary*; *.kdbx",
---     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT"
+--     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
+--     ["files.maxFileMegabytes"] = "20"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {
@@ -2359,7 +2465,8 @@ CONFIG["SETTINGS"] = {}
 --     ["read_web_page.maxDocumentMegabytes"] = "50",
 --     ["search_confluence.timeoutSeconds"] = "30",
 --     ["files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents",
---     ["files.maxCharactersPerRead"] = "30000"
+--     ["files.maxCharactersPerRead"] = "30000",
+--     ["files.writeFolder"] = "%USERPROFILE%\\Documents\\AI Results"
 -- }
 
 -- Configure the tool selection of each assistant.
@@ -2774,6 +2881,27 @@ CONFIG["SETTINGS"] = {}
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.UnfilledFields.AllowUserOverride"] = true
 -- CONFIG["SETTINGS"]["DataDocumentTemplateFilling.AdaptContent.AllowUserOverride"] = true
 
+-- Configure the AI task which describes images in words and answers questions about them: a model with
+-- image input writes the description and the answers, and the AI of the chat or the assistant receives
+-- only these texts. The settings below count for both. DataApp.ImageInputMode above sets whether the AI
+-- gets images this way, for images which users attach and for those which the tool "Read Image" reads.
+-- These settings need AI Studio v26.12.2 or newer; older versions ignore them.
+--
+-- Configure a dedicated provider which describes the images.
+-- It must be one of the provider IDs defined in CONFIG["LLM_PROVIDERS"], and its model has to
+-- accept images. Without one, the provider selected in the chat describes the image, or else the
+-- app-wide default. A provider which must not see the content of the chat never describes one.
+-- CONFIG["SETTINGS"]["DataImageDescription.PreselectedProvider"] = "00000000-0000-0000-0000-000000000000"
+--
+-- Configure the minimum confidence of every provider which describes an image, also of those
+-- AI Studio falls back to.
+-- Allowed confidence values are: NONE, UNTRUSTED, UNKNOWN, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
+-- CONFIG["SETTINGS"]["DataImageDescription.MinimumProviderConfidence"] = "NONE"
+--
+-- Configure whether users can change these settings locally.
+-- CONFIG["SETTINGS"]["DataImageDescription.PreselectedProvider.AllowUserOverride"] = true
+-- CONFIG["SETTINGS"]["DataImageDescription.MinimumProviderConfidence.AllowUserOverride"] = true
+
 -- Example chat templates for this configuration:
 CONFIG["CHAT_TEMPLATES"] = {}
 
@@ -2848,8 +2976,9 @@ CONFIG["CHAT_TEMPLATES"] = {}
 --     -- provider in use, so it may stay unavailable even though this template names it.
 --     -- Tool IDs include: web_search, read_web_page, search_confluence
 --     -- Collection IDs include: mailboxes, mathematics
---     -- Selecting search_confluence also selects read_web_page. semantic_search cannot be
---     -- selected here: it offers itself whenever the chat has data sources to search.
+--     -- Selecting search_confluence also selects read_web_page. semantic_search and
+--     -- ask_about_attached_image cannot be selected here: they offer themselves whenever the
+--     -- chat has data sources to search or attached images.
 --     ["ToolIds"] = {
 --         "read_web_page",
 --     },

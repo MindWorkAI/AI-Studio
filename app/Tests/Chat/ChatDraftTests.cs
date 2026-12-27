@@ -82,6 +82,22 @@ public sealed class ChatDraftTests
     }
 
     [Test]
+    public void EditingAMessageKeepsTheDescriptionOfItsImageButNotTheAnswer()
+    {
+        var image = new FileAttachmentImage("chart.png", "/tmp/chart.png", 12) { ProvenanceId = Guid.NewGuid(), Version = new(DateTime.UtcNow, 12), AnswerProvenanceId = Guid.NewGuid() };
+        var message = new ContentText { Text = "What does the chart show?", FileAttachments = [image] };
+        var draft = new ChatDraft();
+
+        draft.RestoreFromMessage(message);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(draft.FileAttachments, Is.EqualTo(new[] { image with { AnswerProvenanceId = null } }), "The image stays the same, but the user is about to ask something else.");
+            Assert.That(message.FileAttachments.Single(), Is.SameAs(image));
+        }
+    }
+
+    [Test]
     public void EditingAMessageKeepsTheTranscriptsOfTheDraft()
     {
         var draft = new ChatDraft();

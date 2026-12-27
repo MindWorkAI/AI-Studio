@@ -49,6 +49,9 @@ public record ChatCompletionDeltaStreamLine(string Id, string Object, uint Creat
     /// <inheritdoc />
     public TokenUsage GetUsage() => this.Usage?.ToTokenUsage() ?? TokenUsage.UNKNOWN;
 
+    /// <inheritdoc />
+    public EarlyAnswerEnd? GetEarlyEnd() => this.ContainsContent() ? ChatCompletionFinishReason.ToEarlyAnswerEnd(this.Choices[0].FinishReason) : null;
+
     #region Implementation of IAnnotationStreamLine
 
     //

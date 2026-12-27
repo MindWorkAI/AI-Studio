@@ -20,10 +20,10 @@ internal static class SlideParagraphWriter
     /// Replaces the content of a paragraph with its new words.
     /// </summary>
     /// <param name="paragraph">The paragraph, as the reader read it from this presentation.</param>
-    /// <param name="newText">The new words with tags, as the model wrote them.</param>
+    /// <param name="replacement">The new words with tags.</param>
     /// <param name="languageTag">The IETF tag of the language of the new words; empty to leave the languages as they are.</param>
     /// <returns>Whether the paragraph kept all of its inline structure and formatting.</returns>
-    public static bool Write(SlideTextParagraph paragraph, string newText, string languageTag)
+    public static bool Write(SlideTextParagraph paragraph, SegmentReplacement replacement, string languageTag)
     {
         var element = paragraph.Paragraph;
         var end = element.GetFirstChild<A.EndParagraphRunProperties>();
@@ -32,9 +32,9 @@ internal static class SlideParagraphWriter
 
         var writtenPlaceholders = new HashSet<int>();
         bool keepsTags;
-        if (TaggedText.TryRead(newText, out var taggedText, out _))
+        if (TaggedText.TryRead(replacement.Text, out var taggedText, out _))
         {
-            keepsTags = taggedText.HasSameTagsAs(paragraph.Segment.Source, out _);
+            keepsTags = taggedText.HasSameTagsAs(replacement.Source, out _);
 
             // Only pairs whose both tags arrived go back; TryRead made sure that they nest:
             var openIds = taggedText.Tokens.Where(token => token.Kind is TaggedTokenKind.OPEN).Select(token => token.Id).ToHashSet();
@@ -65,7 +65,7 @@ internal static class SlideParagraphWriter
         else
         {
             keepsTags = false;
-            AppendWords(element, end, TaggedText.RemoveTags(newText), paragraph.BaseFormat, languageTag);
+            AppendWords(element, end, TaggedText.RemoveTags(replacement.Text), paragraph.BaseFormat, languageTag);
         }
 
         // What the model dropped follows its words, so that no line break or field gets lost:

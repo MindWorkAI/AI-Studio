@@ -1,4 +1,5 @@
 using AIStudio.Chat;
+using AIStudio.Tests.Tools.Security;
 
 namespace AIStudio.Tests.Chat;
 
@@ -22,7 +23,7 @@ public sealed class FileAttachmentDescriptionTests
         var path = Path.Join(Path.GetTempPath(), "ai-studio-descriptions", "Projects", "Apollo", "Plan.docx");
         var attachment = new FileAttachment(FileAttachmentType.DOCUMENT, "Plan.docx", path, 1);
 
-        Assert.That(attachment.DescribeForAI(DATA_DIRECTORY), Is.EqualTo($"File path: {path}"), "The folders of the user may tell the AI something, such as the project.");
+        Assert.That(attachment.DescribeForAI(DATA_DIRECTORY).Unfiltered, Is.EqualTo($"File path: {path}"), "The folders of the user may tell the AI something, such as the project.");
     }
 
     [Test]
@@ -31,7 +32,7 @@ public sealed class FileAttachmentDescriptionTests
         var path = Path.Join(CHAT_ATTACHMENTS, "transcripts", "Interview-0001.md");
         var transcript = new ManagedTranscriptAttachment("Interview-0001.md", path, 1, "Interview ä ß 日本.mp4", false);
 
-        var description = transcript.DescribeForAI(DATA_DIRECTORY);
+        var description = transcript.DescribeForAI(DATA_DIRECTORY).Unfiltered;
 
         using (Assert.EnterMultipleScope())
         {
@@ -46,7 +47,7 @@ public sealed class FileAttachmentDescriptionTests
         var path = Path.Join(DATA_DIRECTORY, "tmp", Guid.NewGuid().ToString("N"), "Interview-0001.md");
         var transcript = new ManagedTranscriptAttachment("Interview-0001.md", path, 1, "Interview.mp4", true);
 
-        Assert.That(transcript.DescribeForAI(DATA_DIRECTORY), Does.Not.Contain(DATA_DIRECTORY));
+        Assert.That(transcript.DescribeForAI(DATA_DIRECTORY).Unfiltered, Does.Not.Contain(DATA_DIRECTORY));
     }
 
     [Test]
@@ -55,7 +56,7 @@ public sealed class FileAttachmentDescriptionTests
         var path = Path.Join(CHAT_ATTACHMENTS, "transcripts", "Interview-0001.md");
         var attachment = new FileAttachment(FileAttachmentType.DOCUMENT, "Interview-0001.md", path, 1);
 
-        Assert.That(attachment.DescribeForAI(DATA_DIRECTORY), Is.EqualTo("File name: Interview-0001.md"), "Where the file lies decides, not its type.");
+        Assert.That(attachment.DescribeForAI(DATA_DIRECTORY).Unfiltered, Is.EqualTo("File name: Interview-0001.md"), "Where the file lies decides, not its type.");
     }
 
     [Test]
@@ -64,6 +65,6 @@ public sealed class FileAttachmentDescriptionTests
         var path = Path.Join(CHAT_ATTACHMENTS, "web-documents", "Paper-0001.pdf");
         var document = new ManagedWebDocumentAttachment("Paper-0001.pdf", path, 1, "https://example.org/paper.pdf", "Paper", false);
 
-        Assert.That(document.DescribeForAI(DATA_DIRECTORY), Is.EqualTo("File name: Paper-0001.pdf\nLoaded by the AI from: https://example.org/paper.pdf"));
+        Assert.That(document.DescribeForAI(DATA_DIRECTORY).Unfiltered, Is.EqualTo("File name: Paper-0001.pdf\nLoaded by the AI from: https://example.org/paper.pdf"));
     }
 }

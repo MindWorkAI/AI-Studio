@@ -6,7 +6,9 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.AIJobs;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Security;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -169,6 +171,23 @@ public sealed class AIJobServiceChatStorageTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AnAnswerWithoutTextStaysOnlyWhenItSaysWhy(bool saysWhy)
+    {
+        var chat = NewChat("What is the capital of France?");
+
+        await this.AnswerAsync(chat, WorkspaceStorageBehavior.STORE_CHATS_AUTOMATICALLY, aiText => aiText.EarlyEnd = saysWhy ? EarlyAnswerEnd.Of(EarlyAnswerEndReason.REFUSAL, "refusal") : null);
+
+        var stored = await ReadStoredChatAsync(chat);
+        ChatRole[] expectedRoles = saysWhy ? [ChatRole.USER, ChatRole.AI] : [ChatRole.USER];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stored.Blocks.Select(block => block.Role), Is.EqualTo(expectedRoles));
+            Assert.That((stored.Blocks[^1].Content as ContentText)?.EarlyEnd?.Reason, Is.EqualTo(saysWhy ? EarlyAnswerEndReason.REFUSAL : null));
+        }
+    }
+
     [Test]
     public async Task StoppingTheAnswerKeepsTheDocument()
     {
@@ -285,7 +304,10 @@ public sealed class AIJobServiceChatStorageTests
         MessageBus.INSTANCE.ApplyFilters(finishedJob, [], [Event.AI_JOB_FINISHED]);
         this.registeredReceivers.Add(finishedJob);
 
-        var aiJobService = new AIJobService(settingsManager, MessageBus.INSTANCE, NullLogger<AIJobService>.Instance);
+        // None of these chats has an image, so nothing asks for a description:
+        var guardService = new PromptInjectionGuardService(null!, settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+        var attachedImageService = new AttachedImageService(settingsManager, null!, null!, guardService, MessageBus.INSTANCE, NullLogger<AttachedImageService>.Instance);
+        var aiJobService = new AIJobService(settingsManager, attachedImageService, guardService, MessageBus.INSTANCE, NullLogger<AIJobService>.Instance);
         var snapshot = await aiJobService.TryStartChatGenerationAsync(new ChatGenerationRequest
         {
             ChatThread = chat,

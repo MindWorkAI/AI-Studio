@@ -1,36 +1,53 @@
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
 using Microsoft.AspNetCore.Components;
 
 namespace AIStudio.Components;
 
 /// <summary>
-/// The folders which the Files tools reach in a chat, with buttons to add and remove them.
+/// The folders in which the AI reads and writes files in a chat, with buttons to add and remove them.
 /// </summary>
 /// <remarks>
-/// The folders stay with the chat, see ChatThread.SearchFolders. Each of them shows whether a search
-/// can reach it right now: a folder on a drive which is not connected, or which the exclusion list
-/// leaves out, stays chosen and counts again once it is back.
+/// The folders stay with the chat, see ChatThread.Folders, and count for the tools which read files as well as for those
+/// which write them, so one list serves both. It begins with the folders of the settings, which nobody can change here.
+/// Behind them, each folder of the chat shows what the AI may do there, and whether the tools can reach it right now: a
+/// folder on a drive which is not connected, or which the exclusion list leaves out, stays chosen and counts again once
+/// it is back.
 /// </remarks>
 public partial class ChatSearchFolderSelection : MSGComponentBase
 {
     /// <summary>
-    /// The folders the user chose for the chat, as full paths.
+    /// The folders the user chose for the chat.
     /// </summary>
     [Parameter]
-    public IReadOnlyList<string> Folders { get; set; } = [];
+    public IReadOnlyList<ChatFolder> Folders { get; set; } = [];
 
     [Parameter]
-    public EventCallback<List<string>> FoldersChanged { get; set; }
+    public EventCallback<List<ChatFolder>> FoldersChanged { get; set; }
+
+    /// <summary>
+    /// Whether the AI finds and reads files in the chat.
+    /// </summary>
+    [Parameter]
+    public bool ReadsFiles { get; set; }
+
+    /// <summary>
+    /// Whether the AI writes files in the chat.
+    /// </summary>
+    [Parameter]
+    public bool WritesFiles { get; set; }
 
     [Parameter]
     public bool Disabled { get; set; }
 
     /// <summary>
-    /// The margins of the frame: by default those for its place below the row of the Files tools in the tool selection.
+    /// The margins of the frame: by default those for its place below a row of the tool selection.
     /// </summary>
     [Parameter]
     public string Class { get; set; } = "ml-2 mt-1";
@@ -44,8 +61,18 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     [Inject]
     private RustService RustService { get; init; } = null!;
 
+    [Inject]
+    private DefaultWriteFolder DefaultWriteFolder { get; init; } = null!;
+
     private FilesToolSettings settings = FilesToolSettings.Read(new Dictionary<string, string>());
+    private FileWritingSettings writingSettings = FileWritingSettings.Read(new Dictionary<string, string>());
     private FileSearchRootSet roots = FileSearchRootSet.EMPTY;
+    private FileWriteRootSet writeRoots = FileWriteRootSet.EMPTY;
+
+    /// <summary>
+    /// The folders which the settings contribute to this chat, each with what the AI may do there.
+    /// </summary>
+    private IReadOnlyList<ChatFolder> foldersOfSettings = [];
 
     /// <summary>
     /// Whether folders are being added right now, from the folder dialog or from a drop.
@@ -60,7 +87,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     {
         this.ApplyFilters([], [ Event.CONFIGURATION_CHANGED ]);
         await base.OnInitializedAsync();
-        this.settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
+        await this.LoadSettingsAsync();
     }
 
     protected override void OnParametersSet()
@@ -69,47 +96,71 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
         base.OnParametersSet();
     }
 
+    private async Task LoadSettingsAsync()
+    {
+        this.settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
+        this.writingSettings = await FileWritingSettings.LoadAsync(this.ToolSettingsService);
+    }
+
     /// <summary>
-    /// What the AI searches in this chat, in one sentence or two.
+    /// Whether the list says where the AI reads: also while none of the tools is selected, since the folders stay with
+    /// the chat and count again once the user selects them.
     /// </summary>
-    /// <remarks>
-    /// The fixed folders of the settings are named by the folders they stand for on this computer, as the settings
-    /// show them, unless the home folder is the only one, as by default.
-    /// </remarks>
-    private string Explanation
+    private bool ShowsReading => this.ReadsFiles || !this.WritesFiles;
+
+    /// <summary>
+    /// What the user has to do before the AI can work with files in this chat; null when it can.
+    /// </summary>
+    private string? Hint
     {
         get
         {
-            if (this.settings.FixedFolders.Count == 0)
+            if (this.WritesFiles && this.writeRoots.WritableRoots.Count == 0)
             {
-                return this.Folders.Count == 0
-                    ? TA("The settings of the Files tools allow only the folders you choose here. Add a folder so that the AI can find and read files.")
-                    : T("The AI finds and reads files only in the folders below.");
+                if (this.Folders.Any(folder => folder.Access is ChatFolderAccess.READ && this.GetIssue(folder.Path) is null))
+                    return TA("The AI cannot write files yet. Let it write into one of the folders above, or add another one for the files.");
+
+                return this.DefaultWriteFolder.LinuxPackageType is LinuxPackageType.FLATPAK
+                    ? TA("The AI cannot write files yet, because as a Flatpak, AI Studio may write only into folders you choose through the folder dialog. Add a folder for the files.")
+                    : TA("The AI cannot write files yet, because there is no folder for new files. Add a folder for them.");
             }
 
-            if (this.settings.SearchesOnlyTheHomeFolder)
-            {
-                return this.Folders.Count == 0
-                    ? TA("The AI finds and reads files in your home folder. Add a folder to reach beyond it as well, such as another drive.")
-                    : TA("The AI finds and reads files in your home folder and the folders below.");
-            }
-
-            var fixedFolders = string.Join(", ", FolderList.Resolve(this.settings.FixedFolders, FolderList.HomeFolder).Select(folder => folder.FullPath ?? folder.Text));
-            return this.Folders.Count == 0
-                ? string.Format(TA("The AI finds and reads files in the fixed folders from the settings of the Files tools: {0}. Add a folder to reach another one as well."), fixedFolders)
-                : string.Format(T("The AI finds and reads files in the folders below and in the fixed folders from the settings of the Files tools: {0}."), fixedFolders);
+            return this.ShowsReading && this.writeRoots.KnownRoots.All(root => root.Kind is FileSearchRootKind.WRITE)
+                ? TA("The AI cannot find or read files yet, because no folder is available. Add a folder which holds your files.")
+                : null;
         }
     }
 
     /// <summary>
-    /// Finds out which folders a search can reach right now, as the tool will when it runs.
+    /// Finds out which folders the tools can reach right now, as they will when they run.
     /// </summary>
-    private void CheckFolders() => this.roots = FilesRoots.Resolve(this.settings, this.Folders, FolderList.HomeFolder);
+    private void CheckFolders()
+    {
+        var homeFolder = FolderList.HomeFolder;
+        this.roots = FilesRoots.Resolve(this.settings, this.Folders, homeFolder);
+        this.writeRoots = FileWritingAccess.ResolveRoots(this.writingSettings, this.Folders, homeFolder, this.DefaultWriteFolder.FullPath);
+        this.foldersOfSettings = this.writeRoots.FindFoldersOfSettings(this.ShowsReading, this.WritesFiles, this.Folders);
+    }
 
     /// <summary>
-    /// Why a search cannot reach a folder right now, or null when it can.
+    /// How the list names a folder: the home folder by what it is, since its name is only that of the user account.
     /// </summary>
-    /// <param name="folder">The folder, as the chat keeps it.</param>
+    private string GetName(ChatFolder folder) => FolderList.HomeFolder is { } homeFolder && string.Equals(FileSearchRoots.NormalizeFolderPath(homeFolder), FileSearchRoots.NormalizeFolderPath(folder.Path), PathTools.COMPARISON)
+        ? T("Home folder")
+        : FileSearchRoots.NameOf(folder.Path);
+
+    private string GetAccessName(ChatFolder folder) => folder.Access is ChatFolderAccess.READ_AND_WRITE ? T("Read & write") : T("Read");
+
+    private static string GetAccessIcon(ChatFolder folder) => folder.Access is ChatFolderAccess.READ_AND_WRITE ? AppIcons.FOLDER_READ_AND_WRITE : AppIcons.FOLDER_READ_ONLY;
+
+    private string GetAccessTooltip(ChatFolder folder) => folder.Access is ChatFolderAccess.READ_AND_WRITE
+        ? TA("The AI may find and read the files in this folder and write files into it. Click here to let it only read them.")
+        : TA("The AI may find and read the files in this folder, but not write into it. Click here to let it write files there as well.");
+
+    /// <summary>
+    /// Why the tools cannot reach a folder right now, or null when they can.
+    /// </summary>
+    /// <param name="folder">The path of the folder, as the chat keeps it.</param>
     private string? GetIssue(string folder)
     {
         if (this.roots.MissingFolders.Contains(folder, StringComparer.Ordinal))
@@ -126,6 +177,13 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     /// </summary>
     private bool CannotAddFolders() => this.Disabled || this.isAddingFolders;
 
+    private string FolderDialogTitle => (this.ShowsReading, this.WritesFiles) switch
+    {
+        (true, true) => T("Select a folder in which the AI may find, read, and write files"),
+        (false, true) => T("Select a folder into which the AI may write files"),
+        _ => T("Select a folder whose files the AI may find and read"),
+    };
+
     private async Task SelectFolderAsync()
     {
         if (this.CannotAddFolders())
@@ -134,7 +192,7 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
         this.isAddingFolders = true;
         try
         {
-            var response = await this.RustService.SelectDirectory(T("Select a folder whose files the AI may find and read"), this.Folders.Count > 0 ? this.Folders[^1] : null);
+            var response = await this.RustService.SelectDirectory(this.FolderDialogTitle, this.Folders.Count > 0 ? this.Folders[^1].Path : null);
             if (response.UserCancelled)
                 return;
 
@@ -174,28 +232,30 @@ public partial class ChatSearchFolderSelection : MSGComponentBase
     }
 
     /// <summary>
-    /// Adds folders to the chat, as far as they may be searched, and tells the user what became of each.
+    /// Adds folders to the chat, as far as the tools may use them, and tells the user what became of each.
     /// </summary>
     /// <param name="newFolders">The folders to add, in the order the user chose them.</param>
     private async Task AddFoldersAsync(IReadOnlyList<string> newFolders)
     {
         // The exclusion list may have changed since the list was shown:
-        this.settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
-        var additions = ChatSearchFolders.Add(this.Folders, newFolders, FolderList.HomeFolder, this.settings.Exclusions);
+        await this.LoadSettingsAsync();
+        var additions = ChatSearchFolders.Add(this.Folders, newFolders, ChatSearchFolders.DefaultAccess(this.WritesFiles), FolderList.HomeFolder, this.settings.Exclusions);
         await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
         if (additions.Added.Count > 0)
             await this.FoldersChanged.InvokeAsync([..additions.Folders]);
     }
 
-    private async Task RemoveFolderAsync(string folder) => await this.FoldersChanged.InvokeAsync([..this.Folders.Where(chosenFolder => !string.Equals(chosenFolder, folder, StringComparison.Ordinal))]);
+    private async Task RemoveFolderAsync(ChatFolder folder) => await this.FoldersChanged.InvokeAsync([..this.Folders.Where(chosenFolder => chosenFolder != folder)]);
+
+    private async Task ToggleAccessAsync(ChatFolder folder) => await this.FoldersChanged.InvokeAsync(ChatSearchFolders.ToggleAccess(this.Folders, folder));
 
     protected override async Task ProcessIncomingMessage<T>(ComponentBase? sendingComponent, Event triggeredEvent, T? data) where T : default
     {
         switch (triggeredEvent)
         {
-            // The search scope or the exclusion list may have changed:
+            // The folders of the settings or the exclusion list may have changed:
             case Event.CONFIGURATION_CHANGED:
-                this.settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
+                await this.LoadSettingsAsync();
                 this.CheckFolders();
                 await this.InvokeAsync(this.StateHasChanged);
                 break;

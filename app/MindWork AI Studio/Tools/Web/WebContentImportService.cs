@@ -1,6 +1,7 @@
 using AIStudio.AIOperations;
 using AIStudio.AIOperations.TextContentCleaning;
 using AIStudio.Components;
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.Imports;
 using AIStudio.Tools.Security;
@@ -223,6 +224,9 @@ public sealed class WebContentImportService(
 
             reportStep(ReadWebContentSteps.CLEANING);
             var cleaningResult = await textContentCleaning.RunAsync(cleaningRequest, new(choice.Provider));
+            if (cleaningResult.EarlyEnd is { } earlyEnd)
+                return new(request.Url, cleaningResult.Markdown, WebContentImportIssue.NOT_CLEANED_INCOMPLETE_ANSWER, earlyEnd.Reason.ResultFailure);
+
             return new(request.Url, cleaningResult.Markdown, cleaningResult.IsCleaned ? WebContentImportIssue.NONE : WebContentImportIssue.NOT_CLEANED_NO_ANSWER);
         }
         catch (WebPageHttpErrorException exception)
@@ -235,6 +239,12 @@ public sealed class WebContentImportService(
         {
             // So is a server which cannot be reached or closes the connection:
             logger.LogWarning("Could not load the web content from '{ProvidedUrl}', because the server could not be reached. Reason={Reason}", request.Url, exception.Reason);
+            return new(request.Url, markdown, WebContentImportIssue.LOAD_FAILED, exception.Message);
+        }
+        catch (WebPageUnsupportedContentTypeException exception)
+        {
+            // And an address which leads to something else than a page, such as a PDF:
+            logger.LogWarning("Could not load the web content from '{ProvidedUrl}', because it is neither a web page nor a text. Reason={Reason}", request.Url, exception.Message);
             return new(request.Url, markdown, WebContentImportIssue.LOAD_FAILED, exception.Message);
         }
         catch (Exception exception)

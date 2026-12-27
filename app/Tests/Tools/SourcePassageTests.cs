@@ -331,6 +331,22 @@ public sealed class SourcePassageTests
         }
     }
 
+    /// <summary>
+    /// Checks that the description of an image is told apart from an image the AI was only told about.
+    /// </summary>
+    [Test]
+    public void ADescriptionOfAnImageIsKnownAsSuch()
+    {
+        var description = Passage("file:///C:/photos/bicycle.png", "A photo of a bicycle.") with { Category = RetrievalContentCategory.IMAGE };
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(description.IsImageDescription, Is.True);
+            Assert.That((description with { Text = string.Empty, ProvenanceId = Guid.NewGuid() }).IsImageDescription, Is.True, "The provenance store holds its text.");
+            Assert.That((description with { Text = string.Empty }).IsImageDescription, Is.False, "A data source found the image, and nobody described it.");
+            Assert.That(Passage(HANDBOOK_URL, "Welcome.").IsImageDescription, Is.False);
+        }
+    }
+
     [Test]
     public void ThePassagesAreStoredWithTheAnswer()
     {

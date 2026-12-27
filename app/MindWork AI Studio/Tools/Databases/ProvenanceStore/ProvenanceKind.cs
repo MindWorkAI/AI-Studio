@@ -10,7 +10,8 @@ namespace AIStudio.Tools.Databases.ProvenanceStore;
 public enum ProvenanceKind
 {
     /// <summary>
-    /// The content of a file the user attached to a message.
+    /// The content of a file the user attached to a message. For an image, the texts the AI gets
+    /// instead of it: its description, and what it contributes to the message.
     /// </summary>
     ATTACHMENT,
 

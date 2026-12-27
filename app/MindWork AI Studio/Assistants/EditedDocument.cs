@@ -1,4 +1,5 @@
 using AIStudio.Tools.DocumentSegments;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Assistants;
 
@@ -13,4 +14,5 @@ namespace AIStudio.Assistants;
 /// <param name="Results">What became of its segments.</param>
 /// <param name="LanguageTag">The IETF tag of the language of the new texts, e.g., "de-DE"; empty to leave the marks of the language as they are.</param>
 /// <param name="Label">What sets the new document apart, e.g., its target language, for the user and for the suggested file name.</param>
-public sealed record EditedDocument(string SourcePath, SegmentResults Results, string LanguageTag, string Label);
+/// <param name="PromptInjections">What the prompt injection filter removed from the document.</param>
+public sealed record EditedDocument(string SourcePath, SegmentResults Results, string LanguageTag, string Label, IReadOnlyList<PromptInjectionRecord> PromptInjections);

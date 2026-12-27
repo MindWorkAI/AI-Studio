@@ -54,6 +54,9 @@ public static partial class JsonTestRoots
         yield return CaseWithNamespace(typeof(ChatCompletionFunctionTool), options);
         yield return CaseWithNamespace(typeof(ResponsesFunctionTool), options);
         yield return CaseWithNamespace(typeof(ResponsesFunctionCallOutputItem), options);
+        yield return CaseWithNamespace(typeof(ResponsesAdditionalToolsItem), options);
+        yield return CaseWithNamespace(typeof(AnthropicToolResultContent), options);
+        yield return CaseWithNamespace(typeof(AnthropicToolReferenceResultContent), options);
     }
 
     /// <summary>

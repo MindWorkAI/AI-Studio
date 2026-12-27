@@ -46,6 +46,29 @@ public sealed record ToolDefinition
     public string SystemPromptInstructions { get; init; } = string.Empty;
 
     /// <summary>
+    /// The part of the instructions which the model needs while it has not loaded the tool, or empty when there is none.
+    /// </summary>
+    /// <remarks>
+    /// With the tool search, the instructions reach the model only together with the tool. That is early enough for a
+    /// tool the model misses, such as one which reads files. It is too late for a tool whose work the model believes it
+    /// can do on its own: it computes in its head, and never searches for the tool which would have told it not to.
+    /// Such a tool says here when to use it, in one or two sentences, since they cost context in every request which
+    /// searches its tools. They repeat the beginning of the instructions word for word, so share a constant.
+    /// </remarks>
+    public string RuleBeforeLoading { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Of the tool search: the tools which the model did not load yet, but whose rule it has to know.
+    /// </summary>
+    /// <remarks>
+    /// Only the registry sets this, for one request, see AnnounceForLoading. The system prompt holds their rules in the
+    /// place of their instructions, see ToolSelectionRules.GetInstructedTools. They travel with the search, because
+    /// whoever writes, shows, or counts the system prompt starts from the tools the request brings along, and these are
+    /// none of them.
+    /// </remarks>
+    public IReadOnlyList<ToolDefinition> AnnouncedTools { get; init; } = [];
+
+    /// <summary>
     /// The instructions of the tool's collection, or null when the tool belongs to no collection with instructions.
     /// </summary>
     /// <remarks>
@@ -68,4 +91,12 @@ public sealed record ToolDefinition
     public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 
     public ToolFunctionDefinition Function { get; init; } = new();
+
+    /// <summary>
+    /// This tool as the system prompt announces it while the model has not loaded it: with its rule instead of its instructions.
+    /// </summary>
+    /// <returns>The definition, or null when the tool has no such rule.</returns>
+    public ToolDefinition? AnnounceForLoading() => string.IsNullOrWhiteSpace(this.RuleBeforeLoading)
+        ? null
+        : this with { SystemPromptInstructions = $"{this.RuleBeforeLoading.Trim()} This tool is not loaded yet: load it first.", CollectionPrompt = null };
 }

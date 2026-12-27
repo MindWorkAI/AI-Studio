@@ -50,4 +50,9 @@ public enum AIOperationProviderIssue
     /// A check of the caller found the context window of the model too small for the operation.
     /// </summary>
     CONTEXT_WINDOW_TOO_SMALL,
+
+    /// <summary>
+    /// A check of the caller found that the model reads no images, which the operation has to show it.
+    /// </summary>
+    IMAGES_NOT_SUPPORTED,
 }

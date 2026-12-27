@@ -11,12 +11,12 @@ public enum SegmentStatus
     TRANSFORMED,
 
     /// <summary>
-    /// The prompt injection filter changed the segment, so it never reached a model and stays as it is.
+    /// The prompt injection filter left nothing for a model to work on, so the segment never reached one.
     /// </summary>
     FILTERED,
 
     /// <summary>
-    /// No model delivered a result for the segment, so it stays as it is.
+    /// No model delivered a result for the segment, so it keeps its words.
     /// </summary>
     FAILED,
 }

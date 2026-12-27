@@ -143,6 +143,20 @@ public sealed class ConversationTokensTests
     }
 
     [Test]
+    public void ImagesWhichTheModelGetsAsTextsAreNeverTooMany()
+    {
+        var counted = new ConversationTokens
+        {
+            IsKnown = true,
+            Images = 10,
+            ImagesAreDescribed = true,
+            ImageLimits = new ImageLimits(8, null),
+        };
+
+        Assert.That(counted.TooManyImages, Is.False, "The limit is on the images which travel, and none of these does.");
+    }
+
+    [Test]
     public void TheWholeNumberIsTheConversationAndTheDraft()
     {
         var counted = new ConversationTokens

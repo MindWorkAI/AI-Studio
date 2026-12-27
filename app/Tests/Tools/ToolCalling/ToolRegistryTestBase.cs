@@ -78,6 +78,11 @@ public abstract class ToolRegistryTestBase
     /// <param name="registry">Where the executor reads the minimum provider confidence of a tool; when left out, a registry without tools.</param>
     protected ToolExecutor CreateToolExecutor(RustService? runtime = null, ILogger<ToolExecutor>? logger = null, ToolRegistry? registry = null) => new(this.CreateToolSettingsService(), registry ?? this.CreateRegistry(), new PromptInjectionGuardService(runtime ?? this.rustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), logger ?? NullLogger<ToolExecutor>.Instance);
 
+    /// <summary>
+    /// Offers the given tools to a model right away, as they are defined.
+    /// </summary>
+    protected static ToolOffer OfferOf(params IToolImplementation[] tools) => ToolOffer.Direct([..tools.Select(tool => new RunnableTool(tool.GetDefinition(), tool))]);
+
     protected ToolResolutionContext ContextFor(AIStudio.Settings.Provider provider) => new()
     {
         Provider = provider,
@@ -203,6 +208,11 @@ public abstract class ToolRegistryTestBase
         public IReadOnlySet<string> SensitiveTraceArgumentNames { get; init; } = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>
+        /// The arguments which hold the content of a file, of which the trace keeps the length; when left out, none.
+        /// </summary>
+        public IReadOnlySet<string> ContentTraceArgumentNames { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
         /// How the tool describes a call for its confirmation; when left out, not at all, as a tool which says nothing.
         /// </summary>
         public Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? Describe { get; init; }
@@ -217,6 +227,14 @@ public abstract class ToolRegistryTestBase
 
         public ValueTask<ToolCallAdjustment?> GetCallAdjustmentAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
             ValueTask.FromResult(this.Adjust?.Invoke(arguments, context));
+
+        /// <summary>
+        /// How firmly the tool insists that a single call is confirmed; when left out, as for the tool itself.
+        /// </summary>
+        public Func<JsonElement, ToolCallDescriptionContext, ToolApprovalRequirement>? RequireForCall { get; init; }
+
+        public ValueTask<ToolApprovalRequirement> GetCallApprovalRequirementAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
+            ValueTask.FromResult(this.RequireForCall?.Invoke(arguments, context) ?? this.ApprovalRequirement);
 
         public Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
         {

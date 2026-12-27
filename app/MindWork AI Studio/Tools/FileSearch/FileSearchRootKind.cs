@@ -14,4 +14,9 @@ internal enum FileSearchRootKind
     /// A folder the user chose for the chat.
     /// </summary>
     CHAT,
+
+    /// <summary>
+    /// The write folder of the settings. The Files tools reach it while a tool may write into it, see FileWriteRootSet.FindReadableRoots.
+    /// </summary>
+    WRITE,
 }

@@ -21,24 +21,25 @@ public static class RetrievalContextExtensions
     /// </remarks>
     /// <param name="contextBuilder">The builder to write into.</param>
     /// <param name="retrievalContext">The context to describe.</param>
-    internal static void AppendContextDescription(StringBuilder contextBuilder, IRetrievalContext retrievalContext)
+    /// <param name="labels">The labels of the context, filtered for prompt injections.</param>
+    internal static void AppendContextDescription(StringBuilder contextBuilder, IRetrievalContext retrievalContext, RetrievalContextLabels labels)
     {
-        contextBuilder.AppendLineLF($"Data source name: {retrievalContext.DataSourceName}");
+        contextBuilder.AppendLineLF($"Data source name: {labels.DataSourceName}");
         contextBuilder.AppendLineLF($"Content category: {retrievalContext.Category}");
-        if(!string.IsNullOrWhiteSpace(retrievalContext.SourceCategory))
-            contextBuilder.AppendLineLF($"Source category: {retrievalContext.SourceCategory.ReplaceLineEndings(" ").Trim()}");
+        if(!string.IsNullOrWhiteSpace(labels.SourceCategory))
+            contextBuilder.AppendLineLF($"Source category: {labels.SourceCategory.ReplaceLineEndings(" ").Trim()}");
 
         contextBuilder.AppendLineLF($"Content type: {retrievalContext.Type}");
-        contextBuilder.AppendLineLF($"Content path: {retrievalContext.Path}");
+        contextBuilder.AppendLineLF($"Content path: {labels.Path}");
 
-        if(retrievalContext is RetrievalTextContext textContext && DescribeLocation(textContext.PageNumber, textContext.EndPageNumber, textContext.SheetName, textContext.StartRow, textContext.EndRow, textContext.StartLine, textContext.EndLine) is { } location)
+        if(retrievalContext is RetrievalTextContext textContext && DescribeLocation(textContext.PageNumber, textContext.EndPageNumber, labels.SheetName, textContext.StartRow, textContext.EndRow, textContext.StartLine, textContext.EndLine) is { } location)
             contextBuilder.AppendLineLF($"Content location: {location}");
 
-        if(retrievalContext.Links.Count is 0)
+        if(labels.Links.Count is 0)
             return;
 
         contextBuilder.AppendLineLF("Additional links:");
-        foreach(var link in retrievalContext.Links)
+        foreach(var link in labels.Links)
             contextBuilder.AppendLineLF($"- {link}");
     }
 
@@ -100,11 +101,10 @@ public static class RetrievalContextExtensions
         /// <remarks>
         /// A data source is as untrusted as any other external content: it may serve text written to
         /// steer the model rather than to answer the query. So everything a data source wrote passes
-        /// the filter: the description of each context, its matched text, and each part of its
-        /// surrounding content. What the app writes around them, such as the labels and the fences,
+        /// the filter: the names in the description of each context, its matched text, and each part of
+        /// its surrounding content. What the app writes around them, such as the labels and the fences,
         /// does not need to.<br/><br/>
-        /// All contexts go to the runtime in one request, which also gives the user one report for all
-        /// of them. The passages are made from the filtered texts, so the user reads what the AI read.
+        /// All contexts are filtered together, which also gives the user one report for all of them. The passages are made from the filtered texts, so the user reads what the AI read.
         /// </remarks>
         /// <param name="guardService">The prompt injection filter.</param>
         /// <param name="reportingScope">The action the contexts are retrieved for, or null when they are retrieved for none.</param>
@@ -116,7 +116,7 @@ public static class RetrievalContextExtensions
                 return [];
 
             //
-            // The texts of all contexts in one list, each context with its description first, then its
+            // The texts of all contexts in one list, each context with its labels first, then its
             // matched text, then its surrounding content. The answer comes back in the same order, and
             // is read back below in the same way:
             //
@@ -124,9 +124,7 @@ public static class RetrievalContextExtensions
             foreach (var retrievalContext in retrievalContexts)
             {
                 var source = PromptInjectionSource.RetrievalContext(retrievalContext.DataSourceName, retrievalContext.Path);
-                var description = new StringBuilder();
-                AppendContextDescription(description, retrievalContext);
-                texts.Add(new(description.ToString(), source));
+                texts.AddRange(RetrievalContextLabels.Of(retrievalContext).TextsToFilter(source));
 
                 if (retrievalContext is not RetrievalTextContext textContext)
                     continue;
@@ -143,17 +141,17 @@ public static class RetrievalContextExtensions
             var nextText = 0;
             foreach (var retrievalContext in retrievalContexts)
             {
+                var labels = RetrievalContextLabels.Of(retrievalContext);
                 var body = new StringBuilder();
-                body.Append(sanitizedTexts[nextText++]);
+                AppendContextDescription(body, retrievalContext, labels.With(TakeNext(labels.TextCount)));
 
                 var matchedText = string.Empty;
                 IReadOnlyList<string> surroundingContent = [];
                 switch (retrievalContext)
                 {
                     case RetrievalTextContext textContext:
-                        matchedText = sanitizedTexts[nextText++];
-                        surroundingContent = sanitizedTexts.Skip(nextText).Take(textContext.SurroundingContent.Count).ToList();
-                        nextText += surroundingContent.Count;
+                        matchedText = TakeNext(1)[0];
+                        surroundingContent = TakeNext(textContext.SurroundingContent.Count);
                         AppendTextMatch(body, textContext, matchedText, surroundingContent);
                         break;
 
@@ -171,6 +169,13 @@ public static class RetrievalContextExtensions
             }
 
             return preparedContexts;
+
+            IReadOnlyList<string> TakeNext(int count)
+            {
+                var next = sanitizedTexts.Skip(nextText).Take(count).ToList();
+                nextText += count;
+                return next;
+            }
         }
     }
 

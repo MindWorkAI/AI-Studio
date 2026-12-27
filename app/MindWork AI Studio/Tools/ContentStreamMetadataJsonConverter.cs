@@ -26,6 +26,7 @@ public sealed class ContentStreamMetadataJsonConverter : JsonConverter<ContentSt
             "Error" => JsonSerializer.Deserialize<ContentStreamErrorMetadata?>(rawText, options),
             "PromptInjection" => JsonSerializer.Deserialize<ContentStreamPromptInjectionMetadata?>(rawText, options),
             "Facts" => JsonSerializer.Deserialize<ContentStreamFactsMetadata?>(rawText, options),
+            "Formulas" => JsonSerializer.Deserialize<ContentStreamFormulasMetadata?>(rawText, options),
             "PartEnd" => JsonSerializer.Deserialize<ContentStreamPartEndMetadata?>(rawText, options),
 
             _ => null

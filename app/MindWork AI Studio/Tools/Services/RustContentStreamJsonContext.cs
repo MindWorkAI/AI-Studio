@@ -24,6 +24,7 @@ namespace AIStudio.Tools.Services;
 [JsonSerializable(typeof(ContentStreamErrorMetadata))]
 [JsonSerializable(typeof(ContentStreamPromptInjectionMetadata))]
 [JsonSerializable(typeof(ContentStreamFactsMetadata))]
+[JsonSerializable(typeof(ContentStreamFormulasMetadata))]
 [JsonSerializable(typeof(ContentStreamPartEndMetadata))]
 [JsonSerializable(typeof(FileOutlineResponse))]
 [JsonSerializable(typeof(FileOutlineFailureResponse))]

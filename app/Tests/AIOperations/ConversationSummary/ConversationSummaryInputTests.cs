@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.AIOperations.ConversationSummary;
+using AIStudio.Tests.Tools.Security;
 
 namespace AIStudio.Tests.AIOperations.ConversationSummary;
 
@@ -20,7 +21,7 @@ public sealed class ChatCompressionInputTests
     [Test]
     public void AMessageNamesItsNumberAuthorAndTime()
     {
-        var rendered = ConversationSummaryInput.Render(Block(ChatRole.USER), 3, "  What does the report say?  ", KeptMessage.NONE);
+        var rendered = ConversationSummaryInput.Render(Block(ChatRole.USER), 3, "  What does the report say?  ", [], KeptMessage.NONE);
 
         Assert.That(rendered, Is.EqualTo("[Message 3, user, 2026-11-07 14:03]\nWhat does the report say?\n"));
     }
@@ -28,15 +29,14 @@ public sealed class ChatCompressionInputTests
     [Test]
     public void AttachedFilesAreNamed()
     {
-        var block = Block(ChatRole.USER);
-        ((ContentText)block.Content!).FileAttachments =
+        FileAttachment[] attachments =
         [
             new FileAttachment(FileAttachmentType.DOCUMENT, "report.pdf", "C:/files/report.pdf", 1_000),
             new FileAttachmentImage("chart.png", "C:/files/chart.png", 1_000),
             new ManagedTranscriptAttachment("meeting-1.md", "C:/data/meeting-1.md", 1_000, "meeting.mp4", false),
         ];
 
-        var rendered = ConversationSummaryInput.Render(block, 1, "Please compare both.\n\nThe following files are attached to this message: ...", KeptMessage.NONE);
+        var rendered = ConversationSummaryInput.Render(Block(ChatRole.USER), 1, "Please compare both.\n\nThe following files are attached to this message: ...", [..attachments.Select(attachment => attachment.NameWithKindForAI().Unfiltered)], KeptMessage.NONE);
 
         using (Assert.EnterMultipleScope())
         {
@@ -48,9 +48,9 @@ public sealed class ChatCompressionInputTests
     [Test]
     public void HiddenMessagesAndTheLastExchangeAreMarked()
     {
-        var hidden = ConversationSummaryInput.Render(Block(ChatRole.USER, hidden: true), 1, "Prompt of an assistant", KeptMessage.NONE);
-        var lastQuestion = ConversationSummaryInput.Render(Block(ChatRole.USER), 2, "The question", KeptMessage.LAST_QUESTION);
-        var lastAnswer = ConversationSummaryInput.Render(Block(ChatRole.AI), 3, "The answer", KeptMessage.LAST_ANSWER);
+        var hidden = ConversationSummaryInput.Render(Block(ChatRole.USER, hidden: true), 1, "Prompt of an assistant", [], KeptMessage.NONE);
+        var lastQuestion = ConversationSummaryInput.Render(Block(ChatRole.USER), 2, "The question", [], KeptMessage.LAST_QUESTION);
+        var lastAnswer = ConversationSummaryInput.Render(Block(ChatRole.AI), 3, "The answer", [], KeptMessage.LAST_ANSWER);
 
         using (Assert.EnterMultipleScope())
         {

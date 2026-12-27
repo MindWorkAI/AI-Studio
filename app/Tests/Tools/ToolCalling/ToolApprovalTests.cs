@@ -380,6 +380,244 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task ARaisedCallAsksAlthoughItsToolWasAllowedForTheChat()
+    {
+        var confirmed = new List<ToolApprovalRequirement>();
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS, requireForCall: (_, _) => ToolApprovalRequirement.EVERY_CALL, confirmed: confirmed);
+        var thread = new ChatThread { RuntimeAsksForToolApproval = true };
+        thread.ApprovedToolIds.Add(TOOL_ID);
+        thread.ApprovedToolCollectionIds.Add(TOOL_ID);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2, thread);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(2));
+            Assert.That(run.Questions, Is.EqualTo(2), "The user allowed the tool to create files, say, not to overwrite one.");
+            Assert.That(run.QuestionsOfferedTheAllowance, Is.False, "The button for the allowance must not even appear.");
+            Assert.That(run.QuestionsSaidTheyComeEveryTime, Is.True, "Without the sentence, the question seems to have forgotten the allowance.");
+            Assert.That(run.Answer.ToolInvocations.Select(invocation => invocation.Approval), Has.All.EqualTo(ToolApprovalDecision.RUN), "The answer must not claim an allowance which did not count.");
+            Assert.That(confirmed, Has.All.EqualTo(ToolApprovalRequirement.EVERY_CALL), "The tool learns what the user confirmed.");
+        }
+    }
+
+    [Test]
+    public async Task ACallWhichIsNotRaisedRunsWithTheAllowanceOfItsTool()
+    {
+        var confirmed = new List<ToolApprovalRequirement>();
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS, requireForCall: (_, _) => ToolApprovalRequirement.ALWAYS, confirmed: confirmed);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(2));
+            Assert.That(run.Questions, Is.EqualTo(1));
+            Assert.That(run.QuestionsSaidTheyComeEveryTime, Is.False);
+            Assert.That(run.Thread.ApprovedToolIds, Is.EquivalentTo(new[] { TOOL_ID }));
+            Assert.That(confirmed, Is.EqualTo(new[] { ToolApprovalRequirement.ALWAYS, ToolApprovalRequirement.ALWAYS }), "The call which ran without a question must not pass for one the user confirmed by itself.");
+        }
+    }
+
+    [Test]
+    public async Task ARaisedCallNeverRunsOutOfSightAlthoughItsToolWasAllowedBeforehand()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS, requireForCall: (_, _) => ToolApprovalRequirement.EVERY_CALL);
+        var thread = new ChatThread { RuntimeAsksForToolApproval = false };
+        thread.ApprovedToolCollectionIds.Add(TOOL_ID);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, thread, mode: ToolApprovalMode.NEVER_ASK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.Zero);
+            Assert.That(run.Questions, Is.Zero);
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { ToolApprovalRules.NOBODY_TO_CONFIRM_THIS_CALL }), "The model may still use the tool for calls which are not raised.");
+        }
+    }
+
+    [Test]
+    public async Task ASingleCallCannotLowerTheRequirementOfItsTool()
+    {
+        var (always, alwaysRan) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS, requireForCall: (_, _) => ToolApprovalRequirement.BY_MODE);
+        var alwaysRun = await this.RunAsync(always, ToolApprovalDecision.DECLINE, calls: 1, mode: ToolApprovalMode.NEVER_ASK);
+
+        var (everyCall, everyCallRan) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.EVERY_CALL, requireForCall: (_, _) => ToolApprovalRequirement.ALWAYS);
+        var thread = new ChatThread { RuntimeAsksForToolApproval = true };
+        thread.ApprovedToolCollectionIds.Add(TOOL_ID);
+        var everyCallRun = await this.RunAsync(everyCall, ToolApprovalDecision.DECLINE, calls: 1, thread);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(alwaysRan(), Is.Zero);
+            Assert.That(alwaysRun.QuestionsSaidTheToolAlwaysAsks, Is.True);
+            Assert.That(everyCallRan(), Is.Zero);
+            Assert.That(everyCallRun.QuestionsOfferedTheAllowance, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ACallWhoseRequirementCannotBeFoundOutHasToBeConfirmed()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS, requireForCall: (_, _) => throw new IOException("The folder does not answer."));
+        var thread = new ChatThread { RuntimeAsksForToolApproval = true };
+        thread.ApprovedToolIds.Add(TOOL_ID);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, thread);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.Zero);
+            Assert.That(run.Questions, Is.EqualTo(1), "Nobody knows what the call would do, so no allowance counts.");
+            Assert.That(run.QuestionsOfferedTheAllowance, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ACallWhoseArgumentsTheToolRefusesKeepsTheRequirementOfItsTool()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS, requireForCall: (_, _) => throw new ArgumentException("There is no path."));
+        var thread = new ChatThread { RuntimeAsksForToolApproval = true };
+        thread.ApprovedToolIds.Add(TOOL_ID);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.DECLINE, calls: 1, thread);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1), "The run refuses the call itself, so a question would only cost a click.");
+            Assert.That(run.Questions, Is.Zero);
+        }
+    }
+
+    [TestCase(ToolApprovalRequirement.BY_MODE)]
+    [TestCase(ToolApprovalRequirement.ALWAYS)]
+    [TestCase(ToolApprovalRequirement.EVERY_CALL)]
+    public async Task ACallWhoseArgumentsTheToolRefusesAsksNobodyAndTheModelLearnsWhy(ToolApprovalRequirement requirement)
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, requirement, describe: (_, _) => throw new ArgumentException("Argument 'rows' must be a list."));
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1);
+
+        var trace = run.Answer.ToolInvocations.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(run.Questions, Is.Zero, "There is nothing to decide about a call which never runs.");
+            Assert.That(ran(), Is.Zero, "Nobody confirmed the call, so it must not start, not even to fail.");
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { "Tool execution failed: Argument 'rows' must be a list." }), "The model can correct the call by itself.");
+            Assert.That(run.Adapter.RecordedErrors, Is.EqualTo(new[] { true }));
+            Assert.That(trace.Status, Is.EqualTo(ToolInvocationTraceStatus.ERROR));
+            Assert.That(trace.WasExecuted, Is.False);
+            Assert.That(trace.Approval, Is.EqualTo(ToolApprovalDecision.NONE), "Nobody was asked, so the answer claims neither a permission nor a refusal of the user.");
+        }
+    }
+
+    [Test]
+    public async Task ACallTheToolDoesNotAllowAsksNobodyAndTheModelLearnsWhy()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.NONE, ToolApprovalRequirement.ALWAYS, describe: (_, _) => throw new ToolExecutionBlockedException("The file 'Größe.md' exists already.", "EXISTS"));
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(run.Questions, Is.Zero);
+            Assert.That(ran(), Is.Zero);
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { """{"error":{"code":"EXISTS","message":"The file 'Größe.md' exists already."}}""" }));
+            Assert.That(run.Answer.ToolInvocations.Single().Status, Is.EqualTo(ToolInvocationTraceStatus.BLOCKED));
+        }
+    }
+
+    [Test]
+    public async Task ACallOfAToolWhichMayNotRunAnymoreAsksNobody()
+    {
+        var (gone, goneRan) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
+        gone.IsAvailable = false;
+        var goneRun = await this.RunAsync(gone, ToolApprovalDecision.RUN, calls: 1);
+
+        var (search, searchRan) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
+        var thread = new ChatThread { RuntimeAsksForToolApproval = true };
+        thread.RequireOutboundDataRestriction(new OutboundDataRequirement(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, OutboundDataOrigin.MAILBOX, "3f2b8c1d-6e4a-4b7f-9c2d-8a1e5f6b7c3d"));
+        var searchRun = await this.RunAsync(search, ToolApprovalDecision.RUN, calls: 1, thread);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(goneRun.Questions, Is.Zero);
+            Assert.That(goneRan(), Is.Zero);
+            Assert.That(goneRun.Answer.ToolInvocations.Single().Status, Is.EqualTo(ToolInvocationTraceStatus.BLOCKED));
+            Assert.That(searchRun.Questions, Is.Zero, "The chat read a mail in the meantime, so no confirmation could let the search run.");
+            Assert.That(searchRan(), Is.Zero);
+            Assert.That(searchRun.Answer.ToolInvocations.Single().Status, Is.EqualTo(ToolInvocationTraceStatus.BLOCKED));
+        }
+    }
+
+    [Test]
+    public async Task ACallRefusedWithoutAQuestionCountsTowardsTheLimit()
+    {
+        var (tool, _) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, describe: (_, _) => throw new ArgumentException("Argument 'rows' must be a list."));
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: ToolSelectionRules.MAX_TOOL_CALLS + 5);
+
+        Assert.That(run.Answer.ToolInvocations, Has.Count.EqualTo(ToolSelectionRules.MAX_TOOL_CALLS), "A model which never gets its arguments right must not try forever.");
+    }
+
+    [Test]
+    public async Task ACallNobodyCanConfirmSaysSoAlsoWhenItsToolWouldRefuseIt()
+    {
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, describe: (_, _) => throw new ArgumentException("Argument 'rows' must be a list."));
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, new ChatThread { RuntimeAsksForToolApproval = false });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.Zero);
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { ToolApprovalRules.NOBODY_TO_CONFIRM }), "Correcting the arguments would not help the model here.");
+        }
+    }
+
+    [Test]
+    public async Task AChangeWhichRaisesTheCallTakesTheAllowanceAway()
+    {
+        const string CHANGED = """{"query":"chosen by the user"}""";
+        var confirmed = new List<ToolApprovalRequirement>();
+        var (tool, ran) = CountingTool(
+            ToolOutboundData.NONE,
+            ToolApprovalRequirement.ALWAYS,
+            adjust: (_, _) => Adjustment(ToolCallAdjustmentResult.Adjusted(CHANGED)),
+            requireForCall: (arguments, _) => arguments.TryGetProperty("query", out var _) ? ToolApprovalRequirement.EVERY_CALL : ToolApprovalRequirement.ALWAYS,
+            confirmed: confirmed);
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 1, adjustTo: "a folder which holds such a file");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1));
+            Assert.That(run.QuestionsOfferedTheAllowance, Is.True, "Before the change, the call only created something.");
+            Assert.That(run.Thread.ApprovedToolIds, Is.Empty, "The user answered the changed call, for which no allowance counts.");
+            Assert.That(run.Answer.ToolInvocations.Single().Approval, Is.EqualTo(ToolApprovalDecision.RUN));
+            Assert.That(confirmed, Is.EqualTo(new[] { ToolApprovalRequirement.EVERY_CALL }));
+        }
+    }
+
+    [Test]
+    public async Task AToolWhichFollowsTheModeIsNotAskedAboutSingleCalls()
+    {
+        var asked = false;
+        var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, requireForCall: (_, _) =>
+        {
+            asked = true;
+            return ToolApprovalRequirement.EVERY_CALL;
+        });
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(2));
+            Assert.That(asked, Is.False, "The settings promise that such a tool never insists, and the consent before a run relies on it.");
+            Assert.That(run.Questions, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
     public void StoppingWhileACallWaitsStopsTheRequest()
     {
         var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES);
@@ -491,6 +729,25 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task AChangedCallTheToolRefusesLeavesTheCallAsTheModelSentIt()
+    {
+        var (tool, ran) = CountingTool(
+            ToolOutboundData.THIRD_PARTY_QUERIES,
+            describe: (arguments, context) => arguments.TryGetProperty("query", out var _) ? throw new ToolExecutionBlockedException("The file exists already in this folder.", "EXISTS") : DescribeQuery(arguments, context),
+            adjust: (_, _) => Adjustment(ToolCallAdjustmentResult.Adjusted("""{"query":"chosen by the user"}""")));
+
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, adjustTo: "a folder which holds such a file");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ran(), Is.EqualTo(1), "The user confirmed the call as the model sent it.");
+            Assert.That(run.Refusals, Is.EqualTo(new[] { "The file exists already in this folder." }), "The user learns why the call stays as it was.");
+            Assert.That(run.Descriptions.Single().Sentences.Single().Values.Single().Items, Is.EqualTo(new[] { "nothing" }));
+            Assert.That(run.Adapter.RecordedResults, Is.EqualTo(new[] { RESULT }), "Nothing changed, so the model reads nothing about a change.");
+        }
+    }
+
+    [Test]
     public async Task DecliningAChangedCallRunsNothing()
     {
         var (tool, ran) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, adjust: (_, _) => Adjustment(ToolCallAdjustmentResult.Adjusted("""{"query":"chosen by the user"}""")));
@@ -522,7 +779,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     public async Task AnAnswerGivenWhileAChangeIsCheckedCountsForTheCallTheUserSaw()
     {
         var check = new TaskCompletionSource<ToolCallAdjustmentResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var original = new ProposedToolCall("{}", new ToolCallDescription([new ToolCallSentence("The AI wants to look up nothing.")]), new ToolCallAdjustment
+        var original = new ProposedToolCall("{}", ToolApprovalRequirement.ALWAYS, new ToolCallDescription([new ToolCallSentence("The AI wants to look up nothing.")]), new ToolCallAdjustment
         {
             Kind = ToolCallAdjustmentKind.FOLDER,
             ApplyAsync = _ => check.Task,
@@ -533,9 +790,8 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             ToolName = TOOL_ID,
             ToolIcon = string.Empty,
             Call = original,
-            ProposeChangedCallAsync = argumentsJson => Task.FromResult(new ProposedToolCall(argumentsJson, new ToolCallDescription([new ToolCallSentence("The AI wants to look up something else.")]), null)),
-            MayApproveForWholeChat = false,
-            AsksInEveryMode = true,
+            ProposeChangedCallAsync = argumentsJson => Task.FromResult(ToolCallProposal.ToConfirm(new ProposedToolCall(argumentsJson, ToolApprovalRequirement.ALWAYS, new ToolCallDescription([new ToolCallSentence("The AI wants to look up something else.")]), null))),
+            Policy = ToolApprovalPolicy.DEFAULT,
         };
 
         var adjusting = request.AdjustAsync("another folder");
@@ -566,12 +822,13 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         ApplyAsync = _ => Task.FromResult(result),
     };
 
-    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE, bool exemptsEveryCall = false, Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? describe = null, Func<JsonElement, ToolCallDescriptionContext, ToolCallAdjustment?>? adjust = null)
+    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE, bool exemptsEveryCall = false, Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? describe = null, Func<JsonElement, ToolCallDescriptionContext, ToolCallAdjustment?>? adjust = null, Func<JsonElement, ToolCallDescriptionContext, ToolApprovalRequirement>? requireForCall = null, List<ToolApprovalRequirement>? confirmed = null)
     {
         var count = 0;
-        var tool = new TestTool(Definition(), execute: _ =>
+        var tool = new TestTool(Definition(), execute: context =>
         {
             count++;
+            confirmed?.Add(context.ConfirmedRequirement);
             return new ToolExecutionResult { TextContent = RESULT };
         })
         {
@@ -580,6 +837,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
             ExemptsEveryCallFromApproval = exemptsEveryCall,
             Describe = describe,
             Adjust = adjust,
+            RequireForCall = requireForCall,
         };
 
         return (tool, () => count);
@@ -605,6 +863,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         var questions = 0;
         var offeredTheAllowance = false;
         var saidTheToolAlwaysAsks = false;
+        var saidTheyComeEveryTime = false;
         var descriptions = new List<ToolCallDescription>();
         var adjustments = new List<ToolCallAdjustment?>();
         var refusals = new List<string>();
@@ -615,6 +874,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
                 questions++;
                 offeredTheAllowance |= request.MayApproveForWholeChat;
                 saidTheToolAlwaysAsks |= request.AsksInEveryMode;
+                saidTheyComeEveryTime |= request.AsksEveryTime;
                 adjustments.Add(request.Call.Adjustment);
                 if (adjustTo is not null && await request.AdjustAsync(adjustTo) is { } refusal)
                     refusals.Add(refusal);
@@ -626,13 +886,13 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         };
 
         await Drain(new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance).RunAsync(adapter, this.Context(tool, thread, answer, mayApproveForWholeChat, mode, needs, collectionId)));
-        return new Run(adapter, answer, thread, questions, offeredTheAllowance, saidTheToolAlwaysAsks, descriptions, adjustments, refusals);
+        return new Run(adapter, answer, thread, questions, offeredTheAllowance, saidTheToolAlwaysAsks, saidTheyComeEveryTime, descriptions, adjustments, refusals);
     }
 
     private ToolCallingLoopContext Context(TestTool tool, ChatThread thread, ContentText answer, bool mayApproveForWholeChat, ToolApprovalMode mode = ToolApprovalMode.ASK_FOR_TOOLS_REQUIRING_APPROVAL, IReadOnlyDictionary<string, ToolApprovalNeed>? needs = null, string? collectionId = null) => new()
     {
         ChatThread = thread,
-        RunnableTools = [(tool.GetDefinition(), tool)],
+        Offer = OfferOf(tool),
         ToolExecutor = this.CreateToolExecutor(),
         Provider = new NoProvider(),
         CurrentAssistantContent = answer,
@@ -655,7 +915,7 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
     }
 
-    private sealed record Run(CallingAdapter Adapter, ContentText Answer, ChatThread Thread, int Questions, bool QuestionsOfferedTheAllowance, bool QuestionsSaidTheToolAlwaysAsks, IReadOnlyList<ToolCallDescription> Descriptions, IReadOnlyList<ToolCallAdjustment?> Adjustments, IReadOnlyList<string> Refusals);
+    private sealed record Run(CallingAdapter Adapter, ContentText Answer, ChatThread Thread, int Questions, bool QuestionsOfferedTheAllowance, bool QuestionsSaidTheToolAlwaysAsks, bool QuestionsSaidTheyComeEveryTime, IReadOnlyList<ToolCallDescription> Descriptions, IReadOnlyList<ToolCallAdjustment?> Adjustments, IReadOnlyList<string> Refusals);
 
     /// <summary>
     /// A model which calls the test tool once per round, as many rounds as it is told, and then answers.
@@ -669,11 +929,16 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         /// </summary>
         public List<string> RecordedResults { get; } = [];
 
+        /// <summary>
+        /// Whether each of them told the model that the call failed.
+        /// </summary>
+        public List<bool> RecordedErrors { get; } = [];
+
         /// <inheritdoc />
         public IReadOnlyList<string> RecordedRequestTexts => [];
 
         /// <inheritdoc />
-        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
         {
             await Task.Yield();
             var currentRound = this.round++;
@@ -687,6 +952,12 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
 
         /// <inheritdoc />
-        public void RecordToolResult(string callId, string content, bool isError = false) => this.RecordedResults.Add(content);
+        public void RecordToolResult(string callId, string content, bool isError = false)
+        {
+            this.RecordedResults.Add(content);
+            this.RecordedErrors.Add(isError);
+        }
+
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.RecordToolResult(callId, content);
     }
 }

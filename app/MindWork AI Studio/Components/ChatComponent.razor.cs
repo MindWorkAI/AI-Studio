@@ -14,6 +14,7 @@ using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Imports;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.Services;
@@ -85,6 +86,9 @@ public partial class ChatComponent : MSGComponentBase
 
     [Inject]
     private ChatCompressionService CompressionService { get; init; } = null!;
+
+    [Inject]
+    private AttachedImageService AttachedImageService { get; init; } = null!;
     
     [Inject]
     private IJSRuntime JsRuntime { get; init; } = null!;
@@ -111,9 +115,9 @@ public partial class ChatComponent : MSGComponentBase
     private DataSourceOptions earlyDataSourceOptions = new();
 
     /// <summary>
-    /// The folders the Files tools reach, chosen before the chat has a thread, see CurrentSearchFolders.
+    /// The folders the user chose before the chat had a thread, see CurrentSearchFolders.
     /// </summary>
-    private List<string> earlySearchFolders = [];
+    private List<ChatFolder> earlySearchFolders = [];
     private DataSourceOptions lastAppliedAutomaticDataSourceOptions = new();
     private Profile currentProfile = Profile.NO_PROFILE;
     private ChatTemplate currentChatTemplate = ChatTemplate.NO_CHAT_TEMPLATE;
@@ -309,7 +313,7 @@ public partial class ChatComponent : MSGComponentBase
             if (this.conversationTokens.UncountedImages is 0)
                 return budget;
 
-            return $"{budget} {string.Format(this.T("plus {0} image(s), which cannot be counted"), this.conversationTokens.UncountedImages)}";
+            return $"{budget} {string.Format(this.conversationTokens.ImagesAreDescribed ? this.T("plus {0} image(s), which count once they are described") : this.T("plus {0} image(s), which cannot be counted"), this.conversationTokens.UncountedImages)}";
         }
     }
 
@@ -2105,11 +2109,11 @@ public partial class ChatComponent : MSGComponentBase
     }
     
     /// <summary>
-    /// The folders the Files tools reach in this chat: those of its thread, or those chosen before it has one.
+    /// The folders the user chose for this chat: those of its thread, or those chosen before it has one.
     /// </summary>
-    private IReadOnlyList<string> CurrentSearchFolders => this.ChatThread?.SearchFolders ?? this.earlySearchFolders;
+    private IReadOnlyList<ChatFolder> CurrentSearchFolders => this.ChatThread?.Folders ?? this.earlySearchFolders;
 
-    private async Task SearchFoldersChanged(List<string> updatedFolders)
+    private async Task SearchFoldersChanged(List<ChatFolder> updatedFolders)
     {
         if (this.ChatThread is null)
         {
@@ -2117,7 +2121,7 @@ public partial class ChatComponent : MSGComponentBase
             return;
         }
 
-        this.ChatThread.SearchFolders = updatedFolders;
+        this.ChatThread.Folders = updatedFolders;
         await this.StoreChangeOfThreadAsync();
     }
 
@@ -2127,32 +2131,57 @@ public partial class ChatComponent : MSGComponentBase
     private void StartWithoutSearchFolders()
     {
         this.earlySearchFolders = [];
-        this.ChatThread?.SearchFolders = [];
+        this.ChatThread?.Folders = [];
     }
 
     /// <summary>
-    /// Whether a folder dropped onto the chat goes to the Files tools: only while the user selected them and may use them.
+    /// Whether the AI finds and reads files in this chat: the user selected the tools for it and may use them.
     /// </summary>
-    private bool TakesDroppedFolders => this.SettingsManager.AreToolsEnabled()
-        && this.selectedToolIds.Contains(ToolSelectionRules.FILES_COLLECTION_ID)
-        && this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID);
+    private bool ReadsFiles => this.UsesTools(ToolSelectionRules.FILES_COLLECTION_ID);
+
+    /// <summary>
+    /// Whether the AI writes files in this chat: the user selected the tools for it and may use them.
+    /// </summary>
+    private bool WritesFiles => ToolSelectionRules.COLLECTIONS_WRITING_FILES.Any(this.UsesTools);
+
+    private bool UsesTools(string collectionId) => this.SettingsManager.AreToolsEnabled()
+        && this.selectedToolIds.Contains(collectionId)
+        && this.ToolRegistry.IsToolActive(collectionId);
+
+    /// <summary>
+    /// Whether a folder dropped onto the chat joins its folders: only while the AI reads or writes files there.
+    /// </summary>
+    private bool TakesDroppedFolders => this.ReadsFiles || this.WritesFiles;
 
     private EventCallback<IReadOnlyList<string>> FoldersDroppedCallback => this.TakesDroppedFolders
         ? EventCallback.Factory.Create<IReadOnlyList<string>>(this, this.AddDroppedSearchFoldersAsync)
         : default;
 
     /// <summary>
-    /// How the user can make use of a dropped folder which the chat refused: by selecting the Files tools,
-    /// unless the organization or the user switched them off.
+    /// How the user can make use of a dropped folder which the chat refused: by selecting the tools which read or
+    /// write files, unless the organization or the user switched them off.
     /// </summary>
-    private string DroppedFoldersHint => !this.TakesDroppedFolders && this.SettingsManager.AreToolsEnabled() && this.ToolRegistry.IsToolActive(ToolSelectionRules.FILES_COLLECTION_ID)
-        ? TA("To let the AI find and read files in them, select the Files tools in the tool selection, then drop them again.")
-        : string.Empty;
+    private string DroppedFoldersHint
+    {
+        get
+        {
+            if (this.TakesDroppedFolders || !this.SettingsManager.AreToolsEnabled())
+                return string.Empty;
+
+            var names = ToolSelectionRules.COLLECTIONS_USING_FOLDERS.Where(this.ToolRegistry.IsToolActive).Select(this.ToolRegistry.GetCollectionDisplayName).ToList();
+            return names.Count switch
+            {
+                0 => string.Empty,
+                1 => string.Format(TA("To let the AI work with files in them, select '{0}' in the tool selection, then drop them again."), names[0]),
+                _ => string.Format(TA("To let the AI work with files in them, select one of these tools in the tool selection, then drop them again: {0}."), string.Join(", ", names)),
+            };
+        }
+    }
 
     private async Task AddDroppedSearchFoldersAsync(IReadOnlyList<string> droppedFolders)
     {
         var settings = await FilesToolSettings.LoadAsync(this.ToolRegistry, this.ToolSettingsService);
-        var additions = ChatSearchFolders.Add(this.CurrentSearchFolders, droppedFolders, FolderList.HomeFolder, settings.Exclusions);
+        var additions = ChatSearchFolders.Add(this.CurrentSearchFolders, droppedFolders, ChatSearchFolders.DefaultAccess(this.WritesFiles), FolderList.HomeFolder, settings.Exclusions);
         await ChatSearchFolderNotices.ReportAsync(this.MessageBus, additions);
         if (additions.Added.Count > 0)
             await this.SearchFoldersChanged([..additions.Folders]);
@@ -3096,6 +3125,9 @@ public partial class ChatComponent : MSGComponentBase
         //
         var offersSemanticSearch = await this.OffersSemanticSearchAsync();
 
+        // Ask About Attached Image offers itself as well, once there is an image, which is checked below:
+        var mayAskAboutImages = await this.ToolRegistry.GetOfferBlockReasonAsync(ToolSelectionRules.ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID, this.Provider, Tools.Components.CHAT) is ToolOfferBlockReason.NONE;
+
         //
         // Collected on the render thread, counted off it. Counting may take an IPC call per text,
         // and while it runs, the background job which writes the answer appends to the very list
@@ -3110,9 +3142,10 @@ public partial class ChatComponent : MSGComponentBase
             // of it would tell a person their window is empty while their first message is not.
             //
             var thread = this.ChatThread ?? this.NewChatThread(string.Empty, this.currentWorkspaceId);
-            var toolDefinitions = this.GetRunnableToolDefinitions(thread, offersSemanticSearch);
             provider = this.Provider;
-            parts = ConversationParts.Of(thread, this.BuildSystemPromptFor(thread, toolDefinitions), this.UserInput, this.ComposerState.FileAttachments, provider.SupportsImageInput(), toolDefinitions);
+            var asksAboutImages = mayAskAboutImages && this.AttachedImageService.AnswersQuestions(provider, thread, Tools.Components.CHAT, this.ComposerState.FileAttachments);
+            var toolDefinitions = this.GetRunnableToolDefinitions(thread, offersSemanticSearch, asksAboutImages);
+            parts = ConversationParts.Of(thread, this.BuildSystemPromptFor(thread, toolDefinitions), this.UserInput, this.ComposerState.FileAttachments, this.AttachedImageService.Check(provider, thread.CaptureRestrictions(), Tools.Components.CHAT), toolDefinitions);
             reported = thread.ReportedHistoryFor(provider.Model);
         });
 
@@ -3172,7 +3205,7 @@ public partial class ChatComponent : MSGComponentBase
     }
 
     /// <summary>
-    /// The tools the next request would offer the model.
+    /// The tools the next request would bring along right away.
     /// </summary>
     /// <remarks>
     /// Filtered for the provider and the chat the same way they are before sending, so that a tool
@@ -3183,9 +3216,13 @@ public partial class ChatComponent : MSGComponentBase
     /// travel next to it in the request body. Both cost tokens, and both change the moment somebody
     /// switches a tool on.
     ///
+    /// When the selected tools are too many for the model, the request brings only the search along, together with
+    /// those the model loaded before, so only they count, see ToolRegistry.EstimateToolsAtStart.
+    ///
     /// Semantic Search is no selected tool, so it comes on top when it is offered. It counts with
     /// its static definition: the one a request offers lists the data sources as well, which only
-    /// the request asks for.
+    /// the request asks for. Ask About Attached Image comes on top the same way, once the chat or the
+    /// message being written has an image to ask about.
     ///
     /// Read Web Page, Search Confluence, Search Mails, and Semantic Search likewise count with their
     /// registered instructions, which assume the default settings and a chat which holds no internal
@@ -3197,28 +3234,27 @@ public partial class ChatComponent : MSGComponentBase
     /// </remarks>
     /// <param name="thread">The thread the next request continues.</param>
     /// <param name="offersSemanticSearch">Whether the next request offers Semantic Search, see OffersSemanticSearchAsync.</param>
-    /// <returns>The definitions of the selected tools, and of Semantic Search when it is offered.</returns>
-    private IReadOnlyList<ToolDefinition> GetRunnableToolDefinitions(ChatThread thread, bool offersSemanticSearch)
+    /// <param name="asksAboutImages">Whether the next request lets the model ask about the attached images, see AttachedImageService.AnswersQuestions.</param>
+    /// <returns>The definitions of the tools the model gets with the next request.</returns>
+    private IReadOnlyList<ToolDefinition> GetRunnableToolDefinitions(ChatThread thread, bool offersSemanticSearch, bool asksAboutImages)
     {
-        var definitions = this.GetSelectedToolIdsForRequest(thread)
-            .Select(this.ToolRegistry.GetDefinition)
-            .Where(definition => definition is not null)
-            .Select(definition => definition!)
-            .ToList();
+        var toolIdsFromContext = new List<string>();
+        if (offersSemanticSearch)
+            toolIdsFromContext.Add(ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID);
 
-        if (offersSemanticSearch && this.ToolRegistry.GetDefinition(ToolSelectionRules.SEMANTIC_SEARCH_TOOL_ID) is { } semanticSearch)
-            definitions.Add(semanticSearch);
+        if (asksAboutImages)
+            toolIdsFromContext.Add(ToolSelectionRules.ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID);
 
-        return definitions;
+        return this.ToolRegistry.EstimateToolsAtStart(this.Provider, this.GetSelectedToolIdsForRequest(thread), toolIdsFromContext, thread);
     }
 
     /// <summary>
-    /// The tools the next request offers the model, each as that request words it.
+    /// The tools the next request brings along right away, each as that request words it.
     /// </summary>
     /// <remarks>
     /// Asked the way the providers ask right before sending: the same selection, the same provider
     /// settings and trust, the chat as the request finds it. Only then do the tools answer what
-    /// they offer and how they word their instructions, see ToolRegistry.GetRunnableToolsAsync.
+    /// they offer and how they word their instructions, see ToolRegistry.GetOfferAsync.
     /// So a tool which is not configured, or has nothing to offer in this chat, stays out, and
     /// Read Web Page, Search Confluence, Search Mails, and Semantic Search state the rules which
     /// actually apply.
@@ -3228,7 +3264,7 @@ public partial class ChatComponent : MSGComponentBase
     /// selection is always visible, so the request may always run tools.
     /// </remarks>
     /// <param name="thread">The thread the next request continues.</param>
-    /// <returns>The definitions of the tools as the next request offers them.</returns>
+    /// <returns>The definitions of the tools as the next request words them, without those the model has to load first.</returns>
     private async Task<IReadOnlyList<ToolDefinition>> GetOfferedToolDefinitionsAsync(ChatThread thread)
     {
         var context = new ToolResolutionContext
@@ -3240,8 +3276,8 @@ public partial class ChatComponent : MSGComponentBase
         };
 
         var mayRunTools = this.SettingsManager.IsToolSelectionVisible(Tools.Components.CHAT);
-        var offeredTools = await this.ToolRegistry.GetRunnableToolsAsync(context, this.GetSelectedToolIdsForRequest(thread), mayRunTools);
-        return offeredTools.Select(tool => tool.Definition).ToList();
+        var offer = await this.ToolRegistry.GetOfferAsync(context, this.GetSelectedToolIdsForRequest(thread), mayRunTools);
+        return offer.ToolsAtStart.Select(tool => tool.Definition).ToList();
     }
 
     /// <summary>
@@ -3313,7 +3349,7 @@ public partial class ChatComponent : MSGComponentBase
         SelectedProfile = this.currentProfile.Id,
         SelectedChatTemplate = this.currentChatTemplate.Id,
         SelectedToolIds = [..this.selectedToolIds],
-        SearchFolders = [..this.earlySearchFolders],
+        Folders = [..this.earlySearchFolders],
         SystemPrompt = SystemPrompts.DEFAULT,
         WorkspaceId = workspaceId,
         ChatId = Guid.NewGuid(),

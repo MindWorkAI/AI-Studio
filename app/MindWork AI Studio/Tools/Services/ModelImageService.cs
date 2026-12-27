@@ -34,6 +34,9 @@ public sealed class ModelImageService(RustService rustService, ILogger<ModelImag
 
     private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = CACHE_SIZE_LIMIT_BYTES });
 
+    // A description of an image and an answer about it need the same image at the same moment:
+    private readonly SharedRequests<CacheKey, PreparedModelImage> runningPreparations = new();
+
     /// <summary>
     /// Prepares an attached image for the model of the given provider.
     /// </summary>
@@ -63,17 +66,22 @@ public sealed class ModelImageService(RustService rustService, ILogger<ModelImag
             return cached;
         }
 
-        var prepared = await rustService.PrepareImageForModelAsync(file.FullName, maxBytes, token);
+        return await this.runningPreparations.RunAsync(key, sharedToken => this.PrepareAsync(key, sharedToken), token);
+    }
+
+    private async Task<PreparedModelImage> PrepareAsync(CacheKey key, CancellationToken token)
+    {
+        var prepared = await rustService.PrepareImageForModelAsync(key.FullPath, key.MaxBytes, token);
         if (!prepared.IsPrepared)
         {
-            logger.LogWarning("The image '{ImagePath}' could not be prepared for the model: {ErrorCode}.", file.FullName, prepared.ErrorCode);
+            logger.LogWarning("The image '{ImagePath}' could not be prepared for the model: {ErrorCode}.", key.FullPath, prepared.ErrorCode);
             return prepared;
         }
 
         //
         // The runtime logs the sizes before and after, so this line only says where it came from:
         //
-        logger.LogInformation("The runtime prepared the image '{ImagePath}' for a budget of {MaxBytes} bytes; it is cached now.", file.FullName, maxBytes);
+        logger.LogInformation("The runtime prepared the image '{ImagePath}' for a budget of {MaxBytes} bytes; it is cached now.", key.FullPath, key.MaxBytes);
         this.cache.Set(key, prepared, new MemoryCacheEntryOptions
         {
             Size = prepared.Base64.Length * (long)sizeof(char),

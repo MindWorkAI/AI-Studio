@@ -131,7 +131,7 @@ public sealed class ToolOutboundDataTests : ToolRegistryTestBase
         // brought in the mail, and the model calls the web search with it in the same request:
         //
         var executor = this.CreateToolExecutor();
-        var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", [(webSearch.GetDefinition(), webSearch)], new NoProvider(), RestrictedChat(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT), order: 1);
+        var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", OfferOf(webSearch), new NoProvider(), RestrictedChat(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT), order: 1);
 
         using (Assert.EnterMultipleScope())
         {
@@ -220,7 +220,7 @@ public sealed class ToolOutboundDataTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(message, Does.Contain("'Where a chat may send data after the AI found or read files' of the Files tools"), "The user learns which setting to change.");
+            Assert.That(message, Does.Contain("'Where a chat may send data after the AI found or read files' of 'Find & Read Files'"), "The user learns which setting to change.");
             Assert.That(message, Does.Not.Contain("mailbox"), "No mailbox restricted the chat.");
             Assert.That(message, Does.Contain(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT.Name));
         }
@@ -252,7 +252,7 @@ public sealed class ToolOutboundDataTests : ToolRegistryTestBase
         thread.RequireOutboundDataRestriction(new(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT, OutboundDataOrigin.CONFLUENCE_WIKI, string.Empty));
 
         var executor = this.CreateToolExecutor();
-        var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", [(webSearch.GetDefinition(), webSearch)], new NoProvider(), thread, order: 1);
+        var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", OfferOf(webSearch), new NoProvider(), thread, order: 1);
 
         using (Assert.EnterMultipleScope())
         {

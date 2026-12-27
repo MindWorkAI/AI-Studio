@@ -148,6 +148,7 @@ public sealed class ConversationTokenCounter(RustService rustService, DatabaseCl
             HistoryIsReported = reported.IsKnown,
             Window = profile.Context,
             Images = parts.Images + parts.DraftImages,
+            ImagesAreDescribed = parts.ImagesAreDescribed,
             DraftImages = parts.DraftImages,
             ImageLimits = profile.Images,
         };
@@ -271,6 +272,8 @@ public sealed class ConversationTokenCounter(RustService rustService, DatabaseCl
     /// Counts one document, reading it the first time and remembering it afterwards.
     /// </summary>
     /// <remarks>
+    /// Of an image, only its stored texts count: its description, and what it contributes to its message.
+    ///
     /// The key carries the tokenizer as well as the file: the same document counted for two
     /// providers is two different numbers, and handing one of them to the other would be wrong in
     /// exactly the case somebody switches providers to see whether their chat fits.
@@ -279,26 +282,15 @@ public sealed class ConversationTokenCounter(RustService rustService, DatabaseCl
     {
         //
         // A document sent before goes out as the text it was stored with, see FileAttachment.ProvenanceId,
-        // so that is what counts, whatever its file says by now. The entry never changes, so its id is
-        // key enough:
+        // so that is what counts, whatever its file says by now. Without its entry, the request reads the
+        // file instead, and so does the count:
         //
-        if (document.ProvenanceId is { } provenanceId)
-        {
-            var storedKey = $"{provider.TokenizerPath}{KEY_SEPARATOR}{provenanceId}";
-            if (this.counted.TryGetValue(storedKey, out var storedTokens))
-                return storedTokens;
+        var storedTokens = await this.CountStoredTextAsync(provider, document.ProvenanceId, token);
+        if (document.IsImage)
+            return (storedTokens ?? 0) + (await this.CountStoredTextAsync(provider, (document as FileAttachmentImage)?.AnswerProvenanceId, token) ?? 0);
 
-            var store = await databaseClientProvider.GetProvenanceStoreAsync(token);
-            var entries = await store.GetEntriesAsync([provenanceId], token);
-            if (entries.TryGetValue(provenanceId, out var entry))
-            {
-                storedTokens = await this.CountTextAsync(provider, entry.Content, token);
-                this.counted[storedKey] = storedTokens;
-                return storedTokens;
-            }
-
-            // Without its entry, the request reads the file instead, and so does the count.
-        }
+        if (storedTokens is not null)
+            return storedTokens.Value;
 
         var file = new FileInfo(document.FilePath);
         if (!file.Exists)
@@ -326,6 +318,35 @@ public sealed class ConversationTokenCounter(RustService rustService, DatabaseCl
         }
 
         var tokens = await this.CountTextAsync(provider, extraction.Content, token);
+        this.counted[key] = tokens;
+        return tokens;
+    }
+
+    /// <summary>
+    /// Counts a text which a chat received, by its entry in the provenance store.
+    /// </summary>
+    /// <remarks>
+    /// The entry never changes, so its id is key enough.
+    /// </remarks>
+    /// <param name="provider">The configured provider, which decides the tokenizer.</param>
+    /// <param name="provenanceId">The id of the entry, or null when there is none.</param>
+    /// <param name="token">Ends the counting when nobody needs the answer anymore.</param>
+    /// <returns>The tokens of the text, or null without an entry.</returns>
+    private async Task<int?> CountStoredTextAsync(Provider provider, Guid? provenanceId, CancellationToken token)
+    {
+        if (provenanceId is not { } id)
+            return null;
+
+        var key = $"{provider.TokenizerPath}{KEY_SEPARATOR}{id}";
+        if (this.counted.TryGetValue(key, out var known))
+            return known;
+
+        var store = await databaseClientProvider.GetProvenanceStoreAsync(token);
+        var entries = await store.GetEntriesAsync([id], token);
+        if (!entries.TryGetValue(id, out var entry))
+            return null;
+
+        var tokens = await this.CountTextAsync(provider, entry.Content, token);
         this.counted[key] = tokens;
         return tokens;
     }

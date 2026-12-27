@@ -71,7 +71,14 @@
             {
                 <MudAlert Severity="Severity.Info" Dense="true">
                     <MudJustifiedText Typo="Typo.body2">
-                        @T("The AI does not look at the images in this chat again. The summary keeps what the conversation said about them.")
+                        @if (this.HasImageTextsToSummarize)
+                        {
+                            @T("The summary takes in the descriptions of the images attached in this chat, and what the conversation said about them. The AI does not look at the images again.")
+                        }
+                        else
+                        {
+                            @T("The AI does not look at the images in this chat again. The summary keeps what the conversation said about them.")
+                        }
                     </MudJustifiedText>
                 </MudAlert>
             }

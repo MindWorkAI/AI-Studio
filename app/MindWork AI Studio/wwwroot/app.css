@@ -343,6 +343,14 @@
     margin-right: 0 !important;
 }
 
+/* A formula between $$ within a text looks like the ones MudMarkdown shows there: centered, with a scrollbar when it is too wide */
+.chat-mathjax-inline mjx-container[display="true"] {
+    margin: .7em 0 !important;
+    padding: .3em 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
 /* The buttons of a formula, such as copying and saving it, appear while the pointer is on it, as they do at a code block */
 .formula-block {
     position: relative;

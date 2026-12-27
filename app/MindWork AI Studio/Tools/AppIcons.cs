@@ -59,6 +59,9 @@ public static class AppIcons
     /// <summary>Marks AI Studio itself, such as its version or its app options.</summary>
     public const string APP = LucideIcons.APP_WINDOW;
 
+    /// <summary>Lets the AI ask about an image attached to a chat.</summary>
+    public const string ASK_ABOUT_IMAGE = LucideIcons.MESSAGE_CIRCLE_QUESTION_MARK;
+
     /// <summary>Marks an update of AI Studio, such as checking for one or one being available.</summary>
     public const string APP_UPDATE = LucideIcons.PACKAGE_CHECK;
 
@@ -302,9 +305,6 @@ public static class AppIcons
     /// <summary>Reports that content was shortened to fit, such as a material or retrieved passages.</summary>
     public const string CONTENT_SHORTENED = LucideIcons.SCISSORS;
 
-    /// <summary>Marks the kind of source that content came from, such as in a prompt injection alert.</summary>
-    public const string CONTENT_SOURCE = LucideIcons.FILE_INPUT;
-
     /// <summary>Sets the context window of a model in tokens.</summary>
     public const string CONTEXT_WINDOW = LucideIcons.RULER;
 
@@ -328,6 +328,15 @@ public static class AppIcons
 
     /// <summary>Creates a chat template from the current chat.</summary>
     public const string CREATE_CHAT_TEMPLATE = LucideIcons.BOOKMARK_PLUS;
+
+    /// <summary>Stands for the tool with which the AI creates a document, such as a Word file.</summary>
+    public const string CREATE_DOCUMENT = LucideIcons.FILE_TYPE;
+
+    /// <summary>Stands for the tools with which the AI creates files on the computer of the user.</summary>
+    public const string CREATE_FILES = LucideIcons.FILE_PLUS;
+
+    /// <summary>Stands for the tool with which the AI creates a table, such as an Excel file.</summary>
+    public const string CREATE_TABLE = LucideIcons.SHEET;
 
     /// <summary>Marks the column separator of a CSV results table.</summary>
     public const string CSV_SEPARATOR = LucideIcons.SEPARATOR_VERTICAL;
@@ -545,6 +554,12 @@ public static class AppIcons
     /// <summary>Opens a folder or shows a file in the file manager of the system, also in messages about it.</summary>
     public const string FOLDER_OPEN = LucideIcons.FOLDER_OPEN;
 
+    /// <summary>Marks a folder of a chat in which the AI reads and writes files.</summary>
+    public const string FOLDER_READ_AND_WRITE = LucideIcons.PENCIL;
+
+    /// <summary>Marks a folder of a chat in which the AI only reads files.</summary>
+    public const string FOLDER_READ_ONLY = LucideIcons.EYE;
+
     /// <summary>Formats the selected text in bold.</summary>
     public const string FORMAT_BOLD = LucideIcons.LETTER_B;
 
@@ -616,6 +631,9 @@ public static class AppIcons
 
     /// <summary>Reports that an image could not be read or prepared.</summary>
     public const string IMAGE_BROKEN = LucideIcons.IMAGE_OFF;
+
+    /// <summary>Marks the AI task which describes images in words, or its settings.</summary>
+    public const string IMAGE_DESCRIPTION = LucideIcons.SCAN_EYE;
 
     /// <summary>Signals that an image cannot be used, such as an unsupported format or a model that cannot read images.</summary>
     public const string IMAGE_NOT_SUPPORTED = LucideIcons.IMAGE_OFF;
@@ -769,6 +787,12 @@ public static class AppIcons
 
     /// <summary>Marks the mathematics tools, such as the calculator.</summary>
     public const string MATHEMATICS = LucideIcons.CALCULATOR;
+
+    /// <summary>Marks the tool which shows data as a chart in an answer.</summary>
+    public const string CHAT_CHART = LucideIcons.CHART_COLUMN_INCREASING;
+
+    /// <summary>Switches a chart in an answer to the table of its data.</summary>
+    public const string CHAT_CHART_TABLE = LucideIcons.TABLE_2;
 
     /// <summary>Stands for the purpose area medicine.</summary>
     public const string MEDICINE = LucideIcons.STETHOSCOPE;
@@ -973,6 +997,9 @@ public static class AppIcons
 
     /// <summary>Stands for the tool that reads a file on the computer of the user in parts.</summary>
     public const string READ_FILE = LucideIcons.FILE_TEXT;
+
+    /// <summary>Stands for the tool that reads an image on the computer of the user through its description.</summary>
+    public const string READ_IMAGE = LucideIcons.FILE_IMAGE;
 
     /// <summary>Lets the AI tell a story from a perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
     public const string READ_STORY = LucideIcons.BOOK_OPEN;
@@ -1258,6 +1285,9 @@ public static class AppIcons
 
     /// <summary>Marks the trademarks and brand assets of AI Studio.</summary>
     public const string TRADEMARKS = LucideIcons.CIRCLE_LETTER_R;
+
+    /// <summary>Stands for the tool that gets the transcript of an audio or video file on the computer of the user.</summary>
+    public const string TRANSCRIBE_MEDIA = LucideIcons.FILE_PLAY;
 
     /// <summary>Marks the Translation assistant, which translates text into another language.</summary>
     public const string TRANSLATION = LucideIcons.LANGUAGES;

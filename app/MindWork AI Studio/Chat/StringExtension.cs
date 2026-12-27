@@ -1,4 +1,5 @@
-﻿using AIStudio.Tools.ToolCallingSystem;
+﻿using AIStudio.Chat.Charts;
+using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Chat;
 
@@ -42,6 +43,18 @@ public static class StringExtensions
         /// </remarks>
         /// <returns>The text without both, or the very same instance when it holds neither.</returns>
         public string RemoveTextNotMeantForUser() => ToolCallHistoryNote.RemoveNotesWrittenByModel(text.RemoveThinkTags());
+
+        /// <summary>
+        /// The text of an answer as it leaves the chat, e.g., through the clipboard, into a document, or to the model
+        /// with the next message: as the user reads it, and without the anchors of its charts.
+        /// </summary>
+        /// <remarks>
+        /// Only the chat knows the anchors, see ChatChartMarkdown. A document would show them as text, and a model
+        /// which reads them may write one itself. The title and the table of each chart stay.<br/><br/>
+        /// Never write the result back into the answer: the chat would no longer find its charts.
+        /// </remarks>
+        /// <returns>The text without all of these, or the very same instance when it holds none.</returns>
+        public string RemoveTextNotMeantOutsideTheChat() => ChatChartMarkdown.WithoutAnchors(text.RemoveTextNotMeantForUser());
 
         /// <summary>
         /// Shortens a text to the given number of characters, and marks the cut with three dots.

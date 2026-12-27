@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Components;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -57,6 +58,12 @@ public partial class ReviewAttachmentsDialog : MSGComponentBase
     /// </remarks>
     [Parameter]
     public bool CanRemove { get; set; } = true;
+
+    /// <summary>
+    /// What the AI gets of the images of a message which is still being written; null for messages which were sent.
+    /// </summary>
+    [Parameter]
+    public AttachedImageCheck? ImageCheck { get; set; }
 
     [Inject]
     private IDialogService DialogService { get; set; } = null!;
@@ -158,6 +165,25 @@ public partial class ReviewAttachmentsDialog : MSGComponentBase
     };
 
     /// <summary>
+    /// Says what the AI gets of an attached image.
+    /// </summary>
+    /// <remarks>
+    /// The chat keeps the description of an image it sent, see FileAttachment.ProvenanceId. A sent image without one was
+    /// sent as it is, or not at all, and nothing stored tells which.
+    /// </remarks>
+    /// <param name="attachment">The attachment.</param>
+    /// <returns>The notice, or null for any other file, and where nobody knows.</returns>
+    private string? ImageNotice(FileAttachment attachment)
+    {
+        if (!attachment.IsImage)
+            return null;
+
+        return attachment.ProvenanceId is not null && this.ImageCheck?.KeptTextsReachTheAI is not false
+            ? T("The AI gets a description of this image, not the image itself.")
+            : this.ImageCheck?.Notice;
+    }
+
+    /// <summary>
     /// The icon of an attachment, which tells a document the AI loaded from the web and a transcript from a file of the user.
     /// </summary>
     /// <param name="attachment">The attachment.</param>
@@ -215,12 +241,13 @@ public partial class ReviewAttachmentsDialog : MSGComponentBase
 
     private async Task PathsDropped(List<string> paths) => await this.AttachPathsAsync(paths);
 
-    public static async Task<HashSet<FileAttachment>> OpenDialogAsync(IDialogService dialogService, HashSet<FileAttachment> documentPaths, Func<List<string>, Task<IReadOnlyList<FileAttachment>>>? attachPaths = null, Func<bool>? isAttachingUnavailable = null, Func<FileAttachment, string, FileVersion, Task>? keepReadText = null, bool canRemove = true)
+    public static async Task<HashSet<FileAttachment>> OpenDialogAsync(IDialogService dialogService, HashSet<FileAttachment> documentPaths, Func<List<string>, Task<IReadOnlyList<FileAttachment>>>? attachPaths = null, Func<bool>? isAttachingUnavailable = null, Func<FileAttachment, string, FileVersion, Task>? keepReadText = null, bool canRemove = true, AttachedImageCheck? imageCheck = null)
     {
         var dialogParameters = new DialogParameters<ReviewAttachmentsDialog>
         {
             { x => x.DocumentPaths, documentPaths },
             { x => x.CanRemove, canRemove },
+            { x => x.ImageCheck, imageCheck },
         };
 
         if (attachPaths is not null)
@@ -261,6 +288,7 @@ public partial class ReviewAttachmentsDialog : MSGComponentBase
         {
             { x => x.Document, fileAttachment },
             { x => x.KeepReadText, this.KeepReadText },
+            { x => x.ImageCheck, this.ImageCheck },
         };
 
         //

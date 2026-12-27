@@ -1,15 +1,17 @@
+using AIStudio.Chat.Charts;
+
 namespace AIStudio.Chat;
 
 /// <summary>
 /// Cuts the text of a message into the parts the chat renders one by one: Markdown, and the formulas
 /// between $$ or \[ and \] on lines of their own, or in a code block of latex, tex, or math which holds
-/// nothing but a formula, see LatexFormula.
+/// nothing but a formula, see LatexFormula. The chat also gets the charts of an answer, see ChatChartMarkdown.
 /// </summary>
 /// <remarks>
-/// MudMarkdown typesets a formula within a line, between single $, by itself, but shows a formula block
-/// as it is, and MathJax typesets only what the chat hands it as a formula block. A formula block
-/// therefore has to leave the Markdown around it. Inside a code block, $$ is code, not a formula, and a
-/// formula block the model never closed leaves the whole text as Markdown.
+/// MudMarkdown shows a formula block as code, so a formula block has to leave the Markdown around it for
+/// MathJax. A formula within a line stays in the Markdown, no matter whether MudMarkdown or MathJax
+/// sets it, see InlineFormula. Inside a code block, $$ is code, not a formula, and a formula block the
+/// model never closed leaves the whole text as Markdown.
 /// </remarks>
 internal static class MarkdownRenderPlanner
 {
@@ -43,10 +45,23 @@ internal static class MarkdownRenderPlanner
     public static MarkdownRenderPlan Build(string text)
     {
         var normalized = NormalizeMarkdownForRendering(text);
-        if (string.IsNullOrWhiteSpace(normalized))
-            return MarkdownRenderPlan.EMPTY;
+        return string.IsNullOrWhiteSpace(normalized) ? MarkdownRenderPlan.EMPTY : Cut(normalized, findsCharts: true);
+    }
 
-        var normalizedSpan = normalized.AsSpan();
+    /// <summary>
+    /// Cuts a text into Markdown and the formulas between it, without changing the text beforehand. An
+    /// export finds its formulas this way, so that it knows the same ones as the chat, see MarkdownFormulaBlocks.
+    /// </summary>
+    /// <remarks>
+    /// Only the chat shows charts. Everywhere else, the title and the table of a chart are Markdown like any other.
+    /// </remarks>
+    /// <param name="text">The text.</param>
+    /// <returns>The plan. Its parts cover the whole text, except for the markers around the formulas.</returns>
+    public static MarkdownRenderPlan Cut(string text) => Cut(text, findsCharts: false);
+
+    private static MarkdownRenderPlan Cut(string text, bool findsCharts)
+    {
+        var textSpan = text.AsSpan();
         var segments = new List<MarkdownRenderSegment>();
         var activeCodeFenceMarker = '\0';
         var activeMathBlockFenceType = MathBlockFenceType.NONE;
@@ -57,23 +72,23 @@ internal static class MarkdownRenderPlanner
         var codeContentStart = 0;
         var codeFenceLanguage = ReadOnlySpan<char>.Empty;
 
-        for (var lineStart = 0; lineStart < normalizedSpan.Length;)
+        for (var lineStart = 0; lineStart < textSpan.Length;)
         {
             var lineEnd = lineStart;
-            while (lineEnd < normalizedSpan.Length && normalizedSpan[lineEnd] is not '\r' and not '\n')
+            while (lineEnd < textSpan.Length && textSpan[lineEnd] is not '\r' and not '\n')
                 lineEnd++;
 
             var nextLineStart = lineEnd;
-            if (nextLineStart < normalizedSpan.Length)
+            if (nextLineStart < textSpan.Length)
             {
-                if (normalizedSpan[nextLineStart] == '\r')
+                if (textSpan[nextLineStart] == '\r')
                     nextLineStart++;
 
-                if (nextLineStart < normalizedSpan.Length && normalizedSpan[nextLineStart] == '\n')
+                if (nextLineStart < textSpan.Length && textSpan[nextLineStart] == '\n')
                     nextLineStart++;
             }
 
-            var trimmedLine = TrimWhitespace(normalizedSpan[lineStart..lineEnd]);
+            var trimmedLine = TrimWhitespace(textSpan[lineStart..lineEnd]);
             var wasInCodeBlock = activeCodeFenceMarker != '\0';
             if (activeMathBlockFenceType is MathBlockFenceType.NONE && TryUpdateCodeFenceState(trimmedLine, ref activeCodeFenceMarker))
             {
@@ -83,7 +98,7 @@ internal static class MarkdownRenderPlanner
                     codeContentStart = nextLineStart;
                     codeFenceLanguage = FenceLanguageOf(trimmedLine);
                 }
-                else if (activeCodeFenceMarker == '\0' && LatexFormula.TryFind(codeFenceLanguage, normalizedSpan[codeContentStart..lineStart], out var formula))
+                else if (activeCodeFenceMarker == '\0' && LatexFormula.TryFind(codeFenceLanguage, textSpan[codeContentStart..lineStart], out var formula))
                 {
                     var (formulaStart, formulaLength) = formula.GetOffsetAndLength(lineStart - codeContentStart);
                     AddMarkdownSegment(markdownSegmentStart, codeFenceStart);
@@ -98,6 +113,18 @@ internal static class MarkdownRenderPlanner
             if (activeCodeFenceMarker != '\0')
             {
                 lineStart = nextLineStart;
+                continue;
+            }
+
+            if (findsCharts
+                && activeMathBlockFenceType is MathBlockFenceType.NONE
+                && ChatChartMarkdown.TryReadAnchor(trimmedLine, out var chartId)
+                && TryFindChartTable(textSpan, nextLineStart, out var tableStart, out var tableEnd, out var afterTable))
+            {
+                AddMarkdownSegment(markdownSegmentStart, lineStart);
+                segments.Add(new(MarkdownRenderSegmentType.CHART, tableStart, tableEnd - tableStart, lineStart, chartId, nextLineStart));
+                markdownSegmentStart = afterTable;
+                lineStart = afterTable;
                 continue;
             }
 
@@ -123,14 +150,14 @@ internal static class MarkdownRenderPlanner
             }
             else if (activeMathBlockFenceType is MathBlockFenceType.DOLLAR && trimmedLine.SequenceEqual(MATH_BLOCK_MARKER_DOLLAR.AsSpan()))
             {
-                segments.Add(MathSegment(normalizedSpan, mathContentStart, lineStart, mathBlockStart));
+                segments.Add(MathSegment(textSpan, mathContentStart, lineStart, mathBlockStart));
 
                 markdownSegmentStart = nextLineStart;
                 activeMathBlockFenceType = MathBlockFenceType.NONE;
             }
             else if (activeMathBlockFenceType is MathBlockFenceType.BRACKET && trimmedLine.SequenceEqual(MATH_BLOCK_MARKER_BRACKET_CLOSE.AsSpan()))
             {
-                segments.Add(MathSegment(normalizedSpan, mathContentStart, lineStart, mathBlockStart));
+                segments.Add(MathSegment(textSpan, mathContentStart, lineStart, mathBlockStart));
 
                 markdownSegmentStart = nextLineStart;
                 activeMathBlockFenceType = MathBlockFenceType.NONE;
@@ -140,13 +167,13 @@ internal static class MarkdownRenderPlanner
         }
 
         if (activeMathBlockFenceType is not MathBlockFenceType.NONE)
-            return new(normalized, [new(MarkdownRenderSegmentType.MARKDOWN, 0, normalized.Length, 0)]);
+            return new(text, [new(MarkdownRenderSegmentType.MARKDOWN, 0, text.Length, 0)]);
 
-        AddMarkdownSegment(markdownSegmentStart, normalized.Length);
+        AddMarkdownSegment(markdownSegmentStart, text.Length);
         if (segments.Count == 0)
-            segments.Add(new(MarkdownRenderSegmentType.MARKDOWN, 0, normalized.Length, 0));
+            segments.Add(new(MarkdownRenderSegmentType.MARKDOWN, 0, text.Length, 0));
 
-        return new(normalized, segments);
+        return new(text, segments);
 
         void AddMarkdownSegment(int start, int end)
         {
@@ -185,6 +212,12 @@ internal static class MarkdownRenderPlanner
             start++;
 
         content = content[start..];
+
+        // An answer which starts with a chart starts with its anchor, which is an HTML comment, but no HTML:
+        var firstLineEnd = content.IndexOfAny('\r', '\n');
+        if (ChatChartMarkdown.TryReadAnchor(firstLineEnd < 0 ? content : content[..firstLineEnd], out _))
+            return false;
+
         if (!content.StartsWith(HTML_START_TAG.AsSpan(), StringComparison.Ordinal))
             return false;
 
@@ -196,7 +229,7 @@ internal static class MarkdownRenderPlanner
                || content.IndexOf(HTML_SELF_CLOSING_TAG.AsSpan(), StringComparison.Ordinal) >= 0;
     }
 
-    private static bool TryUpdateCodeFenceState(ReadOnlySpan<char> trimmedLine, ref char activeCodeFenceMarker)
+    internal static bool TryUpdateCodeFenceState(ReadOnlySpan<char> trimmedLine, ref char activeCodeFenceMarker)
     {
         var fenceMarker = '\0';
         if (trimmedLine.StartsWith(CODE_FENCE_MARKER_BACKTICK.AsSpan(), StringComparison.Ordinal))
@@ -241,6 +274,57 @@ internal static class MarkdownRenderPlanner
             end++;
 
         return info[..end];
+    }
+
+    /// <summary>
+    /// Finds the table of a chart below its anchor, see ChatChartMarkdown.ToMarkdown: a few lines with the
+    /// title, then the rows of the table, each starting with a pipe.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="searchStart">Where the line after the anchor starts.</param>
+    /// <param name="tableStart">Where the first row of the table starts.</param>
+    /// <param name="tableEnd">Where the last row of the table ends, before its line break.</param>
+    /// <param name="afterTable">Where the line after the table starts.</param>
+    /// <returns>Whether a table of at least a header and its separator follows the anchor.</returns>
+    private static bool TryFindChartTable(ReadOnlySpan<char> text, int searchStart, out int tableStart, out int tableEnd, out int afterTable)
+    {
+        const int MAX_LINES_BEFORE_TABLE = 3;
+
+        tableStart = -1;
+        tableEnd = -1;
+        afterTable = -1;
+        var linesBeforeTable = 0;
+        var tableRows = 0;
+        for (var lineStart = searchStart; lineStart < text.Length;)
+        {
+            var lineEnd = lineStart;
+            while (lineEnd < text.Length && text[lineEnd] is not '\r' and not '\n')
+                lineEnd++;
+
+            var nextLineStart = lineEnd;
+            if (nextLineStart < text.Length && text[nextLineStart] == '\r')
+                nextLineStart++;
+
+            if (nextLineStart < text.Length && text[nextLineStart] == '\n')
+                nextLineStart++;
+
+            var isTableRow = TrimWhitespace(text[lineStart..lineEnd]).StartsWith('|');
+            if (isTableRow)
+            {
+                if (tableRows == 0)
+                    tableStart = lineStart;
+
+                tableRows++;
+                tableEnd = lineEnd;
+                afterTable = nextLineStart;
+            }
+            else if (tableRows > 0 || ++linesBeforeTable > MAX_LINES_BEFORE_TABLE)
+                break;
+
+            lineStart = nextLineStart;
+        }
+
+        return tableRows >= 2;
     }
 
     /// <summary>

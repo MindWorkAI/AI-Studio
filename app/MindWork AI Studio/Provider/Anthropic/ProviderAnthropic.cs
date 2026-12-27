@@ -15,6 +15,18 @@ namespace AIStudio.Provider.Anthropic;
 public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, new Uri("https://api.anthropic.com/v1/"), ExternalHttpTrustPolicy.SYSTEM_TRUST_ONLY, LOGGER)
 {
     private static readonly ILogger<ProviderAnthropic> LOGGER = Program.LOGGER_FACTORY.CreateLogger<ProviderAnthropic>();
+
+    /// <summary>
+    /// How long an answer may get, as long as the additional API parameters of the provider say nothing else.
+    /// </summary>
+    /// <remarks>
+    /// Anthropic requires a limit for every request, and the thinking of the model counts towards it. Every model which
+    /// Anthropic itself still serves accepts this value; Claude Opus 4.5 and Claude Haiku 4.5 accept no more. Only the
+    /// tokens which a model really writes are charged. See https://platform.claude.com/docs/en/about-claude/models/overview,
+    /// read on 2026-12-26.
+    /// </remarks>
+    private const int DEFAULT_MAX_TOKENS = 64_000;
+
     #region Implementation of IProvider
 
     /// <inheritdoc />
@@ -36,7 +48,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
         
         // Parse the API parameters:
         var apiParameters = this.ParseAdditionalApiParameters("system");
-        var maxTokens = 4_096;
+        var maxTokens = DEFAULT_MAX_TOKENS;
         if (TryPopIntParameter(apiParameters, "max_tokens", out var parsedMaxTokens))
             maxTokens = parsedMaxTokens;
 
@@ -83,9 +95,9 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
         currentAssistantContent?.BeginToolRun();
 
         var providerSettings = this.CreateSettingsProvider(chatModel);
-        var runnableTools = toolRegistry is null
-            ? []
-            : await toolRegistry.GetRunnableToolsAsync(new ToolResolutionContext
+        var offer = toolRegistry is null
+            ? ToolOffer.EMPTY
+            : await toolRegistry.GetOfferAsync(new ToolResolutionContext
                 {
                     Provider = providerSettings,
                     Component = chatThread.RuntimeComponent,
@@ -93,17 +105,17 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
                     ChatThread = chatThread,
                 }, chatThread.RuntimeSelectedToolIds, chatThread.MayRunTools(settingsManager), token);
 
-        var systemPrompt = chatThread.PrepareSystemPrompt(settingsManager, runnableTools.Select(x => x.Definition));
-        if (toolExecutor is not null && runnableTools.Count > 0)
+        var systemPrompt = chatThread.PrepareSystemPrompt(settingsManager, offer.ToolsAtStart.Select(x => x.Definition));
+        if (toolExecutor is not null && !offer.IsEmpty)
         {
-            var adapter = new AnthropicToolCallingAdapter(chatModel, [..messages], systemPrompt, maxTokens, apiParameters, runnableTools,
-                (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestToken));
+            var adapter = new AnthropicToolCallingAdapter(chatModel, providerSettings.GetModelProfile(), [..messages], systemPrompt, maxTokens, apiParameters, offer,
+                (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestToken), LOGGER);
 
             var loop = Program.SERVICE_PROVIDER.GetRequiredService<IToolCallingLoop>();
             var loopContext = new ToolCallingLoopContext
             {
                 ChatThread = chatThread,
-                RunnableTools = runnableTools,
+                Offer = offer,
                 ToolExecutor = toolExecutor,
                 Provider = this,
                 ProviderSettings = this.CreateSettingsProvider(chatModel),
@@ -201,27 +213,20 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
     /// <inheritdoc />
     public override async Task<ModelLoadResult> GetTextModels(string? apiKeyProvisional = null, CancellationToken token = default)
     {
-        var additionalModels = new[]
-        {
-            new Model("claude-opus-4-0", "Claude Opus 4.0 (Latest)"),
-            new Model("claude-sonnet-4-0", "Claude Sonnet 4.0 (Latest)"),
-            new Model("claude-3-7-sonnet-latest", "Claude 3.7 Sonnet (Latest)"),
-            new Model("claude-3-5-sonnet-latest", "Claude 3.5 Sonnet (Latest)"),
-            new Model("claude-3-5-haiku-latest", "Claude 3.5 Haiku (Latest)"),
-            new Model("claude-3-opus-latest", "Claude 3 Opus (Latest)"),
-        };
-        
         var result = await this.LoadModels(SecretStoreType.LLM_PROVIDER, apiKeyProvisional, token);
         return result with
         {
             //
-            // The API is the authority: when it reports a model we also keep as a fallback above,
-            // its entry comes first and the fallback is dropped. What it reports is asked about
-            // first, though -- the route says nothing about what a model is made for, and Claude
-            // has not always been only something to talk to. The six above skip that question
-            // because they are not a catalog: every one of them was picked by hand.
+            // What the API reports is the whole list: every model Anthropic still serves, deprecated
+            // ones included, and none it retired, see https://platform.claude.com/docs/en/api/models/list,
+            // read on 2026-12-26. So never add a model by hand here. Before a request, AI Studio
+            // looks the selected model up in this list, and a retired one would pass that check, only
+            // to fail at Anthropic.
             //
-            Models = [..result.Models.Where(model => model.IsChatModel(this.Provider)).Concat(additionalModels).DistinctBy(x => x.Id).OrderBy(x => x.Id, Model.ID_ORDER)]
+            // The models are still asked what they are made for: the route says nothing about that,
+            // and Claude has not always been only something to talk to.
+            //
+            Models = [..result.Models.Where(model => model.IsChatModel(this.Provider))]
         };
     }
 

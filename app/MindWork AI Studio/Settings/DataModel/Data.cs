@@ -228,6 +228,11 @@ public sealed class Data
     /// Gets the managed settings of the AI task which fills document templates.
     /// </summary>
     public DataDocumentTemplateFilling DocumentTemplateFilling { get; set; } = new(x => x.DocumentTemplateFilling);
+
+    /// <summary>
+    /// Gets the managed settings of the AI task which describes images.
+    /// </summary>
+    public DataImageDescription ImageDescription { get; set; } = new(x => x.ImageDescription);
     
     public DataAgenda Agenda { get; set; } = new(x => x.Agenda);
     

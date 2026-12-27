@@ -18,10 +18,12 @@ internal static class SwotAnalysisMarkdownFormatter
         var markdown = new StringBuilder();
 
         AppendHeading(markdown, result.MatrixHeading);
-        markdown.AppendLineLF($"| | {EscapeTableCell(result.PositiveLabel)} | {EscapeTableCell(result.NegativeLabel)} |");
-        markdown.AppendLineLF("|---|---|---|");
-        markdown.AppendLineLF($"| **{EscapeTableCell(result.InternalLabel)}** | {FormatCategoryCell(result.Strengths)} | {FormatCategoryCell(result.Weaknesses)} |");
-        markdown.AppendLineLF($"| **{EscapeTableCell(result.ExternalLabel)}** | {FormatCategoryCell(result.Opportunities)} | {FormatCategoryCell(result.Threats)} |");
+        MarkdownTable.Append(markdown,
+            [string.Empty, MarkdownTable.EscapeCell(result.PositiveLabel), MarkdownTable.EscapeCell(result.NegativeLabel)],
+            [
+                [$"**{MarkdownTable.EscapeCell(result.InternalLabel)}**", FormatCategoryCell(result.Strengths), FormatCategoryCell(result.Weaknesses)],
+                [$"**{MarkdownTable.EscapeCell(result.ExternalLabel)}**", FormatCategoryCell(result.Opportunities), FormatCategoryCell(result.Threats)],
+            ]);
         markdown.AppendLineLF();
 
         AppendHeading(markdown, result.OverallAssessment.Label);
@@ -75,16 +77,9 @@ internal static class SwotAnalysisMarkdownFormatter
     private static string FormatCategoryCell(SwotCategory category)
     {
         var content = category.Findings.Count == 0
-            ? EscapeTableCell(category.EmptyMessage)
-            : string.Join("; ", category.Findings.Select(finding => EscapeTableCell(finding.Summary)));
+            ? MarkdownTable.EscapeCell(category.EmptyMessage)
+            : string.Join("; ", category.Findings.Select(finding => MarkdownTable.EscapeCell(finding.Summary)));
 
-        return $"**{EscapeTableCell(category.Label)}:** {content}";
+        return $"**{MarkdownTable.EscapeCell(category.Label)}:** {content}";
     }
-
-    private static string EscapeTableCell(string value) => value
-        .Replace("\\", "\\\\", StringComparison.Ordinal)
-        .Replace("|", "\\|", StringComparison.Ordinal)
-        .Replace('\r', ' ')
-        .Replace('\n', ' ')
-        .Trim();
 }

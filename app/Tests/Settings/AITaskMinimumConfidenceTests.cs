@@ -80,6 +80,15 @@ public sealed class AITaskMinimumConfidenceTests
         Assert.That(AIStudio.Tools.ComponentsExtensions.MinimumConfidence(AIStudio.Tools.Components.AI_TASK_DOCUMENT_TEMPLATE_FILLING, settingsManager), Is.EqualTo(ConfidenceLevel.HIGH), "The filling of templates has no preselection switch, so nothing may turn its minimum off.");
     }
 
+    [Test]
+    public void TheImageDescriptionAlwaysAppliesItsMinimum()
+    {
+        var settingsManager = CreateSettingsManager();
+        settingsManager.ConfigurationData.ImageDescription.MinimumProviderConfidence = ConfidenceLevel.HIGH;
+
+        Assert.That(AIStudio.Tools.ComponentsExtensions.MinimumConfidence(AIStudio.Tools.Components.AI_TASK_IMAGE_DESCRIPTION, settingsManager), Is.EqualTo(ConfidenceLevel.HIGH), "The description of images has no preselection switch, so nothing may turn its minimum off.");
+    }
+
     private static void AssertMinimumFollowsPreselection(SettingsManager settingsManager, AIStudio.Tools.Components component, Action<bool> setPreselection)
     {
         setPreselection(false);

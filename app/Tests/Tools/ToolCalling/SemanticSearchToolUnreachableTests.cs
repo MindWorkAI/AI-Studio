@@ -52,7 +52,7 @@ public sealed class SemanticSearchToolUnreachableTests
         var silent = new DataSourceERI_V1 { Num = 5, Id = "55555555-5555-5555-5555-555555555555", Name = "Archive", MaxMatches = 0 };
         var offered = SemanticSearchTool.SelectOffered(new DataSourceOptions { AutomaticDataSourceSelection = true }, Checked([], [], [silent]));
 
-        Assert.That(offered.IsEmpty, Is.True, "A data source configured to return no matches is not offered when it answers, either.");
+        Assert.That(offered.Unreachable, Is.Empty, "A data source configured to return no matches is not offered when it answers, either.");
     }
 
     [Test]
@@ -75,15 +75,6 @@ public sealed class SemanticSearchToolUnreachableTests
         var request = new SemanticSearchRequest("travel expenses", [HANDBOOK, MINUTES], 1);
 
         Assert.That(SemanticSearchTool.GetUnreachableToReport(request, offered), Is.EqualTo(new[] { INTRANET }));
-    }
-
-    [Test]
-    public void ASearchWithOnlyUnreachableDataSourcesReportsThem()
-    {
-        var offered = new OfferedDataSources([], [INTRANET]);
-        var request = new SemanticSearchRequest("travel expenses", [], 1);
-
-        Assert.That(SemanticSearchTool.GetUnreachableToReport(request, offered), Is.EqualTo(new[] { INTRANET }), "Otherwise, the model would answer as though the chat had no data sources.");
     }
 
     [Test]

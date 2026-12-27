@@ -262,6 +262,12 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: show prompt-injection alert dialogs?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.ShowPromptInjectionAlert, this.Id, settingsTable, dryRun);
 
+        // Config: list possible prompt injections below answers?
+        ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.ShowPromptInjectionsBelowAnswers, this.Id, settingsTable, dryRun);
+
+        // Config: how does the AI get images?
+        ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.ImageInputMode, this.Id, settingsTable, dryRun);
+
         // Config: show built-in introduction on the home page?
         ManagedConfiguration.TryProcessConfiguration(x => x.App, x => x.ShowIntroduction, this.Id, settingsTable, dryRun);
 
@@ -376,6 +382,9 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         // Config: may the user allow a tool which needs confirmation for a whole chat?
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.AllowApprovingToolsForWholeChat, this.Id, settingsTable, dryRun);
 
+        // Config: does the AI search its tools when there are too many for its context window?
+        ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.UseToolSearch, this.Id, settingsTable, dryRun);
+
         // Config: which tool collections require confirmation; the user decides the collections it leaves out
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.ToolApprovalByToolId, this.Id, settingsTable, dryRun);
 
@@ -484,6 +493,10 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.UnfilledFields, this.Id, settingsTable, dryRun);
         ManagedConfiguration.TryProcessConfiguration(x => x.DocumentTemplateFilling, x => x.AdaptContent, this.Id, settingsTable, dryRun);
+
+        // Config: describing images
+        ManagedConfiguration.TryProcessConfiguration(x => x.ImageDescription, x => x.PreselectedProvider, Guid.Empty, this.Id, settingsTable, dryRun);
+        ManagedConfiguration.TryProcessConfiguration(x => x.ImageDescription, x => x.MinimumProviderConfidence, this.Id, settingsTable, dryRun);
 
         // Config: enterprise-managed approvals for assistant plugins
         this.TryProcessEnterpriseApprovedAssistantPlugins(settingsTable, dryRun);

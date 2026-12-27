@@ -101,7 +101,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
                     return shouldTryOsSso;
                 },
                 validateMediaType: mediaType => contentKind = WebContentTypeClassifier.Classify(mediaType) ??
-                    throw new InvalidOperationException($"Unsupported content type '{mediaType}'. Only HTML pages and text formats such as plain text, JSON, XML, or CSV are supported."),
+                    throw new WebPageUnsupportedContentTypeException($"Unsupported content type '{mediaType}'. Only HTML pages and text formats such as plain text, JSON, XML, or CSV are supported."),
                 documentDownload: documentDownload,
                 token: token);
         }

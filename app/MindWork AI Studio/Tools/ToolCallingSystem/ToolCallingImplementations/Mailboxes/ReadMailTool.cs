@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tools.Databases.IndexStore;
 using AIStudio.Tools.Mail;
@@ -123,22 +124,49 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     /// </remarks>
     public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
+        this.CheckMailboxes(context.ProviderConfidence);
         var request = ReadRequest(arguments);
-        var reading = await retrievalService.ReadAsync(context.ProviderConfidence, request.MailId, token);
-        return DescribeReading(reading, request, context.TimeZone);
+        return DescribeReading(await this.FindMailAsync(context.ProviderConfidence, request, token), request, context.TimeZone);
     }
+
+    /// <summary>
+    /// Checks again that the chat may read a mailbox.
+    /// </summary>
+    /// <remarks>
+    /// Rounds may have passed since the tool was offered. Meanwhile, the user may have lowered the confidence of a provider
+    /// or removed a mailbox.
+    /// </remarks>
+    /// <param name="providerConfidence">The confidence of the provider the call came from.</param>
+    /// <exception cref="ToolExecutionBlockedException">The chat may read no mailbox.</exception>
+    private void CheckMailboxes(ConfidenceLevel providerConfidence)
+    {
+        if (retrievalService.GetReadableMailboxes(providerConfidence).Count == 0)
+            throw new ToolExecutionBlockedException(TB("No mailbox can be read in this chat right now."));
+    }
+
+    /// <summary>
+    /// Finds the mail to read in the mailboxes the chat may read.
+    /// </summary>
+    /// <param name="providerConfidence">The confidence of the provider the call came from.</param>
+    /// <param name="request">The reading, as ReadRequest read it.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The mail.</returns>
+    /// <exception cref="ArgumentException">None of these mailboxes holds the mail.</exception>
+    private async Task<MailReading> FindMailAsync(ConfidenceLevel providerConfidence, ReadMailRequest request, CancellationToken token) =>
+        await retrievalService.ReadAsync(providerConfidence, request.MailId, token)
+            ?? throw new ArgumentException($"Argument '{MAIL_ID_ARGUMENT}' names no mail in the mailboxes you may read. Take the mail_id from a result of search_mails. A mail which was deleted, or moved out of the folders AI Studio indexes, cannot be read any more.");
 
     /// <summary>
     /// Says what reading a mail is about to do, for the user who confirms it.
     /// </summary>
-    /// <param name="reading">The mail, or null when the mailboxes the chat may read hold none with its id.</param>
+    /// <param name="reading">The mail.</param>
     /// <param name="request">The reading, as ReadRequest read it.</param>
     /// <param name="timeZone">The time zone of the user, in which the point in time is shown.</param>
-    /// <exception cref="ArgumentException">The mail has no attachment with the number the model asked for.</exception>
-    internal static ToolCallDescription DescribeReading(MailReading? reading, ReadMailRequest request, TimeZoneInfo timeZone)
+    /// <exception cref="ArgumentException">The mail has no attachment with the number the model asked for, or not as many pages.</exception>
+    internal static ToolCallDescription DescribeReading(MailReading reading, ReadMailRequest request, TimeZoneInfo timeZone)
     {
-        if (reading is null)
-            return new([new ToolCallSentence(TB("The AI wants to read a mail which AI Studio cannot find in the mailboxes of this chat, so the tool will refuse the call."))]);
+        var part = SelectPart(reading.Mail, request.AttachmentNumber);
+        _ = CheckPage(request, TextOf(part));
 
         var mailbox = ToolCallValue.Of(reading.Mailbox.Name);
         var received = MailCallSentences.DateAndTime(reading.Summary.ReceivedAtUtc, timeZone);
@@ -154,12 +182,9 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
         ];
 
         if (request.AttachmentNumber is { } attachmentNumber)
-        {
-            var attachment = SelectPart(reading.Mail, attachmentNumber);
-            sentences.Add(string.IsNullOrWhiteSpace(attachment?.Name)
+            sentences.Add(string.IsNullOrWhiteSpace(part?.Name)
                 ? new(TB("Instead of the text of the mail, the AI wants to read its attachment number {0}."), [ToolCallValue.Of(attachmentNumber)])
-                : new(TB("Instead of the text of the mail, the AI wants to read its attachment '{0}'."), [ToolCallValue.Of(attachment.Name)]));
-        }
+                : new(TB("Instead of the text of the mail, the AI wants to read its attachment '{0}'."), [ToolCallValue.Of(part.Name)]));
 
         if (request.IncludeHeaders)
             sentences.Add(new(TB("The AI also wants to read the complete header block of the mail.")));
@@ -172,25 +197,15 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        //
-        // Rounds may have passed since the tool was offered. Meanwhile, the user may have lowered
-        // the confidence of a provider or removed a mailbox, so the reading checks again:
-        //
-        if (retrievalService.GetReadableMailboxes(context.ProviderConfidence).Count == 0)
-            throw new ToolExecutionBlockedException(TB("No mailbox can be read in this chat right now."));
-
+        this.CheckMailboxes(context.ProviderConfidence);
         var request = ReadRequest(arguments);
-        var reading = await retrievalService.ReadAsync(context.ProviderConfidence, request.MailId, token)
-            ?? throw new ArgumentException($"Argument '{MAIL_ID_ARGUMENT}' names no mail in the mailboxes you may read. Take the mail_id from a result of search_mails. A mail which was deleted, or moved out of the folders AI Studio indexes, cannot be read any more.");
-
+        var reading = await this.FindMailAsync(context.ProviderConfidence, request, token);
         var part = SelectPart(reading.Mail, request.AttachmentNumber);
-        var partText = part is { TextState: MailPartTextState.EXTRACTED } ? part.Text ?? string.Empty : string.Empty;
-        var lastPage = GetLastPage(partText, MAX_PAGE_CHARACTERS);
-        if (request.Page > lastPage)
-            throw new ArgumentException($"Argument '{PAGE_ARGUMENT}' must be at most {lastPage} for this {(request.AttachmentNumber is null ? "mail" : "attachment")}, but was {request.Page}. Leave it out to get the first page.");
+        var partText = TextOf(part);
+        var lastPage = CheckPage(request, partText);
 
         var timeZone = TimeZoneInfo.Local;
-        var description = await this.DescribeAsync(reading, request, GetPage(partText, request.Page, MAX_PAGE_CHARACTERS), part, lastPage, timeZone);
+        var description = await this.DescribeAsync(reading, request, GetPage(partText, request.Page, MAX_PAGE_CHARACTERS), part, lastPage, timeZone, context.PromptInjectionScope);
 
         logger.LogInformation(
             "Read a mail. ToolCallId={ToolCallId}, MailboxName='{MailboxName}', MailboxId={MailboxId}, Attachment={Attachment}, Page={Page}, LastPage={LastPage}, IncludeHeaders={IncludeHeaders}",
@@ -256,6 +271,27 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     }
 
     /// <summary>
+    /// The text of a part of the mail; empty when AI Studio could extract none.
+    /// </summary>
+    /// <param name="part">The part, or null when the mail has no text at all.</param>
+    private static string TextOf(MailPartRecord? part) => part is { TextState: MailPartTextState.EXTRACTED } ? part.Text ?? string.Empty : string.Empty;
+
+    /// <summary>
+    /// Checks that the text has the page the model asked for.
+    /// </summary>
+    /// <param name="request">The reading, as ReadRequest read it.</param>
+    /// <param name="partText">The whole text of the part to read.</param>
+    /// <returns>How many pages the text fills.</returns>
+    /// <exception cref="ArgumentException">The text ends before that page.</exception>
+    private static int CheckPage(ReadMailRequest request, string partText)
+    {
+        var lastPage = GetLastPage(partText, MAX_PAGE_CHARACTERS);
+        return request.Page <= lastPage
+            ? lastPage
+            : throw new ArgumentException($"Argument '{PAGE_ARGUMENT}' must be at most {lastPage} for this {(request.AttachmentNumber is null ? "mail" : "attachment")}, but was {request.Page}. Leave it out to get the first page.");
+    }
+
+    /// <summary>
     /// How many pages a text fills. An empty text still has one page, which is empty.
     /// </summary>
     internal static int GetLastPage(string text, int pageSize) => Math.Max(1, (int)(((long)text.Length + pageSize - 1) / pageSize));
@@ -292,7 +328,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     /// Builds the result of a reading, with every text of the mail filtered for prompt injections in
     /// one request, and what the user reads of it under the source of the mail.
     /// </summary>
-    private async Task<MailReadingResult> DescribeAsync(MailReading reading, ReadMailRequest request, string pageText, MailPartRecord? part, int lastPage, TimeZoneInfo timeZone)
+    private async Task<MailReadingResult> DescribeAsync(MailReading reading, ReadMailRequest request, string pageText, MailPartRecord? part, int lastPage, TimeZoneInfo timeZone, PromptInjectionReportingScope? reportingScope)
     {
         var mailbox = reading.Mailbox;
         var summary = reading.Summary;
@@ -303,18 +339,20 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
 
         var texts = new MailTexts();
         var subject = texts.Add(string.IsNullOrWhiteSpace(summary.Subject) ? MailToolResults.NO_SUBJECT : summary.Subject, mailbox);
-        var senderName = texts.Add(MailToolResults.GetSenderName(sender), mailbox);
+        var senderName = texts.AddName(MailToolResults.GetSenderName(sender), mailbox);
         var addressLists = new[] { MailAddressRole.FROM, MailAddressRole.SENDER, MailAddressRole.REPLY_TO, MailAddressRole.TO, MailAddressRole.CC, MailAddressRole.BCC }
             .Select(role => (Role: role, Addresses: addresses.Where(address => address.Role == role).ToList()))
             .Where(list => list.Addresses.Count > 0)
-            .Select(list => (list.Role, Indices: list.Addresses.Take(MAX_LISTED_ADDRESSES).Select(address => texts.Add(MailToolResults.FormatAddress(address), mailbox)).ToList(), MoreCount: Math.Max(0, list.Addresses.Count - MAX_LISTED_ADDRESSES)))
+            .Select(list => (list.Role, Indices: list.Addresses.Take(MAX_LISTED_ADDRESSES).Select(address => texts.AddName(MailToolResults.FormatAddress(address), mailbox)).ToList(), MoreCount: Math.Max(0, list.Addresses.Count - MAX_LISTED_ADDRESSES)))
             .ToList();
 
-        var folders = summary.FolderPaths.Select(folder => texts.Add(folder, mailbox)).ToList();
-        var attachmentNames = attachments.Select(attachment => texts.Add(attachment.Name, mailbox)).ToList();
+        var folders = summary.FolderPaths.Select(folder => texts.AddName(folder, mailbox)).ToList();
+        var attachmentNames = attachments.Select(attachment => texts.AddName(attachment.Name, mailbox)).ToList();
         var text = texts.Add(pageText, mailbox);
-        int? headerBlock = headers is null ? null : texts.Add(headers.Shorten(MAX_HEADER_CHARACTERS), mailbox);
-        await texts.SanitizeAsync(guardService);
+
+        // Mostly addresses, and each header is a line of its own, which is how the filter reads names:
+        int? headerBlock = headers is null ? null : texts.AddName(headers.Shorten(MAX_HEADER_CHARACTERS), mailbox);
+        await texts.SanitizeAsync(guardService, reportingScope);
 
         var json = new JsonObject
         {

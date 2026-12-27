@@ -3,6 +3,7 @@ using AIStudio.Tools.Word;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
+using M = DocumentFormat.OpenXml.Math;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tests.Tools.Word;
@@ -102,6 +103,18 @@ public sealed class WordLayoutEstimateTests
         {
             Assert.That(lines, Is.GreaterThan(1));
             Assert.That(this.estimate.HeightOf(paragraph, WIDTH), Is.EqualTo((int)(lines * FONT_SIZE * 10 * WordLayoutEstimate.LINE_HEIGHT)), "Single spacing takes a little more than the font size per line.");
+        }
+    }
+
+    [Test]
+    public void AFormulaTakesTheRowsItStacks()
+    {
+        var fraction = new M.Fraction(new M.Numerator(new M.Run(new M.Text("a"))), new M.Denominator(new M.Run(new M.Text("b"))));
+        var paragraph = new W.Paragraph(new W.ParagraphProperties { ParagraphStyleId = new W.ParagraphStyleId { Val = EXACT_STYLE_ID } }, new M.Paragraph(new M.OfficeMath(fraction)));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(WordLayoutEstimate.IsEmptyParagraph(paragraph), Is.False);
+            Assert.That(this.estimate.HeightOf(paragraph, WIDTH), Is.EqualTo(SPACE_BEFORE + 2 * EXACT_LINE + SPACE_AFTER));
         }
     }
 

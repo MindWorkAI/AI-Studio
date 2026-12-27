@@ -3,6 +3,8 @@ using AIStudio.AIOperations.ConversationSummary;
 using AIStudio.AIOperations.DataSourceChoice;
 using AIStudio.AIOperations.DocumentStructureAnalysis;
 using AIStudio.AIOperations.DocumentTemplateFilling;
+using AIStudio.AIOperations.ImageDescription;
+using AIStudio.AIOperations.ImageQuestion;
 using AIStudio.AIOperations.PluginAudit;
 using AIStudio.AIOperations.RetrievalContextValidation;
 using AIStudio.AIOperations.TextContentCleaning;
@@ -21,6 +23,8 @@ using AIStudio.Tools.AIJobs;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.DocumentTemplateFilling;
+using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
@@ -29,7 +33,9 @@ using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
@@ -37,6 +43,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.SearXNG;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.Staan;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.Tavily;
+using AIStudio.Tools.ToolCallingSystem.ToolSearch;
 using AIStudio.Tools.Web;
 
 using Microsoft.AspNetCore.Components.Server.Circuits;
@@ -221,6 +228,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IWebSearchBackend, TavilySearchBackend>();
         builder.Services.AddSingleton<IToolImplementation, WebSearchTool>();
         builder.Services.AddSingleton<IToolImplementation, SemanticSearchTool>();
+        builder.Services.AddSingleton<IToolImplementation, AskAboutAttachedImageTool>();
         builder.Services.AddSingleton<IToolImplementation, SearchMailsTool>();
         builder.Services.AddSingleton<IToolImplementation, ReadMailTool>();
         builder.Services.AddSingleton<IToolImplementation, CountMailsTool>();
@@ -229,11 +237,21 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, CalculateTool>();
         builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
+        builder.Services.AddSingleton<IToolImplementation, RenderChartTool>();
         builder.Services.AddSingleton<IToolImplementation, FindFilesTool>();
         builder.Services.AddSingleton<IToolImplementation, GetFileOutlineTool>();
         builder.Services.AddSingleton<IToolImplementation, ReadFileTool>();
         builder.Services.AddSingleton<IToolImplementation, SearchInFileTool>();
+        builder.Services.AddSingleton<IToolImplementation, ReadImageTool>();
+        builder.Services.AddSingleton<IToolImplementation, TranscribeMediaTool>();
         builder.Services.AddSingleton<IToolCollection, FilesToolCollection>();
+        builder.Services.AddSingleton(_ => WriteFolder.FindDefault(runtimeInfo.LinuxPackageType));
+        builder.Services.AddSingleton<IToolImplementation, WriteFileTool>();
+        builder.Services.AddSingleton<IToolImplementation, CreateDocumentTool>();
+        builder.Services.AddSingleton<IToolImplementation, CreateTableTool>();
+        builder.Services.AddSingleton<IToolCollection, FileWritingToolCollection>();
+        builder.Services.AddSingleton<IToolImplementation, DescribeDocumentTemplateTool>();
+        builder.Services.AddSingleton<IToolImplementation, SearchToolsTool>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();
         builder.Services.AddSingleton<ToolExecutor>();
@@ -249,6 +267,7 @@ internal sealed class Program
         builder.Services.AddSingleton<VoiceRecordingAvailabilityService>();
         builder.Services.AddSingleton<GlobalShortcutService>();
         builder.Services.AddSingleton<MediaTranscriptionService>();
+        builder.Services.AddSingleton<FileTranscriptService>();
         builder.Services.AddSingleton<ConversationTokenCounter>();
         builder.Services.AddSingleton<ChatCompressionService>();
         builder.Services.AddSingleton<VisualBriefingArtifactService>();
@@ -293,7 +312,15 @@ internal sealed class Program
         builder.Services.AddSingleton<PluginAuditOperation>();
         builder.Services.AddSingleton<ConversationSummaryOperation>();
         builder.Services.AddSingleton<DocumentStructureAnalysisOperation>();
+        builder.Services.AddSingleton<IAIOperation<DocumentStructureAnalysisRequest, DocumentStructureAnalysisResult>>(services => services.GetRequiredService<DocumentStructureAnalysisOperation>());
         builder.Services.AddSingleton<DocumentTemplateFillingOperation>();
+        builder.Services.AddSingleton<IAIOperation<DocumentTemplateFillingRequest, DocumentTemplateFillingResult>>(services => services.GetRequiredService<DocumentTemplateFillingOperation>());
+        builder.Services.AddSingleton<ImageDescriptionOperation>();
+        builder.Services.AddSingleton<IAIOperation<ImageDescriptionRequest, ImageDescriptionResult>>(services => services.GetRequiredService<ImageDescriptionOperation>());
+        builder.Services.AddSingleton<ImageQuestionOperation>();
+        builder.Services.AddSingleton<IAIOperation<ImageQuestionRequest, ImageQuestionResult>>(services => services.GetRequiredService<ImageQuestionOperation>());
+        builder.Services.AddSingleton<ImageDescriptionService>();
+        builder.Services.AddSingleton<AttachedImageService>();
         builder.Services.AddSingleton<DocumentTemplateStructureService>();
         builder.Services.AddSingleton<DocumentTemplateFillingService>();
         builder.Services.AddTransient<AssistantPluginAuditService>();
@@ -301,6 +328,7 @@ internal sealed class Program
         builder.Services.AddHostedService<TemporaryChatService>();
         builder.Services.AddHostedService<ProvenanceCleanupService>();
         builder.Services.AddHostedService<DocumentTemplateAnalysisCleanupService>();
+        builder.Services.AddHostedService<UnusedFilesCleanupService>();
         builder.Services.AddHostedService<DataRestoreFollowUpService>();
 
         // Compatibility shim, see documentation/compatibility-shims/2026-10-relative-data-paths.md. Remove after 2027-04-14:
@@ -428,6 +456,9 @@ internal sealed class Program
         //
         app.UseHostFiltering();
         app.UseMiddleware<AppAccessMiddleware>();
+
+        // Comes next, so that every page and every file carries the policy:
+        app.UseMiddleware<AppContentSecurityMiddleware>();
 
         programLogger.LogInformation("Initialize internal file system.");
         app.Use(Redirect.HandlerContentAsync);

@@ -1,0 +1,17 @@
+@namespace AIStudio.Chat.Charts
+
+<div class="chat-chart-figures">
+    @for (var i = 0; i < this.Spec.X.Count; i++)
+    {
+        <div class="@this.FigureClass(i)">
+            <div class="chat-chart-figure-value">
+                @this.FigureValue(i)
+                @if (this.Spec.Unit is not null)
+                {
+                    <span class="chat-chart-figure-unit">@this.Spec.Unit</span>
+                }
+            </div>
+            <div class="chat-chart-figure-label">@this.Spec.X[i]</div>
+        </div>
+    }
+</div>

@@ -1,5 +1,6 @@
 using DocumentFormat.OpenXml;
 
+using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 
 using W = DocumentFormat.OpenXml.Wordprocessing;
@@ -29,7 +30,8 @@ internal sealed class MarkdownWordLists(WordStyles styles, WordNumbering numberi
     /// <remarks>
     /// The first paragraph of an item carries the bullet or number. Further paragraphs of the item
     /// carry none, even when their style brings one along, and start where the text of the first one
-    /// does. Other blocks, such as code, stand as they would outside the list.
+    /// does. A formula on lines of its own counts as a paragraph of the item. Other blocks, such as code, stand
+    /// as they would outside the list.
     ///
     /// When a style brings its numbering along, Word lets the indentation of the style win over the
     /// one of the numbering, but not when the paragraph names the numbering itself, as the items here
@@ -73,8 +75,8 @@ internal sealed class MarkdownWordLists(WordStyles styles, WordNumbering numberi
                         this.Add(innerList, elements, level + 1, blocks);
                         break;
 
-                    case ParagraphBlock paragraphBlock:
-                        var paragraph = blocks.ParagraphOf(paragraphBlock.Inline, look.StyleId);
+                    case ParagraphBlock or MathBlock:
+                        var paragraph = child is MathBlock math ? blocks.ParagraphOf(math, look.StyleId) : blocks.ParagraphOf(((ParagraphBlock)child).Inline, look.StyleId);
                         var properties = paragraph.ParagraphProperties!;
                         if (isFirstBlock)
                         {
@@ -86,6 +88,8 @@ internal sealed class MarkdownWordLists(WordStyles styles, WordNumbering numberi
 
                             if (itemIndentation is not null)
                                 properties.Indentation = (W.Indentation)itemIndentation.CloneNode(true);
+
+                            MarkdownWordInlines.KeepFirstFormulaInText(paragraph);
                         }
                         else
                         {

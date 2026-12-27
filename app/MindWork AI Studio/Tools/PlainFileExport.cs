@@ -50,7 +50,7 @@ public static class PlainFileExport
         // table support switched on, and it knows every corner of the syntax that a regular
         // expression of ours would have to learn one bug at a time.
         //
-        var document = Markdig.Markdown.Parse(markdown, Markdown.SAFE_MARKDOWN_PIPELINE);
+        var document = Markdig.Markdown.Parse(markdown, Markdown.READING_MARKDOWN_PIPELINE);
 
         //
         // What a file is about stands above it, not in it: models introduce their tables and code

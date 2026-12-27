@@ -383,7 +383,7 @@ public sealed class ComputeSymbolicallyToolTests
     [Test]
     public async Task ExecutesThroughTheComputationService()
     {
-        var tool = new ComputeSymbolicallyTool(null!, SERVICE);
+        var tool = new ComputeSymbolicallyTool(SERVICE);
         var result = await tool.ExecuteAsync(Arguments("""{"operation": "factor", "expression": "x^2 - 5*x + 6"}"""), null!);
         Assert.That(result.JsonContent!["result"]!.GetValue<string>(), Is.EqualTo("(x - 3) * (x - 2)"));
     }
@@ -391,7 +391,7 @@ public sealed class ComputeSymbolicallyToolTests
     [Test]
     public void TellsTheModelNothingAboutTheLibrary()
     {
-        var definition = new ComputeSymbolicallyTool(null!, SERVICE).GetDefinition();
+        var definition = new ComputeSymbolicallyTool(SERVICE).GetDefinition();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(definition.SystemPromptInstructions, Does.Not.Contain("AngouriMath"), "A model would take the name for something it may call or look up.");

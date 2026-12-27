@@ -11,9 +11,15 @@ namespace AIStudio.AIOperations.DocumentTemplateFilling;
 public sealed record DocumentTemplateFillingResult(bool IsAnswered, string Reason, WordFillPlan? Plan)
 {
     /// <summary>
+    /// The value which is the reason, for whoever tells the user in the language of the app; null when something else is.
+    /// </summary>
+    public SlotValueIssue? ValueIssue { get; private init; }
+
+    /// <summary>
     /// A filling without a usable answer, e.g., because the model gave none or its JSON did not fit the template.
     /// </summary>
     /// <param name="reason">Why there is no usable answer.</param>
+    /// <param name="valueIssue">The value which is the reason; null when something else is.</param>
     /// <returns>The result, with IsAnswered being false.</returns>
-    public static DocumentTemplateFillingResult NotAnswered(string reason) => new(false, reason, null);
+    public static DocumentTemplateFillingResult NotAnswered(string reason, SlotValueIssue? valueIssue = null) => new(false, reason, null) { ValueIssue = valueIssue };
 }

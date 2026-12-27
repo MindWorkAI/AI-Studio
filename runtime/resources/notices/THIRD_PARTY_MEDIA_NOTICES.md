@@ -149,7 +149,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## Apache ECharts 6.1.0 common
+## Apache ECharts 6.1.0
 
 Copyright 2017-2026 The Apache Software Foundation
 
@@ -158,7 +158,7 @@ https://www.apache.org/licenses/LICENSE-2.0
 
 The bundled distribution includes zrender and other BSD-licensed subcomponents.
 Their copyright and license notices are preserved in the bundled
-`echarts.common.min.js` file and in the Apache ECharts distribution:
+`echarts.min.js` file and in the Apache ECharts distribution:
 https://github.com/apache/echarts/tree/6.1.0/licenses
 
 ## image 0.25.10

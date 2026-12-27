@@ -178,14 +178,14 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
 
         //
         // A broken list of excluded files and folders stops the tool rather than letting it run
-        // without some of the exclusions, and so does a list of folders with an entry which names
-        // no folder by its full path. The dialog never saves one, but a configuration plugin may
-        // provide one. A list the tool hides right now takes no effect, and the user could not
-        // correct it, see IToolImplementation.IsSettingsFieldVisible:
+        // without some of the exclusions, and so does a list of folders, or a single folder, with an
+        // entry which names no folder by its full path. The dialog never saves one, but a
+        // configuration plugin may provide one. A list the tool hides right now takes no effect, and
+        // the user could not correct it, see IToolImplementation.IsSettingsFieldVisible:
         //
         foreach (var (fieldName, fieldDefinition) in definition.SettingsSchema.Properties)
         {
-            if ((!fieldDefinition.IsFileExclusionList && !fieldDefinition.IsFolderList) || !values.TryGetValue(fieldName, out var list))
+            if ((!fieldDefinition.IsFileExclusionList && !fieldDefinition.IsFolderList && !fieldDefinition.IsFolder) || !values.TryGetValue(fieldName, out var list))
                 continue;
 
             if (implementation is not null && !implementation.IsSettingsFieldVisible(fieldName, values))
@@ -216,12 +216,12 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     }
 
     /// <summary>
-    /// Says what is wrong with a list of excluded files and folders, or with a list of folders.
+    /// Says what is wrong with a list of excluded files and folders, with a list of folders, or with a single folder.
     /// </summary>
-    /// <param name="fieldDefinition">The field which holds the list.</param>
-    /// <param name="list">The list.</param>
+    /// <param name="fieldDefinition">The field which holds the list or the folder.</param>
+    /// <param name="list">The list, or the folder.</param>
     /// <param name="label">What the user knows the field by.</param>
-    /// <returns>The message, or null when the list is valid.</returns>
+    /// <returns>The message, or null when the value is valid.</returns>
     private static string? DescribeListIssue(ToolSettingsFieldDefinition fieldDefinition, string list, string label)
     {
         if (fieldDefinition.IsFileExclusionList && FileExclusions.Validate(list) is { } exclusionIssue)
@@ -229,6 +229,9 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
 
         if (fieldDefinition.IsFolderList && FolderList.Validate(list) is { } folderIssue)
             return string.Format(TB("The setting '{0}' is no valid list of folders. {1}"), label, folderIssue);
+
+        if (fieldDefinition.IsFolder && FolderList.ValidateSingle(list) is { } singleFolderIssue)
+            return string.Format(TB("The setting '{0}' names no valid folder. {1}"), label, singleFolderIssue);
 
         return null;
     }

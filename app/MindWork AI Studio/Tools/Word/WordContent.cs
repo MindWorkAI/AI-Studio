@@ -1,6 +1,7 @@
 using AIStudio.Tools.Services;
 
 using Markdig.Extensions.Footnotes;
+using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 
 using Block = Markdig.Syntax.Block;
@@ -84,7 +85,12 @@ public sealed class WordContent
     /// <param name="markdown">The Markdown text, without the notice that AI generated it.</param>
     /// <param name="disclosure">The notice that AI generated the text, see AIGeneratedContentDisclosureService.DisclosureOf; empty for none.</param>
     /// <returns>The content.</returns>
-    public static WordContent Of(string markdown, string disclosure = "") => new(markdown, MarkdownWordConverter.Parse(markdown), disclosure);
+    public static WordContent Of(string markdown, string disclosure = "")
+    {
+        // The model reads the formulas the way they are read here, so its blocks have to come from the same text:
+        var prepared = MarkdownFormulaBlocks.ForMarkdig(markdown);
+        return new(prepared, MarkdownWordConverter.ParsePrepared(prepared), disclosure);
+    }
 
     /// <summary>
     /// Reads Markdown which a model wrote for the template, e.g., a cell of aligned columns, so that its footnotes and
@@ -109,6 +115,18 @@ public sealed class WordContent
     }
 
     /// <summary>
+    /// Returns every formula which an export of the content may write, each once.
+    /// </summary>
+    /// <param name="plan">What goes where in the template, with what the AI task wrote; null without a plan.</param>
+    internal IReadOnlyCollection<WordFormula> FormulasOf(WordFillPlan? plan)
+    {
+        var cells = plan?.Regions.Values.SelectMany(region => region.Rows ?? []).SelectMany(row => row).Select(cell => cell.Markdown) ?? [];
+        var written = cells.Concat(plan?.Rewritten ?? []).SelectMany(this.ParseWritten);
+        IEnumerable<Block> footnotes = this.Footnotes is null ? [] : [this.Footnotes];
+        return this.Blocks.Concat(this.Disclosure).Concat(footnotes).Concat(written).SelectMany(FormulasWithin).Where(formula => formula.Latex.Length > 0).Distinct().ToList();
+    }
+
+    /// <summary>
     /// Returns how a block of the content begins, as a reader reads it, e.g., to tell the user about a block which a
     /// filled template lacks.
     /// </summary>
@@ -121,6 +139,23 @@ public sealed class WordContent
     /// Returns the blocks at the top level of a document, without footnotes, targets of links, and lines across the page.
     /// </summary>
     private static List<Block> BlocksOf(MarkdownDocument document) => document.Where(block => block is not (FootnoteGroup or LinkReferenceDefinitionGroup or ThematicBreakBlock)).ToList();
+
+    private static IEnumerable<WordFormula> FormulasWithin(Block block)
+    {
+        // Of a single paragraph or heading, Markdig names only what lies within its line when it is asked for that:
+        var elements = block is LeafBlock { Inline: { } inline } ? inline.Descendants() : block.Descendants().Prepend(block);
+        foreach (var element in elements)
+            switch (element)
+            {
+                case MathBlock math:
+                    yield return WordFormula.Of(math);
+                    break;
+
+                case MathInline math:
+                    yield return WordFormula.Of(math);
+                    break;
+            }
+    }
 
     private static string TextOf(string markdown, Block block) => block.Span.IsEmpty ? string.Empty : markdown.Substring(block.Span.Start, block.Span.Length);
 

@@ -10,9 +10,10 @@ namespace AIStudio.Tools.DocumentTemplateFilling;
 /// Keeps the analyses of Word templates in the data folder, one file per template file.
 /// </summary>
 /// <remarks>
-/// An analysis costs a request to a model, so AI Studio makes it once per template file and keeps it. It is a
-/// cache: a backup leaves it out, and whatever cannot be read is analyzed again. An analysis which nobody used for
-/// UNUSED_DAYS days goes, since templates come and go: at every start of the app, see
+/// An analysis costs a request to a model, so AI Studio makes it once per template file and keeps it. Whatever cannot be
+/// read is analyzed again. A backup takes the analyses along, so that somebody who moves to another computer does not pay
+/// for them again: they are named after the content of the template file, not after its place. An analysis which nobody
+/// used for UNUSED_DAYS days goes, since templates come and go: at every start of the app, see
 /// DocumentTemplateAnalysisCleanupService, and after every new analysis. Deleting a template forgets its analysis at once.
 /// </remarks>
 internal static class DocumentTemplateAnalysisStore

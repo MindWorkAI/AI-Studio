@@ -25,6 +25,11 @@ public sealed record FilePart
     public IReadOnlyList<FilePartSegment> Segments { get; init; } = [];
 
     /// <summary>
+    /// The formulas behind the rows of the part, or null when nobody asked for them, or these rows hold none.
+    /// </summary>
+    public FileFormulas? Formulas { get; init; }
+
+    /// <summary>
     /// How the part ended, or null when the runtime failed before it told.
     /// </summary>
     public FilePartEnd? End { get; init; }

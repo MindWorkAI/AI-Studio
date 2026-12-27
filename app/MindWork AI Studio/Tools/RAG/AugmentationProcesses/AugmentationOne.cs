@@ -31,7 +31,7 @@ public sealed class AugmentationOne : IAugmentationProcess
     public string Description => TB("This is the standard augmentation process, which augments the chat thread with as many retrieval contexts as the selected model can read.");
 
     /// <inheritdoc />
-    public async Task<AugmentationResult> ProcessAsync(IProvider provider, Model chatModel, IContent lastUserPrompt, ChatThread chatThread, IReadOnlyList<IReadOnlyList<IRetrievalContext>> retrievalContextsByDataSource, CancellationToken token = default)
+    public async Task<AugmentationResult> ProcessAsync(IProvider provider, Model chatModel, IContent lastUserPrompt, ChatThread chatThread, IReadOnlyList<IReadOnlyList<IRetrievalContext>> retrievalContextsByDataSource, PromptInjectionReportingScope reportingScope, CancellationToken token = default)
     {
         var settings = Program.SERVICE_PROVIDER.GetService<SettingsManager>()!;
         var retrievalContexts = retrievalContextsByDataSource.SelectMany(contexts => contexts).ToList();
@@ -43,12 +43,11 @@ public sealed class AugmentationOne : IAugmentationProcess
         }
 
         //
-        // One report for the whole answer. Every passage is filtered once, before the check of
-        // which passages fit: the check then judges exactly what the model would receive, and the
-        // model receives exactly what the check judged. The same holds for the budget below.
+        // Every passage is filtered once, before the check of which passages fit: the check then
+        // judges exactly what the model would receive, and the model receives exactly what the check
+        // judged. The same holds for the budget below.
         //
         var guardService = Program.SERVICE_PROVIDER.GetRequiredService<PromptInjectionGuardService>();
-        await using var reportingScope = guardService.BeginAction();
         var preparedContexts = await retrievalContexts.PrepareForModelAsync(guardService, reportingScope, token);
         var usedContexts = preparedContexts;
 

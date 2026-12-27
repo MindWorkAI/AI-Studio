@@ -29,18 +29,18 @@ public sealed class ToolApprovalRequest
     }
 
     /// <summary>
-    /// What the call is about to do, in sentences, see ToolExecutor.DescribeCallAsync.
+    /// What the call is about to do, in sentences, see IToolImplementation.DescribeCallAsync.
     /// </summary>
     public ToolCallDescription Description => this.Call.Description;
 
     /// <summary>
-    /// Prepares the changed arguments of the call for the confirmation, with a new description; null when the call cannot change.
+    /// Prepares the changed arguments of the call for the confirmation, with a new description, or says why the tool refuses them; null when the call cannot change.
     /// </summary>
     /// <remarks>
     /// The loop sets it, since only it knows the tool, the chat, and the token of the request, see
     /// ToolCallingLoopContext.ApproveToolCallAsync.
     /// </remarks>
-    public Func<string, Task<ProposedToolCall>>? ProposeChangedCallAsync { private get; init; }
+    public Func<string, Task<ToolCallProposal>>? ProposeChangedCallAsync { private get; init; }
 
     /// <summary>
     /// Whether the user changed the call before answering.
@@ -48,17 +48,34 @@ public sealed class ToolApprovalRequest
     public bool WasAdjusted { get; private set; }
 
     /// <summary>
-    /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalRules.MayApproveForWholeChat.
+    /// What the settings say about confirming tool calls, as the request of the call read them.
     /// </summary>
-    public required bool MayApproveForWholeChat { get; init; }
+    public required ToolApprovalPolicy Policy { private get; init; }
 
     /// <summary>
-    /// Whether the tool asks whatever the settings say, see ToolApprovalRequirement.
+    /// Whether the user may allow the tool for the rest of the chat, see ToolApprovalRules.MayApproveForWholeChat.
+    /// </summary>
+    /// <remarks>
+    /// Follows the call as it stands now, since a change may raise it: writing a file into another folder may
+    /// overwrite one there.
+    /// </remarks>
+    public bool MayApproveForWholeChat => ToolApprovalRules.MayApproveForWholeChat(this.Policy, this.Call.Requirement);
+
+    /// <summary>
+    /// Whether the call asks whatever the settings say, see ToolApprovalRequirement.
     /// </summary>
     /// <remarks>
     /// The request then tells the user so: they may have chosen never to be asked.
     /// </remarks>
-    public required bool AsksInEveryMode { get; init; }
+    public bool AsksInEveryMode => this.Call.Requirement is not ToolApprovalRequirement.BY_MODE;
+
+    /// <summary>
+    /// Whether the call asks although the user may have allowed the tool for the chat, see ToolApprovalRequirement.EVERY_CALL.
+    /// </summary>
+    /// <remarks>
+    /// The request then tells the user so, or the question would seem to have forgotten the allowance.
+    /// </remarks>
+    public bool AsksEveryTime => this.Call.Requirement is ToolApprovalRequirement.EVERY_CALL;
 
     /// <summary>
     /// Whether the user answered already.
@@ -87,11 +104,15 @@ public sealed class ToolApprovalRequest
         if (result.ArgumentsJson is not { } argumentsJson)
             return null;
 
-        var changedCall = await this.ProposeChangedCallAsync(argumentsJson);
+        var proposal = await this.ProposeChangedCallAsync(argumentsJson);
         if (this.IsAnswered)
             return null;
 
-        this.call = changedCall;
+        // The user can still confirm the call as it was, so they learn why the change does not work:
+        if (proposal.IsRefused)
+            return proposal.Refusal.Message;
+
+        this.call = proposal.Call;
         this.WasAdjusted = true;
         return null;
     }

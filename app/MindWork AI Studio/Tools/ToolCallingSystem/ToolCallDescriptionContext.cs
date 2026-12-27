@@ -1,5 +1,8 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
+using AIStudio.Settings;
+using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -29,6 +32,29 @@ public sealed class ToolCallDescriptionContext
     public required ConfidenceLevel ProviderConfidence { get; init; }
 
     /// <summary>
+    /// The provider confidence the collection of the tool needs right now, see ToolExecutionContext.MinimumProviderConfidence.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which hands what it reads to another model, such as Read Image, and names that model beforehand.
+    /// </remarks>
+    public ConfidenceLevel MinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+
+    /// <summary>
+    /// The tools offered in the request of the call, see ToolExecutionContext.OfferedToolDefinitions.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which refuses the call because another one does this, such as Read File for an image.
+    /// </remarks>
+    public IReadOnlyList<ToolDefinition> OfferedToolDefinitions { get; init; } = [];
+
+    /// <summary>
+    /// What the model knows of the files of the user in this answer, see ToolExecutionContext.KnownFileContents.
+    /// </summary>
+    public KnownFileContents KnownFileContents { get; init; } = new();
+
+    public required SettingsManager SettingsManager { get; init; }
+
+    /// <summary>
     /// The settings of the tool, as a call reads them.
     /// </summary>
     public required IReadOnlyDictionary<string, string> SettingsValues { get; init; }
@@ -37,4 +63,14 @@ public sealed class ToolCallDescriptionContext
     /// The time zone of the user, in which a description shows dates and times.
     /// </summary>
     public TimeZoneInfo TimeZone { get; init; } = TimeZoneInfo.Local;
+
+    /// <summary>
+    /// The action in which the call is described, see ToolExecutionContext.PromptInjectionScope.
+    /// </summary>
+    /// <remarks>
+    /// For a tool which refuses the call while describing it, and quotes in its refusal what others wrote. The model reads
+    /// the refusal right away, so the tool filters it as in a run. Null where nothing reaches the model, such as when the
+    /// tool only says how firmly the call insists on being confirmed.
+    /// </remarks>
+    public PromptInjectionReportingScope? PromptInjectionScope { get; init; }
 }

@@ -1,10 +1,12 @@
 using System.Runtime.CompilerServices;
 
+using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.ToolCalling;
@@ -29,6 +31,8 @@ public sealed class ToolCallingLoopTests
     private const string ANSWER = "Here is the answer.";
     private const string SEPARATOR = "\n\n";
     private const string NO_ANSWER = "did not return a final answer";
+    private const string NO_USABLE_ANSWER = "did not return a usable answer";
+    private const string EXPLANATION = "This request was declined.";
     
     [Test]
     public async Task APreambleReachesTheUserAlthoughItsRoundOnlyCalledATool()
@@ -374,6 +378,303 @@ public sealed class ToolCallingLoopTests
         Assert.That(written, Does.Contain(NO_ANSWER), "Thinking is no answer, so the user has to be told that none came.");
     }
 
+    [Test]
+    public async Task ADiscardedRoundIsRequestedOnceMore()
+    {
+        //
+        // The provider let the model write and then called all of it unusable. The user reads the answer of the second
+        // attempt, as if the first one had never been there.
+        //
+        var adapter = new ScriptedAdapter(
+            [Text(PREAMBLE), Discarded()],
+            [Text(ANSWER), Completed(ANSWER)]);
+
+        var chunks = await Collect(adapter);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chunks.Select(chunk => chunk.Content), Does.Contain(PREAMBLE), "The text went out while the model wrote it, so there is something to take back.");
+            Assert.That(ShownText(chunks), Is.EqualTo(ANSWER), "What the provider called unusable is gone, and the answer starts without a separator.");
+            Assert.That(chunks.Select(chunk => chunk.EndsWithoutAnswer), Is.All.False, "The model answered after all.");
+            Assert.That(adapter.RequestedRounds, Is.EqualTo(2));
+            Assert.That(adapter.Recordings, Is.Empty, "Nothing of the discarded round goes back to the model.");
+        }
+    }
+
+    [Test]
+    public async Task OnlyTheTextOfTheDiscardedRoundIsTakenBack()
+    {
+        //
+        // The text of the rounds before stays, and the separator which the discarded round brought goes with it.
+        // Otherwise, the answer would follow after two of them.
+        //
+        const string UNUSABLE = "Let me calculate that.";
+        var adapter = new ScriptedAdapter(
+            [Text(PREAMBLE), Completed(PREAMBLE, [Call("call-1")])],
+            [Text("Let me "), Text("calculate that."), Discarded()],
+            [Text(ANSWER), Completed(ANSWER)]);
+
+        var chunks = await Collect(adapter);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ShownText(chunks), Is.EqualTo($"{PREAMBLE}{SEPARATOR}{ANSWER}"), "The preamble stays, and one separator stands between the two texts.");
+            Assert.That(chunks.Sum(chunk => chunk.CharactersTakenBack), Is.EqualTo(SEPARATOR.Length + UNUSABLE.Length), "Exactly the text of the discarded round and its separator go.");
+            Assert.That(adapter.Recordings, Is.EqualTo(new[] { "turn", "result:call-1" }), "The model's turn and its result are those of the first round alone.");
+        }
+    }
+
+    [Test]
+    public async Task ADiscardedRoundWithoutTextTakesNothingBack()
+    {
+        //
+        // A thinking block or a tool call shows no text, and what the separator still holds back never went out:
+        //
+        var silent = await Collect(new ScriptedAdapter(
+            [Discarded()],
+            [Text(ANSWER), Completed(ANSWER)]));
+
+        var heldBack = await Collect(new ScriptedAdapter(
+            [Text("<thi"), Discarded()],
+            [Text(ANSWER), Completed(ANSWER)]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(silent.Select(chunk => chunk.CharactersTakenBack), Is.All.Zero, "There was nothing to read, so there is nothing to take back.");
+            Assert.That(ShownText(silent), Is.EqualTo(ANSWER));
+            Assert.That(heldBack.Select(chunk => chunk.CharactersTakenBack), Is.All.Zero);
+            Assert.That(ShownText(heldBack), Is.EqualTo(ANSWER), "What waited for the next chunk belongs to the discarded round and goes with it.");
+        }
+    }
+
+    [Test]
+    public async Task ARoundDiscardedTwiceEndsWithOneNotice()
+    {
+        //
+        // Asking again and again would cost the user money for nothing. They have to read what happened, though, since
+        // no error message was shown, and the sources of the rounds before stay with the answer.
+        //
+        var source = new Source("Example", "https://example.org/", SourceOrigin.LLM);
+        var adapter = new ScriptedAdapter(
+            [Text(PREAMBLE), Completed(PREAMBLE, [Call("call-1")], [source])],
+            [Text("Let me calculate that."), Discarded()],
+            [Text("Let me try again."), Discarded()],
+            [Text(ANSWER), Completed(ANSWER)]);
+
+        var chunks = await Collect(adapter);
+        var notices = chunks.Where(chunk => chunk.EndsWithoutAnswer).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(adapter.RequestedRounds, Is.EqualTo(3), "The round is requested twice, and then never again.");
+            Assert.That(notices.Select(chunk => chunk.Content), Has.One.Contains(NO_USABLE_ANSWER), "One notice, marked as such.");
+            Assert.That(notices.SelectMany(chunk => chunk.Sources).Select(x => x.URL), Does.Contain("https://example.org/"), "What the tools contributed goes out with the last chunk, as always.");
+            Assert.That(ShownText(chunks), Does.StartWith($"{PREAMBLE}{SEPARATOR}").And.Contains(NO_USABLE_ANSWER), "The text of the round before stays, and the notice is a paragraph of its own.");
+            Assert.That(ShownText(chunks), Does.Not.Contain("Let me calculate that.").And.Not.Contains("Let me try again."), "Neither attempt leaves anything behind.");
+        }
+    }
+
+    [Test]
+    public async Task EveryRoundGetsItsSecondAttempt()
+    {
+        //
+        // A long conversation may meet the same trouble more than once, each time in another round:
+        //
+        var adapter = new ScriptedAdapter(
+            [Discarded()],
+            [Completed(string.Empty, [Call("call-1")])],
+            [Discarded()],
+            [Text(ANSWER), Completed(ANSWER)]);
+
+        var chunks = await Collect(adapter);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ShownText(chunks), Is.EqualTo(ANSWER));
+            Assert.That(adapter.RequestedRounds, Is.EqualTo(4));
+        }
+    }
+
+    [Test]
+    public async Task TheRoundAfterTheLimitGetsASecondAttemptAsWell()
+    {
+        var adapter = new ScriptedAdapter([..ExhaustTheToolBudget(), [Text(PREAMBLE), Discarded()], [Text(ANSWER), Completed(ANSWER)]]);
+        var chunks = await Collect(adapter);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ShownText(chunks), Is.EqualTo(ANSWER), "The model answered on the second attempt, so nothing has to be said on its behalf.");
+            Assert.That(adapter.RequestedRounds, Is.EqualTo(ToolSelectionRules.MAX_TOOL_CALLS + 2));
+        }
+    }
+
+    [Test]
+    public async Task AStopAfterADiscardedRoundRequestsNothingMore()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var adapter = new ScriptedAdapter(
+            [Discarded()],
+            [Text(ANSWER), Completed(ANSWER)])
+        {
+            CancelAfterFirstEvent = cancellation,
+        };
+
+        var chunks = await Collect(adapter, cancellation.Token);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(adapter.RequestedRounds, Is.EqualTo(1), "Nobody waits for a second attempt any longer, and it would cost money.");
+            Assert.That(ShownText(chunks), Is.Empty, "A stop is no failure of the model, so no notice says so.");
+        }
+    }
+
+    [Test]
+    public async Task TheFirstAttemptReportsTheUsageOfTheFirstRound()
+    {
+        //
+        // Both attempts send the same request, so the report of the first one describes the conversation, although its
+        // answer is gone.
+        //
+        var adapter = new ScriptedAdapter(
+            [Usage(1200), Discarded()],
+            [Text(ANSWER), Usage(1200), Completed(ANSWER)]);
+
+        var usages = (await Collect(adapter)).Where(chunk => chunk.Usage.IsKnown).Select(chunk => chunk.Usage.PromptTokens);
+
+        Assert.That(usages, Is.EqualTo(new[] { 1200 }));
+    }
+
+    [Test]
+    public async Task NoToolRunsFromAnAnswerWhichEndedEarly([Values] EarlyAnswerEndReason reason)
+    {
+        //
+        // The call reads like a complete one, and it may even be one. Still, the model was not done, so nobody knows
+        // whether it is what the model wanted to send:
+        //
+        var adapter = new ScriptedAdapter(
+            [Text(PREAMBLE), EndedEarly(reason, PREAMBLE, [Call("call-1")])],
+            [Text(ANSWER), Completed(ANSWER)]);
+
+        var chunks = await Collect(adapter);
+        var answer = Shown(chunks);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(adapter.Recordings, Is.Empty, "The call neither runs nor goes back to the model.");
+            Assert.That(adapter.RequestedRounds, Is.EqualTo(1), "The same request would end the same way, and cost money again.");
+            Assert.That(answer.EarlyEnd?.Reason, Is.EqualTo(reason));
+            Assert.That(answer.EarlyEnd?.LeftOutToolCalls, Is.True, "The user learns that the tools did not run.");
+            Assert.That(chunks.Select(chunk => chunk.EarlyEnd).Count(earlyEnd => earlyEnd is not null), Is.EqualTo(1));
+        }
+    }
+
+    [TestCase(EarlyAnswerEndReason.OUTPUT_LIMIT)]
+    [TestCase(EarlyAnswerEndReason.CONTEXT_WINDOW)]
+    [TestCase(EarlyAnswerEndReason.CONTENT_FILTER)]
+    [TestCase(EarlyAnswerEndReason.OTHER)]
+    public async Task TheTextOfAnIncompleteAnswerStays(EarlyAnswerEndReason reason)
+    {
+        // The text ends with what might have become a marker, so the separator holds it back until the end:
+        var answer = Shown(await Collect(new ScriptedAdapter([Text("The first half, 1 <"), EndedEarly(reason, "The first half, 1 <")])));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Text, Is.EqualTo("The first half, 1 <"));
+            Assert.That(answer.EarlyEnd?.LeftOutToolCalls, Is.False);
+            Assert.That(answer.EndedWithoutAnswer, Is.False, "A part of the answer is there.");
+        }
+    }
+
+    [Test]
+    public async Task ARefusalTakesBackTheTextOfItsRoundOnly()
+    {
+        //
+        // The text of the rounds before stays, together with what the tools contributed. That of the declined round
+        // goes with its separator, also what was held back until the end:
+        //
+        var source = new Source("Example", "https://example.org/", SourceOrigin.LLM);
+        var sourceOfRefusal = new Source("Declined", "https://example.com/", SourceOrigin.LLM);
+        var adapter = new ScriptedAdapter(
+            [Text(PREAMBLE), Completed(PREAMBLE, [Call("call-1")], [source])],
+            [Text("Sure, "), Text("first you <"), EndedEarly(EarlyAnswerEndReason.REFUSAL, "Sure, first you <", sources: [sourceOfRefusal])],
+            [Text(ANSWER), Completed(ANSWER)]);
+
+        var answer = Shown(await Collect(adapter));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Text, Is.EqualTo(PREAMBLE));
+            Assert.That(answer.EndedWithoutAnswer, Is.True, "What is left was written before the tools ran.");
+            Assert.That(answer.EarlyEnd?.Explanation, Is.EqualTo(EXPLANATION));
+            Assert.That(answer.Sources.Select(x => x.URL), Is.EqualTo(new[] { "https://example.org/" }), "A source of the declined text would back up nothing.");
+            Assert.That(adapter.RequestedRounds, Is.EqualTo(2), "The model would decline again.");
+        }
+    }
+
+    [Test]
+    public async Task AnAnswerWhichEndedBeforeItsFirstWordIsNoInvalidResponse([Values] EarlyAnswerEndReason reason, [Values] bool afterTheLimit)
+    {
+        //
+        // For example, a model which thought until it reached the maximum length. The user reads the reason instead of
+        // an error message about the configuration of the provider, or of a notice about the tools:
+        //
+        IReadOnlyList<ToolCallingStreamEvent> lastRound = [EndedEarly(reason, string.Empty)];
+        var chunks = await Collect(new ScriptedAdapter(afterTheLimit ? [..ExhaustTheToolBudget(), lastRound] : [lastRound]));
+        var answer = Shown(chunks);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Text, Is.Empty);
+            Assert.That(answer.EarlyEnd?.Reason, Is.EqualTo(reason));
+            Assert.That(answer.EndedWithoutAnswer, Is.True);
+        }
+    }
+
+    [Test]
+    public async Task AStopComesBeforeAnEarlyEnd()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var adapter = new ScriptedAdapter([EndedEarly(EarlyAnswerEndReason.REFUSAL, string.Empty, [Call("call-1")])])
+        {
+            CancelAfterFirstEvent = cancellation,
+        };
+
+        var chunks = await Collect(adapter, cancellation.Token);
+
+        Assert.That(chunks.Select(chunk => chunk.EarlyEnd), Is.All.Null, "The user ended the answer, and nobody else.");
+    }
+
+    [Test]
+    public async Task TheLogNamesTheReasonButNotTheExplanation()
+    {
+        var log = new LogRecorder();
+        await Collect(new ScriptedAdapter([EndedEarly(EarlyAnswerEndReason.REFUSAL, string.Empty, [Call("call-1")])]), log: log);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(log.Warnings, Has.Count.EqualTo(1));
+            Assert.That(log.Warnings[0], Does.Contain("synthetic_reason").And.Contains("LeftOutToolCalls=1").And.Contains("Test provider").And.Contains("test-model"));
+            Assert.That(log.Warnings[0], Does.Not.Contain(EXPLANATION), "An explanation may quote what the user wrote.");
+        }
+    }
+
+    /// <summary>
+    /// The answer in the end: the chunks applied to it, the way the chat does it.
+    /// </summary>
+    private static ContentText Shown(IEnumerable<ContentStreamChunk> chunks)
+    {
+        var answer = new ContentText { InitialRemoteWait = true };
+        foreach (var chunk in chunks)
+            answer.ApplyStreamChunk(chunk, "test-model", 1);
+
+        return answer;
+    }
+
+    /// <summary>
+    /// What the user reads in the end.
+    /// </summary>
+    private static string ShownText(IEnumerable<ContentStreamChunk> chunks) => Shown(chunks).Text;
+
     /// <summary>
     /// As many rounds calling one tool each as it takes to use up the tool budget.
     /// </summary>
@@ -389,13 +690,18 @@ public sealed class ToolCallingLoopTests
     private static ToolCallingStreamEvent Completed(string text, IReadOnlyList<ToolCallingRequestedCall>? calls = null, IReadOnlyList<ISource>? sources = null)
         => ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(text, calls ?? [], sources ?? []));
     
+    private static ToolCallingStreamEvent EndedEarly(EarlyAnswerEndReason reason, string text, IReadOnlyList<ToolCallingRequestedCall>? calls = null, IReadOnlyList<ISource>? sources = null)
+        => ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(text, calls ?? [], sources ?? []) { EarlyEnd = EarlyAnswerEnd.Of(reason, "synthetic_reason", EXPLANATION) });
+
+    private static ToolCallingStreamEvent Discarded() => ToolCallingStreamEvent.RoundDiscarded("synthetic_reason");
+
     private static ToolCallingRequestedCall Call(string callId) => new(callId, "some_tool", "{}", true);
     
     private static async Task<string> Run(ScriptedAdapter adapter) => string.Concat((await Collect(adapter)).Select(chunk => chunk.Content));
     
-    private static async Task<List<ContentStreamChunk>> Collect(ScriptedAdapter adapter, CancellationToken token = default)
+    private static async Task<List<ContentStreamChunk>> Collect(ScriptedAdapter adapter, CancellationToken token = default, ILogger<ToolCallingLoop>? log = null)
     {
-        var loop = new ToolCallingLoop(NullLogger<ToolCallingLoop>.Instance);
+        var loop = new ToolCallingLoop(log ?? NullLogger<ToolCallingLoop>.Instance);
         var chunks = new List<ContentStreamChunk>();
         await foreach (var chunk in loop.RunAsync(adapter, CreateContext(), token))
             chunks.Add(chunk);
@@ -415,7 +721,7 @@ public sealed class ToolCallingLoopTests
     private static ToolCallingLoopContext CreateContext() => new()
     {
         ChatThread = new(),
-        RunnableTools = [],
+        Offer = ToolOffer.EMPTY,
         ToolExecutor = new(null!, null!, null!, NullLogger<ToolExecutor>.Instance),
         Provider = new NoProvider(),
         CurrentAssistantContent = null,
@@ -460,7 +766,7 @@ public sealed class ToolCallingLoopTests
         public IReadOnlyList<string> RecordedRequestTexts => [];
 
         /// <inheritdoc />
-        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+        public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
         {
             this.RequestedRounds++;
             await Task.Yield();
@@ -487,5 +793,31 @@ public sealed class ToolCallingLoopTests
         
         /// <inheritdoc />
         public void RecordToolResult(string callId, string content, bool isError = false) => this.Recordings.Add($"result:{callId}");
+
+        public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools) => this.Recordings.Add($"loaded:{callId}");
+    }
+
+    /// <summary>
+    /// Keeps the warnings of the loop.
+    /// </summary>
+    private sealed class LogRecorder : ILogger<ToolCallingLoop>
+    {
+        /// <summary>
+        /// The warnings, in the order they arrived.
+        /// </summary>
+        public List<string> Warnings { get; } = [];
+
+        /// <inheritdoc />
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        /// <inheritdoc />
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        /// <inheritdoc />
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel is LogLevel.Warning)
+                this.Warnings.Add(formatter(state, exception));
+        }
     }
 }

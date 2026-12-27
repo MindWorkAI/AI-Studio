@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 
+using AIStudio.Models;
+using AIStudio.Provider.OpenAI;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
@@ -15,44 +17,73 @@ namespace AIStudio.Provider.Anthropic;
 /// provider hard to support before the loop and the wire format were separated — it is now the
 /// only thing this class is about.
 /// </remarks>
-public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageBase> baseMessages, string systemPrompt, int maxTokens,
-    IDictionary<string, object> apiParameters, IReadOnlyList<(ToolDefinition Definition, IToolImplementation Implementation)> runnableTools,
-    Func<ChatRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync) : IToolCallingProviderAdapter
+public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile modelProfile, IList<IMessageBase> baseMessages, string systemPrompt, int maxTokens,
+    IDictionary<string, object> apiParameters, ToolOffer offer,
+    Func<ChatRequest, ServerSentEventStreamEnd, CancellationToken, IAsyncEnumerable<ServerSentEvent>> streamRequestAsync,
+    ILogger logger) : IToolCallingProviderAdapter
 {
+    /// <summary>
+    /// The tools of the next request, each as strict as the model allows.
+    /// </summary>
+    /// <remarks>
+    /// The newer models refuse a request once the list changed after they thought about it. For them, the list
+    /// holds every tool of the answer from the start and stays as it is.
+    /// </remarks>
+    private IList<AnthropicTool> offeredTools = OfferTools(chatModel, modelProfile, offer.ToolsAtStart, modelProfile.ToolLoading is ToolLoading.DEFERRED_TOOLS ? offer.DeferredTools : [], logger);
+
     private readonly List<IMessageBase> internalMessages = [];
-    private readonly List<AnthropicToolResultContent> pendingToolResults = [];
+    private readonly List<object> pendingToolResults = [];
+    private readonly List<SubContentText> pendingTexts = [];
     private readonly List<string> recordedRequestTexts = [];
-    private readonly List<AnthropicTool> tools = runnableTools.Select(x => ProviderToolAdapters.ToAnthropicTool(x.Definition)).ToList();
     private AnthropicResponse? lastResponse;
 
     /// <inheritdoc />
     public IReadOnlyList<string> RecordedRequestTexts => this.recordedRequestTexts;
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool includeTools, [EnumeratorCancellation] CancellationToken token = default)
+    public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
     {
+        // The answer of the previous round was recorded, if at all. From here on, there is none until this round has one:
+        this.lastResponse = null;
+
         //
         // The results of the previous round are flushed here rather than when they were recorded:
         // they all belong in one user message, and only now is it certain that no more are coming.
+        // A second attempt at a round finds them in place already and sends the same messages again.
         //
         if (this.pendingToolResults.Count > 0)
         {
-            this.internalMessages.Add(new AnthropicToolResultMessage([..this.pendingToolResults]));
+            this.internalMessages.Add(new AnthropicToolResultMessage([..this.pendingToolResults, ..this.pendingTexts]));
             this.pendingToolResults.Clear();
+            this.pendingTexts.Clear();
         }
+
+        //
+        // The final round only adds to the request of the round before. The thinking of the earlier rounds goes
+        // back with it, and newer models refuse thinking whose system prompt, tools, or earlier messages have
+        // changed since. So the tools stay, and the tool choice forbids their use, which is not checked. The
+        // instruction stands behind the results of the tools; Anthropic joins both into one turn of the user.
+        // It belongs to this request alone, so that a second attempt does not carry it twice.
+        //
+        List<IMessageBase> messages = [..baseMessages, ..this.internalMessages];
+        if (finalResponseInstruction is not null)
+            messages.Add(new TextMessage(finalResponseInstruction, "user"));
 
         var request = new ChatRequest
         {
             Model = chatModel.Id,
-            Messages = [..baseMessages, ..this.internalMessages],
-            System = finalResponseInstruction is null
-                ? systemPrompt
-                : $"{systemPrompt}\n\n{finalResponseInstruction}",
-
+            Messages = messages,
+            System = systemPrompt,
             MaxTokens = maxTokens,
             Stream = true,
-            Tools = includeTools && this.tools.Count > 0 ? this.tools : null,
-            AdditionalApiParameters = apiParameters,
+            Tools = this.offeredTools.Count > 0 ? this.offeredTools : null,
+            ToolChoice = !mayCallTools && this.offeredTools.Count > 0 ? AnthropicToolChoice.NONE : null,
+
+            // A tool choice from the settings of the provider holds only while the model may call tools. From a copy,
+            // because the parameters serve every round:
+            AdditionalApiParameters = mayCallTools
+                ? apiParameters
+                : AdditionalApiParametersParser.RemoveKeys(new Dictionary<string, object>(apiParameters), ["tool_choice"]),
         };
 
         //
@@ -78,17 +109,31 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
         if (response is null)
             yield break;
 
+        //
+        // Not even a call whose block was closed may run, and nothing of the answer may go back, so it
+        // is not kept. The loop decides whether to ask again:
+        //
+        if (response.FailedSchemaEnforcement)
+        {
+            yield return ToolCallingStreamEvent.RoundDiscarded(response.StopReason);
+            yield break;
+        }
+
         this.lastResponse = response;
+        var toolUses = response.GetToolUses();
         yield return ToolCallingStreamEvent.RoundCompleted(new ToolCallingRound(
             response.GetTextOutput(),
-            response.GetToolUses()
+            toolUses
                 .Select(toolUse => new ToolCallingRequestedCall(
                     toolUse.Id,
                     toolUse.Name,
                     toolUse.Arguments,
                     ToolExecutor.IsValidArgumentsJson(toolUse.Arguments)))
                 .ToList(),
-            []));
+            [])
+        {
+            EarlyEnd = AnthropicStopReason.ToEarlyAnswerEnd(response.StopReason, response.StopDetails, toolUses.Count > 0),
+        });
     }
 
     /// <inheritdoc />
@@ -127,5 +172,49 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, IList<IMessageB
         //
         if (!string.IsNullOrWhiteSpace(content))
             this.recordedRequestTexts.Add(content);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A model which knows deferred tools has the tools in its list already, so the result only refers
+    /// to them. What it should read about them stands behind all results of the round, since a text
+    /// between two results is refused.
+    /// </remarks>
+    public void RecordLoadedTools(string callId, string content, IReadOnlyList<RunnableTool> loadedTools)
+    {
+        if (modelProfile.ToolLoading is not ToolLoading.DEFERRED_TOOLS)
+        {
+            this.offeredTools = OfferTools(chatModel, modelProfile, offer.ToolsInContext, [], logger);
+            this.RecordToolResult(callId, content);
+            return;
+        }
+
+        this.pendingToolResults.Add(new AnthropicToolReferenceResultContent
+        {
+            ToolUseId = callId,
+            Content = [..loadedTools.Select(tool => new AnthropicToolReference { ToolName = tool.Definition.Function.Name })],
+        });
+
+        if (string.IsNullOrWhiteSpace(content))
+            return;
+
+        this.pendingTexts.Add(new SubContentText(SubContentType.TEXT, content));
+        this.recordedRequestTexts.Add(content);
+    }
+
+    private static IList<AnthropicTool> OfferTools(Model chatModel, ModelProfile modelProfile, IReadOnlyList<RunnableTool> visibleTools, IReadOnlyList<RunnableTool> deferredTools, ILogger logger)
+    {
+        List<AnthropicTool> tools =
+        [
+            ..visibleTools.Select(tool => ProviderToolAdapters.ToAnthropicTool(tool.Definition)),
+            ..deferredTools.Select(tool => ProviderToolAdapters.ToAnthropicTool(tool.Definition) with { DeferLoading = true }),
+        ];
+
+        var offeredTools = AnthropicStrictToolBudget.Apply(tools, modelProfile.StrictTools);
+        var toolsBeyondLimits = tools.Zip(offeredTools).Where(x => x.First.Strict && !x.Second.Strict).Select(x => x.Second.Name).ToList();
+        if (toolsBeyondLimits.Count > 0)
+            logger.LogInformation("The selected tools exceed what the model '{ChatModelId}' allows in strict mode. These tools go out without it: {ToolNames}.", chatModel.Id, string.Join(", ", toolsBeyondLimits));
+
+        return offeredTools;
     }
 }

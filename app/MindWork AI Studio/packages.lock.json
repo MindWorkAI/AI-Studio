@@ -98,18 +98,18 @@
       },
       "MudBlazor": {
         "type": "Direct",
-        "requested": "[9.14.0, )",
-        "resolved": "9.14.0",
-        "contentHash": "VmMM/u4upqpc0lJoXmo30Zj1d/Zq3BjdS11+q/eB/+p20pV1WXbLS0C17WbV4xqLM1i9Kpco6emt6M4s2R/BUA=="
+        "requested": "[9.17.0, )",
+        "resolved": "9.17.0",
+        "contentHash": "hFcmF+9KTbREuzF5Pk8rDwNK1jb1npoVmxVR800F26fS5aO+v0hdQLRBN6HgIgguAtKUe2FhnH/Ehu1lsTibqQ=="
       },
       "MudBlazor.Markdown": {
         "type": "Direct",
-        "requested": "[9.12.0, )",
-        "resolved": "9.12.0",
-        "contentHash": "oQH8sU4zFK6M4zBO0WemK0L5ZbV7oDhX4kmyPg6w91molrl+F3rjzfYYJie0tvQB8PfxijD/B1T2855z+2d/xQ==",
+        "requested": "[9.15.0, )",
+        "resolved": "9.15.0",
+        "contentHash": "DYH45EK90WLRXXDgp8p2caAtpYtAx61pkUT63Lztimxl+7tUvpu2nk9/gPxkEsRjpygnbWm60T9Za1zan6Rdsw==",
         "dependencies": {
-          "Markdig": "1.5.1",
-          "MudBlazor": "9.12.0"
+          "Markdig": "1.6.0",
+          "MudBlazor": "9.15.0"
         }
       },
       "ReverseMarkdown": {
@@ -171,8 +171,8 @@
       },
       "Markdig": {
         "type": "Transitive",
-        "resolved": "1.5.1",
-        "contentHash": "NtHwU5t5yKr6Gnylhs8/hlR0mOAftTFQURDz2ID8bkunxps1neOzKw0dYKKlwNuwiYIGLHjJTXK91f809Ko1ww=="
+        "resolved": "1.6.0",
+        "contentHash": "rJEpDfPM8wrfXUgkNejjg2bJN9bciy44uVyRwKUI+92CnSmbaLeJTLPYcCdvgM4RFsKrhs8d2H2hO78yZpMl3g=="
       },
       "Microsoft.EntityFrameworkCore": {
         "type": "Transitive",

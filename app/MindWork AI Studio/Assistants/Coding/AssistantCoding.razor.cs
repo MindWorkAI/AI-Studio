@@ -213,7 +213,8 @@ public partial class AssistantCoding : AssistantBaseCore<SettingsDialogCoding>
                 My questions are:
                 {this.questions}
              """,
-            false,
+            hideContentFromUser: false,
+            imageQuestion: this.questions,
             this.loadedDocumentPaths.ToList());
 
         await this.AddAIResponseAsync(time);

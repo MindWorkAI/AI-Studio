@@ -1,6 +1,7 @@
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -22,10 +23,11 @@ namespace AIStudio.AIOperations.ConversationSummary;
 /// </para>
 /// </remarks>
 /// <param name="tokenCounter">Counts the tokens of the messages, with the tokenizer of the provider.</param>
-/// <param name="promptInjectionGuard">Reports what the filter took out of the attached documents, once for the whole summary.</param>
+/// <param name="promptInjectionGuard">Reports what the filter took out of the attached files, once for the whole summary.</param>
+/// <param name="attachedImageService">Reads what the chat kept about its attached images.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="settingsManager">The settings, for the checks of the base right before each request.</param>
-public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenCounter, PromptInjectionGuardService promptInjectionGuard, ILogger<ConversationSummaryOperation> logger, SettingsManager settingsManager) : AIOperationBase<ConversationSummaryRequest, ConversationSummaryResult>(logger, settingsManager)
+public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenCounter, PromptInjectionGuardService promptInjectionGuard, AttachedImageService attachedImageService, ILogger<ConversationSummaryOperation> logger, SettingsManager settingsManager) : AIOperationBase<ConversationSummaryRequest, ConversationSummaryResult>(logger, settingsManager)
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ConversationSummaryOperation).Namespace, nameof(ConversationSummaryOperation));
 
@@ -81,9 +83,10 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// ConversationSummaryInput.Render.
     /// </para>
     /// <para>
-    /// Images do not go along. What matters of an image for the conversation shows in what the conversation said
-    /// about it, the answers of the AI above all, and the summary keeps that. Describing every image anew would
-    /// cost a request of its own per image, which adds up to hundreds in a chat full of screenshots.
+    /// Images do not go along, but the texts about them which the chat kept do, since the AI knew the images from
+    /// them. An image without one is only named: what matters of it shows in what the conversation said about it,
+    /// the answers of the AI above all. Describing it now would cost a request of its own per image, which adds up
+    /// to hundreds in an older chat full of screenshots.
     /// </para>
     /// <para>
     /// A conversation which does not fit into one request is summarized in parts, one after the other, see
@@ -96,9 +99,12 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// A summary which grew beyond its tolerance is shortened by the AI in one request of its own, after a part
     /// as well as at the end, see ConversationSummaryBudget.IsTooLong. What comes back is taken as it is: a
     /// second round would cost another request and could not promise more, and the notice before sending tells
-    /// the user when the new chat is still too long. A summary which the provider cut off, e.g., because it
-    /// reached the most tokens the model writes at once, cannot be told apart from a complete one, since the
-    /// providers do not report why an answer ended.
+    /// the user when the new chat is still too long.
+    /// </para>
+    /// <para>
+    /// A summary which the provider cut off, e.g., because it reached the most tokens the model writes at once,
+    /// ends the work with the reason: it may read like a finished one, and the new chat would lack the rest
+    /// without anybody noticing. When only the shortening was cut off, the longer summary stays, which is complete.
     /// </para>
     /// </remarks>
     public override async Task<ConversationSummaryResult> RunAsync(ConversationSummaryRequest request, AIOperationContext context, CancellationToken token = default)
@@ -119,7 +125,15 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
         try
         {
             request.Progress?.Report(new(ConversationSummaryStep.READING_FILES, 0, 0));
-            var texts = await this.ReadMessagesAsync(plan.ToSummarize, token);
+            IReadOnlyDictionary<ContentBlock, string> texts;
+            IReadOnlyDictionary<ContentBlock, IReadOnlyList<string>> attachedFiles;
+
+            // One report for everything filtered out of the files, their names included, before the first request:
+            await using (var reportingScope = promptInjectionGuard.BeginAction())
+            {
+                texts = await this.ReadMessagesAsync(sourceChat, plan.ToSummarize, reportingScope, token);
+                attachedFiles = await this.NameAttachedFilesAsync(plan.ToRead, reportingScope);
+            }
 
             //
             // The last exchange goes along at its place in the conversation, marked, so that the
@@ -137,7 +151,7 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
             {
                 var keptMessage = kept.GetValueOrDefault(block, KeptMessage.NONE);
                 var text = keptMessage is KeptMessage.NONE ? texts[block] : ConversationSummaryInput.TextOfKeptMessage(block);
-                messages.Add(await this.CountAsync(provider, ConversationSummaryInput.Render(block, ++number, text, keptMessage), token));
+                messages.Add(await this.CountAsync(provider, ConversationSummaryInput.Render(block, ++number, text, attachedFiles[block], keptMessage), token));
             }
 
             // The summary has to fit into the window of the model which writes it and of the one which continues with it:
@@ -172,11 +186,16 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
                 request.Progress?.Report(new(ConversationSummaryStep.SUMMARIZING, part, isLastPart ? part : Math.Max(part + 1, expectedParts)));
 
                 var summaryRequest = ConversationSummaryPrompts.BuildRequest(conversation.Text, part, isLastPart, summary, request.Focus, maxWords);
-                summary = await this.RequestSummaryAsync(request, context, summaryRequest, token);
+                var answer = await this.RequestSummaryAsync(request, context, summaryRequest, token);
                 token.ThrowIfCancellationRequested();
 
-                if (string.IsNullOrWhiteSpace(summary))
+                if (answer.EarlyEnd is { } earlyEnd)
+                    return ConversationSummaryResult.Failed(string.Format(TB("The chat could not be summarized: {0}"), earlyEnd.Reason.ResultFailure));
+
+                if (answer.IsEmpty)
                     return ConversationSummaryResult.Failed(TA("The AI did not write a summary. Please check the messages about the provider, and try again."));
+
+                summary = answer.Text;
 
                 // Without any known window, there is nothing to measure the summary against:
                 if (tokensForTheSummary > 0)
@@ -188,10 +207,10 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
                         var shortened = await this.RequestSummaryAsync(request, context, ConversationSummaryPrompts.BuildShorteningRequest(summary, maxWords), token);
                         token.ThrowIfCancellationRequested();
 
-                        // An empty answer shortens nothing, so the longer summary is still better than none:
-                        if (!string.IsNullOrWhiteSpace(shortened))
+                        // An empty or incomplete answer shortens nothing, so the longer summary is still the better one:
+                        if (shortened is { IsEmpty: false, EarlyEnd: null })
                         {
-                            summary = shortened;
+                            summary = shortened.Text;
                             summaryTokens = (await this.CountAsync(provider, summary, token)).Tokens;
                         }
                     }
@@ -266,26 +285,24 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// Reads the messages to summarize as the AI received them in the chat, with the text of their documents and transcripts.
     /// </summary>
     /// <remarks>
-    /// The images stay out, see RunAsync; the rendered message names them. Reading works on a
-    /// copy of each message, so the chat stays untouched. What the filter takes out of the
-    /// documents is reported once for all of them, as for a request of the chat, see
-    /// ListContentBlockExtensions.BuildMessagesAsync.<br/><br/>
+    /// The images stay out, see RunAsync: the message holds the texts which the chat kept about
+    /// them, or else the rendered message names them. Reading works on a copy of each message, so
+    /// the chat stays untouched.<br/><br/>
     ///
     /// An earlier answer of the AI starts with the note of AI Studio about the tools it called and
     /// the sources it used, as in every request of the chat, see ToolCallHistoryNote.TextForModel.
     /// The results of those calls are not stored, so the note is all the summary can learn about
     /// which pages the AI read and which searches it ran.
     /// </remarks>
+    /// <param name="chat">The chat the messages belong to.</param>
     /// <param name="blocks">The messages to summarize.</param>
+    /// <param name="reportingScope">The action of the summary, which reports once what the filter took out of the files.</param>
     /// <param name="token">Ends the reading between two messages.</param>
     /// <returns>The texts by their blocks.</returns>
-    private async Task<IReadOnlyDictionary<ContentBlock, string>> ReadMessagesAsync(IReadOnlyList<ContentBlock> blocks, CancellationToken token)
+    internal async Task<IReadOnlyDictionary<ContentBlock, string>> ReadMessagesAsync(ChatThread chat, IReadOnlyList<ContentBlock> blocks, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         var texts = new Dictionary<ContentBlock, string>(ReferenceEqualityComparer.Instance);
-        await using var reportingScope = blocks.Any(block => block.Content is ContentText text && text.FileAttachments.MayContainDocuments())
-            ? promptInjectionGuard.BeginAction()
-            : null;
-
+        var imageTexts = await attachedImageService.ReadKeptTextsAsync(chat, blocks, reportingScope);
         foreach (var block in blocks)
         {
             token.ThrowIfCancellationRequested();
@@ -295,16 +312,36 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
                 continue;
             }
 
-            var withoutImages = new ContentText
+            var preparedImages = imageTexts.GetValueOrDefault(block);
+            var copy = new ContentText
             {
                 Text = text.Text,
-                FileAttachments = [..text.FileAttachments.Where(attachment => !attachment.IsImage)],
+                FileAttachments = [..text.FileAttachments.Where(attachment => !attachment.IsImage || preparedImages is not null)],
+                RuntimePreparedImages = preparedImages ?? PreparedImages.NOT_PREPARED,
             };
 
-            texts[block] = ToolCallHistoryNote.TextForModel(block, await withoutImages.PrepareTextContentForAI(reportingScope));
+            texts[block] = ToolCallHistoryNote.TextForModel(block, await copy.PrepareTextContentForAI(reportingScope));
         }
 
         return texts;
+    }
+
+    /// <summary>
+    /// Names the files attached to the messages, as the AI which writes the summary reads them.
+    /// </summary>
+    /// <param name="blocks">The messages which the AI reads.</param>
+    /// <param name="reportingScope">The action of the summary, which reports once what the filter took out of the names.</param>
+    /// <returns>The names by the blocks; none for a message without files.</returns>
+    private async Task<IReadOnlyDictionary<ContentBlock, IReadOnlyList<string>>> NameAttachedFilesAsync(IReadOnlyList<ContentBlock> blocks, PromptInjectionReportingScope reportingScope)
+    {
+        var names = new Dictionary<ContentBlock, IReadOnlyList<string>>(ReferenceEqualityComparer.Instance);
+        foreach (var block in blocks)
+        {
+            var attachments = (block.Content as ContentText)?.FileAttachments ?? [];
+            names[block] = await promptInjectionGuard.SanitizeNamesAsync(attachments.ConvertAll(attachment => attachment.NameWithKindForAI()), reportingScope);
+        }
+
+        return names;
     }
 
     /// <summary>
@@ -314,10 +351,10 @@ public sealed class ConversationSummaryOperation(ConversationTokenCounter tokenC
     /// The request is a thread of its own, which nobody sees and nothing stores. It runs without
     /// tools and data sources, and it demands of the provider what the chat demands.
     /// </remarks>
-    /// <returns>The summary without the thinking of the model, or an empty string when the provider did not answer.</returns>
-    private async Task<string> RequestSummaryAsync(ConversationSummaryRequest request, AIOperationContext context, string summaryRequest, CancellationToken token)
+    /// <returns>The answer with the summary, without the thinking of the model.</returns>
+    private async Task<AIOperationAnswer> RequestSummaryAsync(ConversationSummaryRequest request, AIOperationContext context, string summaryRequest, CancellationToken token)
     {
-        var answer = await this.AskAsync(request, context, ConversationSummaryPrompts.SYSTEM_PROMPT, summaryRequest, token, request.SourceChat.CaptureRestrictions());
-        return answer?.RemoveThinkTags().Trim() ?? string.Empty;
+        var answer = await this.AskForAnswerAsync(request, context, ConversationSummaryPrompts.SYSTEM_PROMPT, summaryRequest, token, request.SourceChat.CaptureRestrictions());
+        return answer with { Text = answer.Text.RemoveThinkTags().Trim() };
     }
 }

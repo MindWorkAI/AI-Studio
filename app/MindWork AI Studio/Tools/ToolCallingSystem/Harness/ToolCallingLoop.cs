@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 
 using AIStudio.Chat;
+using AIStudio.Chat.Charts;
 using AIStudio.Provider;
 using AIStudio.Tools.RAG;
 
@@ -27,6 +28,16 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
     /// since each round is a text of its own rather than a continuation.
     /// </remarks>
     private const string ROUND_TEXT_SEPARATOR = "\n\n";
+
+    /// <summary>
+    /// How often a round is requested at most when its provider calls the answer unusable.
+    /// </summary>
+    /// <remarks>
+    /// The request itself is fine, so asking again may well succeed. When it does not, further attempts
+    /// rarely help, and the user pays for each of them. The notice in place of the answer names this
+    /// number, cf. ToolCallingMessages.NoUsableAnswer.
+    /// </remarks>
+    private const int MAX_ATTEMPTS_PER_ROUND = 2;
     
     /// <inheritdoc />
     public async IAsyncEnumerable<ContentStreamChunk> RunAsync(
@@ -40,6 +51,15 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         var toolPassages = new List<SourcePassage>();
         var hasStreamedTextBefore = false;
         var isFirstRound = true;
+        var discardedAttempts = 0;
+        var loadingCalls = new ToolLoadingCalls(context, logger);
+
+        //
+        // A chart the user already sees counts as an answer, should the model say nothing more. The IDs of the
+        // charts are unique within their answer, also of one which is continued and keeps its earlier charts:
+        //
+        var hasShownChart = false;
+        var chartIds = new HashSet<string>(context.CurrentAssistantContent?.Charts.Select(chart => chart.Id) ?? [], StringComparer.Ordinal);
 
         while (true)
         {
@@ -51,7 +71,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             var finalResponseRequired = finalResponseInstruction is not null;
 
             ToolCallingRound? round = null;
+            string? discardReason = null;
             var roundStreamedText = false;
+
+            // What it takes to undo the round, in case its provider calls the answer unusable once it is out:
+            var earlierRoundsStreamedText = hasStreamedTextBefore;
+            var roundCharacters = 0;
 
             //
             // Every round is a message of its own, which the model may open with thinking. Only the
@@ -70,6 +95,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             // Decided here rather than in the adapters, because every wire format reports its usage
             // per request, and which request this is only the loop knows for all of them alike.
             //
+            // A second attempt at the first round sends the same request again, so what the first
+            // attempt reported stands.
+            //
             var passesOnUsage = isFirstRound;
             isFirstRound = false;
 
@@ -83,6 +111,12 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 if (streamEvent.Kind is ToolCallingStreamEventKind.ROUND_COMPLETED)
                 {
                     round = streamEvent.Round;
+                    continue;
+                }
+
+                if (streamEvent.Kind is ToolCallingStreamEventKind.ROUND_DISCARDED)
+                {
+                    discardReason = streamEvent.DiscardReason;
                     continue;
                 }
                 
@@ -100,17 +134,67 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 }
 
                 if (NeedsSeparatorBefore(delta, ref roundStreamedText, ref hasStreamedTextBefore))
+                {
+                    roundCharacters += ROUND_TEXT_SEPARATOR.Length;
+                    yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
+                }
+
+                roundCharacters += delta.Content.Length;
+                yield return delta;
+            }
+
+            //
+            // The provider says only at the end that the answer must not be used, when its text is out
+            // already. That text goes away again: left in the answer, it would return to the model with
+            // the next message. Nothing else of the round was used yet, so no tool ran and nothing was
+            // recorded. After a stop, nobody waits for another attempt, and the round ends like any
+            // other which was stopped, see below.
+            //
+            if (discardReason is not null && !token.IsCancellationRequested)
+            {
+                if (roundCharacters > 0)
+                    yield return new ContentStreamChunk(string.Empty, []) { CharactersTakenBack = roundCharacters };
+
+                hasStreamedTextBefore = earlierRoundsStreamedText;
+                discardedAttempts++;
+                if (discardedAttempts < MAX_ATTEMPTS_PER_ROUND)
+                {
+                    logger.LogWarning(
+                        "The provider called the answer of a tool calling round unusable. It is discarded and requested once more. Reason={DiscardReason}, ProviderInstanceName={ProviderInstanceName}, ProviderType={ProviderType}, ModelId={ModelId}",
+                        discardReason,
+                        context.ProviderInstanceName,
+                        context.ProviderType,
+                        context.ModelId);
+
+                    continue;
+                }
+
+                logger.LogError(
+                    "The provider called the answer of a tool calling round unusable on each of {Attempts} attempts. The conversation ends without an answer. Reason={DiscardReason}, ProviderInstanceName={ProviderInstanceName}, ProviderType={ProviderType}, ModelId={ModelId}",
+                    discardedAttempts,
+                    discardReason,
+                    context.ProviderInstanceName,
+                    context.ProviderType,
+                    context.ModelId);
+
+                await context.ResetToolRuntimeStatusAsync();
+                if (hasStreamedTextBefore)
                     yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
 
-                yield return delta;
+                yield return WithoutAnswer(ToolCallingMessages.NoUsableAnswer);
+                yield break;
             }
 
             // What the separator held back, because it might have become a marker, is answer after all:
             if (thinking.Complete() is { } heldBack)
             {
                 if (NeedsSeparatorBefore(heldBack, ref roundStreamedText, ref hasStreamedTextBefore))
+                {
+                    roundCharacters += ROUND_TEXT_SEPARATOR.Length;
                     yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
+                }
 
+                roundCharacters += heldBack.Content.Length;
                 yield return heldBack;
             }
 
@@ -133,13 +217,49 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
                 yield break;
             }
+
+            // Every round gets its attempts anew:
+            discardedAttempts = 0;
             
-            // A round which only thought gave no answer, even though its text is not empty:
-            var roundAnswered = roundStreamedText || round.TextOutput.HasTextBeyondThinkTags;
-            if (round.Sources.Count > 0)
+            // A round which only thought gave no answer, even though its text is not empty. A chart the user sees is one:
+            var roundHasText = roundStreamedText || round.TextOutput.HasTextBeyondThinkTags;
+            var roundAnswered = roundHasText || hasShownChart;
+            var takesBackText = round.EarlyEnd is { TakesBackText: true };
+            if (round.Sources.Count > 0 && !takesBackText)
             {
                 toolSources.MergeSources(round.Sources);
                 context.CurrentAssistantContent?.KeepWhatTheToolsContributed(WithWhatTheToolsContributed(string.Empty));
+            }
+
+            //
+            // The provider ended the answer before the model was done with it, so no call of this round
+            // runs: a call may be cut off although it reads like a complete one, and a model may decline
+            // right after one. Another attempt would send the same request again and end the same way,
+            // so the conversation ends here. The user reads why below the answer, which keeps its text,
+            // see EarlyAnswerEnd. Only when the model declined, the text of this round goes away.
+            //
+            if (round.EarlyEnd is { } earlyEnd)
+            {
+                // Without the explanation of the provider, which may quote the conversation:
+                logger.LogWarning(
+                    "The provider ended the answer of a tool calling round early. The conversation ends, and no tool of this round runs. Reason={EarlyEndReason}, ProviderReason={ProviderReason}, LeftOutToolCalls={LeftOutToolCalls}, HasText={HasText}, ProviderInstanceName={ProviderInstanceName}, ProviderType={ProviderType}, ModelId={ModelId}",
+                    earlyEnd.Reason,
+                    earlyEnd.ProviderReason,
+                    round.Calls.Count,
+                    roundHasText,
+                    context.ProviderInstanceName,
+                    context.ProviderType,
+                    context.ModelId);
+
+                await context.ResetToolRuntimeStatusAsync();
+                yield return WithWhatTheToolsContributed(string.Empty) with
+                {
+                    CharactersTakenBack = takesBackText ? roundCharacters : 0,
+                    EndsWithoutAnswer = takesBackText || !roundAnswered,
+                    EarlyEnd = earlyEnd with { LeftOutToolCalls = round.Calls.Count > 0 },
+                };
+
+                yield break;
             }
 
             //
@@ -179,7 +299,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     yield break;
                 }
 
-                if (toolCallCount > 0)
+                if (toolCallCount > 0 || loadingCalls.HasHandledCalls)
                 {
                     yield return WithoutAnswer(ToolCallingMessages.NoAnswerAfterToolCall);
                     yield break;
@@ -201,8 +321,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
             try
             {
+                loadingCalls.BeginRound();
                 var validToolNames = round.Calls
-                    .Where(call => call.IsValid)
+                    .Where(call => call.IsValid && !loadingCalls.Covers(call))
                     .Select(call => GetDisplayName(context, call.ToolName))
                     .ToList();
 
@@ -216,7 +337,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
                 foreach (var call in round.Calls)
                 {
-                    if (!call.IsValid)
+                    // Asked again for each call, since an earlier one may have restricted the chat, which keeps tools back:
+                    var isLoadingCall = loadingCalls.Covers(call);
+                    if (!call.IsValid && !isLoadingCall)
                     {
                         toolCallCount++;
                         var invalid = context.ToolExecutor.CreateInvalidToolCallResult(call.CallId, toolCallCount);
@@ -239,25 +362,44 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                         continue;
                     }
 
+                    // Such a call does nothing for the user, so it counts only when the model does not stop searching:
+                    if (isLoadingCall)
+                    {
+                        if (await loadingCalls.HandleAsync(adapter, call, token))
+                            toolCallCount++;
+
+                        await context.PublishPendingToolConversationAsync(adapter);
+                        continue;
+                    }
+
                     toolCallCount++;
 
                     //
                     // Some calls run only once the user confirmed them, see ToolApprovalRules. A
                     // declined call counts towards the limit as well, so a model which asks again
-                    // and again cannot keep the user clicking forever. A tool which is not runnable
-                    // here needs no confirmation, since the executor refuses it anyway:
+                    // and again cannot keep the user clicking forever, and so does a call the tool
+                    // refused before anybody was asked, so a model cannot try forever. A tool which
+                    // is not runnable here needs no confirmation, since the executor refuses it anyway:
                     //
-                    var (definition, implementation) = FindRunnableTool(context, call.ToolName);
-                    var approval = implementation is null
+                    var tool = context.Offer.Find(call.ToolName);
+                    var approval = tool is null
                         ? ToolCallApproval.NOT_NEEDED
-                        : await context.ApproveToolCallAsync(definition, implementation, call.ArgumentsJson, token);
+                        : await context.ApproveToolCallAsync(tool.Definition, tool.Implementation, call.ArgumentsJson, token);
 
-                    if (implementation is not null && approval.DeclinedMessage is { } declinedMessage)
+                    var withoutRun = tool is null
+                        ? null
+                        : approval switch
+                        {
+                            { Refusal: { } refusal } => context.ToolExecutor.CreateRefusedResult(call.CallId, tool.Definition, tool.Implementation, call.ArgumentsJson, toolCallCount, refusal),
+                            { DeclinedMessage: { } declinedMessage } => context.ToolExecutor.CreateDeclinedResult(call.CallId, tool.Definition, tool.Implementation, call.ArgumentsJson, toolCallCount, declinedMessage, approval.Decision),
+                            _ => null,
+                        };
+
+                    if (withoutRun is not null)
                     {
-                        var declined = context.ToolExecutor.CreateDeclinedResult(call.CallId, definition, implementation, call.ArgumentsJson, toolCallCount, declinedMessage, approval.Decision);
-                        toolResultCharacterCount += declined.Content.Length;
-                        await context.AddToolInvocationAsync(declined.Trace);
-                        adapter.RecordToolResult(call.CallId, declined.Content, isError: true);
+                        toolResultCharacterCount += withoutRun.Content.Length;
+                        await context.AddToolInvocationAsync(withoutRun.Trace);
+                        adapter.RecordToolResult(call.CallId, withoutRun.Content, isError: true);
                         await context.PublishPendingToolConversationAsync(adapter);
                         continue;
                     }
@@ -268,23 +410,34 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // would take the result for the answer to the arguments it sent:
                     //
                     var changedArgumentsJson = approval.ChangedArgumentsJson;
-                    var outcome = await context.ToolExecutor.ExecuteAsync(
-                        call.CallId,
-                        call.ToolName,
-                        changedArgumentsJson ?? call.ArgumentsJson,
-                        context.RunnableTools,
-                        context.Provider,
-                        context.ChatThread,
-                        toolCallCount,
-                        context.ProviderSettings,
-                        token);
+
+                    // The progress ends with the call, before the answer shows the call as finished:
+                    ToolCallOutcome outcome;
+                    using (var progress = new ToolProgressReporter(context.CurrentAssistantContent, TimeProvider.System))
+                    {
+                        outcome = await context.ToolExecutor.ExecuteAsync(
+                            call.CallId,
+                            call.ToolName,
+                            changedArgumentsJson ?? call.ArgumentsJson,
+                            context.Offer,
+                            context.Provider,
+                            context.ChatThread,
+                            toolCallCount,
+                            context.ProviderSettings,
+                            progress.Report,
+                            context.CurrentAssistantContent,
+                            approval.ConfirmedRequirement,
+                            context.KnownFileContents,
+                            token);
+                    }
 
                     // The answer keeps saying that the user allowed what the tool sent:
                     outcome.Trace.Approval = approval.Decision;
 
-                    var resultForModel = changedArgumentsJson is null ? outcome.Content : ToolApprovalRules.WithArgumentsChangedByUser(changedArgumentsJson, outcome.Content);
+                    var resultForModel = changedArgumentsJson is null ? outcome.Content : ToolApprovalRules.WithArgumentsChangedByUser(ToolExecutor.DescribeChangedArguments(changedArgumentsJson, tool?.Implementation), outcome.Content);
                     toolResultCharacterCount += outcome.ResultBudgetCharacters + resultForModel.Length - outcome.Content.Length;
                     context.KeepAttachmentsFromTools(outcome.Attachments);
+                    context.KnownFileContents.Add(outcome.KnownFileContents);
                     context.ChatThread.RequireProviderConfidence(outcome.RequiredProviderConfidence);
                     context.ChatThread.RequireDataSecurity(outcome.RequiredDataSecurity);
                     context.ChatThread.RequireOutboundDataRestriction(outcome.RequiredOutboundDataRestriction);
@@ -299,7 +452,37 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // one does: in both cases it did not get the data it asked for.
                     adapter.RecordToolResult(call.CallId, resultForModel, outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS);
                     await context.PublishPendingToolConversationAsync(adapter);
+
+                    //
+                    // The chart goes into the answer right where the model called for it: after the text it wrote
+                    // so far, before the text of its next round. Its anchor and its table travel in the same chunk
+                    // as the chart itself, so the text never names a chart the answer lacks. The model's own turn
+                    // was recorded before, without them: it wrote neither.
+                    //
+                    if (outcome.Chart is not null)
+                    {
+                        var chart = new ChatChart
+                        {
+                            Id = NextChartId(chartIds),
+                            ToolCallId = call.CallId,
+                            Spec = outcome.Chart,
+                        };
+
+                        //
+                        // The anchor has to stand on a line of its own, or the chat does not find it: after the
+                        // text of this run, and also after the text of an answer which is continued, which this
+                        // run did not write.
+                        //
+                        var markdown = ChatChartMarkdown.ToMarkdown(chart);
+                        var followsText = hasStreamedTextBefore || !string.IsNullOrEmpty(context.CurrentAssistantContent?.Text);
+                        yield return new ContentStreamChunk(followsText ? $"{ROUND_TEXT_SEPARATOR}{markdown}" : markdown, []) { Charts = [chart] };
+                        hasStreamedTextBefore = true;
+                        hasShownChart = true;
+                    }
                 }
+
+                // Only now does the model read the results, so only the calls of its next round can build on them:
+                context.KnownFileContents.EndRound();
             }
             finally
             {
@@ -320,6 +503,20 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         // the two apart without reading the text:
         //
         ContentStreamChunk WithoutAnswer(string notice) => WithWhatTheToolsContributed(notice) with { EndsWithoutAnswer = true };
+    }
+
+    /// <summary>
+    /// Gives the next free ID of a chart in the answer, c1, c2, and so on, and notes it as taken.
+    /// </summary>
+    private static string NextChartId(HashSet<string> takenIds)
+    {
+        var number = takenIds.Count + 1;
+        while (takenIds.Contains($"c{number}"))
+            number++;
+
+        var id = $"c{number}";
+        takenIds.Add(id);
+        return id;
     }
 
     /// <summary>
@@ -344,8 +541,5 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         return needsSeparator;
     }
 
-    private static string GetDisplayName(ToolCallingLoopContext context, string toolName) => FindRunnableTool(context, toolName).Implementation?.GetDisplayName() ?? toolName;
-
-    private static (ToolDefinition Definition, IToolImplementation Implementation) FindRunnableTool(ToolCallingLoopContext context, string toolName) => context.RunnableTools
-            .FirstOrDefault(tool => tool.Definition.Function.Name.Equals(toolName, StringComparison.Ordinal));
+    private static string GetDisplayName(ToolCallingLoopContext context, string toolName) => context.Offer.Find(toolName)?.Implementation.GetDisplayName() ?? toolName;
 }

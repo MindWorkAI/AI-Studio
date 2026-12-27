@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.ToolCallingSystem;
 
 namespace AIStudio.Assistants.BatchProcessing;
@@ -56,8 +57,9 @@ public partial class AssistantBatchProcessing
                 # Task description
                 You are a batch document processing agent. Each request contains exactly one DOCUMENT.
                 Your task is to process this DOCUMENT strictly according to the instructions below.
-                A DOCUMENT may also be an image attached to the request. Then, the content of the
-                DOCUMENT is what the image shows, including any text within it.
+                A DOCUMENT may also be an image, which reaches you either as it is or as a text which
+                describes it. Then, the content of the DOCUMENT is what the image shows, including any
+                text within it.
 
                 # Scope and precedence
                 Use only information explicitly contained in the DOCUMENT and the instructions.
@@ -90,20 +92,41 @@ public partial class AssistantBatchProcessing
                 """;
     }
 
-    private static string BuildImageUserPrompt(string fileName)
+    private static string BuildImageUserPrompt(string fileName, bool isDescribed)
     {
+        var content = isDescribed
+            ? "The DOCUMENT is an image, which reaches you as the text below."
+            : "The DOCUMENT is the image attached to this request.";
+
         return $"""
                 # DOCUMENT
                 File name: {fileName}
-                Content: The DOCUMENT is the image attached to this request.
+                Content: {content}
                 """;
     }
 
-    /// <param name="fileName">The name of the document being processed.</param>
-    /// <param name="input">The text or the image handed to the model.</param>
+    /// <summary>
+    /// What the describing model is asked about an image of the run: whatever the instructions need of it.
+    /// </summary>
+    /// <remarks>
+    /// The output rules of a policy stay out: they say how to write the answer, not what to look for.
+    /// </remarks>
+    private string BuildImageQuestion() => AttachedImageQuestion.ByInstructions(this.promptSource switch
+    {
+        BatchProcessingPromptSource.POLICY => this.selectedPolicy?.AnalysisRules ?? string.Empty,
+        BatchProcessingPromptSource.FILE_IMPORT => this.importedPrompt,
+        _ => this.freePrompt,
+    });
+
+    /// <summary>
+    /// Asks the model about one file of the run.
+    /// </summary>
+    /// <param name="fileName">The name of the document being processed, which passed the prompt injection filter.</param>
+    /// <param name="input">The text or the image handed to the model, or what another model wrote about the image.</param>
+    /// <param name="aiText">Takes the answer, and already holds what the filter removed from the file.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The answer of the model, which tools it used to get there, and what the thread of the file demands afterward.</returns>
-    private async Task<BatchProcessingAnswer> CallAIAsync(string fileName, BatchInput input, CancellationToken token)
+    private async Task<BatchProcessingAnswer> CallAIAsync(string fileName, BatchInput input, ContentText aiText, CancellationToken token)
     {
         //
         // Every file of the batch gets the tools the user picked for the job. The batch builds its
@@ -136,7 +159,14 @@ public partial class AssistantBatchProcessing
         this.AssignRuntimeIdentity(chatThread);
         var userPrompt = input.Image is null
             ? new ContentText { Text = BuildUserPrompt(fileName, input.Text) }
-            : new ContentText { Text = BuildImageUserPrompt(fileName), FileAttachments = [input.Image] };
+            : new ContentText { Text = BuildImageUserPrompt(fileName, input.ImageText is not null), FileAttachments = [input.Image] };
+
+        // The image stays an attachment, so that a web address in the answer about it never counts as given to the model:
+        if (input is { Image: not null, ImageText: not null })
+        {
+            userPrompt.RuntimePreparedImages = PreparedImages.Described(input.Image.FilePath, input.ImageText);
+            chatThread.RuntimeImagesArePrepared = true;
+        }
 
         chatThread.Blocks.Add(new ContentBlock
         {
@@ -146,7 +176,6 @@ public partial class AssistantBatchProcessing
             Content = userPrompt,
         });
 
-        var aiText = new ContentText();
         chatThread.Blocks.Add(new ContentBlock
         {
             Time = DateTimeOffset.Now,

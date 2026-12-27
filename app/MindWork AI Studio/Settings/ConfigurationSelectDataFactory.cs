@@ -184,6 +184,13 @@ public static class ConfigurationSelectDataFactory
         yield return new(TB("Always expand navigation"), NavBehavior.ALWAYS_EXPAND);
     }
 
+    public static IEnumerable<ConfigurationSelectData<ImageInputMode>> GetImageInputModeData()
+    {
+        yield return new(TB("As a description, which AI Studio checks for hidden instructions"), ImageInputMode.DESCRIBE);
+        yield return new(TB("Not at all"), ImageInputMode.DISABLED);
+        yield return new(TB("As the image itself, without protection against hidden instructions"), ImageInputMode.NATIVE);
+    }
+
     public static IEnumerable<ConfigurationSelectData<StartPage>> GetStartPageData()
     {
         yield return new(TB("Welcome"), StartPage.HOME);

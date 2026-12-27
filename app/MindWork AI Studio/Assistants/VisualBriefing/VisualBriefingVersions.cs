@@ -28,7 +28,10 @@ public static class VisualBriefingVersions
     /// Gets the embedded AI Studio runtime bundle version. Increment this for changes to the
     /// runtime script or bundled Apache ECharts distribution.
     /// </summary>
-    public const int RUNTIME = 1;
+    /// <remarks>
+    /// Version 2 embeds the full build of Apache ECharts, since the smaller one knows no radar charts.
+    /// </remarks>
+    public const int RUNTIME = 2;
     
     /// <summary>Gets the formula-tree contract version.</summary>
     public const int FORMULA = 1;

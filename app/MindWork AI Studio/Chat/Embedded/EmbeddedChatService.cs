@@ -184,6 +184,7 @@ public sealed class EmbeddedChatService(SettingsManager settingsManager, Assista
             //
             var threadForRequest = preparation.ThreadForRequest(thread);
             threadForRequest.RuntimeAsksForToolApproval = true;
+            threadForRequest.RuntimeUserMessagesAreQuestions = true;
             await this.answerAsync(request, answer, threadForRequest, cancellation.Token);
             status = cancellation.IsCancellationRequested ? AssistantSessionStatus.CANCELED : AssistantSessionStatus.COMPLETED;
         }
@@ -355,7 +356,7 @@ public sealed class EmbeddedChatService(SettingsManager settingsManager, Assista
     /// <param name="status">How the request ended.</param>
     private async Task FinishAsync(EmbeddedConversation conversation, ChatThread thread, ContentBlock? answerBlock, AssistantSessionKey sessionKey, Guid sessionId, AssistantSessionStatus status)
     {
-        if (answerBlock is { Content: ContentText answer } && string.IsNullOrWhiteSpace(answer.Text))
+        if (answerBlock is { Content: ContentText { IsEmptyAnswer: true } })
             thread.Blocks.Remove(answerBlock);
 
         if (answerBlock is not null)

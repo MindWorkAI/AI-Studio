@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Text;
 
+using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
+using M = DocumentFormat.OpenXml.Math;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AIStudio.Tools.Word;
@@ -28,6 +30,12 @@ internal static class WordHeadingNumbers
     /// How many digits the first part of a number takes at most, so that a year stays part of the text.
     /// </summary>
     private const int MAX_DIGITS = 3;
+
+    /// <summary>
+    /// Stands for a formula in the text of a heading: the text goes on there, but a number within the formula, e.g.,
+    /// "1.", is none of the heading. Unicode has this character for an object within a text.
+    /// </summary>
+    private const char FORMULA = '\uFFFC';
 
     /// <summary>
     /// The roman numbers which a heading may start with, from 1 to 50, in capitals.
@@ -69,7 +77,14 @@ internal static class WordHeadingNumbers
     public static void RemoveLeadingNumber(W.Paragraph heading)
     {
         var texts = heading.Descendants<W.Text>().ToList();
-        var remaining = LengthOfLeadingNumber(string.Concat(texts.Select(text => text.Text)));
+        var remaining = LengthOfLeadingNumber(string.Concat(heading.Descendants().Select(element => element switch
+        {
+            W.Text text => text.Text,
+            M.OfficeMath => FORMULA.ToString(),
+
+            _ => string.Empty,
+        })));
+
         foreach (var text in texts)
         {
             if (remaining is 0)
@@ -234,6 +249,10 @@ internal static class WordHeadingNumbers
 
                 case CodeInline code:
                     text.Append(code.Content);
+                    break;
+
+                case MathInline:
+                    text.Append(FORMULA);
                     break;
 
                 case LineBreakInline:

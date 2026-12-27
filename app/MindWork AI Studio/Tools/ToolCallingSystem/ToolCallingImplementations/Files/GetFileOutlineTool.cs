@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileSearch;
+using AIStudio.Tools.FileWriting;
+using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -19,7 +21,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// with Read File instead of the whole file. A long outline comes in pages, without state, as "Paging Without State" in
 /// documentation/Tools.md describes. The file is named, checked, and confirmed as for Read File, see FilesToolReading.
 /// </remarks>
-public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, RustService rustService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<GetFileOutlineTool> logger) : IToolImplementation
+public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<GetFileOutlineTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(GetFileOutlineTool).Namespace, nameof(GetFileOutlineTool));
 
@@ -102,7 +104,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
     };
 
     /// <inheritdoc />
-    public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) => FilesToolReading.ResolveFunctionAsync(toolSettingsService, definition, context);
+    public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) => FilesToolReading.ResolveFunctionAsync(toolSettingsService, defaultWriteFolder, definition, context);
 
     /// <inheritdoc />
     public async ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
@@ -147,37 +149,44 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
     /// <remarks>
     /// Names the file by its full path: the user confirms the call, and the model never sees it.
     /// </remarks>
-    public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
-        var roots = FilesRoots.Resolve(context.SettingsValues, context.ChatThread, FolderList.HomeFolder);
-        var request = ReadRequest(arguments, roots.Roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
-        var path = ToolCallValue.OfPath(request.File.FullPath);
-        var sentence = request.Page == 1
-            ? new ToolCallSentence(TB("The AI wants to see the outline of the file '{0}'."), [path])
-            : new ToolCallSentence(TB("The AI wants to see page {0} of the outline of the file '{1}'."), [ToolCallValue.Of(request.Page), path]);
+        var request = ReadRequest(arguments, await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context), FilesToolSettings.ReadExclusions(context.SettingsValues));
+        FilesToolReading.CheckReadable(context, request.File);
 
-        return ValueTask.FromResult<ToolCallDescription?>(new ToolCallDescription([sentence]));
+        var path = ToolCallValue.OfPath(request.File.FullPath);
+        List<ToolCallSentence> sentences =
+        [
+            request.Page == 1
+                ? new ToolCallSentence(TB("The AI wants to see the outline of the file '{0}'."), [path])
+                : new ToolCallSentence(TB("The AI wants to see page {0} of the outline of the file '{1}'."), [ToolCallValue.Of(request.Page), path])
+        ];
+
+        FilesToolReading.AddTranscriptNote(sentences, request.File);
+        return new ToolCallDescription(sentences);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
-        var request = ReadRequest(arguments, FilesToolReading.RootsOf(context), FilesToolSettings.ReadExclusions(context.SettingsValues));
-        var dataSources = FilesToolReading.DataSourcesOf(context, request.File);
+        var roots = await FilesToolReading.RootsOfAsync(toolSettingsService, defaultWriteFolder, context);
+        var request = ReadRequest(arguments, roots, FilesToolSettings.ReadExclusions(context.SettingsValues));
+        var readable = await FilesToolReading.OpenAsync(transcripts, context, roots, request.File, token);
         var room = await contextWindowRoom.MeasureAsync(context, token);
         if (room.Tokens < LEAST_ROOM_TOKENS)
             throw new ToolExecutionBlockedException(FilesToolReading.NoRoomMessage());
 
         string shownPath;
         FileOutline outline;
-        await using (var reportingScope = guardService.BeginAction())
+        await using (var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope))
         {
             shownPath = await FilesToolReading.ShownPathAsync(guardService, request.File, reportingScope);
-            outline = await rustService.ReadFileOutlineAsync(request.File.FullPath, (request.Page - 1) * ENTRIES_PER_PAGE, ENTRIES_PER_PAGE, reportingScope, token);
+            outline = await rustService.ReadFileOutlineAsync(readable.TextPath, (request.Page - 1) * ENTRIES_PER_PAGE, ENTRIES_PER_PAGE, reportingScope, PromptInjectionSource.FileContent(request.File.FullPath), token);
         }
 
         if (!outline.IsSuccess || outline.Outline is not { } response)
             throw FilesToolReading.FailureOf(outline.FailureCode, outline.FailureMessage);
 
+        response.Format = readable.FormatOf(response.Format);
         if (request.Page > 1 && response.Entries.Count == 0)
             throw new ArgumentException($"Argument '{PAGE_ARGUMENT}' lies behind the end of the outline, which ends on an earlier page.");
 
@@ -190,8 +199,8 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
         {
             JsonContent = description,
             Sources = [new Source(shownPath, SourceExtensions.CreateFileSourceUrl(request.File.FullPath), SourceOrigin.TOOL)],
-            RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(dataSources, context),
-            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(dataSources, context)
+            RequiredProviderConfidence = FilesToolReading.RequiredConfidenceOf(readable.DataSources, context),
+            RequiredOutboundDataRestriction = FilesToolReading.RequiredOutboundDataOf(readable.DataSources, context)
         };
     }
 

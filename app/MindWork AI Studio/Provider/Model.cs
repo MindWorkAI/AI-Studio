@@ -60,9 +60,9 @@ public readonly record struct Model(string Id, string? DisplayName)
     /// Two models are the same model when they carry the same ID.
     /// </summary>
     /// <remarks>
-    /// The display name is decoration. A provider may report a model under a display name of its own,
-    /// while we know the very same model as a hardcoded fallback under a different one. Comparing the
-    /// ID alone keeps those two the same model, so that removing duplicates works.
+    /// The display name is decoration. A provider may rename a model in its list, while the settings
+    /// still hold the very same model under the name it had when somebody selected it. Comparing the
+    /// ID alone keeps those two the same model, so that the dialogs find it in the list.
     ///
     /// Note that this overload is the one the runtime uses, for example for Distinct(). The overload
     /// taking a nullable model below is a separate one and never gets called on its behalf, which is

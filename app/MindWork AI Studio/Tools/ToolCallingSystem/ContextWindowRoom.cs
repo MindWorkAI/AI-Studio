@@ -15,7 +15,7 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// sends, see ChatCompressionOptions.ShareToAsk, and not at the end of the window: the model still has to answer, and
 /// the user to ask the next question.<br/><br/>
 ///
-/// The conversation is counted as the next round of the request carries it: the system prompt with the tools offered,
+/// The conversation is counted as the next round of the request carries it: the system prompt, the tools the model knows by now,
 /// every message with its attachments, the answer being written, and the tool conversation of the request so far,
 /// which the loop publishes into the thread, see ContentText.PendingToolConversation. What a provider reported for an
 /// earlier answer does not count, since its number leaves out the running request.<br/><br/>
@@ -54,8 +54,9 @@ public sealed class ContextWindowRoom(ConversationTokenCounter tokenCounter, ILo
             // A stop may remove the answer while this runs; the count then fails, and nobody knows the room:
             //
             var thread = context.ChatThread;
-            var systemPrompt = thread.BuildSystemPrompt(context.SettingsManager, context.OfferedToolDefinitions).Text;
-            var parts = ConversationParts.Of(thread, systemPrompt, string.Empty, null, provider.SupportsImageInput(), context.OfferedToolDefinitions);
+            // The instructions of a tool loaded meanwhile stand in the result which brought it, not in the system prompt:
+            var systemPrompt = thread.BuildSystemPrompt(context.SettingsManager, context.Offer.ToolsAtStart.Select(tool => tool.Definition)).Text;
+            var parts = ConversationParts.Of(thread, systemPrompt, string.Empty, null, imageCheck: null, context.Offer.ToolsInContext.Select(tool => tool.Definition));
             var counted = await tokenCounter.CountAsync(provider, parts, ReportedHistory.UNKNOWN, token);
             if (!counted.IsKnown)
                 return MeasuredRoom.Unmeasured(UnmeasuredRoomReason.NOT_COUNTED);

@@ -80,6 +80,12 @@ internal static partial class FolderList
     }
 
     /// <summary>
+    /// Checks the value of a setting which holds one folder instead of a list, see ToolSettingsFieldDefinition.IsFolder.
+    /// </summary>
+    /// <returns>What is wrong with it, or null when it names one folder or none.</returns>
+    public static string? ValidateSingle(string? text) => Parse(text).Length > 1 ? TB("It holds several folders, but may hold only one.") : Validate(text);
+
+    /// <summary>
     /// Whether an entry names its folder by a full path of any system or starts with a placeholder.
     /// </summary>
     public static bool IsValidEntry(string entry) => !entry.Any(char.IsControl) && (IsHomeFolderEntry(entry) || StartsWithVariable(entry) || IsFullPathOfAnySystem(entry));

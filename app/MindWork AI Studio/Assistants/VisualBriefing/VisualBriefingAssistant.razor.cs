@@ -3,6 +3,7 @@ using AIStudio.Dialogs;
 using AIStudio.Dialogs.Settings;
 using AIStudio.Tools.AssistantLaunch;
 using AIStudio.Tools.AssistantSessions;
+using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Services;
 
 using Microsoft.AspNetCore.Components;
@@ -52,6 +53,12 @@ public partial class VisualBriefingAssistant : MSGComponentBase
     /// </summary>
     [Inject]
     private MediaTranscriptionService MediaTranscriptionService { get; init; } = null!;
+
+    /// <summary>
+    /// Decides what the AI gets of the images of a briefing.
+    /// </summary>
+    [Inject]
+    private AttachedImageService AttachedImageService { get; init; } = null!;
 
     /// <summary>
     /// Defines <c>DialogService</c> for the visual briefing feature.

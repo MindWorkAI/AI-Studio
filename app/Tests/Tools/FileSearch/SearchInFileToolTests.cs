@@ -8,6 +8,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.FileReading;
@@ -189,6 +190,24 @@ public sealed class SearchInFileToolTests
         }
     }
 
+    /// <remarks>
+    /// Many transcripts and JSON files are a single line. A hit which only named line 1 would lead read_file to the start
+    /// of the file.
+    /// </remarks>
+    [Test]
+    public void AHitFarInsideALongLineNamesTheCharactersInFrontOfIt()
+    {
+        var facts = new FileFacts("text", FileReadUnit.LINE, null, []);
+        const int NEAR = SearchInFileTool.FAR_INSIDE_UNIT_CHARACTERS;
+        var hits = new[] { new SearchInFileHit(1, null, NEAR, NEAR + 9, "…nahe…", [0], NEAR), new SearchInFileHit(1, null, 48_213, 48_222, "…weit…", [0], 48_213) };
+
+        var json = SearchInFileTool.DescribeResult("~/Interview ä 日本.txt", facts, ["Kündigung"], [new FilePartRange(null, 1, 1)], hits, null, []);
+
+        Assert.That(json["hits"]!.ToJsonString(), Is.EqualTo(new JsonArray(
+            new JsonObject { ["line"] = 1, ["excerpt"] = "…nahe…" },
+            new JsonObject { ["line"] = 1, ["skip_characters"] = 48_213, ["excerpt"] = "…weit…" }).ToJsonString()));
+    }
+
     [Test]
     public async Task ACallWhichRanOutOfTimeGoesOnWhereTheRuntimeStopped()
     {
@@ -266,6 +285,7 @@ public sealed class SearchInFileToolTests
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["a","b","c","d","e","f"]}""", "must hold at most 5 values")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["\u00AD"]}""", "holds no character which the tool can search for")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["Kündigung","\u200B \uFE0F"]}""", "holds no character which the tool can search for")]
+    [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["\uDB40\uDC49\uDB40\uDC67"]}""", "holds no character which the tool can search for")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":["a"],"from":5,"to":2}""", "must not lie behind argument 'to'")]
     public async Task AnInvalidCallIsRefusedBeforeAnythingIsRead(string json, string expectedReason)
     {
@@ -313,12 +333,14 @@ public sealed class SearchInFileToolTests
         });
 
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""", providerConfidence: ConfidenceLevel.MEDIUM));
+        var beforehand = await DescribedToolCall.RefusalOf<ToolExecutionBlockedException>(this.Tool(), $$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""", DescribedToolCall.Context(CHAT_FOLDERS_ONLY, new ChatThread { Folders = [ChatFolders.Read(this.projects)] }, ConfidenceLevel.MEDIUM, this.settingsManager));
         var nothingReadBelowTheLevel = this.runtime.ReadFiles.Count == 0;
         var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(exception!.Message, Is.EqualTo("The file lies in a data source which the current AI model may not see, so AI Studio did not read it."));
+            Assert.That(beforehand, Is.EqualTo(exception.Message));
             Assert.That(nothingReadBelowTheLevel, Is.True);
             Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH));
             Assert.That(result.RequiredOutboundDataRestriction.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES));
@@ -373,7 +395,7 @@ public sealed class SearchInFileToolTests
     {
         await this.WriteFileAsync("Vertrag.txt", "Kündigung");
         var question = new ContentText { Text = new string('q', 8_000) };
-        var chat = new ChatThread { SearchFolders = [this.projects], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
+        var chat = new ChatThread { Folders = [ChatFolders.Read(this.projects)], Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = question }] };
 
         using var arguments = JsonDocument.Parse($$"""{"path":"{{FOLDER}}/Vertrag.txt","phrases":["Kündigung"]}""");
         var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(async () => await this.Tool().ExecuteAsync(arguments.RootElement, this.Context(KnownWindow(1_000), chat)));
@@ -447,7 +469,8 @@ public sealed class SearchInFileToolTests
 
         var description = await this.Tool().DescribeCallAsync(arguments.RootElement, new ToolCallDescriptionContext
         {
-            ChatThread = new ChatThread { SearchFolders = [this.projects] },
+            SettingsManager = this.settingsManager,
+            ChatThread = new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
             Provider = new NoProvider(),
             ProviderConfidence = ConfidenceLevel.HIGH,
             SettingsValues = CHAT_FOLDERS_ONLY,
@@ -544,7 +567,7 @@ public sealed class SearchInFileToolTests
         CapabilityOverrides = new ProviderCapabilityOverrides { ContextWindowTokens = contextWindowTokens }
     };
 
-    private SearchInFileTool Tool() => new(null!, this.rustService, this.contextWindowRoom, this.guardService, NullLogger<SearchInFileTool>.Instance);
+    private SearchInFileTool Tool() => new(null!, null!, this.rustService, null!, this.contextWindowRoom, this.guardService, NullLogger<SearchInFileTool>.Instance);
 
     private async Task<string> WriteFileAsync(string name, string content)
     {
@@ -562,7 +585,7 @@ public sealed class SearchInFileToolTests
     private ToolExecutionContext Context(AIStudio.Settings.Provider provider, ChatThread? chat = null, ConfidenceLevel providerConfidence = ConfidenceLevel.HIGH) => new()
     {
         Definition = this.Tool().GetDefinition(),
-        ChatThread = chat ?? new ChatThread { SearchFolders = [this.projects] },
+        ChatThread = chat ?? new ChatThread { Folders = [ChatFolders.Read(this.projects)] },
         Provider = new NoProvider(),
         ProviderSettings = provider,
         SettingsManager = this.settingsManager,

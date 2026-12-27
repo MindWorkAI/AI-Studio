@@ -84,7 +84,7 @@ public sealed class ToolSwitchedOffByUserTests : ToolRegistryTestBase
 
         // A model which calls the tool anyway, e.g., because an earlier answer in the chat named it:
         var executor = this.CreateToolExecutor();
-        var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", runnableTools, new NoProvider(), new ChatThread(), order: 1);
+        var outcome = await executor.ExecuteAsync("call-1", TOOL_ID, "{}", ToolOffer.Direct(runnableTools), new NoProvider(), new ChatThread(), order: 1);
 
         using (Assert.EnterMultipleScope())
         {

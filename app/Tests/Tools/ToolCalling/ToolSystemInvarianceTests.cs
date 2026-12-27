@@ -1,19 +1,13 @@
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 
+using AIStudio.Provider;
+using AIStudio.Provider.Anthropic;
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
-using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.SearXNG;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.Staan;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.Tavily;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -64,6 +58,15 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     /// </summary>
     private static readonly string[] CHOICES_WITHOUT_DEFAULT = ["web_search.primaryBackend", "web_search.defaultSafeSearch"];
 
+    /// <summary>
+    /// The keywords which a schema may use anywhere in strict mode at Anthropic, whatever their value.
+    /// </summary>
+    /// <remarks>
+    /// From https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules, read on 2026-12-26.
+    /// Anthropic refuses a request with, e.g., minimum, maxItems, or oneOf in a strict schema.
+    /// </remarks>
+    private static readonly string[] STRICT_SCHEMA_KEYWORDS = ["type", "description", "enum", "const", "default", "properties", "required", "additionalProperties", "items", "anyOf", "allOf", "$ref", "$defs", "pattern", "format"];
+
     [Test]
     public async Task TheToolsOfTheAppStillLookAsTheSnapshotRecorded()
     {
@@ -89,6 +92,24 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
 
         await File.WriteAllTextAsync(ACTUAL_FILE_PATH, current);
         Assert.Fail($"The tools of the app changed. Compare {FILE_PATH} with {ACTUAL_FILE_PATH}.");
+    }
+
+    /// <summary>
+    /// Checks that the rule which the model gets about a tool before it loads it begins the instructions of the tool.
+    /// </summary>
+    [Test]
+    public void EveryRuleBeforeLoadingBeginsTheInstructionsOfItsTool()
+    {
+        var definitions = ToolsOfTheApp.CreateTools(this.SettingsManager, this.CreateToolSettingsService())
+            .Select(tool => tool.GetDefinition())
+            .Where(definition => !string.IsNullOrWhiteSpace(definition.RuleBeforeLoading))
+            .ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definitions.Select(definition => definition.Id), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.RENDER_CHART_TOOL_ID, ToolSelectionRules.WEB_SEARCH_TOOL_ID }), "Each rule costs context in every request which searches its tools.");
+            Assert.That(definitions.Where(definition => !definition.SystemPromptInstructions.StartsWith(definition.RuleBeforeLoading, StringComparison.Ordinal)).Select(definition => definition.Id), Is.Empty, "The model must not read two versions of one rule.");
+        }
     }
 
     /// <summary>
@@ -129,8 +150,8 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     [Test]
     public void NoCollectionMixesToolsWhichAlwaysAskWithToolsWhichFollowTheMode()
     {
-        var requirementByToolId = this.CreateTools(null!).ToDictionary(tool => tool.GetDefinition().Id, tool => tool.ApprovalRequirement, StringComparer.Ordinal);
-        var mixedCollections = CreateCollections()
+        var requirementByToolId = ToolsOfTheApp.CreateTools(this.SettingsManager, null!).ToDictionary(tool => tool.GetDefinition().Id, tool => tool.ApprovalRequirement, StringComparer.Ordinal);
+        var mixedCollections = ToolsOfTheApp.CreateCollections()
             .Select(collection => collection.GetDefinition())
             .Where(collection => Holds(collection, ToolApprovalRequirement.ALWAYS) && Holds(collection, ToolApprovalRequirement.BY_MODE))
             .Select(collection => collection.Id)
@@ -153,7 +174,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         var choicesWithoutDefault = new List<string>();
         var defaultsOutsideTheOptions = new List<string>();
         var exceptionsWithDefault = new List<string>();
-        foreach (var tool in this.CreateTools(null!))
+        foreach (var tool in ToolsOfTheApp.CreateTools(this.SettingsManager, null!))
         {
             var definition = tool.GetDefinition();
             foreach (var (fieldName, field) in definition.SettingsSchema.Properties)
@@ -185,35 +206,73 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
     }
 
     /// <summary>
-    /// The tools of the app, as Program.cs registers them.
+    /// Checks that Claude answers no matter how many tools somebody selects.
     /// </summary>
-    /// <param name="toolSettingsService">The settings service the tools which read settings of others ask.</param>
-    private IToolImplementation[] CreateTools(ToolSettingsService toolSettingsService)
+    /// <remarks>
+    /// All tools together have more optional parameters than Claude up to version 5.5 allows in strict mode, see
+    /// AnthropicStrictToolBudget. Each tool has to fit by itself, though: one which does not would never be strict.
+    /// </remarks>
+    [Test]
+    public void AllToolsOfTheAppTogetherStayWithinTheLimitsOfClaude()
     {
-        var retrievalService = new MailboxRetrievalService(this.SettingsManager, null!, null!, NullLogger<MailboxRetrievalService>.Instance);
-        var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
-        return
-        [
-            new ReadWebPageTool(null!, null!, toolSettingsService, NullLogger<ReadWebPageTool>.Instance),
-            new ConfluenceSearchTool(null!, null!, toolSettingsService, null!),
-            new WebSearchTool([new SearXNGSearchBackend(), new StaanSearchBackend(), new TavilySearchBackend()], null!, null!, NullLogger<WebSearchTool>.Instance),
-            new SemanticSearchTool(this.SettingsManager, null!, null!, null!, NullLogger<SemanticSearchTool>.Instance),
-            new SearchMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),
-            new ReadMailTool(this.SettingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance),
-            new CountMailsTool(this.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
-            new CalculateTool(this.SettingsManager, computationService),
-            new ComputeSymbolicallyTool(this.SettingsManager, computationService),
-            new FindFilesTool(toolSettingsService, null!, NullLogger<FindFilesTool>.Instance),
-            new GetFileOutlineTool(toolSettingsService, null!, null!, null!, NullLogger<GetFileOutlineTool>.Instance),
-            new ReadFileTool(toolSettingsService, null!, null!, null!, NullLogger<ReadFileTool>.Instance),
-            new SearchInFileTool(toolSettingsService, null!, null!, null!, NullLogger<SearchInFileTool>.Instance),
-        ];
+        var limits = LLMProviders.ANTHROPIC.GetModelProfile(new Model("claude-opus-5-5", null)).StrictTools;
+        var tools = ToolsOfTheApp.CreateTools(this.SettingsManager, null!).Select(tool => ProviderToolAdapters.ToAnthropicTool(tool.GetDefinition())).ToList();
+        var offeredTools = AnthropicStrictToolBudget.Apply(tools, limits);
+        var toolsTooLargeAlone = tools.Where(tool => tool.Strict && !StrictToolUsage.Of(tool.InputSchema).FitsInto(limits)).Select(tool => tool.Name).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(limits.IsKnown, Is.True);
+            Assert.That(UsageOf(tools).FitsInto(limits), Is.False, "Without the budget, Anthropic refuses this request.");
+            Assert.That(UsageOf(offeredTools).FitsInto(limits), Is.True);
+            Assert.That(offeredTools.Select(tool => tool.Name), Is.EqualTo(tools.Select(tool => tool.Name)), "Every tool still goes out.");
+            Assert.That(toolsTooLargeAlone, Is.Empty, "Give the tool fewer optional parameters.");
+        }
+
+        return;
+
+        StrictToolUsage UsageOf(IEnumerable<AnthropicTool> request) => request.Where(tool => tool.Strict).Aggregate(StrictToolUsage.NONE, (usage, tool) => usage + StrictToolUsage.Of(tool.InputSchema));
     }
 
     /// <summary>
-    /// The collections of the app, as Program.cs registers them.
+    /// Checks that every strict tool of the app has a schema which strict mode accepts at Anthropic.
     /// </summary>
-    private static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection()];
+    /// <remarks>
+    /// One keyword it does not know is enough for Anthropic to refuse the whole request. Claude up to version 5.5 may
+    /// also skip an optional parameter which stands before a required one, so the optional ones come last.
+    /// </remarks>
+    [Test]
+    public void EveryStrictToolOfTheAppHasASchemaWhichAnthropicAccepts()
+    {
+        var unsupportedKeywords = new List<string>();
+        var optionalBeforeRequired = new List<string>();
+        foreach (var function in ToolsOfTheApp.CreateTools(this.SettingsManager, null!).Select(tool => tool.GetDefinition().Function).Where(function => function.Strict))
+            Inspect(function.Name, function.Parameters);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unsupportedKeywords, Is.Empty, "Say it in the description instead, and check the value in the tool.");
+            Assert.That(optionalBeforeRequired, Is.Empty, "Put the required parameters first.");
+        }
+
+        return;
+
+        void Inspect(string path, JsonElement schema)
+        {
+            unsupportedKeywords.AddRange(schema.EnumerateObject().Select(keyword => keyword.Name).Except(STRICT_SCHEMA_KEYWORDS).Select(keyword => $"{path}: {keyword}"));
+            if (schema.TryGetProperty("items", out var items))
+                Inspect($"{path}[]", items);
+
+            if (!schema.TryGetProperty("properties", out var properties))
+                return;
+
+            var requiredNames = schema.GetProperty("required").EnumerateArray().Select(name => name.GetString()).ToHashSet();
+            var lastRequired = properties.EnumerateObject().Select(parameter => parameter.Name).LastOrDefault(requiredNames.Contains);
+            optionalBeforeRequired.AddRange(properties.EnumerateObject().Select(parameter => parameter.Name).TakeWhile(name => lastRequired is not null && name != lastRequired).Where(name => !requiredNames.Contains(name)).Select(name => $"{path}.{name}"));
+            foreach (var parameter in properties.EnumerateObject())
+                Inspect($"{path}.{parameter.Name}", parameter.Value);
+        }
+    }
 
     /// <summary>
     /// Builds a registry from all tools and collections of the app, as Program.cs registers them, and renders what it knows.
@@ -227,7 +286,6 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         var enabledPreviewFeatures = this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures;
         enabledPreviewFeatures.Add(PreviewFeatures.PRE_RAG_2024);
         enabledPreviewFeatures.Add(PreviewFeatures.PRE_MAILBOXES_2026);
-        enabledPreviewFeatures.Add(PreviewFeatures.PRE_MATHEMATICS_2026);
 
         //
         // The runtime of the test answers every question about a secret with "not found", as for
@@ -238,8 +296,8 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         rustService.SetLogger(NullLogger<RustService>.Instance);
         var toolSettingsService = new ToolSettingsService(this.SettingsManager, rustService, NullLogger<ToolSettingsService>.Instance);
 
-        var tools = this.CreateTools(toolSettingsService);
-        var registry = new ToolRegistry([new CodeToolSource(tools, CreateCollections())], this.SettingsManager, toolSettingsService, NullLogger<ToolRegistry>.Instance);
+        var tools = ToolsOfTheApp.CreateTools(this.SettingsManager, toolSettingsService);
+        var registry = new ToolRegistry([new CodeToolSource(tools, ToolsOfTheApp.CreateCollections())], this.SettingsManager, toolSettingsService, NullLogger<ToolRegistry>.Instance);
 
         var text = new StringBuilder();
         text.AppendLineLF("# What the tool system knows about the tools of the app, for every tool and collection.");
@@ -251,6 +309,10 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         var definitions = registry.GetAllDefinitions();
         text.AppendLineLF("## Definitions");
         foreach (var definition in definitions)
+            RenderDefinition(text, definition, registry.GetCollectionId(definition.Id), registry.GetImplementation(definition.ImplementationKey)!);
+
+        text.AppendLineLF("## Definitions which only a harness offers");
+        foreach (var definition in tools.Select(tool => tool.GetDefinition()).Where(definition => definition.Activation is ToolActivation.HARNESS))
             RenderDefinition(text, definition, registry.GetCollectionId(definition.Id), registry.GetImplementation(definition.ImplementationKey)!);
 
         text.AppendLineLF("## Definitions per component");
@@ -287,7 +349,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         text.AppendLineLF($"function parameters: {definition.Function.Parameters.GetRawText()}");
         text.AppendLineLF($"settings schema: type={definition.SettingsSchema.Type}, required=[{string.Join(", ", definition.SettingsSchema.Required.Order(StringComparer.Ordinal))}]");
         foreach (var (fieldName, field) in definition.SettingsSchema.Properties.OrderBy(entry => entry.Key, StringComparer.Ordinal))
-            text.AppendLineLF($"- {fieldName}: type={field.Type}, title={field.Title}, group={field.Group}, secret={field.Secret}, api key={field.IsAPIKey}, exclusion list={field.IsFileExclusionList}, folder list={field.IsFolderList}, option source={field.OptionSource}, enum=[{string.Join(", ", field.EnumValues)}], description={field.Description}");
+            text.AppendLineLF($"- {fieldName}: type={field.Type}, title={field.Title}, group={field.Group}, secret={field.Secret}, api key={field.IsAPIKey}, exclusion list={field.IsFileExclusionList}, folder list={field.IsFolderList}, folder={field.IsFolder}, option source={field.OptionSource}, enum=[{string.Join(", ", field.EnumValues)}], description={field.Description}");
 
         //
         // How the executor runs the tool. A time limit on a tool which streams data would end a slow
@@ -295,6 +357,9 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         //
         text.AppendLineLF($"result filtering: {implementation.ResultFiltering}, execution timeout: {implementation.ExecutionTimeout?.ToString() ?? "none"}");
         text.AppendLineLF($"outbound data: {implementation.OutboundData}, enforces outbound data restriction: {implementation.EnforcesOutboundDataRestriction}, approval requirement: {implementation.ApprovalRequirement}");
+
+        if (!string.IsNullOrWhiteSpace(definition.RuleBeforeLoading))
+            text.AppendLineLF($"rule before loading: {definition.RuleBeforeLoading}");
 
         text.AppendLineLF("system prompt instructions:");
         text.AppendLineLF(definition.SystemPromptInstructions);

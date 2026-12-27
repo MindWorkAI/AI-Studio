@@ -7,24 +7,59 @@
 //! Images for AI models take a route of their own, see [`prepare_image_for_model`]: they always
 //! leave as JPEG or PNG and have to fit into the byte budget of the provider.
 
-use std::io::Cursor;
+mod file_source;
+mod jpeg;
+mod png;
+mod tiff;
+
+use std::fs::File;
+use std::io::{Cursor, Read, Seek};
 use std::path::Path;
 
 use axum::Json;
 use axum::http::StatusCode;
 use base64::{Engine as _, engine::general_purpose};
 use image::codecs::jpeg::JpegEncoder;
-use image::imageops::FilterType;
-use image::{DynamicImage, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, Rgb, RgbImage};
+use image::metadata::Orientation;
+use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, Rgb, RgbImage};
+use image_scaling::{ByteOrder, ImageScaler};
 use log::{info, warn};
 use serde::{Deserialize, Serialize};
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, SemaphorePermit};
+
+use file_source::FileSource;
 
 /// The longest edge an optimized image may have. Larger images are scaled down proportionally.
 const MAX_EDGE_PIXELS: u32 = 2_560;
 
 /// The quality used when re-encoding JPEG images. Pinned so that repeated runs are byte-identical.
 const JPEG_QUALITY: u8 = 85;
+
+/// The most bytes an image may unpack to when it is scaled down while it is read.
+///
+/// Such an image takes up little memory, no matter how large it is. It still takes time, though, and a
+/// file of a few megabytes may hold an image of enormous size. A laptop needs up to six seconds for this
+/// many bytes when they are easy to unpack, and a small computer many times as long, while the app gives
+/// up after 100 seconds. This is enough for one gigapixel in RGB.
+const MAX_STREAMED_BYTES: u64 = 3_000_000_000;
+
+/// How many images are prepared at the same time, no matter what for.
+///
+/// A request with several photos would otherwise decode all of them at once, and every decoded
+/// photo holds a pixel buffer of up to the decoder's limit of 512 MiB. That is too much for small
+/// devices such as a Raspberry Pi, while two at a time still keep a multi-core computer busy.
+const MAX_PARALLEL_PREPARATIONS: usize = 2;
+
+/// Lets no more than [`MAX_PARALLEL_PREPARATIONS`] images be prepared at once.
+static PREPARATION_SLOTS: Semaphore = Semaphore::const_new(MAX_PARALLEL_PREPARATIONS);
+
+/// Waits until another image may be prepared. The slot is taken until the result is dropped.
+///
+/// The semaphore is never closed, so acquiring a slot cannot fail. Should it fail anyway, the image is
+/// prepared without a slot rather than not at all.
+async fn preparation_slot() -> Option<SemaphorePermit<'static>> {
+    PREPARATION_SLOTS.acquire().await.ok()
+}
 
 /// The request to prepare one local image file.
 #[derive(Debug, Deserialize)]
@@ -59,10 +94,12 @@ pub struct PrepareImageResponse {
 /// Decodes one supported image, applies the size policy, and returns a Data URL.
 ///
 /// Decoding runs on a blocking worker because it is CPU-bound and would otherwise stall the
-/// async runtime for large images.
+/// async runtime for large images. Only a few images are prepared at a time, see
+/// [`MAX_PARALLEL_PREPARATIONS`].
 pub async fn prepare_image(
     Json(request): Json<PrepareImageRequest>,
 ) -> Result<Json<PrepareImageResponse>, (StatusCode, String)> {
+    let _slot = preparation_slot().await;
     tokio::task::spawn_blocking(move || prepare_image_sync(&request))
         .await
         .map_err(|error| {
@@ -97,23 +134,23 @@ fn prepare_image_sync(
     // turn it. The original bytes keep that note, and browsers apply it, so the dimensions we
     // report fit both ways:
     //
-    let decoded = decode_oriented(path, format).map_err(|failure| (StatusCode::BAD_REQUEST, failure.message))?;
+    let decoded = decode_image(path, format).map_err(|failure| (StatusCode::BAD_REQUEST, failure.message))?;
+    let should_resize = request.optimize && decoded.exceeds_max_edge();
 
-    let original_width = decoded.width();
-    let original_height = decoded.height();
-    let should_resize = request.optimize && original_width.max(original_height) > MAX_EDGE_PIXELS;
-    
-    let prepared = if should_resize {
-        resize_to_max_edge(decoded)
+    //
+    // Without optimization, the original bytes go out, so the dimensions have to be those of the
+    // source, even when the decoded image is smaller:
+    //
+    let (width, height) = if should_resize {
+        dimensions_with_longest_edge(decoded.source_width, decoded.source_height, MAX_EDGE_PIXELS)
     } else {
-        decoded
+        (decoded.source_width, decoded.source_height)
     };
-    
-    let width = prepared.width();
-    let height = prepared.height();
-    
-    let bytes = if request.optimize {
-        encode(&prepared, format)?
+
+    let bytes = if should_resize {
+        encode(&resize_to_max_edge(decoded), format)?
+    } else if request.optimize {
+        encode(&decoded.into_upright(), format)?
     } else {
         std::fs::read(path).map_err(|error| {
             (
@@ -165,23 +202,41 @@ fn supported_format(path: &Path) -> Result<ImageFormat, (StatusCode, String)> {
     }
 }
 
-/// Scales an image down so that its longest edge equals [`MAX_EDGE_PIXELS`].
+/// Scales a decoded image down so that its longest edge equals [`MAX_EDGE_PIXELS`], and turns it upright.
 ///
-/// The aspect ratio is preserved, and both edges stay at least one pixel wide.
-fn resize_to_max_edge(image: DynamicImage) -> DynamicImage {
-    resize_to_longest_edge(image, MAX_EDGE_PIXELS)
+/// The dimensions follow from those of the source, so they do not depend on how far the decoder
+/// scaled the image down already.
+fn resize_to_max_edge(mut decoded: DecodedImage) -> DynamicImage {
+    let (upright_width, upright_height) = dimensions_with_longest_edge(decoded.source_width, decoded.source_height, MAX_EDGE_PIXELS);
+
+    //
+    // Turning an image by 90 degrees takes up a second copy of its pixels. So the image is scaled as
+    // it is stored, and only the small one is turned:
+    //
+    let (width, height) = if swaps_edges(decoded.orientation) {
+        (upright_height, upright_width)
+    } else {
+        (upright_width, upright_height)
+    };
+
+    decoded.image = image_scaling::scale(decoded.image, width, height);
+    decoded.into_upright()
 }
 
 /// Scales an image so that its longest edge equals the given length.
+fn resize_to_longest_edge(image: DynamicImage, longest_edge: u32) -> DynamicImage {
+    let (width, height) = dimensions_with_longest_edge(image.width(), image.height(), longest_edge);
+    image_scaling::scale(image, width, height)
+}
+
+/// The dimensions of an image once its longest edge equals the given length.
 ///
 /// The aspect ratio is preserved, and both edges stay at least one pixel wide.
-fn resize_to_longest_edge(image: DynamicImage, longest_edge: u32) -> DynamicImage {
-    let width = image.width();
-    let height = image.height();
+fn dimensions_with_longest_edge(width: u32, height: u32, longest_edge: u32) -> (u32, u32) {
     let scale = longest_edge as f64 / width.max(height) as f64;
     let target_width = (width as f64 * scale).round().max(1.0) as u32;
     let target_height = (height as f64 * scale).round().max(1.0) as u32;
-    image.resize_exact(target_width, target_height, FilterType::Lanczos3)
+    (target_width, target_height)
 }
 
 /// Encodes a prepared image back into its source format.
@@ -232,16 +287,6 @@ const BUDGET_EDGE_FACTOR: f64 = 0.75;
 /// The longest edge the budget may shrink an image to. Models no longer read the details of a
 /// photo or a document below that, so such an image is refused instead of sent unreadable.
 const MIN_BUDGET_EDGE_PIXELS: u32 = 1_024;
-
-/// How many images are prepared for models at the same time.
-///
-/// A request with several photos would otherwise decode all of them at once, and every decoded
-/// photo holds a pixel buffer of up to the decoder's limit of 512 MiB. That is too much for small
-/// devices such as a Raspberry Pi, while two at a time still keep a multi-core computer busy.
-const MAX_PARALLEL_MODEL_PREPARATIONS: usize = 2;
-
-/// Lets no more than [`MAX_PARALLEL_MODEL_PREPARATIONS`] images be prepared at once.
-static MODEL_PREPARATION_SLOTS: Semaphore = Semaphore::const_new(MAX_PARALLEL_MODEL_PREPARATIONS);
 
 /// Why an image could not be prepared, so the .NET app can tell the user in their language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -356,23 +401,19 @@ struct EncodedModelImage {
 
 /// Prepares one local image for an AI model.
 ///
-/// Every image is decoded, turned upright according to its EXIF orientation, scaled down to
-/// [`MAX_EDGE_PIXELS`], and encoded anew as JPEG or PNG, the two formats every provider and every
+/// Every image is decoded, scaled down to [`MAX_EDGE_PIXELS`], turned upright according to its EXIF
+/// orientation, and encoded anew as JPEG or PNG, the two formats every provider and every
 /// self-hosted engine accepts. Encoding anew also drops the metadata of the file, among them the
 /// location where a photo was taken. When the result exceeds the byte budget, the quality and then
 /// the size go down until it fits.
 ///
 /// The answer is always a success at the HTTP level; `error_code` tells whether the image was
 /// prepared. Decoding runs on a blocking worker, and only a few images at a time, see
-/// [`MAX_PARALLEL_MODEL_PREPARATIONS`].
+/// [`MAX_PARALLEL_PREPARATIONS`].
 pub async fn prepare_image_for_model(
     Json(request): Json<PrepareModelImageRequest>,
 ) -> Json<PrepareModelImageResponse> {
-    //
-    // The semaphore is never closed, so acquiring it cannot fail. Should it fail anyway, the
-    // image is prepared without a slot rather than not at all:
-    //
-    let _slot = MODEL_PREPARATION_SLOTS.acquire().await.ok();
+    let _slot = preparation_slot().await;
     let response = tokio::task::spawn_blocking(move || prepare_image_for_model_sync(&request))
         .await
         .unwrap_or_else(|error| {
@@ -406,7 +447,7 @@ fn prepare_image_for_model_sync(request: &PrepareModelImageRequest) -> PrepareMo
     }
 }
 
-/// Decodes, orients, scales, and encodes one image for a model.
+/// Decodes, scales, orients, and encodes one image for a model.
 fn prepare_for_model(path: &Path, max_bytes: u64) -> Result<EncodedModelImage, ImageFailure> {
     if !path.is_absolute() || !path.is_file() {
         return Err(ImageFailure::new(ImageErrorCode::FileNotFound, "The image path is not an accessible absolute file path."));
@@ -414,13 +455,13 @@ fn prepare_for_model(path: &Path, max_bytes: u64) -> Result<EncodedModelImage, I
 
     let format = model_input_format(path)?;
     let source_bytes = std::fs::metadata(path).map(|metadata| metadata.len()).unwrap_or(0);
-    let decoded = decode_oriented(path, format)?;
-    let (source_width, source_height) = (decoded.width(), decoded.height());
-    let was_resized = source_width.max(source_height) > MAX_EDGE_PIXELS;
+    let decoded = decode_image(path, format)?;
+    let (source_width, source_height) = (decoded.source_width, decoded.source_height);
+    let was_resized = decoded.exceeds_max_edge();
     let image = if was_resized {
         resize_to_max_edge(decoded)
     } else {
-        decoded
+        decoded.into_upright()
     };
 
     let encoding = model_encoding(format, &image);
@@ -459,7 +500,7 @@ fn percentage(part: u64, whole: u64) -> String {
 
 /// Maps a file extension to the image format we expect for a model input.
 ///
-/// The result is only the expected format; [`decode_oriented`] still verifies it against the
+/// The result is only the expected format; [`decode_image`] still verifies it against the
 /// actual file content.
 fn model_input_format(path: &Path) -> Result<ImageFormat, ImageFailure> {
     match path
@@ -479,33 +520,201 @@ fn model_input_format(path: &Path) -> Result<ImageFormat, ImageFailure> {
     }
 }
 
-/// Decodes an image of the expected format and turns it upright according to its EXIF orientation.
+/// A decoded image, whose pixels still lie as they do in its file.
+struct DecodedImage {
+    /// The pixels. A large image is scaled down while it is read, unless its format does not allow
+    /// that, so there may be fewer of them than in the source. Its longest edge never gets shorter
+    /// than [`MAX_EDGE_PIXELS`] by that.
+    image: DynamicImage,
+
+    /// How to turn the pixels upright, see [`DecodedImage::into_upright`].
+    orientation: Orientation,
+
+    /// The width of the source in pixels, once turned upright.
+    source_width: u32,
+
+    /// The height of the source in pixels, once turned upright.
+    source_height: u32,
+}
+
+impl DecodedImage {
+    /// Keeps the image of a source which has the given dimensions in its file.
+    fn new(image: DynamicImage, stored_width: u32, stored_height: u32, orientation: Orientation) -> Self {
+        let (source_width, source_height) = if swaps_edges(orientation) {
+            (stored_height, stored_width)
+        } else {
+            (stored_width, stored_height)
+        };
+
+        Self { image, orientation, source_width, source_height }
+    }
+
+    /// Turns the image upright.
+    ///
+    /// This may take up a second copy of the pixels. So scale a large image down first, as
+    /// [`resize_to_max_edge`] does.
+    fn into_upright(mut self) -> DynamicImage {
+        self.image.apply_orientation(self.orientation);
+        self.image
+    }
+
+    /// Whether the size policy asks for a smaller image than the source.
+    fn exceeds_max_edge(&self) -> bool {
+        self.source_width.max(self.source_height) > MAX_EDGE_PIXELS
+    }
+}
+
+/// Whether turning an image upright makes its width the height, and the other way round.
+fn swaps_edges(orientation: Orientation) -> bool {
+    matches!(orientation, Orientation::Rotate90 | Orientation::Rotate270 | Orientation::Rotate90FlipH | Orientation::Rotate270FlipH)
+}
+
+/// Decodes an image of the expected format and reads from its EXIF data how to turn it upright.
 ///
 /// Phones store a photo as the sensor saw it and only note in the EXIF data how to turn it.
 /// Without applying that note, a photo taken upright would lie on its side once encoded anew,
 /// because the new file no longer carries the note. The content has to match the expected format,
 /// so that a file which merely claims to be an image is not decoded as one.
-fn decode_oriented(path: &Path, format: ImageFormat) -> Result<DynamicImage, ImageFailure> {
-    let reader = ImageReader::open(path)
-        .and_then(|reader| reader.with_guessed_format())
+fn decode_image(path: &Path, format: ImageFormat) -> Result<DecodedImage, ImageFailure> {
+    let source = File::open(path)
+        .and_then(FileSource::new)
         .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be opened: {error}")))?;
+
+    decode_image_from(source, format)
+}
+
+/// Performs the work of [`decode_image`] on an open file.
+fn decode_image_from<R: Read + Seek>(mut source: FileSource<R>, format: ImageFormat) -> Result<DecodedImage, ImageFailure> {
+    let decoded = decode_source(&mut source, format);
+
+    //
+    // A decoder may take a failed read for the end of the file, or for a damaged one. Therefore,
+    // the source has the last word:
+    //
+    match source.into_failure() {
+        Some(error) => Err(ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}"))),
+        None => decoded,
+    }
+}
+
+/// Decodes the image in the source. The caller has to check the source for a failure afterward.
+fn decode_source<R: Read + Seek>(source: &mut FileSource<R>, format: ImageFormat) -> Result<DecodedImage, ImageFailure> {
+    //
+    // The expected format stays in place when the content fits none, so that such a file counts as
+    // a damaged one rather than as one of another format:
+    //
+    let reader = ImageReader::with_format(source, format)
+        .with_guessed_format()
+        .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}")))?;
 
     if reader.format() != Some(format) {
         return Err(ImageFailure::new(ImageErrorCode::ContentMismatch, "The image content does not match its file extension."));
     }
 
-    let mut decoder = reader.into_decoder().map_err(decoding_failure)?;
+    let source = reader.into_inner();
+    let decoded = match format {
+        ImageFormat::Jpeg => Some(jpeg::decode_image(source, MAX_EDGE_PIXELS)?),
+        ImageFormat::Png => png::decode_large_image(source, MAX_EDGE_PIXELS)?,
+        ImageFormat::Tiff => tiff::decode_large_image(source, MAX_EDGE_PIXELS)?,
+
+        ImageFormat::WebP => {
+            ensure_webp_fits_into_memory(source)?;
+            None
+        }
+
+        _ => None,
+    };
+
+    if let Some(decoded) = decoded {
+        return Ok(decoded);
+    }
+
+    //
+    // All other images go through the image crate, which reads the file from its start:
+    //
+    source
+        .rewind()
+        .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}")))?;
+
+    let mut decoder = ImageReader::with_format(source, format).into_decoder().map_err(decoding_failure)?;
     let orientation = decoder.orientation().map_err(decoding_failure)?;
 
     //
     // The same check ImageReader::decode makes: the pixel buffer must fit into the decoder's
-    // memory limit. into_decoder only checks the dimensions.
+    // memory limit. into_decoder only checks the dimensions. What scaling the image down takes up
+    // counts as well. That is about 1 MB for a photo, but far more than the pixels for an extremely
+    // wide image:
     //
-    Limits::default().reserve(decoder.total_bytes()).map_err(decoding_failure)?;
+    ensure_decoding_memory(decoder.total_bytes().saturating_add(scaling_bytes(&decoder)))?;
 
-    let mut image = DynamicImage::from_decoder(decoder).map_err(decoding_failure)?;
-    image.apply_orientation(orientation);
-    Ok(image)
+    let image = DynamicImage::from_decoder(decoder).map_err(decoding_failure)?;
+    let (width, height) = (image.width(), image.height());
+    Ok(DecodedImage::new(image, width, height, orientation))
+}
+
+/// How many bytes scaling the image of a decoder down to [`MAX_EDGE_PIXELS`] takes up, in addition to
+/// its pixels. A smaller image stays as it is and needs none.
+fn scaling_bytes(decoder: &impl ImageDecoder) -> u64 {
+    let (width, height) = decoder.dimensions();
+    if width.max(height) <= MAX_EDGE_PIXELS {
+        return 0;
+    }
+
+    let target = dimensions_with_longest_edge(width, height, MAX_EDGE_PIXELS);
+    image_scaling::working_bytes(decoder.color_type().channel_count(), (width, height), target)
+}
+
+/// Prepares scaling an image down while its decoder reads it, and refuses an image which would take up
+/// too much memory or time that way.
+///
+/// `source` and `target` are the dimensions as the image is stored. `unpacked_row_bytes` says how many
+/// bytes the decoder unpacks for each row of the source, and `buffered_bytes` how many it holds at
+/// most.
+fn new_scaler(
+    color: ExtendedColorType,
+    byte_order: ByteOrder,
+    source: (u32, u32),
+    target: (u32, u32),
+    unpacked_row_bytes: u64,
+    buffered_bytes: u64,
+) -> Result<ImageScaler, ImageFailure> {
+    //
+    // An image with one bit per pixel has fewer bytes than samples, and each sample takes its time:
+    //
+    let (width, height) = source;
+    let samples_per_row = u64::from(width) * u64::from(color.channel_count());
+    if unpacked_row_bytes.max(samples_per_row).saturating_mul(u64::from(height)) > MAX_STREAMED_BYTES {
+        return Err(ImageFailure::new(ImageErrorCode::TooManyPixels, format!("The image has {width} x {height} pixels, which would take too long to read.")));
+    }
+
+    //
+    // The scaler holds the samples of one row as well, with two bytes each at most:
+    //
+    let scaling_bytes = image_scaling::working_bytes(color.channel_count(), source, target);
+    ensure_decoding_memory(buffered_bytes.saturating_add(samples_per_row * 2).saturating_add(scaling_bytes))?;
+
+    ImageScaler::new(color, byte_order, source, target)
+        .ok_or_else(|| ImageFailure::new(ImageErrorCode::NotDecodable, format!("Pixels of the kind {color:?} cannot be scaled while reading them.")))
+}
+
+/// Refuses a WebP file which is too large to be loaded into memory.
+///
+/// The decoder cannot read a lossy WebP image piece by piece: it loads all of its data and copies
+/// it once. Its EXIF data are loaded without a limit as well. So the file counts twice, before
+/// anything but its first bytes is read. The largest photos stay far below that, since a WebP image
+/// has at most 16,383 pixels on each edge.
+fn ensure_webp_fits_into_memory<R: Read + Seek>(source: &mut FileSource<R>) -> Result<(), ImageFailure> {
+    let file_bytes = source
+        .byte_count()
+        .map_err(|error| ImageFailure::new(ImageErrorCode::FileNotReadable, format!("The image could not be read: {error}")))?;
+
+    ensure_decoding_memory(file_bytes.saturating_mul(2))
+}
+
+/// Refuses an image whose decoding would take up more memory than the image crate allows by default,
+/// which is 512 MiB.
+fn ensure_decoding_memory(bytes: u64) -> Result<(), ImageFailure> {
+    Limits::default().reserve(bytes).map_err(decoding_failure)
 }
 
 /// Tells a decoder which hit its memory limit apart from any other decoding failure.
@@ -638,6 +847,13 @@ fn encode_model_image(image: &DynamicImage, encoding: ModelEncoding, jpeg_qualit
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::file_source::tests::CountingFile;
+    use super::tiff::tests::{Layout, TiffImage};
+    use ::tiff::tags::Tag;
+    use image::codecs::png::PngEncoder;
+    use image::{GrayImage, ImageEncoder, Luma};
+    use std::time::Duration;
+    use tokio::time::timeout;
 
     /// A path no other test works on.
     ///
@@ -811,40 +1027,65 @@ mod tests {
 
     /// Noise which compresses badly, the same on every run.
     fn noise_image(width: u32, height: u32) -> RgbImage {
+        RgbImage::from_raw(width, height, noise((width * height * 3) as usize)).unwrap()
+    }
+
+    /// Bytes which look random but are the same on every run.
+    pub(super) fn noise(length: usize) -> Vec<u8> {
         let mut state: u32 = 0x1234_5678;
-        RgbImage::from_fn(width, height, |_, _| {
-            let mut channel = || {
+        (0..length)
+            .map(|_| {
                 state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 (state >> 24) as u8
-            };
+            })
+            .collect()
+    }
 
-            Rgb([channel(), channel(), channel()])
-        })
+    /// EXIF data which only say how to turn an image: a big-endian TIFF header with one entry.
+    fn exif_with_orientation(orientation: u8) -> [u8; 26] {
+        [
+            b'M', b'M', 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08, // big-endian, first IFD at offset 8
+            0x00, 0x01, // one entry
+            0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00, // no further IFD
+        ]
     }
 
     /// Writes a black JPEG whose EXIF data says how to turn it.
     ///
     /// The encoder writes no EXIF data, so the segment is put in by hand, right after the start
-    /// of the image: a big-endian TIFF header with one entry, the orientation.
+    /// of the image.
     fn write_jpeg_with_orientation(path: &Path, width: u32, height: u32, orientation: u8) {
         let mut jpeg = Vec::new();
         JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY)
             .encode_image(&DynamicImage::new_rgb8(width, height))
             .unwrap();
 
-        let exif: [u8; 36] = [
-            0xFF, 0xE1, 0x00, 0x22, // APP1 and its length, which counts itself but not the marker
-            b'E', b'x', b'i', b'f', 0x00, 0x00,
-            b'M', b'M', 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08, // big-endian, first IFD at offset 8
-            0x00, 0x01, // one entry
-            0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00, // no further IFD
-        ];
-
         let mut file = jpeg[..2].to_vec();
-        file.extend_from_slice(&exif);
+        file.extend_from_slice(&[0xFF, 0xE1, 0x00, 0x22]); // APP1 and its length, which counts itself but not the marker
+        file.extend_from_slice(b"Exif\0\0");
+        file.extend_from_slice(&exif_with_orientation(orientation));
         file.extend_from_slice(&jpeg[2..]);
         std::fs::write(path, file).unwrap();
+    }
+
+    /// The PNG file of an image whose EXIF data says how to turn it.
+    fn png_with_orientation(image: &GrayImage, orientation: u8) -> Vec<u8> {
+        let mut png = Vec::new();
+        let mut encoder = PngEncoder::new(&mut png);
+        encoder.set_exif_metadata(exif_with_orientation(orientation).to_vec()).unwrap();
+        image.write_with_encoder(encoder).unwrap();
+        png
+    }
+
+    /// The TIFF file of an image which says how to turn it.
+    ///
+    /// The encoder of the `image` crate writes no orientation. All pixels lie in one strip.
+    fn tiff_with_orientation(image: &GrayImage, orientation: u8) -> Vec<u8> {
+        let (width, height) = image.dimensions();
+        let mut tiff = TiffImage::gray(width, height, Layout::Strips(height));
+        tiff.further_tags.push((Tag::Orientation, vec![u32::from(orientation)]));
+        tiff.file(&[image.as_raw()])
     }
 
     #[test]
@@ -925,11 +1166,180 @@ mod tests {
     }
 
     #[test]
+    fn a_file_which_breaks_off_while_reading_is_not_readable_in_any_format() {
+        //
+        // The large image is scaled down while it is read, when its format allows that:
+        //
+        for (width, height) in [(300, 300), (MAX_EDGE_PIXELS + 1, 40)] {
+            let image = DynamicImage::ImageRgb8(noise_image(width, height));
+            for format in [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::WebP, ImageFormat::Gif, ImageFormat::Bmp, ImageFormat::Tiff] {
+                let mut encoded = Cursor::new(Vec::new());
+                image.write_to(&mut encoded, format).unwrap();
+                let encoded = encoded.into_inner();
+                let half = encoded.len() as u64 / 2;
+
+                let intact = FileSource::new(CountingFile::new(encoded.clone())).unwrap();
+                assert_eq!(decode_image_from(intact, format).unwrap().source_width, width, "{format:?}, width {width}");
+
+                let breaking = FileSource::new(CountingFile::breaking_at(encoded, half)).unwrap();
+                let failure = decode_image_from(breaking, format).err().unwrap();
+                assert_eq!(failure.code, ImageErrorCode::FileNotReadable, "{format:?}, width {width}");
+                assert!(failure.message.contains("The drive is gone."), "{format:?}, width {width}: {}", failure.message);
+            }
+        }
+    }
+
+    #[test]
     fn model_preparation_turns_photos_upright() {
         let path = temporary_image_path("jpg");
         write_jpeg_with_orientation(&path, 20, 10, 6);
         let prepared = prepare_for_model(&path, u64::MAX).unwrap();
         assert_eq!((prepared.width, prepared.height), (10, 20), "Orientation 6 turns the image by 90 degrees.");
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn scaling_an_image_before_turning_it_gives_the_same_result_as_afterward() {
+        for (width, height) in [(MAX_EDGE_PIXELS + 140, 90), (90, MAX_EDGE_PIXELS + 140), (70, 40)] {
+            let stored = DynamicImage::ImageRgb8(noise_image(width, height));
+            let is_scaled = width.max(height) > MAX_EDGE_PIXELS;
+            for orientation in (1..=8).filter_map(Orientation::from_exif) {
+                let mut expected = stored.clone();
+                expected.apply_orientation(orientation);
+                if is_scaled {
+                    expected = resize_to_longest_edge(expected, MAX_EDGE_PIXELS);
+                }
+
+                let decoded = DecodedImage::new(stored.clone(), width, height, orientation);
+                assert_eq!(decoded.exceeds_max_edge(), is_scaled);
+
+                let actual = if is_scaled { resize_to_max_edge(decoded) } else { decoded.into_upright() };
+                assert_eq!((actual.width(), actual.height()), (expected.width(), expected.height()), "{width} x {height}, {orientation:?}");
+
+                //
+                // Both directions are scaled in another order then, so a few channels are rounded to the
+                // other side:
+                //
+                let tolerance = u8::from(is_scaled);
+                let difference = actual.as_bytes().iter().zip(expected.as_bytes()).map(|(actual, expected)| actual.abs_diff(*expected)).max();
+                assert!(difference <= Some(tolerance), "{width} x {height}, {orientation:?}: {difference:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_png_and_a_tiff_say_how_to_turn_them() {
+        let stored = GrayImage::from_fn(5, 3, |x, y| Luma([(y * 5 + x) as u8 * 16]));
+        for orientation in 1..=8 {
+            let mut expected = DynamicImage::ImageLuma8(stored.clone());
+            expected.apply_orientation(Orientation::from_exif(orientation).unwrap());
+
+            for (format, file) in [
+                (ImageFormat::Png, png_with_orientation(&stored, orientation)),
+                (ImageFormat::Tiff, tiff_with_orientation(&stored, orientation)),
+            ] {
+                let decoded = decode_image_from(FileSource::new(CountingFile::new(file)).unwrap(), format).unwrap();
+                assert_eq!((decoded.source_width, decoded.source_height), (expected.width(), expected.height()), "{format:?}, orientation {orientation}");
+                assert_eq!(decoded.into_upright(), expected, "{format:?}, orientation {orientation}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_webp_file_which_does_not_fit_into_memory_twice_is_refused() {
+        const LARGEST_FILE_BYTES: u64 = 256 * 1024 * 1024;
+
+        let path = temporary_image_path("webp");
+        DynamicImage::new_rgb8(9, 7).save_with_format(&path, ImageFormat::WebP).unwrap();
+
+        //
+        // Making the file longer writes nothing, and the decoder ignores what follows the image:
+        //
+        let file = File::options().write(true).open(&path).unwrap();
+        file.set_len(LARGEST_FILE_BYTES).unwrap();
+        assert_eq!(prepare_for_model(&path, u64::MAX).unwrap().width, 9);
+
+        file.set_len(LARGEST_FILE_BYTES + 1).unwrap();
+        assert_eq!(prepare_for_model(&path, u64::MAX).err().unwrap().code, ImageErrorCode::TooManyPixels);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn an_image_which_is_too_wide_to_be_scaled_down_is_refused() {
+        //
+        // The pixels take up 25 MB only, but scaling them down would need several hundred more. The
+        // first image would be scaled down while it is read, and the interlaced one afterward:
+        //
+        const WIDTH: u32 = 25_000_000;
+
+        for file in [png::tests::black_png(WIDTH, 1), png::tests::with_claimed_size(png::tests::interlaced_png(&[0; 9]), WIDTH, 1)] {
+            let failure = decode_image_from(FileSource::new(CountingFile::new(file)).unwrap(), ImageFormat::Png).err().unwrap();
+            assert_eq!(failure.code, ImageErrorCode::TooManyPixels);
+        }
+    }
+
+    #[test]
+    fn a_large_image_gives_the_same_result_when_it_is_scaled_down_while_reading() {
+        let stored = GrayImage::from_raw(MAX_EDGE_PIXELS + 140, 60, noise_image(MAX_EDGE_PIXELS + 140, 20).into_raw()).unwrap();
+        for orientation in 1..=8 {
+            let whole = DecodedImage::new(DynamicImage::ImageLuma8(stored.clone()), stored.width(), stored.height(), Orientation::from_exif(orientation).unwrap());
+            let (source_width, source_height) = (whole.source_width, whole.source_height);
+            let expected = resize_to_max_edge(whole);
+
+            for (format, file) in [
+                (ImageFormat::Png, png_with_orientation(&stored, orientation)),
+                (ImageFormat::Tiff, tiff_with_orientation(&stored, orientation)),
+            ] {
+                let decoded = decode_image_from(FileSource::new(CountingFile::new(file)).unwrap(), format).unwrap();
+                assert_eq!(decoded.image.width(), MAX_EDGE_PIXELS, "{format:?}, orientation {orientation}: The image has its final size already.");
+                assert_eq!((decoded.source_width, decoded.source_height), (source_width, source_height), "{format:?}, orientation {orientation}");
+                assert!(decoded.exceeds_max_edge(), "{format:?}, orientation {orientation}");
+                assert!(resize_to_max_edge(decoded) == expected, "{format:?}, orientation {orientation}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_large_interlaced_png_is_decoded_as_a_whole() {
+        let pixels = GrayImage::from_fn(MAX_EDGE_PIXELS + 140, 1, |x, _| Luma([(x * 7 % 251) as u8]));
+        let file = png::tests::interlaced_png(pixels.as_raw());
+        let decoded = decode_image_from(FileSource::new(CountingFile::new(file)).unwrap(), ImageFormat::Png).unwrap();
+        assert_eq!(decoded.image, DynamicImage::ImageLuma8(pixels));
+    }
+
+    #[test]
+    fn an_image_may_be_a_pixel_lower_than_the_policy_asks_for() {
+        //
+        // At a quarter of its size, a JPEG image of 10,237 x 6,844 pixels has a width of 2,560 pixels,
+        // rounded up, and a height of 1,711 pixels:
+        //
+        let decoded = DecodedImage::new(DynamicImage::new_luma8(MAX_EDGE_PIXELS, 1_711), 10_237, 6_844, Orientation::NoTransforms);
+        let scaled = resize_to_max_edge(decoded);
+        assert_eq!((scaled.width(), scaled.height()), (MAX_EDGE_PIXELS, 1_712));
+    }
+
+    #[test]
+    fn a_large_jpeg_is_scaled_down_while_reading_but_keeps_the_dimensions_of_its_source() {
+        let path = temporary_image_path("jpg");
+        write_jpeg_with_orientation(&path, 5_200, 90, 6);
+
+        let decoded = decode_image(&path, ImageFormat::Jpeg).unwrap();
+        assert_eq!((decoded.image.width(), decoded.image.height()), (2_600, 45), "The decoder scales it to half its size and does not turn it.");
+        assert_eq!((decoded.source_width, decoded.source_height), (90, 5_200), "Turned upright, the source is higher than wide.");
+
+        let prepared = prepare_for_model(&path, u64::MAX).unwrap();
+        assert_eq!((prepared.width, prepared.height), (44, MAX_EDGE_PIXELS));
+        assert!(prepared.was_resized);
+
+        let mut request = PrepareImageRequest { path: path.to_string_lossy().into_owned(), optimize: true };
+        let optimized = prepare_image_sync(&request).unwrap();
+        assert_eq!((optimized.width, optimized.height), (44, MAX_EDGE_PIXELS));
+        assert!(optimized.was_resized);
+
+        request.optimize = false;
+        let original = prepare_image_sync(&request).unwrap();
+        assert_eq!((original.width, original.height), (90, 5_200), "The original bytes go out, in their own size.");
+        assert!(!original.was_resized);
         std::fs::remove_file(path).unwrap();
     }
 
@@ -952,6 +1362,62 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 
+    /// A green JPEG of 16 x 16 pixels with optimized Huffman tables, taken from
+    /// <https://github.com/etemesi254/zune-image/issues/496>.
+    ///
+    /// The encoder of the image crate writes the standard tables only, so the file is kept here.
+    const GREEN_JPEG_WITH_OPTIMIZED_TABLES: &str = concat!(
+        "/9j/4AAQSkZJRgABAgAAAQABAAD/wAARCAAQABADACIAAREBAhEB/9sAQwAGBAUGBQQGBgUGBwcGCAoQCgoJCQoUDg8MEBcUGBgX",
+        "FBYWGh0lHxobIxwWFiAsICMmJykqKRkfLTAtKDAlKCko/9sAQwEHBwcKCAoTCgoTKBoWGigoKCgoKCgoKCgoKCgoKCgoKCgoKCgo",
+        "KCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QA",
+        "FAEBAAAAAAAAAAAAAAAAAAAAB//EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQAAAD8AugP/2gAIAQERAD8AH3//2gAIAQIRAD8A",
+        "BX//2Q==",
+    );
+
+    #[test]
+    fn decodes_a_jpeg_with_optimized_huffman_tables_in_its_real_colors() {
+        let path = temporary_image_path("jpg");
+        std::fs::write(&path, general_purpose::STANDARD.decode(GREEN_JPEG_WITH_OPTIMIZED_TABLES).unwrap()).unwrap();
+        let image = decode_image(&path, ImageFormat::Jpeg).unwrap().image.to_rgb8();
+        assert_eq!(image.dimensions(), (16, 16));
+
+        //
+        // Decoders may round differently, so a channel may be off by two. zune-jpeg 0.5.15 gave
+        // the lower half a dark green instead, with a green channel of 105.
+        //
+        for (x, y, Rgb([red, green, blue])) in image.enumerate_pixels() {
+            assert!(*red <= 2 && *green >= 253 && *blue <= 2, "The pixel at {x}, {y} is ({red}, {green}, {blue}).");
+        }
+
+        std::fs::remove_file(path).unwrap();
+    }
+
+    /// Holds all slots and checks that neither route prepares a further image meanwhile, while the only
+    /// worker of the runtime stays free for others.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+    async fn both_routes_wait_for_a_free_slot_without_blocking_the_runtime() {
+        let path = temporary_image_path("png");
+        DynamicImage::new_rgb8(9, 7).save_with_format(&path, ImageFormat::Png).unwrap();
+        let path_text = path.to_string_lossy().into_owned();
+
+        let all_slots = PREPARATION_SLOTS.acquire_many(MAX_PARALLEL_PREPARATIONS as u32).await.unwrap();
+        let embeddable = tokio::spawn(prepare_image(Json(PrepareImageRequest { path: path_text.clone(), optimize: true })));
+        let for_model = tokio::spawn(prepare_image_for_model(Json(PrepareModelImageRequest { path: path_text, max_bytes: u64::MAX })));
+
+        //
+        // An image of this size takes a few milliseconds:
+        //
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(!embeddable.is_finished(), "The image was prepared without a slot.");
+        assert!(!for_model.is_finished(), "The image for a model was prepared without a slot.");
+        timeout(Duration::from_secs(5), tokio::spawn(async {})).await.expect("The runtime is blocked.").unwrap();
+
+        drop(all_slots);
+        assert_eq!(embeddable.await.unwrap().unwrap().width, 9);
+        assert_eq!(for_model.await.unwrap().width, 9);
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn model_preparation_gives_the_same_bytes_for_the_same_image() {
         let path = temporary_image_path("jpg");
@@ -970,7 +1436,7 @@ mod tests {
         //
         // The sizes the budget will meet, measured on the very pixels it works with:
         //
-        let decoded = to_jpeg_pixels(&decode_oriented(&path, ImageFormat::Jpeg).unwrap());
+        let decoded = to_jpeg_pixels(&decode_image(&path, ImageFormat::Jpeg).unwrap().image);
         let at_first_quality = encode_model_image(&decoded, ModelEncoding::Jpeg, BUDGET_JPEG_QUALITIES[0]).unwrap();
         let at_second_quality = encode_model_image(&decoded, ModelEncoding::Jpeg, BUDGET_JPEG_QUALITIES[1]).unwrap();
         assert!(at_second_quality.len() < at_first_quality.len());
@@ -987,7 +1453,7 @@ mod tests {
         let path = temporary_image_path("jpg");
         DynamicImage::ImageRgb8(noise_image(1_200, 600)).save_with_format(&path, ImageFormat::Jpeg).unwrap();
 
-        let decoded = to_jpeg_pixels(&decode_oriented(&path, ImageFormat::Jpeg).unwrap());
+        let decoded = to_jpeg_pixels(&decode_image(&path, ImageFormat::Jpeg).unwrap().image);
         let at_last_quality = encode_model_image(&decoded, ModelEncoding::Jpeg, *BUDGET_JPEG_QUALITIES.last().unwrap()).unwrap();
         let budget = at_last_quality.len() as u64 - 1;
 

@@ -1,7 +1,9 @@
 @using AIStudio.Tools
+@using AIStudio.Tools.FileWriting
 @using AIStudio.Tools.ToolCallingSystem
 @using MudBlazor
 @using AIStudio.Components
+@using AIStudio.Chat.Charts
 @inherits AIStudio.Components.MSGComponentBase
 
 <MudCard Class="@this.CardClasses" Outlined="@true">
@@ -186,6 +188,13 @@
                                             </MudStack>
                                         </MudButton>
 
+                                        @if (invocation.ComputedFormulas > 0)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mt-1">
+                                                @string.Format(T("Formulas computed by AI Studio: {0}"), invocation.ComputedFormulas.CompactCount())
+                                            </MudText>
+                                        }
+
                                         @if (this.IsToolInvocationExpanded(invocation.Order))
                                         {
                                             @if (!string.IsNullOrWhiteSpace(invocation.StatusMessage))
@@ -232,7 +241,7 @@
                             @if (!textContent.ToolRuntimeStatus.IsRunning)
                             {
                                 <MudText Typo="Typo.body2" Class="mb-2">
-                                    @T("Processing the prompt...")
+                                    @this.GetWaitingText(textContent)
                                 </MudText>
                             }
                             <MudSkeleton Width="30%" Height="42px;"/>
@@ -241,15 +250,18 @@
                         }
                         else if (this.Content.IsStreaming)
                         {
-                            @*
-                                Nothing written yet, e.g., while a tool call waits for confirmation, or only a
-                                note which the model wrote itself: an empty paragraph would only leave a gap above it.
-                            *@
-                            @if (textContent.Text.RemoveTextNotMeantForUser() is var visibleText && !string.IsNullOrWhiteSpace(visibleText))
+                            @foreach (var part in this.GetStreamingParts(textContent))
                             {
-                                <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
-                                    @visibleText
-                                </MudText>
+                                if (part.Chart is not null)
+                                {
+                                    <ChatChartBlock @key="@part.Chart.Id" Chart="@part.Chart" Table="@part.Table"/>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">
+                                        @part.Text
+                                    </MudText>
+                                }
                             }
                         }
                         else
@@ -270,6 +282,19 @@
                                         {
                                             <ExportableMarkdown @key="@segment.RenderKey" Value="@segmentContent" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segment.Start" CodeBlockActions="@saveButton"/>
                                         }
+                                        else if (segment.Type is MarkdownRenderSegmentType.CHART)
+                                        {
+                                            // An anchor whose chart the answer lacks, e.g., in a chat edited by hand, shows its title and table:
+                                            var chart = textContent.Charts.FirstOrDefault(candidate => string.Equals(candidate.Id, segment.ChartId, StringComparison.Ordinal));
+                                            if (chart is null)
+                                            {
+                                                <ExportableMarkdown @key="@segment.RenderKey" Value="@segment.GetTitleAndTable(renderPlan.Source)" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segment.TitleStart" CodeBlockActions="@saveButton"/>
+                                            }
+                                            else
+                                            {
+                                                <ChatChartBlock @key="@segment.RenderKey" Chart="@chart" Table="@segmentContent" TableFile="@ExportableMarkdown.FileAt(this.FilesWithSaveButton, segment.Start)" SaveButton="@saveButton"/>
+                                            }
+                                        }
                                         else
                                         {
                                             <MathJaxBlock @key="@segment.RenderKey" Value="@segmentContent" Class="mb-5" File="@ExportableMarkdown.FileAt(this.FilesWithSaveButton, segment.FileStart)" Actions="@saveButton"/>
@@ -280,12 +305,27 @@
                                 {
                                     <SourcesList @ref="this.sourcesList" Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
                                 }
+
+                                @if (this.Role is ChatRole.AI && textContent.ToolInvocations.CollectWrittenFiles() is { Count: > 0 } writtenFiles)
+                                {
+                                    <WrittenFilesList Files="@writtenFiles"/>
+                                }
+
+                                @if (textContent.PromptInjections.Count > 0 && this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers)
+                                {
+                                    <PromptInjectionsSection Records="@textContent.PromptInjections"/>
+                                }
                             </div>
                         }
 
                         @if (this.Role is ChatRole.AI)
                         {
                             <ToolApprovalNotices Invocations="@this.GetToolInvocations()"/>
+                        }
+
+                        @if (this.Role is ChatRole.AI && !this.Content.IsStreaming && textContent.EarlyEnd is { } earlyEnd)
+                        {
+                            <EarlyAnswerEndNotice EarlyEnd="@earlyEnd" HasText="@(!string.IsNullOrWhiteSpace(textContent.Text))"/>
                         }
 
                         @if (this.Role is ChatRole.AI && textContent.PendingToolApproval is { IsAnswered: false } approval)
@@ -296,6 +336,10 @@
                         {
                             <MudAlert Dense="@true" Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-4">
                                 @textContent.ToolRuntimeStatus.Message
+                                @if (!string.IsNullOrWhiteSpace(textContent.ToolRuntimeStatus.Progress))
+                                {
+                                    <div>@textContent.ToolRuntimeStatus.Progress</div>
+                                }
                             </MudAlert>
                         }
                     }

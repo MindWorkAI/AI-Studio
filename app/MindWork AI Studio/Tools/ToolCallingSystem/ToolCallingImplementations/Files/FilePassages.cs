@@ -1,7 +1,9 @@
 using System.Globalization;
 
 using AIStudio.Tools.FileReading;
+using AIStudio.Tools.Media;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
@@ -50,7 +52,7 @@ internal static class FilePassages
     /// <param name="fullPath">The full path of the file.</param>
     /// <param name="facts">The facts about the file.</param>
     /// <param name="range">The range of units the text comes from, or null when the file has no units.</param>
-    /// <param name="text">The text exactly as the model received it.</param>
+    /// <param name="text">The text as the model received it, for the rows of a workbook with their formulas behind it.</param>
     /// <returns>The passage.</returns>
     public static SourcePassage PassageOf(string shownPath, string fullPath, FileFacts facts, FilePartRange? range, string text)
     {
@@ -64,6 +66,17 @@ internal static class FilePassages
             Text = text,
         };
 
+        //
+        // A recording is read by its transcript, a file which the user never sees, so its lines would point nowhere, as for
+        // the passages of a data source, see DataSourceLocalRetrievalService.LocatePassage:
+        //
+        if (PersistentMediaTranscript.IsMediaPath(fullPath))
+            return passage with
+            {
+                Category = FileTypes.IsAllowedPath(fullPath, FileTypes.VIDEO) ? RetrievalContentCategory.VIDEO : RetrievalContentCategory.AUDIO,
+                Type = RetrievalContentType.TEXT_TRANSCRIPT,
+            };
+
         if (range is null || !facts.Unit.HasUnits)
             return passage;
 
@@ -76,6 +89,23 @@ internal static class FilePassages
             _ => passage with { StartLine = range.From, EndLine = end },
         };
     }
+
+    /// <summary>
+    /// Makes the passage of an image, which holds the description the AI received instead of the image.
+    /// </summary>
+    /// <param name="shownPath">The path of the image as the model read it.</param>
+    /// <param name="fullPath">The full path of the image.</param>
+    /// <param name="description">The description, with everything the model received.</param>
+    /// <returns>The passage.</returns>
+    public static SourcePassage PassageOfImage(string shownPath, string fullPath, string description) => new()
+    {
+        SourceUrl = SourceExtensions.CreateFileSourceUrl(fullPath),
+        DataSourceName = shownPath,
+        Path = fullPath,
+        Category = RetrievalContentCategory.IMAGE,
+        Type = RetrievalContentType.NOT_SPECIFIED,
+        Text = description,
+    };
 
     /// <summary>
     /// Which sheet of a workbook a sheet is, counted from one, or null when the facts do not name it.

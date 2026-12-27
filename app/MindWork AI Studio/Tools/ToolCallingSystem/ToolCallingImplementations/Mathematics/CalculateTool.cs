@@ -1,8 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-using AIStudio.Settings;
-using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.PluginSystem;
 
@@ -23,7 +21,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// filter. Nothing leaves AI Studio either. It belongs to the Mathematics collection, see
 /// MathematicsToolCollection.
 /// </remarks>
-public sealed class CalculateTool(SettingsManager settingsManager, MathComputationService computationService) : IToolImplementation
+public sealed class CalculateTool(MathComputationService computationService) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(CalculateTool).Namespace, nameof(CalculateTool));
 
@@ -39,16 +37,22 @@ public sealed class CalculateTool(SettingsManager settingsManager, MathComputati
     /// </summary>
     internal const string SYNTAX = "Plain syntax, not LaTeX: + - * / ^ and ! for the factorial, with every multiplication written as *, e.g., 2*pi*x. Functions take their arguments in parentheses: sqrt, exp, ln, log(x) to base 10, log(b, x) to base b, sin, cos, tan, arcsin, arccos, arctan, sinh, cosh, tanh, abs, floor, ceil, gamma, binomial(n, k), gcd(a, b), lcm(a, b), erf. Constants are pi, e, and i; infinity is +oo or -oo. A definite integral is integral(f, x, a, b), a limit limit(f, x, a), and a sum sum(f, k, a, b) over the integers k from a to b. A sum is computed only in closed form, such as for powers of k; any other sum has to be written out term by term. Not-equal is written <>, and | is not an operator.";
 
+    /// <summary>
+    /// When to use the tool. The model reads it before it loads the tool as well, see ToolDefinition.RuleBeforeLoading.
+    /// </summary>
+    private const string USAGE_RULE = "Use `calculate` for every number you work out, however simple the computation looks, and to check a numerical claim before you make it. Never compute in your head.";
+
     public string ImplementationKey => ToolSelectionRules.CALCULATE_TOOL_ID;
 
     public ToolDefinition GetDefinition() => new()
     {
         Id = ToolSelectionRules.CALCULATE_TOOL_ID,
         ImplementationKey = ToolSelectionRules.CALCULATE_TOOL_ID,
+        RuleBeforeLoading = USAGE_RULE,
 
         // No minimum confidence of its own: the Mathematics collection states it, see MathematicsToolCollection.
-        SystemPromptInstructions = """
-                                   Use `calculate` for every number beyond simple mental arithmetic, instead of working out digits yourself, and to check a numerical claim before you make it.
+        SystemPromptInstructions = $$"""
+                                   {{USAGE_RULE}} Only a number which another tool computed, such as the result of a formula in a table, needs no second computation.
                                    - It reads plain syntax, not LaTeX. Translate LaTeX first, write every multiplication with `*`, and give each function its arguments in parentheses, e.g., `2*pi*sqrt(x)` for `2\pi\sqrt{x}`.
                                    - `expression` in the result shows how your input was read. Compare it with what you meant.
                                    - Give the decimal with the digits returned, never more. `exact` is the exact value of a rational result.
@@ -68,8 +72,6 @@ public sealed class CalculateTool(SettingsManager settingsManager, MathComputati
     };
 
     public string Icon => AppIcons.MATHEMATICS;
-
-    public bool IsAvailable => PreviewFeatures.PRE_MATHEMATICS_2026.IsEnabled(settingsManager);
 
     // Everything is computed locally:
     public ToolOutboundData OutboundData => ToolOutboundData.NONE;

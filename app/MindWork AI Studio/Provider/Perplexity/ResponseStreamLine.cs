@@ -17,7 +17,7 @@ public readonly record struct ResponseStreamLine(string Id, string Object, uint 
     public bool ContainsContent() => this != default && this.Choices.Count > 0;
 
     /// <inheritdoc />
-    public ContentStreamChunk GetContent() => new(this.Choices[0].Delta.Content, this.GetSources());
+    public ContentStreamChunk GetContent() => new(this.Choices[0].Delta.Content ?? string.Empty, this.GetSources());
 
     /// <summary>
     /// What Perplexity says the request cost, on the one line which carries it.
@@ -31,6 +31,9 @@ public readonly record struct ResponseStreamLine(string Id, string Object, uint 
 
     /// <inheritdoc />
     public TokenUsage GetUsage() => this.Usage?.ToTokenUsage() ?? TokenUsage.UNKNOWN;
+
+    /// <inheritdoc />
+    public EarlyAnswerEnd? GetEarlyEnd() => this.ContainsContent() ? ChatCompletionFinishReason.ToEarlyAnswerEnd(this.Choices[0].FinishReason) : null;
     
     /// <inheritdoc />
     public bool ContainsSources() => this != default && this.SearchResults.Count > 0;

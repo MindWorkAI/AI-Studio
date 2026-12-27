@@ -162,6 +162,6 @@ public sealed class ToolRegistryResolutionTests : ToolRegistryTestBase
     private async Task<ToolDefinition?> GetOfferedDefinition(TestTool tool)
     {
         var runnableTools = await this.CreateRegistry(tool).GetRunnableToolsAsync(this.ContextFor(ToolCapableProvider()), [TOOL_ID], mayRunTools: true);
-        return runnableTools.SingleOrDefault().Definition;
+        return runnableTools.SingleOrDefault()?.Definition;
     }
 }

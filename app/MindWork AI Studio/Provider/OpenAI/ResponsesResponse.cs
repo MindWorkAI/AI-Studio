@@ -21,12 +21,22 @@ public sealed record ResponsesResponse
 
     public string Model { get; set; } = string.Empty;
 
+    /// <summary>
+    /// How the response ended, e.g., "completed" or "incomplete".
+    /// </summary>
+    public string? Status { get; set; }
+
+    /// <summary>
+    /// Why the response is incomplete, null for every other one.
+    /// </summary>
+    public ResponsesIncompleteDetails? IncompleteDetails { get; set; }
+
     public string? OutputText { get; set; }
 
     public IList<JsonElement> Output { get; set; } = [];
 
     /// <summary>
-    /// What OpenAI says the response cost. Only the completed response carries it.
+    /// What OpenAI says the response cost. Only the response which closes the stream carries it.
     /// </summary>
     public ResponsesUsage? Usage { get; set; }
 
@@ -40,9 +50,8 @@ public sealed record ResponsesResponse
     /// the tool found, so the number would describe a conversation larger than the one there is --
     /// the same reason why the tool calling loop keeps only the usage of its first round.
     ///
-    /// A response put back together from its items, for a gateway which never sent the completed
-    /// event, has no usage. Nor is one read off a response which ended as incomplete, because it
-    /// ran out of output tokens: that is rare enough for the estimate to cover it.
+    /// A response put back together from its items, for a gateway which never sent the closing
+    /// event, has no usage.
     /// </remarks>
     /// <returns>The usage, or TokenUsage.UNKNOWN when the response states nothing usable.</returns>
     public TokenUsage GetUsage() => this.Output.All(x => OUTPUT_ITEMS_LEAVING_THE_INPUT_ALONE.Contains(ReadString(x, "type")))

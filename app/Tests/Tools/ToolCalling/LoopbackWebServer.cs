@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -18,6 +19,7 @@ internal sealed class LoopbackWebServer : IDisposable
 {
     private readonly TcpListener listener = new(IPAddress.Loopback, 0);
     private readonly CancellationTokenSource stop = new();
+    private readonly ConcurrentQueue<string> requests = new();
     private readonly string? redirectLocation;
     private readonly LoopbackDocument? document;
 
@@ -33,6 +35,11 @@ internal sealed class LoopbackWebServer : IDisposable
 
     public int Port => ((IPEndPoint)this.listener.LocalEndpoint).Port;
 
+    /// <summary>
+    /// The first line of each request so far, e.g., "GET /page HTTP/1.1".
+    /// </summary>
+    public IReadOnlyList<string> Requests => [..this.requests];
+
     public Uri Address(string path) => new($"http://127.0.0.1:{this.Port}{path}");
 
     private async Task ServeAsync()
@@ -45,6 +52,7 @@ internal sealed class LoopbackWebServer : IDisposable
                 client.NoDelay = true;
                 await using var stream = client.GetStream();
                 var request = await ReadRequestHeadAsync(stream, this.stop.Token);
+                this.requests.Enqueue(request.Split("\r\n")[0]);
                 if (this.document is { } served && (request.StartsWith("GET /document ", StringComparison.Ordinal) || request.StartsWith("GET /document.", StringComparison.Ordinal)))
                 {
                     var contentType = served.ContentType.Length is 0 ? string.Empty : $"Content-Type: {served.ContentType}\r\n";
