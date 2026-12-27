@@ -355,6 +355,21 @@ public sealed class CalculateToolTests
     }
 
     [Test]
+    public void TakesABoundWhoseImaginaryPartIsOnlyRounding()
+    {
+        // Both bounds are sqrt(2), and the integral of x from 0 to there is 1:
+        var rounded = Calculate("integral(x, x, 0, -e^(i*pi)*sqrt(2))");
+        var exact = Calculate("integral(x, x, 0, sqrt(2))");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(rounded, "decimal"), Is.EqualTo("1"));
+            Assert.That(rounded["digits"]!.GetValue<int>(), Is.EqualTo(exact["digits"]!.GetValue<int>()));
+            Assert.That(Refusal("integral(x, x, 0, sqrt(2) + i/10^30)"), Does.EndWith("is not a real number."), "This imaginary part is there.");
+            Assert.That(Refusal("integral(x, x, 0, -e^(i*pi)*sqrt(2) + i*exp(-70))"), Does.EndWith("is not a real number."), "Rounding covers this one until more digits bring it out.");
+        }
+    }
+
+    [Test]
     public void ComputesAroundAnIntegral()
     {
         var result = Calculate("1 + integral(e^(-x^2), x, -oo, +oo)");

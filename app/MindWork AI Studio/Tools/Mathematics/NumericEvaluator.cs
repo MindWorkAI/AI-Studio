@@ -306,7 +306,8 @@ public static class NumericEvaluator
 
     private static double BoundOf(Entity bound, Entity.Integralf integral)
     {
-        var value = EvaluateAt(bound, BOUND_PRECISION);
+        // A bound such as -e^(i*pi)*sqrt(2) is real, although rounding leaves it an imaginary part:
+        var value = WithReliableParts(bound, EvaluateAt(bound, BOUND_PRECISION), BOUND_PRECISION, BOUND_PRECISION - GUARD_DIGITS);
         if (!value.ImaginaryPart.EDecimal.IsZero)
             throw new MathComputationException($"A bound of '{Show(integral)}' is not a real number.");
 
