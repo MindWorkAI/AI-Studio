@@ -286,8 +286,40 @@ public static class NumericEvaluator
         using var context = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(precision));
         using var withoutDowncasting = MathS.Settings.DowncastingEnabled.Set(false);
         using var withZeroRange = MathS.Settings.PrecisionErrorZeroRange.Set(zeroRange);
-        return expression.EvalNumerical();
+        return WithReliableInverseFunctions(expression).EvalNumerical();
     }
+
+    /// <summary>
+    /// The expression with every arccos, arcsin, arcsec, and arccosec whose value is real written with arctan.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath computes these four through the logarithm of a complex number. At some precisions, its rounding
+    /// leaves the value with an imaginary part, with half of its digits, or without any value: at 20 digits, that
+    /// happened to 41 of 250 numbers such as arccos(sqrt(171/2458)). It computes arctan of a real number directly.
+    /// </remarks>
+    private static Entity WithReliableInverseFunctions(Entity expression) => expression.Nodes.Any(node => node is Entity.Arccosf or Entity.Arcsinf or Entity.Arcsecantf or Entity.Arccosecantf)
+        ? expression.Replace(node => node switch
+        {
+            Entity.Arccosf(var argument) when IsBetweenMinusOneAndOne(argument) => ArccosThroughArctan(argument),
+            Entity.Arcsecantf(var argument) when IsBetweenMinusOneAndOne(1 / argument) => ArccosThroughArctan(1 / argument),
+            Entity.Arcsinf(var argument) when IsBetweenMinusOneAndOne(argument) => ArcsinThroughArctan(argument),
+            Entity.Arccosecantf(var argument) when IsBetweenMinusOneAndOne(1 / argument) => ArcsinThroughArctan(1 / argument),
+
+            _ => node,
+        })
+        : expression;
+
+    private static Entity ArccosThroughArctan(Entity argument) => 2 * MathS.Arctan(MathS.Sqrt((1 - argument) / (1 + argument)));
+
+    private static Entity ArcsinThroughArctan(Entity argument) => 2 * MathS.Arctan(argument / (1 + MathS.Sqrt(1 - MathS.Pow(argument, 2))));
+
+    /// <summary>
+    /// Whether a part is a real number between -1 and 1. Both ends are left out: there, the formulas divide by 0, and AngouriMath has the exact value.
+    /// </summary>
+    private static bool IsBetweenMinusOneAndOne(Entity argument) => argument.EvaluableNumerical
+        && argument.EvalNumerical() is { ImaginaryPart.EDecimal.IsZero: true } value
+        && value.RealPart.EDecimal is { IsFinite: true } number
+        && number.Abs().CompareTo(EDecimal.One) < 0;
 
     /// <summary>
     /// Whether the exact value AngouriMath gives for an expression is its value, and not a rounded one.

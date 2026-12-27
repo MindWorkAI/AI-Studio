@@ -177,6 +177,47 @@ public sealed class CalculateToolTests
     }
 
     [Test]
+    public void KeepsAllDigitsOfTheInverseTrigonometricFunctions()
+    {
+        // Computed by AngouriMath alone, the first two have no value at some precisions, and the others lose half of their digits.
+        // The references are those of Python's decimal module:
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var (expression, reference) in new[]
+                     {
+                         ("arccos(sqrt(171/2458))", "1.303879298130277465341396898673575238412092243182388527413095517921990355422134277420934899432937477"),
+                         ("arccos(sqrt(392/2414))", "1.156034935977957906422841158845931648039490771661420376278327154848675870239380129641301262565422756"),
+                         ("arccos(sqrt(417/2849))", "1.178209635436988808882782554718202532177457823560795625450775171593546787891240648021687622827159889"),
+                         ("arccos(-sqrt(731/1427))", "2.368459209927653803114927199260996600663437105553597540118839161921656834208788015667066468922987383"),
+                         ("arcsin(sqrt(731/1427))", "0.7976628831327571838836055076212451585648524058660446296313668657677486310656835163530490562519288486"),
+                         ("arcsec(1/sqrt(671/1844))", "0.9232552850141903271654433730797197852808919435305786287575031963317155816796583052079673054039677581"),
+                         ("arccosec(-1/sqrt(262/2826))", "-0.3093967266706370556839867762058673999867077066623784195954621547979322506298920149878377706271366985"),
+                     })
+                foreach (var digits in new[] { 15, 20, 30, 40, 90 })
+                {
+                    var result = Calculate(expression, digits);
+                    Assert.That(result["digits"]!.GetValue<int>(), Is.EqualTo(digits), $"{expression} at {digits} digits");
+                    Assert.That(Text(result, "decimal"), Does.Not.Contain("i"), $"{expression} at {digits} digits has no imaginary part.");
+                    Assert.That(RelativeError(result, reference), Is.LessThan(Math.Pow(10, 1 - digits)), $"{expression} at {digits} digits");
+                }
+        }
+    }
+
+    [Test]
+    public void LeavesTheOtherValuesOfTheInverseTrigonometricFunctionsAlone()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(Calculate("arccos(1)"), "exact"), Is.EqualTo("0"));
+            Assert.That(Text(Calculate("arccos(-1)"), "decimal"), Is.EqualTo("3.1415926535897932385"));
+            Assert.That(Text(Calculate("arcsin(1)"), "decimal"), Is.EqualTo("1.5707963267948966192"));
+            Assert.That(Text(Calculate("cos(arcsec(3))"), "exact"), Is.EqualTo("1/3"));
+            Assert.That(Text(Calculate("arccos(2)"), "decimal"), Is.EqualTo("1.3169578969248167086i"), "Beyond 1, the value is complex.");
+            Assert.That(Refusal("arcsec(0)"), Does.Contain("has no value"));
+        }
+    }
+
+    [Test]
     public void StillReportsWhatIsExact()
     {
         using (Assert.EnterMultipleScope())
