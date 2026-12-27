@@ -235,6 +235,42 @@ public sealed class CalculateToolTests
     }
 
     [Test]
+    public void ShowsNoRoundingAsADigit()
+    {
+        // Both sides are the same angle, which AngouriMath does not see. All that is left of them is rounding:
+        var sameAngle = Calculate("arccos(10^12/sqrt(10^24+1)) - arctan(1/10^12)");
+        var root = Calculate("sqrt(2)*sqrt(3) - sqrt(6)");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sameAngle.ContainsKey("exact"), Is.False);
+            Assert.That(Text(sameAngle, "decimal"), Is.EqualTo("0"));
+            Assert.That(sameAngle["digits"]!.GetValue<int>(), Is.Zero);
+            Assert.That(sameAngle["issues"]!.ToJsonString(), Does.Contain("cannot show that it is exactly 0"));
+            Assert.That(Text(root, "exact"), Is.EqualTo("0"));
+        }
+    }
+
+    [Test]
+    public void KeepsATinyValueWithinAFunction()
+    {
+        var angle = Calculate("arctan(1/10^600)");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(angle.ContainsKey("exact"), Is.False, "The value is tiny, but not 0.");
+            Assert.That(Text(angle, "decimal"), Is.EqualTo("1e-600"));
+            Assert.That(Calculate("2 + sin(1/10^600)").ContainsKey("exact"), Is.False);
+        }
+    }
+
+    [Test]
+    public void TakesTheRootOfANegativeNumberWithALongExponent()
+    {
+        // Reducing the fraction in the exponent would take minutes:
+        var result = Calculate("(-8)^(1/3 + 1/10^600)", 5);
+        Assert.That(result.ContainsKey("exact"), Is.False);
+    }
+
+    [Test]
     public void IntegratesADefiniteIntegralNumerically()
     {
         var result = Calculate("integral(x^3/(e^x-1), x, 0, +oo)");

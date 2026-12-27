@@ -121,18 +121,23 @@ public static class NumericEvaluator
             if (wantedShift <= shift + GUARD_DIGITS)
                 break;
 
+            // The rounding of terms which cancel shrinks with every digit added, so following its zeros alone would take
+            // dozens of evaluations. Doubling the digits takes a few:
             token.ThrowIfCancellationRequested();
-            shift = wantedShift;
+            shift = Math.Min(Math.Max(wantedShift, 2 * shift), maxShift);
             central = EvaluateAt(substituted, digits + GUARD_DIGITS + shift);
         }
 
         var low = integrals.Count == 0 ? central : EvaluateAt(Substituted(withPlaceholders, integrals, -1), digits + GUARD_DIGITS + shift);
-        var high = EvaluateAt(Substituted(withPlaceholders, integrals, 1), digits + 2 * GUARD_DIGITS + shift);
+        var high = EvaluateAgainAt(Substituted(withPlaceholders, integrals, 1), digits + GUARD_DIGITS + shift, ZERO_RANGE);
         var certainDigits = MathFormatting.CountMatchingDigits(low, high, digits);
         double? estimatedError = integrals.Count == 0 ? null : MathFormatting.Distance(low, high) / 2;
-        if (IsZero(central) && integrals.Count == 0)
+
+        // With the most digits, terms which cancel leave a tiny value which is nothing but their rounding:
+        if (integrals.Count == 0 && (IsZero(central) || (certainDigits == 0 && shift == maxShift)))
         {
             certainDigits = 0;
+            central = Entity.Number.Integer.Zero;
             issues.Add(string.Create(CultureInfo.InvariantCulture, $"The value evaluates to 0 with {digits + GUARD_DIGITS + shift} digits, but the tool cannot show that it is exactly 0: a value too small for that many digits comes out as 0, too."));
         }
         else if (certainDigits == 0)
@@ -185,6 +190,18 @@ public static class NumericEvaluator
         is Entity.Number.Complex { RealPart: Entity.Number.Rational, ImaginaryPart: Entity.Number.Rational }
         or Entity.Sumf or Entity.Minusf or Entity.Mulf or Entity.Divf
         or Entity.Powf(_, Entity.Number.Integer));
+
+    /// <summary>
+    /// The value of an expression at a precision, or null when it is 0 or nothing but rounding.
+    /// </summary>
+    /// <remarks>
+    /// The rounding of terms which cancel changes with the precision, but the digits of a number stay.
+    /// </remarks>
+    private static Entity.Number.Complex? ValueOtherThanZeroAt(Entity expression, int precision)
+    {
+        var value = EvaluateAt(expression, precision);
+        return !IsZero(value) && MathFormatting.CountMatchingDigits(value, EvaluateAgainAt(expression, precision, ZERO_RANGE), GUARD_DIGITS) >= GUARD_DIGITS / 2 ? value : null;
+    }
 
     /// <summary>
     /// Integrates a definite integral numerically, and puts a variable of its own in its place.
@@ -278,11 +295,20 @@ public static class NumericEvaluator
     /// <param name="expression">The expression, without variables.</param>
     /// <param name="precision">How many significant digits to compute with, at least.</param>
     /// <returns>The value, which may be NaN or infinite.</returns>
-    public static Entity.Number.Complex EvaluateAt(Entity expression, int precision) => EvaluateAt(expression, precision, ZERO_RANGE);
+    public static Entity.Number.Complex EvaluateAt(Entity expression, int precision) => EvaluateAt(expression, precision, ZERO_RANGE, 0);
 
-    private static Entity.Number.Complex EvaluateAt(Entity expression, int precision, EDecimal zeroRange)
+    /// <summary>
+    /// Evaluates an expression once more, with a few digits more than EvaluateAt takes for the same precision.
+    /// </summary>
+    /// <remarks>
+    /// The rounding of the two differs, so only the digits both agree on are certain. The digits come on top of
+    /// MAX_PRECISION as well: with equally many digits, both would round in the same way and agree on every digit.
+    /// </remarks>
+    private static Entity.Number.Complex EvaluateAgainAt(Entity expression, int precision, EDecimal zeroRange) => EvaluateAt(expression, precision, zeroRange, GUARD_DIGITS);
+
+    private static Entity.Number.Complex EvaluateAt(Entity expression, int precision, EDecimal zeroRange, int additionalDigits)
     {
-        precision = Math.Min(precision + LeadingZerosOfFractions(expression), MAX_PRECISION);
+        precision = Math.Min(precision + LeadingZerosOfFractions(expression), MAX_PRECISION) + additionalDigits;
         using var context = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(precision));
         using var withoutDowncasting = MathS.Settings.DowncastingEnabled.Set(false);
         using var withZeroRange = MathS.Settings.PrecisionErrorZeroRange.Set(zeroRange);
@@ -327,9 +353,8 @@ public static class NumericEvaluator
     /// <remarks>
     /// While it simplifies, AngouriMath takes a value below 1e-16 for 0, so 2 + sin(1/10^20) becomes 2, and a value
     /// with more digits before its decimal point than it computes with becomes an integer, as for polygamma(100, 1/3).
-    /// Here, the expression and its exact value are subtracted with many digits. When they differ, the digits of the
-    /// difference stay the same with a few more of them; rounding noise changes. A difference below about 1e-390
-    /// stays unnoticed.<br/><br/>
+    /// Here, the expression and its exact value are subtracted with many digits, see ValueOtherThanZeroAt. A difference
+    /// below about 1e-390 may stay unnoticed.<br/><br/>
     /// The exact value takes the real root of a negative number, so (-8)^(1/3) is -2; the evaluation has to do so as well,
     /// see RealRoots.
     /// </remarks>
@@ -342,18 +367,7 @@ public static class NumericEvaluator
             return false;
 
         var difference = RealRoots.WithPositiveBases(expression) - exact;
-        foreach (var precision in CONFIRMATION_PRECISIONS)
-        {
-            // As small as the last digits of this precision, it is taken for rounding:
-            var value = EvaluateAt(difference, precision);
-            if (IsZero(value) || LeadingZerosOf(value) >= precision - 1)
-                continue;
-
-            if (MathFormatting.CountMatchingDigits(value, EvaluateAt(difference, precision + GUARD_DIGITS), GUARD_DIGITS) >= GUARD_DIGITS / 2)
-                return false;
-        }
-
-        return true;
+        return CONFIRMATION_PRECISIONS.All(precision => ValueOtherThanZeroAt(difference, precision) is null);
     }
 
     /// <summary>
@@ -372,8 +386,8 @@ public static class NumericEvaluator
         if (LeadingZerosOfFractions(expression) > MAX_PRECISION - digits - 2 * GUARD_DIGITS)
             return true;
 
-        var value = EvaluateAt(expression, digits + GUARD_DIGITS, ZERO_RANGE_OF_LIBRARY);
-        var check = EvaluateAt(expression, digits + 2 * GUARD_DIGITS, ZERO_RANGE_OF_LIBRARY);
+        var value = EvaluateAt(expression, digits + GUARD_DIGITS, ZERO_RANGE_OF_LIBRARY, 0);
+        var check = EvaluateAgainAt(expression, digits + GUARD_DIGITS, ZERO_RANGE_OF_LIBRARY);
         return !IsZero(value) && MathFormatting.CountMatchingDigits(value, check, GUARD_DIGITS) >= GUARD_DIGITS / 2;
     }
 
@@ -382,10 +396,12 @@ public static class NumericEvaluator
     /// </summary>
     /// <remarks>
     /// The fractions are those the expression writes, such as 1e-200, and those its simplification computes, such as
-    /// 21/10^50 from 3/10^50 * 7.
+    /// 21/10^50 from 3/10^50 * 7. A quotient or a power within a function counts by itself, since the simplification
+    /// takes sin(1/10^50) for 0.
     /// </remarks>
     private static int LeadingZerosOfFractions(Entity expression) => expression.Nodes
         .Concat(expression.InnerSimplified.Nodes)
+        .Concat(expression.Nodes.Where(node => node is Entity.Divf or Entity.Powf && IsExactArithmetic(node)).Select(node => node.InnerSimplified))
         .OfType<Entity.Number.Complex>()
         .SelectMany(number => new[] { number.RealPart, number.ImaginaryPart })
         .OfType<Entity.Number.Rational>()

@@ -29,10 +29,18 @@ public static class RealRoots
             return node;
 
         var root = MathS.Pow(-power.Base, power.Exponent);
-        return ((Entity.Number.Rational)power.Exponent.Evaled).ERational.ToLowestTerms().Numerator.IsEven ? root : -root;
+        return FactorsOfTwo((Entity.Number.Rational)power.Exponent.Evaled) > 0 ? root : -root;
     });
 
     private static bool IsRealRoot(Entity.Powf power) => power.Exponent.Evaled is Entity.Number.Rational exponent and not Entity.Number.Integer
-        && !exponent.ERational.ToLowestTerms().Denominator.IsEven
+        && FactorsOfTwo(exponent) >= 0
         && power.Base.Evaled is Entity.Number.Real { EDecimal.IsNegative: true };
+
+    /// <summary>
+    /// How often a fraction in lowest terms can be divided by 2: more than 0 when its numerator is even, less when its denominator is.
+    /// </summary>
+    /// <remarks>
+    /// Reducing the fraction for that would take minutes for a denominator such as 10^600.
+    /// </remarks>
+    private static long FactorsOfTwo(Entity.Number.Rational fraction) => fraction.ERational.Numerator.Abs().GetLowBitAsInt64() - fraction.ERational.Denominator.GetLowBitAsInt64();
 }
