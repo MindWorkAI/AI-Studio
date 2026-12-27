@@ -23,6 +23,8 @@ namespace AIStudio.Tools.Mathematics;
 /// Its value then carries the digits of a double at most. The two evaluations shift every integral
 /// by its estimated error, down in one and up in the other, so the digits they agree on are those the
 /// integrals vouch for, too.<br/><br/>
+/// These digits are measured against the whole number, so of a complex one, a part far smaller than the other may
+/// still be nothing but rounding. Each part therefore has to carry the digits by itself, see WithReliableParts.<br/><br/>
 /// A tiny value, such as one computed with the Planck constant, gets as many more digits as it has
 /// leading zeros, see EvaluateAt.<br/><br/>
 /// Call it inside a computation of MathComputationService.
@@ -54,6 +56,20 @@ public static class NumericEvaluator
     /// The precisions at which the sign of a number is looked for. The first two settle nearly every number.
     /// </summary>
     private static readonly int[] SIGN_PRECISIONS = [30, 100, 400];
+
+    /// <summary>
+    /// The digits added, step by step, until both parts of a complex number carry their digits.
+    /// </summary>
+    private static readonly int[] ADDED_DIGITS_OF_PARTS = [0, 100, 400];
+
+    /// <summary>
+    /// How large a part of a complex number may still be with the most digits, measured against the other part, when it
+    /// is nothing but rounding.
+    /// </summary>
+    /// <remarks>
+    /// Rounding is smaller than the number before any digits are added, and shrinks by one power of ten with each of them.
+    /// </remarks>
+    private static readonly EDecimal MAX_ROUNDING_OF_PART = EDecimal.FromString("1E-390");
 
     /// <summary>
     /// The size below which AngouriMath takes a value for 0 by itself.
@@ -137,6 +153,11 @@ public static class NumericEvaluator
         var high = EvaluateAgainAt(Substituted(withPlaceholders, integrals, 1), digits + GUARD_DIGITS + shift, ZERO_RANGE);
         var certainDigits = MathFormatting.CountMatchingDigits(low, high, digits);
         double? estimatedError = integrals.Count == 0 ? null : MathFormatting.Distance(low, high) / 2;
+        if (certainDigits > 0)
+        {
+            token.ThrowIfCancellationRequested();
+            central = WithReliableParts(substituted, central, digits + GUARD_DIGITS + shift, certainDigits);
+        }
 
         // With the most digits, terms which cancel leave a tiny value which is nothing but their rounding:
         if (integrals.Count == 0 && (IsZero(central) || (certainDigits == 0 && shift == maxShift)))
@@ -285,7 +306,8 @@ public static class NumericEvaluator
 
     private static double BoundOf(Entity bound, Entity.Integralf integral)
     {
-        var value = EvaluateAt(bound, BOUND_PRECISION);
+        // A bound such as -e^(i*pi)*sqrt(2) is real, although rounding leaves it an imaginary part:
+        var value = WithReliableParts(bound, EvaluateAt(bound, BOUND_PRECISION), BOUND_PRECISION, BOUND_PRECISION - GUARD_DIGITS);
         if (!value.ImaginaryPart.EDecimal.IsZero)
             throw new MathComputationException($"A bound of '{Show(integral)}' is not a real number.");
 
@@ -348,6 +370,56 @@ public static class NumericEvaluator
         using var withZeroRange = MathS.Settings.PrecisionErrorZeroRange.Set(zeroRange);
         return WithReliableInverseFunctions(expression).EvalNumerical();
     }
+
+    /// <summary>
+    /// A complex number whose parts both carry their digits, where a part which is nothing but rounding becomes 0.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath computes e^(i*pi) with a rounded pi, so e^(i*pi)*sqrt(2) has an imaginary part of about 1e-30 at 30
+    /// digits, although its value is real. That rounding may also cover a tiny part which is there, as in
+    /// e^(i*pi)*sqrt(2) + i*exp(-70). More digits tell them apart: rounding shrinks with every digit added, while the
+    /// digits of a true part stay. A part which does neither stays as it is.<br/><br/>
+    /// Next to rounding, a part below about 1e-390 of the other one counts as 0, as for SignOf. This costs several
+    /// evaluations, two of them with many digits, so it belongs to a value which is shown, not to each point of a comparison.
+    /// </remarks>
+    /// <param name="expression">The expression, without variables.</param>
+    /// <param name="value">Its value at the precision, of which at least one digit is certain.</param>
+    /// <param name="precision">The precision of the value.</param>
+    /// <param name="digits">How many digits each part has to carry.</param>
+    /// <returns>The number. A real or an imaginary one comes back as it is.</returns>
+    private static Entity.Number.Complex WithReliableParts(Entity expression, Entity.Number.Complex value, int precision, int digits)
+    {
+        if (value.RealPart.EDecimal.IsZero || value.ImaginaryPart.EDecimal.IsZero)
+            return value;
+
+        // Beyond MAX_PRECISION, the guard digits keep the evaluations apart, as in SignOf. Otherwise, rounding would agree with itself:
+        var latest = value;
+        for (var index = 0; index < ADDED_DIGITS_OF_PARTS.Length; index++)
+        {
+            var previous = latest;
+            latest = EvaluateAt(expression, precision + ADDED_DIGITS_OF_PARTS[index], ZERO_RANGE, (index + 1) * GUARD_DIGITS);
+
+            // At a jump, such as that of the logarithm at a negative number, the rounding decides about the whole number:
+            if (MathFormatting.CountMatchingDigits(value, latest, digits) == 0)
+                return value;
+
+            if (AgreeInBothParts(previous, latest, digits))
+                return index == 0 ? value : latest;
+        }
+
+        if (IsRounding(latest.ImaginaryPart, latest.RealPart))
+            return latest.RealPart;
+
+        // Downcasting would turn a number close to an integer into that integer, see EvaluateAt:
+        using var withoutDowncasting = MathS.Settings.DowncastingEnabled.Set(false);
+        return IsRounding(latest.RealPart, latest.ImaginaryPart) ? Entity.Number.Complex.Create(Entity.Number.Integer.Zero, latest.ImaginaryPart) : latest;
+    }
+
+    private static bool AgreeInBothParts(Entity.Number.Complex first, Entity.Number.Complex second, int digits) =>
+        MathFormatting.CountMatchingDigits(first.RealPart.EDecimal, second.RealPart.EDecimal, digits) >= digits
+        && MathFormatting.CountMatchingDigits(first.ImaginaryPart.EDecimal, second.ImaginaryPart.EDecimal, digits) >= digits;
+
+    private static bool IsRounding(Entity.Number.Real part, Entity.Number.Real otherPart) => part.EDecimal.Abs().CompareTo(otherPart.EDecimal.Abs().Multiply(MAX_ROUNDING_OF_PART, EContext.ForPrecision(GUARD_DIGITS))) <= 0;
 
     /// <summary>
     /// The expression with every arccos, arcsin, arcsec, and arccosec whose value is real written with arctan.
