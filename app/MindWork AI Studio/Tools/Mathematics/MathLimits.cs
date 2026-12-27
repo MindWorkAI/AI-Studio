@@ -78,4 +78,18 @@ public static class MathLimits
     /// The largest parameter a of gamma(a, z) which is computed; a has to be real.
     /// </summary>
     public const int MAX_INCOMPLETE_GAMMA_PARAMETER = 200;
+
+    /// <summary>
+    /// The most points at which RationalIdentity computes a polynomial to prove that it is zero.
+    /// </summary>
+    public const int MAX_IDENTITY_POINTS = 2_000;
+
+    /// <summary>
+    /// The most digits RationalIdentity computes for one proof, over all of its points.
+    /// </summary>
+    /// <remarks>
+    /// On a Mac, the proof takes 0.9 seconds at most within this limit, as for (x + 1)^1800 = (1 + x)^1800.
+    /// Without it, a sum of a hundred powers such as x^1000 takes 6 seconds, though it needs 1,101 points only.
+    /// </remarks>
+    public const int MAX_IDENTITY_DIGITS = 20_000_000;
 }
