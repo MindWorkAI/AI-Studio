@@ -57,7 +57,7 @@ collection: render_chart
 settings owner: render_chart
 activation: SELECTION
 minimum provider confidence: NONE
-visible in: chat=True, assistants=True, allowed=[], denied=[]
+visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
 function: render_chart, strict=True
 function description: Show data to the user as a chart inside your answer, styled by the app. The chart appears at the point of your answer where you call this tool, together with a table of its data.
 function parameters: {"type":"object","properties":{"type":{"type":"string","description":"The kind of chart.","enum":["bar","hbar","stacked","line","area","donut","scatter","heatmap","kpi"]},"title":{"type":"string","description":"The title, which states what the chart shows, in the language of the conversation; at most 160 characters."},"x":{"type":"array","description":"The entries of the x axis, in order: the categories, timestamps, or numbers. For \u0060heatmap\u0060, the columns; for \u0060kpi\u0060, the names of the figures. At most 200.","items":{"type":"string"}},"series":{"type":"array","description":"The series, each with exactly one value per entry of \u0060x\u0060, in the same order. At most 8; for \u0060heatmap\u0060, the rows, at most 50. \u0060donut\u0060 and \u0060kpi\u0060 take exactly one series.","items":{"type":"object","properties":{"name":{"type":"string","description":"The name of the series, shown in the legend."},"data":{"type":"array","description":"The values, finite numbers, one per entry of \u0060x\u0060.","items":{"type":"number"}}},"required":["name","data"],"additionalProperties":false}},"x_axis":{"type":"string","description":"Optional: what the entries of \u0060x\u0060 are. \u0060category\u0060 for names (the default), \u0060time\u0060 for ISO 8601 timestamps with Z or an offset, strictly increasing, e.g., 2026-03-01T00:00:00Z, and \u0060number\u0060 for numbers, as \u0060scatter\u0060 needs them.","enum":["category","time","number"]},"x_label":{"type":"string","description":"Optional: the name of the x axis, e.g., Quarter."},"unit":{"type":"string","description":"Optional: the unit of all values, e.g., % or million EUR."},"subtitle":{"type":"string","description":"Optional: a second line, e.g., the period or the source of the data."},"highlight":{"type":"string","description":"Optional: one entry of \u0060x\u0060 to put in focus, e.g., the current year."}},"required":["type","title","x","series"],"additionalProperties":false}
@@ -600,44 +600,44 @@ system prompt instructions:
 
 
 ## Definitions per component
-NONE: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-GRAMMAR_SPELLING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-ICON_FINDER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-REWRITE_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-PROMPT_OPTIMIZER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-TRANSLATION_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AGENDA_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-CODING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-TEXT_SUMMARIZER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-SWOT_ANALYSIS_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-EMAIL_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-LEGAL_CHECK_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-SYNONYMS_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-MY_TASKS_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-JOB_POSTING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-BIAS_DAY_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-ERI_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-DOCUMENT_ANALYSIS_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-SLIDE_BUILDER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-META_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-I18N_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+NONE: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+GRAMMAR_SPELLING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+ICON_FINDER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+REWRITE_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+PROMPT_OPTIMIZER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+TRANSLATION_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AGENDA_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+CODING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+TEXT_SUMMARIZER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+SWOT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+EMAIL_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+LEGAL_CHECK_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+SYNONYMS_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+MY_TASKS_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+JOB_POSTING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+BIAS_DAY_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+ERI_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+DOCUMENT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+SLIDE_BUILDER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+META_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+I18N_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 CHAT: ask_about_attached_image, calculate, render_chart, compute_symbolically, count_mails, create_document, create_table, describe_document_template, get_file_outline, find_files, read_file, read_image, read_mail, read_web_page, search_confluence, search_in_file, search_mails, semantic_search, transcribe_media, web_search, write_file
-DYNAMIC_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-WRITER: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-APP_SETTINGS: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_TEXT_CONTENT_CLEANER: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_DATA_SOURCE_SELECTION: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_RETRIEVAL_CONTEXT_VALIDATION: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_ASSISTANT_PLUGIN_AUDIT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-LOG_VIEWER_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-VISUAL_BRIEFING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-BATCH_PROCESSING_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-BEYOND_FACTS_LAB_ASSISTANT: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-MODEL_COMPARISON_ASSISTANT: ask_about_attached_image, calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, semantic_search, web_search
-AI_TASK_CHAT_COMPRESSION: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
-AI_TASK_IMAGE_DESCRIPTION: calculate, render_chart, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+DYNAMIC_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+WRITER: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+APP_SETTINGS: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_TEXT_CONTENT_CLEANER: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_DATA_SOURCE_SELECTION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_RETRIEVAL_CONTEXT_VALIDATION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_ASSISTANT_PLUGIN_AUDIT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+LOG_VIEWER_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+VISUAL_BRIEFING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+BATCH_PROCESSING_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+BEYOND_FACTS_LAB_ASSISTANT: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+MODEL_COMPARISON_ASSISTANT: ask_about_attached_image, calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, semantic_search, web_search
+AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
+AI_TASK_IMAGE_DESCRIPTION: calculate, compute_symbolically, count_mails, read_mail, read_web_page, search_confluence, search_mails, web_search
 
 ## Catalog of all definitions
 ### ask_about_attached_image

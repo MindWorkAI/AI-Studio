@@ -189,6 +189,13 @@ public sealed class RenderChartToolTests
     }
 
     [Test]
+    public void OnlyTheChatOffersTheTool()
+    {
+        var visibility = TOOL.GetDefinition().VisibleIn;
+        Assert.That(Enum.GetValues<AIStudio.Tools.Components>().Where(visibility.IsVisibleIn), Is.EqualTo(new[] { AIStudio.Tools.Components.CHAT }), "An assistant hands its answer on as text, and some read it by machine.");
+    }
+
+    [Test]
     public void TheSchemaOffersEveryTypeAndAxis()
     {
         var properties = JsonNode.Parse(TOOL.GetDefinition().Function.Parameters.GetRawText())!["properties"]!;

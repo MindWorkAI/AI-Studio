@@ -35,6 +35,16 @@ public sealed class RenderChartTool : IToolImplementation
     {
         Id = ToolSelectionRules.RENDER_CHART_TOOL_ID,
         ImplementationKey = ToolSelectionRules.RENDER_CHART_TOOL_ID,
+
+        //
+        // The chart stands in a message of the chat. An assistant hands its answer on as text, and some read
+        // it by machine, such as the slides of the slide assistant, where the table of a chart only gets in the way:
+        //
+        VisibleIn = new()
+        {
+            AllowedComponents = [Components.CHAT],
+        },
+
         SystemPromptInstructions = """
                                    Use `render_chart` when the user asks for a chart, or when a chart shows numbers more clearly than text: comparisons, developments over time, shares of a whole, or distributions.
                                    - Chart only data you have: from the conversation, from attachments, or from the results of other tools. Never make up numbers for a chart; say what is missing instead.
