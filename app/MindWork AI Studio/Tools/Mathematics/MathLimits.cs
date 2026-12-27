@@ -186,8 +186,8 @@ public static class MathLimits
     /// </summary>
     /// <remarks>
     /// A vector with 100 fractions stays far below it. Normalizing 100 variables would take 60,300, and its result would
-    /// have more characters than MAX_RESULT_LENGTH anyway. With it and the limits below, every kind of result measured
-    /// took less than 3 seconds on a Mac.
+    /// have more characters than MAX_RESULT_LENGTH anyway. With it and the limits below, nearly every result measured took
+    /// less than 3 seconds on a Mac, and the slowest one, with entries such as 1/10^600 next to roots, 3.5 seconds.
     /// </remarks>
     public const int MAX_VECTOR_RESULT_SIZE = 5_000;
 
