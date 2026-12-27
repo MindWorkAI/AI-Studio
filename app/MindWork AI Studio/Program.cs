@@ -13,7 +13,6 @@ using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.VisualBriefing;
 using AIStudio.Chat;
-using AIStudio.Chat.Charts;
 using AIStudio.Chat.Compression;
 using AIStudio.Chat.Embedded;
 using AIStudio.Settings;
