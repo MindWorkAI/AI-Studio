@@ -9,10 +9,11 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <remarks>
 /// All of them read the same syntax and share one computing slot, see MathComputationService, and a model
 /// which works with formulas needs them together: symbolic answers are checked with numbers, and numbers
-/// come from formulas. They see nothing but what the model writes into their arguments, and nothing leaves
-/// AI Studio, so the collection asks for no provider confidence. More tools of this kind, such as
-/// approximations or fits, belong here; a tool which reads local data does not, since it needs a
-/// confidence of its own.
+/// come from formulas. They see nothing but what the model writes into their arguments and what they stored in
+/// the same chat, and nothing leaves AI Studio, so the collection asks for no provider confidence. More tools of
+/// this kind, such as approximations or fits, belong here; a tool which reads local data does not, since it needs
+/// a confidence of its own. Read Result does not belong here either: nobody selects it, and once a chat holds a
+/// stored result, it offers itself without this collection as well.
 /// </remarks>
 public sealed class MathematicsToolCollection : IToolCollection
 {
