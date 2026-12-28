@@ -8,8 +8,8 @@ using AIStudio.Tools.Security;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 /// <summary>
-/// Computes with vectors and matrices, from sums and products to determinants and inverses, and solves systems of linear
-/// equations.
+/// Computes with vectors and matrices, from sums and products to determinants, inverses, and eigenvalues, and solves systems
+/// of linear equations.
 /// </summary>
 /// <remarks>
 /// Models compute the entries in their heads and round on the way. This tool computes them locally and exactly, checks
@@ -33,7 +33,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     /// <summary>
     /// When to use the tool. The model reads it before it loads the tool as well, see ToolDefinition.RuleBeforeLoading.
     /// </summary>
-    private const string USAGE_RULE = "Use `linear_algebra` for every computation with vectors or matrices, such as a dot product, an angle, a determinant, an inverse, or a rank, and for every system of linear equations. Never compute the entries yourself.";
+    private const string USAGE_RULE = "Use `linear_algebra` for every computation with vectors or matrices, such as a dot product, an angle, a determinant, an inverse, a rank, or eigenvalues, and for a system of linear equations with its coefficients in a matrix. Never compute the entries yourself.";
 
     public string ImplementationKey => ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID;
 
@@ -48,7 +48,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
                                    {{USAGE_RULE}}
                                    - Pass exact entries, such as `1/3` or `sqrt(2)`, never rounded ones, such as `0.333`. `vectors` and `matrix` in the result show how they were read.
                                    - A matrix is the list of its rows, e.g., `{{MatrixArguments.EXAMPLE}}`. An operation which takes matrices only gets an empty list as `vectors`.
-                                   - Write a system of equations as A·x = b for `solve_linear_system`: `matrix` is A, with a row for each equation and a column for each unknown, and the only vector in `vectors` is b, the right side. `result` lists the unknowns in the order of the columns. `solutions` says whether there is `one`, `infinitely_many`, or `none`. With infinitely many, each of the `free_parameters` in the result, such as `p_1`, stands for any number; say so.
+                                   - Write a system of equations as A·x = b for `solve_linear_system`: `matrix` is A, with a row for each equation and a column for each unknown, and the only vector in `vectors` is b, the right side. `result` lists the unknowns in the order of the columns. `solutions` says whether there is `one`, `infinitely_many`, or `none`. With infinitely many, each of the `free_parameters` in the result, such as `p_1`, stands for any number; say so. A system which stands as equations, such as 2*x + y = 3, goes to `solve_system` of `compute_symbolically` instead.
                                    - `result` is the exact answer in plain syntax, and `result_latex` the same for your reply, where a vector stands as a column.
                                    - A `condition` says for which values of the variables the result holds, e.g., `not (a = 0 and b = 0)`; mention it. To learn what holds for the other values, put each of them into the entries and call the tool again.
                                    - `decimal`, or `decimals` with one for each entry, comes with a result without variables. Give it with the `digits` returned, never more. A matrix of whole numbers has none, since `result` says it all.
@@ -87,7 +87,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
 
     public string GetDisplayName() => TB("Linear Algebra");
 
-    public string GetDescription() => TA("Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, and ranks. Results stay exact and are checked where possible, right on your computer.");
+    public string GetDescription() => TA("Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, ranks, eigenvalues, and eigenvectors. Results stay exact and are checked where possible, right on your computer.");
 
     /// <inheritdoc />
     /// <remarks>

@@ -12,14 +12,16 @@ using AngouriMath.Core;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 /// <summary>
-/// Computes with formulas: simplifies, expands, factors, differentiates, integrates, takes limits, solves, and proves that two formulas are equal.
+/// Computes with formulas: simplifies, expands, factors, differentiates, integrates, takes limits, solves equations and systems of them, and
+/// proves that two formulas are equal.
 /// </summary>
 /// <remarks>
 /// AngouriMath does the algebra locally, and the tool checks each answer wherever it can, by a proof or
 /// numerically, see SymbolicResultCheck: a symbolic answer is only as good as the library which gave it,
 /// and AngouriMath changes answers between releases. Where AngouriMath finds no closed form, the result says so
 /// instead of passing the unsolved problem off as an answer. IdentityProver answers whether two expressions are
-/// equal, and says only what it can prove.<br/><br/>
+/// equal, and says only what it can prove. EquationSystemSolver solves systems of equations, since AngouriMath loses
+/// solutions of them without a word.<br/><br/>
 /// The arguments are checked strictly against the operation: an argument which the operation does
 /// not use is refused rather than ignored, since the model meant something by it.<br/><br/>
 /// Like Calculate, its result holds nothing but the expression of the model and what was computed
@@ -93,7 +95,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     /// <summary>
     /// When to use the tool. The model reads it before it loads the tool as well, see ToolDefinition.RuleBeforeLoading.
     /// </summary>
-    private const string USAGE_RULE = "Use `compute_symbolically` to simplify, expand, or factor an expression, to differentiate or integrate it, to take a limit, or to solve an equation or an inequality, also to rearrange a formula for one of its variables, and to prove or refute that two expressions are equal. Never do the algebra yourself.";
+    private const string USAGE_RULE = "Use `compute_symbolically` to simplify, expand, or factor an expression, to differentiate or integrate it, to take a limit, to solve an equation or an inequality, also to rearrange a formula for one of its variables, to solve several equations together for their unknowns, linear or not, and to prove or refute that two expressions are equal. Never do the algebra yourself.";
 
     public string ImplementationKey => ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID;
 
@@ -108,16 +110,19 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                                    {{USAGE_RULE}}
                                    - It reads the same plain syntax as `calculate`, not LaTeX.
                                    - `result` is the answer in plain syntax, and `result_latex` the same for your reply. A `condition` says where the result holds, e.g., `not x - 1 = 0`; mention it.
-                                   - When `complete` is false, the tool found no closed form, and `result` still holds the integral, the limit, or the equation. Never present it as an answer; `calculate` gives a definite integral numerically.
+                                   - When `complete` is false for an operation other than `solve_system`, the tool found no closed form, and `result` still holds the integral, the limit, or the equation. Never present it as an answer; `calculate` gives a definite integral numerically.
                                    - `verification` says how the result was checked: `proved` for all real numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct; when `issues` say where it fails and that it holds for positive values, give it with this restriction. Say when the check was `not_possible`.
                                    - Solutions may be complex; `real` tells for each one with a value. A solution with `holds_for` is one solution for every value of its index, such as n in pi / 6 + 2 * pi * n; `at_index_0` gives it for the index 0, with its decimal. `issues` say what other names in a result stand for, such as r_1 or C.
+                                   - `solve_system` takes all equations as `expression`, joined by `and`, e.g., `x^2 + y^2 = 25 and x + y = 7`, and the unknowns as `variables`. Each entry of `solutions` is one solution, with the value of every unknown in `values`. A `condition` or `holds_for` within an entry belongs to this solution alone, and a `condition` next to `solutions` to all of them. Each of the `free_parameters`, such as `p_1`, stands for any number; say so.
+                                   - `root_of` in the place of a value stands for all roots of this polynomial at once. The other unknowns are written with that one, and `decimals` lists the solutions as numbers, one entry for each root.
+                                   - A system without solutions has `complete` as `true` and an empty list of `solutions`. When `complete` is `false`, there can be solutions, or decimals of them, which the tool did not find, and `issues` say which. Tell the user so, and never call such a system unsolvable.
                                    - `check_identity` says in `identity` whether an equation, such as (x + 1)^2 = x^2 + 2*x + 1, holds for all values of its variables in the `domain`, wherever both sides have a value: `proved`; `proved_under_conditions`, when the proof used rules which hold only under conditions the tool cannot list; `refuted`, with a `counterexample`; or `undecided`, which means neither. Call an identity proved only when `identity` is `proved`. `numerically_equal` supports an undecided one, but does not prove it.
                                    - `calculate` compares two numbers digit by digit; `check_identity` can also prove that they are equal.
                                    """,
         Function = new()
         {
             Name = ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID,
-            DescriptionForLLM = "Compute with formulas locally: simplify, expand, or factor an expression, differentiate it up to the tenth derivative, integrate it with or without bounds, take a limit, solve an equation or inequality, or prove or refute that two expressions are equal. Each result is checked where possible, and says when no closed form was found.",
+            DescriptionForLLM = "Compute with formulas locally: simplify, expand, or factor an expression, differentiate it up to the tenth derivative, integrate it with or without bounds, take a limit, solve an equation, an inequality, or a system of equations, linear or not, or prove or refute that two expressions are equal. Each result is checked where possible, and says when no closed form was found.",
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredEnum(OPERATION_ARGUMENT, "What to do with the expression.", OPERATION_NAMES)
                 .RequiredString(EXPRESSION_ARGUMENT, $"The expression, for solve the equation or inequality, for check_identity the equation, or for solve_system all equations, joined by 'and', such as x + y = 3 and x - y = 1. {CalculateTool.SYNTAX} Example: x^2 - 5*x + 6 = 0")
@@ -142,7 +147,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
 
     public string GetDisplayName() => TB("Compute Symbolically");
 
-    public string GetDescription() => TA("Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, solve equations, and prove that two formulas are equal. Every result is checked where possible, right on your computer.");
+    public string GetDescription() => TA("Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, solve equations and systems of equations, and prove that two formulas are equal. Every result is checked where possible, right on your computer.");
 
     /// <inheritdoc />
     /// <remarks>
