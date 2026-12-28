@@ -4,6 +4,7 @@ using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Assistants.ModelComparison;
 using AIStudio.Assistants.SWOTAnalysis;
 using AIStudio.Chat;
+using AIStudio.Components;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Settings.DataModel.PreviousModels;
@@ -37,6 +38,9 @@ public static partial class JsonTestRoots
 
         // Chats, in the workspaces, among the temporary chats, and in chat archives:
         yield return Case(new(typeof(ChatThread), WorkspaceBehaviour.JSON_OPTIONS));
+
+        // A part of a chat which only its converter meets, see AISelectedDataSourcesConverter:
+        yield return Case(new(typeof(DataSourceAISelected), WorkspaceBehaviour.JSON_OPTIONS));
 
         // The settings, and their older versions, which the migrations still read:
         yield return Case(new(typeof(Data), SettingsManager.JSON_OPTIONS));

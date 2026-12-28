@@ -7,11 +7,15 @@ namespace AIStudio.Chat;
 /// <summary>
 /// Represents an immutable file attachment with details about its type, name, path, and size.
 /// </summary>
+/// <remarks>
+/// A newer version of AI Studio may have stored a kind of attachment which this one does not know. It is read as a
+/// plain file then, since every attachment is one, instead of keeping its chat or the settings from loading.
+/// </remarks>
 /// <param name="Type">The type of the file attachment.</param>
 /// <param name="FileName">The name of the file, including extension.</param>
 /// <param name="FilePath">The full path to the file, including the filename and extension. A file below the data directory, such as a transcript, is stored with a path relative to it.</param>
 /// <param name="FileSizeBytes">The size of the file in bytes.</param>
-[JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "$type", IgnoreUnrecognizedTypeDiscriminators = true)]
 [JsonDerivedType(typeof(FileAttachment), typeDiscriminator: "file")]
 [JsonDerivedType(typeof(FileAttachmentImage), typeDiscriminator: "image")]
 [JsonDerivedType(typeof(ManagedTranscriptAttachment), typeDiscriminator: "managed_transcript")]

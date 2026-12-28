@@ -39,16 +39,11 @@ public sealed partial class ChatEnumConverterFactoryTests
         """[ "FROM_A_NEWER_VERSION", [ 1 ] ]""",
     ];
 
-    private static IEnumerable<Type> EnumerationsOfAChat()
-    {
-        TestHost.PrepareStaticState();
-        WorkspaceBehaviour.JSON_OPTIONS.MakeReadOnly(populateMissingResolver: true);
-        return JsonTypeGraph.Collect(typeof(ChatThread), WorkspaceBehaviour.JSON_OPTIONS)
-            .Select(type => Nullable.GetUnderlyingType(type) ?? type)
-            .Where(type => type.IsEnum)
-            .Distinct()
-            .OrderBy(type => type.FullName, StringComparer.Ordinal);
-    }
+    private static IEnumerable<Type> EnumerationsOfAChat() => ChatTypes.Collect()
+        .Select(type => Nullable.GetUnderlyingType(type) ?? type)
+        .Where(type => type.IsEnum)
+        .Distinct()
+        .OrderBy(type => type.FullName, StringComparer.Ordinal);
 
     [TestCaseSource(nameof(EnumerationsOfAChat))]
     public void EveryEnumerationOfAChatHasAValueForUnknownOnes(Type enumeration)

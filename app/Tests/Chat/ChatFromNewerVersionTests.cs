@@ -172,6 +172,25 @@ public sealed class ChatFromNewerVersionTests
         }
     }
 
+    /// <summary>
+    /// Without the message, storing the chat would delete it for good. The newer version still opens the chat.
+    /// </summary>
+    [Test]
+    public async Task AChatWithAnUnknownKindOfMessageIsNotLoadedAndStaysAsItIs()
+    {
+        var chat = await StoreChatAsync(new() { Text = "The harvest was good." });
+        await ReplaceInThreadAsync(chat, "\"$type\": \"text\"", "\"$type\": \"video\"");
+        var writtenByNewerVersion = await ReadThreadAsync(chat);
+
+        var loaded = await LoadAsync(chat);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(loaded, Is.Null);
+            Assert.That(await ReadThreadAsync(chat), Is.EqualTo(writtenByNewerVersion));
+        }
+    }
+
     private static ContentText AnswerOf(ChatThread chat) => (ContentText)chat.Blocks.Single().Content!;
 
     private static JsonNode ReadContent(string thread) => JsonNode.Parse(thread)!["blocks"]![0]!["content"]!;
