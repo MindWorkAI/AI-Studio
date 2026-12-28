@@ -19,6 +19,11 @@ public sealed class ResultDecimals(List<string> issues, CancellationToken token)
     public const int DIGITS = 15;
 
     /// <summary>
+    /// How many values with an uncertain decimal the issues name. A large matrix may have hundreds of them, all for the same reason.
+    /// </summary>
+    private const int MAX_NAMED_VALUES = 3;
+
+    /// <summary>
     /// The decimals of several values.
     /// </summary>
     /// <param name="values">The values, without variables.</param>
@@ -30,6 +35,7 @@ public sealed class ResultDecimals(List<string> issues, CancellationToken token)
         var texts = new List<string>(values.Count);
         var roundedTexts = new List<string>(values.Count);
         var digits = DIGITS;
+        var uncertain = 0;
         for (var index = 0; index < values.Count; index++)
         {
             var position = index;
@@ -37,8 +43,12 @@ public sealed class ResultDecimals(List<string> issues, CancellationToken token)
             texts.Add(MathFormatting.FormatNumber(number.Value, Math.Max(number.Digits, 1)));
             roundedTexts.Add(MathFormatting.FormatNumber(number.Value, Math.Clamp(number.Digits, 1, MathLimits.ROUNDED_DIGITS)));
             digits = Math.Min(digits, number.Digits);
-            issues.AddRange(number.Issues.Select(issue => nameOf is null ? issue : $"{nameOf(position)}: {issue}"));
+            if (number.Issues.Count > 0 && ++uncertain <= MAX_NAMED_VALUES)
+                issues.AddRange(number.Issues.Select(issue => nameOf is null ? issue : $"{nameOf(position)}: {issue}"));
         }
+
+        if (uncertain > MAX_NAMED_VALUES)
+            issues.Add($"There is something uncertain about {uncertain - MAX_NAMED_VALUES} more of the decimals. Every one has at least {digits} certain digits.");
 
         return new(texts, roundedTexts, digits);
     }
