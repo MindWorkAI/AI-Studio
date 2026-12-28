@@ -40,6 +40,32 @@ public sealed class MatrixCheck(SymbolicResultCheck check, List<string> issues, 
         check.Holds(definitionOf(row, column), result[row, column], MatrixResultWriter.NameOf(shape, result.ColumnCount, row * result.ColumnCount + column), "its value by definition", "the computed one"));
 
     /// <summary>
+    /// Compares every entry of a product with what it has to be, such as 1 or 0 for a matrix and its inverse.
+    /// </summary>
+    /// <param name="matrix">The matrix on the left side.</param>
+    /// <param name="factor">What the matrix is multiplied by, which is what the check is about.</param>
+    /// <param name="subject">What an issue calls the factor, e.g., The inverse.</param>
+    /// <param name="expectedAt">The entry of a row and a column the product must have, both counted from 0.</param>
+    /// <returns>What the check found.</returns>
+    public SymbolicVerification HasProduct(MatrixOperand matrix, MatrixOperand factor, string subject, Func<int, int, Entity> expectedAt) => this.CheckEntries(matrix.RowCount, factor.ColumnCount, (row, column) =>
+        check.Holds(ProductAt(matrix, factor, row, column), expectedAt(row, column), subject, $"the entry in {NameOf(row, factor, column)} of the matrix multiplied by it", "the expected one"));
+
+    /// <summary>
+    /// Checks whether some columns of a matrix are the sums of others which a computation found.
+    /// </summary>
+    /// <param name="matrix">The matrix.</param>
+    /// <param name="basis">The columns the others are made of, counted from 0.</param>
+    /// <param name="others">The other columns, counted from 0.</param>
+    /// <param name="coefficients">How often each column of the basis is a part of each of the others.</param>
+    /// <returns>What the check found.</returns>
+    public SymbolicVerification SpansTheOthers(MatrixOperand matrix, IReadOnlyList<int> basis, IReadOnlyList<int> others, MatrixOperand coefficients)
+    {
+        var columns = matrix.Part([..Enumerable.Range(0, matrix.RowCount)], basis);
+        return this.CheckEntries(matrix.RowCount, others.Count, (row, index) =>
+            check.Holds(matrix[row, others[index]], ProductAt(columns, coefficients, row, index), "The result", $"the entry in {NameOf(row, matrix, others[index])} of the matrix", "the one which follows from the pivot columns"));
+    }
+
+    /// <summary>
     /// Checks the products which lead to a power, as many entries of each one as the limit allows.
     /// </summary>
     /// <param name="steps">The products.</param>
@@ -76,6 +102,16 @@ public sealed class MatrixCheck(SymbolicResultCheck check, List<string> issues, 
         .Select(index => left[row, index] * right[index, column])
         .DefaultIfEmpty(ZERO)
         .Aggregate((sum, product) => sum + product);
+
+    /// <summary>
+    /// An entry of the identity matrix.
+    /// </summary>
+    /// <param name="row">The row, counted from 0.</param>
+    /// <param name="column">The column, counted from 0.</param>
+    /// <returns>1 on the diagonal, and 0 everywhere else.</returns>
+    public static Entity IdentityAt(int row, int column) => row == column ? Entity.Number.Integer.One : ZERO;
+
+    private static string NameOf(int row, MatrixOperand matrix, int column) => matrix.ColumnCount == 1 ? $"row {row + 1}" : $"row {row + 1}, column {column + 1}";
 
     private SymbolicVerification IsProduct(MatrixProduct step, bool isSampled) => this.CheckEntries(step.Product.RowCount, step.Product.ColumnCount, (row, column) =>
         check.Holds(ProductAt(step.Left, step.Right, row, column), step.Product[row, column], "A step of the power", $"its entry in row {row + 1}, column {column + 1} by definition", "the computed one"), isSampled);

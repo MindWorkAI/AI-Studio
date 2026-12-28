@@ -40,4 +40,12 @@ public sealed class MatrixOperand(IReadOnlyList<Entity> entries, ExactMatrix exa
     /// <param name="row">Its row, counted from 0.</param>
     /// <param name="column">Its column, counted from 0.</param>
     public Entity this[int row, int column] => entries[row * exact.ColumnCount + column];
+
+    /// <summary>
+    /// Picks some rows and columns.
+    /// </summary>
+    /// <param name="rows">The rows, counted from 0, in the order they are to have.</param>
+    /// <param name="columns">The columns, counted from 0, in the order they are to have.</param>
+    /// <returns>The smaller matrix.</returns>
+    public MatrixOperand Part(IReadOnlyList<int> rows, IReadOnlyList<int> columns) => new([..rows.SelectMany(row => columns.Select(column => this[row, column]))], exact.Part(rows, columns));
 }

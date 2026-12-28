@@ -69,6 +69,14 @@ public sealed class ExactMatrix
     public ExactMatrix With(ExactMatrix right) => Of(this.RowCount, this.ColumnCount + right.ColumnCount, (row, column) => column < this.ColumnCount ? this[row, column] : right[row, column - this.ColumnCount]);
 
     /// <summary>
+    /// Picks some rows and columns.
+    /// </summary>
+    /// <param name="pickedRows">The rows, counted from 0, in the order they are to have.</param>
+    /// <param name="pickedColumns">The columns, counted from 0, in the order they are to have.</param>
+    /// <returns>The smaller matrix.</returns>
+    public ExactMatrix Part(IReadOnlyList<int> pickedRows, IReadOnlyList<int> pickedColumns) => Of(pickedRows.Count, pickedColumns.Count, (row, column) => this[pickedRows[row], pickedColumns[column]]);
+
+    /// <summary>
     /// Turns the rows into columns.
     /// </summary>
     /// <returns>The transposed matrix.</returns>

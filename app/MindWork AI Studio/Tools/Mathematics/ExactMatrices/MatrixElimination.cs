@@ -42,6 +42,32 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
     public ReducedMatrix FindRank(ExactMatrix matrix) => this.Eliminate(matrix, matrix.ColumnCount, false, true);
 
     /// <summary>
+    /// Divides the columns of a reduced matrix by its denominator.
+    /// </summary>
+    /// <remarks>
+    /// The columns searched for pivots get the zeros and ones of an echelon form, since an entry which is 0 only by its value still
+    /// has terms.
+    /// </remarks>
+    /// <param name="reduced">The reduced matrix.</param>
+    /// <param name="denominator">Its denominator, maybe in a simpler form.</param>
+    /// <param name="pivotColumnCount">How many columns were searched for pivots.</param>
+    /// <returns>All rows and columns, in lowest terms as far as ExactCancellation finds common factors.</returns>
+    /// <exception cref="MathComputationException">The work exceeds the limit.</exception>
+    public ExactMatrix Divide(ReducedMatrix reduced, ExactFraction denominator, int pivotColumnCount) => ExactMatrix.Of(reduced.Numerators.Count, reduced.Numerators[0].Count, (row, column) =>
+    {
+        if (column < pivotColumnCount)
+        {
+            if (row >= reduced.Rank || column < reduced.PivotColumns[row])
+                return ExactFraction.ZERO;
+
+            if (reduced.PivotColumns.Contains(column))
+                return column == reduced.PivotColumns[row] ? ExactFraction.ONE : ExactFraction.ZERO;
+        }
+
+        return arithmetic.Cancellation.Cancel(arithmetic.Fractions.Divide(ExactFraction.Of(reduced.Numerators[row][column]), denominator));
+    });
+
+    /// <summary>
     /// Computes the determinant of a matrix.
     /// </summary>
     /// <param name="matrix">The matrix, with as many rows as columns.</param>
@@ -74,6 +100,7 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
 
         CheckDigits(rows, this.ring);
 
+        int[] originalRows = [..Enumerable.Range(0, rows.Length)];
         var pivotColumns = new List<int>();
         var previousPivot = ExactPolynomial.ONE;
         var hasOddSwaps = false;
@@ -92,6 +119,7 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
             if (position.Row != step)
             {
                 (rows[step], rows[position.Row]) = (rows[position.Row], rows[step]);
+                (originalRows[step], originalRows[position.Row]) = (originalRows[position.Row], originalRows[step]);
                 hasOddSwaps = !hasOddSwaps;
             }
 
@@ -109,7 +137,7 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
             previousPivot = pivot;
         }
 
-        return new(rows, previousPivot, pivotColumns, rowFactors, hasOddSwaps);
+        return new(rows, previousPivot, pivotColumns, originalRows[..pivotColumns.Count], rowFactors, hasOddSwaps);
     }
 
     private void EliminateRow(ExactPolynomial[] row, ExactPolynomial[] pivotRow, int pivotColumn, ExactDivisor divisor)

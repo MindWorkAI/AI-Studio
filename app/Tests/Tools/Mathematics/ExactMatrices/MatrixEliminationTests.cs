@@ -62,6 +62,34 @@ public sealed class MatrixEliminationTests
         .Select(index => arithmetic.Fractions.Multiply(first[row, index], second[index, column]))
         .Aggregate(arithmetic.Fractions.Add));
 
+    /// <summary>
+    /// The rows are swapped to reach a pivot, and nobody but PivotRows remembers where they came from.
+    /// </summary>
+    [Test]
+    public async Task RemembersTheRowsOfThePivots()
+    {
+        var reduced = await With(arithmetic => new MatrixElimination(arithmetic).Reduce(Read(arithmetic, "0,0,5;0,2,1;3,1,1;6,2,2"), 3));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reduced.PivotRows, Is.EqualTo(new[] { 2, 1, 0 }));
+            Assert.That(reduced.PivotColumns, Is.EqualTo(new[] { 0, 1, 2 }));
+        }
+    }
+
+    [Test]
+    public async Task DividesAReducedMatrixByItsDenominator()
+    {
+        // The last column is the right side of a system, which takes no part in the search for pivots:
+        var entries = await With(arithmetic =>
+        {
+            var elimination = new MatrixElimination(arithmetic);
+            var reduced = elimination.Reduce(Read(arithmetic, "2,3,1,5;1,-1,1,1"), 3);
+            return elimination.Divide(reduced, ExactFraction.Of(reduced.Denominator), 3).Entries.Select(entry => arithmetic.Writer.Write(entry).Stringize()).ToArray();
+        });
+
+        Assert.That(entries, Is.EqualTo(new[] { "1", "0", "4/5", "8/5", "0", "1", "-1/5", "3/5" }));
+    }
+
     [Test]
     public async Task InvertsMatricesOfEveryKind([Values("integer", "fraction", "root", "roots", "complex", "pi", "variable", "variables", "denominator")] string kind, [Values(1, 2, 3, 4)] int size)
     {
