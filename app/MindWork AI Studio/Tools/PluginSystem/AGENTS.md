@@ -54,6 +54,10 @@ When adding configuration plugin capabilities:
   Keep the lock for anything which takes something away, such as `DataTools.DisabledToolIds`: users must never
   undo what their organization forbade. `TryProcessConfigurationWithPluginContribution` is a case of its own: it
   adds what the plugins contribute to a set of enums, which the user keeps editing.
+- An enum value which AI Studio does not know, such as a mistyped one, counts as the strictest one when the
+  setting protects data, and is ignored otherwise; see "Unknown values in the settings" in `app/AGENTS.md`. When
+  you add an enum to `UnknownSettingsValues`, list its setting in the section "What happens to a value which AI
+  Studio does not know" of `Plugins/configuration/plugin.lua` as well.
 - For managed configuration objects, add the type to `PluginConfigurationObjectType.cs`, persist the objects in the appropriate `ConfigurationData` collection, and add a descriptor to `PluginConfigurationObjectDescriptors` and its list `ALL`: its Lua table, its parser, the collection, the next number, and where secrets are kept. Parsing and cleanup need no extra call; `PluginConfigurationObjectDescriptorsTests` fails for a type without a descriptor.
 - For live plugin content, add a data type implementing `ILivePluginContent`, parse it in `PluginConfiguration`, expose it through `PluginFactory`, and add any required cleanup only for persistent side data.
 - Always document the new capability in `app/MindWork AI Studio/Plugins/configuration/plugin.lua`, the reference of every setting, and describe it for IT departments in the section "Wiki" of the pull request; see "Wiki" in the root `AGENTS.md`.

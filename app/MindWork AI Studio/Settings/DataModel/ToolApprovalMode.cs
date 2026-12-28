@@ -6,8 +6,8 @@ namespace AIStudio.Settings.DataModel;
 /// <remarks>
 /// The outbound data restriction of a chat applies in every mode: a tool which may not run in a
 /// chat holding internal content does not run, whatever the user would confirm.<br/><br/>
-/// The first member is the default, and it stays first: a stored name nobody knows, such as one of an
-/// earlier version, reads as the first member.
+/// A stored name which this version does not know, such as one of a newer version, counts as
+/// ASK_FOR_EVERY_TOOL, see UnknownSettingsValues.
 /// </remarks>
 public enum ToolApprovalMode
 {

@@ -1,3 +1,4 @@
+using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -20,18 +21,17 @@ public static class ToolApprovalNeeds
     /// <param name="name">The name, in any case.</param>
     /// <param name="need">The need it names.</param>
     /// <returns>True when the name is one of ToolApprovalNeed.</returns>
-    public static bool TryParse(string? name, out ToolApprovalNeed need) =>
-        Enum.TryParse(name, true, out need) && Enum.IsDefined(need) && !int.TryParse(name, out _);
+    public static bool TryParse(string? name, out ToolApprovalNeed need) => ToolApprovalNeed.TryParseName(name, out need);
 
     /// <summary>
     /// Whether a collection requires confirmation, and who decided it.
     /// </summary>
     /// <remarks>
     /// The organization's fixed entry comes first, then the choice of the user, then the organization's preset, and
-    /// last the default from the kind of outbound data. When several IDs of the collection carry an entry of the
-    /// organization, REQUIRED wins, and so does an entry the organization wrote which is no need at all: an
-    /// administrator who names one tool of a collection must not find it outvoted by the entry of another one. An
-    /// entry of the user which is no need is left out, since it can only come from a settings file edited by hand.
+    /// last the default from the kind of outbound data. When several IDs of the collection carry an entry in the same
+    /// table, REQUIRED wins: whoever names one tool of a collection must not find it outvoted by the entry of another
+    /// one. An entry which is no need at all counts as REQUIRED as well, whether the organization mistyped it or a
+    /// newer version stored it for the user.
     /// </remarks>
     /// <param name="settingsIds">The IDs which stand for the collection: its own, then those of its tools.</param>
     /// <param name="organizationTable">What the organization decided, see DataTools.ToolApprovalByToolId.</param>
@@ -41,11 +41,11 @@ public static class ToolApprovalNeeds
     /// <returns>The need, and who decided it.</returns>
     public static ToolApprovalNeedResolution Resolve(IReadOnlyList<string> settingsIds, IReadOnlyDictionary<string, string> organizationTable, bool isOrganizationTableLocked, IReadOnlyDictionary<string, string> userTable, ToolApprovalNeed defaultNeed)
     {
-        var organizationNeed = FindOrganizationNeed(settingsIds, organizationTable);
+        var organizationNeed = FindNeed(settingsIds, organizationTable);
         if (isOrganizationTableLocked && organizationNeed is { } fixedNeed)
             return new(fixedNeed, ToolApprovalNeedSource.ORGANIZATION);
 
-        if (FindUserNeed(settingsIds, userTable) is { } userNeed)
+        if (FindNeed(settingsIds, userTable) is { } userNeed)
             return new(userNeed, ToolApprovalNeedSource.USER);
 
         if (organizationNeed is { } presetNeed)
@@ -75,37 +75,20 @@ public static class ToolApprovalNeeds
             userTable[settingsIds[0]] = need.ToString();
     }
 
-    private static ToolApprovalNeed? FindOrganizationNeed(IReadOnlyList<string> settingsIds, IReadOnlyDictionary<string, string> organizationTable)
+    private static ToolApprovalNeed? FindNeed(IReadOnlyList<string> settingsIds, IReadOnlyDictionary<string, string> table)
     {
-        ToolApprovalNeed? organizationNeed = null;
+        ToolApprovalNeed? foundNeed = null;
         foreach (var settingsId in settingsIds)
         {
-            if (!organizationTable.TryGetValue(settingsId, out var name))
+            if (!table.TryGetValue(settingsId, out var name))
                 continue;
 
             if (!TryParse(name, out var need) || need is ToolApprovalNeed.REQUIRED)
                 return ToolApprovalNeed.REQUIRED;
 
-            organizationNeed = need;
+            foundNeed = need;
         }
 
-        return organizationNeed;
-    }
-
-    private static ToolApprovalNeed? FindUserNeed(IReadOnlyList<string> settingsIds, IReadOnlyDictionary<string, string> userTable)
-    {
-        ToolApprovalNeed? userNeed = null;
-        foreach (var settingsId in settingsIds)
-        {
-            if (!userTable.TryGetValue(settingsId, out var name) || !TryParse(name, out var need))
-                continue;
-
-            if (need is ToolApprovalNeed.REQUIRED)
-                return need;
-
-            userNeed = need;
-        }
-
-        return userNeed;
+        return foundNeed;
     }
 }

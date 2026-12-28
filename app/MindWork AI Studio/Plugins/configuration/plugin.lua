@@ -413,6 +413,40 @@ CONFIG["SETTINGS"] = {}
 -- of that, their choice outlives your configuration and stays as it is.
 -- ------
 
+-- ------
+-- What happens to a value which AI Studio does not know
+-- ------
+--
+-- A setting with a list of allowed values may name one which AI Studio does not know, e.g.,
+-- because of a typing error, or because only a newer version of AI Studio has that value.
+-- The log then names your configuration, the setting, and the value.
+--
+-- Usually, AI Studio ignores such a value, as if your configuration did not mention the
+-- setting. When the setting protects data, however, the strictest value applies instead,
+-- locked or as the default of your organization, just as you configured the setting:
+--
+--   DataConfidence.GlobalMinimumConfidence and every MinimumProviderConfidence      HIGH
+--   DataConfidence.ConfidenceScheme                                                 LOCAL_TRUST_ONLY
+--   DataTools.ToolApprovalMode                                                      ASK_FOR_EVERY_TOOL
+--   DataApp.ImageInputMode                                                          DISABLED
+--   DataApp.EnterpriseEncryptionExportFormat                                        V2
+--   DataAssistantPluginAudit.MinimumLevel                                           SAFE
+--   every MinimumOutboundDataRestriction                                            ONLY_CONFIGURED_SERVICES
+--
+-- An unknown value of DataApp.UpdateInterval counts as ONCE_STARTUP, so that AI Studio keeps
+-- looking for updates.
+--
+-- In a list or a table, AI Studio ignores only the unknown entries, and the log does not name
+-- all of them. Two tables are stricter: with an unknown value in
+-- DataTools.MinimumProviderConfidenceByToolId or DataTools.ToolApprovalByToolId, AI Studio
+-- refuses your whole configuration, and the log says why.
+--
+-- Before you use a value which a newer version of AI Studio brought, wait until all of your
+-- devices run that version. With LOCAL_TRUST_ONLY, for example, the older ones trust every
+-- provider in the cloud only as VERY_LOW. AI Studio v26.12.1 and older ignore an unknown value
+-- even when the setting protects data.
+-- ------
+
 -- Both update settings below only ever apply to installations AI Studio is able to update.
 -- Installations you rolled out yourself, for example, into C:\Program Files or into a location
 -- your users cannot write to, never update themselves, no matter what you configure here. You

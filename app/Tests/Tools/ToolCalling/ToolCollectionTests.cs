@@ -86,6 +86,28 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         Assert.That(registry.GetMinimumProviderConfidence(SEARCH_TOOL_ID), Is.EqualTo(ConfidenceLevel.HIGH), "Somebody raised the level of the reader, and no other entry may lower it again.");
     }
 
+    [TestCase("FROM_A_NEWER_VERSION")]
+    [TestCase("4711")]
+    [TestCase(nameof(ConfidenceLevel.UNKNOWN))]
+    [TestCase("")]
+    public void AnUnknownLevelAsksForTheHighestOne(string storedLevel)
+    {
+        var registry = this.CreateCollection(ConfidenceLevel.LOW);
+        this.StoredLevels[COLLECTION_ID] = nameof(ConfidenceLevel.MEDIUM);
+        this.StoredLevels[READ_TOOL_ID] = storedLevel;
+
+        var whileUnknown = registry.GetMinimumProviderConfidence(SEARCH_TOOL_ID);
+        var stored = this.StoredLevels[READ_TOOL_ID];
+        registry.SetMinimumProviderConfidence(COLLECTION_ID, ConfidenceLevel.VERY_LOW);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(whileUnknown, Is.EqualTo(ConfidenceLevel.HIGH), "Nobody knows how strict the level is, so neither the default of the collection nor its other entry may count.");
+            Assert.That(stored, Is.EqualTo(storedLevel), "The newer version reads its level again once the user is back there.");
+            Assert.That(registry.GetMinimumProviderConfidence(SEARCH_TOOL_ID), Is.EqualTo(ConfidenceLevel.VERY_LOW), "The user may choose another level anytime.");
+        }
+    }
+
     [Test]
     public void ChoosingALevelRemovesTheEntriesOfTheTools()
     {

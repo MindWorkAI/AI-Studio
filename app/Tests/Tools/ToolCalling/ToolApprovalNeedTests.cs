@@ -152,13 +152,34 @@ public sealed class ToolApprovalNeedTests : ToolRegistryTestBase
         var noChoices = ReadOnlyDictionary<string, string>.Empty;
         var contradicting = new Dictionary<string, string> { [SEARCH_TOOL_ID] = "NOT_REQUIRED", [READ_TOOL_ID] = "REQUIRED" };
         var broken = new Dictionary<string, string> { [SEARCH_TOOL_ID] = "MAYBE" };
-        var brokenByHand = new Dictionary<string, string> { [WEB_COLLECTION] = "MAYBE" };
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(ToolApprovalNeeds.Resolve(settingsIds, contradicting, true, noChoices, ToolApprovalNeed.NOT_REQUIRED).Need, Is.EqualTo(ToolApprovalNeed.REQUIRED), "Where the entries of the organization contradict each other, asking is the safe side.");
             Assert.That(ToolApprovalNeeds.Resolve(settingsIds, broken, true, noChoices, ToolApprovalNeed.NOT_REQUIRED).Need, Is.EqualTo(ToolApprovalNeed.REQUIRED), "What the organization meant cannot be read, so it asks.");
-            Assert.That(ToolApprovalNeeds.Resolve(settingsIds, noChoices, false, brokenByHand, ToolApprovalNeed.NOT_REQUIRED).Source, Is.EqualTo(ToolApprovalNeedSource.DEFAULT), "A broken entry of the user is left out.");
+        }
+    }
+
+    [TestCase("FROM_A_NEWER_VERSION")]
+    [TestCase("1")]
+    [TestCase("NOT_REQUIRED, NOT_REQUIRED")]
+    [TestCase("")]
+    public void AnUnknownChoiceOfTheUserRequiresConfirmation(string storedNeed)
+    {
+        var registry = this.CreateTools();
+        this.UserTable[MAILBOX_TOOL_ID] = storedNeed;
+        this.UserTable[SEARCH_TOOL_ID] = nameof(ToolApprovalNeed.NOT_REQUIRED);
+        this.UserTable[READ_TOOL_ID] = storedNeed;
+
+        var mailboxes = registry.GetApprovalNeedResolution(MAILBOX_TOOL_ID);
+        var web = registry.GetApprovalNeedResolution(WEB_COLLECTION);
+        registry.SetApprovalNeed(MAILBOX_TOOL_ID, ToolApprovalNeed.NOT_REQUIRED);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mailboxes, Is.EqualTo(new ToolApprovalNeedResolution(ToolApprovalNeed.REQUIRED, ToolApprovalNeedSource.USER)), "A newer version may know a need which this one does not, so asking is the safe side, although the mailboxes ask for nothing by default.");
+            Assert.That(web.Need, Is.EqualTo(ToolApprovalNeed.REQUIRED), "The entry of another tool of the collection must not outvote it.");
+            Assert.That(this.UserTable, Does.Not.ContainKey(MAILBOX_TOOL_ID), "The user may choose anew, which removes what nobody can read.");
         }
     }
 

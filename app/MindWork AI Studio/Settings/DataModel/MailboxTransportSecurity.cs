@@ -9,9 +9,9 @@ public enum MailboxTransportSecurity
     /// A way this version of AI Studio does not know, e.g., one written by a newer version. AI Studio does not connect then.
     /// </summary>
     /// <remarks>
-    /// It is the member with the underlying value 0 on purpose: when the settings file holds a value
-    /// TolerantEnumConverter cannot read, it falls back to that member. Falling back to a way of
-    /// connecting instead would mean guessing how the password travels.
+    /// A name in the settings file which this version does not know counts as this member, see
+    /// UnknownSettingsValues. Counting it as a way of connecting instead would mean guessing how the
+    /// password travels.
     /// </remarks>
     UNKNOWN = 0,
 
