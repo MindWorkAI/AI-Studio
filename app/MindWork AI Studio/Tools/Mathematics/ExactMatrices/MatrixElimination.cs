@@ -142,21 +142,10 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
     /// </summary>
     private ExactPolynomial[] WithoutDenominators(ExactMatrix matrix, int row, out ExactPolynomial factor)
     {
-        var entries = Enumerable.Range(0, matrix.ColumnCount).Select(column => matrix[row, column]).ToList();
-        var multiple = entries.Select(entry => entry.Denominator).Distinct().Aggregate(ExactPolynomial.ONE, this.CommonMultipleOf);
-        factor = multiple;
-        return [..entries.Select(entry => entry.IsZero ? ExactPolynomial.ZERO : this.ring.Multiply(entry.Numerator, new ExactDivisor(this.ring, entry.Denominator).Divide(multiple) ?? throw new InvalidOperationException("A denominator does not divide their common multiple.")))];
-    }
-
-    private ExactPolynomial CommonMultipleOf(ExactPolynomial first, ExactPolynomial second)
-    {
-        if (new ExactDivisor(this.ring, second).Divide(first) is not null)
-            return first;
-
-        if (new ExactDivisor(this.ring, first).Divide(second) is not null)
-            return second;
-
-        return this.ring.Multiply(first, second.WithoutFactor(BigInteger.GreatestCommonDivisor(first.Content, second.Content), ExactMonomial.ONE));
+        ExactFraction[] entries = [..Enumerable.Range(0, matrix.ColumnCount).Select(column => matrix[row, column])];
+        var denominator = arithmetic.Fractions.CommonDenominatorOf(entries);
+        factor = denominator;
+        return [..entries.Select(entry => arithmetic.Fractions.NumeratorOver(entry, denominator))];
     }
 
     /// <summary>

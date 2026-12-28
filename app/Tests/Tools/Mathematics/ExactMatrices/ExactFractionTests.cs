@@ -100,6 +100,22 @@ public sealed class ExactFractionTests
     }
 
     [Test]
+    public void KeepsManyRootsInADenominator()
+    {
+        var three = this.fractions.Add(this.Root(2), this.fractions.Add(this.Root(3), this.Root(5)));
+        var four = this.fractions.Add(three, this.Root(7));
+        var quotient = this.Quotient(Number(1), four);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.Text(this.Quotient(Number(1), three)), Is.EqualTo("(3 * sqrt(2) + 2 * sqrt(3) - sqrt(30)) / 12"));
+            Assert.That(this.Text(quotient), Is.EqualTo("1 / (sqrt(2) + sqrt(3) + sqrt(5) + sqrt(7))"), "Without the roots, it would have 16 terms.");
+            Assert.That(this.Text(this.fractions.Multiply(quotient, four)), Is.EqualTo("1"));
+            Assert.That(this.Text(this.fractions.Of(four.Numerator.WithoutFactor(BigInteger.MinusOne, ExactMonomial.ONE), this.fractions.Multiply(four, Number(3)).Numerator)), Is.EqualTo("-1/3"));
+            Assert.That(this.fractions.Subtract(quotient, quotient).IsZero, Is.True);
+        }
+    }
+
+    [Test]
     public void AddsFractionsWithTheSmallestDenominator()
     {
         var minus = this.fractions.Subtract(this.T, Number(1));

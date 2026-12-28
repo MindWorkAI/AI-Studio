@@ -69,7 +69,12 @@ public sealed class ExactPolynomial : IEquatable<ExactPolynomial>
     /// <summary>
     /// Whether it contains a root or i.
     /// </summary>
-    public bool HasRoots => this.terms.Keys.Any(term => term.Roots != 0);
+    public bool HasRoots => this.Roots != 0;
+
+    /// <summary>
+    /// The prime numbers below its roots, and i, one bit for each, see ExactTerm.
+    /// </summary>
+    public ulong Roots => this.terms.Keys.Aggregate(0UL, (all, term) => all | term.Roots);
 
     /// <summary>
     /// Its value when it is an integer; otherwise null.

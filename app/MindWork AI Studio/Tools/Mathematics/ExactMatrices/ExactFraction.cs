@@ -6,9 +6,9 @@ namespace AIStudio.Tools.Mathematics.ExactMatrices;
 /// A quotient of two polynomials, such as sqrt(2)/3 or t/(t^2 - 1).
 /// </summary>
 /// <remarks>
-/// ExactFractions makes and combines them. The denominator is a positive integer, or it contains unknowns: a root alone never
-/// stays there. Integers and unknowns which divide every term of both are cancelled, but not every common factor, see
-/// ExactCancellation. The same value may therefore have several forms, but only 0 has a numerator which is 0.
+/// ExactFractions makes and combines them. The denominator is a positive integer, or it contains unknowns or more roots than
+/// anybody would want to get rid of. Integers and unknowns which divide every term of both are cancelled, but not every common
+/// factor, see ExactCancellation. The same value may therefore have several forms, but only 0 has a numerator which is 0.
 /// </remarks>
 /// <param name="Numerator">The numerator.</param>
 /// <param name="Denominator">The denominator, other than 0.</param>

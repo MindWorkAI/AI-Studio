@@ -13,6 +13,15 @@ namespace AIStudio.Tools.Mathematics.ExactMatrices;
 public sealed class ExactFractions(ExactRing ring)
 {
     /// <summary>
+    /// The most different roots, i included, which leave a denominator.
+    /// </summary>
+    /// <remarks>
+    /// Each of them may double the number of terms: the inverse of a matrix with 4 rows and 16 different roots had 4.6 million
+    /// characters without any roots in its denominators, and has 5,000 with them.
+    /// </remarks>
+    private const int MAX_RATIONALIZED_ROOTS = 3;
+
+    /// <summary>
     /// A fraction with a numerator and a denominator.
     /// </summary>
     /// <param name="numerator">The numerator.</param>
@@ -32,6 +41,9 @@ public sealed class ExactFractions(ExactRing ring)
         var monomial = denominator.CommonMonomial;
         if (denominator.HasRoots && denominator.LeadingMonomial.Equals(monomial))
         {
+            if (BitOperations.PopCount(denominator.Roots) > MAX_RATIONALIZED_ROOTS)
+                return WithoutSameSum(numerator, denominator);
+
             var rationalizer = ring.RationalizerOf(denominator.WithoutFactor(BigInteger.One, monomial));
             numerator = ring.Multiply(numerator, rationalizer.Factor);
             denominator = ExactPolynomial.Of(new(0, monomial), rationalizer.Product);
@@ -41,6 +53,21 @@ public sealed class ExactFractions(ExactRing ring)
             return ExactFraction.Of(quotient);
 
         return WithoutCommonFactors(numerator, denominator);
+    }
+
+    /// <summary>
+    /// A fraction whose denominator keeps its roots, unless numerator and denominator are multiples of the same sum.
+    /// </summary>
+    /// <remarks>
+    /// Such a fraction comes from multiplying a matrix with its inverse. Any other division would have to get rid of the roots first.
+    /// </remarks>
+    private static ExactFraction WithoutSameSum(ExactPolynomial numerator, ExactPolynomial denominator)
+    {
+        var numeratorContent = numerator.LeadingCoefficient.Sign < 0 ? -numerator.Content : numerator.Content;
+        var denominatorContent = denominator.LeadingCoefficient.Sign < 0 ? -denominator.Content : denominator.Content;
+        return numerator.WithoutFactor(numeratorContent, ExactMonomial.ONE).Equals(denominator.WithoutFactor(denominatorContent, ExactMonomial.ONE))
+            ? WithoutCommonFactors(ExactPolynomial.Of(numeratorContent), ExactPolynomial.Of(denominatorContent))
+            : WithoutCommonFactors(numerator, denominator);
     }
 
     /// <summary>
@@ -150,6 +177,41 @@ public sealed class ExactFractions(ExactRing ring)
 
         var magnitude = Math.Abs(exponent);
         return WithoutCommonFactors(ring.Power(value.Numerator, magnitude), ring.Power(value.Denominator, magnitude));
+    }
+
+    /// <summary>
+    /// A common multiple of the denominators of several fractions, which is the least one in most cases.
+    /// </summary>
+    /// <param name="values">The fractions.</param>
+    /// <returns>The common multiple, which is 1 without any fractions.</returns>
+    /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
+    public ExactPolynomial CommonDenominatorOf(IEnumerable<ExactFraction> values) => values.Select(value => value.Denominator).Distinct().Aggregate(ExactPolynomial.ONE, this.CommonMultipleOf);
+
+    /// <summary>
+    /// The numerator a fraction gets with another denominator.
+    /// </summary>
+    /// <param name="value">The fraction.</param>
+    /// <param name="denominator">The other denominator, a multiple of that of the fraction.</param>
+    /// <returns>The numerator.</returns>
+    /// <exception cref="InvalidOperationException">The denominator is no multiple of that of the fraction.</exception>
+    /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
+    public ExactPolynomial NumeratorOver(ExactFraction value, ExactPolynomial denominator)
+    {
+        if (value.IsZero || value.Denominator.Equals(denominator))
+            return value.Numerator;
+
+        return ring.Multiply(value.Numerator, new ExactDivisor(ring, value.Denominator).Divide(denominator) ?? throw new InvalidOperationException("The denominator is no multiple of that of the fraction."));
+    }
+
+    private ExactPolynomial CommonMultipleOf(ExactPolynomial first, ExactPolynomial second)
+    {
+        if (new ExactDivisor(ring, second).Divide(first) is not null)
+            return first;
+
+        if (new ExactDivisor(ring, first).Divide(second) is not null)
+            return second;
+
+        return ring.Multiply(first, second.WithoutFactor(BigInteger.GreatestCommonDivisor(first.Content, second.Content), ExactMonomial.ONE));
     }
 
     /// <summary>
