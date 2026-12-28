@@ -40,7 +40,7 @@ internal static class SwotAnalysisContentPresentation
     public static bool TryRead(ContentPresentation? presentation, out SwotAnalysisResult result)
     {
         result = new();
-        if (presentation is not { Kind: ContentPresentationKind.SWOT_ANALYSIS, Data: { ValueKind: JsonValueKind.Object } data })
+        if (presentation is not { KnownKind: ContentPresentationKind.SWOT_ANALYSIS, Data: { ValueKind: JsonValueKind.Object } data })
             return false;
 
         SwotAnalysisResult? candidate;

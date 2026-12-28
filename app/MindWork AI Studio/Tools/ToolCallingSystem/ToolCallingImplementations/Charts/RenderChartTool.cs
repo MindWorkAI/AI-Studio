@@ -122,7 +122,7 @@ public sealed class RenderChartTool : IToolImplementation
             JsonContent = new JsonObject
             {
                 ["shown"] = true,
-                ["type"] = spec.Type.ToString().ToLowerInvariant(),
+                ["type"] = spec.TypeName.ToLowerInvariant(),
                 ["title"] = spec.Title,
                 ["message"] = SHOWN_MESSAGE,
             },

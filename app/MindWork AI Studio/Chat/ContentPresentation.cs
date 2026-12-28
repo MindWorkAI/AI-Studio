@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AIStudio.Chat;
 
@@ -16,9 +17,25 @@ public sealed class ContentPresentation
     private int? dataHashCode;
 
     /// <summary>
-    /// The renderer which understands the data.
+    /// The renderer which understands the data, by the name the chat keeps, e.g., SWOT_ANALYSIS.
     /// </summary>
-    public ContentPresentationKind Kind { get; set; } = ContentPresentationKind.NONE;
+    /// <remarks>
+    /// A newer version of AI Studio may have written a name which this one does not know. The message then shows
+    /// its text, and it keeps the name when it is stored again, so that the newer version finds its renderer
+    /// afterward. Code asks for KnownKind instead. This property has the short name, because chats and the chat
+    /// templates in the settings store it as such, each in its own spelling.
+    /// </remarks>
+    public string Kind { get; set; } = nameof(ContentPresentationKind.NONE);
+
+    /// <summary>
+    /// The renderer which understands the data; NONE when this version of AI Studio has no such renderer.
+    /// </summary>
+    [JsonIgnore]
+    public ContentPresentationKind KnownKind
+    {
+        get => EnumNames<ContentPresentationKind>.Find(this.Kind) ?? ContentPresentationKind.NONE;
+        set => this.Kind = value.ToString();
+    }
 
     /// <summary>
     /// The renderer-specific data.
@@ -35,7 +52,7 @@ public sealed class ContentPresentation
 
     internal static ContentPresentation Create<T>(ContentPresentationKind kind, T data, JsonSerializerOptions options) => new()
     {
-        Kind = kind,
+        KnownKind = kind,
         Data = JsonSerializer.SerializeToElement(data, options),
     };
 

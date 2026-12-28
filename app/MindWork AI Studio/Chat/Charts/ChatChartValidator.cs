@@ -274,7 +274,7 @@ public static partial class ChatChartValidator
 
     private static void CheckType(ChatChartSpec spec, List<string> issues)
     {
-        var name = spec.Type.ToString().ToLowerInvariant();
+        var name = spec.TypeName.ToLowerInvariant();
         switch (spec.Type)
         {
             case ChatChartType.DONUT:

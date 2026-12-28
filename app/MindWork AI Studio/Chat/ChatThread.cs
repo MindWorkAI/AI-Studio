@@ -140,6 +140,7 @@ public sealed record ChatThread
     /// <summary>
     /// The AI-selected data sources for this chat thread.
     /// </summary>
+    [JsonConverter(typeof(AISelectedDataSourcesConverter))]
     public IReadOnlyList<DataSourceAISelected> AISelectedDataSources { get; set; } = [];
 
     /// <summary>

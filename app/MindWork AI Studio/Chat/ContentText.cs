@@ -166,9 +166,20 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     /// <remarks>
     /// The text stays canonical: next to each anchor, it holds a Markdown table of the data, which
     /// providers, copying, exporting, and sending on use, see ChatChartMarkdown. Only the chat view
-    /// shows the chart instead, and falls back to the table when the anchor names no chart here.
+    /// shows the chart instead, and falls back to the table when there is none to show, see FindChart.
     /// </remarks>
     public List<ChatChart> Charts { get; set; } = [];
+
+    /// <summary>
+    /// Finds the chart which an anchor in the text names, so that the chat view can show it.
+    /// </summary>
+    /// <remarks>
+    /// A chart is missing in a chat which somebody edited by hand, for example. One which only a newer version of
+    /// AI Studio can show counts as missing as well, see ChatChartSpec.IsKnown.
+    /// </remarks>
+    /// <param name="chartId">The ID of the chart.</param>
+    /// <returns>The chart, or null when the title and the table of the text have to stand for it.</returns>
+    public ChatChart? FindChart(string? chartId) => this.Charts.FirstOrDefault(chart => chart.Spec.IsKnown && string.Equals(chart.Id, chartId, StringComparison.Ordinal));
 
     /// <summary>
     /// The calculation results of this answer which lie in files next to the chat, in the order the tools stored them.

@@ -1,6 +1,3 @@
-using System.Text;
-using System.Text.Json;
-
 using AIStudio.Chat;
 using AIStudio.Dialogs;
 using AIStudio.Settings.DataModel;
@@ -754,11 +751,14 @@ public partial class Workspaces : MSGComponentBase
 
         try
         {
-            var chatData = await File.ReadAllTextAsync(Path.Join(chatPath, "thread.json"), Encoding.UTF8);
-            var chat = JsonSerializer.Deserialize<ChatThread>(chatData, WorkspaceBehaviour.JSON_OPTIONS);
-            if (chat is not null)
-                chat = this.AIJobService.TryGetLiveChatThread(chat.ChatId) ?? chat;
+            var result = await WorkspaceBehaviour.ReadChatAsync(chatPath);
+            if (result.Status is ChatLoadStatus.UNREADABLE)
+                await WorkspaceBehaviour.WarnAboutUnreadableChatAsync(chatPath, result.Exception);
 
+            if (result.Chat is not { } storedChat)
+                return null;
+
+            var chat = this.AIJobService.TryGetLiveChatThread(storedChat.ChatId) ?? storedChat;
             if (switchToChat)
             {
                 this.CurrentChatThread = chat;
@@ -787,10 +787,12 @@ public partial class Workspaces : MSGComponentBase
     /// </remarks>
     public async Task<bool> DeleteChatAsync(string? chatPath, bool askForConfirmation = true, bool unloadChat = true)
     {
-        var chat = await this.LoadChatAsync(chatPath, false);
-        
         // There is nothing left to delete, so the caller may go on:
-        if (chat is null)
+        if (string.IsNullOrWhiteSpace(chatPath) || (await WorkspaceBehaviour.ReadChatAsync(chatPath)).Status is ChatLoadStatus.NOT_FOUND)
+            return true;
+
+        // The directory tells which chat it is, since AI Studio may be unable to read the chat itself:
+        if (WorkspaceBehaviour.GetChatOfDirectory(chatPath) is not { } chat)
             return true;
 
         //

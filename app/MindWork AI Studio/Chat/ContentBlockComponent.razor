@@ -292,8 +292,8 @@
                                         }
                                         else if (segment.Type is MarkdownRenderSegmentType.CHART)
                                         {
-                                            // An anchor whose chart the answer lacks, e.g., in a chat edited by hand, shows its title and table:
-                                            var chart = textContent.Charts.FirstOrDefault(candidate => string.Equals(candidate.Id, segment.ChartId, StringComparison.Ordinal));
+                                            // An anchor without a chart to show, e.g., of a type which only a newer version knows, shows its title and table:
+                                            var chart = textContent.FindChart(segment.ChartId);
                                             if (chart is null)
                                             {
                                                 <ExportableMarkdown @key="@segment.RenderKey" Value="@segment.GetTitleAndTable(renderPlan.Source)" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CHAT_MARKDOWN_PIPELINE" Files="@this.FilesWithSaveButton" ValueStart="@segment.TitleStart" CodeBlockActions="@saveButton"/>
