@@ -20,7 +20,7 @@ namespace AIStudio.Tools.Mathematics;
 /// The checks begin with the property which defines the result, such as the right angles of a cross product, since
 /// SymbolicResultCheck proves less and less the more it was asked. Then every part is compared with its form before it
 /// was simplified. A result without variables is checked numerically at least.<br/><br/>
-/// The entries come from VectorEntryReader, and the caller makes sure that the vectors fit the operation. An operation
+/// The entries come from EntryReader, and the caller makes sure that the vectors fit the operation. An operation
 /// with a length or a dot product takes real entries only. Make one for each call of a tool, and call it inside a
 /// computation of MathComputationService.
 /// </remarks>

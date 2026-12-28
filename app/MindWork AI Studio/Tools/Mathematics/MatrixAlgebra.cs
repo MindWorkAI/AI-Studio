@@ -15,7 +15,7 @@ namespace AIStudio.Tools.Mathematics;
 /// AngouriMathMatrixBehaviorTests.<br/><br/>
 /// The size of a matrix bounds the work, together with that of its result, never the time, see MathLimits. What follows from the
 /// rank of a matrix is in LinearSystemAlgebra.<br/><br/>
-/// The entries come from VectorEntryReader, and the caller makes sure that the matrices fit the operation, and that all rows of a
+/// The entries come from EntryReader, and the caller makes sure that the matrices fit the operation, and that all rows of a
 /// matrix are equally long. Entries may be complex, since no operation depends on a conjugation. Make one for each call of a tool,
 /// and call it inside a computation of MathComputationService.
 /// </remarks>

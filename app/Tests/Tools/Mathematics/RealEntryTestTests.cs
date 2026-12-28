@@ -12,7 +12,7 @@ public sealed class RealEntryTestTests
 {
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
-    private static async Task<bool> IsReal(string text, DoubtfulValues doubtfulValues) => await SERVICE.ComputeAsync(token => new RealEntryTest(doubtfulValues, NullLogger.Instance, token).IsReal(VectorEntryReader.Read(text, "matrix")));
+    private static async Task<bool> IsReal(string text, DoubtfulValues doubtfulValues) => await SERVICE.ComputeAsync(token => new RealEntryTest(doubtfulValues, NullLogger.Instance, token).IsReal(EntryReader.Read(text, "matrix")));
 
     private static DoubtfulValues NoneLeft()
     {
@@ -64,7 +64,7 @@ public sealed class RealEntryTestTests
         var answers = await SERVICE.ComputeAsync(token =>
         {
             var test = new RealEntryTest(new(), NullLogger.Instance, token);
-            return Enumerable.Range(0, 100).Select(_ => test.IsReal(VectorEntryReader.Read("e^(i*pi)*sqrt(2)", "matrix"))).ToList();
+            return Enumerable.Range(0, 100).Select(_ => test.IsReal(EntryReader.Read("e^(i*pi)*sqrt(2)", "matrix"))).ToList();
         });
 
         Assert.That(answers, Is.All.True);

@@ -254,6 +254,21 @@ public static class MathLimits
     public const int MAX_VARIABLE_MATRIX_SIZE = 10;
 
     /// <summary>
+    /// The longest matrices, vectors, and coefficients which the model writes out in one call with a matrix, in characters over all of their entries.
+    /// </summary>
+    public const int MAX_MATRIX_INPUT_LENGTH = 20_000;
+
+    /// <summary>
+    /// The longest stored results read in one call with a matrix, in characters over all of their entries. One which is used twice counts twice.
+    /// </summary>
+    /// <remarks>
+    /// The model does not write them, and reading them takes milliseconds: what costs the time are the digits of the result, see
+    /// MAX_MATRIX_DIGITS. The inverse of 20 rows of fractions has 70,000 characters, and its square 139,000, so the square can be
+    /// multiplied by itself once more.
+    /// </remarks>
+    public const int MAX_STORED_INPUT_LENGTH = 300_000;
+
+    /// <summary>
     /// The largest result with matrices, see ExpressionSize.
     /// </summary>
     /// <remarks>

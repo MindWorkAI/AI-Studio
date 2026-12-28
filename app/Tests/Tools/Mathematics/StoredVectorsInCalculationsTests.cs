@@ -171,6 +171,20 @@ public sealed class StoredVectorsInCalculationsTests
     }
 
     [Test]
+    public async Task AMatrixWithASingleColumnCountsAsAVector()
+    {
+        await this.place.AddAsync(new("call-1", "linear_algebra", "transpose", "result", CalculationResultKind.MATRIX, 2, 1, null, "not a = 0", SymbolicVerification.PROVED, [new() { Exact = ["sqrt(2)"] }, new() { Exact = ["1/a"] }]));
+
+        var doubled = await this.RunAsync("""{"operation": "scale_vector", "vectors": [["r1"]], "coefficients": ["2"]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(doubled["result"]!.GetValue<string>(), Is.EqualTo("[2 * sqrt(2), 2 / a]"));
+            Assert.That(doubled["condition"]!.GetValue<string>(), Is.EqualTo("not a = 0"));
+        }
+    }
+
+    [Test]
     public async Task ANameWithAnIndexStaysAVariable()
     {
         await this.place.AddAsync(NewResult(["1", "2"]));

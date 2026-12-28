@@ -38,9 +38,9 @@ public sealed class ExactReaderTests
         this.reader = new(this.ring, this.fractions, this.writer, this.zeroTest, this.doubtfulValues);
     }
 
-    private async Task<string> ReadAndWrite(string expression) => await SERVICE.ComputeAsync(_ => this.writer.Write(this.reader.Read(VectorEntryReader.Read(expression, "matrix"))).ToString());
+    private async Task<string> ReadAndWrite(string expression) => await SERVICE.ComputeAsync(_ => this.writer.Write(this.reader.Read(EntryReader.Read(expression, "matrix"))).ToString());
 
-    private async Task<bool> IsZero(string expression) => await SERVICE.ComputeAsync(_ => this.zeroTest.IsZero(this.reader.Read(VectorEntryReader.Read(expression, "matrix")).Numerator));
+    private async Task<bool> IsZero(string expression) => await SERVICE.ComputeAsync(_ => this.zeroTest.IsZero(this.reader.Read(EntryReader.Read(expression, "matrix")).Numerator));
 
     [TestCase("2^(3/2)", "2 * sqrt(2)")]
     [TestCase("sqrt(12)", "2 * sqrt(3)")]

@@ -18,7 +18,7 @@ namespace AIStudio.Tools.Mathematics.ExactMatrices;
 /// Before that, a number such as cos(pi/3) becomes the one AngouriMath knows for it, 1/2, since rotations and Fourier matrices are
 /// full of them. AngouriMath also takes sin(1/10^20) for 0, so such a value counts only when many digits confirm it.
 /// AngouriMath leaves e^(i*pi/4) as it is; here, it becomes the cosine and i times the sine of the angle first.<br/><br/>
-/// The entries come from VectorEntryReader. Make one reader for each call of a tool, and call it inside a computation of
+/// The entries come from EntryReader. Make one reader for each call of a tool, and call it inside a computation of
 /// MathComputationService.
 /// </remarks>
 /// <param name="ring">The ring which gets the unknowns.</param>

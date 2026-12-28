@@ -404,10 +404,24 @@ internal static class ToolArgumentReader
     /// </remarks>
     /// <param name="arguments">The arguments the model passed.</param>
     /// <param name="propertyName">The argument.</param>
-    /// <param name="expectation">What the inner lists hold, completing "must be ...", such as "a list with one string for each column".</param>
+    /// <param name="expectation">What the inner lists hold, completing "must be ...", such as "a list with one string for each column". It is best to end with an example of the whole argument, since models forget one of the two brackets.</param>
     /// <returns>The inner lists in the order the model named them; there may be none.</returns>
     /// <exception cref="ArgumentException">The argument is missing, no list, or holds anything but lists.</exception>
-    public static IReadOnlyList<JsonElement> ReadRequiredLists(JsonElement arguments, string propertyName, string expectation) => ReadRequiredItems(arguments, propertyName, JsonValueKind.Array, "a list of lists", expectation);
+    public static IReadOnlyList<JsonElement> ReadRequiredLists(JsonElement arguments, string propertyName, string expectation) => ReadRequiredItems(arguments, propertyName, JsonValueKind.Array, DescribeLists(expectation), expectation);
+
+    /// <summary>
+    /// Reads a list of lists which the model may leave out, such as the rows of a matrix.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="expectation">What the inner lists hold, completing "must be ...", see ReadRequiredLists.</param>
+    /// <param name="whenLeftOut">When to leave the argument out, or what that does, completing "Leave it out ...".</param>
+    /// <returns>The inner lists in the order the model named them, which may be none, or null when it left the argument out.</returns>
+    /// <exception cref="ArgumentException">The argument is no list, or holds anything but lists.</exception>
+    public static IReadOnlyList<JsonElement>? ReadOptionalLists(JsonElement arguments, string propertyName, string expectation, string whenLeftOut) =>
+        TryGetArgument(arguments, propertyName, out var value) ? ReadItems(value, propertyName, JsonValueKind.Array, DescribeLists(expectation), expectation, whenLeftOut) : null;
+
+    private static string DescribeLists(string expectation) => $"a list of lists, each of them {expectation}";
 
     private static List<JsonElement> ReadRequiredItems(JsonElement arguments, string propertyName, JsonValueKind itemKind, string listExpectation, string itemExpectation) => TryGetArgument(arguments, propertyName, out var value)
         ? ReadItems(value, propertyName, itemKind, listExpectation, itemExpectation, whenLeftOut: null)

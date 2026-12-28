@@ -211,8 +211,8 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
                 continue;
             }
 
-            var read = await StoredResultArguments.ReadVectorAsync(stored, store, guardService, reportingScope, token);
-            vectors.Add(vector with { Entries = read.Entries, Origin = read.Origin });
+            var read = await StoredResultArguments.ReadEntriesAsync(stored, store, guardService, reportingScope, token);
+            vectors.Add(vector with { Entries = read.VectorEntries, Origin = read.Origin });
         }
 
         CheckInputLength(vectors, request.Coefficients);
@@ -302,8 +302,8 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     internal static LinearAlgebraAnswer Compute(LinearAlgebraRequest request, ILogger logger, CancellationToken token)
     {
         var operationName = OPERATIONS.First(pair => pair.Value == request.Operation).Key;
-        IReadOnlyList<Entity>[] vectors = [..request.Vectors.Select((vector, number) => (IReadOnlyList<Entity>)[..vector.Entries.Select((entry, index) => VectorEntryReader.Read(entry, $"{VECTORS_ARGUMENT}, entry {index + 1} of vector {number + 1}"))])];
-        Entity[] coefficients = [..request.Coefficients.Select((coefficient, index) => VectorEntryReader.Read(coefficient, $"{COEFFICIENTS_ARGUMENT}, entry {index + 1}"))];
+        IReadOnlyList<Entity>[] vectors = [..request.Vectors.Select((vector, number) => (IReadOnlyList<Entity>)[..vector.Entries.Select((entry, index) => EntryReader.Read(entry, $"{VECTORS_ARGUMENT}, entry {index + 1} of vector {number + 1}"))])];
+        Entity[] coefficients = [..request.Coefficients.Select((coefficient, index) => EntryReader.Read(coefficient, $"{COEFFICIENTS_ARGUMENT}, entry {index + 1}"))];
         var question = new JsonObject
         {
             ["operation"] = operationName,

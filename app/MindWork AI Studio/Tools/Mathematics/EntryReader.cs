@@ -5,14 +5,14 @@ using AngouriMath;
 namespace AIStudio.Tools.Mathematics;
 
 /// <summary>
-/// Reads the entries of vectors, and refuses what is no number.
+/// Reads the entries of vectors and matrices, and refuses what is no number.
 /// </summary>
 /// <remarks>
 /// AngouriMath takes anything for an entry of a vector, also an equation, a set, or infinity, see
 /// AngouriMathVectorBehaviorTests, and computes with it until the result means nothing.<br/><br/>
 /// Call it inside a computation of MathComputationService.
 /// </remarks>
-public static class VectorEntryReader
+public static class EntryReader
 {
     private const int MAX_SHOWN_LENGTH = 120;
 
@@ -32,10 +32,10 @@ public static class VectorEntryReader
     {
         var entry = MathExpressionReader.Read(text, name);
         if (entry.Nodes.FirstOrDefault(node => node is Entity.Statement or Entity.Set or Entity.Matrix or Entity.Lambda or Entity.Application or Entity.Piecewise or Entity.Providedf) is { } noNumber)
-            throw new MathComputationException($"Argument '{name}' contains '{Show(noNumber)}', but an entry of a vector and a coefficient are single numbers or formulas for them.");
+            throw new MathComputationException($"Argument '{name}' contains '{Show(noNumber)}', but an entry and a coefficient are single numbers or formulas for them.");
 
         if (entry.Nodes.FirstOrDefault(node => node is Entity.CalculusOperator) is { } calculus)
-            throw new MathComputationException($"Argument '{name}' contains '{Show(calculus)}'. An integral, a limit, a derivative, a sum, or a product over a range is no entry of a vector and no coefficient, only its result is.");
+            throw new MathComputationException($"Argument '{name}' contains '{Show(calculus)}'. An integral, a limit, a derivative, a sum, or a product over a range is no entry and no coefficient, only its result is.");
 
         MathGuards.CheckExactSize(entry);
         MathGuards.CheckExpansion(entry);

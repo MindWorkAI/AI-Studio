@@ -53,7 +53,7 @@ public sealed class ExpressionListsTests
     [TestCase("""[["1"], [["2"]]]""", "Every entry of argument 'vectors' must be a string with a number or a formula, such as \"1/3\", but entry 1 of vector 2 was [\"2\"].")]
     [TestCase("""[[null]]""", "Every entry of argument 'vectors' must be a string with a number or a formula, such as \"1/3\", but entry 1 of vector 1 was null.")]
     [TestCase("""["1", "2"]""", "Every value of argument 'vectors' must be a whole vector, but value 1 was \"1\".")]
-    [TestCase("\"[1, 2]\"", "Argument 'vectors' must be a list of lists, but was \"[1, 2]\".")]
+    [TestCase("\"[1, 2]\"", "Argument 'vectors' must be a list of lists, each of them a whole vector, but was \"[1, 2]\".")]
     public void NamesWhatIsNoExpression(string json, string expected)
     {
         Assert.That(() => ReadLists(json), Throws.ArgumentException.With.Message.EqualTo(expected));

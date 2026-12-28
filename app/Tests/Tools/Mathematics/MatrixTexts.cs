@@ -14,7 +14,7 @@ internal static class MatrixTexts
     /// <summary>
     /// Reads a matrix. Call it inside a computation of MathComputationService.
     /// </summary>
-    public static IReadOnlyList<IReadOnlyList<Entity>> Read(string matrix) => [..matrix.Split('|').Select(row => (IReadOnlyList<Entity>)[..row.Split(';').Select(entry => VectorEntryReader.Read(entry, "matrix"))])];
+    public static IReadOnlyList<IReadOnlyList<Entity>> Read(string matrix) => [..matrix.Split('|').Select(row => (IReadOnlyList<Entity>)[..row.Split(';').Select(entry => EntryReader.Read(entry, "matrix"))])];
 
     /// <summary>
     /// Writes a matrix whose entries follow from their row and column, both counted from 0.

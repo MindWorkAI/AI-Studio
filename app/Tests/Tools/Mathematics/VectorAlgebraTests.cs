@@ -27,7 +27,7 @@ public sealed class VectorAlgebraTests
     /// </summary>
     private async Task<LinearAlgebraResult> Compute(Func<VectorAlgebra, IReadOnlyList<Entity>[], LinearAlgebraResult> compute, params string[] vectors) => await SERVICE.ComputeAsync(token =>
     {
-        IReadOnlyList<Entity>[] read = [..vectors.Select(vector => (IReadOnlyList<Entity>)[..vector.Split(';').Select(entry => VectorEntryReader.Read(entry, "vectors"))])];
+        IReadOnlyList<Entity>[] read = [..vectors.Select(vector => (IReadOnlyList<Entity>)[..vector.Split(';').Select(entry => EntryReader.Read(entry, "vectors"))])];
         var doubtfulValues = new DoubtfulValues();
         var realEntryTest = new RealEntryTest(doubtfulValues, NullLogger.Instance, token);
         var domain = read.All(vector => vector.All(realEntryTest.IsReal)) ? Domain.Real : Domain.Complex;

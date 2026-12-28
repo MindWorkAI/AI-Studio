@@ -42,7 +42,7 @@ public sealed class RealEntryTest(DoubtfulValues doubtfulValues, ILogger logger,
     /// <summary>
     /// Whether an expression is real when its variables are, as far as its parts without variables tell.
     /// </summary>
-    /// <param name="expression">The entry, as VectorEntryReader returned it.</param>
+    /// <param name="expression">The entry, as EntryReader returned it.</param>
     /// <returns>False, when a part without variables is not real, such as i or sqrt(-2).</returns>
     /// <exception cref="MathComputationException">The call has more doubtful values than MathLimits.MAX_DOUBTFUL_VALUES.</exception>
     public bool IsReal(Entity expression)

@@ -21,7 +21,7 @@ public sealed class MatrixEliminationTests
 
     private static ExactMatrix Read(ExactArithmetic arithmetic, string text)
     {
-        var rows = text.Split(';').Select(row => row.Split(',').Select(entry => arithmetic.Reader.Read(VectorEntryReader.Read(entry, "matrix"))).ToArray()).ToArray();
+        var rows = text.Split(';').Select(row => row.Split(',').Select(entry => arithmetic.Reader.Read(EntryReader.Read(entry, "matrix"))).ToArray()).ToArray();
         return ExactMatrix.Of(rows.Length, rows[0].Length, (row, column) => rows[row][column]);
     }
 
@@ -113,7 +113,7 @@ public sealed class MatrixEliminationTests
             var rows = text.Split(';').Select(row => row.Split(',')).ToArray();
             for (var row = 0; row < size; row++)
                 for (var column = 0; column < size; column++)
-                    entries[row, column] = VectorEntryReader.Read(rows[row][column], "matrix");
+                    entries[row, column] = EntryReader.Read(rows[row][column], "matrix");
 
             var difference = arithmetic.Fractions.Subtract(new MatrixElimination(arithmetic).DeterminantOf(Read(arithmetic, text)), arithmetic.Reader.Read(MathS.Matrix(entries).Determinant!));
             return difference.IsZero;
@@ -198,8 +198,8 @@ public sealed class MatrixEliminationTests
     {
         var entries = await With(arithmetic =>
         {
-            var matrix = ExactMatrix.Of(size, size, (row, column) => arithmetic.Reader.Read(VectorEntryReader.Read($"e^(-2*pi*i*{row * column}/{size})", "matrix")));
-            var conjugate = ExactMatrix.Of(size, size, (row, column) => arithmetic.Reader.Read(VectorEntryReader.Read($"e^(2*pi*i*{row * column}/{size})", "matrix")));
+            var matrix = ExactMatrix.Of(size, size, (row, column) => arithmetic.Reader.Read(EntryReader.Read($"e^(-2*pi*i*{row * column}/{size})", "matrix")));
+            var conjugate = ExactMatrix.Of(size, size, (row, column) => arithmetic.Reader.Read(EntryReader.Read($"e^(2*pi*i*{row * column}/{size})", "matrix")));
             var inverse = InverseOf(arithmetic, matrix);
             return Product(arithmetic, matrix, conjugate).Entries.Concat(inverse.Entries.Zip(conjugate.Entries, (first, second) => arithmetic.Fractions.Subtract(arithmetic.Fractions.Multiply(first, ExactFraction.Of(size)), second))).Select(entry => (int)entry.Numerator.Integer!.Value).ToArray();
         });

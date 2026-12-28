@@ -110,6 +110,19 @@ public sealed class ToolParameterSchemaBuilder
     /// </remarks>
     public ToolParameterSchemaBuilder RequiredStringLists(string name, string description)
     {
+        this.requiredNames.Add(name);
+        return this.OptionalStringLists(name, description);
+    }
+
+    /// <summary>
+    /// An argument the model may leave out or pass as a list of lists of strings, such as the rows of a matrix.
+    /// </summary>
+    /// <remarks>
+    /// How many lists there are, and how many strings each of them holds, is for the tool to check, like everything else a
+    /// model passes.
+    /// </remarks>
+    public ToolParameterSchemaBuilder OptionalStringLists(string name, string description)
+    {
         this.properties[name] = new JsonObject
         {
             ["type"] = "array",
@@ -121,7 +134,6 @@ public sealed class ToolParameterSchemaBuilder
             }
         };
 
-        this.requiredNames.Add(name);
         return this;
     }
 
