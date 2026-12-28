@@ -9694,7 +9694,7 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2120934651"] = "Was eine Si
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2373663376"] = "Gut zu wissen"
 
 -- The newest version of AI Studio that was installed on this computer. An older version reads it so that it does not install that version again by itself. Another computer keeps its own.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2415795280"] = "Die neueste Version von AI Studio, die auf diesem Computer installiert wurde. Eine ältere Version liest diesen Wert aus, damit sie diese Version nicht erneut automatisch installiert. Ein anderer Computer speichert einen eigenen Wert."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2415795280"] = "Die neueste Version von AI Studio, die auf diesem Rechner installiert wurde. Eine ältere Version liest diese Angabe, damit sie die neueste nicht erneut automatisch installiert. Auf einem anderen Rechner legt AI Studio eine eigene an."
 
 -- Data folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2422278827"] = "Datenordner"
@@ -19855,7 +19855,7 @@ UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3439916590"] = "Einbettungen war
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T344098457"] = "{0} Datenquellen benötigen Aufmerksamkeit."
 
 -- An update to version {0} is available. AI Studio does not install it by itself, because this version was already installed on this computer or its installation failed.
-UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3671950730"] = "Ein Update auf Version {0} ist verfügbar. AI Studio installiert es nicht automatisch, da diese Version auf diesem Computer bereits installiert ist oder die Installation fehlgeschlagen ist."
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3671950730"] = "Ein Update auf Version {0} ist verfügbar. AI Studio installiert es nicht automatisch, weil diese Version auf diesem Rechner schon einmal installiert war oder ihre Installation fehlgeschlagen ist."
 
 -- Show details
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3692372066"] = "Details anzeigen"
