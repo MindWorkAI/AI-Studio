@@ -38,6 +38,22 @@ public sealed class NumericEvaluatorTests
     [TestCase("ln(0)", false)]
     public async Task TellsComplexNumbersFromZero(string expression, bool isZero) => Assert.That(await SERVICE.ComputeAsync(_ => NumericEvaluator.IsZero(MathExpressionReader.Read(expression, "expression"), new())), Is.EqualTo(isZero));
 
+    /// <summary>
+    /// A root of x^4 + x + 1, written by the formula in two ways. Rounding once chose another root in one of them, depending on the precision.
+    /// </summary>
+    [Test]
+    public async Task ChoosesTheSameRootWithEachPrecision([Values(50, 73, 100, 157, 400)] int precision)
+    {
+        const string CUBE = "((1/16 + sqrt(-229/6912))^(1/3) + 1/(3*(1/16 + sqrt(-229/6912))^(1/3)))";
+        const string FIRST = $"(sqrt(2*{CUBE}) - sqrt(-(2*{CUBE} + 2/sqrt(2*{CUBE}))))/2";
+        const string SECOND = $"sqrt({CUBE}/2) - sqrt(-{CUBE}/2 - 1/(2*sqrt(2*{CUBE})))";
+        var distance = await SERVICE.ComputeAsync(_ => NumericCheck.DistanceBetween(
+            NumericEvaluator.EvaluateAt(MathExpressionReader.Read(FIRST, "expression"), precision),
+            NumericEvaluator.EvaluateAt(MathExpressionReader.Read(SECOND, "expression"), precision),
+            PrecisionContexts.Of(precision)).ToDouble());
+        Assert.That(distance, Is.LessThan(1e-40));
+    }
+
     [Test]
     public async Task CountsOnlyTheNumbersWhichNeedManyDigits()
     {

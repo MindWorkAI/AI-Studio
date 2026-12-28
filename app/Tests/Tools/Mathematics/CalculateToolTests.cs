@@ -307,12 +307,30 @@ public sealed class CalculateToolTests
     [Test]
     public void SaysWhenRoundingDecidesBetweenTwoValues()
     {
-        // The logarithm jumps from i*pi to -i*pi at a negative number, so the rounding of e^(i*pi) turns one into the other:
-        var logarithm = Calculate("ln(e^(i*pi)*sqrt(2))");
+        // The logarithm jumps from i*pi to -i*pi at a negative number. The rounding of e^(i*pi) is recognized, but next to it, the tiny part
+        // of the other number looks like rounding as well with one of the two precisions:
+        var logarithm = Calculate("ln(e^(i*pi)*sqrt(2)) + ln(-sqrt(2) - e^(-196)*i)");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(logarithm["digits"]!.GetValue<int>(), Is.Zero);
             Assert.That(logarithm["issues"]!.ToJsonString(), Does.Contain("No digit of the value is certain"));
+        }
+    }
+
+    [TestCase("ln(e^(i*pi)*sqrt(2))", "0.34657359027997265471 + 3.1415926535897932385i")]
+    [TestCase("ln(-sqrt(2) - 10^(-40)*i)", "0.34657359027997265471 - 3.1415926535897932385i")]
+    [TestCase("ln(-sqrt(2) - 10^(-85)*i)", "0.34657359027997265471 - 3.1415926535897932385i")]
+    [TestCase("ln(-sqrt(2) - 10^(-200)*i)", "0.34657359027997265471 - 3.1415926535897932385i")]
+    [TestCase("ln(-sqrt(2) - e^(-90)*i)", "0.34657359027997265471 - 3.1415926535897932385i")]
+    [TestCase("ln(-sqrt(2) - e^(-196)*i)", "0.34657359027997265471 - 3.1415926535897932385i")]
+    [TestCase("sqrt(-sqrt(4 + sqrt(2)) - 10^(-30)*i)", "3.2778279846750194111e-31 - 1.5254003637093621032i")]
+    public void TellsRoundingFromATinyPartAtAJump(string expression, string value)
+    {
+        var result = Calculate(expression);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(result, "decimal"), Is.EqualTo(value));
+            Assert.That(result["digits"]!.GetValue<int>(), Is.EqualTo(20));
         }
     }
 

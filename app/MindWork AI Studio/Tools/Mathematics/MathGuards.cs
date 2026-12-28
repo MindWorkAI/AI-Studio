@@ -110,6 +110,11 @@ public static class MathGuards
     private static double EstimatePower(Entity.Powf power, bool largestPart)
     {
         var baseDigits = EstimateDigits(power.Base, largestPart);
+
+        // A root has no more digits than its radicand, whose value would take time to compute:
+        if (power.Exponent is Entity.Number.Rational root && root.ERational.Abs().CompareTo(ERational.One) <= 0)
+            return baseDigits;
+
         var exponentDigits = EstimateDigits(power.Exponent, largestPart);
         if (MathVariables.HasAny(power.Base))
             return baseDigits + exponentDigits;

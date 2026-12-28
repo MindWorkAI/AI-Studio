@@ -231,7 +231,7 @@ public sealed class IdentityPoints
 
         try
         {
-            using var context = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(precision));
+            using var context = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(precision));
             var leftHere = NumericCheck.Substitute(this.left, point);
             var rightHere = NumericCheck.Substitute(this.right, point);
 

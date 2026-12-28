@@ -122,7 +122,7 @@ public static class NumericCheck
         if (indexValues.Values.Any(values => values.Count == 0))
             return NumericCheckOutcome.NOT_POSSIBLE;
 
-        using var precision = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(PRECISION));
+        using var precision = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(PRECISION));
         var validPoints = 0;
 
         // Without variables, every sample point would be the same:
@@ -181,7 +181,7 @@ public static class NumericCheck
         var highPrecision = HighPrecisionFor(left, right);
         foreach (var digits in PrecisionsUpTo(highPrecision))
         {
-            var context = EContext.ForPrecision(digits);
+            var context = PrecisionContexts.Of(digits);
             using var precision = MathS.Settings.DecimalPrecisionContext.Set(context);
 
             // Where terms cancel, too few digits leave a divisor of 0:
@@ -217,7 +217,7 @@ public static class NumericCheck
         function = WithoutCondition(function);
         var variables = MathVariables.FreeIn(derivative).Concat(MathVariables.FreeIn(function)).Append(variable).Distinct().OrderBy(free => free.Name, StringComparer.Ordinal).ToArray();
 
-        using var precision = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(DERIVATIVE_PRECISION));
+        using var precision = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(DERIVATIVE_PRECISION));
         var validPoints = 0;
         var realPoints = 0;
         var hasDifferentBranches = false;
@@ -234,7 +234,7 @@ public static class NumericCheck
             if (digits > MAX_DERIVATIVE_PRECISION)
                 continue;
 
-            using var pointPrecision = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(digits));
+            using var pointPrecision = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(digits));
             var above = ValueAt(function, With(assignment, variable, (at + DERIVATIVE_STEP).InnerSimplified));
             var below = ValueAt(function, With(assignment, variable, (at - DERIVATIVE_STEP).InnerSimplified));
             if (above is null || below is null)
