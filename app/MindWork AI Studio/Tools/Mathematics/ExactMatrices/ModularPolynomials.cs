@@ -109,8 +109,9 @@ public sealed class ModularPolynomials(ExactRing ring, int unknown)
             if (this.RootsModulo(prime, arithmetic, bits) is not { } valueOfRoot)
                 continue;
 
-            // Any numbers serve, so powers of 3 do, which differ from prime number to prime number:
-            var valueOfUnknown = others.ToDictionary(other => other, other => arithmetic.Power(3, 1_000 + other));
+            // Any numbers serve which have nothing to do with each other. Powers of the same number would not, since they make the rows
+            // of a matrix full of variables multiples of each other:
+            var valueOfUnknown = others.ToDictionary(other => other, other => arithmetic.Power(1_000 + other, 65_537));
             var image = new ModularImage(arithmetic, this.RemaindersOf(first, prime, arithmetic, valueOfRoot, valueOfUnknown), this.RemaindersOf(second, prime, arithmetic, valueOfRoot, valueOfUnknown));
             if (image.First[^1] != 0 && image.Second[^1] != 0)
                 yield return image;

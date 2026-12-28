@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AIStudio.Tests.Tools.Mathematics;
 
 /// <summary>
-/// Checks the characteristic polynomial of a matrix and what follows from it: the exact result, its condition, and how far it was checked.
+/// Checks the characteristic polynomial, the eigenvalues, and the eigenvectors of a matrix: the exact result, its condition, and how far it was checked.
 /// </summary>
 [TestFixture]
 public sealed class EigenAlgebraTests
@@ -187,9 +187,9 @@ public sealed class EigenAlgebraTests
     /// <summary>
     /// Without a formula, and with variables, nothing but the polynomial tells the eigenvalues.
     /// </summary>
-    [TestCase("0;0;0;0;1|1;0;0;0;1|0;1;0;0;0|0;0;1;0;0|0;0;0;1;0", "root of x ^ 5 - x - 1 : 1", "Eigenvalue 1: the tool knows no formula for the roots of the polynomial, so there are neither values nor decimals for them.")]
-    [TestCase("a;1;0|0;a;1|1;1;0", "root of x ^ 3 - 2 * a * x ^ 2 + (a ^ 2 - 1) * x + a - 1 : 1", "Eigenvalue 1: the polynomial has variables, so there are neither values nor decimals for its roots.")]
-    public async Task SomeEigenvaluesStayRootsOfAPolynomial(string matrix, string expected, string issue)
+    [TestCase("0;0;0;0;1|1;0;0;0;1|0;1;0;0;0|0;0;1;0;0|0;0;0;1;0", "root of x ^ 5 - x - 1 : 1", null, "Eigenvalue 1: the tool knows no formula for the roots of the polynomial, so there are neither values nor decimals for them.")]
+    [TestCase("a;1;0|0;a;1|1;1;0", "root of x ^ 3 - 2 * a * x ^ 2 + (a ^ 2 - 1) * x + a - 1 : 1", CAN_COINCIDE, "Eigenvalue 1: the polynomial has variables, so there are neither values nor decimals for its roots.")]
+    public async Task SomeEigenvaluesStayRootsOfAPolynomial(string matrix, string expected, string? note, string issue)
     {
         var result = await this.Compute((algebra, rows) => algebra.Eigenvalues(rows), matrix);
         using (Assert.EnterMultipleScope())
@@ -198,7 +198,7 @@ public sealed class EigenAlgebraTests
             Assert.That(result.IsComplete, Is.False);
             Assert.That(result.PolynomialVariable, Is.EqualTo("x"));
             Assert.That(result.Verification, Is.EqualTo(SymbolicVerification.PROVED));
-            Assert.That(this.issues, Is.EqualTo(new[] { issue }));
+            Assert.That(this.issues, Is.EqualTo(note is null ? [issue] : new[] { note, issue }));
         }
     }
 

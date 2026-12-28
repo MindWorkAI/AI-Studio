@@ -34,6 +34,8 @@ public sealed class ModularPolynomialsTests
     [TestCase("x^2 - a^2", "x - a", true)]
     [TestCase("x^2 - a", "x - a", false)]
     [TestCase("x^2 - pi^2", "x + pi", true)]
+    [TestCase("(x - a)*(x - e) - b*d", "x*b - a*b + d*e", false)]
+    [TestCase("(x - a)*(x - e) - b*d", "x*b - a*b - d*e", false)]
     [TestCase("x^2 + 1", "x - i", null)]
     [TestCase("x^2 + sin(t)^2 - 1", "x - cos(t)", null)]
     public async Task FindsCommonRoots(string first, string second, bool? expected) => Assert.That(await Ask((polynomials, read) => polynomials.HaveCommonRoot(read(first), read(second))), Is.EqualTo(expected));

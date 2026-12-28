@@ -20,6 +20,8 @@ public sealed class PolynomialFactors(MatrixWorkspace workspace, int unknown, Ca
 
     private readonly ModularPolynomials remainders = new(workspace.Arithmetic.Ring, unknown);
 
+    private readonly CommonRootTest commonRootTest = new(workspace, unknown);
+
     /// <summary>
     /// Finds the factors of a product.
     /// </summary>
@@ -108,16 +110,5 @@ public sealed class PolynomialFactors(MatrixWorkspace workspace, int unknown, Ca
             && this.polynomials.DegreeOf(this.polynomials.CommonDivisorOf(first.Polynomial, second.Polynomial)) > 0;
     }
 
-    /// <summary>
-    /// Whether it takes no division to see that two polynomials have no common root.
-    /// </summary>
-    private bool HaveCertainlyNoCommonRoot(ExactPolynomial first, ExactPolynomial second)
-    {
-        if (this.remainders.HaveCommonRoot(first, second) is { } haveCommonRoot)
-            return !haveCommonRoot;
-
-        // Formulas such as cos(t) depend on each other, so only the values of the coefficients tell:
-        var matrix = this.polynomials.SylvesterMatrixOf(first, second);
-        return workspace.Determinants.IsOtherThanZero(new([..matrix.Entries.Select(workspace.Arithmetic.Writer.Write)], matrix)) is SymbolicVerification.PROVED or SymbolicVerification.PASSED;
-    }
+    private bool HaveCertainlyNoCommonRoot(ExactPolynomial first, ExactPolynomial second) => this.commonRootTest.HaveNone(first, second) is SymbolicVerification.PROVED or SymbolicVerification.PASSED;
 }

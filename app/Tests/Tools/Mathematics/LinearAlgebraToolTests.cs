@@ -214,7 +214,7 @@ public sealed class LinearAlgebraToolTests
         Assert.That(await Refusal(arguments), Does.StartWith(expected));
     }
 
-    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, add_matrices, subtract_matrices, scale_matrix, multiply_matrices, multiply_matrix_by_vector, transpose, trace, power, determinant, inverse, rref, rank, null_space, solve_linear_system, characteristic_polynomial, eigenvalues, but was \"add\".")]
+    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, add_matrices, subtract_matrices, scale_matrix, multiply_matrices, multiply_matrix_by_vector, transpose, trace, power, determinant, inverse, rref, rank, null_space, solve_linear_system, characteristic_polynomial, eigenvalues, eigenvectors, but was \"add\".")]
     [TestCase("""{"operation": "norm"}""", "Missing required argument 'vectors'.")]
     [TestCase("""{"operation": "norm", "vectors": []}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 0.")]
     [TestCase("""{"operation": "norm", "vectors": [["1"], ["2"]]}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 2.")]
@@ -290,6 +290,20 @@ public sealed class LinearAlgebraToolTests
     public async Task ListsTheEigenvalues(string matrix, string expected)
     {
         var result = await Execute($$"""{"operation": "eigenvalues", "vectors": [], "matrix": {{matrix}}}""");
+
+        Assert.That(result.ToJsonString(), Is.EqualTo(expected));
+    }
+
+    /// <remarks>
+    /// Whole numbers have no decimals. For the roots of a polynomial, each eigenvector has a list of decimals for each root.
+    /// </remarks>
+    [TestCase("""[["2", "1"], ["1", "2"]]""", """{"operation":"eigenvectors","matrix":"[[2, 1], [1, 2]]","eigenvalues":[{"value":"1","multiplicity":1,"eigenvectors":[["-1","1"]]},{"value":"3","multiplicity":1,"eigenvectors":[["1","1"]]}],"diagonalizable":true,"complete":true,"verification":"proved"}""")]
+    [TestCase("""[["1", "1"], ["0", "1"]]""", """{"operation":"eigenvectors","matrix":"[[1, 1], [0, 1]]","eigenvalues":[{"value":"1","multiplicity":2,"eigenvectors":[["1","0"]]}],"diagonalizable":false,"complete":true,"verification":"proved"}""")]
+    [TestCase("""[["0", "1"], ["2", "0"]]""", """{"operation":"eigenvectors","matrix":"[[0, 1], [2, 0]]","eigenvalues":[{"value":"-sqrt(2)","latex":"-\\sqrt{2}","decimal":"-1.4142135623731","multiplicity":1,"eigenvectors":[["1","-sqrt(2)"]],"eigenvector_decimals":[["1","-1.4142135623731"]]},{"value":"sqrt(2)","latex":"\\sqrt{2}","decimal":"1.4142135623731","multiplicity":1,"eigenvectors":[["1","sqrt(2)"]],"eigenvector_decimals":[["1","1.4142135623731"]]}],"digits":15,"diagonalizable":true,"complete":true,"verification":"proved"}""")]
+    [TestCase("""[[1, 2, 3], [4, 5, 6], [7, 8, 10]]""", """{"operation":"eigenvectors","matrix":"[[1, 2, 3], [4, 5, 6], [7, 8, 10]]","eigenvalues":[{"root_of":"x ^ 3 - 16 * x ^ 2 - 12 * x \u002B 3","root_of_latex":"{x}^{3}-16 {x}^{2}-12 x\u002B3","decimals":["-0.905740179521758","0.19824686339701","16.7074933161247"],"multiplicity":1,"eigenvectors":[["x ^ 2 - 15 * x \u002B 2","4 * x \u002B 2","7 * x - 3"]],"eigenvector_decimals":[[["16.4064679656265","-1.62296071808703","-9.34018125665231"],["-0.934401132108399","2.79298745358804","-1.61227195622093"],["30.5279331664819","68.829973264499","113.952453212873"]]]}],"polynomial_variable":"x","digits":15,"diagonalizable":true,"complete":true,"verification":"proved"}""")]
+    public async Task ListsTheEigenvectors(string matrix, string expected)
+    {
+        var result = await Execute($$"""{"operation": "eigenvectors", "vectors": [], "matrix": {{matrix}}}""");
 
         Assert.That(result.ToJsonString(), Is.EqualTo(expected));
     }

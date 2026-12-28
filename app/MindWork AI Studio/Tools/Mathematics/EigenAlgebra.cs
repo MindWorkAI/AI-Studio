@@ -8,7 +8,7 @@ using AngouriMath.Core;
 namespace AIStudio.Tools.Mathematics;
 
 /// <summary>
-/// Finds the characteristic polynomial and the eigenvalues of a matrix, exactly.
+/// Finds the characteristic polynomial, the eigenvalues, and the eigenvectors of a matrix, exactly.
 /// </summary>
 /// <remarks>
 /// The variable of the polynomial is the first unknown of the ExactRing, so that ExactMatrices computes with polynomials of it as with
@@ -59,9 +59,49 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
     public LinearAlgebraResult Eigenvalues(IReadOnlyList<IReadOnlyList<Entity>> rows)
     {
         var spectrum = this.SpectrumOf(rows);
-        var result = this.Describe(spectrum);
+        if (CanCoincide(spectrum))
+            issues.Add("For some values of the variables, different eigenvalues can become the same one, whose multiplicity is then the sum of theirs.");
+
+        var result = this.Describe(spectrum, this.RootsOf(spectrum), []);
         return result with { Verification = this.workspace.Eigenvalues.AreEigenvalues(spectrum) };
     }
+
+    /// <summary>
+    /// Finds the eigenvalues of a matrix, and as many independent eigenvectors for each of them as there are.
+    /// </summary>
+    /// <param name="rows">The rows of the matrix, as many as there are columns.</param>
+    /// <returns>The eigenvalues with their eigenvectors. There is no other value.</returns>
+    /// <exception cref="MathComputationException">The matrix or the result is too large, or nothing decides whether two eigenvalues are the same, or how many eigenvectors there are.</exception>
+    public LinearAlgebraResult Eigenvectors(IReadOnlyList<IReadOnlyList<Entity>> rows)
+    {
+        var spectrum = this.SpectrumOf(rows);
+        var finder = new EigenspaceFinder(this.workspace, spectrum, token);
+        Eigenspace[] spaces = [..spectrum.Eigenvalues.Select(finder.Of)];
+        if (CanCoincide(spectrum))
+            issues.Add("For some values of the variables, different eigenvalues can become the same one. Its multiplicity is then the sum of theirs, but neither its eigenvectors nor whether the matrix is diagonalizable follow from this result.");
+
+        if (spaces.Any(space => space.NonZeroValues.Any(this.workspace.Arithmetic.DependsOnVariables)))
+            issues.Add("For values which violate the condition, an eigenvector can be 0, or there can be further ones.");
+
+        var roots = this.RootsOf(spectrum);
+        var writer = new EigenvectorWriter(this.workspace, spectrum.Unknown, token);
+        var vectors = writer.Write(spaces, roots);
+        var result = this.Describe(spectrum, roots, spaces.SelectMany(space => space.NonZeroValues));
+        return result with
+        {
+            Eigenvalues = [..result.Eigenvalues!.Select((eigenvalue, index) => eigenvalue with { Vectors = vectors[index] })],
+            Digits = Math.Min(result.Digits, writer.Digits),
+            IsDiagonalizable = spaces.All(space => space.Dimension == space.Eigenvalue.Factor.Multiplicity),
+            Verification = SymbolicResultCheck.Combined(this.workspace.Eigenvalues.AreEigenvalues(spectrum), this.workspace.Eigenvectors.AreEigenvectors(spectrum, spaces)),
+        };
+    }
+
+    /// <summary>
+    /// Whether there are several eigenvalues, some of which depend on the variables of the matrix.
+    /// </summary>
+    private static bool CanCoincide(MatrixSpectrum spectrum) => (spectrum.Eigenvalues.Count > 1 || spectrum.Eigenvalues[0].Value is null) && spectrum.Eigenvalues.Any(eigenvalue => HasVariables(eigenvalue, spectrum));
+
+    private static bool HasVariables(ExactEigenvalue eigenvalue, MatrixSpectrum spectrum) => MathVariables.FreeIn(eigenvalue.Expression).Any(variable => variable != spectrum.Variable);
 
     private MatrixSpectrum SpectrumOf(IReadOnlyList<IReadOnlyList<Entity>> rows)
     {
@@ -76,7 +116,7 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
             throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The characteristic polynomial of the matrix has about {digits:N0} digits, but the tool looks for the eigenvalues of polynomials with at most {MathLimits.MAX_RESULT_LENGTH:N0}."));
 
         var factors = new PolynomialFactors(this.workspace, unknown, token).Of(polynomials.Select(polynomial => polynomial.Numerator));
-        return new(matrix, shifted, variable, unknown, blocks, [..polynomials.Select(polynomial => this.workspace.Writer.WritePolynomial(polynomial, unknown))], this.EigenvaluesOf(factors, unknown));
+        return new(matrix, shifted, variable, unknown, blocks, [..polynomials.Select(polynomial => polynomial.Numerator)], [..polynomials.Select(polynomial => this.workspace.Writer.WritePolynomial(polynomial, unknown))], this.EigenvaluesOf(factors, unknown));
     }
 
     /// <summary>
@@ -103,10 +143,13 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
     /// <summary>
     /// Writes the eigenvalues with their decimals.
     /// </summary>
-    private LinearAlgebraResult Describe(MatrixSpectrum spectrum)
+    /// <param name="spectrum">The eigenvalues.</param>
+    /// <param name="roots">The numbers of each eigenvalue which only a polynomial describes, see RootsOf.</param>
+    /// <param name="nonZeroValues">What must not be 0 for the result to hold, besides the divisors of the matrix.</param>
+    private LinearAlgebraResult Describe(MatrixSpectrum spectrum, IReadOnlyList<IReadOnlyList<Entity.Number.Complex>> roots, IEnumerable<ExactPolynomial> nonZeroValues)
     {
         var eigenvalues = spectrum.Eigenvalues;
-        int[] irrational = [..Enumerable.Range(0, eigenvalues.Count).Where(index => eigenvalues[index].Value is not null && NeedsDecimal(eigenvalues[index].Expression))];
+        int[] irrational = [..Enumerable.Range(0, eigenvalues.Count).Where(index => eigenvalues[index].Value is not null && !MathVariables.HasAny(eigenvalues[index].Expression) && ResultDecimals.TellsMoreThan(eigenvalues[index].Expression))];
         var decimals = irrational.Length == 0 ? new([], [], ResultDecimals.DIGITS) : this.workspace.Writer.DecimalsOf([..irrational.Select(index => eigenvalues[index].Expression)], position => NameOf(irrational[position]));
         var described = new List<Eigenvalue>();
         for (var index = 0; index < eigenvalues.Count; index++)
@@ -116,43 +159,36 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
             var position = Array.IndexOf(irrational, index);
             described.Add(new(MathFormatting.ToText(eigenvalue.Expression, NameOf(index)), MathFormatting.ToLatex(eigenvalue.Expression, NameOf(index)), eigenvalue.Value is null, eigenvalue.Factor.Multiplicity)
             {
-                Decimals = eigenvalue.Value is null ? this.DecimalsOfRoots(eigenvalue, spectrum, NameOf(index)) : position >= 0 && position < decimals.Texts.Count ? [decimals.Texts[position]] : [],
+                Decimals = eigenvalue.Value is null ? [..roots[index].Select(number => MathFormatting.FormatNumber(number, ResultDecimals.DIGITS))] : position >= 0 && position < decimals.Texts.Count ? [decimals.Texts[position]] : [],
             });
         }
 
-        if (eigenvalues.Count > 1 && spectrum.Matrix.Entries.Any(MathVariables.HasAny))
-            issues.Add("For some values of the variables, different eigenvalues can become the same one, whose multiplicity is then the sum of theirs.");
-
-        return this.workspace.Writer.Draft(NO_ENTRIES, LinearAlgebraShape.NONE, this.workspace.Arithmetic.Reader.Divisors) with
+        return this.workspace.Writer.Draft(NO_ENTRIES, LinearAlgebraShape.NONE, [..this.workspace.Arithmetic.Reader.Divisors, ..nonZeroValues]) with
         {
             Eigenvalues = described,
             Digits = decimals.Digits,
             IsComplete = described.All(eigenvalue => !eigenvalue.IsRootOf || eigenvalue.Decimals.Count > 0),
             PolynomialVariable = described.Any(eigenvalue => eigenvalue.IsRootOf) ? spectrum.Variable.Name : null,
         };
-
-        string NameOf(int index) => $"Eigenvalue {index + 1}";
     }
 
-    /// <summary>
-    /// Whether a decimal tells anything new about an eigenvalue: not for a whole number, nor for one such as 2 - i.
-    /// </summary>
-    private static bool NeedsDecimal(Entity eigenvalue) => !MathVariables.HasAny(eigenvalue)
-        && (!NumericEvaluator.IsExactArithmetic(eigenvalue) || NumericEvaluator.ExactValueOf(eigenvalue) is not { RealPart: Entity.Number.Integer, ImaginaryPart: Entity.Number.Integer });
+    private static string NameOf(int index) => $"Eigenvalue {index + 1}";
 
     /// <summary>
-    /// The decimals of all roots of a polynomial, or none, which the issues explain.
+    /// The numbers of each eigenvalue which only a polynomial describes; none for any other, and none when the issues say why.
     /// </summary>
-    private IReadOnlyList<string> DecimalsOfRoots(ExactEigenvalue eigenvalue, MatrixSpectrum spectrum, string name)
+    private IReadOnlyList<IReadOnlyList<Entity.Number.Complex>> RootsOf(MatrixSpectrum spectrum) => [..spectrum.Eigenvalues.Select((eigenvalue, index) => eigenvalue.Value is null ? this.RootsOf(eigenvalue, spectrum, NameOf(index)) : [])];
+
+    private IReadOnlyList<Entity.Number.Complex> RootsOf(ExactEigenvalue eigenvalue, MatrixSpectrum spectrum, string name)
     {
-        if (MathVariables.FreeIn(eigenvalue.Expression).Any(variable => variable != spectrum.Variable))
+        if (HasVariables(eigenvalue, spectrum))
         {
             issues.Add($"{name}: the polynomial has variables, so there are neither values nor decimals for its roots.");
             return [];
         }
 
         if (this.RootsFor(spectrum.Unknown).NumbersFor(eigenvalue.Factor.Polynomial, eigenvalue.Expression, spectrum.Variable) is { } numbers)
-            return [..numbers.Select(number => MathFormatting.FormatNumber(number, ResultDecimals.DIGITS))];
+            return numbers;
 
         issues.Add($"{name}: the tool knows no formula for the roots of the polynomial, so there are neither values nor decimals for them.");
         return [];

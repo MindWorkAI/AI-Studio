@@ -95,6 +95,7 @@ public sealed class MathematicsCallDescriptionTests
     [TestCase("""{"operation":"solve_linear_system","vectors":[["5","1"]],"matrix":[["2","3"],["1","-1"]]}""", "The AI wants to solve the system of linear equations with the coefficients '[[[2, 3], [1, -1]]]' and the right side '[(5, 1)]'.")]
     [TestCase("""{"operation":"characteristic_polynomial","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the characteristic polynomial of the matrix '[[[1]]]'.")]
     [TestCase("""{"operation":"eigenvalues","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the eigenvalues of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"eigenvectors","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the eigenvectors of the matrix '[[[1]]]'.")]
     public async Task EveryComputationWithMatricesNamesThemInTheirRoles(string argumentsJson, string expected)
     {
         var description = await LINEAR_ALGEBRA.DescribeCallAsync(Arguments(argumentsJson), Context());

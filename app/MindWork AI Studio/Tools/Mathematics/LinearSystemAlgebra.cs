@@ -99,7 +99,7 @@ public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulVa
         var reduced = this.workspace.Elimination.Reduce(matrix.Exact, matrix.ColumnCount);
         var pivot = this.workspace.Writer.Simplify(reduced.Denominator);
         var others = ColumnsWithoutPivot(matrix, reduced);
-        var basis = this.workspace.Writer.Write(this.BasisOf(this.workspace.Elimination.Divide(reduced, pivot, matrix.ColumnCount), reduced.PivotColumns, others));
+        var basis = this.workspace.Writer.Write(this.workspace.Elimination.NullSpaceOf(this.workspace.Elimination.Divide(reduced, pivot, matrix.ColumnCount), reduced.PivotColumns));
         var result = this.workspace.ResultOf(basis, others.Length == 0 ? LinearAlgebraShape.NONE : LinearAlgebraShape.MATRIX, pivot, "the null space can be larger", () =>
             SymbolicResultCheck.Combined(this.IsRankNotSmaller(matrix, reduced), this.workspace.Check.HasProduct(matrix, basis, "The result", (_, _) => ZERO)));
 
@@ -133,21 +133,6 @@ public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulVa
             SymbolicResultCheck.Combined(this.IsRankNotSmaller(matrix, reduced), this.workspace.Check.HasProduct(matrix, solution, "The solution", (row, _) => right[row, 0])));
 
         return result with { Solutions = others.Length == 0 ? SolutionCount.ONE : SolutionCount.INFINITELY_MANY, FreeParameters = [..parameters.Select(parameter => parameter.Name)] };
-    }
-
-    /// <summary>
-    /// The vectors which span the null space, one for each column without a pivot: 1 there, 0 in the others, and in the pivot columns what makes up for it.
-    /// </summary>
-    private ExactMatrix BasisOf(ExactMatrix echelon, IReadOnlyList<int> pivotColumns, int[] others)
-    {
-        var steps = pivotColumns.Select(KeyValuePair.Create).ToDictionary();
-        return ExactMatrix.Of(echelon.ColumnCount, others.Length, (row, column) =>
-        {
-            if (steps.TryGetValue(row, out var step))
-                return this.workspace.Arithmetic.Fractions.Subtract(ExactFraction.ZERO, echelon[step, others[column]]);
-
-            return row == others[column] ? ExactFraction.ONE : ExactFraction.ZERO;
-        });
     }
 
     /// <summary>

@@ -25,9 +25,9 @@ internal static class LinearAlgebraOperationExtensions
         public bool TakesSquareMatrix => operation is LinearAlgebraOperation.TRACE or LinearAlgebraOperation.POWER or LinearAlgebraOperation.DETERMINANT or LinearAlgebraOperation.INVERSE || operation.FindsEigenvalues;
 
         /// <summary>
-        /// Whether the operation is about the eigenvalues of a matrix, see EigenAlgebra.
+        /// Whether the operation is about the eigenvalues or eigenvectors of a matrix, see EigenAlgebra.
         /// </summary>
-        public bool FindsEigenvalues => operation is LinearAlgebraOperation.CHARACTERISTIC_POLYNOMIAL or LinearAlgebraOperation.EIGENVALUES;
+        public bool FindsEigenvalues => operation is LinearAlgebraOperation.CHARACTERISTIC_POLYNOMIAL or LinearAlgebraOperation.EIGENVALUES or LinearAlgebraOperation.EIGENVECTORS;
 
         /// <summary>
         /// Whether the operation computes with a matrix and a single vector.

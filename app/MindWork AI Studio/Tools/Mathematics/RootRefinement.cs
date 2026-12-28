@@ -41,7 +41,12 @@ public static class RootRefinement
     /// <summary>
     /// How close a root has to be, measured against the real and the imaginary part of the number: far closer than the digits which are shown.
     /// </summary>
-    private static readonly EDecimal TOLERANCE = EDecimal.Create(1, -20);
+    private static readonly EDecimal TOLERANCE = EDecimal.Create(1, -45);
+
+    /// <summary>
+    /// How small the value of a polynomial at a root may be, measured against its terms, before it is taken for 0. The digits of any other value are certain.
+    /// </summary>
+    private static readonly EDecimal SMALLEST_VALUE = EDecimal.Create(1, -25);
 
     /// <summary>
     /// Finds the roots next to some approximations.
@@ -77,6 +82,14 @@ public static class RootRefinement
     }
 
     /// <summary>
+    /// The value which another polynomial has at a root.
+    /// </summary>
+    /// <param name="coefficients">The coefficients of the polynomial without variables, from the exponent 0 on.</param>
+    /// <param name="root">The root, as Refine returned it.</param>
+    /// <returns>The value. A part of it which may be nothing but rounding is 0.</returns>
+    public static Entity.Number.Complex ValueAt(IReadOnlyList<Entity> coefficients, Entity.Number.Complex root) => WithoutRounding(At(ValueOf(coefficients, root)), SizeOfTerms(coefficients, root).Multiply(SMALLEST_VALUE, CONTEXT));
+
+    /// <summary>
     /// Brings a number close to a root, and says how far away it may still be.
     /// </summary>
     private static KeyValuePair<Entity.Number.Complex, EDecimal>? CircleNextTo(Entity.Number.Complex number, IReadOnlyList<Entity> polynomial, IReadOnlyList<Entity> derivative)
@@ -89,8 +102,7 @@ public static class RootRefinement
                 return null;
 
             // The size of a number is the sum of both parts, which is up to 1.42 times its distance from 0:
-            var terms = polynomial.Reverse().Aggregate(EDecimal.Zero, (sum, coefficient) => sum.Multiply(SizeOf(number), CONTEXT).Add(SizeOf(At(coefficient)), CONTEXT));
-            var radius = SizeOf(value).Add(terms.Multiply(ROUNDING, CONTEXT), CONTEXT).Multiply(EDecimal.FromInt32(2 * derivative.Count), CONTEXT).Divide(SizeOf(slope), CONTEXT);
+            var radius = SizeOf(value).Add(SizeOfTerms(polynomial, number).Multiply(ROUNDING, CONTEXT), CONTEXT).Multiply(EDecimal.FromInt32(2 * derivative.Count), CONTEXT).Divide(SizeOf(slope), CONTEXT);
             if (IsCertain(number.RealPart.EDecimal, radius) && IsCertain(number.ImaginaryPart.EDecimal, radius) && radius.CompareTo(SizeOf(number).Multiply(TOLERANCE, CONTEXT)) <= 0)
                 return KeyValuePair.Create(number, radius);
 
@@ -104,6 +116,11 @@ public static class RootRefinement
     /// The value of a polynomial, with as few multiplications as possible.
     /// </summary>
     private static Entity ValueOf(IReadOnlyList<Entity> coefficients, Entity number) => coefficients.Reverse().Aggregate((sum, coefficient) => sum * number + coefficient);
+
+    /// <summary>
+    /// The sum of the sizes of all terms of a polynomial, which its value may be far smaller than.
+    /// </summary>
+    private static EDecimal SizeOfTerms(IReadOnlyList<Entity> coefficients, Entity.Number.Complex number) => coefficients.Reverse().Aggregate(EDecimal.Zero, (sum, coefficient) => sum.Multiply(SizeOf(number), CONTEXT).Add(SizeOf(At(coefficient)), CONTEXT));
 
     /// <summary>
     /// Whether a part of a number has its digits, or is nothing but rounding.

@@ -13,4 +13,9 @@ public sealed record Eigenvalue(string Text, string Latex, bool IsRootOf, int Mu
     /// The decimals, one for each root of a polynomial; empty for a whole number, with variables, and for a polynomial without formulas for its roots.
     /// </summary>
     public IReadOnlyList<string> Decimals { get; init; } = [];
+
+    /// <summary>
+    /// Independent eigenvectors which belong to the eigenvalue, or to each root of the polynomial, as many as there are; null when nobody asked for them.
+    /// </summary>
+    public IReadOnlyList<Eigenvector>? Vectors { get; init; }
 }

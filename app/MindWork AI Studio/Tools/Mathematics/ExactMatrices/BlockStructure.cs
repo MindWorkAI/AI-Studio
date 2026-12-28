@@ -41,4 +41,22 @@ public static class BlockStructure
 
         bool IsSameBlock(int row, int other) => isReachable[row, other] && isReachable[other, row];
     }
+
+    /// <summary>
+    /// Finds the rows which take part when a matrix is multiplied by a vector of one of its blocks, again and again.
+    /// </summary>
+    /// <param name="matrix">The matrix, with as many rows as columns.</param>
+    /// <param name="block">The rows of the block, counted from 0.</param>
+    /// <returns>The rows in their order. Next to those of the block, there are all rows of some earlier blocks. In every other row, such a product is 0.</returns>
+    public static int[] RowsReachedFrom(ExactMatrix matrix, IReadOnlyList<int> block)
+    {
+        var reached = new SortedSet<int>(block);
+        var open = new Queue<int>(block);
+        while (open.TryDequeue(out var column))
+            for (var row = 0; row < matrix.RowCount; row++)
+                if (!matrix[row, column].IsZero && reached.Add(row))
+                    open.Enqueue(row);
+
+        return [..reached];
+    }
 }

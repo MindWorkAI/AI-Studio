@@ -31,6 +31,23 @@ public sealed class BlockStructureTests
         Assert.That(string.Join("|", BlockStructure.BlocksOf(matrix).Select(block => string.Join(",", block))), Is.EqualTo(expected));
     }
 
+    /// <remarks>
+    /// A vector with nothing but zeros outside of a block, multiplied by the matrix again and again, has other entries only in these rows.
+    /// </remarks>
+    [TestCase("**|.*", "0", "0")]
+    [TestCase("**|.*", "1", "0,1")]
+    [TestCase("***|.**|..*", "1", "0,1")]
+    [TestCase("*.*|.*.|..*", "2", "0,2")]
+    [TestCase("**..|**..|..**|..**", "2,3", "2,3")]
+    [TestCase("**.*|**..|..**|..**", "2,3", "0,1,2,3")]
+    public void FindsTheRowsAVectorOfABlockReaches(string zeros, string block, string expected)
+    {
+        var rows = zeros.Split('|');
+        var matrix = ExactMatrix.Of(rows.Length, rows.Length, (row, column) => rows[row][column] == '.' ? ExactFraction.ZERO : ExactFraction.ONE);
+
+        Assert.That(string.Join(",", BlockStructure.RowsReachedFrom(matrix, [..block.Split(',').Select(int.Parse)])), Is.EqualTo(expected));
+    }
+
     [Test]
     public void NothingButZerosIsBelowTheBlocks()
     {

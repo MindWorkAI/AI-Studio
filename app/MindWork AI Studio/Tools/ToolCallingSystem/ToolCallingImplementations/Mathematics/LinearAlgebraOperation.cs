@@ -34,4 +34,5 @@ public enum LinearAlgebraOperation
 
     CHARACTERISTIC_POLYNOMIAL,
     EIGENVALUES,
+    EIGENVECTORS,
 }

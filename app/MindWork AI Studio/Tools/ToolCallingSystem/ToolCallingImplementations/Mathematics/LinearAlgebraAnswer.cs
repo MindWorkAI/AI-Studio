@@ -128,8 +128,11 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
             json["digits"] = isRounded ? Math.Min(result.Digits, MathLimits.ROUNDED_DIGITS) : result.Digits;
         }
 
-        if (result.Eigenvalues?.Any(eigenvalue => eigenvalue.Decimals.Count > 0) is true)
+        if (result.Eigenvalues?.Any(eigenvalue => eigenvalue.Decimals.Count > 0 || eigenvalue.Vectors?.Any(vector => vector.Decimals.Count > 0) is true) is true)
             json["digits"] = result.Digits;
+
+        if (result.IsDiagonalizable is not null)
+            json["diagonalizable"] = result.IsDiagonalizable;
 
         if (result.IsComplete is not null)
             json["complete"] = result.IsComplete;
@@ -166,6 +169,13 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
             json[eigenvalue.IsRootOf ? "decimals" : "decimal"] = eigenvalue.IsRootOf ? ArrayOf(eigenvalue.Decimals) : eigenvalue.Decimals[0];
 
         json["multiplicity"] = eigenvalue.Multiplicity;
+        if (eigenvalue.Vectors is not { } vectors)
+            return json;
+
+        json["eigenvectors"] = new JsonArray([..vectors.Select(vector => ArrayOf(vector.Entries))]);
+        if (vectors.Any(vector => vector.Decimals.Count > 0))
+            json["eigenvector_decimals"] = new JsonArray([..vectors.Select(vector => eigenvalue.IsRootOf ? new JsonArray([..vector.Decimals.Select(ArrayOf)]) : ArrayOf(vector.Decimals.FirstOrDefault(vector.Entries)))]);
+
         return json;
     }
 

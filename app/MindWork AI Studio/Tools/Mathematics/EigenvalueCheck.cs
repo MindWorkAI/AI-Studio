@@ -20,10 +20,6 @@ public sealed class EigenvalueCheck(SymbolicResultCheck check, DeterminantCheck 
 
     private static readonly Entity ZERO = Entity.Number.Integer.Zero;
 
-    private static readonly Entity ONE = Entity.Number.Integer.One;
-
-    private static readonly Entity.Number.Rational HALF = (Entity.Number.Rational)(ONE / 2).InnerSimplified;
-
     /// <summary>
     /// Checks all eigenvalues of a matrix.
     /// </summary>
@@ -78,49 +74,7 @@ public sealed class EigenvalueCheck(SymbolicResultCheck check, DeterminantCheck 
     /// </summary>
     private SymbolicVerification IsRoot(ExactEigenvalue eigenvalue, int number, MatrixSpectrum spectrum)
     {
-        if (IsProvedRoot(eigenvalue.Expression, eigenvalue.FactorAsMonic, spectrum.Variable))
-            return SymbolicVerification.PROVED;
-
-        return check.Holds(eigenvalue.FactorAsMonic.Substitute(spectrum.Variable, eigenvalue.Expression), ZERO, $"Eigenvalue {number}", "its value in the characteristic polynomial", "the expected one");
+        var value = eigenvalue.FactorAsMonic.Substitute(spectrum.Variable, eigenvalue.Expression);
+        return RootIdentity.IsProvedZero(value) ? SymbolicVerification.PROVED : check.Holds(value, ZERO, $"Eigenvalue {number}", "its value in the characteristic polynomial", "the expected one");
     }
-
-    /// <summary>
-    /// Proves that a value with a single square root, or with i, is a root of a polynomial.
-    /// </summary>
-    /// <remarks>
-    /// IdentityProver sees sqrt(33) as a value nobody knows anything about. So a variable u takes the place of the root, or of its
-    /// product with i. The value then is r + s*u, and the polynomial at this value has to be a multiple of u^2 - 33, whose other factor
-    /// is s^2 for a polynomial beginning with x^2. That is an identity of polynomials, and u = sqrt(33) makes it 0.
-    /// </remarks>
-    private static bool IsProvedRoot(Entity value, Entity polynomial, Entity.Variable variable)
-    {
-        Entity.Powf[] roots = [..value.Nodes.OfType<Entity.Powf>().Where(IsSquareRoot).Distinct()];
-        var isComplex = value.Nodes.Any(IsImaginary);
-        if (roots.Length > 1 || polynomial.Nodes.Any(node => IsImaginary(node) || node is Entity.Powf power && IsSquareRoot(power)))
-            return false;
-
-        HashSet<string> used = [..MathVariables.FreeIn(polynomial).Concat(MathVariables.FreeIn(value)).Select(name => name.Name)];
-        used.Add(variable.Name);
-        var root = MathS.Var(Enumerable.Range(1, used.Count + 1).Select(number => $"u_{number}").First(name => !used.Contains(name)));
-        used.Add(root.Name);
-        var imaginary = MathS.Var(Enumerable.Range(1, used.Count + 1).Select(number => $"u_{number}").First(name => !used.Contains(name)));
-
-        var written = value.Replace(node => node switch
-        {
-            Entity.Powf power when IsSquareRoot(power) => root,
-            Entity.Number.Complex number when IsImaginary(number) => number.RealPart + number.ImaginaryPart * imaginary,
-            _ => node,
-        });
-
-        var factor = At(ONE) - At(ZERO);
-        var unit = (roots.Length == 0 ? ONE : root) * (isComplex ? imaginary : ONE);
-        var square = (roots.Length == 0 ? ONE : roots[0].Base) * (isComplex ? -ONE : ONE);
-        return RationalIdentity.Decide(polynomial.Substitute(variable, written), MathS.Sqr(factor) * (MathS.Sqr(unit) - square)).Verdict is IdentityVerdict.PROVED;
-
-        Entity At(Entity number) => written.Substitute(root, number).Substitute(imaginary, number);
-    }
-
-    private static bool IsSquareRoot(Entity.Powf power) => HALF.Equals(power.Exponent.InnerSimplified);
-
-    private static bool IsImaginary(Entity node) => node is Entity.Number.Complex and not Entity.Number.Real;
 }

@@ -68,6 +68,25 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
     });
 
     /// <summary>
+    /// The vectors which span the null space of a matrix, one for each column without a pivot: 1 there, 0 in the others, and in the pivot columns what makes up for it.
+    /// </summary>
+    /// <param name="echelon">The reduced row echelon form of the matrix, as Divide returned it.</param>
+    /// <param name="pivotColumns">The column of each pivot, counted from 0.</param>
+    /// <returns>The vectors, one in each column.</returns>
+    public ExactMatrix NullSpaceOf(ExactMatrix echelon, IReadOnlyList<int> pivotColumns)
+    {
+        int[] others = [..Enumerable.Range(0, echelon.ColumnCount).Except(pivotColumns)];
+        var steps = pivotColumns.Select(KeyValuePair.Create).ToDictionary();
+        return ExactMatrix.Of(echelon.ColumnCount, others.Length, (row, column) =>
+        {
+            if (steps.TryGetValue(row, out var step))
+                return arithmetic.Fractions.Subtract(ExactFraction.ZERO, echelon[step, others[column]]);
+
+            return row == others[column] ? ExactFraction.ONE : ExactFraction.ZERO;
+        });
+    }
+
+    /// <summary>
     /// Computes the determinant of a matrix.
     /// </summary>
     /// <param name="matrix">The matrix, with as many rows as columns.</param>

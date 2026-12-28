@@ -80,6 +80,11 @@ public sealed record LinearAlgebraResult(LinearAlgebraShape Shape, string? Text,
     public bool? IsComplete { get; init; }
 
     /// <summary>
+    /// Whether a matrix has as many independent eigenvectors as rows, over the complex numbers; null for any other result.
+    /// </summary>
+    public bool? IsDiagonalizable { get; init; }
+
+    /// <summary>
     /// An angle in degrees, as a decimal; null for any other result, and for an angle without a decimal.
     /// </summary>
     public string? Degrees { get; init; }
