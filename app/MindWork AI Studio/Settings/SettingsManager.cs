@@ -29,7 +29,7 @@ public sealed class SettingsManager
     internal static readonly JsonSerializerOptions JSON_OPTIONS = new JsonSerializerOptions
     {
         WriteIndented = true,
-        Converters = { new TolerantEnumConverter() },
+        Converters = { new TolerantEnumConverter(), new CustomConfidenceSchemeConverter() },
         TypeInfoResolver = SettingsJsonContext.Default,
     }.AsReadOnly();
 

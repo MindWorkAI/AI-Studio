@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -8,7 +9,8 @@ namespace AIStudio.Settings;
 /// Tries to convert a JSON string to an enum value.
 /// </summary>
 /// <remarks>
-/// When the target enum value does not exist, the value will be the default value.
+/// When the target enum value does not exist, the value will be the one UnknownSettingsValues
+/// has for the enum, or else the default value.
 /// This converter handles enum values as property names and values.
 /// <br/><br/>
 /// We assume that enum names are in UPPER_SNAKE_CASE, and the JSON strings may be
@@ -21,47 +23,9 @@ public sealed class TolerantEnumConverter : JsonConverter<object>
     
     public override bool CanConvert(Type typeToConvert) => typeToConvert.IsEnum;
 
-    public override object? Read(ref Utf8JsonReader reader, Type enumType, JsonSerializerOptions options)
-    {
-        // Is this token a string?
-        if (reader.TokenType == JsonTokenType.String)
-        {
-            // Try to use that string as the name of the enum value:
-            var text = reader.GetString();
-            
-            // Convert the text to UPPER_SNAKE_CASE:
-            text = ConvertToUpperSnakeCase(text);
-            
-            // Try to parse the enum value:
-            if (EnumNames.TryParse(enumType, text, out var result))
-                return result;
-        }
+    public override object Read(ref Utf8JsonReader reader, Type enumType, JsonSerializerOptions options) => ReadName(ref reader, enumType, WhenUnknown(enumType));
 
-        // In any other case, we will return the default enum value:
-        LOG.LogWarning($"Cannot read '{reader.GetString()}' as '{enumType.Name}' enum; token type: {reader.TokenType}");
-        return Activator.CreateInstance(enumType);
-    }
-
-    public override object ReadAsPropertyName(ref Utf8JsonReader reader, Type enumType, JsonSerializerOptions options)
-    {
-        // Is this token a property name?
-        if (reader.TokenType == JsonTokenType.PropertyName)
-        {
-            // Try to use that property name as the name of the enum value:
-            var text = reader.GetString();
-            
-            // Convert the text to UPPER_SNAKE_CASE:
-            text = ConvertToUpperSnakeCase(text);
-            
-            // Try to parse the enum value:
-            if (EnumNames.TryParse(enumType, text, out var result))
-                return result;
-        }
-
-        // In any other case, we will return the default enum value:
-        LOG.LogWarning($"Cannot read '{reader.GetString()}' as '{enumType.Name}' enum; token type: {reader.TokenType}");
-        return Activator.CreateInstance(enumType)!;
-    }
+    public override object ReadAsPropertyName(ref Utf8JsonReader reader, Type enumType, JsonSerializerOptions options) => ReadName(ref reader, enumType, WhenUnknown(enumType));
 
     public override void Write(Utf8JsonWriter writer, object value, JsonSerializerOptions options)
     {
@@ -72,7 +36,45 @@ public sealed class TolerantEnumConverter : JsonConverter<object>
     {
         writer.WritePropertyName(value.ToString()!);
     }
-    
+
+    /// <summary>
+    /// Reads the current token, a text or the name of a property, as the name of an enum value.
+    /// </summary>
+    /// <param name="reader">The reader, which stays at the token.</param>
+    /// <param name="enumType">The enum type.</param>
+    /// <param name="whenUnknown">The value to use when the enum type has none with this name.</param>
+    /// <returns>The value with this name, or the one for unknown names.</returns>
+    internal static object ReadName(ref Utf8JsonReader reader, Type enumType, object whenUnknown)
+    {
+        if (TryReadName(ref reader, enumType, out var value))
+            return value;
+
+        LOG.LogWarning("Cannot read '{Name}' as '{Enumeration}' enum. Using '{WhenUnknown}' instead.", reader.GetString(), enumType.Name, whenUnknown);
+        return whenUnknown;
+    }
+
+    /// <summary>
+    /// Reads the current token, a text or the name of a property, as the name of an enum value.
+    /// </summary>
+    /// <param name="reader">The reader, which stays at the token.</param>
+    /// <param name="enumType">The enum type.</param>
+    /// <param name="value">The value with this name, or null when the enum type has none.</param>
+    /// <returns>True when the enum type has a value with this name.</returns>
+    /// <exception cref="JsonException">The token is neither a text nor the name of a property.</exception>
+    internal static bool TryReadName(ref Utf8JsonReader reader, Type enumType, [NotNullWhen(true)] out object? value)
+    {
+        //
+        // Anything else is no name at all. Such settings are damaged, so they must not be read, and then stored,
+        // with a value which nobody chose:
+        //
+        if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.PropertyName))
+            throw new JsonException($"Cannot read the token type '{reader.TokenType}' as '{enumType.Name}' enum.");
+
+        return EnumNames.TryParse(enumType, ConvertToUpperSnakeCase(reader.GetString()), out value);
+    }
+
+    private static object WhenUnknown(Type enumType) => UnknownSettingsValues.TryGet(enumType, out var value) ? value : Activator.CreateInstance(enumType)!;
+
     /// <summary>
     /// Converts a string to UPPER_SNAKE_CASE.
     /// </summary>

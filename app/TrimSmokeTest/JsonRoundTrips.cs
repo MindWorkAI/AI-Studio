@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using AIStudio.Assistants.VisualBriefing;
 using AIStudio.Chat;
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
@@ -61,7 +62,20 @@ public static class JsonRoundTrips
         chat.RequireRestrictions(restrictions);
 
         var failures = new List<string>();
-        AddUnreadableUnknownValue(failures);
+        AddLooserUnknownValue<ChatThread>("""{ "data_security": "FROM_A_NEWER_VERSION" }""", WorkspaceBehaviour.JSON_OPTIONS, value => value.DataSecurity is DataSourceSecurity.SELF_HOSTED, failures);
+        AddLooserUnknownValue<Data>(
+            """
+            {
+              "Confidence": { "GlobalMinimumConfidence": "FROM_A_NEWER_VERSION", "CustomConfidenceScheme": { "OPEN_AI": "FROM_A_NEWER_VERSION" } },
+              "Mailboxes": [ { "ConfidenceLevel": "FROM_A_NEWER_VERSION" } ]
+            }
+            """,
+            SettingsManager.JSON_OPTIONS,
+            value => value.Confidence.GlobalMinimumConfidence is ConfidenceLevel.HIGH
+                     && value.Confidence.CustomConfidenceScheme.GetValueOrDefault(LLMProviders.OPEN_AI) is ConfidenceLevel.UNTRUSTED
+                     && value.Mailboxes.Single().ConfidenceLevel is ConfidenceLevel.NONE,
+            failures);
+
         AddLoss(chat, WorkspaceBehaviour.JSON_OPTIONS, failures);
         AddLoss(new Data(), SettingsManager.JSON_OPTIONS, failures);
         AddLoss(new VisualBriefingManifest { Name = "Trim smoke test", Restrictions = restrictions }, VisualBriefingJson.Persistence, failures);
@@ -74,19 +88,19 @@ public static class JsonRoundTrips
     }
 
     /// <summary>
-    /// A chat of a newer version loads through a converter for each enumeration, which a published build has to keep.
+    /// Reads JSON with values which only a newer version knows. The converters behind them are ones which a published
+    /// build has to keep.
     /// </summary>
-    private static void AddUnreadableUnknownValue(List<string> failures)
+    private static void AddLooserUnknownValue<T>(string json, JsonSerializerOptions options, Func<T, bool> isStrict, List<string> failures)
     {
         try
         {
-            var chat = JsonSerializer.Deserialize<ChatThread>("""{ "data_security": "FROM_A_NEWER_VERSION" }""", WorkspaceBehaviour.JSON_OPTIONS);
-            if (chat?.DataSecurity is not DataSourceSecurity.SELF_HOSTED)
-                failures.Add($"{nameof(DataSourceSecurity)}: an unknown value of a chat counts as '{chat?.DataSecurity}' instead of the strictest one.");
+            if (JsonSerializer.Deserialize<T>(json, options) is not { } value || !isStrict(value))
+                failures.Add($"{typeof(T).Name}: an unknown value counts as another one than the strictest.");
         }
         catch (Exception exception) when (exception is NotSupportedException or InvalidOperationException or JsonException)
         {
-            failures.Add($"{nameof(DataSourceSecurity)}: {exception.Message}");
+            failures.Add($"{typeof(T).Name}: {exception.Message}");
         }
     }
 
