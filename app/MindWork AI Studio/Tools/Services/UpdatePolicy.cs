@@ -1,10 +1,11 @@
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 
 namespace AIStudio.Tools.Services;
 
-public sealed class UpdatePolicy(SettingsManager settingsManager, RuntimeInfoResponse runtimeInfo)
+public sealed class UpdatePolicy(SettingsManager settingsManager, RuntimeInfoResponse runtimeInfo, NewestInstalledVersion newestInstalledVersion)
 {
     public UpdatePolicyMode CurrentMode => settingsManager.ConfigurationData.App.UpdateInterval is UpdateInterval.DISABLE_UPDATES
         ? UpdatePolicyMode.ENTERPRISE_DISABLED
@@ -31,4 +32,31 @@ public sealed class UpdatePolicy(SettingsManager settingsManager, RuntimeInfoRes
         settingsManager.ConfigurationData.App.UpdateInterval is not UpdateInterval.NO_CHECK;
 
     public bool AllowsInstallations => this.CurrentMode is UpdatePolicyMode.SELF_UPDATE;
+
+    /// <summary>
+    /// Checks whether AI Studio only offers an update, although it is set to install updates by itself.
+    /// </summary>
+    /// <remarks>
+    /// Somebody may go back to an older version, because the newest one has a serious bug. The older
+    /// version must not install that version again a few seconds later, so it only offers whatever was
+    /// already installed on this computer. A newer version, such as the one with the fix, installs by
+    /// itself again.<br/><br/>
+    ///
+    /// When an organization locks the setting, its choice applies to every version: its IT takes care
+    /// of a faulty one. An editable default leaves the choice to the user, so it counts like a choice
+    /// of the user. A lock is only reliable once the plugins were loaded, cf.
+    /// <see cref="PluginFactory.WaitForFirstLoadAsync(CancellationToken)"/>.
+    /// </remarks>
+    /// <param name="offeredVersion">The version of the update.</param>
+    /// <returns>True when the user has to start the installation, although updates install by themselves.</returns>
+    public async Task<bool> HoldsBackAutomaticInstallationAsync(string offeredVersion)
+    {
+        if (settingsManager.ConfigurationData.App.UpdateInstallation is not UpdateInstallation.AUTOMATIC)
+            return false;
+
+        if (ManagedConfiguration.TryGet(x => x.App, x => x.UpdateInstallation, out var meta) && meta.IsLocked)
+            return false;
+
+        return await newestInstalledVersion.WasThisOrNewerInstalledAsync(offeredVersion);
+    }
 }

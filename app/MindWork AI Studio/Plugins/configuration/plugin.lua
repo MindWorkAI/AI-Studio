@@ -464,7 +464,18 @@ CONFIG["SETTINGS"] = {}
 
 -- Configure how updates are installed:
 -- Allowed values are: MANUAL, AUTOMATIC
+-- When somebody goes back to an older version of AI Studio, because the newest one has a serious
+-- bug, AUTOMATIC installs the newest one again. Until the bug is fixed, set MANUAL here, or
+-- NO_CHECK or DISABLE_UPDATES above.
 -- CONFIG["SETTINGS"]["DataApp.UpdateInstallation"] = "MANUAL"
+--
+-- Allow users to change locally how updates are installed.
+-- Allowed values are: true, false
+-- When set to true, the configured value becomes the organization default, but users can still
+-- choose the other one in the app settings. With AUTOMATIC, the older version then only offers a
+-- version which was already installed on the computer. AI Studio v26.12.1 and older install it
+-- again even then.
+-- CONFIG["SETTINGS"]["DataApp.UpdateInstallation.AllowUserOverride"] = true
 
 -- Configure the page that should be opened when AI Studio starts.
 -- Allowed values are: HOME, CHAT, ASSISTANTS, INFORMATION, PLUGINS, SUPPORTERS, SETTINGS

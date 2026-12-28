@@ -139,7 +139,11 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
             #endif
             // ReSharper restore RedundantAssignment
             
-            if (!isDevEnvironment && this.settingsManager.ConfigurationData.App.UpdateInstallation is UpdateInstallation.AUTOMATIC)
+            var isHeldBack = await this.updatePolicy.HoldsBackAutomaticInstallationAsync(response.NewVersion);
+            if (isHeldBack)
+                this.logger.LogInformation("AI Studio only offers the update to version {NewVersion}, because this version was already installed on this computer.", response.NewVersion);
+
+            if (!isDevEnvironment && !isHeldBack && this.settingsManager.ConfigurationData.App.UpdateInstallation is UpdateInstallation.AUTOMATIC)
             {
                 if (!this.updatePolicy.AllowsInstallations)
                     return;

@@ -271,7 +271,11 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
                     if (data is UpdateResponse updateResponse)
                     {
                         this.currentUpdateResponse = updateResponse;
-                        var message = string.Format(T("An update to version {0} is available."), updateResponse.NewVersion);
+                        var message = await this.UpdatePolicy.HoldsBackAutomaticInstallationAsync(updateResponse.NewVersion)
+                            ? T("An update to version {0} is available. AI Studio does not install it by itself, because this version was already installed on this computer or its installation failed.")
+                            : T("An update to version {0} is available.");
+
+                        message = string.Format(message, updateResponse.NewVersion);
                         this.Snackbar.Add(message, Severity.Info, config =>
                         {
                             config.Icon = AppIcons.APP_UPDATE;
