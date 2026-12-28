@@ -237,4 +237,14 @@ public static class MathLimits
     /// The size a simplified expression counts for at least, since a small one takes time as well.
     /// </summary>
     public const int MIN_RESULT_SIMPLIFICATION_SIZE = 20;
+
+    /// <summary>
+    /// The most products of single terms which one call computes with matrices, see ExactRing.
+    /// </summary>
+    /// <remarks>
+    /// Numbers need few of them: solving 20 equations with fractions takes about 10,000. With variables, their number
+    /// grows with that of the terms: on a Mac, inverting a matrix of 5 rows with 25 different variables takes 62
+    /// milliseconds, and one of 6 rows with 36 variables 3.1 million products and 1.8 seconds, for a result far too long.
+    /// </remarks>
+    public const int MAX_MATRIX_STEPS = 1_000_000;
 }
