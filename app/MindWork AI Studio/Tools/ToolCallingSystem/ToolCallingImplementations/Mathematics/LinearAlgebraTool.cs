@@ -317,7 +317,8 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
             question["norm_type"] = NORM_TYPES.First(pair => pair.Value == request.Norm).Key;
 
         var issues = new List<string>();
-        var realEntryTest = new RealEntryTest(new(), logger, token);
+        var doubtfulValues = new DoubtfulValues();
+        var realEntryTest = new RealEntryTest(doubtfulValues, logger, token);
         var domain = coefficients.All(realEntryTest.IsReal) && vectors.All(vector => vector.All(realEntryTest.IsReal)) ? Domain.Real : Domain.Complex;
         if (TakesRealEntriesOnly(request.Operation))
         {
@@ -328,7 +329,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
                 issues.Add("The variables stand for real numbers.");
         }
 
-        return new(operationName, question, Compute(request, new VectorAlgebra(domain, issues, logger, token), vectors, coefficients), [..request.Vectors.Select(vector => vector.Origin).OfType<StoredResultOrigin>().Distinct()], issues);
+        return new(operationName, question, Compute(request, new VectorAlgebra(domain, doubtfulValues, issues, logger, token), vectors, coefficients), [..request.Vectors.Select(vector => vector.Origin).OfType<StoredResultOrigin>().Distinct()], issues);
     }
 
     private static LinearAlgebraResult Compute(LinearAlgebraRequest request, VectorAlgebra algebra, IReadOnlyList<Entity>[] vectors, Entity[] coefficients) => request.Operation switch

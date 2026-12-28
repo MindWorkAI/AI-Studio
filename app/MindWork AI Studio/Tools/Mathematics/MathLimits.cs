@@ -256,6 +256,11 @@ public static class MathLimits
     /// <summary>
     /// The largest result with matrices, see ExpressionSize.
     /// </summary>
+    /// <remarks>
+    /// Checking the result takes the time, not computing it. On a Mac, all of it takes 1.4 seconds for the inverse of 10 rows with a
+    /// single variable everywhere, whose size is 21,100, and 1.7 seconds for that of 10 rows with pi, whose size is 11,300. The
+    /// slowest results within the limits hold values such as sin(1) which cancel each other, and take up to 6 seconds.
+    /// </remarks>
     public const int MAX_MATRIX_RESULT_SIZE = 25_000;
 
     /// <summary>

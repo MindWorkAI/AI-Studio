@@ -25,10 +25,11 @@ namespace AIStudio.Tools.Mathematics;
 /// computation of MathComputationService.
 /// </remarks>
 /// <param name="domain">Whether the variables stand for real or for complex numbers. Complex ones are needed as soon as an entry is not real.</param>
+/// <param name="doubtfulValues">Counts the values of the call which take many digits.</param>
 /// <param name="issues">The issues of the result.</param>
 /// <param name="logger">Hears about proofs which contradict the values of the expressions.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger logger, CancellationToken token)
+public sealed class VectorAlgebra(Domain domain, DoubtfulValues doubtfulValues, List<string> issues, ILogger logger, CancellationToken token)
 {
     /// <summary>
     /// The precision at which two forms of an angle are compared.
@@ -48,7 +49,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
 
     private readonly ResultSimplifier simplifier = new(token);
 
-    private readonly ResultDecimals decimals = new(issues, token);
+    private readonly ResultDecimals decimals = new(doubtfulValues, issues, token);
 
     private readonly List<Entity> partsOtherThanZero = [];
 

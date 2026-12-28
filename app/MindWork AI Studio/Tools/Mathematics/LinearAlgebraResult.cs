@@ -45,6 +45,16 @@ public sealed record LinearAlgebraResult(LinearAlgebraShape Shape, string? Text,
     public int Digits { get; init; }
 
     /// <summary>
+    /// The pivot columns of an echelon form, counted from 1; null for any other result.
+    /// </summary>
+    public IReadOnlyList<int>? PivotColumns { get; init; }
+
+    /// <summary>
+    /// How many vectors span the null space of a matrix, which are the columns of the result; null for any other result.
+    /// </summary>
+    public int? Dimension { get; init; }
+
+    /// <summary>
     /// An angle in degrees, as a decimal; null for any other result, and for an angle without a decimal.
     /// </summary>
     public string? Degrees { get; init; }

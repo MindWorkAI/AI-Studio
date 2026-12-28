@@ -58,6 +58,11 @@ public static class NumericEvaluator
     private static readonly int[] SIGN_PRECISIONS = [30, 100, 400];
 
     /// <summary>
+    /// How many zeros after the decimal point make a value, or a part of it, look like rounding at the first of these precisions.
+    /// </summary>
+    private const int DOUBTFUL_ZEROS = 15;
+
+    /// <summary>
     /// The digits added, step by step, until both parts of a complex number carry their digits.
     /// </summary>
     private static readonly int[] ADDED_DIGITS_OF_PARTS = [0, 100, 400];
@@ -164,7 +169,7 @@ public static class NumericEvaluator
         {
             certainDigits = 0;
             central = Entity.Number.Integer.Zero;
-            issues.Add(string.Create(CultureInfo.InvariantCulture, $"The value evaluates to 0 with {digits + GUARD_DIGITS + shift} digits, but the tool cannot show that it is exactly 0: a value too small for that many digits comes out as 0, too."));
+            issues.Add(DescribeZero(digits + GUARD_DIGITS + shift));
         }
         else if (certainDigits == 0)
             issues.Add(string.Create(CultureInfo.InvariantCulture, $"No digit of the value is certain: it lies within about {MathFormatting.FormatDecimal(MathFormatting.Distance(low, high), 2)} of the decimal."));
@@ -173,6 +178,39 @@ public static class NumericEvaluator
 
         return new(null, central, certainDigits, integrals.Count > 0, estimatedError, issues);
     }
+
+    /// <summary>
+    /// Evaluates one of many values, such as an entry of a matrix, and counts it when it takes many digits.
+    /// </summary>
+    /// <remarks>
+    /// A value which is 0, although no simplification shows it, costs the most: on a Mac, about 200 milliseconds with the most digits.
+    /// Here, 400 digits have to do for it, as for IsZero.
+    /// </remarks>
+    /// <param name="expression">The expression, without integrals.</param>
+    /// <param name="digits">How many significant digits are asked for.</param>
+    /// <param name="doubtfulValues">Counts the values which take many digits.</param>
+    /// <param name="token">The cancellation token of the computation.</param>
+    /// <returns>The value with its certain digits.</returns>
+    /// <exception cref="MathComputationException">The expression has no numeric value, or the call has too many values which take many digits.</exception>
+    public static NumericValue Evaluate(Entity expression, int digits, DoubtfulValues doubtfulValues, CancellationToken token)
+    {
+        if (IsExactArithmetic(expression) || !expression.EvaluableNumerical)
+            return Evaluate(expression, digits, token);
+
+        // A value far below its terms, or a part of a complex number far below the other one, may be nothing but rounding:
+        var value = EvaluateAt(expression, SIGN_PRECISIONS[0]);
+        if (IsZero(value) || LeadingZerosOf(value) >= DOUBTFUL_ZEROS)
+        {
+            if (IsZero(expression, doubtfulValues))
+                return new(null, Entity.Number.Integer.Zero, 0, false, null, [DescribeZero(SIGN_PRECISIONS[^1])]);
+        }
+        else if (Math.Abs(LeadingZerosOf(value.RealPart) - LeadingZerosOf(value.ImaginaryPart)) >= DOUBTFUL_ZEROS && !value.RealPart.EDecimal.IsZero && !value.ImaginaryPart.EDecimal.IsZero)
+            doubtfulValues.Count();
+
+        return Evaluate(expression, digits, token);
+    }
+
+    private static string DescribeZero(int precision) => string.Create(CultureInfo.InvariantCulture, $"The value evaluates to 0 with {precision} digits, but the tool cannot show that it is exactly 0: a value too small for that many digits comes out as 0, too.");
 
     private static void RefuseWhatIsNoNumber(Entity expression)
     {

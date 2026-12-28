@@ -17,15 +17,16 @@ namespace AIStudio.Tools.Mathematics;
 /// Make one for each call of a tool, and call it inside a computation of MathComputationService.
 /// </remarks>
 /// <param name="arithmetic">The arithmetic the fractions belong to.</param>
+/// <param name="doubtfulValues">Counts the values of the call which take many digits.</param>
 /// <param name="issues">The issues of the result.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-public sealed class MatrixResultWriter(ExactArithmetic arithmetic, List<string> issues, CancellationToken token)
+public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValues doubtfulValues, List<string> issues, CancellationToken token)
 {
     private static readonly Entity ZERO = Entity.Number.Integer.Zero;
 
     private readonly ResultSimplifier simplifier = new(token);
 
-    private readonly ResultDecimals decimals = new(issues, token);
+    private readonly ResultDecimals decimals = new(doubtfulValues, issues, token);
 
     /// <summary>
     /// Writes the entries of a matrix as expressions.
@@ -52,6 +53,28 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, List<string> 
     }
 
     /// <summary>
+    /// Looks for a simpler form of a value which formulas are a part of, such as 1 for cos(t)^2 + sin(t)^2.
+    /// </summary>
+    /// <remarks>
+    /// The entries of an inverse get shorter when they are divided by it, and a value which turns out to be a number needs no
+    /// condition.
+    /// </remarks>
+    /// <param name="value">The value.</param>
+    /// <returns>The simpler form when there is one which is equal for sure, and otherwise the same value.</returns>
+    /// <exception cref="MathComputationException">Nothing decides whether the two are equal.</exception>
+    public ExactFraction Simplify(ExactPolynomial value)
+    {
+        var fraction = ExactFraction.Of(value);
+        var written = arithmetic.Writer.Write(value);
+        var simplified = this.SimplifyFormulas(fraction, written);
+        if (ReferenceEquals(simplified, written))
+            return fraction;
+
+        var read = arithmetic.Reader.Read(simplified);
+        return arithmetic.ZeroTest.IsZero(arithmetic.Fractions.Subtract(fraction, read).Numerator) ? read : fraction;
+    }
+
+    /// <summary>
     /// Writes a result without its decimals, and without anything known about whether it is right.
     /// </summary>
     /// <param name="result">The result. A number is a matrix with a single entry, and a vector one with a single column.</param>
@@ -71,7 +94,7 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, List<string> 
 
         var text = TextOf(texts, shape, result.ColumnCount);
         var latex = LatexOf([..result.Entries.Select(entry => entry.Latexize())], shape, result.ColumnCount);
-        return new(shape, text.Length > MathLimits.MAX_RESULT_LENGTH ? null : text, latex.Length > MathLimits.MAX_RESULT_LENGTH ? null : latex, SymbolicVerification.NOT_POSSIBLE)
+        return new(shape, text?.Length > MathLimits.MAX_RESULT_LENGTH ? null : text, latex?.Length > MathLimits.MAX_RESULT_LENGTH ? null : latex, SymbolicVerification.NOT_POSSIBLE)
         {
             Entries = shape is LinearAlgebraShape.NUMBER ? [] : result.Entries,
             ColumnCount = result.ColumnCount,
@@ -115,9 +138,17 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, List<string> 
     private Entity WriteEntry(ExactFraction value)
     {
         var written = arithmetic.Writer.Write(value);
-        if (value.Denominator.Integer is not null && value.Numerator.Terms.Count <= 1)
-            return written;
+        return value.Denominator.Integer is not null && value.Numerator.Terms.Count <= 1 ? written : this.SimplifyFormulas(value, written);
+    }
 
+    /// <summary>
+    /// Simplifies a value which formulas with variables are a part of.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="written">The value as an expression.</param>
+    /// <returns>The simplified expression, or the same one when it is no shorter, or when there is nothing to simplify.</returns>
+    private Entity SimplifyFormulas(ExactFraction value, Entity written)
+    {
         HashSet<ExactUnknownKind> kinds = [..value.Numerator.Unknowns.Concat(value.Denominator.Unknowns).Select(unknown => arithmetic.Ring.Unknowns[unknown].Kind)];
         if (!kinds.Contains(ExactUnknownKind.FUNCTION) || kinds.Contains(ExactUnknownKind.NUMBER))
             return written;
@@ -147,14 +178,20 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, List<string> 
         return conditions.Count == 0 ? null : conditions.Aggregate((all, one) => new Entity.Andf(all, one));
     }
 
-    private static string TextOf(string[] entries, LinearAlgebraShape shape, int columnCount) => shape switch
+    private static string? TextOf(string[] entries, LinearAlgebraShape shape, int columnCount) => shape switch
     {
         LinearAlgebraShape.MATRIX => MathFormatting.ToListText(entries.Chunk(columnCount).Select(MathFormatting.ToListText)),
         LinearAlgebraShape.VECTOR => MathFormatting.ToListText(entries),
-        _ => entries[0],
+        LinearAlgebraShape.NUMBER => entries[0],
+        _ => null,
     };
 
-    private static string LatexOf(string[] entries, LinearAlgebraShape shape, int columnCount) => shape is LinearAlgebraShape.NUMBER ? entries[0] : MathFormatting.ToMatrixLatex(entries.Chunk(columnCount));
+    private static string? LatexOf(string[] entries, LinearAlgebraShape shape, int columnCount) => shape switch
+    {
+        LinearAlgebraShape.MATRIX or LinearAlgebraShape.VECTOR => MathFormatting.ToMatrixLatex(entries.Chunk(columnCount)),
+        LinearAlgebraShape.NUMBER => entries[0],
+        _ => null,
+    };
 
     private static void RefuseLargeResult(long size)
     {

@@ -23,11 +23,11 @@ public sealed class MatrixAlgebraTests
     public void ForgetTheIssues() => this.issues.Clear();
 
     /// <summary>
-    /// Reads matrices whose rows are separated by bars and whose entries by semicolons, and computes with them.
+    /// Reads matrices and computes with them.
     /// </summary>
     private async Task<LinearAlgebraResult> Compute(Func<MatrixAlgebra, IReadOnlyList<IReadOnlyList<Entity>>[], LinearAlgebraResult> compute, params string[] matrices) => await SERVICE.ComputeAsync(token =>
     {
-        IReadOnlyList<IReadOnlyList<Entity>>[] read = [..matrices.Select(matrix => (IReadOnlyList<IReadOnlyList<Entity>>)[..matrix.Split('|').Select(row => (IReadOnlyList<Entity>)[..row.Split(';').Select(entry => VectorEntryReader.Read(entry, "matrix"))])])];
+        IReadOnlyList<IReadOnlyList<Entity>>[] read = [..matrices.Select(MatrixTexts.Read)];
         var doubtfulValues = new DoubtfulValues();
         var realEntryTest = new RealEntryTest(doubtfulValues, NullLogger.Instance, token);
         var domain = read.All(matrix => matrix.All(row => row.All(realEntryTest.IsReal))) ? Domain.Real : Domain.Complex;
@@ -35,10 +35,6 @@ public sealed class MatrixAlgebraTests
     });
 
     private async Task<string> Refusal(Func<MatrixAlgebra, IReadOnlyList<IReadOnlyList<Entity>>[], LinearAlgebraResult> compute, params string[] matrices) => (await Assert.ThrowsAsync<MathComputationException>(() => this.Compute(compute, matrices)))!.Message;
-
-    private static string Matrix(int rows, int columns, Func<int, int, string> entry) => string.Join('|', Enumerable.Range(0, rows).Select(row => string.Join(';', Enumerable.Range(0, columns).Select(column => entry(row, column)))));
-
-    private static string Number(int number) => number.ToString(CultureInfo.InvariantCulture);
 
     [Test]
     public async Task AddsSubtractsAndScalesMatrices()
@@ -106,7 +102,122 @@ public sealed class MatrixAlgebraTests
             Assert.That(transposed.ColumnCount, Is.EqualTo(2));
             Assert.That(trace.Shape, Is.EqualTo(LinearAlgebraShape.NUMBER));
             Assert.That(trace.Entries, Is.Empty);
-            Assert.That(trace.Decimals, Is.EqualTo(new[] { "1.91421356237310" }).Or.EqualTo(new[] { "1.9142135623731" }));
+            Assert.That(trace.Decimals, Is.EqualTo(new[] { "1.9142135623731" }));
+        }
+    }
+
+    [TestCase("1;2|3;4", "-2", SymbolicVerification.PROVED)]
+    [TestCase("1;2|2;4", "0", SymbolicVerification.PROVED)]
+    [TestCase("7", "7", SymbolicVerification.PROVED)]
+    [TestCase("a;b|c;d", "a * d - b * c", SymbolicVerification.PROVED)]
+    [TestCase("a-x;1|1;a-x", "a ^ 2 - 2 * a * x + x ^ 2 - 1", SymbolicVerification.PROVED)]
+    [TestCase("sqrt(2);1|1;sqrt(2)", "1", SymbolicVerification.PASSED)]
+    [TestCase("i;1|1;i", "-2", SymbolicVerification.PASSED)]
+    [TestCase("1/t;1|0;t", "1", SymbolicVerification.PROVED)]
+    [TestCase("cos(t);-sin(t)|sin(t);cos(t)", "1", SymbolicVerification.PASSED)]
+    [TestCase("2;1;0;0;0|1;2;1;0;0|0;1;2;1;0|0;0;1;2;1|0;0;0;1;2", "6", SymbolicVerification.PROVED)]
+    [TestCase("sqrt(2);1;0;0;0|1;sqrt(2);1;0;0|0;1;sqrt(2);1;0|0;0;1;sqrt(2);1|0;0;0;1;sqrt(2)", "-sqrt(2)", SymbolicVerification.PASSED)]
+    [TestCase("x;1;0;0;0|1;x;1;0;0|0;1;x;1;0|0;0;1;x;1|0;0;0;1;x", "x ^ 5 - 4 * x ^ 3 + 3 * x", SymbolicVerification.PASSED)]
+    [TestCase("i;1;0;0;0|1;i;1;0;0|0;1;i;1;0|0;0;1;i;1|0;0;0;1;i", "8 * i", SymbolicVerification.PASSED)]
+    public async Task ComputesDeterminants(string matrix, string expected, SymbolicVerification verification)
+    {
+        var result = await this.Compute((algebra, matrices) => algebra.Determinant(matrices[0]), matrix);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Shape, Is.EqualTo(LinearAlgebraShape.NUMBER));
+            Assert.That(result.Text, Is.EqualTo(expected));
+            Assert.That(result.Verification, Is.EqualTo(verification));
+            Assert.That(result.Condition?.Stringize(), matrix.Contains("1/t", StringComparison.Ordinal) ? Is.EqualTo("not t = 0") : Is.Null);
+            Assert.That(this.issues, Is.Empty);
+        }
+    }
+
+    [TestCase("2;1|1;2", "[[2/3, -1/3], [-1/3, 2/3]]", null, SymbolicVerification.PROVED)]
+    [TestCase("4", "[[1/4]]", null, SymbolicVerification.PROVED)]
+    [TestCase("t;1|1;t", "[[t / (t ^ 2 - 1), -1 / (t ^ 2 - 1)], [-1 / (t ^ 2 - 1), t / (t ^ 2 - 1)]]", "not (t + 1) * (t - 1) = 0", SymbolicVerification.PROVED)]
+    [TestCase("cos(t);-sin(t)|sin(t);cos(t)", "[[cos(t), sin(t)], [-sin(t), cos(t)]]", null, SymbolicVerification.PASSED)]
+    [TestCase("cos(pi/3);-sin(pi/3)|sin(pi/3);cos(pi/3)", "[[1/2, sqrt(3) / 2], [-sqrt(3) / 2, 1/2]]", null, SymbolicVerification.PASSED)]
+    [TestCase("1;sqrt(2)|sqrt(2);1", "[[-1, sqrt(2)], [sqrt(2), -1]]", null, SymbolicVerification.PASSED)]
+    [TestCase("1;i|0;2", "[[1, -i / 2], [0, 1/2]]", null, SymbolicVerification.PROVED)]
+    public async Task InvertsMatrices(string matrix, string expected, string? condition, SymbolicVerification verification)
+    {
+        var result = await this.Compute((algebra, matrices) => algebra.Invert(matrices[0]), matrix);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Text, Is.EqualTo(expected));
+            Assert.That(result.Condition?.Stringize(), Is.EqualTo(condition));
+            Assert.That(result.Verification, Is.EqualTo(verification));
+            Assert.That(this.issues, condition is null ? Is.Empty : Is.EqualTo(new[] { "For values which violate the condition, the matrix has no inverse." }));
+        }
+    }
+
+    [Test]
+    public async Task InvertsAMatrixWithATinyPivot()
+    {
+        // The library behind the tool takes the determinant for 0, see AngouriMathMatrixBehaviorTests:
+        var result = await this.Compute((algebra, matrices) => algebra.Invert(matrices[0]), "sqrt(2);1|2;sqrt(2) + sin(1/10^20)");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Verification, Is.EqualTo(SymbolicVerification.PASSED));
+            Assert.That(result.RoundedDecimals, Is.EqualTo(new[] { "100000000000000000000", "-70710000000000000000", "-141400000000000000000", "100000000000000000000" }));
+        }
+    }
+
+    [Test]
+    public async Task RefusesToInvertASingularMatrix()
+    {
+        var numbers = await this.Refusal((algebra, matrices) => algebra.Invert(matrices[0]), "1;2|2;4");
+        var variables = await this.Refusal((algebra, matrices) => algebra.Invert(matrices[0]), "a;b|2*a;2*b");
+        var digits = await this.Refusal((algebra, matrices) => algebra.Invert(matrices[0]), "sin(1)^2 + cos(1)^2;1|1;1");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(numbers, Is.EqualTo("The matrix has no inverse: its determinant is 0."));
+            Assert.That(variables, Is.EqualTo("The matrix has no inverse: its determinant is 0."));
+            Assert.That(digits, Does.StartWith("The tool finds no inverse of the matrix"));
+        }
+    }
+
+    [Test]
+    public async Task RaisesAMatrixToANegativePower()
+    {
+        var fibonacci = await this.Compute((algebra, matrices) => algebra.Power(matrices[0], -10), "1;1|1;0");
+        var first = await this.Compute((algebra, matrices) => algebra.Power(matrices[0], -1), "2;1|1;2");
+        var condition = await this.Compute((algebra, matrices) => algebra.Power(matrices[0], -2), "t;0|0;1");
+        var refusal = await this.Refusal((algebra, matrices) => algebra.Power(matrices[0], -3), "1;2|2;4");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fibonacci.Text, Is.EqualTo("[[34, -55], [-55, 89]]"));
+            Assert.That(fibonacci.Verification, Is.EqualTo(SymbolicVerification.PROVED));
+            Assert.That(first.Text, Is.EqualTo("[[2/3, -1/3], [-1/3, 2/3]]"));
+            Assert.That(condition.Text, Is.EqualTo("[[1 / t ^ 2, 0], [0, 1]]"));
+            Assert.That(condition.Condition?.Stringize(), Is.EqualTo("not t = 0"));
+            Assert.That(refusal, Is.EqualTo("The matrix has no inverse: its determinant is 0."));
+        }
+    }
+
+    /// <summary>
+    /// Matrices with a fixed pattern of random numbers, as large as the limits allow. The check of the tool confirms each of them.
+    /// </summary>
+    [TestCase(20, "")]
+    [TestCase(10, "sqrt(2)")]
+    [TestCase(10, "pi")]
+    [TestCase(10, "x")]
+    public async Task InvertsMatricesAsLargeAsTheLimits(int size, string factor)
+    {
+        var random = new Random(size + factor.Length);
+        var matrix = MatrixTexts.Of(size, size, (row, column) =>
+        {
+            var number = random.Next(-9, 10).ToString(CultureInfo.InvariantCulture);
+            return factor is "" || (factor is "x" && row != column) ? number : $"{number} + {factor}";
+        });
+
+        var inverse = await this.Compute((algebra, matrices) => algebra.Invert(matrices[0]), matrix);
+        var determinant = await this.Compute((algebra, matrices) => algebra.Determinant(matrices[0]), matrix);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(inverse.Verification, factor is "" ? Is.EqualTo(SymbolicVerification.PROVED) : Is.AnyOf(SymbolicVerification.PASSED, SymbolicVerification.PROVED));
+            Assert.That(inverse.Entries, Has.Count.EqualTo(size * size));
+            Assert.That(determinant.Verification, factor is "" ? Is.EqualTo(SymbolicVerification.PROVED) : Is.EqualTo(SymbolicVerification.PASSED));
         }
     }
 
@@ -129,7 +240,7 @@ public sealed class MatrixAlgebraTests
     [Test]
     public async Task ChecksOnlySomeEntriesOfAPowerWithManySteps()
     {
-        var result = await this.Compute((algebra, matrices) => algebra.Power(matrices[0], 100), Matrix(10, 10, (row, column) => Number((row * column + 3) % 7 - 3)));
+        var result = await this.Compute((algebra, matrices) => algebra.Power(matrices[0], 100), MatrixTexts.OfIntegers(10, 10, (row, column) => (row * column + 3) % 7 - 3));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Verification, Is.EqualTo(SymbolicVerification.PASSED));
@@ -165,10 +276,10 @@ public sealed class MatrixAlgebraTests
     [Test]
     public async Task RefusesMatricesBeyondTheLimitOfTheirEntries()
     {
-        var numbers = await this.Refusal((algebra, matrices) => algebra.Transpose(matrices[0]), Matrix(2, 21, (_, column) => Number(column)));
-        var roots = await this.Refusal((algebra, matrices) => algebra.Transpose(matrices[0]), Matrix(11, 2, (row, _) => row == 10 ? "sqrt(2)" : "1"));
-        var variables = await this.Refusal((algebra, matrices) => algebra.Transpose(matrices[0]), Matrix(11, 11, (row, column) => row == column ? "x" : "1"));
-        var allowed = await this.Compute((algebra, matrices) => algebra.Transpose(matrices[0]), Matrix(20, 20, (row, column) => Number(row - column)));
+        var numbers = await this.Refusal((algebra, matrices) => algebra.Transpose(matrices[0]), MatrixTexts.OfIntegers(2, 21, (_, column) => column));
+        var roots = await this.Refusal((algebra, matrices) => algebra.Transpose(matrices[0]), MatrixTexts.Of(11, 2, (row, _) => row == 10 ? "sqrt(2)" : "1"));
+        var variables = await this.Refusal((algebra, matrices) => algebra.Transpose(matrices[0]), MatrixTexts.Of(11, 11, (row, column) => row == column ? "x" : "1"));
+        var allowed = await this.Compute((algebra, matrices) => algebra.Transpose(matrices[0]), MatrixTexts.OfIntegers(20, 20, (row, column) => row - column));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(numbers, Is.EqualTo("The matrix has 2 rows and 21 columns, but the tool computes exactly with at most 20 rows and columns when every entry is a fraction."));
@@ -190,7 +301,7 @@ public sealed class MatrixAlgebraTests
     public async Task LeavesOutTheTextOfALongMatrix()
     {
         var entry = $"1{new string('0', 99)}";
-        var result = await this.Compute((algebra, matrices) => algebra.Transpose(matrices[0]), Matrix(15, 15, (_, _) => entry));
+        var result = await this.Compute((algebra, matrices) => algebra.Transpose(matrices[0]), MatrixTexts.Of(15, 15, (_, _) => entry));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Text, Is.Null, "15 * 15 entries with 100 digits have more characters than MathLimits.MAX_RESULT_LENGTH.");

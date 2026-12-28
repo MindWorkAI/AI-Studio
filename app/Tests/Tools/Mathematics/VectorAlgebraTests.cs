@@ -28,9 +28,10 @@ public sealed class VectorAlgebraTests
     private async Task<LinearAlgebraResult> Compute(Func<VectorAlgebra, IReadOnlyList<Entity>[], LinearAlgebraResult> compute, params string[] vectors) => await SERVICE.ComputeAsync(token =>
     {
         IReadOnlyList<Entity>[] read = [..vectors.Select(vector => (IReadOnlyList<Entity>)[..vector.Split(';').Select(entry => VectorEntryReader.Read(entry, "vectors"))])];
-        var realEntryTest = new RealEntryTest(new(), NullLogger.Instance, token);
+        var doubtfulValues = new DoubtfulValues();
+        var realEntryTest = new RealEntryTest(doubtfulValues, NullLogger.Instance, token);
         var domain = read.All(vector => vector.All(realEntryTest.IsReal)) ? Domain.Real : Domain.Complex;
-        return compute(new(domain, this.issues, NullLogger.Instance, token), read);
+        return compute(new(domain, doubtfulValues, this.issues, NullLogger.Instance, token), read);
     });
 
     private async Task<string> Refusal(Func<VectorAlgebra, IReadOnlyList<Entity>[], LinearAlgebraResult> compute, params string[] vectors) => (await Assert.ThrowsAsync<MathComputationException>(() => this.Compute(compute, vectors)))!.Message;

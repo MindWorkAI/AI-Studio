@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using AIStudio.Tools.Mathematics;
 
 using AngouriMath;
@@ -27,8 +29,34 @@ public sealed class ResultDecimalsTests
     private async Task<DecimalTexts> Decimals(params string[] values) => await SERVICE.ComputeAsync(token =>
     {
         Entity[] read = [..values.Select(value => MathExpressionReader.Read(value, "expression"))];
-        return new ResultDecimals(this.issues, token).Of(read, index => $"Entry {index + 1}");
+        return new ResultDecimals(new(), this.issues, token).Of(read, index => $"Entry {index + 1}");
     });
+
+    [Test]
+    public async Task GivesNoDecimalsWhenTooManyValuesTakeManyDigits()
+    {
+        // Each value is a different one, and 0 only by its digits:
+        var decimals = await this.Decimals([..Enumerable.Range(1, MathLimits.MAX_DOUBTFUL_VALUES + 1).Select(number => string.Create(CultureInfo.InvariantCulture, $"e^(i*{number}) * e^(-i*{number}) - 1"))]);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decimals.Texts, Is.Empty);
+            Assert.That(decimals.RoundedTexts, Is.Empty);
+            Assert.That(this.issues, Has.Count.EqualTo(1));
+            Assert.That(this.issues[0], Does.StartWith($"The result comes without decimals, since more than {MathLimits.MAX_DOUBTFUL_VALUES} values"));
+        }
+    }
+
+    [Test]
+    public async Task TellsATinyValueFromZero()
+    {
+        var decimals = await this.Decimals("sin(1/10^300)", "1 + sin(1/10^20)*i", "e^(i*1) * e^(-i*1) - 1");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decimals.RoundedTexts, Is.EqualTo(new[] { "1e-300", "1 + 1e-20i", "0" }));
+            Assert.That(this.issues, Has.Count.EqualTo(1));
+            Assert.That(this.issues[0], Does.StartWith("Entry 3: The value evaluates to 0 with 400 digits, but the tool cannot show that it is exactly 0"));
+        }
+    }
 
     [Test]
     public async Task RoundsBothDecimalsFromTheSameValue()
