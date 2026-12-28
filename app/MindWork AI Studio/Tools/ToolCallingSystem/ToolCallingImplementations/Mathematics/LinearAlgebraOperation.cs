@@ -31,4 +31,6 @@ public enum LinearAlgebraOperation
     RANK,
     NULL_SPACE,
     SOLVE_LINEAR_SYSTEM,
+
+    CHARACTERISTIC_POLYNOMIAL,
 }

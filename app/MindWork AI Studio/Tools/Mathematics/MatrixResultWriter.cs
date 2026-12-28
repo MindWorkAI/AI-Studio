@@ -53,6 +53,43 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
     }
 
     /// <summary>
+    /// Writes a polynomial by the powers of its variable, such as x^2 - (a + d) * x + a * d - b * c.
+    /// </summary>
+    /// <param name="polynomial">The polynomial, whose denominator does not contain the variable.</param>
+    /// <param name="unknown">The position of the variable in the ring.</param>
+    /// <returns>The expression.</returns>
+    /// <exception cref="MathComputationException">The expression is too large.</exception>
+    public Entity WritePolynomial(ExactFraction polynomial, int unknown)
+    {
+        RefuseLargeResult((long)polynomial.Numerator.Terms.Count + polynomial.Denominator.Terms.Count);
+
+        Entity? sum = null;
+        var size = 0L;
+        var coefficients = polynomial.Numerator.CoefficientsOf(unknown);
+        for (var exponent = coefficients.Count - 1; exponent >= 0; exponent--)
+        {
+            token.ThrowIfCancellationRequested();
+            var coefficient = arithmetic.Cancellation.Cancel(arithmetic.Fractions.Of(coefficients[exponent], polynomial.Denominator));
+            var isSubtracted = sum is not null && ExactWriter.IsNegativeThroughout(coefficient.Numerator);
+            var written = this.WriteEntry(isSubtracted ? coefficient with { Numerator = coefficient.Numerator.Negated() } : coefficient);
+            if (written.Equals(ZERO))
+                continue;
+
+            size += ExpressionSize.Of(written);
+            RefuseLargeResult(size);
+            if (exponent > 0)
+            {
+                var power = ExactWriter.Write(arithmetic.Ring.Unknowns[unknown], exponent);
+                written = written.Equals(Entity.Number.Integer.One) ? power : written * power;
+            }
+
+            sum = sum is null ? written : isSubtracted ? sum - written : sum + written;
+        }
+
+        return sum ?? ZERO;
+    }
+
+    /// <summary>
     /// Looks for a simpler form of a value which formulas are a part of, such as 1 for cos(t)^2 + sin(t)^2.
     /// </summary>
     /// <remarks>

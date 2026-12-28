@@ -67,6 +67,7 @@ internal static class LinearAlgebraArguments
         ["rank"] = LinearAlgebraOperation.RANK,
         ["null_space"] = LinearAlgebraOperation.NULL_SPACE,
         ["solve_linear_system"] = LinearAlgebraOperation.SOLVE_LINEAR_SYSTEM,
+        ["characteristic_polynomial"] = LinearAlgebraOperation.CHARACTERISTIC_POLYNOMIAL,
     };
 
     private static readonly Dictionary<string, VectorNorm> NORM_TYPES = new(StringComparer.Ordinal)

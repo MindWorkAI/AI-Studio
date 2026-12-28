@@ -316,6 +316,15 @@ public static class MathLimits
     public const int MAX_MATRIX_DIGITS = 5_000;
 
     /// <summary>
+    /// The most work for proving a characteristic polynomial, see DeterminantCheck: the fourth power of the number of rows times the digits of its longest number.
+    /// </summary>
+    /// <remarks>
+    /// Beyond it, the polynomial is compared at a few points only. On a Mac, the proof takes about a second at this limit, as for 20 rows of
+    /// fractions with two digits, or of integers with 40.
+    /// </remarks>
+    public const int MAX_POLYNOMIAL_PROOF_WORK = 140_000_000;
+
+    /// <summary>
     /// The largest exponent of a power within an entry of a matrix, see ExactReader.
     /// </summary>
     public const int MAX_MATRIX_ENTRY_EXPONENT = 10_000;

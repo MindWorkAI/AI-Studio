@@ -101,6 +101,9 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
         if (stored is not null && this.storedEntries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
             allIssues.Add(string.Create(CultureInfo.InvariantCulture, $"The stored result {stored.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no tool can compute with it."));
 
+        if (result.PolynomialVariable is not null)
+            json["polynomial_variable"] = result.PolynomialVariable;
+
         if (result.FreeParameters is { Count: > 0 } freeParameters)
             json["free_parameters"] = ArrayOf(freeParameters);
 

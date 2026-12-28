@@ -82,7 +82,11 @@ public sealed class ExactWriter(ExactRing ring)
         return whole.Equals(Entity.Number.Integer.One) ? powerBase : MathS.Pow(powerBase, whole);
     }
 
-    private static bool IsNegativeThroughout(ExactPolynomial value) => value.Terms.Values.All(coefficient => coefficient.Sign < 0);
+    /// <summary>
+    /// Whether the minus sign of a value can stand in front of it, since all of its terms have one.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    internal static bool IsNegativeThroughout(ExactPolynomial value) => value.Terms.Values.All(coefficient => coefficient.Sign < 0);
 
     private Entity Write(ExactPolynomial value, BigInteger divisor, bool withPlaceholders)
     {
@@ -143,7 +147,10 @@ public sealed class ExactWriter(ExactRing ring)
     /// <remarks>
     /// The fraction is reduced here, since reducing it with ERational takes minutes for a large one.
     /// </remarks>
-    private static Entity.Number.Rational NumberOf(BigInteger numerator, BigInteger denominator)
+    /// <param name="numerator">The numerator.</param>
+    /// <param name="denominator">The denominator, greater than 0.</param>
+    /// <returns>The number.</returns>
+    internal static Entity.Number.Rational NumberOf(BigInteger numerator, BigInteger denominator)
     {
         if (numerator.IsZero)
             return Entity.Number.Integer.Zero;

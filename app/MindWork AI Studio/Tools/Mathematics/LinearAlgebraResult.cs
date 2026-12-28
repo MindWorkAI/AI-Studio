@@ -65,6 +65,11 @@ public sealed record LinearAlgebraResult(LinearAlgebraShape Shape, string? Text,
     public IReadOnlyList<string>? FreeParameters { get; init; }
 
     /// <summary>
+    /// The variable of a characteristic polynomial, which no entry of the matrix uses; null for any other result.
+    /// </summary>
+    public string? PolynomialVariable { get; init; }
+
+    /// <summary>
     /// An angle in degrees, as a decimal; null for any other result, and for an angle without a decimal.
     /// </summary>
     public string? Degrees { get; init; }

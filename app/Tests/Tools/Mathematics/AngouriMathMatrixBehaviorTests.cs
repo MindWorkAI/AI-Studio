@@ -86,6 +86,16 @@ public sealed class AngouriMathMatrixBehaviorTests
     }
 
     [Test]
+    public async Task EigenvaluesHaveNoMultiplicity()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await Text("1, 1; 0, 1", matrix => matrix.Eigenvalues), Is.EqualTo("{ 1 }"), "It is a double one with a single eigenvector.");
+            Assert.That(await Text(TINY_PIVOT, matrix => matrix.Eigenvalues), Is.EqualTo("{ 0, -(-2) * sqrt(2) }"), "The determinant is not 0, so neither is any eigenvalue.");
+        }
+    }
+
+    [Test]
     public async Task WritesAMatrixWithOneColumnLikeAVector()
     {
         using (Assert.EnterMultipleScope())

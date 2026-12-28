@@ -11,8 +11,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// Carries out a call of linear_algebra, whose arguments LinearAlgebraArguments read.
 /// </summary>
 /// <remarks>
-/// Make one for each call, and use it inside a computation of MathComputationService: VectorAlgebra, MatrixAlgebra, and
-/// LinearSystemAlgebra share its limits.
+/// Make one for each call, and use it inside a computation of MathComputationService: VectorAlgebra, MatrixAlgebra,
+/// LinearSystemAlgebra, and EigenAlgebra share its limits.
 /// </remarks>
 /// <param name="request">The computation, with the entries of the stored results it names.</param>
 /// <param name="logger">Hears about proofs which contradict the values of the expressions.</param>
@@ -117,6 +117,9 @@ internal sealed class LinearAlgebraComputation(LinearAlgebraRequest request, ILo
                 _ => systems.Solve(matrix, vectors[0]),
             };
         }
+
+        if (request.Operation.FindsEigenvalues)
+            return new EigenAlgebra(domain, this.doubtfulValues, this.issues, logger, token).CharacteristicPolynomial(matrix);
 
         var algebra = new MatrixAlgebra(domain, this.doubtfulValues, this.issues, logger, token);
         return request.Operation switch

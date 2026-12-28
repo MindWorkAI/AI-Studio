@@ -22,7 +22,12 @@ internal static class LinearAlgebraOperationExtensions
         /// <summary>
         /// Whether the operation has a meaning only for a matrix with as many rows as columns.
         /// </summary>
-        public bool TakesSquareMatrix => operation is LinearAlgebraOperation.TRACE or LinearAlgebraOperation.POWER or LinearAlgebraOperation.DETERMINANT or LinearAlgebraOperation.INVERSE;
+        public bool TakesSquareMatrix => operation is LinearAlgebraOperation.TRACE or LinearAlgebraOperation.POWER or LinearAlgebraOperation.DETERMINANT or LinearAlgebraOperation.INVERSE || operation.FindsEigenvalues;
+
+        /// <summary>
+        /// Whether the operation is about the eigenvalues of a matrix, see EigenAlgebra.
+        /// </summary>
+        public bool FindsEigenvalues => operation is LinearAlgebraOperation.CHARACTERISTIC_POLYNOMIAL;
 
         /// <summary>
         /// Whether the operation computes with a matrix and a single vector.

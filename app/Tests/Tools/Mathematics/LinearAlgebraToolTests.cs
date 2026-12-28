@@ -214,7 +214,7 @@ public sealed class LinearAlgebraToolTests
         Assert.That(await Refusal(arguments), Does.StartWith(expected));
     }
 
-    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, add_matrices, subtract_matrices, scale_matrix, multiply_matrices, multiply_matrix_by_vector, transpose, trace, power, determinant, inverse, rref, rank, null_space, solve_linear_system, but was \"add\".")]
+    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, add_matrices, subtract_matrices, scale_matrix, multiply_matrices, multiply_matrix_by_vector, transpose, trace, power, determinant, inverse, rref, rank, null_space, solve_linear_system, characteristic_polynomial, but was \"add\".")]
     [TestCase("""{"operation": "norm"}""", "Missing required argument 'vectors'.")]
     [TestCase("""{"operation": "norm", "vectors": []}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 0.")]
     [TestCase("""{"operation": "norm", "vectors": [["1"], ["2"]]}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 2.")]
@@ -253,6 +253,7 @@ public sealed class LinearAlgebraToolTests
     [TestCase("""{"operation": "rank", "vectors": [], "matrix": [["1", "2"], ["2", "4"]]}""", "1")]
     [TestCase("""{"operation": "null_space", "vectors": [], "matrix": [["1", "2"], ["2", "4"]]}""", "[[-2], [1]]")]
     [TestCase("""{"operation": "solve_linear_system", "vectors": [["5", "1"]], "matrix": [["2", "3"], ["1", "-1"]]}""", "[8/5, 3/5]")]
+    [TestCase("""{"operation": "characteristic_polynomial", "vectors": [], "matrix": [["2", "1"], ["1", "2"]]}""", "x ^ 2 - 4 * x + 3")]
     public async Task EveryOperationTakesTheMatricesInTheirOrder(string arguments, string expected)
     {
         var result = await Execute(arguments);
@@ -273,6 +274,14 @@ public sealed class LinearAlgebraToolTests
         var result = await Execute("""{"operation": "inverse", "vectors": [], "coefficients": [], "norm_type": null, "matrix": [["2", "1"], ["1", "2"]], "second_matrix": [], "exponent": null}""");
 
         Assert.That(result.ToJsonString(), Is.EqualTo("""{"operation":"inverse","matrix":"[[2, 1], [1, 2]]","result":"[[2/3, -1/3], [-1/3, 2/3]]","result_latex":"\\begin{bmatrix}\\frac{2}{3} \u0026 \\frac{-1}{3} \\\\ \\frac{-1}{3} \u0026 \\frac{2}{3}\\end{bmatrix}","decimals":[["0.666666666666667","-0.333333333333333"],["-0.333333333333333","0.666666666666667"]],"digits":15,"verification":"proved"}"""));
+    }
+
+    [Test]
+    public async Task NamesTheVariableOfACharacteristicPolynomial()
+    {
+        var result = await Execute("""{"operation": "characteristic_polynomial", "vectors": [], "matrix": [["x", "1"], ["1", "0"]]}""");
+
+        Assert.That(result.ToJsonString(), Is.EqualTo("""{"operation":"characteristic_polynomial","matrix":"[[x, 1], [1, 0]]","result":"t ^ 2 - x * t - 1","result_latex":"{t}^{2}-x t-1","polynomial_variable":"t","verification":"proved"}"""));
     }
 
     [TestCase("""{"operation": "inverse", "vectors": [], "matrix": [["sqrt(2)", "1"], ["1", "sqrt(2)"]]}""", "[[sqrt(2), -1], [-1, sqrt(2)]]", "passed")]

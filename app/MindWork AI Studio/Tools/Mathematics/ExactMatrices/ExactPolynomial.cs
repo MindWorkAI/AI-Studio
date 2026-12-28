@@ -121,6 +121,26 @@ public sealed class ExactPolynomial : IEquatable<ExactPolynomial>
     public ExactMonomial CommonMonomial => this.IsZero ? ExactMonomial.ONE : this.terms.Keys.Select(term => term.Monomial).Aggregate((all, one) => all.CommonDivisorWith(one));
 
     /// <summary>
+    /// Sorts it by the powers of one unknown.
+    /// </summary>
+    /// <param name="unknown">The position of the unknown in its ring.</param>
+    /// <returns>What each power is multiplied by, from the exponent 0 on. The last one is not 0, and the number 0 has none at all.</returns>
+    public IReadOnlyList<ExactPolynomial> CoefficientsOf(int unknown)
+    {
+        var coefficients = new List<Dictionary<ExactTerm, BigInteger>>();
+        foreach (var (term, coefficient) in this.terms)
+        {
+            var exponent = term.Monomial.ExponentOf(unknown);
+            while (coefficients.Count <= exponent)
+                coefficients.Add([]);
+
+            coefficients[exponent].Add(term with { Monomial = term.Monomial.Only(other => other != unknown) }, coefficient);
+        }
+
+        return [..coefficients.Select(coefficient => new ExactPolynomial(coefficient))];
+    }
+
+    /// <summary>
     /// The same value with the opposite sign.
     /// </summary>
     /// <returns>The opposite.</returns>
