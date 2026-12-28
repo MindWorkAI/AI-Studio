@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
@@ -56,6 +57,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
                                    - `characteristic_polynomial` gives det(x*I - A) for the matrix A. `polynomial_variable` names its variable, which is another one than `x` when an entry already uses that.
                                    - `eigenvalues` lists each different eigenvalue with its `multiplicity`, i.e., how often it is a root of the characteristic polynomial. A `value` is exact. `root_of` stands for all roots of a polynomial at once, each with this `multiplicity`, and `decimals` lists them. When `complete` is `false`, there are neither values nor decimals for some of them, and `issues` says why. Tell the user so, and never estimate them yourself.
                                    - `eigenvectors` gives the same list with as many independent `eigenvectors` for each eigenvalue as there are. Any multiple of one is an eigenvector as well. Next to `root_of`, the variable in their entries stands for the root, and each eigenvector has a list of `eigenvector_decimals` for each root, in the order of `decimals`. `diagonalizable` says whether there are as many independent eigenvectors as rows, over the complex numbers.
+                                   - Stored eigenvectors are the columns of a matrix. The first `stored_result` holds those of each `value`, in the order of the list, and the one next to a `root_of` those of its roots, where the polynomial is 0. You then get `eigenvector_decimals` rounded to `eigenvector_digits` digits, and `eigenvectors` only when they are whole numbers or have no decimals.
                                    - `rref` gives its `pivot_columns`, counted from 1. The columns of the `result` of `null_space` are a basis, and `dimension` is their number; with 0, only the zero vector belongs to the null space, and there is no `result`.
                                    - `angle` gives the angle in radians, with `degrees` for its decimal in degrees and `degrees_exact` when that is a rational number.
                                    - `verification` says how the result was checked: `proved` for all numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
@@ -176,14 +178,16 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     {
         var request = await LinearAlgebraArguments.ReadAsync(arguments, context.CalculationResults, guardService, context.PromptInjectionScope, token);
         var answer = await computationService.ComputeAsync(computationToken => new LinearAlgebraComputation(request, logger, computationToken).Compute(), token);
-        if (context.CalculationResults is not { } store || !answer.IsWorthStoring)
-            return new() { JsonContent = answer.ToJson() };
+        if (context.CalculationResults is not { } store || answer.Parts.Count == 0)
+            return new() { JsonContent = answer.ToJson([]) };
 
         if (answer.Verification is SymbolicVerification.FAILED)
-            return new() { JsonContent = answer.ToJson(null, "The result was not stored, since it failed its check, so no ID names it.") };
+            return new() { JsonContent = answer.ToJson([], "The result was not stored, since it failed its check, so no ID names it.") };
 
-        return await store.StoreAsync(answer.ToNewResult(context.ToolCallId), token) is { } stored
-            ? new() { JsonContent = answer.ToJson(stored), StoredResults = [stored] }
-            : new() { JsonContent = answer.ToJson(null, "The result could not be stored, so no ID names it.") };
+        var stored = new List<StoredCalculationResult?>();
+        foreach (var part in answer.ToNewResults(context.ToolCallId))
+            stored.Add(await store.StoreAsync(part, token));
+
+        return new() { JsonContent = answer.ToJson(stored), StoredResults = [..stored.OfType<StoredCalculationResult>()] };
     }
 }
