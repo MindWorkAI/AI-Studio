@@ -25,7 +25,7 @@ public sealed class ContentPresentationTests
     [Test]
     public void APresentationWithoutDataHasTheHashCodeZero()
     {
-        var presentation = new ContentPresentation { Kind = ContentPresentationKind.SWOT_ANALYSIS };
+        var presentation = new ContentPresentation { KnownKind = ContentPresentationKind.SWOT_ANALYSIS };
 
         Assert.That(presentation.GetDataHashCode(), Is.Zero);
     }

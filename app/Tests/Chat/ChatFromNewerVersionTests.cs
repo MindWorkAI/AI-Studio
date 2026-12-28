@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
@@ -121,9 +122,36 @@ public sealed class ChatFromNewerVersionTests
         }
     }
 
+    [Test]
+    public async Task AMessageWithAnUnknownPresentationShowsItsTextAndKeepsThePresentation()
+    {
+        var chat = await StoreChatAsync(new()
+        {
+            Text = "The text stays canonical.",
+            Presentation = new() { KnownKind = ContentPresentationKind.SWOT_ANALYSIS, Data = JsonElement.Parse("""{ "heading": "Größe" }""") },
+        });
+        await ReplaceInThreadAsync(chat, "\"kind\": \"SWOT_ANALYSIS\"", "\"kind\": \"TIMELINE\"");
+        var writtenByNewerVersion = ReadContent(await ReadThreadAsync(chat))["presentation"];
+
+        var loaded = await LoadAsync(chat);
+        Assert.That(loaded, Is.Not.Null, "One presentation must not cost the whole chat.");
+        var answer = AnswerOf(loaded!);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.Text, Is.EqualTo("The text stays canonical."));
+            Assert.That(answer.Presentation!.KnownKind, Is.EqualTo(ContentPresentationKind.NONE), "No view shows it, so the text does.");
+        }
+
+        answer.Presentation = answer.Presentation!.DeepClone();
+        await StoreAsync(loaded!);
+        Assert.That(JsonNode.DeepEquals(ReadContent(await ReadThreadAsync(chat))["presentation"], writtenByNewerVersion), Is.True, "The newer version has to find its view again.");
+    }
+
     private static ContentText AnswerOf(ChatThread chat) => (ContentText)chat.Blocks.Single().Content!;
 
-    private static JsonNode ReadChart(string thread) => JsonNode.Parse(thread)!["blocks"]![0]!["content"]!["charts"]![0]!;
+    private static JsonNode ReadContent(string thread) => JsonNode.Parse(thread)!["blocks"]![0]!["content"]!;
+
+    private static JsonNode ReadChart(string thread) => ReadContent(thread)["charts"]![0]!;
 
     private static void AssertHoldsTheSameChart(string thread, string expectedThread)
     {

@@ -40,7 +40,7 @@ public sealed class SwotAnalysisContentPresentationTests
         {
             Assert.That(clone.Presentation, Is.Not.SameAs(content.Presentation));
             Assert.That(clone.Text, Is.EqualTo(content.Text));
-            Assert.That(restoredContent.Presentation?.Kind, Is.EqualTo(ContentPresentationKind.SWOT_ANALYSIS));
+            Assert.That(restoredContent.Presentation?.KnownKind, Is.EqualTo(ContentPresentationKind.SWOT_ANALYSIS));
             Assert.That(presentationWasRead, Is.True);
             Assert.That(restoredResult.MatrixHeading, Is.EqualTo("SWOT Matrix"));
             Assert.That(restoredResult.Strengths.Findings.Single().Summary, Is.EqualTo("Experienced team"));
@@ -117,7 +117,7 @@ public sealed class SwotAnalysisContentPresentationTests
         {
             Presentation = new ContentPresentation
             {
-                Kind = ContentPresentationKind.SWOT_ANALYSIS,
+                KnownKind = ContentPresentationKind.SWOT_ANALYSIS,
                 Data = JsonSerializer.SerializeToElement(data),
             },
         };

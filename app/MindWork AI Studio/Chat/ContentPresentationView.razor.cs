@@ -54,7 +54,7 @@ public partial class ContentPresentationView
     /// </summary>
     /// <param name="presentation">The presentation to read.</param>
     /// <returns>The data, or null when there is no presentation or its data cannot be read.</returns>
-    private static object? Read(ContentPresentation? presentation) => presentation?.Kind switch
+    private static object? Read(ContentPresentation? presentation) => presentation?.KnownKind switch
     {
         ContentPresentationKind.SWOT_ANALYSIS => SwotAnalysisContentPresentation.TryRead(presentation, out var result) ? result : null,
 
