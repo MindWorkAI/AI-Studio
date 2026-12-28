@@ -23,9 +23,46 @@ public static partial class PluginFactory
     /// Until then, the settings may lack whatever the configuration of an organization provides, such
     /// as its embedding providers: on a new computer, or after restoring a backup, which leaves them
     /// out. Whoever acts on such objects while AI Studio starts waits for this, or takes them for
-    /// objects which are gone. It never completes when loading failed, so wait with a limit.
+    /// objects which are gone. It never completes when loading failed, so wait with a limit, cf.
+    /// <see cref="WaitForFirstLoadAsync(CancellationToken)"/>.
     /// </remarks>
     public static Task FirstLoadCompleted => FIRST_LOAD_COMPLETED.Task;
+
+    /// <summary>
+    /// How long <see cref="WaitForFirstLoadAsync(CancellationToken)"/> waits at most.
+    /// </summary>
+    /// <remarks>
+    /// Every plugin may take ten seconds to load and ten more to start, and the configuration of an
+    /// organization may have to be downloaded first.
+    /// </remarks>
+    public static readonly TimeSpan FIRST_LOAD_WAIT_LIMIT = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Waits until the plugins were loaded for the first time, but not longer than <see cref="FIRST_LOAD_WAIT_LIMIT"/>.
+    /// </summary>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>True when the plugins were loaded in time, false when the time ran out.</returns>
+    public static Task<bool> WaitForFirstLoadAsync(CancellationToken token) => WaitForFirstLoadAsync(FirstLoadCompleted, FIRST_LOAD_WAIT_LIMIT, token);
+
+    /// <summary>
+    /// Waits until the plugins were loaded for the first time, but not longer than the given time.
+    /// </summary>
+    /// <param name="firstLoad">Completes once the plugins were loaded, cf. <see cref="FirstLoadCompleted"/>.</param>
+    /// <param name="limit">How long to wait at most.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>True when the plugins were loaded in time, false when the time ran out.</returns>
+    internal static async Task<bool> WaitForFirstLoadAsync(Task firstLoad, TimeSpan limit, CancellationToken token)
+    {
+        try
+        {
+            await firstLoad.WaitAsync(limit, token);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// How long a single plugin may take to load, and again to start.

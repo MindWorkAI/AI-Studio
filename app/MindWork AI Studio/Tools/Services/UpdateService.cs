@@ -1,5 +1,8 @@
+using System.Reflection;
+
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Metadata;
 using AIStudio.Tools.PluginSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -18,14 +21,21 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
     private readonly MessageBus messageBus;
     private readonly RustService rust;
     private readonly UpdatePolicy updatePolicy;
+    private readonly NewestInstalledVersion newestInstalledVersion;
     private readonly ILogger<UpdateService> logger;
+
+    /// <summary>
+    /// Completes once the settings hold what the configuration of an organization says about updates.
+    /// </summary>
+    private readonly TaskCompletionSource configurationReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     
-    public UpdateService(MessageBus messageBus, SettingsManager settingsManager, RustService rust, UpdatePolicy updatePolicy, ILogger<UpdateService> logger)
+    public UpdateService(MessageBus messageBus, SettingsManager settingsManager, RustService rust, UpdatePolicy updatePolicy, NewestInstalledVersion newestInstalledVersion, ILogger<UpdateService> logger)
     {
         this.settingsManager = settingsManager;
         this.messageBus = messageBus;
         this.rust = rust;
         this.updatePolicy = updatePolicy;
+        this.newestInstalledVersion = newestInstalledVersion;
         this.logger = logger;
 
         this.messageBus.RegisterComponent(this);
@@ -41,6 +51,17 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
         //
         while (!stoppingToken.IsCancellationRequested && !IS_INITIALIZED)
             await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+
+        await this.newestInstalledVersion.RememberStartAsync(Assembly.GetExecutingAssembly().GetCustomAttribute<MetaDataAttribute>()?.Version ?? string.Empty);
+
+        //
+        // Until the plugins were loaded, the settings hold what the configuration of an organization
+        // said last time. It may have turned off updates meanwhile, because of a faulty version:
+        //
+        if (!await PluginFactory.WaitForFirstLoadAsync(stoppingToken))
+            this.logger.LogWarning("The plugins were not loaded within {TimeoutSeconds:F0} seconds. AI Studio searches for updates with the settings as they are, without what the configuration of an organization may change later.", PluginFactory.FIRST_LOAD_WAIT_LIMIT.TotalSeconds);
+
+        this.configurationReady.TrySetResult();
 
         DateTimeOffset? lastAutomaticCheck = null;
         while (!stoppingToken.IsCancellationRequested)
@@ -77,6 +98,7 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
         switch (triggeredEvent)
         {
             case Event.USER_SEARCH_FOR_UPDATE:
+                await this.configurationReady.Task;
                 if (this.updatePolicy.AllowsManualChecks)
                     await this.CheckForUpdate(notifyUserWhenNoUpdate: true);
                 break;
@@ -117,13 +139,17 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
             #endif
             // ReSharper restore RedundantAssignment
             
-            if (!isDevEnvironment && this.settingsManager.ConfigurationData.App.UpdateInstallation is UpdateInstallation.AUTOMATIC)
+            var isHeldBack = await this.updatePolicy.HoldsBackAutomaticInstallationAsync(response.NewVersion);
+            if (isHeldBack)
+                this.logger.LogInformation("AI Studio only offers the update to version {NewVersion}, because this version was already installed on this computer.", response.NewVersion);
+
+            if (!isDevEnvironment && !isHeldBack && this.settingsManager.ConfigurationData.App.UpdateInstallation is UpdateInstallation.AUTOMATIC)
             {
                 if (!this.updatePolicy.AllowsInstallations)
                     return;
 
                 // The main layout installs the update, since it hides the app meanwhile and reports a failure:
-                await this.messageBus.SendMessage<bool>(null, Event.INSTALL_UPDATE);
+                await this.messageBus.SendMessage(null, Event.INSTALL_UPDATE, response);
             }
             else
                 await this.messageBus.SendMessage(null, Event.UPDATE_AVAILABLE, response);

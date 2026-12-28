@@ -2,6 +2,7 @@ using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Services;
 
 namespace AIStudio.Tools.DataBackup;
 
@@ -73,6 +74,7 @@ public static class DataBackupContents
         new(DataBackupLocation.DATA_DIRECTORY, DataRestoreFormat.RESULT_FILE_NAME, DataBackupEntryKind.TEMPORARY_FILES),
         new(DataBackupLocation.DATA_DIRECTORY, "pandoc/", DataBackupEntryKind.DOWNLOADED_TOOLS),
         new(DataBackupLocation.DATA_DIRECTORY, "data-protection-keys/", DataBackupEntryKind.INTERFACE_KEYS),
+        new(DataBackupLocation.DATA_DIRECTORY, NewestInstalledVersion.FILENAME, DataBackupEntryKind.NEWEST_INSTALLED_VERSION),
         new(DataBackupLocation.DATA_DIRECTORY, "events.log", DataBackupEntryKind.LOGS),
 
         // The runtime hides the log of the startup on Linux and macOS:

@@ -36,6 +36,9 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
     private UpdatePolicy UpdatePolicy { get; init; } = null!;
 
     [Inject]
+    private NewestInstalledVersion NewestInstalledVersion { get; init; } = null!;
+
+    [Inject]
     private AIJobService AIJobService { get; init; } = null!;
 
     [Inject]
@@ -204,7 +207,7 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         var reason = this.SettingsManager.SettingsWriteBlockReason;
         var message = reason switch
         {
-            SettingsWriteBlockReason.VERSION_NEWER_THAN_APP => TA("Your settings were created by a newer AI Studio version. Changes in this session will not be saved. Please install or start the latest available update."),
+            SettingsWriteBlockReason.VERSION_NEWER_THAN_APP => TA("Your settings were created by a newer AI Studio version. This older version does not save changes to your settings, but it saves your chats as usual. Your settings are back once you use that newer version or a later one."),
             SettingsWriteBlockReason.VERSION_MISSING => TA("Your settings file does not contain a settings-format version. Changes in this session will not be saved to avoid overwriting your settings. Please check for updates or contact support."),
             SettingsWriteBlockReason.VERSION_UNKNOWN => TA("AI Studio does not recognize your settings-format version. Changes in this session will not be saved to avoid overwriting your settings. Please check for updates or contact support."),
             SettingsWriteBlockReason.FILE_UNREADABLE => TA("AI Studio could not read your settings file. Changes in this session will not be saved to avoid overwriting recoverable settings. Please check for updates or contact support."),
@@ -259,14 +262,20 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
             switch (triggeredEvent)
             {
                 case Event.INSTALL_UPDATE:
-                    await this.InstallUpdate();
+                    if (data is UpdateResponse updateToInstall)
+                        await this.InstallUpdate(updateToInstall.NewVersion);
+
                     break;
                 
                 case Event.UPDATE_AVAILABLE:
                     if (data is UpdateResponse updateResponse)
                     {
                         this.currentUpdateResponse = updateResponse;
-                        var message = string.Format(T("An update to version {0} is available."), updateResponse.NewVersion);
+                        var message = await this.UpdatePolicy.HoldsBackAutomaticInstallationAsync(updateResponse.NewVersion)
+                            ? T("An update to version {0} is available. AI Studio does not install it by itself, because this version was already installed on this computer or its installation failed.")
+                            : T("An update to version {0} is available.");
+
+                        message = string.Format(message, updateResponse.NewVersion);
                         this.Snackbar.Add(message, Severity.Info, config =>
                         {
                             config.Icon = AppIcons.APP_UPDATE;
@@ -635,7 +644,7 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         if (dialogResult is null || dialogResult.Canceled)
             return;
 
-        await this.InstallUpdate();
+        await this.InstallUpdate(updatedResponse.NewVersion);
     }
 
     /// <summary>
@@ -645,7 +654,8 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
     /// On success, the runtime stops this server before it installs the update, and then restarts the app, so the
     /// notice stays until the end. When the runtime answers, it did not install the update, and the app keeps running.
     /// </remarks>
-    private async Task InstallUpdate()
+    /// <param name="newVersion">The version of the update.</param>
+    private async Task InstallUpdate(string newVersion)
     {
         if (!this.UpdatePolicy.AllowsInstallations)
             return;
@@ -653,9 +663,13 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         this.performingUpdate = true;
         this.StateHasChanged();
 
+        // Should the new version not even start, the older one, once it is back, still knows that it was here:
+        await this.NewestInstalledVersion.RememberInstallationAsync(newVersion);
+
         try
         {
             await this.RustService.InstallUpdate();
+            await this.NewestInstalledVersion.ForgetInstallationAsync();
         }
         catch (Exception e)
         {

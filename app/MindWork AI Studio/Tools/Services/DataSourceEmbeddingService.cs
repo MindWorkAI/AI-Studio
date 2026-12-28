@@ -30,16 +30,6 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
     private static readonly TimeSpan REINDEX_CHECK_TIMEOUT = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// How long the first run waits for the plugins to be loaded, cf. WaitForFirstPluginLoadAsync.
-    /// </summary>
-    /// <remarks>
-    /// Every plugin may take ten seconds to load and ten more to start, and the configuration of an
-    /// organization may have to be downloaded first. Should loading fail, the data sources are
-    /// indexed all the same, with whatever the settings hold by then.
-    /// </remarks>
-    private static readonly TimeSpan FIRST_PLUGIN_LOAD_TIMEOUT = TimeSpan.FromMinutes(2);
-
-    /// <summary>
     /// One indexer per kind of data source this service indexes.
     /// </summary>
     private readonly IReadOnlyList<IIndexedSourceIndexer> indexers = CreateIndexers(settingsManager, rustService, guardService, mediaTranscriptionService, logger);
@@ -1099,35 +1089,16 @@ public sealed partial class DataSourceEmbeddingService(SettingsManager settingsM
         //
         // The embedding providers and data sources of an organization come with its configuration
         // plugin. On a new computer, or after restoring a backup, the settings do not hold them yet,
-        // and the first run would find such a data source without its embedding provider:
+        // and the first run would find such a data source without its embedding provider. Should
+        // loading fail, the data sources are indexed all the same, with whatever the settings hold:
         //
-        if (!await WaitForFirstPluginLoadAsync(PluginFactory.FirstLoadCompleted, FIRST_PLUGIN_LOAD_TIMEOUT, token))
-            logger.LogWarning("The plugins were not loaded within {TimeoutSeconds:F0} seconds. Indexing starts with the settings as they are, without what the configuration of an organization may add later.", FIRST_PLUGIN_LOAD_TIMEOUT.TotalSeconds);
+        if (!await PluginFactory.WaitForFirstLoadAsync(token))
+            logger.LogWarning("The plugins were not loaded within {TimeoutSeconds:F0} seconds. Indexing starts with the settings as they are, without what the configuration of an organization may add later.", PluginFactory.FIRST_LOAD_WAIT_LIMIT.TotalSeconds);
 
         await this.DeleteOrphanedMailboxIndexesAsync(token);
 
         logger.LogInformation("Embedding background service is ready. Running the initial persisted hash check before activating file watchers.");
         await this.RunInitialDataSourceHashCheckAsync(token);
-    }
-
-    /// <summary>
-    /// Waits until the plugins were loaded for the first time, but not longer than the given time.
-    /// </summary>
-    /// <param name="firstLoad">Completes once the plugins were loaded, cf. PluginFactory.FirstLoadCompleted.</param>
-    /// <param name="timeout">How long to wait at most.</param>
-    /// <param name="token">The cancellation token.</param>
-    /// <returns>True when the plugins were loaded in time, false when the time ran out.</returns>
-    internal static async Task<bool> WaitForFirstPluginLoadAsync(Task firstLoad, TimeSpan timeout, CancellationToken token)
-    {
-        try
-        {
-            await firstLoad.WaitAsync(timeout, token);
-            return true;
-        }
-        catch (TimeoutException)
-        {
-            return false;
-        }
     }
 
     private async Task RunInitialDataSourceHashCheckAsync(CancellationToken token)

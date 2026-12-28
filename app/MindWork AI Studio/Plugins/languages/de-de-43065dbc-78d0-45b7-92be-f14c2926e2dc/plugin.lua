@@ -9693,6 +9693,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2120934651"] = "Was eine Si
 -- Good to know
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2373663376"] = "Gut zu wissen"
 
+-- The newest version of AI Studio that was installed on this computer. An older version reads it so that it does not install that version again by itself. Another computer keeps its own.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2415795280"] = "Die neueste Version von AI Studio, die auf diesem Rechner installiert wurde. Eine ältere Version liest diese Angabe, damit sie die neueste nicht erneut automatisch installiert. Auf einem anderen Rechner legt AI Studio eine eigene an."
+
 -- Data folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2422278827"] = "Datenordner"
 
@@ -19803,12 +19806,6 @@ UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1847791252"] = "Aktualisieren"
 -- Check for updates
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1890416390"] = "Nach Updates suchen"
 
--- Your settings were created by a newer AI Studio version. Changes in this session will not be saved. Please install or start the latest available update.
-UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1988273622"] = "Ihre Einstellungen wurden mit einer neueren Version von AI Studio erstellt. Änderungen in dieser Sitzung werden nicht gespeichert. Bitte installieren oder starten Sie das neueste verfügbare Update."
-
--- Your settings were created by a newer AI Studio version. Changes in this session will not be saved. Please install or start the latest available update.
-UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1988273622::INFORMAL"] = "Deine Einstellungen wurden mit einer neueren Version von AI Studio erstellt. Änderungen in dieser Sitzung werden nicht gespeichert. Bitte installiere oder starte das neueste verfügbare Update."
-
 -- Leave Chat Page
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T2124749705"] = "Chat-Seite verlassen"
 
@@ -19857,6 +19854,9 @@ UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3439916590"] = "Einbettungen war
 -- {0} data sources need attention.
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T344098457"] = "{0} Datenquellen benötigen Aufmerksamkeit."
 
+-- An update to version {0} is available. AI Studio does not install it by itself, because this version was already installed on this computer or its installation failed.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3671950730"] = "Ein Update auf Version {0} ist verfügbar. AI Studio installiert es nicht automatisch, weil diese Version auf diesem Rechner schon einmal installiert war oder ihre Installation fehlgeschlagen ist."
+
 -- Show details
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3692372066"] = "Details anzeigen"
 
@@ -19874,6 +19874,12 @@ UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T578410699"] = "Chat"
 
 -- Some embeddings failed and need attention.
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T671981715"] = "Einige Einbettungen sind fehlgeschlagen und benötigen Aufmerksamkeit."
+
+-- Your settings were created by a newer AI Studio version. This older version does not save changes to your settings, but it saves your chats as usual. Your settings are back once you use that newer version or a later one.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T873718434"] = "Ihre Einstellungen wurden mit einer neueren Version von AI Studio erstellt. Diese ältere Version speichert keine Änderungen an Ihren Einstellungen, Ihre Chats werden jedoch wie gewohnt gespeichert. Ihre Einstellungen sind wieder verfügbar, sobald Sie diese neuere oder eine spätere Version verwenden."
+
+-- Your settings were created by a newer AI Studio version. This older version does not save changes to your settings, but it saves your chats as usual. Your settings are back once you use that newer version or a later one.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T873718434::INFORMAL"] = "Deine Einstellungen wurden mit einer neueren Version von AI Studio erstellt. Diese ältere Version speichert keine Änderungen an deinen Einstellungen, deine Chats werden jedoch wie gewohnt gespeichert. Deine Einstellungen sind wieder verfügbar, sobald du diese neuere oder eine spätere Version verwendest."
 
 -- AI Studio does not recognize your settings-format version. Changes in this session will not be saved to avoid overwriting your settings. Please check for updates or contact support.
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T915412625"] = "AI Studio erkennt die Version Ihres Einstellungsformats nicht. Änderungen in dieser Sitzung werden nicht gespeichert, um zu verhindern, dass Ihre Einstellungen überschrieben werden. Bitte suchen Sie nach Updates oder wenden Sie sich an den Support."
