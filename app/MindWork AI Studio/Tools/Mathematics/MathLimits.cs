@@ -368,6 +368,33 @@ public static class MathLimits
     public const int MAX_SYSTEM_CASES = 500;
 
     /// <summary>
+    /// The most steps with which the tool looks for the unknowns once the functions of a system have values, see FunctionSystemSolver.
+    /// </summary>
+    /// <remarks>
+    /// The 27 solutions of x^3 = x, y^3 = y, z^3 = z, and sqrt(x + 4) + sqrt(y + 4) + sqrt(z + 4) = sqrt(u) take more than 200 steps and, on a Mac,
+    /// less than a second.
+    /// </remarks>
+    public const int MAX_SYSTEM_FUNCTION_STEPS = 500;
+
+    /// <summary>
+    /// The largest equation with functions which the tool solves for an unknown of a system, and the largest of its values, by ExpressionSize.
+    /// </summary>
+    /// <remarks>
+    /// Where sin(a - x) and cos(b + 2 * x) occur together, each value takes up to 10,000 numbers, variables, and operations. No answer has room for it,
+    /// and to put it into the other equations takes minutes.
+    /// </remarks>
+    public const int MAX_SYSTEM_FUNCTION_SIZE = 300;
+
+    /// <summary>
+    /// How many parts of such an equation may contain its unknown, counting each number, variable, and operation with everything below it.
+    /// </summary>
+    /// <remarks>
+    /// The other parts are numbers, however long, which cost nothing. Of 550 equations measured, AngouriMath solved 415, all but one of them below
+    /// this size and each within 0.1 seconds on a Mac. It gave up on the larger ones, but only after up to 7 seconds.
+    /// </remarks>
+    public const int MAX_SYSTEM_UNKNOWN_SIZE = 25;
+
+    /// <summary>
     /// The most different values of one call which only hundreds of digits tell from rounding, see DoubtfulValues.
     /// </summary>
     /// <remarks>

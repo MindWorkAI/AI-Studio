@@ -13,8 +13,8 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// Make one for each call of a tool.
 /// </remarks>
 /// <param name="arithmetic">The arithmetic of the call.</param>
-/// <param name="system">The system.</param>
-public sealed class SystemParameters(ExactArithmetic arithmetic, EquationSystem system)
+/// <param name="functions">The system with its functions, each of which counts as an unknown.</param>
+public sealed class SystemParameters(ExactArithmetic arithmetic, SystemFunctions functions)
 {
     private static readonly Entity HALF = Entity.Number.Rational.Create(1, 2);
 
@@ -28,7 +28,7 @@ public sealed class SystemParameters(ExactArithmetic arithmetic, EquationSystem 
     /// <summary>
     /// The parameters for all unknowns. Only solutions which need one refuse a system which leaves no names for them.
     /// </summary>
-    private Entity.Variable[] Variables => this.variables ??= LinearSystemAlgebra.ParametersFor(system.Unknowns.Count, [..system.Sides, ..system.Unknowns]);
+    private Entity.Variable[] Variables => this.variables ??= LinearSystemAlgebra.ParametersFor(functions.Polynomials.Unknowns.Count, [..functions.System.Sides, ..functions.Polynomials.Unknowns]);
 
     /// <summary>
     /// The parameter which stands for any value of an unknown.
@@ -44,6 +44,13 @@ public sealed class SystemParameters(ExactArithmetic arithmetic, EquationSystem 
 
         return this.ParameterAt(unknown);
     }
+
+    /// <summary>
+    /// Whether a variable is one of the parameters.
+    /// </summary>
+    /// <param name="variable">The variable.</param>
+    /// <returns>True, when it is.</returns>
+    public bool Contain(Entity.Variable variable) => this.unknowns.Count > 0 && this.Variables.Contains(variable);
 
     /// <summary>
     /// Whether the value of a polynomial depends on a parameter.
@@ -137,5 +144,5 @@ public sealed class SystemParameters(ExactArithmetic arithmetic, EquationSystem 
 
     private ExactFraction ParameterAt(int unknown) => ExactFraction.Of(arithmetic.Ring.UnknownFor(this.Variables[unknown]));
 
-    private ExactFraction UnknownAt(int position) => ExactFraction.Of(arithmetic.Ring.UnknownFor(system.Unknowns[position]));
+    private ExactFraction UnknownAt(int position) => ExactFraction.Of(arithmetic.Ring.UnknownFor(functions.Polynomials.Unknowns[position]));
 }

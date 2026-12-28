@@ -252,6 +252,6 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
     private static void RefuseLargeResult(long size)
     {
         if (size > MathLimits.MAX_MATRIX_RESULT_SIZE)
-            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result has more than {MathLimits.MAX_MATRIX_RESULT_SIZE:N0} numbers, variables, and operations, which is the limit of the tool. The entries grow with the size of the matrix, and with the number of different variables and roots in it."));
+            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result has more than {MathLimits.MAX_MATRIX_RESULT_SIZE:N0} numbers, variables, and operations, which is the limit of the tool. Exact results grow with the number of different variables and roots, and with the size of a matrix."));
     }
 }

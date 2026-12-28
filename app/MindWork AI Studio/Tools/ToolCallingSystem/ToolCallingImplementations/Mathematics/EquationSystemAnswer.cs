@@ -23,6 +23,8 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
 
     private readonly Dictionary<Entity, JsonNode> writtenValues = [];
 
+    private readonly Dictionary<Entity, Entity> valuesAtIndexZero = [];
+
     /// <summary>
     /// Adds the system and its solutions to the answer.
     /// </summary>
@@ -81,10 +83,21 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
             return json;
 
         json["holds_for"] = SolutionWriter.DescribeIndices(solution.Indices);
-        if (solution.Indices.All(index => index.Takes(0)))
-            json["at_index_0"] = this.WriteValues([..solution.Values.Select(value => SolutionWriter.AtIndexZero(value, solution.Indices))]);
+        if (solution.Indices.All(index => index.Takes(0)) && (solution.Condition is null || !NumericCheck.IsViolated(solution.Condition, solution.Indices.ToDictionary(index => index.Variable, _ => (Entity)0))))
+            json["at_index_0"] = this.WriteValues([..solution.Values.Select(value => this.AtIndexZero(value, solution.Indices))]);
 
         return json;
+    }
+
+    /// <summary>
+    /// The member of a family for the index 0, which several solutions may have in common, see Write.
+    /// </summary>
+    private Entity AtIndexZero(Entity value, IReadOnlyList<SolutionIndex> indices)
+    {
+        if (!this.valuesAtIndexZero.TryGetValue(value, out var member))
+            this.valuesAtIndexZero[value] = member = SolutionWriter.AtIndexZero(value, indices);
+
+        return member;
     }
 
     private JsonObject WriteValues(IReadOnlyList<Entity> values) => new(system.Unknowns.Zip(values, (unknown, value) => KeyValuePair.Create<string, JsonNode?>(unknown.Name, this.Write(value))));

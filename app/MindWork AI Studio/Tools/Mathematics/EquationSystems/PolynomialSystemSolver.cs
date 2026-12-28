@@ -111,7 +111,7 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
             if (this.SplitEquation(current, equation) is { } cases)
                 return cases;
 
-        return SystemStructure.FindFreeUnknown(current.Equations, unsolved) is { } free ? [this.Free(current, free)] : this.Eliminate(current, unsolved);
+        return SystemStructure.FindFreeUnknown(current.Equations, unsolved, system.IsInFunction) is { } free ? [this.Free(current, free)] : this.Eliminate(current, unsolved);
     }
 
     /// <summary>

@@ -112,8 +112,9 @@ public static class NumericCheck
     /// <param name="left">One expression.</param>
     /// <param name="right">The other expression.</param>
     /// <param name="indices">The indices which occur freely in the expressions, e.g., n for any integer.</param>
+    /// <param name="condition">Where the expressions have to be equal, or null for everywhere.</param>
     /// <returns>What the check found; not possible when an index takes none of the integers tried.</returns>
-    public static NumericCheckOutcome AreEqual(Entity left, Entity right, IReadOnlyList<SolutionIndex> indices)
+    public static NumericCheckOutcome AreEqual(Entity left, Entity right, IReadOnlyList<SolutionIndex> indices, Entity? condition = null)
     {
         left = WithoutCondition(left);
         right = WithoutCondition(right);
@@ -130,6 +131,14 @@ public static class NumericCheck
         for (var point = 0; point < points; point++)
         {
             var assignment = SampleAssignment(point, variables, indexValues);
+            if (condition is not null)
+            {
+                // The condition sqrt(a^2) = -a leaves only negative values:
+                assignment = WithOtherSigns(assignment, [..variables.Where(variable => !indexValues.ContainsKey(variable))]).FirstOrDefault(candidate => !IsViolated(condition, candidate));
+                if (assignment is null)
+                    continue;
+            }
+
             var leftValue = ValueAt(left, assignment);
             var rightValue = ValueAt(right, assignment);
             if (leftValue is null || rightValue is null)
@@ -141,6 +150,39 @@ public static class NumericCheck
         }
 
         return validPoints >= Math.Min(points, MIN_VALID_POINTS) ? NumericCheckOutcome.PASSED : NumericCheckOutcome.NOT_POSSIBLE;
+    }
+
+    /// <summary>
+    /// Whether two expressions agree at any point, among them negative ones, such as sqrt(a^2) and a.
+    /// </summary>
+    /// <param name="left">One expression.</param>
+    /// <param name="right">The other expression.</param>
+    /// <param name="indices">The indices which occur freely in the expressions, e.g., n for any integer.</param>
+    /// <returns>True, when a point was found.</returns>
+    public static bool AgreeSomewhere(Entity left, Entity right, IReadOnlyList<SolutionIndex> indices)
+    {
+        var indexValues = IndexValues(indices);
+        if (indexValues.Values.Any(values => values.Count == 0))
+            return false;
+
+        using var precision = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(PRECISION));
+        var variables = MathVariables.FreeIn(left).Concat(MathVariables.FreeIn(right)).Distinct().OrderBy(variable => variable.Name, StringComparer.Ordinal).ToArray();
+        return Enumerable.Range(0, SAMPLE_POINTS)
+            .SelectMany(point => WithOtherSigns(SampleAssignment(point, variables, indexValues), [..variables.Where(variable => !indexValues.ContainsKey(variable))]))
+            .Any(assignment => ValueAt(left, assignment) is { } leftValue && ValueAt(right, assignment) is { } rightValue && AreClose(leftValue, rightValue));
+    }
+
+    /// <summary>
+    /// A sample point, whose values are positive, followed by the same point with all of its values negative, and with every second one.
+    /// </summary>
+    private static IEnumerable<Dictionary<Entity.Variable, Entity>> WithOtherSigns(Dictionary<Entity.Variable, Entity> assignment, IReadOnlyList<Entity.Variable> variables)
+    {
+        yield return assignment;
+        if (variables.Count > 0)
+            yield return variables.Aggregate(assignment, (negated, variable) => With(negated, variable, -assignment[variable]));
+
+        if (variables.Count > 1)
+            yield return variables.Index().Where(pair => pair.Index % 2 == 0).Aggregate(assignment, (negated, pair) => With(negated, pair.Item, -assignment[pair.Item]));
     }
 
     /// <summary>
@@ -351,6 +393,24 @@ public static class NumericCheck
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Whether a condition does not hold at a point.
+    /// </summary>
+    /// <param name="condition">The condition, such as not x = 0.</param>
+    /// <param name="assignment">The value of each variable.</param>
+    /// <returns>True only when AngouriMath can tell.</returns>
+    public static bool IsViolated(Entity condition, IReadOnlyDictionary<Entity.Variable, Entity> assignment)
+    {
+        try
+        {
+            return Substitute(condition, assignment).Evaled is Entity.Boolean holds && !(bool)holds;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return false;
         }
     }
 

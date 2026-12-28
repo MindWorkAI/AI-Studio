@@ -2,17 +2,14 @@ using System.Globalization;
 
 using AIStudio.Tools.Mathematics.ExactMatrices;
 
-using AngouriMath;
-
 namespace AIStudio.Tools.Mathematics.EquationSystems;
 
 /// <summary>
 /// A system of equations whose sides are polynomials of the unknowns, or fractions of them.
 /// </summary>
 /// <remarks>
-/// The coefficients may be anything ExactReader reads, also formulas with the given variables, such as sin(a). Whether an equation
-/// is made of polynomials shows from how it is written, before anything cancels: ln(x) - ln(x) + x = 0 is not, since 0 solves
-/// only what is left of it. For the same reason, a solution must not make any of the divisors 0.<br/><br/>
+/// The coefficients may be anything ExactReader reads, also formulas with the given variables, such as sin(a). A solution must not make
+/// any of the divisors 0, even when they cancel: 1 does not solve (x^2 - 1)/(x - 1) = 2.<br/><br/>
 /// The unknowns are the first ones of the ring, in their order, so the position of an unknown is the same in both.
 /// </remarks>
 public sealed class PolynomialSystem
@@ -23,9 +20,19 @@ public sealed class PolynomialSystem
 
     private readonly IReadOnlyDictionary<ExactMonomial, ExactPolynomial>[] coefficients;
 
-    private PolynomialSystem(ExactArithmetic arithmetic, EquationSystem system)
+    private readonly SystemFunctions functions;
+
+    /// <summary>
+    /// Reads the equations.
+    /// </summary>
+    /// <param name="arithmetic">The arithmetic of the call, which has read nothing yet.</param>
+    /// <param name="functions">The system with its functions.</param>
+    /// <exception cref="MathComputationException">The exact numbers get too long, or a divisor is 0.</exception>
+    public PolynomialSystem(ExactArithmetic arithmetic, SystemFunctions functions)
     {
+        var system = functions.Polynomials;
         this.arithmetic = arithmetic;
+        this.functions = functions;
         this.UnknownCount = system.Unknowns.Count;
 
         // As the first unknowns of the ring, they lead every polynomial:
@@ -39,20 +46,7 @@ public sealed class PolynomialSystem
     }
 
     /// <summary>
-    /// Reads a system of equations as one of polynomials.
-    /// </summary>
-    /// <param name="arithmetic">The arithmetic of the call, which has read nothing yet.</param>
-    /// <param name="system">The system.</param>
-    /// <returns>The polynomials, or null when an unknown occurs in anything else, such as sin(x) or sqrt(x).</returns>
-    /// <exception cref="MathComputationException">The exact numbers get too long, or a divisor is 0.</exception>
-    public static PolynomialSystem? Read(ExactArithmetic arithmetic, EquationSystem system)
-    {
-        HashSet<Entity.Variable> unknowns = [..system.Unknowns];
-        return system.Sides.All(side => IsMadeOfPolynomials(side, unknowns)) ? new(arithmetic, system) : null;
-    }
-
-    /// <summary>
-    /// The number of unknowns, whose positions in the ring begin with 0.
+    /// The number of unknowns, including those for the functions, whose positions in the ring begin with 0.
     /// </summary>
     public int UnknownCount { get; }
 
@@ -77,9 +71,9 @@ public sealed class PolynomialSystem
     public IReadOnlyList<ExactPolynomial> GivenDivisors { get; }
 
     /// <summary>
-    /// Whether no unknown is multiplied by an unknown, or below a fraction bar.
+    /// Whether no unknown is multiplied by an unknown, below a fraction bar, or in a function.
     /// </summary>
-    public bool IsLinear => this.Divisors.Count == 0 && this.coefficients.All(equation => equation.Keys.All(monomial => monomial.Degree <= 1));
+    public bool IsLinear => this.functions.All.Count == 0 && this.Divisors.Count == 0 && this.coefficients.All(equation => equation.Keys.All(monomial => monomial.Degree <= 1));
 
     /// <summary>
     /// How large the system is, as a refusal says it.
@@ -104,6 +98,13 @@ public sealed class PolynomialSystem
     public bool IsUnknown(int position) => position < this.UnknownCount;
 
     /// <summary>
+    /// Whether an unknown also occurs in a function, such as x in x^2 + y^2 = 1 and sin(x) = 0.
+    /// </summary>
+    /// <param name="position">The position of the unknown.</param>
+    /// <returns>True, when it does.</returns>
+    public bool IsInFunction(int position) => this.functions.Contain(position);
+
+    /// <summary>
     /// Whether a polynomial has any of the unknowns.
     /// </summary>
     /// <param name="value">The polynomial.</param>
@@ -125,18 +126,4 @@ public sealed class PolynomialSystem
     public int DegreeOf(ExactPolynomial value) => value.Terms.Keys.Select(term => term.Monomial.Only(this.IsUnknown).Degree).DefaultIfEmpty(0).Max();
 
     private ExactFraction CoefficientAt(int equation, ExactMonomial monomial) => this.coefficients[equation].TryGetValue(monomial, out var coefficient) ? ExactFraction.Of(coefficient) : ExactFraction.ZERO;
-
-    private static bool IsMadeOfPolynomials(Entity expression, HashSet<Entity.Variable> unknowns)
-    {
-        if (!expression.FreeVariables.Any(unknowns.Contains))
-            return true;
-
-        return expression switch
-        {
-            Entity.Variable => true,
-            Entity.Sumf or Entity.Minusf or Entity.Mulf or Entity.Divf => expression.DirectChildren.All(child => IsMadeOfPolynomials(child, unknowns)),
-            Entity.Powf(var powerBase, Entity.Number.Integer exponent) => !exponent.EInteger.IsZero && IsMadeOfPolynomials(powerBase, unknowns),
-            _ => false,
-        };
-    }
 }

@@ -28,11 +28,10 @@ public sealed class EquationSystemSolver(EquationSystem system, List<string> iss
         var doubtfulValues = new DoubtfulValues();
         var domain = system.Sides.All(new RealEntryTest(doubtfulValues, logger, token).IsReal) ? Domain.Real : Domain.Complex;
         var workspace = new MatrixWorkspace(domain, doubtfulValues, issues, logger, token);
-        if (PolynomialSystem.Read(workspace.Arithmetic, system) is not { } polynomials)
-            return SystemSolutions.UNDECIDED;
-
-        var check = new EquationSystemCheck(workspace, system, polynomials, token);
-        return polynomials.IsLinear ? this.SolveLinear(workspace, polynomials, check) : this.SolvePolynomials(workspace, polynomials, check);
+        var functions = new SystemFunctions(system);
+        var polynomials = new PolynomialSystem(workspace.Arithmetic, functions);
+        var check = new EquationSystemCheck(workspace, functions, polynomials, token);
+        return polynomials.IsLinear ? this.SolveLinear(workspace, polynomials, check) : this.SolveNonlinear(workspace, functions, polynomials, check);
     }
 
     /// <summary>
@@ -48,10 +47,13 @@ public sealed class EquationSystemSolver(EquationSystem system, List<string> iss
         };
     }
 
-    private SystemSolutions SolvePolynomials(MatrixWorkspace workspace, PolynomialSystem polynomials, EquationSystemCheck check)
+    private SystemSolutions SolveNonlinear(MatrixWorkspace workspace, SystemFunctions functions, PolynomialSystem polynomials, EquationSystemCheck check)
     {
-        var parameters = new SystemParameters(workspace.Arithmetic, system);
+        var parameters = new SystemParameters(workspace.Arithmetic, functions);
         var found = new PolynomialSystemSolver(workspace, polynomials, parameters, logger, token).Solve();
+        if (functions.All.Count > 0)
+            found = new FunctionSystemSolver(workspace, functions, parameters, logger, token).Solve(found);
+
         if (found is { Solutions.Count: 0, IsComplete: false })
             return SystemSolutions.UNDECIDED;
 
@@ -60,8 +62,8 @@ public sealed class EquationSystemSolver(EquationSystem system, List<string> iss
         if (condition is not null)
             issues.Add(solutions.Count == 0 ? "For values which violate the condition, the system can have solutions." : "For values which violate the condition, the system can have no solution, or further ones.");
 
-        // That none is missing follows from exact arithmetic, unless many digits had to decide whether a value is 0:
-        var certainty = workspace.Arithmetic.IsCertain ? SymbolicVerification.PROVED : SymbolicVerification.PASSED;
+        // That none is missing follows from exact arithmetic, unless many digits had to decide whether a value is 0, or AngouriMath found the inverse of a function:
+        var certainty = workspace.Arithmetic.IsCertain && (functions.All.Count == 0 || solutions.Count == 0) ? SymbolicVerification.PROVED : SymbolicVerification.PASSED;
         return new(solutions, found.IsComplete, SymbolicResultCheck.Combined(certainty, SymbolicResultCheck.Combined(check.AreSolutions(solutions), check.IsReadCorrectly())))
         {
             Condition = condition,

@@ -11,18 +11,25 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// Call it inside a computation of MathComputationService.
 /// </remarks>
 /// <param name="workspace">What the call computes with.</param>
-/// <param name="system">The system.</param>
+/// <param name="functions">The system with its functions.</param>
 /// <param name="polynomials">The same system as the tool solved it.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-public sealed class EquationSystemCheck(MatrixWorkspace workspace, EquationSystem system, PolynomialSystem polynomials, CancellationToken token)
+public sealed class EquationSystemCheck(MatrixWorkspace workspace, SystemFunctions functions, PolynomialSystem polynomials, CancellationToken token)
 {
+    private readonly EquationSystem system = functions.System;
+
+    /// <summary>
+    /// What the check of an equation found. With sin(x) = 1/3 and sin(y) = 1/3, each value of x occurs in several solutions.
+    /// </summary>
+    private readonly Dictionary<Entity.Equalsf, SymbolicVerification> knownFamilies = [];
+
     private double remainingDigits = MathLimits.MAX_IDENTITY_DIGITS_PER_CALL;
 
     /// <summary>
     /// Checks that the tool solved what the equations say. Everything it finds out starts from there.
     /// </summary>
     /// <returns>What the check found.</returns>
-    public SymbolicVerification IsReadCorrectly() => this.ForEachEquation((equation, index) => workspace.ResultCheck.Holds(
+    public SymbolicVerification IsReadCorrectly() => this.ForEach(functions.Polynomials, (equation, index) => workspace.ResultCheck.Holds(
         equation.Left - equation.Right,
         workspace.Arithmetic.Writer.Write(polynomials.Differences[index]),
         $"Equation {index + 1}",
@@ -40,18 +47,34 @@ public sealed class EquationSystemCheck(MatrixWorkspace workspace, EquationSyste
         for (var index = 0; index < solutions.Count && verification is not SymbolicVerification.FAILED; index++)
         {
             var solution = solutions[index];
-            var name = $"Solution {index + 1}";
-            verification = SymbolicResultCheck.Combined(verification, this.ForEachEquation((equation, position) => solution.Roots is { } roots
+            var number = index + 1;
+            var name = $"Solution {number}";
+            verification = SymbolicResultCheck.Combined(verification, this.ForEach(this.system, (equation, position) => solution.Roots is { } roots
                 ? this.HoldsForRoots(equation, solution, roots, name, position)
-                : this.Holds(equation, solution, name, position)));
+                : this.Holds(equation, solution, name, number, position)));
         }
 
         return verification;
     }
 
-    private SymbolicVerification Holds(Entity.Equalsf equation, SystemSolution solution, string name, int position)
+    private SymbolicVerification Holds(Entity.Equalsf equation, SystemSolution solution, string name, int number, int position)
     {
-        return this.AreEqual(this.Insert(equation.Left, solution), this.Insert(equation.Right, solution), name, $"the left side of equation {position + 1}", "the right side");
+        var left = this.Insert(equation.Left, solution);
+        var right = this.Insert(equation.Right, solution);
+        if (solution.Indices.Count == 0 && RootIdentity.IsProvedZero(left - right))
+            return SymbolicVerification.PROVED;
+
+        if (solution.Condition is not null)
+            return workspace.ResultCheck.HoldsForFamily(left, right, solution.Indices, solution.Condition, number);
+
+        if (solution.Indices.Count == 0)
+            return workspace.ResultCheck.Holds(left, right, name, $"the left side of equation {position + 1}", "the right side");
+
+        var inserted = new Entity.Equalsf(left, right);
+        if (!this.knownFamilies.TryGetValue(inserted, out var verification))
+            this.knownFamilies[inserted] = verification = workspace.ResultCheck.HoldsForFamily(left, right, solution.Indices, null, number);
+
+        return verification;
     }
 
     /// <summary>
@@ -60,8 +83,8 @@ public sealed class EquationSystemCheck(MatrixWorkspace workspace, EquationSyste
     private SymbolicVerification HoldsForRoots(Entity.Equalsf equation, SystemSolution solution, SystemRoots roots, string name, int position)
     {
         var reader = workspace.Arithmetic.Reader;
-        var unknown = system.Unknowns.Index().Single(pair => pair.Item == roots.Unknown).Index;
-        var values = system.Unknowns.Index().Where(pair => pair.Index != unknown).ToDictionary(pair => pair.Index, pair => reader.Read(solution.Values[pair.Index]));
+        var unknown = this.system.Unknowns.Index().Single(pair => pair.Item == roots.Unknown).Index;
+        var values = this.system.Unknowns.Index().Where(pair => pair.Index != unknown).ToDictionary(pair => pair.Index, pair => reader.Read(solution.Values[pair.Index]));
         var difference = polynomials.Differences[position];
         var numerator = this.Insert(difference.Numerator, values);
         var denominator = this.Insert(difference.Denominator, values);
@@ -81,22 +104,18 @@ public sealed class EquationSystemCheck(MatrixWorkspace workspace, EquationSyste
         return workspace.ResultCheck.Holds(insertedDifference, multiple, name, $"the difference of both sides of equation {position + 1}", "the multiple of the polynomial");
     }
 
-    private SymbolicVerification AreEqual(Entity left, Entity right, string subject, string leftName, string rightName) => RootIdentity.IsProvedZero(left - right)
-        ? SymbolicVerification.PROVED
-        : workspace.ResultCheck.Holds(left, right, subject, leftName, rightName);
-
     private ExactFraction Insert(ExactPolynomial polynomial, IReadOnlyDictionary<int, ExactFraction> values) => values
         .Aggregate(ExactFraction.Of(polynomial), (value, pair) => new ExactSubstitution(workspace.Arithmetic, pair.Key, pair.Value).Into(value));
 
-    private Entity Insert(Entity side, SystemSolution solution) => system.Unknowns.Zip(solution.Values).Aggregate(side, (expression, pair) => expression.Substitute(pair.First, pair.Second));
+    private Entity Insert(Entity side, SystemSolution solution) => this.system.Unknowns.Zip(solution.Values).Aggregate(side, (expression, pair) => expression.Substitute(pair.First, pair.Second));
 
-    private SymbolicVerification ForEachEquation(Func<Entity.Equalsf, int, SymbolicVerification> check)
+    private SymbolicVerification ForEach(EquationSystem checkedSystem, Func<Entity.Equalsf, int, SymbolicVerification> check)
     {
         var verification = SymbolicVerification.PROVED;
-        for (var index = 0; index < system.Equations.Count && verification is not SymbolicVerification.FAILED; index++)
+        for (var index = 0; index < checkedSystem.Equations.Count && verification is not SymbolicVerification.FAILED; index++)
         {
             token.ThrowIfCancellationRequested();
-            verification = SymbolicResultCheck.Combined(verification, check(system.Equations[index], index));
+            verification = SymbolicResultCheck.Combined(verification, check(checkedSystem.Equations[index], index));
         }
 
         return verification;

@@ -21,13 +21,15 @@ public static class SystemStructure
     /// </remarks>
     /// <param name="equations">The polynomials.</param>
     /// <param name="unknowns">The positions of the unknowns in the ring. Each of them occurs in an equation.</param>
-    /// <returns>The unknown without which the equations are the easiest, and the last one of these. Null when there is an equation for each.</returns>
-    public static int? FindFreeUnknown(IReadOnlyList<ExactPolynomial> equations, IReadOnlyList<int> unknowns)
+    /// <param name="isInFunction">Whether an unknown also occurs in a function, whose value will determine it.</param>
+    /// <returns>Such an unknown if there is one, or that without which the equations are the easiest, and the last one of these. Null when there is an equation for each.</returns>
+    public static int? FindFreeUnknown(IReadOnlyList<ExactPolynomial> equations, IReadOnlyList<int> unknowns, Func<int, bool> isInFunction)
     {
         var count = CountUnknownsWithEquation(equations, unknowns);
         return count == unknowns.Count ? null : unknowns
             .Where(unknown => CountUnknownsWithEquation(equations, [..unknowns.Where(other => other != unknown)]) == count)
-            .OrderBy(unknown => LowestDegree(equations, unknowns.Where(other => other != unknown)))
+            .OrderByDescending(isInFunction)
+            .ThenBy(unknown => LowestDegree(equations, unknowns.Where(other => other != unknown)))
             .ThenByDescending(unknown => unknown)
             .First();
     }

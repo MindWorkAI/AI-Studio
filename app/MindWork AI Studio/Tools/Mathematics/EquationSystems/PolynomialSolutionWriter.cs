@@ -43,9 +43,14 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
         PolynomialSolution[] certain = [..solutions.Where(solution => solution.Root is null)];
 
         // Many solutions of a system are combinations of few values, each of which is written once:
-        ExactFraction[] values = [..certain.SelectMany(solution => solution.Values).Distinct()];
+        ExactFraction[] values = [..certain.Where(solution => solution.Indices.Count == 0).SelectMany(solution => solution.Values).Distinct()];
         var texts = values.Length == 0 ? [] : values.Zip(workspace.Writer.Write(ExactMatrix.Of(1, values.Length, (_, column) => values[column])).Entries).ToDictionary(pair => pair.First, pair => pair.Second);
-        SystemSolution[] written = [..certain.Select(solution => this.Complete(solution, new([..solution.Values.Select(value => texts[value])], [])))];
+
+        // Simplifying makes e^(z/5) of (e^z)^(1/5), which for z = 2 * pi * i * n is another of the five roots:
+        foreach (var value in certain.Where(solution => solution.Indices.Count > 0).SelectMany(solution => solution.Values))
+            texts.TryAdd(value, this.arithmetic.Writer.Write(value));
+
+        SystemSolution[] written = [..certain.Select(solution => this.Complete(solution, new([..solution.Values.Select(value => texts[value])], solution.Indices)))];
         SystemSolution[] ordered = written.Any(solution => solution.Values.Any(MathVariables.HasAny)) ? written : [..this.Sort(written)];
         return [..ordered, ..solutions.Where(solution => solution.Root is not null).Select((solution, index) => this.WriteRoots(solution, solution.Root!, ordered.Length + index + 1))];
     }
@@ -62,17 +67,21 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
     }
 
     /// <summary>
-    /// Numbers the free parameters of a solution, and adds what must not be 0 for them.
+    /// Numbers the free parameters of a solution, and adds its condition.
     /// </summary>
     private SystemSolution Complete(PolynomialSolution solution, SystemSolution written)
     {
         var free = parameters.FreeIn(solution.Values);
-        return free.Count == 0 ? written : written with
+        var conditions = solution.Conditions;
+        if (workspace.Writer.ConditionOf(solution.NonZeroValues) is { } nonZero)
+            conditions = [nonZero, ..conditions];
+
+        return written with
         {
             Values = [..written.Values.Select(Number)],
             Roots = written.Roots is { } roots ? roots with { Polynomial = Number(roots.Polynomial) } : null,
             FreeParameterCount = free.Count,
-            Condition = workspace.Writer.ConditionOf(solution.NonZeroValues) is { } condition ? Number(condition) : null,
+            Condition = conditions.Count == 0 ? null : Number(conditions.Aggregate((all, condition) => new Entity.Andf(all, condition))),
         };
 
         Entity Number(Entity part) => parameters.Number(part, free);

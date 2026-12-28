@@ -109,22 +109,15 @@ public sealed class SymbolicResultCheck(Domain domain, List<string> issues, ILog
     /// <returns>What the check found.</returns>
     public SymbolicVerification IsSolution(Entity.Equalsf equation, Entity.Variable variable, SolutionMember solution, int number)
     {
-        if (this.remainingSolutionNodes <= 0)
-        {
-            if (!this.leftOutSolutions)
-                issues.Add($"The tool did not check the solutions from number {number} on, since there are too many.");
-
-            this.leftOutSolutions = true;
-            return SymbolicVerification.NOT_POSSIBLE;
-        }
-
         var left = equation.Left.Substitute(variable, solution.Value);
         var right = equation.Right.Substitute(variable, solution.Value);
-        this.remainingSolutionNodes -= left.Nodes.Count() + right.Nodes.Count();
-        var numeric = NumericCheck.AreEqual(left, right, solution.Indices);
         if (solution.Indices.Count > 0)
-            return numeric is NumericCheckOutcome.PASSED && RationalIdentity.Decide(left, right).Verdict is IdentityVerdict.PROVED ? SymbolicVerification.PROVED : Of(numeric);
+            return this.HoldsForFamily(left, right, solution.Indices, null, number);
 
+        if (!this.CanCheckSolution(left, right, number))
+            return SymbolicVerification.NOT_POSSIBLE;
+
+        var numeric = NumericCheck.AreEqual(left, right);
         var proof = this.prover.Prove(left, right);
         if (proof.Counterexample is { } counterexample)
         {
@@ -133,6 +126,42 @@ public sealed class SymbolicResultCheck(Domain domain, List<string> issues, ILog
         }
 
         return Of(proof, numeric);
+    }
+
+    /// <summary>
+    /// Checks a family of solutions, or a solution with a condition, which was inserted into an equation already.
+    /// </summary>
+    /// <param name="left">The left side of the equation with the solution.</param>
+    /// <param name="right">The right side.</param>
+    /// <param name="indices">The indices of the family. Empty for a single solution.</param>
+    /// <param name="condition">The condition of the solution, or null for none.</param>
+    /// <param name="number">The position of the solution in the result, from 1.</param>
+    /// <returns>What the check found.</returns>
+    public SymbolicVerification HoldsForFamily(Entity left, Entity right, IReadOnlyList<SolutionIndex> indices, Entity? condition, int number)
+    {
+        if (!this.CanCheckSolution(left, right, number))
+            return SymbolicVerification.NOT_POSSIBLE;
+
+        var numeric = NumericCheck.AreEqual(left, right, indices, condition);
+        return numeric is NumericCheckOutcome.PASSED && RationalIdentity.Decide(left, right).Verdict is IdentityVerdict.PROVED ? SymbolicVerification.PROVED : Of(numeric);
+    }
+
+    /// <summary>
+    /// Counts the size of an inserted solution against the limit of the call.
+    /// </summary>
+    private bool CanCheckSolution(Entity left, Entity right, int number)
+    {
+        if (this.remainingSolutionNodes <= 0)
+        {
+            if (!this.leftOutSolutions)
+                issues.Add($"The tool did not check the solutions from number {number} on, since there are too many.");
+
+            this.leftOutSolutions = true;
+            return false;
+        }
+
+        this.remainingSolutionNodes -= left.Nodes.Count() + right.Nodes.Count();
+        return true;
     }
 
     /// <summary>

@@ -72,10 +72,18 @@ internal static class SolutionWriter
     /// <summary>
     /// The member of a family for the index 0.
     /// </summary>
+    /// <remarks>
+    /// To simplify the roots of a polynomial of degree 4 takes AngouriMath half a second each, and they come out as long as before.
+    /// So a long value only loses the terms with the index.
+    /// </remarks>
     /// <param name="value">The value of the family.</param>
     /// <param name="indices">The indices, each of which takes 0.</param>
     /// <returns>The value for the index 0.</returns>
-    public static Entity AtIndexZero(Entity value, IReadOnlyList<SolutionIndex> indices) => indices.Aggregate(value, (solution, index) => solution.Substitute(index.Variable, 0)).Simplify();
+    public static Entity AtIndexZero(Entity value, IReadOnlyList<SolutionIndex> indices)
+    {
+        var member = indices.Aggregate(value, (solution, index) => solution.Substitute(index.Variable, 0));
+        return ExpressionSize.Of(member) > MathLimits.MAX_RESULT_SIMPLIFICATION_SIZE ? member.InnerSimplified : member.Simplify();
+    }
 
     private static string DescribeIndex(SolutionIndex index) => index.Over is Entity.Set.SpecialSet.Integers
         ? $"every integer {index.Variable.Name}"
