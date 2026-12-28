@@ -406,14 +406,15 @@ internal static class ToolArgumentReader
     /// <param name="arguments">The arguments the model passed.</param>
     /// <param name="propertyName">The argument.</param>
     /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
+    /// <param name="expectation">What the argument has to be, completing "must be ...".</param>
     /// <returns>The values in the order the model named them, which may be none, or null when it left the argument out.</returns>
     /// <exception cref="ArgumentException">The argument is no list.</exception>
-    public static IReadOnlyList<JsonElement>? ReadOptionalValues(JsonElement arguments, string propertyName, string whenLeftOut)
+    public static IReadOnlyList<JsonElement>? ReadOptionalValues(JsonElement arguments, string propertyName, string whenLeftOut, string expectation = "a list")
     {
         if (!TryGetArgument(arguments, propertyName, out var value))
             return null;
 
-        return value.ValueKind is JsonValueKind.Array ? [..value.EnumerateArray()] : throw InvalidArgument(propertyName, value, "a list", whenLeftOut);
+        return value.ValueKind is JsonValueKind.Array ? [..value.EnumerateArray()] : throw InvalidArgument(propertyName, value, expectation, whenLeftOut);
     }
 
     /// <summary>

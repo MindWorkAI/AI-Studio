@@ -19,12 +19,8 @@ namespace AIStudio.Tools.Mathematics;
 /// The rules of MatrixAlgebra hold here as well: the caller makes sure that all rows are equally long, entries may be complex, and
 /// there is one for each call of a tool, inside a computation of MathComputationService.
 /// </remarks>
-/// <param name="domain">Whether the variables stand for real or for complex numbers. Complex ones are needed as soon as an entry is not real.</param>
-/// <param name="doubtfulValues">Counts the values of the call which take many digits.</param>
-/// <param name="issues">The issues of the result.</param>
-/// <param name="logger">Hears about proofs which contradict the values of the expressions.</param>
-/// <param name="token">The cancellation token of the computation.</param>
-public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulValues, List<string> issues, ILogger logger, CancellationToken token)
+/// <param name="workspace">Computes with the matrices, and writes and checks the results.</param>
+public sealed class LinearSystemAlgebra(MatrixWorkspace workspace)
 {
     /// <summary>
     /// The letters free parameters may have, the first one unless the entries use it. Neither r nor t is among them: the stored
@@ -34,7 +30,19 @@ public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulVa
 
     private static readonly Entity ZERO = Entity.Number.Integer.Zero;
 
-    private readonly MatrixWorkspace workspace = new(domain, doubtfulValues, issues, logger, token);
+    private readonly MatrixWorkspace workspace = workspace;
+
+    /// <summary>
+    /// Creates a workspace of its own for one call.
+    /// </summary>
+    /// <param name="domain">Whether the variables stand for real or for complex numbers. Complex ones are needed as soon as an entry is not real.</param>
+    /// <param name="doubtfulValues">Counts the values of the call which take many digits.</param>
+    /// <param name="issues">The issues of the result.</param>
+    /// <param name="logger">Hears about proofs which contradict the values of the expressions.</param>
+    /// <param name="token">The cancellation token of the computation.</param>
+    public LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulValues, List<string> issues, ILogger logger, CancellationToken token) : this(new(domain, doubtfulValues, issues, logger, token))
+    {
+    }
 
     /// <summary>
     /// Finds how many rows or columns of a matrix are independent.
@@ -117,17 +125,25 @@ public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulVa
     /// <param name="rightSide">The right side of the equations, one entry for each.</param>
     /// <returns>The solution, a vector with an entry for each unknown. Without a solution, there is no value.</returns>
     /// <exception cref="MathComputationException">The system or its solution is too large, or nothing decides whether a value is 0.</exception>
-    public LinearAlgebraResult Solve(IReadOnlyList<IReadOnlyList<Entity>> rows, IReadOnlyList<Entity> rightSide)
+    public LinearAlgebraResult Solve(IReadOnlyList<IReadOnlyList<Entity>> rows, IReadOnlyList<Entity> rightSide) => this.Solve(this.workspace.Read(rows), this.workspace.ReadVector(rightSide), []);
+
+    /// <summary>
+    /// Solves a system of linear equations whose coefficients were read before.
+    /// </summary>
+    /// <param name="matrix">The coefficients of the unknowns, one row for each equation.</param>
+    /// <param name="right">The right side of the equations, one row for each.</param>
+    /// <param name="unknowns">The names of the unknowns, which no free parameter may get, or none when they have no names.</param>
+    /// <returns>The solution, as above.</returns>
+    /// <exception cref="MathComputationException">The solution is too large, or nothing decides whether a value is 0.</exception>
+    public LinearAlgebraResult Solve(MatrixOperand matrix, MatrixOperand right, IReadOnlyList<Entity.Variable> unknowns)
     {
-        var matrix = this.workspace.Read(rows);
-        var right = this.workspace.ReadVector(rightSide);
         var reduced = this.workspace.Elimination.Reduce(matrix.Exact.With(right.Exact), matrix.ColumnCount);
         if (this.ContradictionsOf(reduced, matrix.ColumnCount).Any())
             return this.WithoutSolution(matrix, right);
 
         var pivot = this.workspace.Writer.Simplify(reduced.Denominator);
         var others = ColumnsWithoutPivot(matrix, reduced);
-        var parameters = ParametersFor(others.Length, [..matrix.Entries, ..right.Entries]);
+        var parameters = ParametersFor(others.Length, [..matrix.Entries, ..right.Entries, ..unknowns]);
         var solution = this.workspace.Writer.Write(this.SolutionOf(this.workspace.Elimination.Divide(reduced, pivot, matrix.ColumnCount), reduced.PivotColumns, others, parameters));
         var result = this.workspace.ResultOf(solution, LinearAlgebraShape.VECTOR, pivot, "the system can have no solution, or further ones", () =>
             SymbolicResultCheck.Combined(this.IsRankNotSmaller(matrix, reduced), this.workspace.Check.HasProduct(matrix, solution, "The solution", (row, _) => right[row, 0])));
@@ -159,7 +175,7 @@ public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulVa
     }
 
     /// <summary>
-    /// The parameters for the unknowns which may have any value, under names which no entry uses.
+    /// The parameters for the unknowns which may have any value, under names which the system does not use.
     /// </summary>
     private static Entity.Variable[] ParametersFor(int count, IEnumerable<Entity> entries)
     {
@@ -168,7 +184,7 @@ public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulVa
 
         HashSet<string> used = [..entries.SelectMany(MathVariables.FreeIn).Select(variable => variable.Name)];
         var letter = PARAMETER_LETTERS.Cast<char?>().FirstOrDefault(letter => !Enumerable.Range(1, count).Any(number => used.Contains(NameOf(letter!.Value, number))))
-            ?? throw new MathComputationException($"The system has infinitely many solutions, but the tool finds no names for their free parameters, since the entries use variables such as {NameOf(PARAMETER_LETTERS[0], 1)} for each of the letters {string.Join(", ", PARAMETER_LETTERS.ToCharArray())}.");
+            ?? throw new MathComputationException($"The system has infinitely many solutions, but the tool finds no names for their free parameters, since the system uses variables such as {NameOf(PARAMETER_LETTERS[0], 1)} for each of the letters {string.Join(", ", PARAMETER_LETTERS.ToCharArray())}.");
 
         return [..Enumerable.Range(1, count).Select(number => MathS.Var(NameOf(letter, number)))];
     }

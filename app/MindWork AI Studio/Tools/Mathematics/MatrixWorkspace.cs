@@ -35,6 +35,7 @@ public sealed class MatrixWorkspace
     public MatrixWorkspace(Domain domain, DoubtfulValues doubtfulValues, List<string> issues, ILogger logger, CancellationToken token)
     {
         var check = new SymbolicResultCheck(domain, issues, logger);
+        this.ResultCheck = check;
         this.issues = issues;
         this.Arithmetic = new(domain, doubtfulValues, logger, token);
         this.Matrices = new(this.Arithmetic);
@@ -65,6 +66,11 @@ public sealed class MatrixWorkspace
     /// Writes results.
     /// </summary>
     public MatrixResultWriter Writer { get; }
+
+    /// <summary>
+    /// Checks single expressions. All other checks of the workspace share its limits.
+    /// </summary>
+    public SymbolicResultCheck ResultCheck { get; }
 
     /// <summary>
     /// Checks results entry by entry.
@@ -148,6 +154,19 @@ public sealed class MatrixWorkspace
         return this.Writer.WithDecimals(draft with { Verification = check() }, result);
     }
 
+    /// <summary>
+    /// Takes the coefficients or the constants of equations as a matrix, and refuses one which is too large.
+    /// </summary>
+    /// <param name="exact">The matrix.</param>
+    /// <param name="size">How large the system is, as a refusal says it, e.g., The system has 3 equations and 2 unknowns.</param>
+    /// <returns>The matrix in both of its forms.</returns>
+    /// <exception cref="MathComputationException">The matrix is too large for the kind of its entries.</exception>
+    public MatrixOperand Take(ExactMatrix exact, string size)
+    {
+        this.CheckSize(exact, size, "equations and unknowns", "a coefficient");
+        return new([..exact.Entries.Select(this.Arithmetic.Writer.Write)], exact);
+    }
+
     private MatrixOperand Read(IReadOnlyList<IReadOnlyList<Entity>> rows, string name)
     {
         var exact = ExactMatrix.Of(rows.Count, rows[0].Count, (row, column) => this.Arithmetic.Reader.Read(rows[row][column]));
@@ -158,22 +177,22 @@ public sealed class MatrixWorkspace
     /// <summary>
     /// Refuses a matrix which is too large for the kind of its entries.
     /// </summary>
-    private void CheckSize(ExactMatrix matrix, string size)
+    private void CheckSize(ExactMatrix matrix, string size, string units = "rows and columns", string part = "an entry")
     {
         var limit = MathLimits.MAX_NUMBER_MATRIX_SIZE;
         var reason = "when every entry is a fraction";
         if (matrix.Entries.Any(entry => this.Arithmetic.DependsOnVariables(entry.Numerator) || this.Arithmetic.DependsOnVariables(entry.Denominator)))
         {
             limit = MathLimits.MAX_VARIABLE_MATRIX_SIZE;
-            reason = "when an entry has variables";
+            reason = $"when {part} has variables";
         }
         else if (matrix.Entries.Any(entry => entry.HasUnknowns || entry.Numerator.HasRoots || entry.Denominator.HasRoots))
         {
             limit = MathLimits.MAX_ROOT_MATRIX_SIZE;
-            reason = "when an entry has a root, i, or a value such as pi";
+            reason = $"when {part} has a root, i, or a value such as pi";
         }
 
         if (Math.Max(matrix.RowCount, matrix.ColumnCount) > limit)
-            throw new MathComputationException($"{size}, but the tool computes exactly with at most {limit} rows and columns {reason}.");
+            throw new MathComputationException($"{size}, but the tool computes exactly with at most {limit} {units} {reason}.");
     }
 }

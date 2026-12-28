@@ -85,6 +85,20 @@ public sealed class AngouriMathMatrixBehaviorTests
         Assert.That(solutions, Is.EqualTo(new[] { true, true, false }), "The second system has a solution.");
     }
 
+    /// <summary>
+    /// Records why EquationSystemSolver solves systems of equations on its own.
+    /// </summary>
+    /// <param name="text">The equations.</param>
+    /// <param name="expected">What AngouriMath returns for x and y.</param>
+    /// <param name="truth">What it should say.</param>
+    [TestCase("(x - 1)*(sin(x) + y - 1) = 0; x + y = 1", "[[1, 0]]", "(0, 1) is a solution as well.")]
+    [TestCase("e^x = y; x + y = 1", null, "(0, 1) is a solution.")]
+    [TestCase("x + y = 1; x + y = 2", null, "Here, there really is none.")]
+    [TestCase("a*x + y = 1; y = 0", "[[1 / a, -(a * 1 / a + -1)]]", "It names no condition, although there is no solution for a = 0.")]
+    public async Task LosesSolutionsOfASystemWithoutAWord(string text, string? expected, string truth) => Assert.That(
+        await SERVICE.ComputeAsync(_ => MathS.SolveSystemWithParameters(text.Split(';').Select(equation => MathExpressionReader.Read(equation, "system")).Aggregate((first, second) => first & second), MathS.Var("x"), MathS.Var("y"))?.Rows.ToString()),
+        Is.EqualTo(expected), truth);
+
     [Test]
     public async Task EigenvaluesHaveNoMultiplicity()
     {

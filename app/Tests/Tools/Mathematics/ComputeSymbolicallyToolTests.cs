@@ -21,7 +21,7 @@ public sealed class ComputeSymbolicallyToolTests
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
     private static Task<JsonObject> Compute(SymbolicOperation operation, string expression, string? variable = null, int order = 1, string? lowerBound = null, string? upperBound = null, string? approach = null, ApproachFrom direction = ApproachFrom.BothSides, Domain? domain = null) =>
-        SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, variable, order, lowerBound, upperBound, approach, direction, domain), NullLogger.Instance));
+        SERVICE.ComputeAsync(token => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, variable, order, lowerBound, upperBound, approach, direction, domain), NullLogger.Instance, token));
 
     private static string Text(JsonObject json, string property) => json[property]!.GetValue<string>();
 
@@ -461,7 +461,7 @@ public sealed class ComputeSymbolicallyToolTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(async () => await Compute(SymbolicOperation.SIMPLIFY, "x = 2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' is a statement, such as an equation or a comparison, which only the operations 'solve' and 'check_identity' take."));
+            Assert.That(async () => await Compute(SymbolicOperation.SIMPLIFY, "x = 2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' is a statement, such as an equation or a comparison, which only the operations 'solve', 'check_identity', and 'solve_system' take."));
             Assert.That(async () => await Compute(SymbolicOperation.DIFFERENTIATE, "a*x^2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' has the variables a, x, so argument 'variable' has to say which one to differentiate by."));
             Assert.That(async () => await Compute(SymbolicOperation.INTEGRATE, "2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' has no variable to integrate over."));
             Assert.That(async () => await Compute(SymbolicOperation.SOLVE, "x^2 = 2", "pi"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'variable' must name a variable, such as x, but was 'pi'."));
@@ -483,7 +483,7 @@ public sealed class ComputeSymbolicallyToolTests
             Assert.That(RequestRefusal("""{"operation": "simplify", "expression": "x", "domain": "real"}"""), Is.EqualTo("Argument 'domain' is not used by the operation 'simplify'. Leave it out."));
             Assert.That(RequestRefusal("""{"operation": "check_identity", "expression": "x = x"}"""), Is.EqualTo("Argument 'domain' is required for the operation 'check_identity': it says whether the variables stand for real or for complex numbers."));
             Assert.That(RequestRefusal("""{"operation": "check_identity", "expression": "x = x", "domain": "real", "variable": "x"}"""), Is.EqualTo("Argument 'variable' is not used by the operation 'check_identity'. Leave it out."));
-            Assert.That(RequestRefusal("""{"operation": "derive", "expression": "x"}"""), Is.EqualTo("Argument 'operation' must be one of simplify, expand, factor, differentiate, integrate, limit, solve, check_identity, but was 'derive'."));
+            Assert.That(RequestRefusal("""{"operation": "derive", "expression": "x"}"""), Is.EqualTo("Argument 'operation' must be one of simplify, expand, factor, differentiate, integrate, limit, solve, check_identity, solve_system, but was 'derive'."));
         }
     }
 

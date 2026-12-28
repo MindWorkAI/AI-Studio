@@ -16,6 +16,8 @@ internal static class ExpressionLists
 {
     private const string EXPRESSION_EXPECTATION = "a string with a number or a formula, such as \"1/3\"";
 
+    private const string NAMES_EXPECTATION = "a list of variables, such as [\"x\", \"y\"]";
+
     /// <summary>
     /// Reads a list of lists which the model always has to pass.
     /// </summary>
@@ -51,6 +53,21 @@ internal static class ExpressionLists
     /// <exception cref="ArgumentException">The argument is no list, or holds anything but texts and numbers.</exception>
     public static IReadOnlyList<string>? ReadOptionalList(JsonElement arguments, string argument, string whenLeftOut) =>
         ToolArgumentReader.ReadOptionalValues(arguments, argument, whenLeftOut) is { } values ? ReadExpressions(values, argument, string.Empty) : null;
+
+    /// <summary>
+    /// Reads a list of variables which the model may leave out.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="argument">The name of the argument.</param>
+    /// <param name="whenLeftOut">When to leave it out, completing "Leave it out ...".</param>
+    /// <returns>The names in the order of the model, or null when it left the argument out.</returns>
+    /// <exception cref="ArgumentException">The argument is no list, or holds anything but texts.</exception>
+    public static IReadOnlyList<string>? ReadOptionalNames(JsonElement arguments, string argument, string whenLeftOut) =>
+        ToolArgumentReader.ReadOptionalValues(arguments, argument, whenLeftOut, NAMES_EXPECTATION) is { } values ? [..values.Select(value => ReadName(value, argument))] : null;
+
+    private static string ReadName(JsonElement value, string argument) => ToolArgumentReader.TryGetText(value, out var text)
+        ? text.Trim()
+        : throw new ArgumentException($"Argument '{argument}' must be {NAMES_EXPECTATION}, but one of its entries was {ToolArgumentReader.Echo(value)}.");
 
     private static string[][] ReadLists(IReadOnlyList<JsonElement> lists, string argument, string listName) => [..lists.Select((list, index) => ReadExpressions([..list.EnumerateArray()], argument, $" of {listName} {index + 1}"))];
 

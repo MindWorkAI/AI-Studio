@@ -1,0 +1,83 @@
+using System.Text.Json.Nodes;
+
+using AIStudio.Tools.Mathematics;
+
+using AngouriMath;
+
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+
+/// <summary>
+/// Writes the solutions of equations for the model.
+/// </summary>
+internal static class SolutionWriter
+{
+    private const int DIGITS = 15;
+
+    /// <summary>
+    /// Writes a member of the solutions, and for a member of a family the values its indices take and its solution for the index 0.
+    /// </summary>
+    /// <param name="member">The solution.</param>
+    /// <returns>The solution as JSON.</returns>
+    public static JsonObject Write(SolutionMember member)
+    {
+        var json = Write(member.Value);
+        if (member.Indices.Count == 0)
+            return json;
+
+        json["holds_for"] = DescribeIndices(member.Indices);
+        if (!member.Indices.All(index => index.Takes(0)))
+            return json;
+
+        json["at_index_0"] = Write(AtIndexZero(member.Value, member.Indices));
+        return json;
+    }
+
+    /// <summary>
+    /// Writes a single value, with its decimal when it has one.
+    /// </summary>
+    /// <param name="solution">The value.</param>
+    /// <returns>The value as JSON.</returns>
+    public static JsonObject Write(Entity solution)
+    {
+        var json = new JsonObject
+        {
+            ["value"] = MathFormatting.ToText(solution, "A solution"),
+            ["latex"] = MathFormatting.ToLatex(solution, "The LaTeX of a solution"),
+        };
+
+        if (MathVariables.HasAny(solution))
+            return json;
+
+        try
+        {
+            var value = NumericEvaluator.Evaluate(solution, DIGITS, CancellationToken.None);
+            json["decimal"] = MathFormatting.FormatNumber(value.Value, Math.Max(value.Digits, 1));
+            json["real"] = value.Value.ImaginaryPart.EDecimal.IsZero;
+        }
+        catch (MathComputationException)
+        {
+            // A solution without a value, such as NaN, keeps only its exact form.
+        }
+
+        return json;
+    }
+
+    /// <summary>
+    /// Says which values the indices of a family take.
+    /// </summary>
+    /// <param name="indices">The indices.</param>
+    /// <returns>The text, e.g., every integer n.</returns>
+    public static string DescribeIndices(IReadOnlyList<SolutionIndex> indices) => string.Join(" and ", indices.Select(DescribeIndex));
+
+    /// <summary>
+    /// The member of a family for the index 0.
+    /// </summary>
+    /// <param name="value">The value of the family.</param>
+    /// <param name="indices">The indices, each of which takes 0.</param>
+    /// <returns>The value for the index 0.</returns>
+    public static Entity AtIndexZero(Entity value, IReadOnlyList<SolutionIndex> indices) => indices.Aggregate(value, (solution, index) => solution.Substitute(index.Variable, 0)).Simplify();
+
+    private static string DescribeIndex(SolutionIndex index) => index.Over is Entity.Set.SpecialSet.Integers
+        ? $"every integer {index.Variable.Name}"
+        : $"every {index.Variable.Name} in {MathFormatting.ToText(index.Over, "The set of an index")}";
+}
