@@ -754,7 +754,7 @@ public partial class ChatComponent : MSGComponentBase
             {
                 this.Logger.LogWarning($"The chat '{this.loadChat.ChatId}' could not be loaded: {loadResult.Status}.");
                 if (loadResult.Status is ChatLoadStatus.UNREADABLE)
-                    await WorkspaceBehaviour.WarnAboutUnreadableChatAsync(WorkspaceBehaviour.GetChatDirectory(this.loadChat.WorkspaceId, this.loadChat.ChatId));
+                    await WorkspaceBehaviour.WarnAboutUnreadableChatAsync(WorkspaceBehaviour.GetChatDirectory(this.loadChat.WorkspaceId, this.loadChat.ChatId), loadResult.Exception);
             }
 
             this.StateHasChanged();

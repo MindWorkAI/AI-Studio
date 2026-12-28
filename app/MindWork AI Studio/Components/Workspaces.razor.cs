@@ -753,7 +753,7 @@ public partial class Workspaces : MSGComponentBase
         {
             var result = await WorkspaceBehaviour.ReadChatAsync(chatPath);
             if (result.Status is ChatLoadStatus.UNREADABLE)
-                await WorkspaceBehaviour.WarnAboutUnreadableChatAsync(chatPath);
+                await WorkspaceBehaviour.WarnAboutUnreadableChatAsync(chatPath, result.Exception);
 
             if (result.Chat is not { } storedChat)
                 return null;

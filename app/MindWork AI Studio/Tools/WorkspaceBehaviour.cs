@@ -1484,7 +1484,10 @@ public static partial class WorkspaceBehaviour
     /// </summary>
     /// <remarks>
     /// Does not wait for an operation which holds the chat. The file is replaced as a whole when the chat is stored, so
-    /// this reads the chat either as it was before or as it is afterward.
+    /// this reads the chat either as it was before or as it is afterward.<br/><br/>
+    ///
+    /// An unreadable chat is not logged here, because every start of AI Studio reads all chats, see ProvenanceCleanupService.
+    /// WarnAboutUnreadableChatAsync logs the one which the user asked for.
     /// </remarks>
     /// <param name="chatDirectory">The directory of the chat.</param>
     /// <returns>The chat, or the reason why there is none. It never says that the chat is busy.</returns>
@@ -1497,10 +1500,9 @@ public static partial class WorkspaceBehaviour
         try
         {
             var chatData = await File.ReadAllTextAsync(threadPath, Encoding.UTF8);
-            if (JsonSerializer.Deserialize<ChatThread>(chatData, JSON_OPTIONS) is { } chat)
-                return new(ChatLoadStatus.LOADED, chat);
-
-            LOG.LogWarning("The file '{ThreadPath}' holds no chat.", threadPath);
+            return JsonSerializer.Deserialize<ChatThread>(chatData, JSON_OPTIONS) is { } chat
+                ? new(ChatLoadStatus.LOADED, chat)
+                : new(ChatLoadStatus.UNREADABLE);
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -1509,18 +1511,18 @@ public static partial class WorkspaceBehaviour
         }
         catch (Exception exception)
         {
-            LOG.LogWarning(exception, "The chat in '{ThreadPath}' could not be read.", threadPath);
+            return new(ChatLoadStatus.UNREADABLE, Exception: exception);
         }
-
-        return new(ChatLoadStatus.UNREADABLE);
     }
 
     /// <summary>
-    /// Tells the user that AI Studio cannot open a chat.
+    /// Tells the user that AI Studio cannot open a chat, and logs the reason.
     /// </summary>
     /// <param name="chatDirectory">The directory of the chat, which also holds its name.</param>
-    public static async Task WarnAboutUnreadableChatAsync(string chatDirectory)
+    /// <param name="exception">What kept the chat from being read, see ChatLoadResult.Exception.</param>
+    public static async Task WarnAboutUnreadableChatAsync(string chatDirectory, Exception? exception)
     {
+        LOG.LogWarning(exception, "The chat in '{ChatDirectory}' could not be read.", chatDirectory);
         var chatName = await ReadNameOrDefaultAsync(Path.Join(chatDirectory, "name"), TB("Unnamed chat"));
         await MessageBus.INSTANCE.SendWarning(new(AppIcons.CHAT, string.Format(TB("AI Studio cannot open the chat '{0}'. Its file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged."), chatName)));
     }

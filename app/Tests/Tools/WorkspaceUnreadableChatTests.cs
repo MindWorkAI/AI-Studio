@@ -59,7 +59,9 @@ public sealed class WorkspaceUnreadableChatTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(result, Is.EqualTo(new ChatLoadResult(ChatLoadStatus.UNREADABLE)));
+            Assert.That(result.Status, Is.EqualTo(ChatLoadStatus.UNREADABLE));
+            Assert.That(result.Chat, Is.Null);
+            Assert.That(result.Exception, json is "null" ? Is.Null : Is.Not.Null, "The log has to say why the chat does not open.");
             Assert.That(await WorkspaceBehaviour.LoadChatAsync(chat), Is.Null);
             Assert.That(await File.ReadAllTextAsync(ThreadPathOf(chat)), Is.EqualTo(json));
         }
@@ -102,7 +104,7 @@ public sealed class WorkspaceUnreadableChatTests
         var chat = await StoreUnreadableChatAsync("Größe {0} der Ernte", UNKNOWN_KIND_OF_MESSAGE);
         using var notifications = new NotificationCollector();
 
-        await WorkspaceBehaviour.WarnAboutUnreadableChatAsync(DirectoryOf(chat));
+        await WorkspaceBehaviour.WarnAboutUnreadableChatAsync(DirectoryOf(chat), null);
 
         Assert.That(notifications.Warnings, Has.One.Contains("'Größe {0} der Ernte'"));
     }
