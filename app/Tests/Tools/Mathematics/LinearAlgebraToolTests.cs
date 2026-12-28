@@ -195,6 +195,17 @@ public sealed class LinearAlgebraToolTests
         Assert.That(await Refusal($$"""{"operation": "{{operation}}", "vectors": [["sqrt(-2) * x", "2"]]}"""), Does.StartWith("Entry 1 of vector 1 is ").And.Contain($"the operation '{operation}' takes real numbers only"));
     }
 
+    [Test]
+    public async Task TellsATinyImaginaryPartFromRounding()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await Refusal("""{"operation": "dot", "vectors": [["sqrt(2) + i/10^30", "1"], ["1", "1"]]}"""), Does.StartWith("Entry 1 of vector 1 is ").And.Contain("which is not real"));
+            Assert.That(await Refusal("""{"operation": "norm", "vectors": [["1", "1 + i/10^30"]]}"""), Does.StartWith("Entry 2 of vector 1 is ").And.Contain("which is not real"));
+            Assert.That(Text(await Execute("""{"operation": "dot", "vectors": [["e^(i*pi) + 1", "2"], ["1", "3"]]}"""), "result"), Is.EqualTo("6"));
+        }
+    }
+
     [TestCase("""{"operation": "add_vectors", "vectors": [["1", "2"], ["3", "2x"]]}""", "Argument 'vectors, entry 2 of vector 2' ")]
     [TestCase("""{"operation": "scale_vector", "vectors": [["1"]], "coefficients": ["x = 1"]}""", "Argument 'coefficients, entry 1' ")]
     [TestCase("""{"operation": "norm", "vectors": [["1", ""]]}""", "Argument 'vectors, entry 2 of vector 1' is empty.")]

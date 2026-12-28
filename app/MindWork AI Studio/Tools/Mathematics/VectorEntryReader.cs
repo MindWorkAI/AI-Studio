@@ -17,14 +17,9 @@ public static class VectorEntryReader
     private const int MAX_SHOWN_LENGTH = 120;
 
     /// <summary>
-    /// The precision at which an entry without variables is evaluated to see whether it is a number, and a real one.
+    /// The precision at which an entry without variables is evaluated to see whether it is a number.
     /// </summary>
     private const int PRECISION = 40;
-
-    /// <summary>
-    /// The imaginary part, relative to the number, which is still taken for rounding, as decimal digits.
-    /// </summary>
-    private const int MIN_DIGITS_OF_ROUNDING = 20;
 
     /// <summary>
     /// Reads an entry or a coefficient, or refuses it.
@@ -49,22 +44,6 @@ public static class VectorEntryReader
             throw new MathComputationException($"Argument '{name}' is '{Show(entry)}', which has no finite value the tool can compute as a single number.");
 
         return entry;
-    }
-
-    /// <summary>
-    /// Whether an expression is real when its variables are, as far as its parts without variables tell.
-    /// </summary>
-    /// <param name="expression">The entry, as Read returned it.</param>
-    /// <returns>False, when a part without variables is not real, such as i or sqrt(-2).</returns>
-    public static bool IsReal(Entity expression)
-    {
-        if (expression is Entity.Number.Real or Entity.Variable)
-            return true;
-
-        if (MathVariables.HasAny(expression))
-            return expression.DirectChildren.All(IsReal);
-
-        return ValueOf(expression) is { } value && MathFormatting.CountMatchingDigits(value, value.RealPart, MIN_DIGITS_OF_ROUNDING) >= MIN_DIGITS_OF_ROUNDING;
     }
 
     /// <summary>

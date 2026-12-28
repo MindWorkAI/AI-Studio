@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AIStudio.Tests.Tools.Mathematics;
 
 /// <summary>
-/// Checks what counts as an entry of a vector, and which entries are real.
+/// Checks what counts as an entry of a vector.
 /// </summary>
 [TestFixture]
 public sealed class VectorEntryReaderTests
@@ -144,17 +144,4 @@ public sealed class VectorEntryReaderTests
             Assert.That(await Refusal("9^9^9"), Does.Contain("would have about 369,693,100 digits"));
         }
     }
-
-    [TestCase("1/3", true)]
-    [TestCase("x", true)]
-    [TestCase("sqrt(2)*x + pi", true)]
-    [TestCase("(-8)^(1/3)", true)]
-    [TestCase("i^2", true)]
-    [TestCase("e^(i*pi)*sqrt(2)", true)]
-    [TestCase("i", false)]
-    [TestCase("x + i", false)]
-    [TestCase("sqrt(-2)*x", false)]
-    [TestCase("ln(-1)", false)]
-    [TestCase("(-2)^(1/3)", false)]
-    public async Task KnowsWhetherAnEntryIsReal(string text, bool isReal) => Assert.That(await SERVICE.ComputeAsync(_ => VectorEntryReader.IsReal(VectorEntryReader.Read(text, NAME))), Is.EqualTo(isReal));
 }

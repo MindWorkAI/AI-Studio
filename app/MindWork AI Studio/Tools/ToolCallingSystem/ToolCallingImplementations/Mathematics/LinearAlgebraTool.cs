@@ -317,11 +317,12 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
             question["norm_type"] = NORM_TYPES.First(pair => pair.Value == request.Norm).Key;
 
         var issues = new List<string>();
-        var domain = coefficients.All(VectorEntryReader.IsReal) && vectors.All(vector => vector.All(VectorEntryReader.IsReal)) ? Domain.Real : Domain.Complex;
+        var realEntryTest = new RealEntryTest(new(), logger, token);
+        var domain = coefficients.All(realEntryTest.IsReal) && vectors.All(vector => vector.All(realEntryTest.IsReal)) ? Domain.Real : Domain.Complex;
         if (TakesRealEntriesOnly(request.Operation))
         {
             if (domain is Domain.Complex)
-                throw RefuseComplexEntry(operationName, vectors);
+                throw RefuseComplexEntry(operationName, vectors, realEntryTest);
 
             if (vectors.Any(vector => vector.Any(MathVariables.HasAny)))
                 issues.Add("The variables stand for real numbers.");
@@ -346,10 +347,10 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
 
     private static bool TakesRealEntriesOnly(LinearAlgebraOperation operation) => operation is LinearAlgebraOperation.DOT or LinearAlgebraOperation.NORM or LinearAlgebraOperation.NORMALIZE or LinearAlgebraOperation.DISTANCE or LinearAlgebraOperation.ANGLE or LinearAlgebraOperation.PROJECT;
 
-    private static MathComputationException RefuseComplexEntry(string operationName, IReadOnlyList<Entity>[] vectors)
+    private static MathComputationException RefuseComplexEntry(string operationName, IReadOnlyList<Entity>[] vectors, RealEntryTest realEntryTest)
     {
-        var number = Array.FindIndex(vectors, vector => !vector.All(VectorEntryReader.IsReal));
-        var index = vectors[number].TakeWhile(VectorEntryReader.IsReal).Count();
+        var number = Array.FindIndex(vectors, vector => !vector.All(realEntryTest.IsReal));
+        var index = vectors[number].TakeWhile(realEntryTest.IsReal).Count();
         return new($"Entry {index + 1} of vector {number + 1} is '{MathFormatting.ToText(vectors[number][index], "An entry as read")}', which is not real, but the operation '{operationName}' takes real numbers only. For complex ones, a dot product is defined in two ways, with and without conjugation, and lengths, distances, angles, and projections depend on it.");
     }
 }
