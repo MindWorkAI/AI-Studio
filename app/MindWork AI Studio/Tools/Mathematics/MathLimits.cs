@@ -34,6 +34,15 @@ public static class MathLimits
     public const int MAX_EXACT_DIGITS = 20_000;
 
     /// <summary>
+    /// The most digits before the point which the value of a power such as e^1000000 may have, or zeros after it.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath writes them all out: on a Mac, e^1000000 takes it a second, and e^10000000 more than twenty. The checks of a result, which
+    /// need many values, make do with MAX_EXACT_DIGITS.
+    /// </remarks>
+    public const int MAX_POWER_DIGITS = 500_000;
+
+    /// <summary>
     /// The largest exponent of a sum which may be expanded.
     /// </summary>
     /// <remarks>
