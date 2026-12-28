@@ -160,6 +160,26 @@ internal static class ToolArgumentReader
         : null;
 
     /// <summary>
+    /// Reads an optional argument which has to be a whole number within a range, such as an exponent, which may be negative.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="minimum">The smallest number allowed.</param>
+    /// <param name="maximum">The largest number allowed.</param>
+    /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
+    /// <returns>The value, or null when the model left the argument out.</returns>
+    /// <exception cref="ArgumentException">The argument is no whole number, or outside of the range.</exception>
+    public static int? ReadOptionalInt(JsonElement arguments, string propertyName, int minimum, int maximum, string whenLeftOut)
+    {
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            return null;
+
+        return value.ValueKind is JsonValueKind.Number && value.TryGetInt32(out var number) && number >= minimum && number <= maximum
+            ? number
+            : throw InvalidArgument(propertyName, value, string.Create(CultureInfo.InvariantCulture, $"a whole number from {minimum:N0} to {maximum:N0}"), whenLeftOut);
+    }
+
+    /// <summary>
     /// Reads an optional argument which has to be true or false.
     /// </summary>
     /// <remarks>
