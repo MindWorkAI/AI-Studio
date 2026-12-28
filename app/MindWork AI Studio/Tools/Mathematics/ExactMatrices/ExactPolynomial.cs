@@ -93,6 +93,19 @@ public sealed class ExactPolynomial : IEquatable<ExactPolynomial>
     public ExactMonomial LeadingMonomial => this.terms.Keys.Select(term => term.Monomial).Max() ?? throw new InvalidOperationException("The number 0 has no terms.");
 
     /// <summary>
+    /// The coefficient of the largest monomial, next to the smallest root when it has several.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">It is 0.</exception>
+    public BigInteger LeadingCoefficient
+    {
+        get
+        {
+            var monomial = this.LeadingMonomial;
+            return this.terms.Where(term => term.Key.Monomial.Equals(monomial)).MinBy(term => term.Key.Roots).Value;
+        }
+    }
+
+    /// <summary>
     /// The greatest common divisor of its coefficients, which is 0 for the number 0.
     /// </summary>
     public BigInteger Content => this.terms.Values.Aggregate(BigInteger.Zero, BigInteger.GreatestCommonDivisor);

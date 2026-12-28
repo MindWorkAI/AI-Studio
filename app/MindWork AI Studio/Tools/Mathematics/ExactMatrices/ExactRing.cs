@@ -32,7 +32,7 @@ public sealed class ExactRing(CancellationToken token)
 
     private readonly List<long> primes = [];
 
-    private readonly List<Entity> unknowns = [];
+    private readonly List<ExactUnknown> unknowns = [];
 
     private readonly Dictionary<Entity, int> positionOfUnknown = [];
 
@@ -41,7 +41,7 @@ public sealed class ExactRing(CancellationToken token)
     /// <summary>
     /// What the unknowns stand for, in the order of their positions.
     /// </summary>
-    public IReadOnlyList<Entity> Unknowns => this.unknowns;
+    public IReadOnlyList<ExactUnknown> Unknowns => this.unknowns;
 
     /// <summary>
     /// The unknown which stands for an expression. The same expression always gets the same one.
@@ -53,7 +53,7 @@ public sealed class ExactRing(CancellationToken token)
         if (!this.positionOfUnknown.TryGetValue(expression, out var position))
         {
             position = this.unknowns.Count;
-            this.unknowns.Add(expression);
+            this.unknowns.Add(ExactUnknown.Of(expression));
             this.positionOfUnknown[expression] = position;
         }
 
