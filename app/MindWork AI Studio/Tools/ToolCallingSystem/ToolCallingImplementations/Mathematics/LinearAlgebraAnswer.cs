@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 using AIStudio.Tools.CalculationResults;
@@ -23,11 +24,20 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
 {
     private const string CONDITION_NAME = "The condition of the result";
 
+    private const string RESULT_NAME = "result";
+
+    private const string LATEX_NAME = "result_latex";
+
     private readonly string? condition = Combine([..origins.Select(origin => origin.Condition), result.Condition is null ? null : MathFormatting.ToText(result.Condition, CONDITION_NAME)]);
 
     private readonly string? exactDegrees = result.ExactDegrees is null ? null : MathFormatting.ToText(result.ExactDegrees, "The angle in degrees");
 
-    private readonly string[] storedEntries = result.Entries.Count > MathLimits.MAX_ENTRIES_SHOWN_IN_FULL ? [..result.Entries.Select((entry, index) => MathFormatting.ToText(entry, $"Entry {index + 1} of the result"))] : [];
+    private readonly string[] storedEntries = IsLong(result) || result.Text is null ? [..result.Entries.Select((entry, index) => MathFormatting.ToText(entry, MatrixResultWriter.NameOf(result.Shape, result.ColumnCount, index)))] : [];
+
+    /// <summary>
+    /// Whether the exact form of the result is what the model reads at best: rounding whole numbers loses digits and saves little, and there may be no decimals to round.
+    /// </summary>
+    private readonly bool isBestShownExactly = result.Text is not null && (result.Decimals.Count == 0 || result.Entries.All(entry => entry is Entity.Number.Integer));
 
     /// <summary>
     /// Whether the result is too long to be copied into the next call, so that it belongs into a file.
@@ -40,11 +50,6 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
     public SymbolicVerification Verification { get; } = origins.Aggregate(result.Verification, (verification, origin) => SymbolicResultCheck.Combined(verification, origin.Verification));
 
     /// <summary>
-    /// Whether the entries lose nothing when they are rounded, or cannot be rounded at all: whole numbers and variables.
-    /// </summary>
-    private bool IsShownExactly { get; } = result.Decimals.Count == 0 || result.Entries.All(entry => entry is Entity.Number.Integer);
-
-    /// <summary>
     /// The result for the store.
     /// </summary>
     /// <param name="toolCallId">The ID of the call.</param>
@@ -52,13 +57,14 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
     public NewCalculationResult ToNewResult(string toolCallId)
     {
         var hasDecimals = result.Decimals.Count > 0;
-        var rows = this.storedEntries.Select((entry, index) => new CalculationResultRow
+        var columnCount = result.ColumnCount;
+        var rows = this.storedEntries.Chunk(columnCount).Select((entries, row) => new CalculationResultRow
         {
-            Exact = [entry],
-            Decimals = hasDecimals ? [result.Decimals[index]] : null,
+            Exact = [..entries],
+            Decimals = hasDecimals ? [..result.Decimals.Skip(row * columnCount).Take(columnCount)] : null,
         });
 
-        return new(toolCallId, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, operationName, "result", CalculationResultKind.VECTOR, this.storedEntries.Length, 1, hasDecimals ? result.Digits : null, this.condition, this.Verification, rows);
+        return new(toolCallId, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, operationName, "result", result.Shape is LinearAlgebraShape.MATRIX ? CalculationResultKind.MATRIX : CalculationResultKind.VECTOR, this.storedEntries.Length / columnCount, columnCount, hasDecimals ? result.Digits : null, this.condition, this.Verification, rows);
     }
 
     /// <summary>
@@ -67,28 +73,51 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
     /// <param name="stored">The reference of the stored result, or null when nobody stored it. The model then needs all digits.</param>
     /// <param name="furtherIssues">What the model has to know in addition.</param>
     /// <returns>The answer as JSON.</returns>
+    /// <exception cref="MathComputationException">Nobody stored the result, and it is too long to be returned.</exception>
     public JsonObject ToJson(StoredCalculationResult? stored = null, params ReadOnlySpan<string> furtherIssues)
     {
+        var hasDecimals = result.Decimals.Count > 0;
+        if (this.IsWorthStoring && stored is null && result.Text is null && !hasDecimals)
+            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result has more than {MathLimits.MAX_RESULT_LENGTH:N0} characters. The tool returns such a result only as a stored one, and this one was not stored."));
+
         var json = question.DeepClone().AsObject();
+        if (result.Solutions is not null)
+            json["solutions"] = NameOf(result.Solutions.Value);
+
+        if (result.Dimension is not null)
+            json["dimension"] = result.Dimension;
+
         if (stored is not null)
             json["stored_result"] = stored.Id;
 
-        var isRounded = stored is not null && !this.IsShownExactly;
-        if (!isRounded)
+        List<string> allIssues = [..issues, ..this.DescribeWeakOrigins(), ..furtherIssues];
+        var isRounded = stored is not null && IsLong(result) && hasDecimals && !this.isBestShownExactly;
+        if (!isRounded && result.Shape is not LinearAlgebraShape.NONE)
         {
-            json["result"] = result.Text;
-            json["result_latex"] = result.Latex;
+            AddOrName(json, RESULT_NAME, result.Text, allIssues);
+            AddOrName(json, LATEX_NAME, result.Latex, allIssues);
         }
+
+        if (stored is not null && this.storedEntries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
+            allIssues.Add(string.Create(CultureInfo.InvariantCulture, $"The stored result {stored.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no tool can compute with it."));
+
+        if (result.FreeParameters is { Count: > 0 } freeParameters)
+            json["free_parameters"] = ArrayOf(freeParameters);
+
+        if (result.PivotColumns is not null)
+            json["pivot_columns"] = new JsonArray([..result.PivotColumns.Select(column => JsonValue.Create(column))]);
 
         if (this.condition is not null)
             json["condition"] = this.condition;
 
-        if (result.Decimals.Count > 0)
+        // The decimals of whole numbers say nothing new, and a matrix has many of them:
+        if (hasDecimals && !(result.Shape is LinearAlgebraShape.MATRIX && this.isBestShownExactly))
         {
-            if (result.Shape is LinearAlgebraShape.VECTOR)
-                json["decimals"] = new JsonArray([..(isRounded ? result.RoundedDecimals : result.Decimals).Select(text => JsonValue.Create(text))]);
+            var decimals = isRounded ? result.RoundedDecimals : result.Decimals;
+            if (result.Shape is LinearAlgebraShape.NUMBER)
+                json["decimal"] = decimals[0];
             else
-                json["decimal"] = result.Decimals[0];
+                json["decimals"] = result.Shape is LinearAlgebraShape.MATRIX ? new JsonArray([..decimals.Chunk(result.ColumnCount).Select(ArrayOf)]) : ArrayOf(decimals);
 
             json["digits"] = isRounded ? Math.Min(result.Digits, MathLimits.ROUNDED_DIGITS) : result.Digits;
         }
@@ -100,11 +129,32 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
             json["degrees_exact"] = this.exactDegrees;
 
         json["verification"] = this.Verification.ResultName;
-        string[] allIssues = [..issues, ..this.DescribeWeakOrigins(), ..furtherIssues];
-        if (allIssues.Length > 0)
-            json["issues"] = new JsonArray([..allIssues.Select(issue => JsonValue.Create(issue))]);
+        if (allIssues.Count > 0)
+            json["issues"] = ArrayOf(allIssues);
 
         return json;
+    }
+
+    private static bool IsLong(LinearAlgebraResult result) => result.Entries.Count > MathLimits.MAX_ENTRIES_SHOWN_IN_FULL;
+
+    private static string NameOf(SolutionCount count) => count switch
+    {
+        SolutionCount.NONE => "none",
+        SolutionCount.ONE => "one",
+        _ => "infinitely_many",
+    };
+
+    private static JsonArray ArrayOf(IEnumerable<string> texts) => new([..texts.Select(text => JsonValue.Create(text))]);
+
+    /// <summary>
+    /// Adds one form of the result, or says that it is missing.
+    /// </summary>
+    private static void AddOrName(JsonObject json, string name, string? text, List<string> issues)
+    {
+        if (text is not null)
+            json[name] = text;
+        else
+            issues.Add(string.Create(CultureInfo.InvariantCulture, $"'{name}' is left out, since it has more than {MathLimits.MAX_RESULT_LENGTH:N0} characters."));
     }
 
     /// <summary>
