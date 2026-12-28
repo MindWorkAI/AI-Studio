@@ -9693,6 +9693,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2120934651"] = "What a back
 -- Good to know
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2373663376"] = "Good to know"
 
+-- The newest version of AI Studio that was installed on this computer. An older version reads it so that it does not install that version again by itself. Another computer keeps its own.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2415795280"] = "The newest version of AI Studio that was installed on this computer. An older version reads it so that it does not install that version again by itself. Another computer keeps its own."
+
 -- Data folder
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2422278827"] = "Data folder"
 
@@ -19803,12 +19806,6 @@ UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1847791252"] = "Update"
 -- Check for updates
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1890416390"] = "Check for updates"
 
--- Your settings were created by a newer AI Studio version. Changes in this session will not be saved. Please install or start the latest available update.
-UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1988273622"] = "Your settings were created by a newer AI Studio version. Changes in this session will not be saved. Please install or start the latest available update."
-
--- Your settings were created by a newer AI Studio version. Changes in this session will not be saved. Please install or start the latest available update.
-UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T1988273622::INFORMAL"] = "Your settings were created by a newer AI Studio version. Changes in this session will not be saved. Please install or start the latest available update."
-
 -- Leave Chat Page
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T2124749705"] = "Leave Chat Page"
 
@@ -19857,6 +19854,9 @@ UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3439916590"] = "Embeddings are w
 -- {0} data sources need attention.
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T344098457"] = "{0} data sources need attention."
 
+-- An update to version {0} is available. AI Studio does not install it by itself, because this version was already installed on this computer or its installation failed.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3671950730"] = "An update to version {0} is available. AI Studio does not install it by itself, because this version was already installed on this computer or its installation failed."
+
 -- Show details
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T3692372066"] = "Show details"
 
@@ -19874,6 +19874,12 @@ UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T578410699"] = "Chat"
 
 -- Some embeddings failed and need attention.
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T671981715"] = "Some embeddings failed and need attention."
+
+-- Your settings were created by a newer AI Studio version. This older version does not save changes to your settings, but it saves your chats as usual. Your settings are back once you use that newer version or a later one.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T873718434"] = "Your settings were created by a newer AI Studio version. This older version does not save changes to your settings, but it saves your chats as usual. Your settings are back once you use that newer version or a later one."
+
+-- Your settings were created by a newer AI Studio version. This older version does not save changes to your settings, but it saves your chats as usual. Your settings are back once you use that newer version or a later one.
+UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T873718434::INFORMAL"] = "Your settings were created by a newer AI Studio version. This older version does not save changes to your settings, but it saves your chats as usual. Your settings are back once you use that newer version or a later one."
 
 -- AI Studio does not recognize your settings-format version. Changes in this session will not be saved to avoid overwriting your settings. Please check for updates or contact support.
 UI_TEXT_CONTENT["AISTUDIO::LAYOUT::MAINLAYOUT::T915412625"] = "AI Studio does not recognize your settings-format version. Changes in this session will not be saved to avoid overwriting your settings. Please check for updates or contact support."
