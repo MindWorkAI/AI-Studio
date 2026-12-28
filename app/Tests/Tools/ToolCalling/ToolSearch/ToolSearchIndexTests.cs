@@ -50,7 +50,7 @@ public sealed class ToolSearchIndexTests
     private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
     {
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu bestimmen, Gleichungen zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, direkt auf Ihrem Computer geprüft.",
-        ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Für Vektoren bestimmt sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen, für Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse und Ränge. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner.",
+        ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse und Ränge. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner.",
         ["render_chart"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt.",
     };
 
