@@ -7,11 +7,9 @@ namespace AIStudio.AIOperations.PluginAudit;
 /// </summary>
 public sealed class PluginAuditFinding
 {
-    #pragma warning disable MWAIS0005
     /// <summary>
     /// Gets the normalized internal severity level derived from <see cref="SeverityText"/>.
     /// </summary>
-    #pragma warning restore MWAIS0005
     [JsonIgnore]
     public PluginAuditLevel Severity { get; private set; } = PluginAuditLevel.UNKNOWN;
 

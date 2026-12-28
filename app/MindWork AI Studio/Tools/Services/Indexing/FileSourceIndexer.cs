@@ -49,8 +49,6 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     private const bool IMAGE_EMBEDDING_ENABLED = false;
     private const int MAX_LOGGED_EXCLUDED_FILE_EXAMPLES = 3;
 
-    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(FileSourceIndexer).Namespace, nameof(FileSourceIndexer));
-
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(FileSourceIndexer).Namespace, nameof(FileSourceIndexer));
 
     private readonly HeldBackRemovals heldBackRemovals = new();
@@ -311,6 +309,20 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                     continue;
                 }
 
+                //
+                // The file changed after the run had listed it, so the check after embedding would
+                // throw the work away. The new version waits for the next run instead of being read
+                // right away: when another branch of a Git repository was checked out meanwhile, only
+                // a new listing notices that the repository is out of reach, cf. GitBranchBinding.
+                // Read now, the files of that branch would end up in the index.
+                //
+                if (!string.Equals(fingerprint, BuildFileMetadataHash(file), StringComparison.Ordinal))
+                {
+                    VanishedFileCheck.ThrowIfGone(file.FullName);
+                    progress.RecordChangedSinceListing(document);
+                    continue;
+                }
+
                 logger.LogInformation(
                     "Embedding file '{FilePath}' for data source '{DataSourceName}' ({DataSourceId}) because {EmbeddingReason}. CurrentMetadataHashPrefix={CurrentMetadataHashPrefix}. Progress={CompletedFiles}/{TotalFiles}.",
                     file.FullName,
@@ -333,7 +345,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                 VanishedFileCheck.ThrowIfGone(file.FullName);
                 var fingerprintAfterEmbedding = BuildFileMetadataHash(file);
                 if (!string.Equals(fingerprint, fingerprintAfterEmbedding, StringComparison.Ordinal))
-                    throw new IOException(string.Format(TB("The file '{0}' changed while it was being indexed. What was indexed of it is discarded, and the file is tried again during the next run."), file.FullName));
+                    throw new FileChangedException(file.FullName);
 
                 await progress.RecordDocumentIndexedAsync(document, indexed, existingRecord is null, token);
 

@@ -34,6 +34,11 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     /// </summary>
     private static readonly TimeSpan BLOCK_PROGRESS_INTERVAL = TimeSpan.FromSeconds(3);
 
+    /// <summary>
+    /// How many of the files which changed since the listing the log names at most.
+    /// </summary>
+    private const int MAX_CHANGED_FILE_EXAMPLES = 3;
+
     private readonly List<DataSourceEmbeddingFailure> failures = inputFailures.ToList();
 
     private readonly IReadOnlyList<DataSourceEmbeddingIgnoredFile> ignoredFiles = inputIgnoredFiles?.ToList() ?? [];
@@ -58,6 +63,16 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     /// The documents this run read which failed for any other reason which may pass, cf. PauseRunAsync.
     /// </summary>
     private int failedOtherwise;
+
+    /// <summary>
+    /// The files this run did not read since they changed after it listed them, cf. RecordChangedSinceListing.
+    /// </summary>
+    private int changedSinceListing;
+
+    /// <summary>
+    /// The first few of those files, for the log.
+    /// </summary>
+    private readonly List<string> changedSinceListingExamples = [];
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(DocumentRunProgress).Namespace, nameof(DocumentRunProgress));
 
@@ -180,6 +195,26 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
         this.FailedDocuments++;
         this.LastError = failure.Reason;
         this.failures.Add(failure);
+    }
+
+    /// <summary>
+    /// Leaves out a file which changed after the run listed it and before the run read it.
+    /// </summary>
+    /// <remarks>
+    /// The file counts as failed until the next run, since the index does not hold it as it is now. A
+    /// version indexed before stays, and so does what an earlier attempt left for its vectors. The
+    /// file was not read, so it counts neither for the share of the run nor for the question whether
+    /// the embedding provider is down, cf. PauseRunAsync.<br/><br/>
+    /// Checking out another branch of a Git repository changes hundreds of files at once, so the log
+    /// gets one line about all of them when the run ends, cf. LogChangedSinceListing.
+    /// </remarks>
+    /// <param name="document">The file, with the fingerprint the run listed it with.</param>
+    public void RecordChangedSinceListing(EmbeddingDocument document)
+    {
+        this.RecordPassingFailure(document, FileExtractionErrorCode.NONE);
+        this.changedSinceListing++;
+        if (this.changedSinceListingExamples.Count < MAX_CHANGED_FILE_EXAMPLES)
+            this.changedSinceListingExamples.Add(document.Key);
     }
 
     /// <summary>
@@ -388,27 +423,44 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
                 // are about this one document, so they go into the list and not into a message
                 // which would interrupt whatever the user is doing right now.
                 //
-                this.FailedDocuments++;
                 this.failedOtherwise++;
-                var extractionCode = exception is FileExtractionException extractionFailure ? extractionFailure.Code : FileExtractionErrorCode.NONE;
-
-                //
-                // Deliberately not the message of the exception: that one is written for the log
-                // file, in English, and repeats the path which the list shows anyway.
-                //
-                var failureMessage = this.GetFailureMessage(extractionCode, document);
-                this.LastError = failureMessage;
-                var failure = new DataSourceEmbeddingFailure(document.Key, failureMessage, DateTimeOffset.UtcNow, EmbeddingProviderName: context.EmbeddingProvider.Name, ExtractionCode: extractionCode, DisplayName: document.DisplayName);
-                this.failures.Add(failure);
-                context.Pass.RecordFailure(document.Key, document.State.Fingerprint, failure);
+                this.RecordPassingFailure(document, exception is FileExtractionException extractionFailure ? extractionFailure.Code : FileExtractionErrorCode.NONE);
                 await context.ForgetPermanentFailureAsync(document.Key, token);
                 await context.CleanupFailedDocumentAsync(document.Key, token);
 
-                logger.LogWarning(exception, "Failed to embed file '{FilePath}' for data source '{DataSourceName}'.", document.Key, dataSource.Name);
+                //
+                // Files change all the time, e.g., in a Git repository, so the log says it in one line.
+                // A stack trace would only show where the run noticed the change:
+                //
+                if (exception is FileChangedException)
+                    logger.LogWarning("File '{FilePath}' of data source '{DataSourceName}' ({DataSourceId}) changed while it was being indexed. The next run reads it again.", document.Key, dataSource.Name, dataSource.Id);
+                else
+                    logger.LogWarning(exception, "Failed to embed file '{FilePath}' for data source '{DataSourceName}'.", document.Key, dataSource.Name);
+
                 this.Publish(document.DisplayName);
                 break;
             }
         }
+    }
+
+    /// <summary>
+    /// Counts a document which failed for a reason which may pass, and puts it into the list of failures.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="extractionCode">Why reading it failed, NONE when it was not about reading it.</param>
+    private void RecordPassingFailure(EmbeddingDocument document, FileExtractionErrorCode extractionCode)
+    {
+        //
+        // Deliberately not the message of the exception: that one is written for the log
+        // file, in English, and repeats the path which the list shows anyway.
+        //
+        var failureMessage = this.GetFailureMessage(extractionCode, document);
+        var failure = new DataSourceEmbeddingFailure(document.Key, failureMessage, DateTimeOffset.UtcNow, EmbeddingProviderName: context.EmbeddingProvider.Name, ExtractionCode: extractionCode, DisplayName: document.DisplayName);
+
+        this.FailedDocuments++;
+        this.LastError = failureMessage;
+        this.failures.Add(failure);
+        context.Pass.RecordFailure(document.Key, document.State.Fingerprint, failure);
     }
 
     /// <summary>
@@ -465,6 +517,7 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     /// <param name="token">The cancellation token.</param>
     public async Task CompleteRunAsync(string sourceHash, string reason, CancellationToken token)
     {
+        this.LogChangedSinceListing();
         await this.StoreSourceHashAsync(sourceHash, reason, token);
         this.PublishCompletion();
     }
@@ -495,6 +548,7 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
     /// <returns>MORE_TO_DO when another run carries on, or DONE when this one was completed instead.</returns>
     public async Task<IndexedRunOutcome> PauseRunAsync(string? searchableSourceHash, string reason, CancellationToken token)
     {
+        this.LogChangedSinceListing();
         if (searchableSourceHash is null)
             await context.OptimizeCollectionIfNeededAsync(reason, token);
         else
@@ -588,6 +642,22 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
         token.ThrowIfCancellationRequested();
         await context.IndexStore.UpdateDataSourceHashAsync(context.DataSource.Id, sourceHash, token);
         token.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>
+    /// Says in one line of the log which files the run left to the next one, cf. RecordChangedSinceListing.
+    /// </summary>
+    private void LogChangedSinceListing()
+    {
+        if (this.changedSinceListing is 0)
+            return;
+
+        logger.LogWarning(
+            "Did not read {ChangedFiles} file(s) of data source '{DataSourceName}' ({DataSourceId}), since they changed after the run had listed them. The next run reads them. Examples: {Examples}",
+            this.changedSinceListing,
+            context.DataSource.Name,
+            context.DataSource.Id,
+            string.Join(", ", this.changedSinceListingExamples.Select(path => $"'{path}'")));
     }
 
     /// <summary>
