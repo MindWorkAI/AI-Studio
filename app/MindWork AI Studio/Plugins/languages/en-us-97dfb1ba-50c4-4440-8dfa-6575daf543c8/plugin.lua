@@ -28746,8 +28746,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants the derivative of order {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::COMPUTESYMBOLICALLYTOOL::T810949088"] = "The AI wants the derivative of order {0}."
 
+-- The AI wants to multiply the matrix '{0}' by '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1064077502"] = "The AI wants to multiply the matrix '{0}' by '{1}'."
+
+-- The AI wants to calculate the trace of the matrix '{0}', i.e., the sum of its diagonal entries.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T123198701"] = "The AI wants to calculate the trace of the matrix '{0}', i.e., the sum of its diagonal entries."
+
 -- The AI wants to multiply the vectors {0} by the numbers {1}, in this order, and to add up the results.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T126837980"] = "The AI wants to multiply the vectors {0} by the numbers {1}, in this order, and to add up the results."
+
+-- The AI wants to calculate the determinant of the matrix '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1289694911"] = "The AI wants to calculate the determinant of the matrix '{0}'."
 
 -- The AI wants to calculate the length of the vector '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1445545674"] = "The AI wants to calculate the length of the vector '{0}'."
@@ -28755,23 +28764,53 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to calculate the angle between the vectors '{0}' and '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1966280251"] = "The AI wants to calculate the angle between the vectors '{0}' and '{1}'."
 
+-- The AI wants to calculate the rank of the matrix '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1997129222"] = "The AI wants to calculate the rank of the matrix '{0}'."
+
+-- The AI wants to calculate the null space of the matrix '{0}', i.e., all vectors which it turns into zero.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2032804940"] = "The AI wants to calculate the null space of the matrix '{0}', i.e., all vectors which it turns into zero."
+
+-- The AI wants to swap the rows and columns of the matrix '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2058095662"] = "The AI wants to swap the rows and columns of the matrix '{0}'."
+
 -- The AI wants to scale the vector '{0}' to a length of 1.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2096177186"] = "The AI wants to scale the vector '{0}' to a length of 1."
+
+-- The AI wants to raise the matrix '{0}' to the power of '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2328775265"] = "The AI wants to raise the matrix '{0}' to the power of '{1}'."
 
 -- The AI wants to calculate the cross product of the vectors '{0}' and '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2386078696"] = "The AI wants to calculate the cross product of the vectors '{0}' and '{1}'."
 
+-- The AI wants to bring the matrix '{0}' into its reduced row echelon form.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2441552158"] = "The AI wants to bring the matrix '{0}' into its reduced row echelon form."
+
+-- The AI wants to subtract the matrix '{0}' from the matrix '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2705371989"] = "The AI wants to subtract the matrix '{0}' from the matrix '{1}'."
+
+-- The AI wants to multiply the matrices '{0}' and '{1}', in this order.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2944929276"] = "The AI wants to multiply the matrices '{0}' and '{1}', in this order."
+
+-- The AI wants to calculate the inverse of the matrix '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3329052586"] = "The AI wants to calculate the inverse of the matrix '{0}'."
+
 -- The AI wants to use the Manhattan norm, i.e., the sum of the absolute values of all entries.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3344911511"] = "The AI wants to use the Manhattan norm, i.e., the sum of the absolute values of all entries."
 
--- Lets the AI compute with vectors: add and scale them, take their dot product or cross product, and find lengths, distances, angles, and projections. Results stay exact and are checked where possible, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3441818107"] = "Lets the AI compute with vectors: add and scale them, take their dot product or cross product, and find lengths, distances, angles, and projections. Results stay exact and are checked where possible, right on your computer."
+-- Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, and ranks. Results stay exact and are checked where possible, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3627752918"] = "Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, and ranks. Results stay exact and are checked where possible, right on your computer."
 
--- Lets the AI compute with vectors: add and scale them, take their dot product or cross product, and find lengths, distances, angles, and projections. Results stay exact and are checked where possible, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3441818107::INFORMAL"] = "Lets the AI compute with vectors: add and scale them, take their dot product or cross product, and find lengths, distances, angles, and projections. Results stay exact and are checked where possible, right on your computer."
+-- Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, and ranks. Results stay exact and are checked where possible, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3627752918::INFORMAL"] = "Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, and ranks. Results stay exact and are checked where possible, right on your computer."
 
 -- The AI wants to calculate the dot product of the vectors '{0}' and '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3643113859"] = "The AI wants to calculate the dot product of the vectors '{0}' and '{1}'."
+
+-- The AI wants to add the matrices '{0}' and '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T365703130"] = "The AI wants to add the matrices '{0}' and '{1}'."
+
+-- The AI wants to multiply the matrix '{0}' by the vector '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3952314518"] = "The AI wants to multiply the matrix '{0}' by the vector '{1}'."
 
 -- Linear Algebra
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T4022111152"] = "Linear Algebra"
@@ -28785,6 +28824,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to subtract the vector '{0}' from the vector '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T504310877"] = "The AI wants to subtract the vector '{0}' from the vector '{1}'."
 
+-- The AI wants to solve the system of linear equations with the coefficients '{0}' and the right side '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T530596643"] = "The AI wants to solve the system of linear equations with the coefficients '{0}' and the right side '{1}'."
+
 -- The AI wants to use the maximum norm, i.e., the largest absolute value of all entries.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T540844599"] = "The AI wants to use the maximum norm, i.e., the largest absolute value of all entries."
 
@@ -28794,11 +28836,11 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to add the vectors {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T740974826"] = "The AI wants to add the vectors {0}."
 
--- Lets the AI calculate exactly and work with formulas and vectors, such as solving equations, checking an integral, or finding the angle between two vectors, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T2188696282"] = "Lets the AI calculate exactly and work with formulas and vectors, such as solving equations, checking an integral, or finding the angle between two vectors, right on your computer."
+-- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, or finding the angle between two vectors or the inverse of a matrix, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3194754159"] = "Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, or finding the angle between two vectors or the inverse of a matrix, right on your computer."
 
--- Lets the AI calculate exactly and work with formulas and vectors, such as solving equations, checking an integral, or finding the angle between two vectors, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T2188696282::INFORMAL"] = "Lets the AI calculate exactly and work with formulas and vectors, such as solving equations, checking an integral, or finding the angle between two vectors, right on your computer."
+-- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, or finding the angle between two vectors or the inverse of a matrix, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3194754159::INFORMAL"] = "Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, or finding the angle between two vectors or the inverse of a matrix, right on your computer."
 
 -- Mathematics
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3403411261"] = "Mathematics"

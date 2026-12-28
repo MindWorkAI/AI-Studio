@@ -19,4 +19,13 @@ public static class SymbolicVerificationExtensions
             _ => "not_possible",
         };
     }
+
+    extension(SymbolicVerification)
+    {
+        /// <summary>
+        /// The verification with a name of ResultName; NOT_POSSIBLE without a name and for one which nobody knows, since nothing is known about the check then.
+        /// </summary>
+        /// <param name="name">The name, e.g., from the file of a stored result.</param>
+        public static SymbolicVerification FromResultName(string? name) => Enum.GetValues<SymbolicVerification>().FirstOrDefault(verification => verification.ResultName.Equals(name, StringComparison.Ordinal), SymbolicVerification.NOT_POSSIBLE);
+    }
 }

@@ -52,6 +52,20 @@ public static partial class MathFormatting
     public static string ToLatex(Entity expression, string what) => EnsureLength(expression.Latexize(), what);
 
     /// <summary>
+    /// A list in the plain syntax of the tools, such as [1, 2]. A list of lists is a matrix.
+    /// </summary>
+    /// <param name="entries">The texts of the entries.</param>
+    /// <returns>The list as text.</returns>
+    public static string ToListText(IEnumerable<string> entries) => $"[{string.Join(", ", entries)}]";
+
+    /// <summary>
+    /// A matrix as LaTeX. AngouriMath writes a matrix with a single column like a vector, so the rows come one by one.
+    /// </summary>
+    /// <param name="rows">The LaTeX of the entries, row by row.</param>
+    /// <returns>The matrix as LaTeX.</returns>
+    public static string ToMatrixLatex(IEnumerable<IEnumerable<string>> rows) => $@"\begin{{bmatrix}}{string.Join(@" \\ ", rows.Select(row => string.Join(" & ", row)))}\end{{bmatrix}}";
+
+    /// <summary>
     /// Refuses a text longer than MathLimits.MAX_RESULT_LENGTH.
     /// </summary>
     /// <param name="text">The text of a result.</param>

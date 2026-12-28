@@ -1,3 +1,5 @@
+using AIStudio.Tools.Mathematics;
+
 namespace AIStudio.Tools.CalculationResults;
 
 /// <summary>
@@ -26,8 +28,12 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
     /// <param name="result">The result.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The reference, or null when the result is too large or the disk refused the file.</returns>
+    /// <exception cref="InvalidOperationException">The result failed its check, which is a mistake of the caller: nobody should compute with it.</exception>
     public async Task<StoredCalculationResult?> StoreAsync(NewCalculationResult result, CancellationToken token)
     {
+        if (result.Verification is SymbolicVerification.FAILED)
+            throw new InvalidOperationException($"A calculation result of the tool '{result.ToolId}' failed its check and must not be stored.");
+
         try
         {
             var highestNumber = this.FindHighestNumber();
@@ -54,6 +60,7 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
                 ColumnCount = result.ColumnCount,
                 Digits = result.Digits,
                 Condition = result.Condition,
+                Verification = result.Verification,
             };
 
             if (!await CalculationResultFile.WriteAsync(Path.Join(place.DirectoryForNewResults, CalculationResultFile.NameOf(number)), header, result.Rows, logger, token))

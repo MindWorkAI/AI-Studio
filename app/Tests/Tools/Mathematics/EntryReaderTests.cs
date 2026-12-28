@@ -7,16 +7,16 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AIStudio.Tests.Tools.Mathematics;
 
 /// <summary>
-/// Checks what counts as an entry of a vector, and which entries are real.
+/// Checks what counts as an entry of a vector or a matrix.
 /// </summary>
 [TestFixture]
-public sealed class VectorEntryReaderTests
+public sealed class EntryReaderTests
 {
     private const string NAME = "vectors, entry 3 of vector 1";
 
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
-    private static async Task<string> Read(string text) => await SERVICE.ComputeAsync(_ => VectorEntryReader.Read(text, NAME).Stringize());
+    private static async Task<string> Read(string text) => await SERVICE.ComputeAsync(_ => EntryReader.Read(text, NAME).Stringize());
 
     /// <summary>
     /// The value of an expression, with a different number in place of each variable.
@@ -93,10 +93,10 @@ public sealed class VectorEntryReaderTests
     {
         var differences = await SERVICE.ComputeAsync(_ =>
         {
-            var entry = VectorEntryReader.Read(text, NAME);
+            var entry = EntryReader.Read(text, NAME);
             return new[] { entry, entry.InnerSimplified }
                 .Select(expression => new { Expression = expression, Written = MathFormatting.ToText(expression, "The entry") })
-                .Where(item => MathFormatting.CountMatchingDigits(ValueOf(item.Expression), ValueOf(VectorEntryReader.Read(item.Written, NAME)), 30) < 30)
+                .Where(item => MathFormatting.CountMatchingDigits(ValueOf(item.Expression), ValueOf(EntryReader.Read(item.Written, NAME)), 30) < 30)
                 .Select(item => item.Written)
                 .ToList();
         });
@@ -118,12 +118,12 @@ public sealed class VectorEntryReaderTests
     [TestCase("[1, 2]")]
     [TestCase("{1, 2}")]
     [TestCase("piecewise(1 provided x > 0)")]
-    public async Task RefusesWhatIsNoNumber(string text) => Assert.That(await Refusal(text), Does.StartWith($"Argument '{NAME}' contains '").And.EndsWith("', but an entry of a vector and a coefficient are single numbers or formulas for them."));
+    public async Task RefusesWhatIsNoNumber(string text) => Assert.That(await Refusal(text), Does.StartWith($"Argument '{NAME}' contains '").And.EndsWith("', but an entry and a coefficient are single numbers or formulas for them."));
 
     [TestCase("integral(x, x, 0, 1)")]
     [TestCase("2*derivative(x^2, x)")]
     [TestCase("limit(sin(x)/x, x, 0)")]
-    public async Task RefusesACalculation(string text) => Assert.That(await Refusal(text), Does.StartWith($"Argument '{NAME}' contains '").And.Contain("is no entry of a vector and no coefficient, only its result is."));
+    public async Task RefusesACalculation(string text) => Assert.That(await Refusal(text), Does.StartWith($"Argument '{NAME}' contains '").And.Contain("is no entry and no coefficient, only its result is."));
 
     [TestCase("+oo")]
     [TestCase("1/0")]
@@ -144,17 +144,4 @@ public sealed class VectorEntryReaderTests
             Assert.That(await Refusal("9^9^9"), Does.Contain("would have about 369,693,100 digits"));
         }
     }
-
-    [TestCase("1/3", true)]
-    [TestCase("x", true)]
-    [TestCase("sqrt(2)*x + pi", true)]
-    [TestCase("(-8)^(1/3)", true)]
-    [TestCase("i^2", true)]
-    [TestCase("e^(i*pi)*sqrt(2)", true)]
-    [TestCase("i", false)]
-    [TestCase("x + i", false)]
-    [TestCase("sqrt(-2)*x", false)]
-    [TestCase("ln(-1)", false)]
-    [TestCase("(-2)^(1/3)", false)]
-    public async Task KnowsWhetherAnEntryIsReal(string text, bool isReal) => Assert.That(await SERVICE.ComputeAsync(_ => VectorEntryReader.IsReal(VectorEntryReader.Read(text, NAME))), Is.EqualTo(isReal));
 }

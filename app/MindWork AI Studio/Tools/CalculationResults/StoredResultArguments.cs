@@ -5,12 +5,14 @@ using AIStudio.Tools.Security;
 namespace AIStudio.Tools.CalculationResults;
 
 /// <summary>
-/// Reads the stored results which a model names in the arguments of a call, such as r1 in place of a vector.
+/// Reads the stored results which a model names in the arguments of a call, such as r1 in place of a vector or a matrix.
 /// </summary>
 /// <remarks>
 /// Every tool which computes with stored results finds and reads them through this class, so that an ID means the same
 /// everywhere. A refusal says which results there are, since a model may remember an ID wrongly, or one whose answer is
 /// gone.<br/><br/>
+/// A matrix with a single column counts as a vector, and a vector as such a matrix: both are the same entries, and which of
+/// the two a result was stored as only says how it was computed.<br/><br/>
 /// An ID cannot be mistaken for a formula: the Mathematics tools refuse r1 as a name and read only r_1 as one, see
 /// MathExpressionReader.
 /// </remarks>
@@ -31,21 +33,49 @@ public static class StoredResultArguments
     /// <param name="name">What a refusal calls the vector, beginning a sentence, e.g., Vector 1.</param>
     /// <param name="store">The results of the conversation, or null when it has none.</param>
     /// <returns>The reference, or null when the model wrote the entries out.</returns>
-    /// <exception cref="ArgumentException">The vector names a result which Find refuses, which is no vector, or which stands next to other entries.</exception>
+    /// <exception cref="ArgumentException">The vector names a result which Find refuses, which has several columns, or which stands next to other entries.</exception>
     public static StoredCalculationResult? FindVector(IReadOnlyList<string> entries, string name, CalculationResultStore? store)
     {
-        for (var index = 0; index < entries.Count; index++)
+        var index = IndexOfId(entries);
+        if (index < 0)
+            return null;
+
+        if (entries.Count > 1)
+            throw new ArgumentException($"{name} has '{entries[index]}' as its entry {index + 1}. This is the ID of a stored result, which stands for a whole vector and never for one of its entries.");
+
+        var result = Find(entries[index], name, store);
+        return result is { Kind: CalculationResultKind.VECTOR or CalculationResultKind.MATRIX, ColumnCount: 1 }
+            ? result
+            : throw new ArgumentException($"{name} is the stored result {result.DescriptionForModel}, which is no vector. {DescribeResults(store)}");
+    }
+
+    /// <summary>
+    /// Finds the stored matrix which a list of rows stands for.
+    /// </summary>
+    /// <remarks>
+    /// Reads no file: the kind and the size stand in the reference.
+    /// </remarks>
+    /// <param name="rows">The rows as the model wrote them.</param>
+    /// <param name="name">What a refusal calls the matrix, beginning a sentence, e.g., The matrix.</param>
+    /// <param name="store">The results of the conversation, or null when it has none.</param>
+    /// <returns>The reference, or null when the model wrote the rows out.</returns>
+    /// <exception cref="ArgumentException">The matrix names a result which Find refuses, which is neither a matrix nor a vector, or which stands next to other entries.</exception>
+    public static StoredCalculationResult? FindMatrix(IReadOnlyList<IReadOnlyList<string>> rows, string name, CalculationResultStore? store)
+    {
+        for (var row = 0; row < rows.Count; row++)
         {
-            if (!CalculationResultId.TryGetNumber(entries[index], out _))
+            var column = IndexOfId(rows[row]);
+            if (column < 0)
                 continue;
 
-            if (entries.Count > 1)
-                throw new ArgumentException($"{name} has '{entries[index]}' as its entry {index + 1}. This is the ID of a stored result, which stands for a whole vector and never for one of its entries.");
+            var id = rows[row][column];
+            if (rows.Count > 1 || rows[row].Count > 1)
+                throw new ArgumentException($"{name} has '{id}' as entry {column + 1} of its row {row + 1}. This is the ID of a stored result, which stands for a whole matrix and never for one of its entries or rows.");
 
-            var result = Find(entries[index], name, store);
-            return result.Kind is CalculationResultKind.VECTOR
+            var result = Find(id, name, store);
+            return result.Kind is CalculationResultKind.MATRIX or CalculationResultKind.VECTOR
                 ? result
-                : throw new ArgumentException($"{name} is the stored result {result.DescriptionForModel}, which is no vector. {DescribeResults(store)}");
+                : throw new ArgumentException($"{name} is the stored result {result.DescriptionForModel}, which is no matrix. {DescribeResults(store)}");
         }
 
         return null;
@@ -109,18 +139,18 @@ public static class StoredResultArguments
     }
 
     /// <summary>
-    /// Reads the exact entries of a stored vector.
+    /// Reads the exact entries of a stored vector or matrix.
     /// </summary>
-    /// <param name="result">The reference, as FindVector returned it.</param>
+    /// <param name="result">The reference, as FindVector or FindMatrix returned it.</param>
     /// <param name="store">The results of the conversation.</param>
     /// <param name="guardService">Filters what the file says besides numbers.</param>
-    /// <param name="reportingScope">The action the vector is read for.</param>
+    /// <param name="reportingScope">The action the result is read for.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>The entries and their condition.</returns>
+    /// <returns>The entries, their condition, and how far they were checked.</returns>
     /// <exception cref="ArgumentException">The file cannot be used, holds no exact entries, or holds text which the filter removed.</exception>
-    public static async Task<StoredVectorEntries> ReadVectorAsync(StoredCalculationResult result, CalculationResultStore store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
+    public static async Task<StoredResultEntries> ReadEntriesAsync(StoredCalculationResult result, CalculationResultStore store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
-        List<string> entries = [];
+        List<string[]> rows = [];
         await using var reader = await OpenAsync(result, store, token);
         var condition = reader.Header.Condition;
         try
@@ -130,7 +160,7 @@ public static class StoredResultArguments
                 if (row.Exact is not { } exact)
                     throw new ArgumentException($"The stored result {result.DescriptionForModel} holds decimals only and no exact entries.");
 
-                entries.Add(exact[0] ?? throw new ArgumentException($"Entry {entries.Count + 1} of the stored result {result.DescriptionForModel} is a missing value."));
+                rows.Add([..exact.Select((entry, column) => entry ?? throw new ArgumentException($"{NameOfEntry(result, rows.Count, column)} of the stored result {result.DescriptionForModel} is a missing value."))]);
             }
         }
         catch (CalculationResultException exception)
@@ -139,11 +169,12 @@ public static class StoredResultArguments
         }
 
         // Without the removed part, an entry would be another one, or none at all:
+        var entries = rows.SelectMany(row => row);
         string[] texts = condition is null ? [..entries] : [..entries, condition];
         if (!texts.SequenceEqual(await StoredResultTexts.SanitizeAsync(texts, result, guardService, reportingScope), StringComparer.Ordinal))
             throw new ArgumentException($"The stored result {result.DescriptionForModel} holds text which was removed as a possible prompt injection, so nothing can be computed with it.");
 
-        return new(entries, condition);
+        return new(rows, new(result.Id, condition, reader.Header.Verification));
     }
 
     /// <summary>
@@ -164,4 +195,17 @@ public static class StoredResultArguments
 
         return new($"The stored result {result.DescriptionForModel} {reason}. {DescribeResults(store)}", exception);
     }
+
+    private static int IndexOfId(IReadOnlyList<string> entries)
+    {
+        for (var index = 0; index < entries.Count; index++)
+            if (CalculationResultId.TryGetNumber(entries[index], out _))
+                return index;
+
+        return -1;
+    }
+
+    private static string NameOfEntry(StoredCalculationResult result, int row, int column) => result.ColumnCount == 1
+        ? $"Entry {row + 1}"
+        : $"The entry in row {row + 1}, column {column + 1}";
 }

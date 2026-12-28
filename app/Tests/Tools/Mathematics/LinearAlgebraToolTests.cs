@@ -48,7 +48,7 @@ public sealed class LinearAlgebraToolTests
 
     private static IEnumerable<string> Texts(JsonObject json, string property) => json[property]?.AsArray().Select(value => value!.GetValue<string>()) ?? [];
 
-    private static string RequestRefusal(string json) => Assert.Throws<ArgumentException>(() => LinearAlgebraTool.ReadRequest(Arguments(json)))!.Message;
+    private static string RequestRefusal(string json) => Assert.Throws<ArgumentException>(() => LinearAlgebraArguments.Read(Arguments(json)))!.Message;
 
     private static async Task<string> Refusal(string json) => (await Assert.ThrowsAsync<MathComputationException>(() => Execute(json)))!.Message;
 
@@ -121,9 +121,9 @@ public sealed class LinearAlgebraToolTests
         }
     }
 
-    [TestCase("""{"operation": "add", "vectors": [["1", "1", "0"], ["1/3", 0.1, "2"], ["1", "1", "1"]]}""", "[7/3, 21/10, 3]")]
-    [TestCase("""{"operation": "subtract", "vectors": [["5", "1"], ["3", "4"]]}""", "[2, -3]")]
-    [TestCase("""{"operation": "scale", "vectors": [["2", "-4"]], "coefficients": ["1/2"]}""", "[1, -2]")]
+    [TestCase("""{"operation": "add_vectors", "vectors": [["1", "1", "0"], ["1/3", 0.1, "2"], ["1", "1", "1"]]}""", "[7/3, 21/10, 3]")]
+    [TestCase("""{"operation": "subtract_vectors", "vectors": [["5", "1"], ["3", "4"]]}""", "[2, -3]")]
+    [TestCase("""{"operation": "scale_vector", "vectors": [["2", "-4"]], "coefficients": ["1/2"]}""", "[1, -2]")]
     [TestCase("""{"operation": "linear_combination", "vectors": [["1", "0"], ["1", "1"]], "coefficients": ["2", "-1"]}""", "[1, -1]")]
     [TestCase("""{"operation": "dot", "vectors": [["1", "2", "3"], ["4", "5", "6"]]}""", "32")]
     [TestCase("""{"operation": "norm", "vectors": [["3", "-4"]]}""", "5")]
@@ -145,7 +145,7 @@ public sealed class LinearAlgebraToolTests
     [Test]
     public async Task ShowsTheCoefficientsAndTheNormItUsed()
     {
-        var scaled = await Execute("""{"operation": "scale", "vectors": [["x", "1"]], "coefficients": [2]}""");
+        var scaled = await Execute("""{"operation": "scale_vector", "vectors": [["x", "1"]], "coefficients": [2]}""");
         var length = await Execute("""{"operation": "norm", "vectors": [["1", "1"]]}""");
         using (Assert.EnterMultipleScope())
         {
@@ -167,8 +167,8 @@ public sealed class LinearAlgebraToolTests
         }
     }
 
-    [TestCase("add", "[2 + i, 0]")]
-    [TestCase("subtract", "[i, 2]")]
+    [TestCase("add_vectors", "[2 + i, 0]")]
+    [TestCase("subtract_vectors", "[i, 2]")]
     public async Task ComplexEntriesAreTakenWhereNoLengthMatters(string operation, string expected)
     {
         var result = await Execute($$"""{"operation": "{{operation}}", "vectors": [["1 + i", "1"], ["1", "-1"]]}""");
@@ -195,33 +195,207 @@ public sealed class LinearAlgebraToolTests
         Assert.That(await Refusal($$"""{"operation": "{{operation}}", "vectors": [["sqrt(-2) * x", "2"]]}"""), Does.StartWith("Entry 1 of vector 1 is ").And.Contain($"the operation '{operation}' takes real numbers only"));
     }
 
-    [TestCase("""{"operation": "add", "vectors": [["1", "2"], ["3", "2x"]]}""", "Argument 'vectors, entry 2 of vector 2' ")]
-    [TestCase("""{"operation": "scale", "vectors": [["1"]], "coefficients": ["x = 1"]}""", "Argument 'coefficients, entry 1' ")]
+    [Test]
+    public async Task TellsATinyImaginaryPartFromRounding()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await Refusal("""{"operation": "dot", "vectors": [["sqrt(2) + i/10^30", "1"], ["1", "1"]]}"""), Does.StartWith("Entry 1 of vector 1 is ").And.Contain("which is not real"));
+            Assert.That(await Refusal("""{"operation": "norm", "vectors": [["1", "1 + i/10^30"]]}"""), Does.StartWith("Entry 2 of vector 1 is ").And.Contain("which is not real"));
+            Assert.That(Text(await Execute("""{"operation": "dot", "vectors": [["e^(i*pi) + 1", "2"], ["1", "3"]]}"""), "result"), Is.EqualTo("6"));
+        }
+    }
+
+    [TestCase("""{"operation": "add_vectors", "vectors": [["1", "2"], ["3", "2x"]]}""", "Argument 'vectors, entry 2 of vector 2' ")]
+    [TestCase("""{"operation": "scale_vector", "vectors": [["1"]], "coefficients": ["x = 1"]}""", "Argument 'coefficients, entry 1' ")]
     [TestCase("""{"operation": "norm", "vectors": [["1", ""]]}""", "Argument 'vectors, entry 2 of vector 1' is empty.")]
     public async Task ARefusalNamesTheEntry(string arguments, string expected)
     {
         Assert.That(await Refusal(arguments), Does.StartWith(expected));
     }
 
-    [TestCase("""{"operation": "transpose", "vectors": [["1"]]}""", "Argument 'operation' must be one of add, subtract, scale, linear_combination, dot, cross, norm, normalize, distance, angle, project, but was \"transpose\".")]
+    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, add_matrices, subtract_matrices, scale_matrix, multiply_matrices, multiply_matrix_by_vector, transpose, trace, power, determinant, inverse, rref, rank, null_space, solve_linear_system, but was \"add\".")]
     [TestCase("""{"operation": "norm"}""", "Missing required argument 'vectors'.")]
     [TestCase("""{"operation": "norm", "vectors": []}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 0.")]
     [TestCase("""{"operation": "norm", "vectors": [["1"], ["2"]]}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 2.")]
-    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "The operation 'add' takes at least two vectors, but argument 'vectors' has 1.")]
-    [TestCase("""{"operation": "linear_combination", "vectors": [], "coefficients": []}""", "The operation 'linear_combination' takes at least one vector, but argument 'vectors' has 0.")]
+    [TestCase("""{"operation": "add_vectors", "vectors": [["1"]]}""", "The operation 'add_vectors' takes at least two vectors, but argument 'vectors' has 1.")]
+    [TestCase("""{"operation": "linear_combination", "vectors": [], "coefficients": ["1"]}""", "The operation 'linear_combination' takes at least one vector, but argument 'vectors' has 0.")]
+    [TestCase("""{"operation": "linear_combination", "vectors": [["1"]], "coefficients": []}""", "Argument 'coefficients' is required for the operation 'linear_combination': it names the numbers the vectors are multiplied by.")]
     [TestCase("""{"operation": "dot", "vectors": [["1"], ["1"], ["1"]]}""", "The operation 'dot' takes exactly two vectors, but argument 'vectors' has 3.")]
     [TestCase("""{"operation": "dot", "vectors": [["1", "2"], ["1"]]}""", "All vectors must have the same number of entries, but vector 1 has 2 and vector 2 has 1.")]
     [TestCase("""{"operation": "dot", "vectors": [["1"], []]}""", "Vector 2 has no entries.")]
     [TestCase("""{"operation": "cross", "vectors": [["1", "2"], ["3", "4"]]}""", "A cross product takes vectors with exactly 3 entries, but vector 1 has 2.")]
-    [TestCase("""{"operation": "scale", "vectors": [["1"]]}""", "Argument 'coefficients' is required for the operation 'scale': it names the numbers the vectors are multiplied by.")]
-    [TestCase("""{"operation": "scale", "vectors": [["1"]], "coefficients": ["1", "2"]}""", "The operation 'scale' takes one coefficient for each vector, but argument 'coefficients' has 2 and argument 'vectors' has 1.")]
+    [TestCase("""{"operation": "scale_vector", "vectors": [["1"]]}""", "Argument 'coefficients' is required for the operation 'scale_vector': it names the numbers the vectors are multiplied by.")]
+    [TestCase("""{"operation": "scale_vector", "vectors": [["1"]], "coefficients": ["1", "2"]}""", "The operation 'scale_vector' takes one coefficient for each vector, but argument 'coefficients' has 2 and argument 'vectors' has 1.")]
     [TestCase("""{"operation": "linear_combination", "vectors": [["1"], ["2"]], "coefficients": ["1"]}""", "The operation 'linear_combination' takes one coefficient for each vector, but argument 'coefficients' has 1 and argument 'vectors' has 2.")]
     [TestCase("""{"operation": "dot", "vectors": [["1"], ["2"]], "coefficients": ["1"]}""", "Argument 'coefficients' is not used by the operation 'dot'. Leave it out.")]
     [TestCase("""{"operation": "normalize", "vectors": [["1"]], "norm_type": "maximum"}""", "Argument 'norm_type' is not used by the operation 'normalize'. Leave it out.")]
     [TestCase("""{"operation": "norm", "vectors": [["1"]], "norm_type": "l2"}""", "Argument 'norm_type' must be one of euclidean, manhattan, maximum, but was \"l2\". Leave it out for the usual length, and for any operation but norm and distance.")]
+    [TestCase("""{"operation": "dot", "vectors": [["1"], ["2"]], "matrix": [["1"]]}""", "Argument 'matrix' is not used by the operation 'dot'. Leave it out.")]
     public void RefusesVectorsWhichDoNotFitTheOperation(string arguments, string expected)
     {
         Assert.That(RequestRefusal(arguments), Is.EqualTo(expected));
+    }
+
+    [TestCase("""{"operation": "add_matrices", "vectors": [], "matrix": [["1", "2"], ["3", "4"]], "second_matrix": [["5", "6"], ["7", "8"]]}""", "[[6, 8], [10, 12]]")]
+    [TestCase("""{"operation": "subtract_matrices", "vectors": [], "matrix": [["1", "2"], ["3", "4"]], "second_matrix": [["5", "7"], ["7", "8"]]}""", "[[-4, -5], [-4, -4]]")]
+    [TestCase("""{"operation": "scale_matrix", "vectors": [], "matrix": [["1", "2"], ["3", "4"]], "coefficients": ["1/2"]}""", "[[1/2, 1], [3/2, 2]]")]
+    [TestCase("""{"operation": "multiply_matrices", "vectors": [], "matrix": [["1", "2"], ["3", "4"]], "second_matrix": [["5", "6"], ["7", "8"]]}""", "[[19, 22], [43, 50]]")]
+    [TestCase("""{"operation": "multiply_matrix_by_vector", "vectors": [["5", "6"]], "matrix": [["1", "2"], ["3", "4"], ["0", "1"]]}""", "[17, 39, 6]")]
+    [TestCase("""{"operation": "transpose", "vectors": [], "matrix": [[1, 2, 3], [4, 5, "x"]]}""", "[[1, 4], [2, 5], [3, x]]")]
+    [TestCase("""{"operation": "trace", "vectors": [], "matrix": [["1", "2"], ["3", "4"]]}""", "5")]
+    [TestCase("""{"operation": "power", "vectors": [], "matrix": [["1", "1"], ["1", "0"]], "exponent": 10}""", "[[89, 55], [55, 34]]")]
+    [TestCase("""{"operation": "power", "vectors": [], "matrix": [["2", "1"], ["1", "1"]], "exponent": -1}""", "[[1, -1], [-1, 2]]")]
+    [TestCase("""{"operation": "power", "vectors": [], "matrix": [["2", "1"], ["1", "1"]], "exponent": 0}""", "[[1, 0], [0, 1]]")]
+    [TestCase("""{"operation": "determinant", "vectors": [], "matrix": [["1", "2"], ["3", "4"]]}""", "-2")]
+    [TestCase("""{"operation": "inverse", "vectors": [], "matrix": [["2", "1"], ["1", "2"]]}""", "[[2/3, -1/3], [-1/3, 2/3]]")]
+    [TestCase("""{"operation": "rref", "vectors": [], "matrix": [["1", "2"], ["2", "4"]]}""", "[[1, 2], [0, 0]]")]
+    [TestCase("""{"operation": "rank", "vectors": [], "matrix": [["1", "2"], ["2", "4"]]}""", "1")]
+    [TestCase("""{"operation": "null_space", "vectors": [], "matrix": [["1", "2"], ["2", "4"]]}""", "[[-2], [1]]")]
+    [TestCase("""{"operation": "solve_linear_system", "vectors": [["5", "1"]], "matrix": [["2", "3"], ["1", "-1"]]}""", "[8/5, 3/5]")]
+    public async Task EveryOperationTakesTheMatricesInTheirOrder(string arguments, string expected)
+    {
+        var result = await Execute(arguments);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(result, "result"), Is.EqualTo(expected));
+            Assert.That(Text(result, "verification"), Is.EqualTo("proved"));
+            Assert.That(result.ContainsKey("issues"), Is.False);
+        }
+    }
+
+    /// <summary>
+    /// Many models pass an empty value for every argument they do not need.
+    /// </summary>
+    [Test]
+    public async Task GivesAnInverseWithItsDecimalsRowByRow()
+    {
+        var result = await Execute("""{"operation": "inverse", "vectors": [], "coefficients": [], "norm_type": null, "matrix": [["2", "1"], ["1", "2"]], "second_matrix": [], "exponent": null}""");
+
+        Assert.That(result.ToJsonString(), Is.EqualTo("""{"operation":"inverse","matrix":"[[2, 1], [1, 2]]","result":"[[2/3, -1/3], [-1/3, 2/3]]","result_latex":"\\begin{bmatrix}\\frac{2}{3} \u0026 \\frac{-1}{3} \\\\ \\frac{-1}{3} \u0026 \\frac{2}{3}\\end{bmatrix}","decimals":[["0.666666666666667","-0.333333333333333"],["-0.333333333333333","0.666666666666667"]],"digits":15,"verification":"proved"}"""));
+    }
+
+    [TestCase("""{"operation": "inverse", "vectors": [], "matrix": [["sqrt(2)", "1"], ["1", "sqrt(2)"]]}""", "[[sqrt(2), -1], [-1, sqrt(2)]]", "passed")]
+    [TestCase("""{"operation": "inverse", "vectors": [], "matrix": [["cos(pi/3)", "-sin(pi/3)"], ["sin(pi/3)", "cos(pi/3)"]]}""", "[[1/2, sqrt(3) / 2], [-sqrt(3) / 2, 1/2]]", "passed")]
+    [TestCase("""{"operation": "determinant", "vectors": [], "matrix": [[2, 1, 0, 0, 0], [1, 2, 1, 0, 0], [0, 1, 2, 1, 0], [0, 0, 1, 2, 1], [0, 0, 0, 1, 2]]}""", "6", "proved")]
+    public async Task ResultsWithRootsStayExact(string arguments, string expected, string verification)
+    {
+        var result = await Execute(arguments);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(result, "result"), Is.EqualTo(expected));
+            Assert.That(Text(result, "verification"), Is.EqualTo(verification));
+        }
+    }
+
+    [Test]
+    public async Task ShowsEveryArgumentItComputedWith()
+    {
+        var product = await Execute("""{"operation": "multiply_matrices", "vectors": [], "matrix": [["1/2", "0.5"]], "second_matrix": [["2*x"], ["1"]]}""");
+        var power = await Execute("""{"operation": "power", "vectors": [], "matrix": [["2"]], "exponent": -2}""");
+        var system = await Execute("""{"operation": "solve_linear_system", "vectors": [["1"]], "matrix": [["2"]]}""");
+        var scaled = await Execute("""{"operation": "scale_matrix", "vectors": [], "matrix": [["2"]], "coefficients": ["sqrt(2)"]}""");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(product, "matrix"), Is.EqualTo("[[1 / 2, 1/2]]"), "The first entry was written as a division, and the second one as a number.");
+            Assert.That(Text(product, "second_matrix"), Is.EqualTo("[[2 * x], [1]]"));
+            Assert.That(Text(product, "result"), Is.EqualTo("[[(2 * x + 1) / 2]]"));
+            Assert.That(power["exponent"]!.GetValue<int>(), Is.EqualTo(-2));
+            Assert.That(Text(power, "result"), Is.EqualTo("[[1/4]]"));
+            Assert.That(system.Select(property => property.Key), Is.EqualTo(new[] { "operation", "matrix", "vectors", "solutions", "result", "result_latex", "decimals", "digits", "verification" }));
+            Assert.That(Texts(system, "vectors"), Is.EqualTo(new[] { "[1]" }));
+            Assert.That(Texts(scaled, "coefficients"), Is.EqualTo(new[] { "sqrt(2)" }));
+        }
+    }
+
+    /// <summary>
+    /// A matrix which the tool writes longer than the model did, e.g., with spaces, is no reason to refuse the call.
+    /// </summary>
+    [Test]
+    public async Task LeavesOutAMatrixWhichIsTooLongToBeRepeated()
+    {
+        var sum = string.Join('+', Enumerable.Repeat("x", 90));
+
+        var result = await Execute($$"""{"operation": "trace", "vectors": [], "matrix": [{{string.Join(',', Enumerable.Repeat(Entries(10, $"\"{sum}\""), 10))}}]}""");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ContainsKey("matrix"), Is.False);
+            Assert.That(Text(result, "result"), Is.EqualTo("900 * x"));
+        }
+    }
+
+    [Test]
+    public async Task SaysForWhichValuesASystemHasTheSolution()
+    {
+        var general = await Execute("""{"operation": "solve_linear_system", "vectors": [["1", "1"]], "matrix": [["t", "1"], ["1", "t"]]}""");
+        var many = await Execute("""{"operation": "solve_linear_system", "vectors": [["1", "1"]], "matrix": [["1", "1"], ["1", "1"]]}""");
+        var none = await Execute("""{"operation": "solve_linear_system", "vectors": [["1", "1"]], "matrix": [["-1", "1"], ["1", "-1"]]}""");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(general, "solutions"), Is.EqualTo("one"));
+            Assert.That(Text(general, "result"), Is.EqualTo("[1 / (t + 1), 1 / (t + 1)]"));
+            Assert.That(Text(general, "condition"), Is.EqualTo("not (t + 1) * (t - 1) = 0"));
+            Assert.That(Texts(general, "issues"), Has.Some.Contains("the system can have no solution, or further ones"));
+
+            Assert.That(Text(many, "solutions"), Is.EqualTo("infinitely_many"));
+            Assert.That(Text(many, "result"), Is.EqualTo("[1 - p_1, p_1]"));
+            Assert.That(Texts(many, "free_parameters"), Is.EqualTo(new[] { "p_1" }));
+            Assert.That(many.ContainsKey("condition"), Is.False);
+
+            Assert.That(none.ToJsonString(), Is.EqualTo("""{"operation":"solve_linear_system","matrix":"[[-1, 1], [1, -1]]","vectors":["[1, 1]"],"solutions":"none","verification":"proved"}"""));
+        }
+    }
+
+    [TestCase("""{"operation": "determinant", "matrix": [["1 + i", "1"], ["1", "1 - i"]]}""", "1")]
+    [TestCase("""{"operation": "rank", "matrix": [["1", "i"], ["i", "-1"]]}""", "1")]
+    public async Task AMatrixMayHaveComplexEntries(string arguments, string expected)
+    {
+        Assert.That(Text(await Execute(arguments.Replace("\"matrix\"", "\"vectors\": [], \"matrix\"", StringComparison.Ordinal)), "result"), Is.EqualTo(expected));
+    }
+
+    [TestCase("""{"operation": "inverse", "vectors": [], "matrix": [["1", "2"], ["2", "4"]]}""", "The matrix has no inverse: its determinant is 0.")]
+    [TestCase("""{"operation": "power", "vectors": [], "matrix": [["1", "2"], ["2", "4"]], "exponent": -3}""", "The matrix has no inverse: its determinant is 0.")]
+    [TestCase("""{"operation": "trace", "vectors": [], "matrix": [["1", "2"], ["2x", "4"]]}""", "Argument 'matrix, row 2, column 1' ")]
+    [TestCase("""{"operation": "add_matrices", "vectors": [], "matrix": [["1", "2"]], "second_matrix": [["1", ""]]}""", "Argument 'second_matrix, row 1, column 2' is empty.")]
+    public async Task ARefusalNamesTheEntryOfAMatrixOrTheReason(string arguments, string expected)
+    {
+        Assert.That(await Refusal(arguments), Does.StartWith(expected));
+    }
+
+    [TestCase("""{"operation": "determinant", "matrix": [["1"]]}""", "Missing required argument 'vectors'.")]
+    [TestCase("""{"operation": "determinant", "vectors": []}""", """Argument 'matrix' is required for the operation 'determinant': it is the list of the rows of the matrix, such as [["1", "2"], ["3", "4"]].""")]
+    [TestCase("""{"operation": "determinant", "vectors": [["1", "2"], ["3", "4"]]}""", """Argument 'matrix' is required for the operation 'determinant': it is the list of the rows of the matrix, such as [["1", "2"], ["3", "4"]].""")]
+    [TestCase("""{"operation": "determinant", "vectors": [["1"]], "matrix": [["1"]]}""", "The operation 'determinant' takes no vectors, but argument 'vectors' has 1.")]
+    [TestCase("""{"operation": "determinant", "vectors": [], "matrix": [["1", "2"]]}""", "The operation 'determinant' takes a matrix with as many rows as columns, but the matrix has 1 rows and 2 columns.")]
+    [TestCase("""{"operation": "determinant", "vectors": [], "matrix": [["1"]], "exponent": 2}""", "Argument 'exponent' is not used by the operation 'determinant'. Leave it out.")]
+    [TestCase("""{"operation": "determinant", "vectors": [], "matrix": [["1"]], "second_matrix": [["1"]]}""", "Argument 'second_matrix' is not used by the operation 'determinant'. Leave it out.")]
+    [TestCase("""{"operation": "determinant", "vectors": [], "matrix": [["1"]], "coefficients": ["2"]}""", "Argument 'coefficients' is not used by the operation 'determinant'. Leave it out.")]
+    [TestCase("""{"operation": "power", "vectors": [], "matrix": [["1"]]}""", "Argument 'exponent' is required for the operation 'power': it names the power of the matrix.")]
+    [TestCase("""{"operation": "power", "vectors": [], "matrix": [["1"]], "exponent": 1001}""", "Argument 'exponent' must be a whole number from -1,000 to 1,000, but was 1001. Leave it out for any operation but power.")]
+    [TestCase("""{"operation": "scale_matrix", "vectors": [], "matrix": [["1"]]}""", "Argument 'coefficients' is required for the operation 'scale_matrix': it names the number the matrix is multiplied by.")]
+    [TestCase("""{"operation": "scale_matrix", "vectors": [], "matrix": [["1"]], "coefficients": ["1", "2"]}""", "The operation 'scale_matrix' takes a single coefficient, but argument 'coefficients' has 2.")]
+    [TestCase("""{"operation": "add_matrices", "vectors": [], "matrix": [["1"]]}""", """Argument 'second_matrix' is required for the operation 'add_matrices': it is the list of the rows of the second matrix, such as [["1", "2"], ["3", "4"]].""")]
+    [TestCase("""{"operation": "add_matrices", "vectors": [], "matrix": [["1", "2"]], "second_matrix": [["1"], ["2"]]}""", "The operation 'add_matrices' takes two matrices of the same size, but the matrix has 1 rows and 2 columns, and the second matrix has 2 rows and 1 columns.")]
+    [TestCase("""{"operation": "multiply_matrices", "vectors": [], "matrix": [["1", "2"]], "second_matrix": [["1", "2"]]}""", "The operation 'multiply_matrices' takes a second matrix with as many rows as the matrix has columns, but the matrix has 1 rows and 2 columns, and the second matrix has 1 rows and 2 columns.")]
+    [TestCase("""{"operation": "multiply_matrix_by_vector", "vectors": [["1"]], "matrix": [["1", "2"]]}""", "The operation 'multiply_matrix_by_vector' takes a vector with one entry for each column of the matrix, but the matrix has 1 rows and 2 columns, and the vector has 1 entries.")]
+    [TestCase("""{"operation": "solve_linear_system", "vectors": [["1", "2"]], "matrix": [["1", "2"]]}""", "The operation 'solve_linear_system' takes a vector with one entry for each row of the matrix, but the matrix has 1 rows and 2 columns, and the vector has 2 entries.")]
+    [TestCase("""{"operation": "solve_linear_system", "vectors": [], "matrix": [["1", "2"]]}""", "The operation 'solve_linear_system' takes exactly one vector, but argument 'vectors' has 0.")]
+    [TestCase("""{"operation": "rank", "vectors": [], "matrix": [["1", "2"], ["3"]]}""", """All rows of a matrix have the same number of entries, as in [["1", "2"], ["3", "4"]]. The matrix has 2 in row 1 and 1 in row 2.""")]
+    public void RefusesMatricesWhichDoNotFitTheOperation(string arguments, string expected)
+    {
+        Assert.That(RequestRefusal(arguments), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task RefusesMatricesWhichAreTooLargeOrTooLong()
+    {
+        var longEntry = new string('1', (MathLimits.MAX_MATRIX_INPUT_LENGTH / 400) + 1);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(RequestRefusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{Entries(21)}}]}"""), Is.EqualTo("The matrix has 1 rows and 21 columns, but the tool computes exactly with at most 20 of each."));
+            Assert.That(RequestRefusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{string.Join(',', Enumerable.Repeat(Entries(20, $"\"{longEntry}\""), 20))}}]}"""), Is.EqualTo("All entries and coefficients together have 20,400 characters, but at most 20,000 are read."));
+            Assert.That(await Refusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{Entries(11, "\"sqrt(2)\"")}}]}"""), Does.Contain("at most 10"));
+        }
     }
 
     [Test]
@@ -233,7 +407,7 @@ public sealed class LinearAlgebraToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(RequestRefusal($$"""{"operation": "norm", "vectors": [{{longVector}}]}"""), Is.EqualTo("Vector 1 has 101 entries, but a vector has at most 100."));
-            Assert.That(RequestRefusal($$"""{"operation": "add", "vectors": {{manyVectors}}}"""), Is.EqualTo("Argument 'vectors' has 21 vectors, but one call takes at most 20."));
+            Assert.That(RequestRefusal($$"""{"operation": "add_vectors", "vectors": {{manyVectors}}}"""), Is.EqualTo("Argument 'vectors' has 21 vectors, but one call takes at most 20."));
             Assert.That(RequestRefusal($$"""{"operation": "norm", "vectors": [{{Entries(MathLimits.MAX_VECTOR_LENGTH, $"\"{longEntry}\"")}}]}"""), Is.EqualTo("All entries and coefficients together have 20,100 characters, but at most 20,000 are read."));
         }
     }
@@ -258,7 +432,7 @@ public sealed class LinearAlgebraToolTests
         using var place = new TemporaryResultPlace();
         var entries = string.Join(',', Enumerable.Range(1, 26).Select(number => string.Create(CultureInfo.InvariantCulture, $"\"sqrt({number})\"")));
 
-        var result = await Run($$"""{"operation": "scale", "vectors": [[{{entries}}]], "coefficients": ["1/3"]}""", place.Store);
+        var result = await Run($$"""{"operation": "scale_vector", "vectors": [[{{entries}}]], "coefficients": ["1/3"]}""", place.Store);
 
         var json = (JsonObject)result.JsonContent!;
         var stored = result.StoredResults.Single();
@@ -272,7 +446,7 @@ public sealed class LinearAlgebraToolTests
             Assert.That(Texts(json, "decimals").Take(4), Is.EqualTo(new[] { "0.3333", "0.4714", "0.5774", "0.6667" }));
             Assert.That(json["digits"]!.GetValue<int>(), Is.EqualTo(4));
 
-            Assert.That(stored, Is.EqualTo(new StoredCalculationResult { Id = "r1", ToolCallId = "call-1", Name = "result", ToolId = "linear_algebra", Operation = "scale", Kind = CalculationResultKind.VECTOR, RowCount = 26, ColumnCount = 1 }));
+            Assert.That(stored, Is.EqualTo(new StoredCalculationResult { Id = "r1", ToolCallId = "call-1", Name = "result", ToolId = "linear_algebra", Operation = "scale_vector", Kind = CalculationResultKind.VECTOR, RowCount = 26, ColumnCount = 1 }));
             Assert.That(reader.Header.Digits, Is.EqualTo(15));
             Assert.That(rows, Has.Count.EqualTo(26));
             Assert.That(rows[1].Exact, Is.EqualTo(new[] { "sqrt(2) / 3" }));
@@ -285,7 +459,7 @@ public sealed class LinearAlgebraToolTests
     {
         using var place = new TemporaryResultPlace();
 
-        var result = await Run($$"""{"operation": "scale", "vectors": [{{Entries(25, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
+        var result = await Run($$"""{"operation": "scale_vector", "vectors": [{{Entries(25, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
 
         var json = (JsonObject)result.JsonContent!;
         using (Assert.EnterMultipleScope())
@@ -304,7 +478,7 @@ public sealed class LinearAlgebraToolTests
     {
         using var place = new TemporaryResultPlace();
 
-        var result = await Run($$"""{"operation": "scale", "vectors": [{{Entries(26, $"\"{entry}\"")}}], "coefficients": ["1"]}""", place.Store);
+        var result = await Run($$"""{"operation": "scale_vector", "vectors": [{{Entries(26, $"\"{entry}\"")}}], "coefficients": ["1"]}""", place.Store);
 
         var json = (JsonObject)result.JsonContent!;
         using (Assert.EnterMultipleScope())
@@ -344,7 +518,7 @@ public sealed class LinearAlgebraToolTests
     [Test]
     public async Task ALongResultWithoutAStoreKeepsAllDigits()
     {
-        var json = await Execute($$"""{"operation": "scale", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""");
+        var json = await Execute($$"""{"operation": "scale_vector", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(json.ContainsKey("stored_result"), Is.False);
@@ -360,7 +534,7 @@ public sealed class LinearAlgebraToolTests
         using var place = new TemporaryResultPlace();
         place.LastNumber = ulong.MaxValue;
 
-        var result = await Run($$"""{"operation": "scale", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
+        var result = await Run($$"""{"operation": "scale_vector", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
 
         var json = (JsonObject)result.JsonContent!;
         using (Assert.EnterMultipleScope())

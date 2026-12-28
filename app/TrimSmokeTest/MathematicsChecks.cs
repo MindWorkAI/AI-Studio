@@ -212,6 +212,37 @@ public static class MathematicsChecks
             ["verification"] = "passed",
         });
 
+        //
+        // Matrices: roots and angles as exact values, the common factors and the factored condition of polynomials,
+        // and the determinant of AngouriMath, which checks the one of a larger matrix of numbers:
+        //
+        Expect(failures, "invert ((sqrt(2), 1), (1, sqrt(2)))", Matrix(LinearAlgebraOperation.INVERSE, ["sqrt(2)", "1"], ["1", "sqrt(2)"]), new()
+        {
+            ["matrix"] = "[[sqrt(2), 1], [1, sqrt(2)]]",
+            ["result"] = "[[sqrt(2), -1], [-1, sqrt(2)]]",
+            ["decimals/0/0"] = "1.4142135623731",
+            ["verification"] = "passed",
+        });
+
+        Expect(failures, "invert a rotation by 60 degrees", Matrix(LinearAlgebraOperation.INVERSE, ["cos(pi/3)", "-sin(pi/3)"], ["sin(pi/3)", "cos(pi/3)"]), new()
+        {
+            ["result"] = "[[1/2, sqrt(3) / 2], [-sqrt(3) / 2, 1/2]]",
+        });
+
+        Expect(failures, "take the determinant of a matrix with five rows", Matrix(LinearAlgebraOperation.DETERMINANT, ["2", "1", "0", "0", "0"], ["1", "2", "1", "0", "0"], ["0", "1", "2", "1", "0"], ["0", "0", "1", "2", "1"], ["0", "0", "0", "1", "2"]), new()
+        {
+            ["result"] = "6",
+            ["verification"] = "proved",
+        });
+
+        Expect(failures, "solve ((t, 1), (1, t)) x = (1, 1)", LinearAlgebra(new(LinearAlgebraOperation.SOLVE_LINEAR_SYSTEM, [new(["1", "1"])], []) { Matrix = new([["t", "1"], ["1", "t"]]) }), new()
+        {
+            ["solutions"] = "one",
+            ["result"] = "[1 / (t + 1), 1 / (t + 1)]",
+            ["condition"] = "not (t + 1) * (t - 1) = 0",
+            ["verification"] = "proved",
+        });
+
         return failures;
     }
 
@@ -219,7 +250,11 @@ public static class MathematicsChecks
 
     private static Func<JsonObject> Symbolic(SymbolicOperation operation, string expression, string? lowerBound = null, string? upperBound = null, string? approach = null, Domain? domain = null) => () => SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, null, 1, lowerBound, upperBound, approach, ApproachFrom.BothSides, domain), NullLogger.Instance)).GetAwaiter().GetResult();
 
-    private static Func<JsonObject> Vectors(LinearAlgebraOperation operation, params string[][] vectors) => () => SERVICE.ComputeAsync(token => LinearAlgebraTool.Compute(new LinearAlgebraRequest(operation, [..vectors.Select(entries => new VectorArgument(entries))], []), NullLogger.Instance, token).ToJson()).GetAwaiter().GetResult();
+    private static Func<JsonObject> Vectors(LinearAlgebraOperation operation, params string[][] vectors) => LinearAlgebra(new(operation, [..vectors.Select(entries => new VectorArgument(entries))], []));
+
+    private static Func<JsonObject> Matrix(LinearAlgebraOperation operation, params string[][] rows) => LinearAlgebra(new(operation, [], []) { Matrix = new(rows) });
+
+    private static Func<JsonObject> LinearAlgebra(LinearAlgebraRequest request) => () => SERVICE.ComputeAsync(token => new LinearAlgebraComputation(request, NullLogger.Instance, token).Compute().ToJson()).GetAwaiter().GetResult();
 
     /// <summary>
     /// Runs a computation and compares the values of its result with the expected ones.

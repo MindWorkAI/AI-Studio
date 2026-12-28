@@ -54,6 +54,21 @@ public sealed class ToolArgumentReaderTests
         Assert.That(Refusal(() => ToolArgumentReader.ReadRequiredPositiveInt(Arguments(json), "image")), Is.EqualTo(expectedMessage));
     }
 
+    [TestCase("""{}""", null)]
+    [TestCase("""{"exponent":null}""", null)]
+    [TestCase("""{"exponent":-1000}""", -1_000)]
+    [TestCase("""{"exponent":0}""", 0)]
+    [TestCase("""{"exponent":1000}""", 1_000)]
+    public void ANumberWithinItsRangeComesThrough(string json, int? expected) => Assert.That(ToolArgumentReader.ReadOptionalInt(Arguments(json), "exponent", -1_000, 1_000, WHEN_LEFT_OUT), Is.EqualTo(expected));
+
+    [TestCase("1001")]
+    [TestCase("-1001")]
+    [TestCase("1.5")]
+    [TestCase("\"2\"")]
+    [TestCase("99999999999")]
+    public void ANumberOutsideOfItsRangeIsRefused(string value) =>
+        Assert.That(Refusal(() => ToolArgumentReader.ReadOptionalInt(Arguments($$"""{"exponent":{{value}}}"""), "exponent", -1_000, 1_000, WHEN_LEFT_OUT)), Is.EqualTo($"Argument 'exponent' must be a whole number from -1,000 to 1,000, but was {value}. Leave it out to search all of them."));
+
     [Test]
     public void ARequiredLineAndNumberComeThrough()
     {

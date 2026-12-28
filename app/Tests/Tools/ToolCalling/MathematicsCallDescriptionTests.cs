@@ -60,9 +60,9 @@ public sealed class MathematicsCallDescriptionTests
     public void AnArgumentWhichTheOperationDoesNotUseIsRefusedHereAsWell() =>
         Assert.That(async () => await COMPUTE_SYMBOLICALLY.DescribeCallAsync(Arguments("""{"operation":"simplify","expression":"x","variable":"x"}"""), Context()), Throws.ArgumentException);
 
-    [TestCase("""{"operation":"add","vectors":[["1","2"],["1/3","x"],[0,1.5]]}""", "The AI wants to add the vectors [(1, 2)], [(1/3, x)], [(0, 1.5)].")]
-    [TestCase("""{"operation":"subtract","vectors":[["1","2"],["3","4"]]}""", "The AI wants to subtract the vector '[(3, 4)]' from the vector '[(1, 2)]'.")]
-    [TestCase("""{"operation":"scale","vectors":[["1","2"]],"coefficients":["1/2"]}""", "The AI wants to multiply the vector '[(1, 2)]' by '[1/2]'.")]
+    [TestCase("""{"operation":"add_vectors","vectors":[["1","2"],["1/3","x"],[0,1.5]]}""", "The AI wants to add the vectors [(1, 2)], [(1/3, x)], [(0, 1.5)].")]
+    [TestCase("""{"operation":"subtract_vectors","vectors":[["1","2"],["3","4"]]}""", "The AI wants to subtract the vector '[(3, 4)]' from the vector '[(1, 2)]'.")]
+    [TestCase("""{"operation":"scale_vector","vectors":[["1","2"]],"coefficients":["1/2"]}""", "The AI wants to multiply the vector '[(1, 2)]' by '[1/2]'.")]
     [TestCase("""{"operation":"linear_combination","vectors":[["1","2"],["3","4"]],"coefficients":["2","-1"]}""", "The AI wants to multiply the vectors [(1, 2)], [(3, 4)] by the numbers [2], [-1], in this order, and to add up the results.")]
     [TestCase("""{"operation":"dot","vectors":[["1","2"],["3","4"]]}""", "The AI wants to calculate the dot product of the vectors '[(1, 2)]' and '[(3, 4)]'.")]
     [TestCase("""{"operation":"cross","vectors":[["1","2","3"],["4","5","6"]]}""", "The AI wants to calculate the cross product of the vectors '[(1, 2, 3)]' and '[(4, 5, 6)]'.")]
@@ -79,7 +79,30 @@ public sealed class MathematicsCallDescriptionTests
         Assert.That(Show(description), Is.EqualTo(expected));
     }
 
-    [Test]
-    public void VectorsWhichDoNotFitAreRefusedHereAsWell() =>
-        Assert.That(async () => await LINEAR_ALGEBRA.DescribeCallAsync(Arguments("""{"operation":"dot","vectors":[["1","2"],["3"]]}"""), Context()), Throws.ArgumentException);
+    [TestCase("""{"operation":"add_matrices","vectors":[],"matrix":[["1","x"],[0,1.5]],"second_matrix":[["1/3","2"],["3","4"]]}""", "The AI wants to add the matrices '[[[1, x], [0, 1.5]]]' and '[[[1/3, 2], [3, 4]]]'.")]
+    [TestCase("""{"operation":"subtract_matrices","vectors":[],"matrix":[["1"]],"second_matrix":[["2"]]}""", "The AI wants to subtract the matrix '[[[2]]]' from the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"scale_matrix","vectors":[],"matrix":[["1","2"]],"coefficients":["1/2"]}""", "The AI wants to multiply the matrix '[[[1, 2]]]' by '[1/2]'.")]
+    [TestCase("""{"operation":"multiply_matrices","vectors":[],"matrix":[["1","2"]],"second_matrix":[["3"],["4"]]}""", "The AI wants to multiply the matrices '[[[1, 2]]]' and '[[[3], [4]]]', in this order.")]
+    [TestCase("""{"operation":"multiply_matrix_by_vector","vectors":[["3","4"]],"matrix":[["1","2"]]}""", "The AI wants to multiply the matrix '[[[1, 2]]]' by the vector '[(3, 4)]'.")]
+    [TestCase("""{"operation":"transpose","vectors":[],"matrix":[["1","2"]]}""", "The AI wants to swap the rows and columns of the matrix '[[[1, 2]]]'.")]
+    [TestCase("""{"operation":"trace","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the trace of the matrix '[[[1]]]', i.e., the sum of its diagonal entries.")]
+    [TestCase("""{"operation":"power","vectors":[],"matrix":[["1"]],"exponent":-3}""", "The AI wants to raise the matrix '[[[1]]]' to the power of '[-3]'.")]
+    [TestCase("""{"operation":"determinant","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the determinant of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"inverse","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the inverse of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"rref","vectors":[],"matrix":[["1"]]}""", "The AI wants to bring the matrix '[[[1]]]' into its reduced row echelon form.")]
+    [TestCase("""{"operation":"rank","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the rank of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"null_space","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the null space of the matrix '[[[1]]]', i.e., all vectors which it turns into zero.")]
+    [TestCase("""{"operation":"solve_linear_system","vectors":[["5","1"]],"matrix":[["2","3"],["1","-1"]]}""", "The AI wants to solve the system of linear equations with the coefficients '[[[2, 3], [1, -1]]]' and the right side '[(5, 1)]'.")]
+    public async Task EveryComputationWithMatricesNamesThemInTheirRoles(string argumentsJson, string expected)
+    {
+        var description = await LINEAR_ALGEBRA.DescribeCallAsync(Arguments(argumentsJson), Context());
+
+        Assert.That(Show(description), Is.EqualTo(expected));
+    }
+
+    [TestCase("""{"operation":"dot","vectors":[["1","2"],["3"]]}""")]
+    [TestCase("""{"operation":"determinant","vectors":[],"matrix":[["1","2"]]}""")]
+    [TestCase("""{"operation":"inverse","vectors":[]}""")]
+    public void VectorsAndMatricesWhichDoNotFitAreRefusedHereAsWell(string argumentsJson) =>
+        Assert.That(async () => await LINEAR_ALGEBRA.DescribeCallAsync(Arguments(argumentsJson), Context()), Throws.ArgumentException);
 }

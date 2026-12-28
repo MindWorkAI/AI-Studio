@@ -72,6 +72,21 @@ public static partial class MathExpressionReader
     }.ToFrozenSet();
 
     /// <summary>
+    /// Makes AngouriMath create the imaginary unit with the settings it has by default.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath creates its constants once, when something needs the first of them, and with the settings of
+    /// that moment. This reader parses without downcasting. When the first expression after the start was one with
+    /// i, that number got decimals instead of integers as its parts, for as long as the app ran. AngouriMath then
+    /// wrote 2*i as 2 * 0 + 1i, which says 1i.
+    /// </remarks>
+    static MathExpressionReader()
+    {
+        using var downcasting = MathS.Settings.DowncastingEnabled.Set(true);
+        GC.KeepAlive(MathS.i);
+    }
+
+    /// <summary>
     /// Reads an expression, or refuses it.
     /// </summary>
     /// <param name="text">The expression as the model wrote it.</param>

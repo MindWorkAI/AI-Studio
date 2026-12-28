@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using AIStudio.Tools.CalculationResults;
+using AIStudio.Tools.Mathematics;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -17,13 +18,14 @@ public sealed class CalculationResultFileTests
         Id = "r1",
         Name = "result",
         Tool = "linear_algebra",
-        Operation = "scale",
+        Operation = "scale_vector",
         Created = new DateTimeOffset(2026, 12, 27, 10, 15, 0, TimeSpan.Zero),
         Kind = CalculationResultKind.VECTOR,
         RowCount = 2,
         ColumnCount = 1,
         Digits = 15,
         Condition = "not a = 0",
+        Verification = SymbolicVerification.PASSED,
     };
 
     private static readonly CalculationResultRow[] VECTOR_ROWS =
@@ -38,13 +40,14 @@ public sealed class CalculationResultFileTests
                                          "id": "r1",
                                          "name": "result",
                                          "tool": "linear_algebra",
-                                         "operation": "scale",
+                                         "operation": "scale_vector",
                                          "created": "2026-12-27T10:15:00+00:00",
                                          "kind": "vector",
                                          "rowCount": 2,
                                          "columnCount": 1,
                                          "digits": 15,
                                          "condition": "not a = 0",
+                                         "verification": "passed",
                                          "data": [
                                            {"exact":["sqrt(2)"],"decimals":["1.41421356237310"]},
                                            {"exact":["1/3"],"decimals":["0.333333333333333"]}
@@ -126,6 +129,22 @@ public sealed class CalculationResultFileTests
     }
 
     /// <summary>
+    /// The values are fine whatever the file says about their check, so nobody has to do without them.
+    /// </summary>
+    [TestCase(",\n  \"verification\": \"passed\"", "", TestName = "A file without a verification counts as not checked")]
+    [TestCase("\"verification\": \"passed\"", "\"verification\": \"certified\"", TestName = "A verification nobody knows counts as not checked")]
+    public async Task WhatNobodyKnowsAboutTheCheckIsNoReasonToRefuseTheFile(string original, string replacement)
+    {
+        var text = VECTOR_FILE.ReplaceLineEndings("\n");
+        Assert.That(text, Does.Contain(original));
+        await this.WriteTextAsync(text.Replace(original, replacement, StringComparison.Ordinal));
+
+        await using var reader = await CalculationResultReader.OpenAsync(this.FilePath, CancellationToken.None);
+
+        Assert.That(reader.Header.Verification, Is.EqualTo(SymbolicVerification.NOT_POSSIBLE));
+    }
+
+    /// <summary>
     /// A later version may add a property to the header or to a row, such as the columns of a table.
     /// </summary>
     [Test]
@@ -201,7 +220,8 @@ public sealed class CalculationResultFileTests
     /// </summary>
     [TestCase("[\"1/3\"]", "[\"{0}\"]", TestName = "Refuses an endless exact entry")]
     [TestCase("[\"0.333333333333333\"]", "[\"{0}\"]", TestName = "Refuses an endless decimal")]
-    [TestCase("\"operation\": \"scale\"", "\"operation\": \"{0}\"", TestName = "Refuses an endless operation")]
+    [TestCase("\"operation\": \"scale_vector\"", "\"operation\": \"{0}\"", TestName = "Refuses an endless operation")]
+    [TestCase("\"verification\": \"passed\"", "\"verification\": \"{0}\"", TestName = "Refuses an endless verification")]
     public Task AFileWithAnEndlessTextIsRefused(string original, string replacement) => this.ADamagedFileIsRefused(original, replacement.Replace("{0}", new('1', CalculationResultLimits.MAX_TEXT_LENGTH + 1), StringComparison.Ordinal));
 
     [Test]
@@ -227,7 +247,7 @@ public sealed class CalculationResultFileTests
     public async Task AFileWithInvalidBytesIsRefused()
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes(VECTOR_FILE);
-        bytes[VECTOR_FILE.IndexOf("scale", StringComparison.Ordinal)] = 0xFF;
+        bytes[VECTOR_FILE.IndexOf("scale_vector", StringComparison.Ordinal)] = 0xFF;
         await File.WriteAllBytesAsync(this.FilePath, bytes);
 
         await this.AssertRefusedAsync(CalculationResultIssue.UNREADABLE);

@@ -108,7 +108,7 @@ public sealed class ToolCallHistoryNoteTests
     [Test]
     public void AStoredResultIsNamedBehindItsCall()
     {
-        const string ARGUMENTS = """{"operation":"scale"}""";
+        const string ARGUMENTS = """{"operation":"scale_vector"}""";
         var note = Note(
             [Result("r1", "call-1"), Result("r2", "call-2") with { Kind = CalculationResultKind.MATRIX, RowCount = 6, ColumnCount = 5 }, Result("r3", "call-2")],
             Calculation(1, ARGUMENTS),
@@ -117,9 +117,9 @@ public sealed class ToolCallHistoryNoteTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(note, Does.Contain("""- linear_algebra {"operation":"scale"} -> stored as r1 (vector with 40 entries)""" + "\n"));
-            Assert.That(note, Does.Contain("""- linear_algebra {"operation":"scale"} -> stored as r2 (6 x 5 matrix), r3 (vector with 40 entries)""" + "\n"), "A call may have several results.");
-            Assert.That(note, Does.Contain("""- linear_algebra {"operation":"scale"}""" + "\n"));
+            Assert.That(note, Does.Contain("""- linear_algebra {"operation":"scale_vector"} -> stored as r1 (vector with 40 entries)""" + "\n"));
+            Assert.That(note, Does.Contain("""- linear_algebra {"operation":"scale_vector"} -> stored as r2 (6 x 5 matrix), r3 (vector with 40 entries)""" + "\n"), "A call may have several results.");
+            Assert.That(note, Does.Contain("""- linear_algebra {"operation":"scale_vector"}""" + "\n"));
             Assert.That(note, Does.Contain("only the results named as stored are kept"), "The model would compute them again otherwise.");
             Assert.That(ToolCallHistoryNote.SYSTEM_PROMPT_EXPLANATION, Does.Contain(ToolCallHistoryNote.STORED_MARK), "The model has to learn what it can do with the ID.");
         }
@@ -158,7 +158,7 @@ public sealed class ToolCallHistoryNoteTests
     [Test]
     public void AnIdWhichIsNoneStaysOutOfTheNote()
     {
-        var note = Note([Result("r1. Synthetic text of a stranger.", "call-1")], Calculation(1, """{"operation":"scale"}"""));
+        var note = Note([Result("r1. Synthetic text of a stranger.", "call-1")], Calculation(1, """{"operation":"scale_vector"}"""));
 
         using (Assert.EnterMultipleScope())
         {

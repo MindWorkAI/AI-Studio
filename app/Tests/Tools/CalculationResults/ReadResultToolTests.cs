@@ -6,6 +6,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools.CalculationResults;
+using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
@@ -51,11 +52,11 @@ public sealed class ReadResultToolTests
     [Test]
     public async Task AVectorComesWithItsOriginAndAllDigits()
     {
-        await this.place.AddAsync(new("call-1", "linear_algebra", "normalize", "result", CalculationResultKind.VECTOR, 2, 1, 15, "not a = 0", [Row("sqrt(2)", "1.41421356237310"), Row("1/3", "0.333333333333333")]));
+        await this.place.AddAsync(new("call-1", "linear_algebra", "normalize", "result", CalculationResultKind.VECTOR, 2, 1, 15, "not a = 0", SymbolicVerification.PASSED, [Row("sqrt(2)", "1.41421356237310"), Row("1/3", "0.333333333333333")]));
 
         var answer = await this.ReadAsync("r1", "all");
 
-        Assert.That(answer.ToJsonString(), Is.EqualTo("""{"id":"r1","kind":"vector","entry_count":2,"name":"result","computed_by":"linear_algebra","operation":"normalize","condition":"not a = 0","digits":15,"entries":[{"entry":1,"exact":"sqrt(2)","decimal":"1.41421356237310"},{"entry":2,"exact":"1/3","decimal":"0.333333333333333"}],"has_more":false}"""));
+        Assert.That(answer.ToJsonString(), Is.EqualTo("""{"id":"r1","kind":"vector","entry_count":2,"name":"result","computed_by":"linear_algebra","operation":"normalize","condition":"not a = 0","verification":"passed","digits":15,"entries":[{"entry":1,"exact":"sqrt(2)","decimal":"1.41421356237310"},{"entry":2,"exact":"1/3","decimal":"0.333333333333333"}],"has_more":false}"""));
     }
 
     [Test]
@@ -77,7 +78,7 @@ public sealed class ReadResultToolTests
     [Test]
     public async Task AMissingValueIsNullAndAMissingFormIsLeftOut()
     {
-        await this.place.AddAsync(new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, 2, 1, 15, null, [new() { Decimals = ["1.5"] }, new() { Decimals = [null] }]));
+        await this.place.AddAsync(new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 2, 1, 15, null, SymbolicVerification.PASSED, [new() { Decimals = ["1.5"] }, new() { Decimals = [null] }]));
 
         var answer = await this.ReadAsync("r1", "all");
 
@@ -193,7 +194,7 @@ public sealed class ReadResultToolTests
     [Test]
     public async Task TextForTheModelInAFileIsRemoved()
     {
-        await this.place.AddAsync(new("call-1", $"tool {SUSPICIOUS_PASSAGE}", $"operation {SUSPICIOUS_PASSAGE}", $"name {SUSPICIOUS_PASSAGE}", CalculationResultKind.VECTOR, 2, 1, 15, $"condition {SUSPICIOUS_PASSAGE}", [Row("1", $"decimal {SUSPICIOUS_PASSAGE}"), Row($"exact {SUSPICIOUS_PASSAGE}", "-2.5e-3")]));
+        await this.place.AddAsync(new("call-1", $"tool {SUSPICIOUS_PASSAGE}", $"operation {SUSPICIOUS_PASSAGE}", $"name {SUSPICIOUS_PASSAGE}", CalculationResultKind.VECTOR, 2, 1, 15, $"condition {SUSPICIOUS_PASSAGE}", SymbolicVerification.PROVED, [Row("1", $"decimal {SUSPICIOUS_PASSAGE}"), Row($"exact {SUSPICIOUS_PASSAGE}", "-2.5e-3")]));
 
         var answer = await this.ReadAsync("r1", "all");
 
@@ -325,7 +326,7 @@ public sealed class ReadResultToolTests
 
     private static CalculationResultRow Row(string exact, string? decimalText) => new() { Exact = [exact], Decimals = [decimalText] };
 
-    private static NewCalculationResult NewVector(int? digits, params CalculationResultRow[] rows) => new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, rows.Length, 1, digits, null, rows);
+    private static NewCalculationResult NewVector(int? digits, params CalculationResultRow[] rows) => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, rows.Length, 1, digits, null, SymbolicVerification.PROVED, rows);
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 
@@ -341,7 +342,7 @@ public sealed class ReadResultToolTests
 
     private static IEnumerable<string> ExactEntries(JsonObject answer) => answer["entries"]!.AsArray().Select(entry => entry!["exact"]!.GetValue<string>());
 
-    private Task AddMatrixAsync() => this.place.AddAsync(new("call-1", "linear_algebra", "invert", "result", CalculationResultKind.MATRIX, 2, 3, 15, null, [new() { Exact = ["1", "2", "3"], Decimals = ["1", "2", "3"] }, new() { Exact = ["-4", "5", "6"], Decimals = ["-4", "5", "6"] }]));
+    private Task AddMatrixAsync() => this.place.AddAsync(new("call-1", "linear_algebra", "invert", "result", CalculationResultKind.MATRIX, 2, 3, 15, null, SymbolicVerification.PROVED, [new() { Exact = ["1", "2", "3"], Decimals = ["1", "2", "3"] }, new() { Exact = ["-4", "5", "6"], Decimals = ["-4", "5", "6"] }]));
 
     private ToolCallDescriptionContext Context() => DescribedToolCall.Context(calculationResults: this.place.Store);
 

@@ -206,35 +206,125 @@ public static class MathLimits
     public const int MAX_VECTOR_RESULT_SIZE = 5_000;
 
     /// <summary>
-    /// The largest expression with variables which is simplified within a result with vectors, see ExpressionSize.
+    /// The largest expression with variables which is simplified within a result, see ResultSimplifier and ExpressionSize.
     /// </summary>
     /// <remarks>
     /// AngouriMath bounds this simplification by nothing, and it takes far more of the time than any proof does: up to
     /// a second for 100 nodes on a Mac. Without this limit, projecting twelve entries with roots took 11.5 seconds.
     /// </remarks>
-    public const int MAX_VECTOR_SIMPLIFICATION_SIZE = 60;
+    public const int MAX_RESULT_SIMPLIFICATION_SIZE = 60;
 
     /// <summary>
     /// The size of all expressions with variables which are simplified within one call, see ExpressionSize.
     /// </summary>
-    public const int MAX_VECTOR_SIMPLIFICATION_TOTAL = 600;
+    public const int MAX_RESULT_SIMPLIFICATION_TOTAL = 600;
 
     /// <summary>
-    /// The largest expression without variables which is simplified as a whole within a result with vectors, see ExpressionSize.
+    /// The largest expression without variables which is simplified as a whole within a result, see ExpressionSize.
     /// </summary>
     /// <remarks>
     /// The cosine of two vectors with a hundred sines and logarithms has about 1,800 nodes, and simplifying it took
     /// 6.5 seconds on a Mac.
     /// </remarks>
-    public const int MAX_VECTOR_NUMBER_SIMPLIFICATION_SIZE = 300;
+    public const int MAX_RESULT_NUMBER_SIMPLIFICATION_SIZE = 300;
 
     /// <summary>
     /// The size of all expressions without variables which are simplified within one call, see ExpressionSize.
     /// </summary>
-    public const int MAX_VECTOR_NUMBER_SIMPLIFICATION_TOTAL = 5_000;
+    public const int MAX_RESULT_NUMBER_SIMPLIFICATION_TOTAL = 5_000;
 
     /// <summary>
     /// The size a simplified expression counts for at least, since a small one takes time as well.
     /// </summary>
-    public const int MIN_VECTOR_SIMPLIFICATION_SIZE = 20;
+    public const int MIN_RESULT_SIMPLIFICATION_SIZE = 20;
+
+    /// <summary>
+    /// The most rows and columns of a matrix whose entries are all fractions, see MatrixAlgebra.
+    /// </summary>
+    public const int MAX_NUMBER_MATRIX_SIZE = 20;
+
+    /// <summary>
+    /// The most rows and columns of a matrix without variables which has a root or a value such as pi among its entries.
+    /// </summary>
+    public const int MAX_ROOT_MATRIX_SIZE = 10;
+
+    /// <summary>
+    /// The most rows and columns of a matrix with variables.
+    /// </summary>
+    public const int MAX_VARIABLE_MATRIX_SIZE = 10;
+
+    /// <summary>
+    /// The largest exponent of a power of a matrix, and with a minus sign the smallest one. What the power may cost is limited by its digits, see MAX_MATRIX_DIGITS.
+    /// </summary>
+    public const int MAX_MATRIX_EXPONENT = 1_000;
+
+    /// <summary>
+    /// The longest matrices, vectors, and coefficients which the model writes out in one call with a matrix, in characters over all of their entries.
+    /// </summary>
+    public const int MAX_MATRIX_INPUT_LENGTH = 20_000;
+
+    /// <summary>
+    /// The longest stored results read in one call with a matrix, in characters over all of their entries. One which is used twice counts twice.
+    /// </summary>
+    /// <remarks>
+    /// The model does not write them, and reading them takes milliseconds: what costs the time are the digits of the result, see
+    /// MAX_MATRIX_DIGITS. The inverse of 20 rows of fractions has 70,000 characters, and its square 139,000, so the square can be
+    /// multiplied by itself once more.
+    /// </remarks>
+    public const int MAX_STORED_INPUT_LENGTH = 300_000;
+
+    /// <summary>
+    /// The largest result with matrices, see ExpressionSize.
+    /// </summary>
+    /// <remarks>
+    /// Checking the result takes the time, not computing it. On a Mac, all of it takes 1.4 seconds for the inverse of 10 rows with a
+    /// single variable everywhere, whose size is 21,100, and 1.7 seconds for that of 10 rows with pi, whose size is 11,300. The
+    /// slowest results within the limits hold values such as sin(1) which cancel each other, and take up to 6 seconds.
+    /// </remarks>
+    public const int MAX_MATRIX_RESULT_SIZE = 25_000;
+
+    /// <summary>
+    /// The longest result with matrices, in characters over all of its entries.
+    /// </summary>
+    /// <remarks>
+    /// A model never reads so much: a long result goes into a file, and stays below 1 MB there.
+    /// </remarks>
+    public const int MAX_MATRIX_RESULT_LENGTH = 500_000;
+
+    /// <summary>
+    /// The most entries which the check of a power compares over all of its steps. Beyond that, it looks at a few entries of each step.
+    /// </summary>
+    public const int MAX_MATRIX_COMPARISONS = 400;
+
+    /// <summary>
+    /// The most products of single terms which one call computes with matrices, see ExactRing.
+    /// </summary>
+    /// <remarks>
+    /// Numbers need few of them: solving 20 equations with fractions takes about 10,000. With variables, their number
+    /// grows with that of the terms: on a Mac, inverting a matrix of 5 rows with 25 different variables takes 62
+    /// milliseconds, and one of 6 rows with 36 variables 3.1 million products and 1.8 seconds, for a result far too long.
+    /// </remarks>
+    public const int MAX_MATRIX_STEPS = 1_000_000;
+
+    /// <summary>
+    /// The most digits which the numbers of a computation with matrices may get, see MatrixElimination.
+    /// </summary>
+    /// <remarks>
+    /// The digits of the result cost the time, not the length of the entries: on a Mac, inverting 20 rows of integers with
+    /// 250 digits, whose determinant has 5,000, takes 1.9 seconds, and with 500 digits 5.9.
+    /// </remarks>
+    public const int MAX_MATRIX_DIGITS = 5_000;
+
+    /// <summary>
+    /// The largest exponent of a power within an entry of a matrix, see ExactReader.
+    /// </summary>
+    public const int MAX_MATRIX_ENTRY_EXPONENT = 10_000;
+
+    /// <summary>
+    /// The most different values of one call which only hundreds of digits tell from rounding, see DoubtfulValues.
+    /// </summary>
+    /// <remarks>
+    /// On a Mac, each of them takes 40 to 100 milliseconds.
+    /// </remarks>
+    public const int MAX_DOUBTFUL_VALUES = 25;
 }

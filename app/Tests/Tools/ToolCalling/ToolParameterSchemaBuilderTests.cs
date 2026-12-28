@@ -91,13 +91,14 @@ public sealed class ToolParameterSchemaBuilderTests
     }
 
     [Test]
-    public void AListOfListsTakesAnyStringsAndIsRequired()
+    public void AListOfListsTakesAnyStringsAndMayBeRequired()
     {
-        var schema = Built(ToolParameterSchemaBuilder.Create().RequiredStringLists("rows", "The rows."));
+        var schema = Built(ToolParameterSchemaBuilder.Create().RequiredStringLists("rows", "The rows.").OptionalStringLists("matrix", "The matrix."));
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(schema["properties"]!["rows"]!.ToJsonString(), Is.EqualTo("""{"type":"array","description":"The rows.","items":{"type":"array","items":{"type":"string"}}}"""));
+            Assert.That(schema["properties"]!["matrix"]!.ToJsonString(), Is.EqualTo("""{"type":"array","description":"The matrix.","items":{"type":"array","items":{"type":"string"}}}"""));
             Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "rows" }));
         }
     }

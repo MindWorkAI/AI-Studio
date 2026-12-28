@@ -36,6 +36,22 @@ public sealed class MathExpressionReaderTests
         }
     }
 
+    /// <remarks>
+    /// Run alone, this test is the first to need i, as the first call after the start of the app may be. Together
+    /// with other tests, one of them may have made AngouriMath create i before.
+    /// </remarks>
+    [Test]
+    public void ReadsTheImaginaryUnitWithIntegersAsItsParts()
+    {
+        var expression = MathExpressionReader.Read("2*i", "expression");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(expression.ToString(), Is.EqualTo("2 * i"));
+            Assert.That(expression.Latexize(), Is.EqualTo(@"2 \cdot \mathrm{i}"));
+            Assert.That(MathS.i.ImaginaryPart, Is.TypeOf<Entity.Number.Integer>());
+        }
+    }
+
     [Test]
     public void RefusesWhatItCannotReadAsMeant()
     {

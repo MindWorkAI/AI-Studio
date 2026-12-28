@@ -134,7 +134,7 @@ public static class CalculationResultFile
     /// <summary>
     /// Whether no text of a header is longer than CalculationResultLimits.MAX_TEXT_LENGTH.
     /// </summary>
-    internal static bool HasPossibleTexts(CalculationResultHeader header) => ArePossible([header.Id, header.Name, header.Tool, header.Operation, header.Condition]);
+    internal static bool HasPossibleTexts(CalculationResultHeader header) => ArePossible([header.Id, header.Name, header.Tool, header.Operation, header.Condition, header.VerificationName]);
 
     /// <summary>
     /// Whether a row has values, one for each column, and none which is longer than CalculationResultLimits.MAX_TEXT_LENGTH.

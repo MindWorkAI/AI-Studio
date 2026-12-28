@@ -25,14 +25,16 @@ public sealed class VectorAlgebraTests
     /// <summary>
     /// Reads vectors whose entries are separated by semicolons, and computes with them.
     /// </summary>
-    private async Task<VectorResult> Compute(Func<VectorAlgebra, IReadOnlyList<Entity>[], VectorResult> compute, params string[] vectors) => await SERVICE.ComputeAsync(token =>
+    private async Task<LinearAlgebraResult> Compute(Func<VectorAlgebra, IReadOnlyList<Entity>[], LinearAlgebraResult> compute, params string[] vectors) => await SERVICE.ComputeAsync(token =>
     {
-        IReadOnlyList<Entity>[] read = [..vectors.Select(vector => (IReadOnlyList<Entity>)[..vector.Split(';').Select(entry => VectorEntryReader.Read(entry, "vectors"))])];
-        var domain = read.All(vector => vector.All(VectorEntryReader.IsReal)) ? Domain.Real : Domain.Complex;
-        return compute(new(domain, this.issues, NullLogger.Instance, token), read);
+        IReadOnlyList<Entity>[] read = [..vectors.Select(vector => (IReadOnlyList<Entity>)[..vector.Split(';').Select(entry => EntryReader.Read(entry, "vectors"))])];
+        var doubtfulValues = new DoubtfulValues();
+        var realEntryTest = new RealEntryTest(doubtfulValues, NullLogger.Instance, token);
+        var domain = read.All(vector => vector.All(realEntryTest.IsReal)) ? Domain.Real : Domain.Complex;
+        return compute(new(domain, doubtfulValues, this.issues, NullLogger.Instance, token), read);
     });
 
-    private async Task<string> Refusal(Func<VectorAlgebra, IReadOnlyList<Entity>[], VectorResult> compute, params string[] vectors) => (await Assert.ThrowsAsync<MathComputationException>(() => this.Compute(compute, vectors)))!.Message;
+    private async Task<string> Refusal(Func<VectorAlgebra, IReadOnlyList<Entity>[], LinearAlgebraResult> compute, params string[] vectors) => (await Assert.ThrowsAsync<MathComputationException>(() => this.Compute(compute, vectors)))!.Message;
 
     private static string Entries(int count, Func<int, string> entry) => string.Join(';', Enumerable.Range(1, count).Select(entry));
 
@@ -66,7 +68,7 @@ public sealed class VectorAlgebraTests
             Assert.That(combined.Text, Is.EqualTo("[2, -1/2]"));
             Assert.That(combined.Latex, Does.Contain("bmatrix"));
             Assert.That(combined.Decimals, Is.EqualTo(new[] { "2", "-0.5" }));
-            Assert.That(combined.Digits, Is.EqualTo(VectorAlgebra.DIGITS));
+            Assert.That(combined.Digits, Is.EqualTo(ResultDecimals.DIGITS));
         }
     }
 
@@ -291,7 +293,7 @@ public sealed class VectorAlgebraTests
             Assert.That(hasIssue, Is.True);
             Assert.That(variables.Verification, Is.EqualTo(SymbolicVerification.PASSED));
             Assert.That(this.issues, Is.EqualTo(new[] { ISSUE }));
-            Assert.That(numbers.Digits, Is.EqualTo(VectorAlgebra.DIGITS));
+            Assert.That(numbers.Digits, Is.EqualTo(ResultDecimals.DIGITS));
             Assert.That(numbers.Verification, Is.EqualTo(SymbolicVerification.PASSED));
         }
     }
