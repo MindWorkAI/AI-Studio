@@ -82,7 +82,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
 
     public string GetDisplayName() => TB("Linear Algebra");
 
-    public string GetDescription() => TA("Lets the AI compute with vectors and matrices, such as lengths, angles, products, determinants, and inverses, and solve systems of linear equations. Results stay exact and are checked where possible, right on your computer.");
+    public string GetDescription() => TA("Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, and ranks. Results stay exact and are checked where possible, right on your computer.");
 
     /// <inheritdoc />
     /// <remarks>

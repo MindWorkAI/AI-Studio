@@ -50,7 +50,7 @@ public sealed class ToolSearchIndexTests
     private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
     {
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu bestimmen, Gleichungen zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, direkt auf Ihrem Computer geprüft.",
-        ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren zu rechnen: sie zu addieren und zu skalieren, ihr Skalarprodukt oder Kreuzprodukt zu berechnen sowie Längen, Abstände, Winkel und Projektionen zu bestimmen. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner.",
+        ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Für Vektoren bestimmt sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen, für Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse und Ränge. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner.",
         ["render_chart"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt.",
     };
 
@@ -88,6 +88,11 @@ public sealed class ToolSearchIndexTests
     [TestCase("dot product", "linear_algebra")]
     [TestCase("normalize a vector", "linear_algebra")]
     [TestCase("linear algebra", "linear_algebra")]
+    [TestCase("determinant of a matrix", "linear_algebra")]
+    [TestCase("invert a matrix", "linear_algebra")]
+    [TestCase("multiply two matrices", "linear_algebra")]
+    [TestCase("rank of a matrix", "linear_algebra")]
+    [TestCase("solve a system of linear equations", "linear_algebra")]
     [TestCase("transcribe an interview", "transcribe_media")]
     [TestCase("find files by name", "find_files")]
     [TestCase("look at a photo", "read_image")]
@@ -112,6 +117,7 @@ public sealed class ToolSearchIndexTests
     [TestCase("integrate a function", "compute_symbolically")]
     [TestCase("audio recording of a meeting", "transcribe_media")]
     [TestCase("Mailsuche", "search_mails")]
+    [TestCase("Rang einer Matrix", "linear_algebra")]
     public void TheRightToolIsAmongThoseFound(string query, string expectedToolId)
     {
         Assert.That(this.index.Search(query), Does.Contain(expectedToolId), "Several tools share these words, and a search loads all which fit about as well.");
@@ -134,6 +140,11 @@ public sealed class ToolSearchIndexTests
     [TestCase("Skalarprodukt", "linear_algebra")]
     [TestCase("Winkel zwischen zwei Vektoren", "linear_algebra")]
     [TestCase("Länge eines Vektors", "linear_algebra")]
+    [TestCase("Determinante", "linear_algebra")]
+    [TestCase("inverse Matrix", "linear_algebra")]
+    [TestCase("Matrizen multiplizieren", "linear_algebra")]
+    [TestCase("Gleichungssystem", "linear_algebra")]
+    [TestCase("ein lineares Gleichungssystem lösen", "linear_algebra")]
     public void TheBestToolForAGermanQueryComesFirst(string query, string expectedToolId)
     {
         using (Assert.EnterMultipleScope())

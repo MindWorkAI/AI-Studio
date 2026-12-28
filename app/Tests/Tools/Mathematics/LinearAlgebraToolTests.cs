@@ -275,6 +275,19 @@ public sealed class LinearAlgebraToolTests
         Assert.That(result.ToJsonString(), Is.EqualTo("""{"operation":"inverse","matrix":"[[2, 1], [1, 2]]","result":"[[2/3, -1/3], [-1/3, 2/3]]","result_latex":"\\begin{bmatrix}\\frac{2}{3} \u0026 \\frac{-1}{3} \\\\ \\frac{-1}{3} \u0026 \\frac{2}{3}\\end{bmatrix}","decimals":[["0.666666666666667","-0.333333333333333"],["-0.333333333333333","0.666666666666667"]],"digits":15,"verification":"proved"}"""));
     }
 
+    [TestCase("""{"operation": "inverse", "vectors": [], "matrix": [["sqrt(2)", "1"], ["1", "sqrt(2)"]]}""", "[[sqrt(2), -1], [-1, sqrt(2)]]", "passed")]
+    [TestCase("""{"operation": "inverse", "vectors": [], "matrix": [["cos(pi/3)", "-sin(pi/3)"], ["sin(pi/3)", "cos(pi/3)"]]}""", "[[1/2, sqrt(3) / 2], [-sqrt(3) / 2, 1/2]]", "passed")]
+    [TestCase("""{"operation": "determinant", "vectors": [], "matrix": [[2, 1, 0, 0, 0], [1, 2, 1, 0, 0], [0, 1, 2, 1, 0], [0, 0, 1, 2, 1], [0, 0, 0, 1, 2]]}""", "6", "proved")]
+    public async Task ResultsWithRootsStayExact(string arguments, string expected, string verification)
+    {
+        var result = await Execute(arguments);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(result, "result"), Is.EqualTo(expected));
+            Assert.That(Text(result, "verification"), Is.EqualTo(verification));
+        }
+    }
+
     [Test]
     public async Task ShowsEveryArgumentItComputedWith()
     {
