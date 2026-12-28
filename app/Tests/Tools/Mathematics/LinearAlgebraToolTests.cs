@@ -214,7 +214,7 @@ public sealed class LinearAlgebraToolTests
         Assert.That(await Refusal(arguments), Does.StartWith(expected));
     }
 
-    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, add_matrices, subtract_matrices, scale_matrix, multiply_matrices, multiply_matrix_by_vector, transpose, trace, power, determinant, inverse, rref, rank, null_space, solve_linear_system, characteristic_polynomial, but was \"add\".")]
+    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, add_matrices, subtract_matrices, scale_matrix, multiply_matrices, multiply_matrix_by_vector, transpose, trace, power, determinant, inverse, rref, rank, null_space, solve_linear_system, characteristic_polynomial, eigenvalues, but was \"add\".")]
     [TestCase("""{"operation": "norm"}""", "Missing required argument 'vectors'.")]
     [TestCase("""{"operation": "norm", "vectors": []}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 0.")]
     [TestCase("""{"operation": "norm", "vectors": [["1"], ["2"]]}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 2.")]
@@ -282,6 +282,16 @@ public sealed class LinearAlgebraToolTests
         var result = await Execute("""{"operation": "characteristic_polynomial", "vectors": [], "matrix": [["x", "1"], ["1", "0"]]}""");
 
         Assert.That(result.ToJsonString(), Is.EqualTo("""{"operation":"characteristic_polynomial","matrix":"[[x, 1], [1, 0]]","result":"t ^ 2 - x * t - 1","result_latex":"{t}^{2}-x t-1","polynomial_variable":"t","verification":"proved"}"""));
+    }
+
+    [TestCase("""[["2", "1"], ["1", "2"]]""", """{"operation":"eigenvalues","matrix":"[[2, 1], [1, 2]]","eigenvalues":[{"value":"1","multiplicity":1},{"value":"3","multiplicity":1}],"complete":true,"verification":"proved"}""")]
+    [TestCase("""[["1", "1"], ["1", "0"]]""", """{"operation":"eigenvalues","matrix":"[[1, 1], [1, 0]]","eigenvalues":[{"value":"(1 - sqrt(5)) / 2","latex":"\\frac{1-\\sqrt{5}}{2}","decimal":"-0.618033988749895","multiplicity":1},{"value":"(1 \u002B sqrt(5)) / 2","latex":"\\frac{1\u002B\\sqrt{5}}{2}","decimal":"1.61803398874989","multiplicity":1}],"digits":15,"complete":true,"verification":"proved"}""")]
+    [TestCase("""[[1, 2, 3], [4, 5, 6], [7, 8, 10]]""", """{"operation":"eigenvalues","matrix":"[[1, 2, 3], [4, 5, 6], [7, 8, 10]]","eigenvalues":[{"root_of":"x ^ 3 - 16 * x ^ 2 - 12 * x \u002B 3","root_of_latex":"{x}^{3}-16 {x}^{2}-12 x\u002B3","decimals":["-0.905740179521758","0.19824686339701","16.7074933161247"],"multiplicity":1}],"polynomial_variable":"x","digits":15,"complete":true,"verification":"proved"}""")]
+    public async Task ListsTheEigenvalues(string matrix, string expected)
+    {
+        var result = await Execute($$"""{"operation": "eigenvalues", "vectors": [], "matrix": {{matrix}}}""");
+
+        Assert.That(result.ToJsonString(), Is.EqualTo(expected));
     }
 
     [TestCase("""{"operation": "inverse", "vectors": [], "matrix": [["sqrt(2)", "1"], ["1", "sqrt(2)"]]}""", "[[sqrt(2), -1], [-1, sqrt(2)]]", "passed")]

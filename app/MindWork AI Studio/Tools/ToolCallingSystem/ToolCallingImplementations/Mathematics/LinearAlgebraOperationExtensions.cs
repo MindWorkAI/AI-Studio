@@ -27,7 +27,7 @@ internal static class LinearAlgebraOperationExtensions
         /// <summary>
         /// Whether the operation is about the eigenvalues of a matrix, see EigenAlgebra.
         /// </summary>
-        public bool FindsEigenvalues => operation is LinearAlgebraOperation.CHARACTERISTIC_POLYNOMIAL;
+        public bool FindsEigenvalues => operation is LinearAlgebraOperation.CHARACTERISTIC_POLYNOMIAL or LinearAlgebraOperation.EIGENVALUES;
 
         /// <summary>
         /// Whether the operation computes with a matrix and a single vector.

@@ -116,6 +116,11 @@ public sealed class ExactPolynomial : IEquatable<ExactPolynomial>
     public BigInteger Content => this.terms.Values.Aggregate(BigInteger.Zero, BigInteger.GreatestCommonDivisor);
 
     /// <summary>
+    /// How many digits its coefficients have together, about.
+    /// </summary>
+    public double Digits => this.terms.Values.Sum(coefficient => BigInteger.Log10(BigInteger.Abs(coefficient)) + 1);
+
+    /// <summary>
     /// The largest monomial which divides all of its terms.
     /// </summary>
     public ExactMonomial CommonMonomial => this.IsZero ? ExactMonomial.ONE : this.terms.Keys.Select(term => term.Monomial).Aggregate((all, one) => all.CommonDivisorWith(one));

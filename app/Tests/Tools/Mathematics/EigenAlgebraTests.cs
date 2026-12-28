@@ -113,4 +113,137 @@ public sealed class EigenAlgebraTests
             Assert.That(result.Text, Does.StartWith($"x ^ {size}"));
         }
     }
+
+    /// <summary>
+    /// One text for all eigenvalues: each with its multiplicity after a colon, and its decimals in brackets.
+    /// </summary>
+    private static string Show(LinearAlgebraResult result) => string.Join(" | ", result.Eigenvalues!.Select(eigenvalue =>
+        $"{(eigenvalue.IsRootOf ? "root of " : string.Empty)}{eigenvalue.Text} : {eigenvalue.Multiplicity}{(eigenvalue.Decimals.Count == 0 ? string.Empty : $" [{string.Join("; ", eigenvalue.Decimals)}]")}"));
+
+    [TestCase("5", "5 : 1", SymbolicVerification.PROVED)]
+    [TestCase("2;1|1;2", "1 : 1 | 3 : 1", SymbolicVerification.PROVED)]
+    [TestCase("1;1|0;1", "1 : 2", SymbolicVerification.PROVED)]
+    [TestCase("1;0|0;1", "1 : 2", SymbolicVerification.PROVED)]
+    [TestCase("1/2;0|0;1/3", "1/3 : 1 [0.333333333333333] | 1/2 : 1 [0.5]", SymbolicVerification.PROVED)]
+    [TestCase("2;1|1;1", "(3 - sqrt(5)) / 2 : 1 [0.381966011250105] | (3 + sqrt(5)) / 2 : 1 [2.61803398874989]", SymbolicVerification.PROVED)]
+    [TestCase("0;1|-1;0", "-i : 1 | i : 1", SymbolicVerification.PROVED)]
+    [TestCase("1;1|-1;1", "1 - i : 1 | 1 + i : 1", SymbolicVerification.PROVED)]
+    [TestCase("0;-i|i;0", "-1 : 1 | 1 : 1", SymbolicVerification.PASSED)]
+    [TestCase("0;0;0|0;0;0|0;0;0", "0 : 3", SymbolicVerification.PROVED)]
+    [TestCase("1;2;3|4;5;6|7;8;9", "(15 - 3 * sqrt(33)) / 2 : 1 [-1.11684396980704] | 0 : 1 | (15 + 3 * sqrt(33)) / 2 : 1 [16.116843969807]", SymbolicVerification.PROVED)]
+    [TestCase("sqrt(2);0|0;1", "1 : 1 | sqrt(2) : 1 [1.4142135623731]", SymbolicVerification.PROVED)]
+    [TestCase("sqrt(2);1|0;sqrt(2)", "sqrt(2) : 2 [1.4142135623731]", SymbolicVerification.PROVED)]
+    [TestCase("2;1;0;0|1;1;0;0|0;0;2;1|0;0;1;1", "(3 - sqrt(5)) / 2 : 2 [0.381966011250105] | (3 + sqrt(5)) / 2 : 2 [2.61803398874989]", SymbolicVerification.PROVED)]
+    [TestCase("1;2;3|4;5;6|7;8;10", "root of x ^ 3 - 16 * x ^ 2 - 12 * x + 3 : 1 [-0.905740179521758; 0.19824686339701; 16.7074933161247]", SymbolicVerification.PROVED)]
+    [TestCase("7;0;0;0|5;0;0;2|5;1;0;0|5;0;1;0", "7 : 1 | root of x ^ 3 - 2 : 1 [-0.629960524947437 - 1.09112363597172i; -0.629960524947437 + 1.09112363597172i; 1.25992104989487]", SymbolicVerification.PROVED)]
+    public async Task FindsEigenvaluesOfNumbers(string matrix, string expected, SymbolicVerification verification)
+    {
+        var result = await this.Compute((algebra, rows) => algebra.Eigenvalues(rows), matrix);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Show(result), Is.EqualTo(expected));
+            Assert.That(result.Shape, Is.EqualTo(LinearAlgebraShape.NONE));
+            Assert.That(result.IsComplete, Is.True);
+            Assert.That(result.Digits, Is.EqualTo(15));
+            Assert.That(result.PolynomialVariable, Is.EqualTo(expected.Contains("root of", StringComparison.Ordinal) ? "x" : null));
+            Assert.That(result.Condition, Is.Null);
+            Assert.That(result.Verification, Is.EqualTo(verification));
+            Assert.That(this.issues, Is.Empty);
+        }
+    }
+
+    private const string CAN_COINCIDE = "For some values of the variables, different eigenvalues can become the same one, whose multiplicity is then the sum of theirs.";
+
+    [TestCase("a;b|c;d", "(a + d - sqrt(a ^ 2 - 2 * a * d + 4 * b * c + d ^ 2)) / 2 : 1 | (a + d + sqrt(a ^ 2 - 2 * a * d + 4 * b * c + d ^ 2)) / 2 : 1", SymbolicVerification.PROVED)]
+    [TestCase("a;1|0;b", "a : 1 | b : 1", SymbolicVerification.PROVED)]
+    [TestCase("a;b^2|1;a", "a - b : 1 | a + b : 1", SymbolicVerification.PROVED)]
+    [TestCase("x;1|1;0", "(x - sqrt(x ^ 2 + 4)) / 2 : 1 | (x + sqrt(x ^ 2 + 4)) / 2 : 1", SymbolicVerification.PROVED)]
+    [TestCase("a;1;2|0;sqrt(2);5|0;0;a", "a : 2 | sqrt(2) : 1 [1.4142135623731]", SymbolicVerification.PROVED)]
+    [TestCase("cos(t);-sin(t)|sin(t);cos(t)", "cos(t) - i * sin(t) : 1 | cos(t) + i * sin(t) : 1", SymbolicVerification.PASSED)]
+    public async Task FindsEigenvaluesWithVariables(string matrix, string expected, SymbolicVerification verification)
+    {
+        var result = await this.Compute((algebra, rows) => algebra.Eigenvalues(rows), matrix);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Show(result), Is.EqualTo(expected));
+            Assert.That(result.IsComplete, Is.True);
+            Assert.That(result.Verification, Is.EqualTo(verification));
+            Assert.That(this.issues, Is.EqualTo(new[] { CAN_COINCIDE }));
+        }
+    }
+
+    [Test]
+    public async Task ASingleEigenvalueCannotBecomeAnotherOne()
+    {
+        var result = await this.Compute((algebra, rows) => algebra.Eigenvalues(rows), "1/a;1|0;1/a");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Show(result), Is.EqualTo("1 / a : 2"));
+            Assert.That(result.Condition?.ToString(), Is.EqualTo("not a = 0"));
+            Assert.That(this.issues, Is.Empty);
+        }
+    }
+
+    /// <summary>
+    /// Without a formula, and with variables, nothing but the polynomial tells the eigenvalues.
+    /// </summary>
+    [TestCase("0;0;0;0;1|1;0;0;0;1|0;1;0;0;0|0;0;1;0;0|0;0;0;1;0", "root of x ^ 5 - x - 1 : 1", "Eigenvalue 1: the tool knows no formula for the roots of the polynomial, so there are neither values nor decimals for them.")]
+    [TestCase("a;1;0|0;a;1|1;1;0", "root of x ^ 3 - 2 * a * x ^ 2 + (a ^ 2 - 1) * x + a - 1 : 1", "Eigenvalue 1: the polynomial has variables, so there are neither values nor decimals for its roots.")]
+    public async Task SomeEigenvaluesStayRootsOfAPolynomial(string matrix, string expected, string issue)
+    {
+        var result = await this.Compute((algebra, rows) => algebra.Eigenvalues(rows), matrix);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Show(result), Is.EqualTo(expected));
+            Assert.That(result.IsComplete, Is.False);
+            Assert.That(result.PolynomialVariable, Is.EqualTo("x"));
+            Assert.That(result.Verification, Is.EqualTo(SymbolicVerification.PROVED));
+            Assert.That(this.issues, Is.EqualTo(new[] { issue }));
+        }
+    }
+
+    /// <remarks>
+    /// Each of these needs a way of its own: the first is no product, which a prime number tells; the second has five blocks with formulas;
+    /// the third has each eigenvalue twice, although no zero tells; and with the last, only comparing exact values is fast enough.
+    /// </remarks>
+    [TestCase("fractions", 1, false, SymbolicVerification.PROVED)]
+    [TestCase("blocks", 5, true, SymbolicVerification.PROVED)]
+    [TestCase("twice", 1, false, SymbolicVerification.PROVED)]
+    [TestCase("long", 1, false, SymbolicVerification.PASSED)]
+    public async Task FindsEigenvaluesOfMatricesAsLargeAsTheLimits(string kind, int count, bool isComplete, SymbolicVerification verification)
+    {
+        const int SIZE = 20;
+        var random = new Random(3);
+        var half = Enumerable.Range(0, SIZE * SIZE / 4).Select(_ => random.Next(-9, 10)).ToArray();
+        var matrix = MatrixTexts.Of(SIZE, SIZE, (row, column) => kind switch
+        {
+            "fractions" => $"{random.Next(-99, 100)}/{random.Next(1, 100)}",
+            "blocks" => row / 4 == column / 4 ? $"{random.Next(-99, 100)}/{random.Next(1, 100)}" : "0",
+
+            // This is [[B, 0], [0, B]] with every second row added to the one before it, and the columns in turn:
+            "twice" => $"{Twice(row, column) + (row % 2 == 0 ? Twice(row + 1, column) : 0) - (column % 2 == 1 ? Twice(row, column - 1) + (row % 2 == 0 ? Twice(row + 1, column - 1) : 0) : 0)}",
+            _ => $"{random.Next(1, 10)}{new string('7', 49)}",
+        });
+
+        var result = await this.Compute((algebra, rows) => algebra.Eigenvalues(rows), matrix);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Eigenvalues, Has.Count.EqualTo(count));
+            Assert.That(result.Eigenvalues!.All(eigenvalue => eigenvalue.Multiplicity == (kind == "twice" ? 2 : 1)), Is.True);
+            Assert.That(result.IsComplete, Is.EqualTo(isComplete));
+            Assert.That(result.Verification, Is.EqualTo(verification));
+        }
+
+        // The rows and columns of the two copies of B alternate:
+        int Twice(int row, int column) => row % 2 == column % 2 ? half[row / 2 * (SIZE / 2) + column / 2] : 0;
+    }
+
+    [Test]
+    public void RefusesAPolynomialWithTooManyDigits()
+    {
+        var random = new Random(7);
+        var matrix = MatrixTexts.Of(20, 20, (_, _) => string.Concat(Enumerable.Range(0, 120).Select(_ => random.Next(1, 10))));
+
+        Assert.That(async () => await this.Compute((algebra, rows) => algebra.Eigenvalues(rows), matrix), Throws.TypeOf<MathComputationException>().With.Message.Contains("digits, but"));
+    }
 }

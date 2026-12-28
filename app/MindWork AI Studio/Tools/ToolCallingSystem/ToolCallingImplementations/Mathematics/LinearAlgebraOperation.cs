@@ -33,4 +33,5 @@ public enum LinearAlgebraOperation
     SOLVE_LINEAR_SYSTEM,
 
     CHARACTERISTIC_POLYNOMIAL,
+    EIGENVALUES,
 }

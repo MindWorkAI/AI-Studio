@@ -119,7 +119,10 @@ internal sealed class LinearAlgebraComputation(LinearAlgebraRequest request, ILo
         }
 
         if (request.Operation.FindsEigenvalues)
-            return new EigenAlgebra(domain, this.doubtfulValues, this.issues, logger, token).CharacteristicPolynomial(matrix);
+        {
+            var eigenAlgebra = new EigenAlgebra(domain, this.doubtfulValues, this.issues, logger, token);
+            return request.Operation is LinearAlgebraOperation.EIGENVALUES ? eigenAlgebra.Eigenvalues(matrix) : eigenAlgebra.CharacteristicPolynomial(matrix);
+        }
 
         var algebra = new MatrixAlgebra(domain, this.doubtfulValues, this.issues, logger, token);
         return request.Operation switch

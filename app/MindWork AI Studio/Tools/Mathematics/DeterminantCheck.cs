@@ -92,10 +92,18 @@ public sealed class DeterminantCheck(SymbolicResultCheck check, List<string> iss
     /// <returns>What the check found.</returns>
     public SymbolicVerification IsCharacteristicPolynomial(MatrixOperand shifted, Entity.Variable variable, Entity polynomial)
     {
-        if (shifted.RowCount > MAX_ROWS_FOR_DEFINITION && WorkOfInterpolation(shifted.RowCount, polynomial) <= MathLimits.MAX_POLYNOMIAL_PROOF_WORK && this.InterpolateFrom(shifted, variable) is { } interpolated)
-            return check.Holds(interpolated, polynomial, "The result", "the polynomial by another method", "the computed one");
+        if (shifted.RowCount > MAX_ROWS_FOR_DEFINITION)
+        {
+            if (WorkOfInterpolation(shifted.RowCount, polynomial) > MathLimits.MAX_POLYNOMIAL_PROOF_WORK)
+            {
+                if (this.CompareFractionsAt(shifted, variable, polynomial) is { } outcome)
+                    return outcome;
+            }
+            else if (this.InterpolateFrom(shifted, variable) is { } interpolated)
+                return check.Holds(interpolated, polynomial, "The result", "the polynomial by another method", "the computed one");
+        }
 
-        return this.IsDeterminant(shifted, shifted.RowCount % 2 == 0 ? polynomial : -polynomial);
+        return this.IsDeterminant(shifted, WithSignOf(shifted, polynomial));
     }
 
     /// <summary>
@@ -153,6 +161,31 @@ public sealed class DeterminantCheck(SymbolicResultCheck check, List<string> iss
             }
 
         return MathS.Matrix(values);
+    }
+
+    /// <summary>
+    /// The determinant which goes with a characteristic polynomial.
+    /// </summary>
+    private static Entity WithSignOf(MatrixOperand shifted, Entity polynomial) => shifted.RowCount % 2 == 0 ? polynomial : -polynomial;
+
+    /// <summary>
+    /// Compares a characteristic polynomial with the determinants at a few points, exactly: with a thousand digits, AngouriMath takes a decimal for infinite.
+    /// </summary>
+    /// <returns>Passed, since there are fewer points than rows, or null when an entry is no fraction.</returns>
+    private SymbolicVerification? CompareFractionsAt(MatrixOperand shifted, Entity.Variable variable, Entity polynomial)
+    {
+        for (var point = 1; point <= COMPARED_POINTS; point++)
+        {
+            token.ThrowIfCancellationRequested();
+            var number = (Entity)(point % 2 == 0 ? -point : point);
+            if (FractionsAt(shifted, new Dictionary<Entity.Variable, Entity> { [variable] = number })?.Determinant is not { } determinant)
+                return null;
+
+            if (check.Holds(determinant, WithSignOf(shifted, polynomial).Substitute(variable, number), "The result", "the determinant at a point", "the computed one") is SymbolicVerification.FAILED)
+                return SymbolicVerification.FAILED;
+        }
+
+        return SymbolicVerification.PASSED;
     }
 
     /// <summary>

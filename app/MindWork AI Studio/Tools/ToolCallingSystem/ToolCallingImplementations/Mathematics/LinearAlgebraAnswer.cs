@@ -101,6 +101,9 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
         if (stored is not null && this.storedEntries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
             allIssues.Add(string.Create(CultureInfo.InvariantCulture, $"The stored result {stored.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no tool can compute with it."));
 
+        if (result.Eigenvalues is not null)
+            json["eigenvalues"] = new JsonArray([..result.Eigenvalues.Select(Describe)]);
+
         if (result.PolynomialVariable is not null)
             json["polynomial_variable"] = result.PolynomialVariable;
 
@@ -125,6 +128,12 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
             json["digits"] = isRounded ? Math.Min(result.Digits, MathLimits.ROUNDED_DIGITS) : result.Digits;
         }
 
+        if (result.Eigenvalues?.Any(eigenvalue => eigenvalue.Decimals.Count > 0) is true)
+            json["digits"] = result.Digits;
+
+        if (result.IsComplete is not null)
+            json["complete"] = result.IsComplete;
+
         if (result.Degrees is not null)
             json["degrees"] = result.Degrees;
 
@@ -146,6 +155,19 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
         SolutionCount.ONE => "one",
         _ => "infinitely_many",
     };
+
+    private static JsonObject Describe(Eigenvalue eigenvalue)
+    {
+        var json = new JsonObject { [eigenvalue.IsRootOf ? "root_of" : "value"] = eigenvalue.Text };
+        if (eigenvalue.Latex != eigenvalue.Text)
+            json[eigenvalue.IsRootOf ? "root_of_latex" : "latex"] = eigenvalue.Latex;
+
+        if (eigenvalue.Decimals.Count > 0)
+            json[eigenvalue.IsRootOf ? "decimals" : "decimal"] = eigenvalue.IsRootOf ? ArrayOf(eigenvalue.Decimals) : eigenvalue.Decimals[0];
+
+        json["multiplicity"] = eigenvalue.Multiplicity;
+        return json;
+    }
 
     private static JsonArray ArrayOf(IEnumerable<string> texts) => new([..texts.Select(text => JsonValue.Create(text))]);
 

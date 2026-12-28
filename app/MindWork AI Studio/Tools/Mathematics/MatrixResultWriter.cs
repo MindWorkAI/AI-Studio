@@ -155,6 +155,14 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
     }
 
     /// <summary>
+    /// The decimals of values which are no entries of the result.
+    /// </summary>
+    /// <param name="values">The values, without variables.</param>
+    /// <param name="nameOf">What an issue calls the value at a position, counted from 0.</param>
+    /// <returns>The decimals; none at all when too many of the values take many digits, which the issues say.</returns>
+    public DecimalTexts DecimalsOf(IReadOnlyList<Entity> values, Func<int, string> nameOf) => this.decimals.Of(values, nameOf);
+
+    /// <summary>
     /// What a text calls an entry of a result.
     /// </summary>
     /// <param name="shape">What the result is.</param>

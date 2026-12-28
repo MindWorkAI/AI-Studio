@@ -58,15 +58,7 @@ public sealed class ExactZeroTest(ExactRing ring, ExactWriter writer, Domain dom
     /// <summary>
     /// Whether the terms alone tell that a polynomial is not 0.
     /// </summary>
-    /// <remarks>
-    /// Neither pi nor e is a root of a polynomial with integers and their roots as coefficients. Nobody knows whether the same holds
-    /// for the two together.
-    /// </remarks>
-    private bool IsCertainlyNotZero(ExactPolynomial value)
-    {
-        var kinds = value.Unknowns.Select(unknown => ring.Unknowns[unknown].Kind).ToList();
-        return kinds.All(kind => kind is ExactUnknownKind.VARIABLE or ExactUnknownKind.TRANSCENDENTAL_NUMBER) && kinds.Count(kind => kind is ExactUnknownKind.TRANSCENDENTAL_NUMBER) <= 1;
-    }
+    private bool IsCertainlyNotZero(ExactPolynomial value) => ring.AreIndependent(value.Unknowns);
 
     private bool Decide(ExactPolynomial value)
     {

@@ -44,6 +44,21 @@ public sealed class ExactRing(CancellationToken token)
     public IReadOnlyList<ExactUnknown> Unknowns => this.unknowns;
 
     /// <summary>
+    /// Whether no polynomial of some unknowns is 0 unless all of its coefficients are.
+    /// </summary>
+    /// <remarks>
+    /// Neither pi nor e is a root of a polynomial with integers and their roots as coefficients. Nobody knows whether the same holds
+    /// for the two together.
+    /// </remarks>
+    /// <param name="positions">The positions of the unknowns.</param>
+    /// <returns>True, when this is certain.</returns>
+    public bool AreIndependent(IEnumerable<int> positions)
+    {
+        ExactUnknownKind[] kinds = [..positions.Select(position => this.unknowns[position].Kind)];
+        return kinds.All(kind => kind is ExactUnknownKind.VARIABLE or ExactUnknownKind.TRANSCENDENTAL_NUMBER) && kinds.Count(kind => kind is ExactUnknownKind.TRANSCENDENTAL_NUMBER) <= 1;
+    }
+
+    /// <summary>
     /// The unknown which stands for an expression. The same expression always gets the same one.
     /// </summary>
     /// <param name="expression">The expression, such as x, pi, or sin(1).</param>

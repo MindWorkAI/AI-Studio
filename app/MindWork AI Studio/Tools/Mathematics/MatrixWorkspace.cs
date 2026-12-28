@@ -42,6 +42,7 @@ public sealed class MatrixWorkspace
         this.Writer = new(this.Arithmetic, doubtfulValues, issues, token);
         this.Check = new(check, issues, token);
         this.Determinants = new(check, issues, token);
+        this.Eigenvalues = new(check, this.Determinants, token);
     }
 
     /// <summary>
@@ -73,6 +74,11 @@ public sealed class MatrixWorkspace
     /// Checks determinants.
     /// </summary>
     public DeterminantCheck Determinants { get; }
+
+    /// <summary>
+    /// Checks eigenvalues.
+    /// </summary>
+    public EigenvalueCheck Eigenvalues { get; }
 
     /// <summary>
     /// Reads the matrix of a call.

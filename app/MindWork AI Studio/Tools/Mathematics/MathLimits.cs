@@ -325,6 +325,15 @@ public static class MathLimits
     public const int MAX_POLYNOMIAL_PROOF_WORK = 140_000_000;
 
     /// <summary>
+    /// The most digits a characteristic polynomial may have until AngouriMath looks for its factors, see PolynomialFactors.
+    /// </summary>
+    /// <remarks>
+    /// Beyond it, the polynomial stays whole, unless one of its roots occurs several times. On a Mac, a product of degree 20 with 4,000
+    /// digits takes up to a second, but some with 8,000 take more than six.
+    /// </remarks>
+    public const int MAX_FACTORED_DIGITS = 5_000;
+
+    /// <summary>
     /// The largest exponent of a power within an entry of a matrix, see ExactReader.
     /// </summary>
     public const int MAX_MATRIX_ENTRY_EXPONENT = 10_000;

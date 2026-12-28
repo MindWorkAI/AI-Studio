@@ -1,0 +1,132 @@
+using AngouriMath;
+
+using PeterO.Numbers;
+
+namespace AIStudio.Tools.Mathematics;
+
+/// <summary>
+/// Turns approximations of the roots of a polynomial into decimals which are certain.
+/// </summary>
+/// <remarks>
+/// A formula with roots of complex numbers is a poor source of decimals: rounding decides which of two conjugates it gives, so two
+/// evaluations may give both. Here, it only says where to look. The method of Newton brings the number closer, and the polynomial with
+/// its derivative says how far away a root can be at most: the degree times their quotient. When these circles around all numbers lie
+/// apart from each other, each of them has exactly one root in it, and none is missing.<br/><br/>
+/// Call it inside a computation of MathComputationService.
+/// </remarks>
+public static class RootRefinement
+{
+    /// <summary>
+    /// The precision of the arithmetic.
+    /// </summary>
+    private const int PRECISION = 100;
+
+    /// <summary>
+    /// How many digits of each coefficient have to be certain.
+    /// </summary>
+    private const int COEFFICIENT_DIGITS = 80;
+
+    /// <summary>
+    /// How often a number is brought closer. A formula with 60 digits takes one or two steps.
+    /// </summary>
+    private const int MAX_STEPS = 10;
+
+    private static readonly EContext CONTEXT = EContext.ForPrecision(PRECISION);
+
+    /// <summary>
+    /// What rounding may add to the value of the polynomial, measured against the sum of the sizes of its terms.
+    /// </summary>
+    private static readonly EDecimal ROUNDING = EDecimal.Create(1, 5 - COEFFICIENT_DIGITS);
+
+    /// <summary>
+    /// How close a root has to be, measured against the real and the imaginary part of the number: far closer than the digits which are shown.
+    /// </summary>
+    private static readonly EDecimal TOLERANCE = EDecimal.Create(1, -20);
+
+    /// <summary>
+    /// Finds the roots next to some approximations.
+    /// </summary>
+    /// <param name="coefficients">The coefficients of the polynomial without variables, from the exponent 0 on. The last one is not 0.</param>
+    /// <param name="approximations">As many numbers as the polynomial has roots.</param>
+    /// <param name="token">The cancellation token of the computation.</param>
+    /// <returns>All roots, the smaller real part first, and of two conjugates the one with the negative imaginary part. Null, when they stay uncertain.</returns>
+    public static IReadOnlyList<Entity.Number.Complex>? Refine(IReadOnlyList<Entity> coefficients, IReadOnlyList<Entity.Number.Complex> approximations, CancellationToken token)
+    {
+        var numbers = coefficients.Select(coefficient => NumericEvaluator.Evaluate(coefficient, COEFFICIENT_DIGITS, token)).ToList();
+        if (numbers.Any(number => number.Digits < COEFFICIENT_DIGITS))
+            return null;
+
+        Entity[] polynomial = [..numbers.Select(number => number.Value)];
+        Entity[] derivative = [..polynomial.Skip(1).Select((coefficient, index) => At(coefficient * (index + 1)))];
+        var circles = new List<KeyValuePair<Entity.Number.Complex, EDecimal>>();
+        foreach (var approximation in approximations)
+        {
+            token.ThrowIfCancellationRequested();
+            if (CircleNextTo(approximation, polynomial, derivative) is not { } circle || circles.Any(other => !AreApart(circle, other)))
+                return null;
+
+            circles.Add(circle);
+        }
+
+        // The real parts of two conjugates may differ by their rounding:
+        var context = EContext.ForPrecision(PRECISION / 3);
+        return [..circles
+            .Select(circle => WithoutRounding(circle.Key, circle.Value))
+            .OrderBy(number => number.RealPart.EDecimal.RoundToPrecision(context))
+            .ThenBy(number => number.ImaginaryPart.EDecimal)];
+    }
+
+    /// <summary>
+    /// Brings a number close to a root, and says how far away it may still be.
+    /// </summary>
+    private static KeyValuePair<Entity.Number.Complex, EDecimal>? CircleNextTo(Entity.Number.Complex number, IReadOnlyList<Entity> polynomial, IReadOnlyList<Entity> derivative)
+    {
+        for (var step = 0; step < MAX_STEPS; step++)
+        {
+            var value = At(ValueOf(polynomial, number));
+            var slope = At(ValueOf(derivative, number));
+            if (!IsFinite(value) || !IsFinite(slope) || SizeOf(slope).IsZero)
+                return null;
+
+            // The size of a number is the sum of both parts, which is up to 1.42 times its distance from 0:
+            var terms = polynomial.Reverse().Aggregate(EDecimal.Zero, (sum, coefficient) => sum.Multiply(SizeOf(number), CONTEXT).Add(SizeOf(At(coefficient)), CONTEXT));
+            var radius = SizeOf(value).Add(terms.Multiply(ROUNDING, CONTEXT), CONTEXT).Multiply(EDecimal.FromInt32(2 * derivative.Count), CONTEXT).Divide(SizeOf(slope), CONTEXT);
+            if (IsCertain(number.RealPart.EDecimal, radius) && IsCertain(number.ImaginaryPart.EDecimal, radius) && radius.CompareTo(SizeOf(number).Multiply(TOLERANCE, CONTEXT)) <= 0)
+                return KeyValuePair.Create(number, radius);
+
+            number = At(number - (Entity)value / slope);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The value of a polynomial, with as few multiplications as possible.
+    /// </summary>
+    private static Entity ValueOf(IReadOnlyList<Entity> coefficients, Entity number) => coefficients.Reverse().Aggregate((sum, coefficient) => sum * number + coefficient);
+
+    /// <summary>
+    /// Whether a part of a number has its digits, or is nothing but rounding.
+    /// </summary>
+    private static bool IsCertain(EDecimal part, EDecimal radius) => part.Abs().CompareTo(radius) <= 0 || radius.CompareTo(part.Abs().Multiply(TOLERANCE, CONTEXT)) <= 0;
+
+    private static bool AreApart(KeyValuePair<Entity.Number.Complex, EDecimal> first, KeyValuePair<Entity.Number.Complex, EDecimal> second) =>
+        NumericCheck.DistanceBetween(first.Key, second.Key, CONTEXT).CompareTo(first.Value.Add(second.Value, CONTEXT).Multiply(EDecimal.FromInt32(8), CONTEXT)) > 0;
+
+    /// <summary>
+    /// The number without a part as small as its uncertainty. Of a polynomial with real coefficients, a root this close to the real numbers is one, since its conjugate would be in the same circle.
+    /// </summary>
+    private static Entity.Number.Complex WithoutRounding(Entity.Number.Complex number, EDecimal radius)
+    {
+        using var withoutDowncasting = MathS.Settings.DowncastingEnabled.Set(false);
+        return Entity.Number.Complex.Create(Part(number.RealPart.EDecimal), Part(number.ImaginaryPart.EDecimal));
+
+        EDecimal Part(EDecimal part) => part.Abs().CompareTo(radius) <= 0 ? EDecimal.Zero : part;
+    }
+
+    private static Entity.Number.Complex At(Entity expression) => NumericEvaluator.EvaluateAt(expression, PRECISION);
+
+    private static EDecimal SizeOf(Entity.Number.Complex number) => NumericCheck.DistanceBetween(number, Entity.Number.Integer.Zero, CONTEXT);
+
+    private static bool IsFinite(Entity.Number.Complex number) => number.RealPart.EDecimal.IsFinite && number.ImaginaryPart.EDecimal.IsFinite;
+}
