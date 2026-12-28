@@ -52,6 +52,26 @@ public sealed class MathExpressionReaderTests
         }
     }
 
+    /// <remarks>
+    /// The parser computes the sign itself, without downcasting. It then left -0 - 1i, whose parts are decimals.
+    /// </remarks>
+    [TestCase("-i", "-i")]
+    [TestCase("-(i)", "-i")]
+    [TestCase("1/2 - i", "1 / 2 - i")]
+    [TestCase("-i^2", "-i ^ 2")]
+    public void ReadsAnImaginaryNumberWithASignExactly(string text, string expected)
+    {
+        var expression = MathExpressionReader.Read(text, "expression");
+        var numbers = expression.Nodes.OfType<Entity.Number.Complex>().ToArray();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(expression.ToString(), Is.EqualTo(expected));
+            Assert.That(numbers, Is.Not.Empty);
+            Assert.That(numbers.Select(number => number.RealPart), Has.All.InstanceOf<Entity.Number.Rational>());
+            Assert.That(numbers.Select(number => number.ImaginaryPart), Has.All.InstanceOf<Entity.Number.Rational>());
+        }
+    }
+
     [Test]
     public void RefusesWhatItCannotReadAsMeant()
     {

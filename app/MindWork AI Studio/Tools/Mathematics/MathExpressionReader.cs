@@ -166,12 +166,21 @@ public static partial class MathExpressionReader
     /// takes part in inexact, and up to version 2.6.0, simplifying even dropped it from a sum, so
     /// 1 + 1e-40 was exactly 1. The reader therefore parses without downcasting, which leaves every
     /// number a decimal, and turns each into its fraction or integer. A literal with an exponent beyond
-    /// MathLimits.MAX_EXACT_DIGITS stays a decimal.
+    /// MathLimits.MAX_EXACT_DIGITS stays a decimal.<br/><br/>
+    /// The parser computes the sign of -i itself, which makes it a complex number with decimals as its parts.
     /// </remarks>
-    private static Entity WithExactLiterals(Entity expression) => expression.Replace(node => node is Entity.Number.Real literal and not Entity.Number.Rational ? ExactValueOf(literal) : node);
-
-    private static Entity ExactValueOf(Entity.Number.Real literal)
+    private static Entity WithExactLiterals(Entity expression) => expression.Replace(node => node switch
     {
+        Entity.Number.Real literal => ExactValueOf(literal),
+        Entity.Number.Complex literal => Entity.Number.Complex.Create(ExactValueOf(literal.RealPart), ExactValueOf(literal.ImaginaryPart)),
+        _ => node,
+    });
+
+    private static Entity.Number.Real ExactValueOf(Entity.Number.Real literal)
+    {
+        if (literal is Entity.Number.Rational)
+            return literal;
+
         var value = literal.EDecimal;
         if (value.IsNaN() || value.IsInfinity() || value.Exponent.Abs().CompareTo(EInteger.FromInt32(MathLimits.MAX_EXACT_DIGITS)) > 0)
             return literal;
