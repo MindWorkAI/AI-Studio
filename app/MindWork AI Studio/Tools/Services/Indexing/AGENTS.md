@@ -141,6 +141,13 @@ Rules which are easy to break:
   while it is read ends the step without a failure (`VanishedFileCheck`, `FileVanishedException`): the attempt
   goes, and the next step lists the files anew, so a renamed file is read under its new name instead of being
   embedded to its end under the old one.
+- **A file which changed since it was listed is not read.** A run lists all files with their fingerprints first
+  and may come to the last of them minutes later. Right before it reads a file, it compares the fingerprint
+  again, and leaves a file with other content to the next run (`DocumentRunProgress.RecordChangedSinceListing`).
+  Never take over the new fingerprint and read on: when the user checked out another branch of a Git repository
+  meanwhile, only a new listing holds that repository, so the files of the other branch would end up in the index
+  despite `PinGitBranches`. A file which changes while it is read fails after embedding (`FileChangedException`).
+  Both are common, so the log says so without a stack trace, and in one line per run for all files not read.
 - **A Git repository on another branch is out of reach, not gone.** With `DataSourceLocalDirectory.PinGitBranches`,
   `GitBranchBinding` keeps every Git repository of a folder data source on the branch the index holds, stored in
   the table `git_repositories`. A repository with another branch, a detached HEAD, or Git at work (`index.lock`)

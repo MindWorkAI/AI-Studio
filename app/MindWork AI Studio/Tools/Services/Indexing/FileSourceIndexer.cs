@@ -309,6 +309,20 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                     continue;
                 }
 
+                //
+                // The file changed after the run had listed it, so the check after embedding would
+                // throw the work away. The new version waits for the next run instead of being read
+                // right away: when another branch of a Git repository was checked out meanwhile, only
+                // a new listing notices that the repository is out of reach, cf. GitBranchBinding.
+                // Read now, the files of that branch would end up in the index.
+                //
+                if (!string.Equals(fingerprint, BuildFileMetadataHash(file), StringComparison.Ordinal))
+                {
+                    VanishedFileCheck.ThrowIfGone(file.FullName);
+                    progress.RecordChangedSinceListing(document);
+                    continue;
+                }
+
                 logger.LogInformation(
                     "Embedding file '{FilePath}' for data source '{DataSourceName}' ({DataSourceId}) because {EmbeddingReason}. CurrentMetadataHashPrefix={CurrentMetadataHashPrefix}. Progress={CompletedFiles}/{TotalFiles}.",
                     file.FullName,

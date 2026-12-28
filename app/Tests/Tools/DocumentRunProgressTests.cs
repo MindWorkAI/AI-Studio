@@ -183,6 +183,38 @@ public sealed class DocumentRunProgressTests
     }
 
     [Test]
+    public async Task FilesNotReadDoNotKeepARunWithAFailingProviderGoing()
+    {
+        var (progress, _, _) = CreateProgress(totalDocuments: 10);
+
+        progress.RecordChangedSinceListing(Document("/tmp/test-data/notes.md"));
+        await progress.RecordDocumentFailureAsync(Document("/tmp/test-data/report.pdf"), new ProviderRequestException(ProviderRequestFailureReason.PROVIDER_UNAVAILABLE, "The embedding provider cannot be reached."), CancellationToken.None);
+        var outcome = await progress.PauseRunAsync(null, "test", CancellationToken.None);
+
+        Assert.That(outcome, Is.EqualTo(IndexedRunOutcome.DONE), "A file which changed since the listing was not read, so it says nothing about whether the provider works.");
+    }
+
+    [Test]
+    public async Task APausedRunSaysInOneLineWhichFilesItDidNotRead()
+    {
+        var log = new LogRecorder();
+        var (progress, _, _) = CreateProgress(totalDocuments: 10, logger: log);
+
+        progress.RecordChangedSinceListing(Document("/tmp/test-data/a.md"));
+        progress.RecordChangedSinceListing(Document("/tmp/test-data/b.md"));
+        var outcome = await progress.PauseRunAsync(null, "test", CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(outcome, Is.EqualTo(IndexedRunOutcome.MORE_TO_DO), "The next step lists the files anew, and reads them.");
+            Assert.That(log.Entries, Has.Count.EqualTo(1));
+            Assert.That(log.Entries[0].Level, Is.EqualTo(LogLevel.Warning));
+            Assert.That(log.Entries[0].Message, Does.Contain("2 file(s)").And.Contain("a.md").And.Contain("b.md"));
+            Assert.That(log.Entries[0].Exception, Is.Null);
+        }
+    }
+
+    [Test]
     public async Task APauseAfterFailuresOfTheDocumentsThemselvesCarriesOn()
     {
         var (progress, statuses, _) = CreateProgress(totalDocuments: 10);
