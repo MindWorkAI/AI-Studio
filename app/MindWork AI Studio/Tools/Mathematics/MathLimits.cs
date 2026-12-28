@@ -254,6 +254,11 @@ public static class MathLimits
     public const int MAX_VARIABLE_MATRIX_SIZE = 10;
 
     /// <summary>
+    /// The largest exponent of a power of a matrix, and with a minus sign the smallest one. What the power may cost is limited by its digits, see MAX_MATRIX_DIGITS.
+    /// </summary>
+    public const int MAX_MATRIX_EXPONENT = 1_000;
+
+    /// <summary>
     /// The longest matrices, vectors, and coefficients which the model writes out in one call with a matrix, in characters over all of their entries.
     /// </summary>
     public const int MAX_MATRIX_INPUT_LENGTH = 20_000;

@@ -1,7 +1,7 @@
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 /// <summary>
-/// What linear_algebra does with vectors.
+/// What linear_algebra does with vectors and matrices, see LinearAlgebraOperationExtensions for what each operation takes.
 /// </summary>
 public enum LinearAlgebraOperation
 {
@@ -16,4 +16,19 @@ public enum LinearAlgebraOperation
     DISTANCE,
     ANGLE,
     PROJECT,
+
+    ADD_MATRICES,
+    SUBTRACT_MATRICES,
+    SCALE_MATRIX,
+    MULTIPLY_MATRICES,
+    MULTIPLY_MATRIX_BY_VECTOR,
+    TRANSPOSE,
+    TRACE,
+    POWER,
+    DETERMINANT,
+    INVERSE,
+    RREF,
+    RANK,
+    NULL_SPACE,
+    SOLVE_LINEAR_SYSTEM,
 }

@@ -7,14 +7,15 @@ using AIStudio.Tools.Security;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 /// <summary>
-/// Computes with vectors: adds and scales them, and finds products, lengths, distances, angles, and projections.
+/// Computes with vectors and matrices, from sums and products to determinants and inverses, and solves systems of linear
+/// equations.
 /// </summary>
 /// <remarks>
-/// Models compute the components in their heads and round on the way. This tool computes them locally and exactly, checks
-/// each result, and gives its decimals, see VectorAlgebra.<br/><br/>
-/// It refuses vectors which do not fit the operation before anything is computed, since AngouriMath would answer them
-/// with the unevaluated operation, see LinearAlgebraArguments. Complex entries are taken only where nothing depends on how
-/// a dot product treats them, which is defined in two ways, see LinearAlgebraComputation.<br/><br/>
+/// Models compute the entries in their heads and round on the way. This tool computes them locally and exactly, checks
+/// each result, and gives its decimals, see VectorAlgebra, MatrixAlgebra, and LinearSystemAlgebra.<br/><br/>
+/// It refuses vectors and matrices which do not fit the operation before anything is computed, see LinearAlgebraArguments.
+/// Complex entries are taken only where nothing depends on how a dot product treats them, which is defined in two ways,
+/// see LinearAlgebraComputation.<br/><br/>
 /// A long result is stored with the chat, and the model gets its ID and rounded decimals, see CalculationResultStore. In
 /// a later call, the ID stands for the exact entries.<br/><br/>
 /// Like Calculate, its result holds nothing but the entries of the model and what was computed from them, so it needs no
@@ -31,7 +32,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     /// <summary>
     /// When to use the tool. The model reads it before it loads the tool as well, see ToolDefinition.RuleBeforeLoading.
     /// </summary>
-    private const string USAGE_RULE = "Use `linear_algebra` for every computation with vectors, such as a dot or cross product, a length, an angle, or a projection. Never compute the components yourself.";
+    private const string USAGE_RULE = "Use `linear_algebra` for every computation with vectors or matrices, such as a dot product, an angle, a determinant, an inverse, or a rank, and for every system of linear equations. Never compute the entries yourself.";
 
     public string ImplementationKey => ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID;
 
@@ -44,24 +45,30 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         // No minimum confidence of its own: the Mathematics collection states it, see MathematicsToolCollection.
         SystemPromptInstructions = $$"""
                                    {{USAGE_RULE}}
-                                   - It takes vectors only, no matrices.
-                                   - Pass exact entries, such as `1/3` or `sqrt(2)`, never rounded ones, such as `0.333`. `vectors` in the result shows how they were read.
-                                   - `result` is the exact answer in plain syntax, and `result_latex` the same for your reply, where a vector stands as a column. A `condition` says where the result holds, e.g., `not (a = 0 and b = 0)`; mention it.
-                                   - `decimal`, or `decimals` with one for each entry of a vector, comes with a result without variables. Give it with the `digits` returned, never more.
-                                   - A result with more than {{MathLimits.MAX_ENTRIES_SHOWN_IN_FULL}} entries is stored with the chat, and `stored_result` names it by an ID, such as `r1`. The stored result keeps all exact entries and digits. Unless they are whole numbers or have variables, you get no `result`, only `decimals` rounded to {{MathLimits.ROUNDED_DIGITS}} digits.
-                                   - To compute with a stored vector, pass its ID as the only entry of a vector, e.g., `[["r1"]]`. The tool then takes the exact entries, so never copy the rounded ones. `vectors` in the result shows the ID.
+                                   - Pass exact entries, such as `1/3` or `sqrt(2)`, never rounded ones, such as `0.333`. `vectors` and `matrix` in the result show how they were read.
+                                   - A matrix is the list of its rows, e.g., `{{MatrixArguments.EXAMPLE}}`. An operation which takes matrices only gets an empty list as `vectors`.
+                                   - Write a system of equations as A·x = b for `solve_linear_system`: `matrix` is A, with a row for each equation and a column for each unknown, and the only vector in `vectors` is b, the right side. `result` lists the unknowns in the order of the columns. `solutions` says whether there is `one`, `infinitely_many`, or `none`. With infinitely many, each of the `free_parameters` in the result, such as `p_1`, stands for any number; say so.
+                                   - `result` is the exact answer in plain syntax, and `result_latex` the same for your reply, where a vector stands as a column.
+                                   - A `condition` says for which values of the variables the result holds, e.g., `not (a = 0 and b = 0)`; mention it. To learn what holds for the other values, put each of them into the entries and call the tool again.
+                                   - `decimal`, or `decimals` with one for each entry, comes with a result without variables. Give it with the `digits` returned, never more. A matrix of whole numbers has none, since `result` says it all.
+                                   - A result with more than {{MathLimits.MAX_ENTRIES_SHOWN_IN_FULL}} entries, or with very long ones, is stored with the chat, and `stored_result` names it by an ID, such as `r1`. The stored result keeps all exact entries and digits. With more than {{MathLimits.MAX_ENTRIES_SHOWN_IN_FULL}} entries, unless they are whole numbers or have variables, you get no `result`, only `decimals` rounded to {{MathLimits.ROUNDED_DIGITS}} digits.
+                                   - To compute with a stored vector or matrix, pass its ID as the only entry, e.g., `[["r1"]]` as `vectors`, `matrix`, or `second_matrix`. The tool then takes the exact entries, so never copy the rounded ones. The result shows the ID where the entries would stand.
+                                   - `rref` gives its `pivot_columns`, counted from 1. The columns of the `result` of `null_space` are a basis, and `dimension` is their number; with 0, only the zero vector belongs to the null space, and there is no `result`.
                                    - `angle` gives the angle in radians, with `degrees` for its decimal in degrees and `degrees_exact` when that is a rational number.
                                    - `verification` says how the result was checked: `proved` for all numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
                                    """,
         Function = new()
         {
             Name = ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID,
-            DescriptionForLLM = "Compute with vectors locally: add, subtract, and scale them, take a dot product or cross product, and find a length, a distance, the angle between two vectors, or a projection. Fractions, roots, and variables stay exact, and each result is checked where possible.",
+            DescriptionForLLM = "Compute with vectors and matrices locally, and solve systems of linear equations. For vectors: add, subtract, and scale them, take a dot product or cross product, and find a length, a distance, the angle between two vectors, or a projection. For matrices: add, subtract, scale, multiply, and transpose them, and find a power, trace, determinant, inverse, rank, reduced row echelon form, or null space. Fractions, roots, and variables stay exact, and each result is checked where possible.",
             Parameters = ToolParameterSchemaBuilder.Create()
-                .RequiredEnum(LinearAlgebraArguments.OPERATION, "What to do with the vectors. add_vectors takes two vectors or more, linear_combination one or more, scale_vector, norm, and normalize one, and every other operation two. subtract_vectors takes the second vector from the first one, and project projects the first vector onto the second one. dot, norm, normalize, distance, angle, and project take real entries only.", LinearAlgebraArguments.OPERATION_NAMES)
-                .RequiredStringLists(LinearAlgebraArguments.VECTORS, $"The vectors in their order. Every vector is a list of its own with one string for each entry, e.g., {LinearAlgebraArguments.EXAMPLE_VECTORS} for two vectors with three entries. All vectors have the same number of entries, at most {MathLimits.MAX_VECTOR_LENGTH}, and exactly {LinearAlgebraArguments.CROSS_PRODUCT_LENGTH} for cross. One call takes at most {MathLimits.MAX_VECTORS} vectors. An entry is a number or a formula. {CalculateTool.NUMBER_SYNTAX}. A list which holds only the ID of a stored vector, such as [\"r1\"], stands for that whole vector.")
-                .OptionalStringArray(LinearAlgebraArguments.COEFFICIENTS, "Only for scale_vector and linear_combination, and required there: the numbers or formulas to multiply the vectors by, in the order of the vectors, i.e., one for scale_vector and one for each vector for linear_combination.")
+                .RequiredEnum(LinearAlgebraArguments.OPERATION, "What to do. With vectors only: add_vectors takes two vectors or more, linear_combination one or more, scale_vector, norm, and normalize one, and subtract_vectors, dot, cross, distance, angle, and project two. subtract_vectors takes the second vector from the first one, and project projects the first vector onto the second one. dot, norm, normalize, distance, angle, and project take real entries only. With a matrix: transpose, trace, determinant, inverse, rref (the reduced row echelon form), rank, and null_space take matrix alone, scale_matrix one coefficient as well, and power an exponent. add_matrices, subtract_matrices, and multiply_matrices take matrix and second_matrix, in this order. multiply_matrix_by_vector and solve_linear_system take matrix and one vector. trace, power, determinant, and inverse need as many rows as columns.", LinearAlgebraArguments.OPERATION_NAMES)
+                .RequiredStringLists(LinearAlgebraArguments.VECTORS, $"The vectors in their order. Every vector is a list of its own with one string for each entry, e.g., {LinearAlgebraArguments.EXAMPLE_VECTORS} for two vectors with three entries. All vectors have the same number of entries, at most {MathLimits.MAX_VECTOR_LENGTH}, and exactly {LinearAlgebraArguments.CROSS_PRODUCT_LENGTH} for cross. One call takes at most {MathLimits.MAX_VECTORS} vectors. For solve_linear_system, the only vector is the right side of the equations. Pass an empty list for an operation which takes matrices only. An entry is a number or a formula. {CalculateTool.NUMBER_SYNTAX}. A list which holds only the ID of a stored vector, such as [\"r1\"], stands for that whole vector.")
+                .OptionalStringArray(LinearAlgebraArguments.COEFFICIENTS, "Only for scale_vector, linear_combination, and scale_matrix, and required there: the numbers or formulas to multiply by, i.e., one for scale_vector and scale_matrix, and one for each vector, in the order of the vectors, for linear_combination.")
                 .OptionalEnum(LinearAlgebraArguments.NORM_TYPE, "Only for norm and distance: how to measure the length. euclidean is the usual length, manhattan the sum of the absolute values of the entries, and maximum the largest one of them. Leave it out for euclidean.", LinearAlgebraArguments.NORM_TYPE_NAMES)
+                .OptionalStringLists(LinearAlgebraArguments.MATRIX, $"Only for an operation with a matrix, and required there: the matrix as the list of its rows, e.g., {MatrixArguments.EXAMPLE} for two rows with two entries. All rows have the same number of entries, which are written as those of a vector. A matrix has at most {MathLimits.MAX_NUMBER_MATRIX_SIZE} rows and columns, and at most {MathLimits.MAX_VARIABLE_MATRIX_SIZE} when it holds roots, variables, or values such as pi. [[\"r1\"]] stands for the whole stored matrix with this ID.")
+                .OptionalStringLists(LinearAlgebraArguments.SECOND_MATRIX, "Only for add_matrices, subtract_matrices, and multiply_matrices, and required there: the second matrix, written as matrix is. subtract_matrices takes it from matrix, and multiply_matrices computes matrix times second_matrix.")
+                .OptionalInteger(LinearAlgebraArguments.EXPONENT, $"Only for power, and required there: a whole number from -{MathLimits.MAX_MATRIX_EXPONENT} to {MathLimits.MAX_MATRIX_EXPONENT}. A negative one takes the power of the inverse.")
                 .Build(),
         },
     };
@@ -75,7 +82,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
 
     public string GetDisplayName() => TB("Linear Algebra");
 
-    public string GetDescription() => TA("Lets the AI compute with vectors: add and scale them, take their dot product or cross product, and find lengths, distances, angles, and projections. Results stay exact and are checked where possible, right on your computer.");
+    public string GetDescription() => TA("Lets the AI compute with vectors and matrices, such as lengths, angles, products, determinants, and inverses, and solve systems of linear equations. Results stay exact and are checked where possible, right on your computer.");
 
     /// <inheritdoc />
     /// <remarks>
@@ -83,13 +90,19 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     /// confirmation should wait for. The entries of a stored result are read all the same, since a file which cannot be
     /// used is a reason to refuse the call.
     /// </remarks>
-    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) => DescribeRequest(await LinearAlgebraArguments.ReadAsync(arguments, context.CalculationResults, guardService, context.PromptInjectionScope, token));
+    public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
+    {
+        var request = await LinearAlgebraArguments.ReadAsync(arguments, context.CalculationResults, guardService, context.PromptInjectionScope, token);
+        return request.Matrix is { } matrix
+            ? new([DescribeWithMatrix(request, matrix)])
+            : new(DescribeWithVectors(request));
+    }
 
     /// <summary>
-    /// Says what a computation is about to do, for the user who confirms it.
+    /// Says what a computation with vectors is about to do, for the user who confirms it.
     /// </summary>
     /// <param name="request">The computation, as LinearAlgebraArguments read it.</param>
-    private static ToolCallDescription DescribeRequest(LinearAlgebraRequest request)
+    private static List<ToolCallSentence> DescribeWithVectors(LinearAlgebraRequest request)
     {
         string[] shown = [..request.Vectors.Select(vector => vector.Description)];
         var first = ToolCallValue.Of(shown[0]);
@@ -119,13 +132,44 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         if (request.Norm is VectorNorm.MAXIMUM)
             sentences.Add(new(TB("The AI wants to use the maximum norm, i.e., the largest absolute value of all entries.")));
 
-        return new(sentences);
+        return sentences;
+    }
+
+    /// <summary>
+    /// Says what a computation with a matrix is about to do, for the user who confirms it.
+    /// </summary>
+    /// <param name="request">The computation, as LinearAlgebraArguments read it, which hands over the second matrix, the vector, and the coefficient of every operation that takes one.</param>
+    /// <param name="matrix">The matrix of the computation.</param>
+    private static ToolCallSentence DescribeWithMatrix(LinearAlgebraRequest request, MatrixArgument matrix)
+    {
+        var first = ToolCallValue.Of(matrix.Description);
+        return request.Operation switch
+        {
+            LinearAlgebraOperation.ADD_MATRICES => new(TB("The AI wants to add the matrices '{0}' and '{1}'."), [first, Second()]),
+            LinearAlgebraOperation.SUBTRACT_MATRICES => new(TB("The AI wants to subtract the matrix '{0}' from the matrix '{1}'."), [Second(), first]),
+            LinearAlgebraOperation.SCALE_MATRIX => new(TB("The AI wants to multiply the matrix '{0}' by '{1}'."), [first, ToolCallValue.Of(request.Coefficients[0])]),
+            LinearAlgebraOperation.MULTIPLY_MATRICES => new(TB("The AI wants to multiply the matrices '{0}' and '{1}', in this order."), [first, Second()]),
+            LinearAlgebraOperation.MULTIPLY_MATRIX_BY_VECTOR => new(TB("The AI wants to multiply the matrix '{0}' by the vector '{1}'."), [first, Vector()]),
+            LinearAlgebraOperation.TRANSPOSE => new(TB("The AI wants to swap the rows and columns of the matrix '{0}'."), [first]),
+            LinearAlgebraOperation.TRACE => new(TB("The AI wants to calculate the trace of the matrix '{0}', i.e., the sum of its diagonal entries."), [first]),
+            LinearAlgebraOperation.POWER => new(TB("The AI wants to raise the matrix '{0}' to the power of '{1}'."), [first, ToolCallValue.Of(request.Exponent)]),
+            LinearAlgebraOperation.DETERMINANT => new(TB("The AI wants to calculate the determinant of the matrix '{0}'."), [first]),
+            LinearAlgebraOperation.INVERSE => new(TB("The AI wants to calculate the inverse of the matrix '{0}'."), [first]),
+            LinearAlgebraOperation.RREF => new(TB("The AI wants to bring the matrix '{0}' into its reduced row echelon form."), [first]),
+            LinearAlgebraOperation.RANK => new(TB("The AI wants to calculate the rank of the matrix '{0}'."), [first]),
+            LinearAlgebraOperation.NULL_SPACE => new(TB("The AI wants to calculate the null space of the matrix '{0}', i.e., all vectors which it turns into zero."), [first]),
+            _ => new ToolCallSentence(TB("The AI wants to solve the system of linear equations with the coefficients '{0}' and the right side '{1}'."), [first, Vector()]),
+        };
+
+        ToolCallValue Second() => ToolCallValue.Of(request.SecondMatrix!.Description);
+
+        ToolCallValue Vector() => ToolCallValue.Of(request.Vectors[0].Description);
     }
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = await LinearAlgebraArguments.ReadAsync(arguments, context.CalculationResults, guardService, context.PromptInjectionScope, token);
-        var answer = await computationService.ComputeAsync(computationToken => LinearAlgebraComputation.Compute(request, logger, computationToken), token);
+        var answer = await computationService.ComputeAsync(computationToken => new LinearAlgebraComputation(request, logger, computationToken).Compute(), token);
         if (context.CalculationResults is not { } store || !answer.IsWorthStoring)
             return new() { JsonContent = answer.ToJson() };
 

@@ -13,7 +13,10 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <remarks>
 /// The schema can only say which arguments are optional, and some providers do not hold a model to it. So this class checks
 /// everything about the arguments which needs no mathematics, before anybody confirms the call and before anything is
-/// computed.
+/// computed.<br/><br/>
+/// An operation with matrices needs no vectors most of the time, but the schema requires them, so the model passes an empty
+/// list there. Many models then pass one for the other lists as well, so an empty list of coefficients or rows counts as
+/// left out.
 /// </remarks>
 internal static class LinearAlgebraArguments
 {
@@ -21,6 +24,9 @@ internal static class LinearAlgebraArguments
     public const string VECTORS = "vectors";
     public const string COEFFICIENTS = "coefficients";
     public const string NORM_TYPE = "norm_type";
+    public const string MATRIX = "matrix";
+    public const string SECOND_MATRIX = "second_matrix";
+    public const string EXPONENT = "exponent";
 
     /// <summary>
     /// How many entries the vectors of a cross product have.
@@ -47,6 +53,20 @@ internal static class LinearAlgebraArguments
         ["distance"] = LinearAlgebraOperation.DISTANCE,
         ["angle"] = LinearAlgebraOperation.ANGLE,
         ["project"] = LinearAlgebraOperation.PROJECT,
+        ["add_matrices"] = LinearAlgebraOperation.ADD_MATRICES,
+        ["subtract_matrices"] = LinearAlgebraOperation.SUBTRACT_MATRICES,
+        ["scale_matrix"] = LinearAlgebraOperation.SCALE_MATRIX,
+        ["multiply_matrices"] = LinearAlgebraOperation.MULTIPLY_MATRICES,
+        ["multiply_matrix_by_vector"] = LinearAlgebraOperation.MULTIPLY_MATRIX_BY_VECTOR,
+        ["transpose"] = LinearAlgebraOperation.TRANSPOSE,
+        ["trace"] = LinearAlgebraOperation.TRACE,
+        ["power"] = LinearAlgebraOperation.POWER,
+        ["determinant"] = LinearAlgebraOperation.DETERMINANT,
+        ["inverse"] = LinearAlgebraOperation.INVERSE,
+        ["rref"] = LinearAlgebraOperation.RREF,
+        ["rank"] = LinearAlgebraOperation.RANK,
+        ["null_space"] = LinearAlgebraOperation.NULL_SPACE,
+        ["solve_linear_system"] = LinearAlgebraOperation.SOLVE_LINEAR_SYSTEM,
     };
 
     private static readonly Dictionary<string, VectorNorm> NORM_TYPES = new(StringComparer.Ordinal)
@@ -91,21 +111,30 @@ internal static class LinearAlgebraArguments
     public static async Task<LinearAlgebraRequest> ReadAsync(JsonElement arguments, CalculationResultStore? store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
         var request = Read(arguments, store);
-        if (store is null || request.Vectors.All(vector => vector.Stored is null))
+        if (store is null)
             return request;
 
-        // The same result may stand for several vectors, but its file is read once:
+        // The same result may stand for several arguments, but its file is read once:
         var results = new Dictionary<string, StoredResultEntries>(StringComparer.Ordinal);
-        foreach (var stored in request.Vectors.Select(vector => vector.Stored).OfType<StoredCalculationResult>().DistinctBy(stored => stored.Id))
+        foreach (var stored in request.StoredResults.DistinctBy(stored => stored.Id))
             results.Add(stored.Id, await StoredResultArguments.ReadEntriesAsync(stored, store, guardService, reportingScope, token));
 
-        VectorArgument[] vectors = [..request.Vectors.Select(vector => vector.Stored is { } stored ? vector with { Entries = results[stored.Id].VectorEntries, Origin = results[stored.Id].Origin } : vector)];
-        CheckInputLength(vectors, request.Coefficients);
-        return request with { Vectors = vectors };
+        if (results.Count == 0)
+            return request;
+
+        var complete = request with
+        {
+            Vectors = [..request.Vectors.Select(vector => vector.Stored is { } stored ? vector with { Entries = results[stored.Id].VectorEntries, Origin = results[stored.Id].Origin } : vector)],
+            Matrix = WithEntries(request.Matrix, results),
+            SecondMatrix = WithEntries(request.SecondMatrix, results),
+        };
+
+        CheckInputLength(complete);
+        return complete;
     }
 
     /// <summary>
-    /// Reads the arguments, and refuses each one which the operation does not use, and vectors which do not fit it.
+    /// Reads the arguments, and refuses each one which the operation does not use, and vectors and matrices which do not fit it.
     /// </summary>
     /// <param name="arguments">The arguments the model passed.</param>
     /// <param name="store">The results of the conversation, or null when it has none.</param>
@@ -116,24 +145,48 @@ internal static class LinearAlgebraArguments
         var operationName = ToolArgumentReader.ReadRequiredChoice(arguments, OPERATION, OPERATION_NAMES);
         var operation = OPERATIONS[operationName];
         var lists = ExpressionLists.ReadRequiredLists(arguments, VECTORS, "vector", VECTOR_EXPECTATION);
-        var coefficients = ExpressionLists.ReadOptionalList(arguments, COEFFICIENTS, "for any operation but scale_vector and linear_combination");
+        var coefficients = ExpressionLists.ReadOptionalList(arguments, COEFFICIENTS, "for any operation but scale_vector, linear_combination, and scale_matrix") is { Count: > 0 } factors ? factors : null;
         var normType = ToolArgumentReader.ReadOptionalChoice(arguments, NORM_TYPE, NORM_TYPE_NAMES, "for the usual length, and for any operation but norm and distance");
+        var matrix = MatrixArguments.ReadOptional(arguments, MATRIX, "The matrix", "for any operation with vectors only", store);
+        var secondMatrix = MatrixArguments.ReadOptional(arguments, SECOND_MATRIX, "The second matrix", "for any operation but add_matrices, subtract_matrices, and multiply_matrices", store);
+        var exponent = ToolArgumentReader.ReadOptionalInt(arguments, EXPONENT, -MathLimits.MAX_MATRIX_EXPONENT, MathLimits.MAX_MATRIX_EXPONENT, "for any operation but power");
 
         var given = new OperationArguments(operationName);
-        var takesCoefficients = operation is LinearAlgebraOperation.SCALE_VECTOR or LinearAlgebraOperation.LINEAR_COMBINATION;
-        given.RefuseUnused(COEFFICIENTS, coefficients, takesCoefficients);
-        given.Require(COEFFICIENTS, coefficients, takesCoefficients, "it names the numbers the vectors are multiplied by");
-        given.RefuseUnused(NORM_TYPE, normType, operation is LinearAlgebraOperation.NORM or LinearAlgebraOperation.DISTANCE);
+        given.RefuseUnused(MATRIX, matrix, operation.TakesMatrix);
+        given.Require(MATRIX, matrix, operation.TakesMatrix, $"it is the list of the rows of the matrix, such as {MatrixArguments.EXAMPLE}");
+        given.RefuseUnused(SECOND_MATRIX, secondMatrix, operation.TakesSecondMatrix);
+        given.Require(SECOND_MATRIX, secondMatrix, operation.TakesSecondMatrix, $"it is the list of the rows of the second matrix, such as {MatrixArguments.EXAMPLE}");
+        given.RefuseUnused(EXPONENT, exponent, operation is LinearAlgebraOperation.POWER);
+        given.Require(EXPONENT, exponent, operation is LinearAlgebraOperation.POWER, "it names the power of the matrix");
+        given.RefuseUnused(COEFFICIENTS, coefficients, operation.TakesCoefficients);
+        given.Require(COEFFICIENTS, coefficients, operation.TakesCoefficients, operation.TakesMatrix ? "it names the number the matrix is multiplied by" : "it names the numbers the vectors are multiplied by");
+        given.RefuseUnused(NORM_TYPE, normType, operation.TakesNorm);
 
         CheckCount(operation, operationName, lists.Count);
         VectorArgument[] vectors = [..lists.Select((entries, index) => StoredResultArguments.FindVector(entries, $"Vector {index + 1}", store) is { } stored ? new VectorArgument([], stored) : new VectorArgument(entries))];
         CheckLengths(operation, vectors);
-        if (coefficients is not null && coefficients.Count != vectors.Length)
+        if (operation is LinearAlgebraOperation.SCALE_MATRIX && coefficients is { Count: > 1 })
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The operation '{operationName}' takes a single coefficient, but argument '{COEFFICIENTS}' has {coefficients.Count:N0}."));
+
+        if (!operation.TakesMatrix && coefficients is not null && coefficients.Count != vectors.Length)
             throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The operation '{operationName}' takes one coefficient for each vector, but argument '{COEFFICIENTS}' has {coefficients.Count:N0} and argument '{VECTORS}' has {vectors.Length:N0}."));
 
-        CheckInputLength(vectors, coefficients ?? []);
-        return new(operation, vectors, coefficients ?? [], normType is null ? VectorNorm.EUCLIDEAN : NORM_TYPES[normType]);
+        var request = new LinearAlgebraRequest(operation, vectors, coefficients ?? [], normType is null ? VectorNorm.EUCLIDEAN : NORM_TYPES[normType])
+        {
+            Matrix = matrix,
+            SecondMatrix = secondMatrix,
+            Exponent = exponent ?? 1,
+        };
+
+        if (matrix is not null)
+            CheckSizes(operationName, request, matrix);
+
+        CheckInputLength(request);
+        return request;
     }
+
+    private static MatrixArgument? WithEntries(MatrixArgument? matrix, Dictionary<string, StoredResultEntries> results) =>
+        matrix?.Stored is { } stored ? matrix with { Rows = results[stored.Id].Rows, Origin = results[stored.Id].Origin } : matrix;
 
     private static void CheckCount(LinearAlgebraOperation operation, string operationName, int count)
     {
@@ -142,6 +195,8 @@ internal static class LinearAlgebraArguments
             LinearAlgebraOperation.ADD_VECTORS => count >= 2 ? null : "at least two vectors",
             LinearAlgebraOperation.LINEAR_COMBINATION => count >= 1 ? null : "at least one vector",
             LinearAlgebraOperation.SCALE_VECTOR or LinearAlgebraOperation.NORM or LinearAlgebraOperation.NORMALIZE => count == 1 ? null : "exactly one vector",
+            _ when operation.TakesMatrixAndVector => count == 1 ? null : "exactly one vector",
+            _ when operation.TakesMatrix => count == 0 ? null : "no vectors",
             _ => count == 2 ? null : "exactly two vectors",
         };
 
@@ -150,13 +205,6 @@ internal static class LinearAlgebraArguments
 
         if (count > MathLimits.MAX_VECTORS)
             throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Argument '{VECTORS}' has {count:N0} vectors, but one call takes at most {MathLimits.MAX_VECTORS}."));
-    }
-
-    private static void CheckInputLength(IReadOnlyList<VectorArgument> vectors, IReadOnlyList<string> coefficients)
-    {
-        var length = vectors.Sum(vector => vector.Entries.Sum(entry => (long)entry.Length)) + coefficients.Sum(coefficient => (long)coefficient.Length);
-        if (length > MathLimits.MAX_VECTOR_INPUT_LENGTH)
-            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"All entries and coefficients together have {length:N0} characters, but at most {MathLimits.MAX_VECTOR_INPUT_LENGTH:N0} are read."));
     }
 
     private static void CheckLengths(LinearAlgebraOperation operation, IReadOnlyList<VectorArgument> vectors)
@@ -175,6 +223,70 @@ internal static class LinearAlgebraArguments
 
             if (operation is LinearAlgebraOperation.CROSS && length != CROSS_PRODUCT_LENGTH)
                 throw new ArgumentException($"A cross product takes vectors with exactly {CROSS_PRODUCT_LENGTH} entries, but vector {index + 1} has {length}.");
+        }
+    }
+
+    /// <summary>
+    /// Refuses a matrix whose size does not fit the operation, or the second matrix or the vector next to it.
+    /// </summary>
+    private static void CheckSizes(string operationName, LinearAlgebraRequest request, MatrixArgument matrix)
+    {
+        var size = $"but the matrix has {matrix.RowCount} rows and {matrix.ColumnCount} columns";
+        if (request.Operation.TakesSquareMatrix && !matrix.IsSquare)
+            throw new ArgumentException($"The operation '{operationName}' takes a matrix with as many rows as columns, {size}.");
+
+        if (request.SecondMatrix is { } second)
+        {
+            var isProduct = request.Operation is LinearAlgebraOperation.MULTIPLY_MATRICES;
+            if (isProduct ? second.RowCount != matrix.ColumnCount : second.RowCount != matrix.RowCount || second.ColumnCount != matrix.ColumnCount)
+                throw new ArgumentException($"The operation '{operationName}' takes {(isProduct ? "a second matrix with as many rows as the matrix has columns" : "two matrices of the same size")}, {size}, and the second matrix has {second.RowCount} rows and {second.ColumnCount} columns.");
+        }
+
+        if (request.Operation.TakesMatrixAndVector)
+        {
+            var isProduct = request.Operation is LinearAlgebraOperation.MULTIPLY_MATRIX_BY_VECTOR;
+            var length = request.Vectors[0].Length;
+            if (length != (isProduct ? matrix.ColumnCount : matrix.RowCount))
+                throw new ArgumentException($"The operation '{operationName}' takes a vector with one entry for each {(isProduct ? "column" : "row")} of the matrix, {size}, and the vector has {length} entries.");
+        }
+    }
+
+    /// <summary>
+    /// Refuses entries which are too long together. Those of a stored result count once its file was read.
+    /// </summary>
+    private static void CheckInputLength(LinearAlgebraRequest request)
+    {
+        var written = request.Coefficients.Sum(coefficient => (long)coefficient.Length);
+        var stored = 0L;
+        foreach (var vector in request.Vectors)
+            Count(vector.Entries, vector.Stored);
+
+        foreach (var matrix in request.Matrices)
+            Count(matrix.Rows.SelectMany(row => row), matrix.Stored);
+
+        // Nobody computes with vectors as long as the matrices of a chat may get, and checking the result takes longer with each digit:
+        if (request.Matrix is null)
+        {
+            written += stored;
+            stored = 0;
+        }
+
+        var limit = request.Matrix is null ? MathLimits.MAX_VECTOR_INPUT_LENGTH : MathLimits.MAX_MATRIX_INPUT_LENGTH;
+        if (written > limit)
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"All entries and coefficients together have {written:N0} characters, but at most {limit:N0} are read."));
+
+        if (stored > MathLimits.MAX_STORED_INPUT_LENGTH)
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The entries of the stored results have {stored:N0} characters together, each result counted as often as it is used, but at most {MathLimits.MAX_STORED_INPUT_LENGTH:N0} are read."));
+
+        return;
+
+        void Count(IEnumerable<string> entries, StoredCalculationResult? source)
+        {
+            var length = entries.Sum(entry => (long)entry.Length);
+            if (source is null)
+                written += length;
+            else
+                stored += length;
         }
     }
 }

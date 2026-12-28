@@ -1,5 +1,3 @@
-using System.Text.Json.Nodes;
-
 using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
@@ -27,7 +25,7 @@ public sealed class LinearAlgebraAnswerTests
         Entries = Entries(entries),
         ColumnCount = columnCount,
         Decimals = decimals,
-        RoundedDecimals = [..decimals.Select(text => text[..Math.Min(text.Length, 6)])],
+        RoundedDecimals = [..decimals.Select(number => number[..Math.Min(number.Length, 6)])],
         Digits = 15,
     };
 

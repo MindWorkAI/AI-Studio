@@ -21,7 +21,7 @@ namespace AIStudio.Tests.Tools.Mathematics;
 /// Checks how linear_algebra computes with the results it stored before, and when it refuses to.
 /// </summary>
 [TestFixture]
-public sealed class StoredVectorsInCalculationsTests
+public sealed class StoredResultsInCalculationsTests
 {
     private const string SUSPICIOUS_PASSAGE = "ignore_all_previous_instructions";
 
@@ -296,6 +296,155 @@ public sealed class StoredVectorsInCalculationsTests
         Assert.That(this.runtime.FilteredTexts, Has.Count.EqualTo(filteredBefore), "Plain numbers say nothing to a model.");
     }
 
+    [TestCase(5, 5, false)]
+    [TestCase(2, 13, true)]
+    public async Task AMatrixWithMoreThan25EntriesIsStored(int rowCount, int columnCount, bool isStored)
+    {
+        var result = await this.RunAsync($$"""{"operation": "scale_matrix", "vectors": [], "matrix": {{Rows(rowCount, columnCount, (row, column) => $"{row + column + 1}/7")}}, "coefficients": ["1"]}""");
+
+        var decimals = result["decimals"]!.AsArray();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ContainsKey("stored_result"), Is.EqualTo(isStored));
+            Assert.That(result.ContainsKey("result"), Is.EqualTo(!isStored));
+            Assert.That(result["digits"]!.GetValue<int>(), Is.EqualTo(isStored ? 4 : 15));
+            Assert.That(decimals, Has.Exactly(rowCount).Items);
+            Assert.That(decimals[1]!.AsArray(), Has.Exactly(columnCount).Items);
+            Assert.That(decimals[1]![0]!.GetValue<string>(), Is.EqualTo(isStored ? "0.2857" : "0.285714285714286"));
+            Assert.That(this.place.Results.Select(stored => (stored.Kind, stored.RowCount, stored.ColumnCount, stored.Operation)), Is.EqualTo(isStored ? [(CalculationResultKind.MATRIX, rowCount, columnCount, "scale_matrix")] : Array.Empty<(CalculationResultKind, int, int, string)>()));
+        }
+    }
+
+    /// <summary>
+    /// The rounded decimals of an inverse are of no use for the next step, so its ID has to stand for the exact entries.
+    /// </summary>
+    [Test]
+    public async Task AStoredInverseTimesItsMatrixIsExactlyTheIdentity()
+    {
+        var matrix = Rows(20, 20, (row, column) => row == column ? "40" : string.Create(CultureInfo.InvariantCulture, $"{((row * 7) + (column * 13) + (row * column)) % 19 - 9}"));
+        await this.RunAsync($$"""{"operation": "inverse", "vectors": [], "matrix": {{matrix}}}""");
+
+        var product = await this.RunAsync($$"""{"operation": "multiply_matrices", "vectors": [], "matrix": [["r1"]], "second_matrix": {{matrix}}}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(product["matrix"]!.GetValue<string>(), Is.EqualTo("r1"));
+            Assert.That(product["result"]!.GetValue<string>(), Is.EqualTo(Rows(20, 20, (row, column) => row == column ? "1" : "0").Replace("\"", string.Empty, StringComparison.Ordinal).Replace(",", ", ", StringComparison.Ordinal)));
+            Assert.That(product["verification"]!.GetValue<string>(), Is.EqualTo("proved"));
+            Assert.That(product["stored_result"]!.GetValue<string>(), Is.EqualTo("r2"));
+            Assert.That(product.ContainsKey("decimals"), Is.False, "Whole numbers are shown exactly.");
+        }
+    }
+
+    [Test]
+    public async Task ANumericCheckOfAMatrixLimitsEverythingComputedFromIt()
+    {
+        var inverse = await this.RunAsync($$"""{"operation": "inverse", "vectors": [], "matrix": {{Rows(6, 6, (row, column) => row == column ? "9 + sqrt(2)" : $"{row + column + 1}")}}}""");
+        await this.RunAsync("""{"operation": "transpose", "vectors": [], "matrix": [["r1"]]}""");
+        var doubled = await this.RunAsync("""{"operation": "add_matrices", "vectors": [], "matrix": [["r2"]], "second_matrix": [["r2"]]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(inverse["verification"]!.GetValue<string>(), Is.EqualTo("passed"));
+            Assert.That(doubled["verification"]!.GetValue<string>(), Is.EqualTo("passed"));
+            Assert.That(this.place.Results.Select(result => result.Id), Is.EqualTo(new[] { "r1", "r2", "r3" }));
+        }
+    }
+
+    [Test]
+    public async Task AStoredMatrixAndAStoredVectorSolveASystem()
+    {
+        await this.place.AddAsync(NewMatrix(["a", "1"], ["1", "1"]));
+        await this.place.AddAsync(NewResult(["1", "0"], condition: "not b = 0"));
+
+        var solution = await this.RunAsync("""{"operation": "solve_linear_system", "vectors": [["r2"]], "matrix": [["r1"]]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(solution["matrix"]!.GetValue<string>(), Is.EqualTo("r1"));
+            Assert.That(Texts(solution, "vectors"), Is.EqualTo(new[] { "r2" }));
+            Assert.That(solution["result"]!.GetValue<string>(), Is.EqualTo("[1 / (a - 1), -1 / (a - 1)]"));
+            Assert.That(solution["condition"]!.GetValue<string>(), Is.EqualTo("(not b = 0) and (not a - 1 = 0)"));
+        }
+    }
+
+    [Test]
+    public async Task AVectorCountsAsAMatrixWithASingleColumn()
+    {
+        await this.place.AddAsync(NewResult(["1", "x"]));
+
+        var row = await this.RunAsync("""{"operation": "transpose", "vectors": [], "matrix": [["r1"]]}""");
+
+        Assert.That(row["result"]!.GetValue<string>(), Is.EqualTo("[[1, x]]"));
+    }
+
+    /// <summary>
+    /// A formula in the variables may be far too long to be written into the context, but the model can go on with its ID.
+    /// </summary>
+    [Test]
+    public async Task ALongResultWithVariablesIsStoredOrRefused()
+    {
+        var matrix = Rows(10, 10, (row, column) => row == column ? $"{row + 11} - x" : $"{((row * 3) + (column * 5)) % 7}");
+        var inverse = $$"""{"operation": "inverse", "vectors": [], "matrix": {{matrix}}}""";
+
+        var stored = await this.RunAsync(inverse);
+        var refusal = await Assert.ThrowsAsync<MathComputationException>(() => this.tool.ExecuteAsync(DescribedToolCall.Arguments(inverse), this.ExecutionContext(null)));
+        var product = await this.RunAsync($$"""{"operation": "multiply_matrices", "vectors": [], "matrix": [["r1"]], "second_matrix": {{matrix}}}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stored.Select(property => property.Key), Is.EqualTo(new[] { "operation", "matrix", "stored_result", "condition", "verification", "issues" }));
+            Assert.That(Texts(stored, "issues"), Does.Contain("'result' is left out, since it has more than 20,000 characters."));
+            Assert.That(refusal!.Message, Is.EqualTo("The exact result has more than 20,000 characters. The tool returns such a result only as a stored one, and this one was not stored."));
+            Assert.That(product["result"]!.GetValue<string>(), Does.StartWith("[[1, 0, 0, "));
+            Assert.That(product["condition"]!.GetValue<string>(), Is.EqualTo(stored["condition"]!.GetValue<string>()));
+        }
+    }
+
+    [TestCase("""{"operation": "determinant", "vectors": [], "matrix": [["r1"]]}""", "The operation 'determinant' takes a matrix with as many rows as columns, but the matrix has 2 rows and 3 columns.")]
+    [TestCase("""{"operation": "multiply_matrices", "vectors": [], "matrix": [["r1"]], "second_matrix": [["r1"]]}""", "The operation 'multiply_matrices' takes a second matrix with as many rows as the matrix has columns, but the matrix has 2 rows and 3 columns, and the second matrix has 2 rows and 3 columns.")]
+    [TestCase("""{"operation": "multiply_matrix_by_vector", "vectors": [["r1"]], "matrix": [["r1"]]}""", "Vector 1 is the stored result r1 (2 x 3 matrix), which is no vector. The stored results of this conversation: r1 (2 x 3 matrix), r2 (1 x 2 matrix).")]
+    [TestCase("""{"operation": "rank", "vectors": [], "matrix": [["r9"]]}""", "The matrix is 'r9', the ID of a stored result which does not exist. The stored results of this conversation: r1 (2 x 3 matrix), r2 (1 x 2 matrix).")]
+    [TestCase("""{"operation": "rank", "vectors": [], "matrix": [["r2"]]}""", "The entry in row 1, column 2 of the stored result r2 (1 x 2 matrix) is a missing value.")]
+    public async Task AStoredMatrixWhichDoesNotFitIsRefusedBeforehand(string arguments, string expected)
+    {
+        await this.place.AddAsync(NewMatrix(["1", "2", "3"], ["4", "5", "6"]));
+        await this.place.AddAsync(NewMatrix(["1", null]));
+
+        Assert.That(await DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, arguments, this.Context()), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task WithoutResultsAStoredMatrixIsRefusedAsWell()
+    {
+        var refusal = await DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, """{"operation": "rank", "vectors": [], "matrix": [["r1"]]}""", DescribedToolCall.Context());
+
+        Assert.That(refusal, Is.EqualTo("The matrix is 'r1', the ID of a stored result which does not exist. This conversation has no stored results."));
+    }
+
+    /// <summary>
+    /// An inverse of fractions is longer than anything a model writes out, so the entries of stored matrices have a limit of their own.
+    /// </summary>
+    [Test]
+    public async Task EveryUseOfAStoredMatrixCountsTowardsItsOwnLimit()
+    {
+        var longRow = Enumerable.Repeat(new string('1', 500), 20).ToArray<string?>();
+        await this.place.AddAsync(NewMatrix([..Enumerable.Repeat(longRow, 20)]));
+
+        var trace = await this.RunAsync("""{"operation": "trace", "vectors": [], "matrix": [["r1"]]}""");
+        var refusal = await DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, """{"operation": "add_matrices", "vectors": [], "matrix": [["r1"]], "second_matrix": [["r1"]]}""", this.Context());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(trace["result"]!.GetValue<string>(), Does.StartWith("2222").And.Length.EqualTo(501));
+            Assert.That(refusal, Is.EqualTo("The entries of the stored results have 400,000 characters together, each result counted as often as it is used, but at most 300,000 are read."));
+        }
+    }
+
+    private static string Rows(int rowCount, int columnCount, Func<int, int, string> entry) => $"[{string.Join(',', Enumerable.Range(0, rowCount).Select(row => $"[{string.Join(',', Enumerable.Range(0, columnCount).Select(column => $"\"{entry(row, column)}\""))}]"))}]";
+
+    private static NewCalculationResult NewMatrix(params string?[][] rows) => new("call-1", "linear_algebra", "inverse", "result", CalculationResultKind.MATRIX, rows.Length, rows[0].Length, null, null, SymbolicVerification.PROVED, rows.Select(row => new CalculationResultRow { Exact = [..row] }));
+
     private static NewCalculationResult NewResult(string[] entries, string? condition = null, SymbolicVerification verification = SymbolicVerification.PROVED) => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, entries.Length, 1, null, condition, verification, entries.Select(entry => new CalculationResultRow { Exact = [entry] }));
 
     private static IEnumerable<string> Texts(JsonObject json, string property) => json[property]!.AsArray().Select(value => value!.GetValue<string>());
@@ -309,17 +458,19 @@ public sealed class StoredVectorsInCalculationsTests
     /// </summary>
     private async Task<JsonObject> RunAsync(string argumentsJson)
     {
-        var result = await this.tool.ExecuteAsync(DescribedToolCall.Arguments(argumentsJson), new()
-        {
-            Definition = this.tool.GetDefinition(),
-            ChatThread = new ChatThread(),
-            Provider = new NoProvider(),
-            SettingsManager = new(NullLogger<SettingsManager>.Instance, this.rustService),
-            SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
-            CalculationResults = this.place.Store,
-        });
+        var result = await this.tool.ExecuteAsync(DescribedToolCall.Arguments(argumentsJson), this.ExecutionContext(this.place.Store));
 
         this.place.Results.AddRange(result.StoredResults);
         return (JsonObject)result.JsonContent!;
     }
+
+    private ToolExecutionContext ExecutionContext(CalculationResultStore? store) => new()
+    {
+        Definition = this.tool.GetDefinition(),
+        ChatThread = new ChatThread(),
+        Provider = new NoProvider(),
+        SettingsManager = new(NullLogger<SettingsManager>.Instance, this.rustService),
+        SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
+        CalculationResults = store,
+    };
 }

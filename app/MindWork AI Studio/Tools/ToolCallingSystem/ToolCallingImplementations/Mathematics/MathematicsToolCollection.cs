@@ -26,12 +26,12 @@ public sealed class MathematicsToolCollection : IToolCollection
         Id = ToolSelectionRules.MATHEMATICS_COLLECTION_ID,
         ToolIds = [ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID],
         MinimumProviderConfidence = ConfidenceLevel.NONE,
-        DescriptionForLLM = "Calculate exactly or to a stated number of digits, work with formulas: simplify, factor, differentiate, integrate, take limits, solve equations, and prove or refute that two formulas are equal, and compute with vectors. Everything is computed locally, and each result is checked where possible.",
+        DescriptionForLLM = "Calculate exactly or to a stated number of digits, work with formulas: simplify, factor, differentiate, integrate, take limits, solve equations, and prove or refute that two formulas are equal, and compute with vectors and matrices, including determinants, inverses, and systems of linear equations. Everything is computed locally, and each result is checked where possible.",
     };
 
     public string Icon => AppIcons.MATHEMATICS;
 
     public string GetDisplayName() => TB("Mathematics");
 
-    public string GetDescription() => TA("Lets the AI calculate exactly and work with formulas and vectors, such as solving equations, checking an integral, or finding the angle between two vectors, right on your computer.");
+    public string GetDescription() => TA("Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, or finding the angle between two vectors or the inverse of a matrix, right on your computer.");
 }
