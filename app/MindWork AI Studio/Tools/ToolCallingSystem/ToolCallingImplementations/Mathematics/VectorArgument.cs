@@ -5,7 +5,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <summary>
 /// A vector a model passed: written out, or as the ID of a stored result.
 /// </summary>
-/// <param name="Entries">The entries as text. Those of a stored result are missing until LinearAlgebraTool read them from the file.</param>
+/// <param name="Entries">The entries as text. Those of a stored result are missing until LinearAlgebraArguments read them from the file.</param>
 /// <param name="Stored">The stored result the vector stands for; null for one which the model wrote out.</param>
 /// <param name="Origin">What the stored result passes on to everything computed from it; null for a vector which the model wrote out, and until the file was read.</param>
 public sealed record VectorArgument(IReadOnlyList<string> Entries, StoredCalculationResult? Stored = null, StoredResultOrigin? Origin = null)

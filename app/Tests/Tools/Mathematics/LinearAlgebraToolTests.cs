@@ -48,7 +48,7 @@ public sealed class LinearAlgebraToolTests
 
     private static IEnumerable<string> Texts(JsonObject json, string property) => json[property]?.AsArray().Select(value => value!.GetValue<string>()) ?? [];
 
-    private static string RequestRefusal(string json) => Assert.Throws<ArgumentException>(() => LinearAlgebraTool.ReadRequest(Arguments(json)))!.Message;
+    private static string RequestRefusal(string json) => Assert.Throws<ArgumentException>(() => LinearAlgebraArguments.Read(Arguments(json)))!.Message;
 
     private static async Task<string> Refusal(string json) => (await Assert.ThrowsAsync<MathComputationException>(() => Execute(json)))!.Message;
 
