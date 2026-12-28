@@ -18,6 +18,9 @@ namespace AIStudio.Tests.Analyzers;
 ///
 /// The same holds for the keyword <c>field</c> of a property: its backing field has no name which could follow
 /// <c>this.</c>, while every other member next to it still needs one.
+///
+/// A documentation comment names a member without reaching it, and a cref takes no <c>this.</c>. The build does not
+/// read these comments, so only an IDE would show what the analyzer reports there.
 /// </remarks>
 [TestFixture]
 public sealed class ThisUsageAnalyzerTests
@@ -65,6 +68,31 @@ public sealed class ThisUsageAnalyzerTests
     public async Task AMemberNextToTheBackingFieldStillNeedsThis()
     {
         var reported = await AnalyzePropertyAsync("get => field ?? Name; set => field = value;");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reported, Has.Count.EqualTo(1));
+            Assert.That(reported.FirstOrDefault()?.Id, Is.EqualTo("MWAIS0005"));
+        }
+    }
+
+    [TestCase("location", TestName = "A field in a comment")]
+    [TestCase("Name", TestName = "A property in a comment")]
+    [TestCase("Describe", TestName = "A method in a comment")]
+    [TestCase("Describe()", TestName = "A method with its parameters in a comment")]
+    [TestCase("Meeting.Name", TestName = "A property with its class in a comment")]
+    [TestCase("Convert{T}(T)", TestName = "A generic method in a comment")]
+    public async Task AMemberNamedInADocumentationCommentIsLeftAlone(string cref)
+    {
+        var reported = await AnalyzeCommentAsync(cref, "this.Describe()");
+
+        Assert.That(reported, Is.Empty);
+    }
+
+    [Test]
+    public async Task ACommentDoesNotExcuseTheCodeBelowIt()
+    {
+        var reported = await AnalyzeCommentAsync("Name", "Describe()");
 
         using (Assert.EnterMultipleScope())
         {
@@ -166,6 +194,32 @@ public sealed class ThisUsageAnalyzerTests
                   private string T(string fallbackEN) => fallbackEN;
 
                   private string TA(string fallbackEN) => fallbackEN;
+              }
+              """;
+
+        return await CompilationHarness.AnalyzeAsync(source, new ThisUsageAnalyzer());
+    }
+
+    private static async Task<IReadOnlyList<Diagnostic>> AnalyzeCommentAsync(string cref, string expression)
+    {
+        var source =
+            $$"""
+              namespace Sample;
+
+              public sealed class Meeting
+              {
+                  private readonly string location = "Town hall";
+
+                  public string Name { get; set; } = "Kickoff";
+
+                  /// <summary>
+                  /// What the meeting is called, see <see cref="{{cref}}"/>.
+                  /// </summary>
+                  public string Title => {{expression}};
+
+                  private string Describe() => this.location;
+
+                  private T Convert<T>(T value) => value;
               }
               """;
 

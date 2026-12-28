@@ -36,6 +36,9 @@ public sealed class ThisUsageAnalyzer : DiagnosticAnalyzer
     {
         var genericNameSyntax = (GenericNameSyntax)context.Node;
         
+        if (IsPartOfDocumentationComment(genericNameSyntax))
+            return;
+        
         // Skip if already part of a 'this' expression:
         if (IsAccessedThroughThis(genericNameSyntax))
             return;
@@ -99,6 +102,9 @@ public sealed class ThisUsageAnalyzer : DiagnosticAnalyzer
     private void AnalyzeIdentifier(SyntaxNodeAnalysisContext context)
     {
         var identifierNameSyntax = (IdentifierNameSyntax)context.Node;
+        
+        if (IsPartOfDocumentationComment(identifierNameSyntax))
+            return;
         
         // Skip if this identifier is part of a generic name - we'll handle that separately:
         if (identifierNameSyntax.Parent is GenericNameSyntax)
@@ -175,6 +181,11 @@ public sealed class ThisUsageAnalyzer : DiagnosticAnalyzer
             }
         }
     }
+    
+    /// <summary>
+    /// Whether a name stands in a documentation comment, e.g., in a cref, which names a member but takes no `this.`.
+    /// </summary>
+    private static bool IsPartOfDocumentationComment(SyntaxNode node) => node.IsPartOfStructuredTrivia();
     
     private static bool IsLocalFunction(IMethodSymbol methodSymbol) => methodSymbol.MethodKind is MethodKind.LocalFunction;
 
