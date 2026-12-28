@@ -1437,34 +1437,80 @@ public static partial class WorkspaceBehaviour
         return File.Exists(chatPath) ? new DateTimeOffset(File.GetLastWriteTimeUtc(chatPath)) : null;
     }
 
-    public static async Task<ChatThread?> LoadChatAsync(LoadChat loadChat)
+    /// <summary>
+    /// Loads a chat for a caller which does nothing about a chat it does not get, see TryLoadChatAsync for the others.
+    /// </summary>
+    /// <param name="loadChat">The chat to load.</param>
+    /// <returns>The chat, or null when it is not there, held by another operation, or not readable.</returns>
+    public static async Task<ChatThread?> LoadChatAsync(LoadChat loadChat) => (await TryLoadChatAsync(loadChat)).Chat;
+
+    /// <summary>
+    /// Loads a chat, and tells why when that fails.
+    /// </summary>
+    /// <param name="loadChat">The chat to load.</param>
+    /// <returns>The chat, or the reason why there is none.</returns>
+    public static async Task<ChatLoadResult> TryLoadChatAsync(LoadChat loadChat)
     {
-        var (acquired, semaphore) = await TryAcquireChatSemaphoreAsync(loadChat.WorkspaceId, loadChat.ChatId, nameof(LoadChatAsync));
+        var (acquired, semaphore) = await TryAcquireChatSemaphoreAsync(loadChat.WorkspaceId, loadChat.ChatId, nameof(TryLoadChatAsync));
         if (!acquired)
-            return null;
+            return new(ChatLoadStatus.BUSY);
 
         try
         {
-            var chatPath = loadChat.WorkspaceId == Guid.Empty
-                ? Path.Join(SettingsManager.DataDirectory, "tempChats", loadChat.ChatId.ToString())
-                : Path.Join(SettingsManager.DataDirectory, "workspaces", loadChat.WorkspaceId.ToString(), loadChat.ChatId.ToString());
-
-            if (!Directory.Exists(chatPath))
-                return null;
-
-            var chatData = await File.ReadAllTextAsync(Path.Join(chatPath, "thread.json"), Encoding.UTF8);
-            return JsonSerializer.Deserialize<ChatThread>(chatData, JSON_OPTIONS);
-        }
-        catch (Exception)
-        {
-            return null;
+            return await ReadChatAsync(GetChatDirectory(loadChat.WorkspaceId, loadChat.ChatId));
         }
         finally
         {
             semaphore.Release();
         }
     }
-    
+
+    /// <summary>
+    /// Reads the chat in the given directory, and tells why when that fails.
+    /// </summary>
+    /// <remarks>
+    /// Does not wait for an operation which holds the chat. The file is replaced as a whole when the chat is stored, so
+    /// this reads the chat either as it was before or as it is afterward.
+    /// </remarks>
+    /// <param name="chatDirectory">The directory of the chat.</param>
+    /// <returns>The chat, or the reason why there is none. It never says that the chat is busy.</returns>
+    public static async Task<ChatLoadResult> ReadChatAsync(string chatDirectory)
+    {
+        var threadPath = Path.Join(chatDirectory, "thread.json");
+        if (!File.Exists(threadPath))
+            return new(ChatLoadStatus.NOT_FOUND);
+
+        try
+        {
+            var chatData = await File.ReadAllTextAsync(threadPath, Encoding.UTF8);
+            if (JsonSerializer.Deserialize<ChatThread>(chatData, JSON_OPTIONS) is { } chat)
+                return new(ChatLoadStatus.LOADED, chat);
+
+            LOG.LogWarning("The file '{ThreadPath}' holds no chat.", threadPath);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Deleted since we looked:
+            return new(ChatLoadStatus.NOT_FOUND);
+        }
+        catch (Exception exception)
+        {
+            LOG.LogWarning(exception, "The chat in '{ThreadPath}' could not be read.", threadPath);
+        }
+
+        return new(ChatLoadStatus.UNREADABLE);
+    }
+
+    /// <summary>
+    /// Tells the user that AI Studio cannot open a chat.
+    /// </summary>
+    /// <param name="chatDirectory">The directory of the chat, which also holds its name.</param>
+    public static async Task WarnAboutUnreadableChatAsync(string chatDirectory)
+    {
+        var chatName = await ReadNameOrDefaultAsync(Path.Join(chatDirectory, "name"), TB("Unnamed chat"));
+        await MessageBus.INSTANCE.SendWarning(new(AppIcons.CHAT, string.Format(TB("AI Studio cannot open the chat '{0}'. Its file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged."), chatName)));
+    }
+
     public static async Task<string> LoadWorkspaceNameAsync(Guid workspaceId)
     {
         if (workspaceId == Guid.Empty)

@@ -736,7 +736,8 @@ public partial class ChatComponent : MSGComponentBase
         {
             this.Logger.LogInformation($"Try to load the chat '{this.loadChat.ChatId}' now.");
             this.mustLoadChat = false;
-            this.ChatThread = await WorkspaceBehaviour.LoadChatAsync(this.loadChat);
+            var loadResult = await WorkspaceBehaviour.TryLoadChatAsync(this.loadChat);
+            this.ChatThread = loadResult.Chat;
             
             if(this.ChatThread is not null)
             {
@@ -750,7 +751,11 @@ public partial class ChatComponent : MSGComponentBase
                 this.Logger.LogInformation($"The chat '{this.ChatThread!.ChatId}' with title '{this.ChatThread.Name}' ({this.ChatThread.Blocks.Count} messages) was loaded successfully.");
             }
             else
-                this.Logger.LogWarning($"The chat '{this.loadChat.ChatId}' could not be loaded.");
+            {
+                this.Logger.LogWarning($"The chat '{this.loadChat.ChatId}' could not be loaded: {loadResult.Status}.");
+                if (loadResult.Status is ChatLoadStatus.UNREADABLE)
+                    await WorkspaceBehaviour.WarnAboutUnreadableChatAsync(WorkspaceBehaviour.GetChatDirectory(this.loadChat.WorkspaceId, this.loadChat.ChatId));
+            }
 
             this.StateHasChanged();
         }

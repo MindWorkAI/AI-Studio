@@ -1,6 +1,3 @@
-using System.Text;
-using System.Text.Json;
-
 using AIStudio.Chat;
 using AIStudio.Dialogs;
 using AIStudio.Settings.DataModel;
@@ -754,11 +751,14 @@ public partial class Workspaces : MSGComponentBase
 
         try
         {
-            var chatData = await File.ReadAllTextAsync(Path.Join(chatPath, "thread.json"), Encoding.UTF8);
-            var chat = JsonSerializer.Deserialize<ChatThread>(chatData, WorkspaceBehaviour.JSON_OPTIONS);
-            if (chat is not null)
-                chat = this.AIJobService.TryGetLiveChatThread(chat.ChatId) ?? chat;
+            var result = await WorkspaceBehaviour.ReadChatAsync(chatPath);
+            if (result.Status is ChatLoadStatus.UNREADABLE)
+                await WorkspaceBehaviour.WarnAboutUnreadableChatAsync(chatPath);
 
+            if (result.Chat is not { } storedChat)
+                return null;
+
+            var chat = this.AIJobService.TryGetLiveChatThread(storedChat.ChatId) ?? storedChat;
             if (switchToChat)
             {
                 this.CurrentChatThread = chat;
