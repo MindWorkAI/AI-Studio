@@ -30,9 +30,9 @@ public static class OutboundDataRestrictionExtensions
         /// The restriction as this version applies it.
         /// </summary>
         /// <remarks>
-        /// The settings file and a saved chat may hold a number which names no member, e.g., one written
-        /// by hand, and the settings read it all the same. Compared as it is, such a number would rank
-        /// above UNRESTRICTED and lift every restriction it meets.
+        /// Neither the settings nor a chat read a number which names no member. Should one arrive from
+        /// elsewhere, it must not be compared as it is: it would rank above UNRESTRICTED and lift every
+        /// restriction it meets.
         /// </remarks>
         /// <returns>The restriction itself, or the strictest one when this version does not know it.</returns>
         public OutboundDataRestriction OrStrictestWhenUnknown() => Enum.IsDefined(restriction) ? restriction : OutboundDataRestriction.ONLY_CONFIGURED_SERVICES;

@@ -6,12 +6,12 @@ namespace AIStudio.Settings;
 /// Reads the name of an enum member, and nothing else.
 /// </summary>
 /// <remarks>
-/// For values somebody wrote by hand, such as those of a configuration plugin. Enum.TryParse
-/// accepts more than a name: a number, which becomes whichever member has that value or a value
-/// no member has, and several names separated by commas, which it combines bit by bit as if the
-/// enum were a set of flags. The enums read from a configuration are no such sets, so
-/// "SEMANTIC_SEARCH, EVERY_MESSAGE" would quietly become EVERY_MESSAGE, and "HIGH, MEDIUM" a
-/// confidence level which no provider reaches. Only a single name counts here, ignoring case and
+/// For values somebody may write by hand, such as those of a configuration plugin or of the
+/// settings file. Enum.TryParse accepts more than a name: a number, which becomes whichever member
+/// has that value or a value no member has, and several names separated by commas, which it combines
+/// bit by bit as if the enum were a set of flags. The enums read from a configuration are no such
+/// sets, so "SEMANTIC_SEARCH, EVERY_MESSAGE" would quietly become EVERY_MESSAGE, and "HIGH, MEDIUM"
+/// a confidence level which no provider reaches. Only a single name counts here, ignoring case and
 /// surrounding white space as Enum.TryParse does.
 /// </remarks>
 public static class EnumNames

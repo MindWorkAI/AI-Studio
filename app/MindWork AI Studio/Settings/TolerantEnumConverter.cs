@@ -13,6 +13,7 @@ namespace AIStudio.Settings;
 /// <br/><br/>
 /// We assume that enum names are in UPPER_SNAKE_CASE, and the JSON strings may be
 /// in any case style (e.g., camelCase, PascalCase, snake_case, UPPER_SNAKE_CASE, etc.)
+/// Only a single name counts, never a number nor several names at once, see EnumNames.
 /// </remarks>
 public sealed class TolerantEnumConverter : JsonConverter<object>
 {
@@ -32,7 +33,7 @@ public sealed class TolerantEnumConverter : JsonConverter<object>
             text = ConvertToUpperSnakeCase(text);
             
             // Try to parse the enum value:
-            if (Enum.TryParse(enumType, text, out var result))
+            if (EnumNames.TryParse(enumType, text, out var result))
                 return result;
         }
 
@@ -53,7 +54,7 @@ public sealed class TolerantEnumConverter : JsonConverter<object>
             text = ConvertToUpperSnakeCase(text);
             
             // Try to parse the enum value:
-            if (Enum.TryParse(enumType, text, out var result))
+            if (EnumNames.TryParse(enumType, text, out var result))
                 return result;
         }
 
