@@ -1,7 +1,10 @@
 using AIStudio.Chat;
+using AIStudio.Dialogs;
 using AIStudio.Settings;
 using AIStudio.Tests.Tools.ImageDescriptions;
 using AIStudio.Tools;
+
+using MudBlazor;
 
 namespace AIStudio.Tests.Tools;
 
@@ -103,6 +106,93 @@ public sealed class WorkspaceUnreadableChatTests
 
         Assert.That(notifications.Warnings, Has.One.Contains("'Größe {0} der Ernte'"));
     }
+
+    /// <summary>
+    /// Such a chat was taken for one which is gone already, so it stayed in the workspace list for good.
+    /// </summary>
+    [TestCase(DAMAGED_JSON)]
+    [TestCase(UNKNOWN_KIND_OF_MESSAGE)]
+    public async Task AnUnreadableChatIsDeletedOnceTheUserAgrees(string json)
+    {
+        var chat = await StoreUnreadableChatAsync("Meeting notes", json);
+        var dialog = new TestDataSourceDialog();
+        dialog.Complete(DialogResult.Ok(true));
+
+        var isGone = await WorkspaceBehaviour.DeleteChatAsync(dialog.Service, chat.WorkspaceId, chat.ChatId);
+
+        var snapshot = await WorkspaceBehaviour.GetOrLoadWorkspaceTreeShellAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isGone, Is.True);
+            Assert.That(dialog.ShowCount, Is.EqualTo(1));
+            Assert.That(QuestionOf(dialog), Does.Contain("'Meeting notes'").And.Contain("cannot open"), "The user has to know that nobody could look into this chat.");
+            Assert.That(Directory.Exists(DirectoryOf(chat)), Is.False);
+            Assert.That(snapshot.TemporaryChats, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task AnUnreadableChatStaysWhenTheUserDeclines()
+    {
+        var chat = await StoreUnreadableChatAsync("Meeting notes", UNKNOWN_KIND_OF_MESSAGE);
+        var dialog = new TestDataSourceDialog();
+        dialog.Complete(DialogResult.Cancel());
+
+        var isGone = await WorkspaceBehaviour.DeleteChatAsync(dialog.Service, chat.WorkspaceId, chat.ChatId);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isGone, Is.False, "The caller must not go on as if the chat were gone.");
+            Assert.That(await File.ReadAllTextAsync(ThreadPathOf(chat)), Is.EqualTo(UNKNOWN_KIND_OF_MESSAGE));
+        }
+    }
+
+    [Test]
+    public async Task AReadableChatIsAskedAboutAsEver()
+    {
+        var chat = await StoreChatAsync("Meeting notes");
+        var dialog = new TestDataSourceDialog();
+        dialog.Complete(DialogResult.Ok(true));
+
+        var isGone = await WorkspaceBehaviour.DeleteChatAsync(dialog.Service, chat.WorkspaceId, chat.ChatId);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isGone, Is.True);
+            Assert.That(QuestionOf(dialog), Is.EqualTo("Are you sure you want to delete the temporary chat 'Meeting notes'?"));
+            Assert.That(Directory.Exists(DirectoryOf(chat)), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task NobodyIsAskedAboutAChatWhichIsNotThere()
+    {
+        var dialog = new TestDataSourceDialog();
+
+        var isGone = await WorkspaceBehaviour.DeleteChatAsync(dialog.Service, Guid.Empty, Guid.NewGuid());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isGone, Is.True);
+            Assert.That(dialog.ShowCount, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void TheDirectoryTellsWhichChatItIs()
+    {
+        var temporaryChat = new LoadChat(Guid.Empty, Guid.NewGuid());
+        var workspaceChat = new LoadChat(Guid.NewGuid(), Guid.NewGuid());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(WorkspaceBehaviour.GetChatOfDirectory(DirectoryOf(temporaryChat)), Is.EqualTo(temporaryChat));
+            Assert.That(WorkspaceBehaviour.GetChatOfDirectory(DirectoryOf(workspaceChat)), Is.EqualTo(workspaceChat));
+            Assert.That(WorkspaceBehaviour.GetChatOfDirectory(this.testDirectory), Is.Null);
+        }
+    }
+
+    private static string? QuestionOf(TestDataSourceDialog dialog) => dialog.Parameters?.Get<string>(nameof(ConfirmDialog.Message));
 
     private static string DirectoryOf(LoadChat chat) => WorkspaceBehaviour.GetChatDirectory(chat.WorkspaceId, chat.ChatId);
 

@@ -1428,6 +1428,20 @@ public static partial class WorkspaceBehaviour
         : Path.Join(SettingsManager.DataDirectory, "workspaces", workspaceId.ToString(), chatId.ToString());
 
     /// <summary>
+    /// Tells from its directory which chat it is, also when nobody can read its file.
+    /// </summary>
+    /// <param name="chatDirectory">The directory of the chat, as GetChatDirectory returns it.</param>
+    /// <returns>The chat, or null when the directory is not the one of a chat.</returns>
+    public static LoadChat? GetChatOfDirectory(string chatDirectory)
+    {
+        if (!Guid.TryParse(Path.GetFileName(chatDirectory), out var chatId))
+            return null;
+
+        // The temporary chats lie in a folder with a name, every other chat in the one of its workspace:
+        return new(Guid.TryParse(Path.GetFileName(Path.GetDirectoryName(chatDirectory)), out var workspaceId) ? workspaceId : Guid.Empty, chatId);
+    }
+
+    /// <summary>
     /// Reads when a chat was last written to the disk.
     /// </summary>
     /// <returns>The moment, or null when the chat has no file.</returns>
@@ -1577,24 +1591,23 @@ public static partial class WorkspaceBehaviour
     /// </remarks>
     public static async Task<bool> DeleteChatAsync(IDialogService dialogService, Guid workspaceId, Guid chatId, bool askForConfirmation = true)
     {
-        var chat = await LoadChatAsync(new(workspaceId, chatId));
-        
-        // There is nothing left to delete, so the caller may go on:
-        if (chat is null)
-            return true;
+        var loadResult = await TryLoadChatAsync(new(workspaceId, chatId));
+        switch (loadResult.Status)
+        {
+            // There is nothing left to delete, so the caller may go on:
+            case ChatLoadStatus.NOT_FOUND:
+                return true;
+
+            // Another operation holds the chat, so it stays where it is:
+            case ChatLoadStatus.BUSY:
+                return false;
+        }
 
         if (askForConfirmation)
         {
-            var workspaceName = await LoadWorkspaceNameAsync(chat.WorkspaceId);
             var dialogParameters = new DialogParameters<ConfirmDialog>
             {
-                {
-                    x => x.Message, (chat.WorkspaceId == Guid.Empty) switch
-                    {
-                        true => string.Format(TA("Are you sure you want to delete the temporary chat '{0}'?"), chat.Name),
-                        false => string.Format(TA("Are you sure you want to delete the chat '{0}' in the workspace '{1}'?"), chat.Name, workspaceName),
-                    }
-                },
+                { x => x.Message, await GetDeleteQuestionAsync(loadResult.Chat, GetChatDirectory(workspaceId, chatId)) },
             };
 
             var dialogReference = await dialogService.ShowAsync<ConfirmDialog>(TB("Delete Chat"), dialogParameters, Dialogs.DialogOptions.FULLSCREEN);
@@ -1605,6 +1618,21 @@ public static partial class WorkspaceBehaviour
 
         return await DeleteChatWithoutAskingAsync(workspaceId, chatId);
     }
+
+    /// <summary>
+    /// Asks whether to delete a chat.
+    /// </summary>
+    /// <param name="chat">The chat, or null when AI Studio cannot read it.</param>
+    /// <param name="chatDirectory">The directory of the chat, which also holds its name.</param>
+    /// <returns>The question for the user.</returns>
+    private static async Task<string> GetDeleteQuestionAsync(ChatThread? chat, string chatDirectory) => chat switch
+    {
+        // The user cannot look into this chat, and a newer version of AI Studio may still open it:
+        null => string.Format(TA("AI Studio cannot open the chat '{0}'. Its file may be damaged, or a newer version of AI Studio stored it, which can still open it. Are you sure you want to delete this chat?"), await ReadNameOrDefaultAsync(Path.Join(chatDirectory, "name"), TB("Unnamed chat"))),
+
+        _ when chat.WorkspaceId == Guid.Empty => string.Format(TA("Are you sure you want to delete the temporary chat '{0}'?"), chat.Name),
+        _ => string.Format(TA("Are you sure you want to delete the chat '{0}' in the workspace '{1}'?"), chat.Name, await LoadWorkspaceNameAsync(chat.WorkspaceId)),
+    };
 
     /// <summary>
     /// Deletes the given chat without asking, together with what it received.

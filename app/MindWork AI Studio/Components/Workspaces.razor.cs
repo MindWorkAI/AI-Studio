@@ -787,10 +787,12 @@ public partial class Workspaces : MSGComponentBase
     /// </remarks>
     public async Task<bool> DeleteChatAsync(string? chatPath, bool askForConfirmation = true, bool unloadChat = true)
     {
-        var chat = await this.LoadChatAsync(chatPath, false);
-        
         // There is nothing left to delete, so the caller may go on:
-        if (chat is null)
+        if (string.IsNullOrWhiteSpace(chatPath) || (await WorkspaceBehaviour.ReadChatAsync(chatPath)).Status is ChatLoadStatus.NOT_FOUND)
+            return true;
+
+        // The directory tells which chat it is, since AI Studio may be unable to read the chat itself:
+        if (WorkspaceBehaviour.GetChatOfDirectory(chatPath) is not { } chat)
             return true;
 
         //
