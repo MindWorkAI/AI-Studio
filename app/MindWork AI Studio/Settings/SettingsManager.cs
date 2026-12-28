@@ -1102,7 +1102,8 @@ public sealed class SettingsManager
     /// depends on this class, so asking it back would be a circle.<br/><br/>
     /// When several of the IDs carry a level, the strictest one wins: an administrator who raised
     /// the level of one tool of a collection must not find it lowered by the entry of another one.
-    /// For the same reason, an invalid managed level anywhere among them asks for HIGH.
+    /// For the same reason, an invalid level anywhere among them asks for HIGH, whether it is a managed
+    /// one or one of the user, which a newer version may have stored.
     /// </remarks>
     /// <param name="settingsIds">The IDs which stand for the collection: its own, then those of its tools.</param>
     /// <param name="defaultLevel">The collection's own minimum, used when nothing overrides it.</param>
@@ -1137,12 +1138,14 @@ public sealed class SettingsManager
         ConfidenceLevel? strictestStoredLevel = null;
         foreach (var settingsId in settingsIds)
         {
-            if (this.ConfigurationData.Tools.MinimumProviderConfidenceByToolId.TryGetValue(settingsId, out var configuredLevel) &&
-                TryParseMinimumProviderConfidence(configuredLevel, out var confidenceLevel) &&
-                (strictestStoredLevel is null || confidenceLevel > strictestStoredLevel))
-            {
+            if (!this.ConfigurationData.Tools.MinimumProviderConfidenceByToolId.TryGetValue(settingsId, out var configuredLevel))
+                continue;
+
+            if (!TryParseMinimumProviderConfidence(configuredLevel, out var confidenceLevel))
+                return new(ConfidenceLevel.HIGH, "unknown stored override; safe fallback");
+
+            if (strictestStoredLevel is null || confidenceLevel > strictestStoredLevel)
                 strictestStoredLevel = confidenceLevel;
-            }
         }
 
         if (strictestStoredLevel is { } storedLevel)
