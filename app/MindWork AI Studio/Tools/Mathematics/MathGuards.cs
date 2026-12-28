@@ -51,7 +51,12 @@ public static class MathGuards
     /// </remarks>
     /// <param name="expression">The expression with the values of its variables in their place.</param>
     /// <exception cref="MathComputationException">A part of the expression would grow too large or take too long.</exception>
-    public static void CheckValueAtPoint(Entity expression) => EstimateDigits(expression, true);
+    public static void CheckValueAtPoint(Entity expression)
+    {
+        // A check may ask with a thousand digits, with which the values of long bases would take half a second:
+        using var precision = NumericEvaluator.WithFewDigits();
+        EstimateDigits(expression, true);
+    }
 
     /// <summary>
     /// Refuses an expression whose expansion would take a power of a sum beyond

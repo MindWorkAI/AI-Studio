@@ -130,6 +130,26 @@ public sealed class SolvePolynomialSystemTests
         }
     }
 
+    /// <summary>
+    /// The coefficients of the polynomial are integers with up to 75 digits times different roots, of which only 21 digits are left. With too few digits, the check would refuse the right solution.
+    /// </summary>
+    [Test]
+    public async Task GivesCertainDecimalsWhenLongTermsCancel()
+    {
+        const string FIRST = "sqrt(2)*x^2 + sqrt(3)*x*y + sqrt(5)*y^2 + sqrt(7)*x + sqrt(11)*y - 1";
+        const string SECOND = "sqrt(11)*x^2 + sqrt(7)*x*y + sqrt(5)*y^2 + sqrt(3)*x + sqrt(2)*y - 2";
+        var result = await Solve($"{FIRST} = 0 and {SECOND} = 0", "x", "y");
+        var decimals = result["solutions"]![0]!["decimals"]!.AsArray();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(decimals, Has.Count.EqualTo(4));
+            Assert.That(Text(result, "verification"), Is.EqualTo("passed"));
+            foreach (var equation in new[] { FIRST, SECOND })
+                foreach (var numbers in decimals)
+                    Assert.That((double)MathExpressionReader.Read(equation, "equation").Substitute("x", MathExpressionReader.Read(Text(numbers!, "x"), "x")).Substitute("y", MathExpressionReader.Read(Text(numbers!, "y"), "y")).Abs().EvalNumerical(), Is.LessThan(1e-12));
+        }
+    }
+
     [Test]
     public async Task ComputesSharedRootsOnce()
     {

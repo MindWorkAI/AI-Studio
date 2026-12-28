@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using AIStudio.Tools.Mathematics.ExactMatrices;
+
 using AngouriMath;
 
 namespace AIStudio.Tools.Mathematics;
@@ -79,17 +81,21 @@ public sealed class EigenvectorWriter(MatrixWorkspace workspace, int unknown, Ca
     /// </summary>
     private Eigenvector AtRoots(Eigenspace space, int column, string[] entries, IReadOnlyList<Entity.Number.Complex> roots)
     {
-        Entity.Number.Complex?[][] values = [..roots.Select(root => this.ValuesAt(space, column, root))];
+        if (roots.Count == 0)
+            return new(entries, [], [], false);
+
+        IReadOnlyList<Entity.Number.Complex>?[] coefficients = [..Enumerable.Range(0, space.Vectors.RowCount).Select(row => this.CoefficientsOf(space.Vectors.Exact[row, column]))];
+        Entity.Number.Complex?[][] values = [..roots.Select(root => coefficients.Select(entry => entry is null ? null : RootRefinement.ValueAt(entry, root)).ToArray())];
         return new(entries, Format(values, ResultDecimals.DIGITS), Format(values, MathLimits.ROUNDED_DIGITS), false);
     }
 
     /// <summary>
-    /// The entries of an eigenvector at a root; null stands for an entry which is 0 whatever the root.
+    /// The numbers an entry consists of, which is a polynomial of the root; null stands for an entry which is 0 whatever the root.
     /// </summary>
-    private Entity.Number.Complex?[] ValuesAt(Eigenspace space, int column, Entity.Number.Complex root)
+    private IReadOnlyList<Entity.Number.Complex>? CoefficientsOf(ExactFraction entry)
     {
         token.ThrowIfCancellationRequested();
-        return [..Enumerable.Range(0, space.Vectors.RowCount).Select(row => space.Vectors.Exact[row, column].IsZero ? null : RootRefinement.ValueAt([..space.Vectors.Exact[row, column].Numerator.CoefficientsOf(unknown).Select(workspace.Arithmetic.Writer.Write)], root))];
+        return entry.IsZero ? null : RootRefinement.NumbersOf([..entry.Numerator.CoefficientsOf(unknown).Select(workspace.Arithmetic.Writer.Write)], token) ?? throw new MathComputationException("The digits of the decimals stay uncertain, since the terms of an entry nearly cancel.");
     }
 
     private static IReadOnlyList<IReadOnlyList<string>> Format(Entity.Number.Complex?[][] values, int digits) => [..values.Select(entries => (IReadOnlyList<string>)[..entries.Select(entry => entry is null ? "0" : MathFormatting.FormatNumber(entry, digits))])];

@@ -27,6 +27,11 @@ public static class RootRefinement
     private const int COEFFICIENT_DIGITS = 80;
 
     /// <summary>
+    /// The most digits a coefficient is computed with. Its terms may be far larger than their sum, such as numbers with 75 digits times different roots.
+    /// </summary>
+    private const int MAX_COEFFICIENT_DIGITS = 640;
+
+    /// <summary>
     /// How often a number is brought closer. A formula with 60 digits takes one or two steps.
     /// </summary>
     private const int MAX_STEPS = 10;
@@ -49,19 +54,59 @@ public static class RootRefinement
     private static readonly EDecimal SMALLEST_VALUE = EDecimal.Create(1, -25);
 
     /// <summary>
+    /// Evaluates the coefficients of a polynomial until their digits are certain.
+    /// </summary>
+    /// <param name="coefficients">The coefficients without variables, from the exponent 0 on.</param>
+    /// <param name="token">The cancellation token of the computation.</param>
+    /// <returns>The numbers, or null when the digits of one of them stay uncertain.</returns>
+    /// <exception cref="MathComputationException">A coefficient has no value.</exception>
+    public static IReadOnlyList<Entity.Number.Complex>? NumbersOf(IReadOnlyList<Entity> coefficients, CancellationToken token)
+    {
+        var numbers = new List<Entity.Number.Complex>(coefficients.Count);
+        foreach (var coefficient in coefficients)
+        {
+            if (NumberOf(coefficient) is not { } number)
+                return null;
+
+            numbers.Add(number);
+        }
+
+        return numbers;
+
+        Entity.Number.Complex? NumberOf(Entity coefficient)
+        {
+            for (var digits = COEFFICIENT_DIGITS; digits <= MAX_COEFFICIENT_DIGITS; digits *= 2)
+                if (NumericEvaluator.Evaluate(coefficient, digits, token) is var number && number.Digits >= COEFFICIENT_DIGITS)
+                    return number.Value;
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Turns the coefficients of a polynomial into short integers, which leaves its roots about where they are.
+    /// </summary>
+    /// <param name="coefficients">The coefficients, as NumbersOf returned them.</param>
+    /// <param name="digits">How many digits the largest integer has.</param>
+    /// <returns>The integers, or complex numbers made of them.</returns>
+    public static IReadOnlyList<Entity.Number.Complex> Shortened(IReadOnlyList<Entity.Number.Complex> coefficients, int digits)
+    {
+        var factor = EDecimal.Create(1, digits).Divide(coefficients.Select(SizeOf).Aggregate(EDecimal.Max), CONTEXT);
+        return [..coefficients.Select(coefficient => Entity.Number.Complex.Create(IntegerOf(coefficient.RealPart), IntegerOf(coefficient.ImaginaryPart)))];
+
+        Entity.Number.Integer IntegerOf(Entity.Number.Real part) => Entity.Number.Integer.Create(part.EDecimal.Multiply(factor, CONTEXT).ToEInteger());
+    }
+
+    /// <summary>
     /// Finds the roots next to some approximations.
     /// </summary>
-    /// <param name="coefficients">The coefficients of the polynomial without variables, from the exponent 0 on. The last one is not 0.</param>
+    /// <param name="coefficients">The coefficients of the polynomial, as NumbersOf returned them. The last one is not 0.</param>
     /// <param name="approximations">As many numbers as the polynomial has roots.</param>
     /// <param name="token">The cancellation token of the computation.</param>
     /// <returns>All roots, the smaller real part first, and of two conjugates the one with the negative imaginary part. Null, when they stay uncertain.</returns>
-    public static IReadOnlyList<Entity.Number.Complex>? Refine(IReadOnlyList<Entity> coefficients, IReadOnlyList<Entity.Number.Complex> approximations, CancellationToken token)
+    public static IReadOnlyList<Entity.Number.Complex>? Refine(IReadOnlyList<Entity.Number.Complex> coefficients, IReadOnlyList<Entity.Number.Complex> approximations, CancellationToken token)
     {
-        var numbers = coefficients.Select(coefficient => NumericEvaluator.Evaluate(coefficient, COEFFICIENT_DIGITS, token)).ToList();
-        if (numbers.Any(number => number.Digits < COEFFICIENT_DIGITS))
-            return null;
-
-        Entity[] polynomial = [..numbers.Select(number => number.Value)];
+        Entity[] polynomial = [..coefficients];
         Entity[] derivative = [..polynomial.Skip(1).Select((coefficient, index) => At(coefficient * (index + 1)))];
         var circles = new List<KeyValuePair<Entity.Number.Complex, EDecimal>>();
         foreach (var approximation in approximations)
@@ -84,10 +129,10 @@ public static class RootRefinement
     /// <summary>
     /// The value which another polynomial has at a root.
     /// </summary>
-    /// <param name="coefficients">The coefficients of the polynomial without variables, from the exponent 0 on.</param>
+    /// <param name="coefficients">The coefficients of the polynomial, as NumbersOf returned them.</param>
     /// <param name="root">The root, as Refine returned it.</param>
     /// <returns>The value. A part of it which may be nothing but rounding is 0.</returns>
-    public static Entity.Number.Complex ValueAt(IReadOnlyList<Entity> coefficients, Entity.Number.Complex root) => WithoutRounding(At(ValueOf(coefficients, root)), SizeOfTerms(coefficients, root).Multiply(SMALLEST_VALUE, CONTEXT));
+    public static Entity.Number.Complex ValueAt(IReadOnlyList<Entity.Number.Complex> coefficients, Entity.Number.Complex root) => WithoutRounding(At(ValueOf(coefficients, root)), SizeOfTerms(coefficients, root).Multiply(SMALLEST_VALUE, CONTEXT));
 
     /// <summary>
     /// Brings a number close to a root, and says how far away it may still be.

@@ -30,16 +30,22 @@ public static class NumericCheck
     private const int PRECISION = 50;
 
     /// <summary>
-    /// The precision which decides whether two values differ or only their rounding does.
+    /// The least precision which decides whether two values differ or only their rounding does, see HighPrecisionFor.
     /// </summary>
-    /// <remarks>
-    /// Next to 0, the rounding of large terms which cancel exceeds the tolerance, e.g., for a root which makes one of
-    /// twenty factors 0. With 50 digits more, it shrinks to about 1e-50 of itself, while a real difference stays.
-    /// </remarks>
     private const int HIGH_PRECISION = 100;
 
     /// <summary>
-    /// How much of a difference may remain with HIGH_PRECISION when it was nothing but rounding.
+    /// How many digits a number may have before it takes a higher precision than that.
+    /// </summary>
+    private const int DIGITS_OF_SHORT_NUMBERS = 10;
+
+    /// <summary>
+    /// The highest precision for the same decision.
+    /// </summary>
+    private const int MAX_HIGH_PRECISION = 1_000;
+
+    /// <summary>
+    /// How much of a difference may remain with the higher precision when it was nothing but rounding.
     /// </summary>
     private static readonly EDecimal MAX_REMAINING_ROUNDING = EDecimal.FromString("1e-40");
 
@@ -138,13 +144,58 @@ public static class NumericCheck
     }
 
     /// <summary>
+    /// The precision which decides whether two expressions differ at a point or only their rounding does.
+    /// </summary>
+    /// <remarks>
+    /// Next to 0, the rounding of large terms which cancel exceeds any tolerance, e.g., for a root which makes one of twenty
+    /// factors 0. With 50 digits more, it shrinks to about 1e-50 of itself, while a real difference stays. Long numbers use up
+    /// digits before any of them is certain: like 99 - 70 * sqrt(2), which is about 0.005, a difference of two terms with n
+    /// digits may begin only n digits behind the point.
+    /// </remarks>
+    /// <param name="left">One expression.</param>
+    /// <param name="right">The other expression.</param>
+    /// <returns>The number of digits.</returns>
+    public static int HighPrecisionFor(Entity left, Entity right) => (int)Math.Min(HIGH_PRECISION + 2 * Math.Max(Math.Max(ExpressionSize.LongestNumberOf(left), ExpressionSize.LongestNumberOf(right)) - DIGITS_OF_SHORT_NUMBERS, 0), MAX_HIGH_PRECISION);
+
+    /// <summary>
+    /// The precisions at which two values are compared until they agree. In most cases, they do so long before the highest one, in a fraction of the time.
+    /// </summary>
+    /// <remarks>
+    /// Only the highest one tells that they do not: at the others, they may still differ by their rounding.
+    /// </remarks>
+    /// <param name="highPrecision">What HighPrecisionFor returned.</param>
+    /// <returns>The numbers of digits, in ascending order. The last one is the highest precision.</returns>
+    public static IEnumerable<int> PrecisionsUpTo(int highPrecision)
+    {
+        for (var digits = HIGH_PRECISION; digits < highPrecision; digits *= 2)
+            yield return digits;
+
+        yield return highPrecision;
+    }
+
+    /// <summary>
     /// Whether the difference of two values all but disappears with more digits.
     /// </summary>
     private static bool DifferOnlyByRounding(Entity left, Entity right, IReadOnlyDictionary<Entity.Variable, Entity> assignment, EDecimal distance)
     {
-        var context = EContext.ForPrecision(HIGH_PRECISION);
-        using var precision = MathS.Settings.DecimalPrecisionContext.Set(context);
-        return ValueAt(left, assignment) is { } leftValue && ValueAt(right, assignment) is { } rightValue && DistanceBetween(leftValue, rightValue, context).CompareTo(distance.Multiply(MAX_REMAINING_ROUNDING, context)) <= 0;
+        var highPrecision = HighPrecisionFor(left, right);
+        foreach (var digits in PrecisionsUpTo(highPrecision))
+        {
+            var context = EContext.ForPrecision(digits);
+            using var precision = MathS.Settings.DecimalPrecisionContext.Set(context);
+
+            // Where terms cancel, too few digits leave a divisor of 0:
+            if (ValueAt(left, assignment) is not { } leftValue || ValueAt(right, assignment) is not { } rightValue)
+                continue;
+
+            // Rounding may still hide a difference as long as it is larger than the tolerance itself:
+            var remaining = DistanceBetween(leftValue, rightValue, context);
+            var isGone = remaining.CompareTo(distance.Multiply(MAX_REMAINING_ROUNDING, context)) <= 0;
+            if (AreClose(leftValue, rightValue, TOLERANCE) || isGone && (digits == highPrecision || remaining.CompareTo(TOLERANCE) <= 0))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -321,9 +372,9 @@ public static class NumericCheck
     {
         // A value of a variable may make a factorial or a power too large to be computed exactly, as x = 2.23 in
         // (10^6 * x)!, or take a special function beyond its limits, as in gamma(1/2, 1000 * x). The check comes
-        // first, since EvaluableNumerical already computes the exact value:
+        // first, since IsEvaluable already computes the exact value:
         MathGuards.CheckValueAtPoint(substituted);
-        if (!substituted.EvaluableNumerical)
+        if (!NumericEvaluator.IsEvaluable(substituted))
             return null;
 
         //

@@ -16,6 +16,8 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// <param name="token">The cancellation token of the computation.</param>
 public sealed class EquationSystemCheck(MatrixWorkspace workspace, EquationSystem system, PolynomialSystem polynomials, CancellationToken token)
 {
+    private double remainingDigits = MathLimits.MAX_IDENTITY_DIGITS_PER_CALL;
+
     /// <summary>
     /// Checks that the tool solved what the equations say. Everything it finds out starts from there.
     /// </summary>
@@ -63,14 +65,20 @@ public sealed class EquationSystemCheck(MatrixWorkspace workspace, EquationSyste
         var difference = polynomials.Differences[position];
         var numerator = this.Insert(difference.Numerator, values);
         var denominator = this.Insert(difference.Denominator, values);
-        var quotient = new UnivariatePolynomials(workspace.Arithmetic, unknown).Divide(numerator, reader.Read(roots.Polynomial).Numerator).Quotient;
+        var polynomial = reader.Read(roots.Polynomial).Numerator;
+        var quotient = new UnivariatePolynomials(workspace.Arithmetic, unknown).Divide(numerator, polynomial).Quotient;
         var writer = workspace.Arithmetic.Writer;
-        return this.AreEqual(
-            this.Insert(equation.Left, solution) - this.Insert(equation.Right, solution),
-            roots.Polynomial * writer.Write(quotient) / writer.Write(denominator),
-            name,
-            $"the difference of both sides of equation {position + 1}",
-            "the multiple of the polynomial");
+        var insertedDifference = this.Insert(equation.Left, solution) - this.Insert(equation.Right, solution);
+        var multiple = roots.Polynomial * writer.Write(quotient) / writer.Write(denominator);
+        if (RootIdentity.IsProvedZero(insertedDifference - multiple))
+            return SymbolicVerification.PROVED;
+
+        // Without given variables, both sides are fractions of polynomials in one unknown. They differ at nearly every point when they are
+        // not equal, so the positive ones suffice, and nothing but RationalIdentity could prove more:
+        if (system.GivenVariables.Count == 0 && NumericCheck.AreEqual(insertedDifference, multiple) is NumericCheckOutcome.PASSED)
+            return RationalIdentity.Decide(insertedDifference, multiple, ref this.remainingDigits).Verdict is IdentityVerdict.PROVED ? SymbolicVerification.PROVED : SymbolicVerification.PASSED;
+
+        return workspace.ResultCheck.Holds(insertedDifference, multiple, name, $"the difference of both sides of equation {position + 1}", "the multiple of the polynomial");
     }
 
     private SymbolicVerification AreEqual(Entity left, Entity right, string subject, string leftName, string rightName) => RootIdentity.IsProvedZero(left - right)

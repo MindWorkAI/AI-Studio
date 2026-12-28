@@ -58,6 +58,7 @@ public sealed class PolynomialRootsTests
     [TestCase("x^4 + 3*x^2 + 1", "-1.61803398874989i | -0.618033988749895i | 0.618033988749895i | 1.61803398874989i")]
     [TestCase("x^6 - 3*x^3 + 1", "-0.689120386244605 - 1.19359152150714i | -0.689120386244605 + 1.19359152150714i | -0.362781315123163 - 0.628355669829974i | -0.362781315123163 + 0.628355669829974i | 0.725562630246326 | 1.37824077248921")]
     [TestCase("x^4 + 3*x^3 - 61*x^2 + 94*x + 3426", "-7.46700206755087 - 2.42917289648807i | -7.46700206755087 + 2.42917289648807i | 5.96700206755087 - 4.46770104079638i | 5.96700206755087 + 4.46770104079638i")]
+    [TestCase("10^12*(x - 1)^3 - 2", "0.999937003947505 - 0.000109112363597172i | 0.999937003947505 + 0.000109112363597172i | 1.00012599210499")]
     [TestCase("x^3 - sqrt(2)*x + 1", null)]
     public async Task GivesEveryDecimal(string polynomial, string? expected)
     {
@@ -89,7 +90,7 @@ public sealed class PolynomialRootsTests
     [Test]
     public async Task RefusesApproximationsWhichMissARoot()
     {
-        Entity[] coefficients = [-2, 0, 1];
+        Entity.Number.Complex[] coefficients = [-2, 0, 1];
         using (Assert.EnterMultipleScope())
         {
             Assert.That(await Refine(1.4m, -1.4m), Is.EqualTo("-1.4142135623731 | 1.4142135623731"));

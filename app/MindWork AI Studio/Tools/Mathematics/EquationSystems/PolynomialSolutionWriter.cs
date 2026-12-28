@@ -39,14 +39,12 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
     /// <exception cref="MathComputationException">The solutions are too large.</exception>
     public IReadOnlyList<SystemSolution> Write(IReadOnlyList<PolynomialSolution> solutions)
     {
-        PolynomialSolution[] values = [..solutions.Where(solution => solution.Root is null)];
-        SystemSolution[] written = values.Length == 0 ? [] :
-        [
-            ..workspace.Writer.Write(ExactMatrix.Of(values.Length, system.Unknowns.Count, (row, column) => values[row].Values[column])).Entries
-                .Chunk(system.Unknowns.Count)
-                .Select(entries => new SystemSolution(entries, []))
-        ];
+        PolynomialSolution[] certain = [..solutions.Where(solution => solution.Root is null)];
 
+        // Many solutions of a system are combinations of few values, each of which is written once:
+        ExactFraction[] values = [..certain.SelectMany(solution => solution.Values).Distinct()];
+        var texts = values.Length == 0 ? [] : values.Zip(workspace.Writer.Write(ExactMatrix.Of(1, values.Length, (_, column) => values[column])).Entries).ToDictionary(pair => pair.First, pair => pair.Second);
+        SystemSolution[] written = [..certain.Select(solution => new SystemSolution([..solution.Values.Select(value => texts[value])], []))];
         SystemSolution[] ordered = written.Any(solution => solution.Values.Any(MathVariables.HasAny)) ? written : [..this.Sort(written)];
         return [..ordered, ..solutions.Where(solution => solution.Root is not null).Select((solution, index) => this.WriteRoots(solution, solution.Root!, ordered.Length + index + 1))];
     }
@@ -56,10 +54,19 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
         token.ThrowIfCancellationRequested();
         var unknown = system.Unknowns[root.Unknown];
         var polynomial = workspace.Writer.WritePolynomial(ExactFraction.Of(root.Polynomial), root.Unknown);
-        return new([..solution.Values.Select(value => workspace.Writer.WritePolynomial(value, root.Unknown))], [])
+        return new([..solution.Values.Select(value => this.Write(value, root.Unknown))], [])
         {
             Roots = new(unknown, polynomial, this.NumbersOf(solution, root, polynomial, unknown, number)),
         };
+    }
+
+    /// <summary>
+    /// Writes a polynomial with one denominator below all of its terms, which keeps it short and quick to check.
+    /// </summary>
+    private Entity Write(ExactFraction value, int unknown)
+    {
+        var numerator = workspace.Writer.WritePolynomial(ExactFraction.Of(value.Numerator), unknown);
+        return value.Denominator.IsOne ? numerator : numerator / this.arithmetic.Writer.Write(value.Denominator);
     }
 
     private IReadOnlyList<IReadOnlyList<Entity.Number.Complex>> NumbersOf(PolynomialSolution solution, UnknownRoot root, Entity polynomial, Entity.Variable unknown, int number)
@@ -79,19 +86,27 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
             return [];
         }
 
-        Entity[][] coefficients = [..solution.Values.Select(value => value.Numerator.CoefficientsOf(root.Unknown).Select(coefficient => this.arithmetic.Writer.Write(this.arithmetic.Fractions.Of(coefficient, value.Denominator))).ToArray())];
-        return [..roots.Select(value => (IReadOnlyList<Entity.Number.Complex>)[..coefficients.Select((powers, position) => position == root.Unknown ? value : powers.Length == 0 ? Entity.Number.Integer.Zero : RootRefinement.ValueAt(powers, value))])];
+        IReadOnlyList<Entity.Number.Complex>?[] coefficients = [..solution.Values.Select((value, position) => position == root.Unknown || value.IsZero ? null : this.CoefficientsOf(value, root.Unknown))];
+        return [..roots.Select(value => (IReadOnlyList<Entity.Number.Complex>)[..coefficients.Select((powers, position) => position == root.Unknown ? value : powers is null ? Entity.Number.Integer.Zero : RootRefinement.ValueAt(powers, value))])];
     }
+
+    /// <summary>
+    /// The numbers a value consists of, which is a polynomial of a root.
+    /// </summary>
+    private IReadOnlyList<Entity.Number.Complex> CoefficientsOf(ExactFraction value, int unknown) =>
+        RootRefinement.NumbersOf([..value.Numerator.CoefficientsOf(unknown).Select(coefficient => this.arithmetic.Writer.Write(this.arithmetic.Fractions.Of(coefficient, value.Denominator)))], token) ?? throw new MathComputationException("The digits of the decimals stay uncertain, since the terms of a solution nearly cancel.");
 
     /// <summary>
     /// Puts solutions into their order: by the first unknown, then by the second one, and so on.
     /// </summary>
-    private IEnumerable<SystemSolution> Sort(IEnumerable<SystemSolution> solutions)
+    private IEnumerable<SystemSolution> Sort(IReadOnlyList<SystemSolution> solutions)
     {
+        var numbers = solutions.SelectMany(solution => solution.Values).Distinct().ToDictionary(value => value, value => NumericEvaluator.EvaluateAt(value, PRECISION));
+
         // The real parts of two conjugates may differ by their rounding:
         var context = EContext.ForPrecision(PRECISION / 2);
         return Enumerable.Range(0, system.Unknowns.Count).Aggregate(
-            solutions.Select(solution => KeyValuePair.Create(solution, solution.Values.Select(value => NumericEvaluator.EvaluateAt(value, PRECISION)).ToArray())).OrderBy(_ => 0),
+            solutions.Select(solution => KeyValuePair.Create(solution, solution.Values.Select(value => numbers[value]).ToArray())).OrderBy(_ => 0),
             (ordered, unknown) => ordered.ThenBy(pair => pair.Value[unknown].RealPart.EDecimal.RoundToPrecision(context)).ThenBy(pair => pair.Value[unknown].ImaginaryPart.EDecimal.RoundToPrecision(context)),
             ordered => ordered.Select(pair => pair.Key));
     }
