@@ -19,7 +19,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <param name="result">The result.</param>
 /// <param name="origins">The stored results which this one was computed from. It holds only where they do, and counts as checked no further than they were.</param>
 /// <param name="issues">What the model has to know about the result.</param>
-internal sealed class LinearAlgebraAnswer(string operationName, JsonObject question, VectorResult result, IReadOnlyList<StoredResultOrigin> origins, IReadOnlyList<string> issues)
+internal sealed class LinearAlgebraAnswer(string operationName, JsonObject question, LinearAlgebraResult result, IReadOnlyList<StoredResultOrigin> origins, IReadOnlyList<string> issues)
 {
     private const string CONDITION_NAME = "The condition of the result";
 
@@ -85,7 +85,7 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
 
         if (result.Decimals.Count > 0)
         {
-            if (result.Value is Entity.Matrix)
+            if (result.Shape is LinearAlgebraShape.VECTOR)
                 json["decimals"] = new JsonArray([..(isRounded ? result.RoundedDecimals : result.Decimals).Select(text => JsonValue.Create(text))]);
             else
                 json["decimal"] = result.Decimals[0];

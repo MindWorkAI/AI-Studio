@@ -3,13 +3,13 @@ using AngouriMath;
 namespace AIStudio.Tools.Mathematics;
 
 /// <summary>
-/// The result of a computation with vectors, exact and with its decimals.
+/// The result of a computation with vectors or matrices, exact and with its decimals.
 /// </summary>
-/// <param name="Value">The exact result: a vector or a single expression.</param>
-/// <param name="Text">The exact result in plain syntax.</param>
-/// <param name="Latex">The exact result as LaTeX.</param>
+/// <param name="Shape">Whether the result is a number, a vector, or a matrix.</param>
+/// <param name="Text">The exact result in plain syntax; null for a matrix which is too long to be written as a whole, and when there is no value.</param>
+/// <param name="Latex">The exact result as LaTeX; null in the same cases, each for its own length.</param>
 /// <param name="Verification">How far the result was checked.</param>
-public sealed record VectorResult(Entity Value, string Text, string Latex, SymbolicVerification Verification)
+public sealed record LinearAlgebraResult(LinearAlgebraShape Shape, string? Text, string? Latex, SymbolicVerification Verification)
 {
     /// <summary>
     /// Where the result holds; null when it holds everywhere, or when nothing is known about it.
@@ -17,12 +17,17 @@ public sealed record VectorResult(Entity Value, string Text, string Latex, Symbo
     public Entity? Condition { get; init; }
 
     /// <summary>
-    /// The exact entries of a vector; empty for a single expression.
+    /// The exact entries of a vector, or those of a matrix, row by row; empty for a single expression.
     /// </summary>
     public IReadOnlyList<Entity> Entries { get; init; } = [];
 
     /// <summary>
-    /// The decimals of the result, one for each entry of a vector; empty when the result has variables or no decimals.
+    /// The number of columns of a matrix; 1 for a vector.
+    /// </summary>
+    public int ColumnCount { get; init; } = 1;
+
+    /// <summary>
+    /// The decimals of the result, one for each of its entries; empty when the result has variables or no decimals.
     /// </summary>
     public IReadOnlyList<string> Decimals { get; init; } = [];
 

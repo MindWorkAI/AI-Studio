@@ -25,7 +25,7 @@ public sealed class VectorAlgebraTests
     /// <summary>
     /// Reads vectors whose entries are separated by semicolons, and computes with them.
     /// </summary>
-    private async Task<VectorResult> Compute(Func<VectorAlgebra, IReadOnlyList<Entity>[], VectorResult> compute, params string[] vectors) => await SERVICE.ComputeAsync(token =>
+    private async Task<LinearAlgebraResult> Compute(Func<VectorAlgebra, IReadOnlyList<Entity>[], LinearAlgebraResult> compute, params string[] vectors) => await SERVICE.ComputeAsync(token =>
     {
         IReadOnlyList<Entity>[] read = [..vectors.Select(vector => (IReadOnlyList<Entity>)[..vector.Split(';').Select(entry => VectorEntryReader.Read(entry, "vectors"))])];
         var realEntryTest = new RealEntryTest(new(), NullLogger.Instance, token);
@@ -33,7 +33,7 @@ public sealed class VectorAlgebraTests
         return compute(new(domain, this.issues, NullLogger.Instance, token), read);
     });
 
-    private async Task<string> Refusal(Func<VectorAlgebra, IReadOnlyList<Entity>[], VectorResult> compute, params string[] vectors) => (await Assert.ThrowsAsync<MathComputationException>(() => this.Compute(compute, vectors)))!.Message;
+    private async Task<string> Refusal(Func<VectorAlgebra, IReadOnlyList<Entity>[], LinearAlgebraResult> compute, params string[] vectors) => (await Assert.ThrowsAsync<MathComputationException>(() => this.Compute(compute, vectors)))!.Message;
 
     private static string Entries(int count, Func<int, string> entry) => string.Join(';', Enumerable.Range(1, count).Select(entry));
 

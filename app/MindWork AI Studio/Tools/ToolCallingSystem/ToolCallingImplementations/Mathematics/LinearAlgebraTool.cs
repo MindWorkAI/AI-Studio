@@ -331,7 +331,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         return new(operationName, question, Compute(request, new VectorAlgebra(domain, issues, logger, token), vectors, coefficients), [..request.Vectors.Select(vector => vector.Origin).OfType<StoredResultOrigin>().Distinct()], issues);
     }
 
-    private static VectorResult Compute(LinearAlgebraRequest request, VectorAlgebra algebra, IReadOnlyList<Entity>[] vectors, Entity[] coefficients) => request.Operation switch
+    private static LinearAlgebraResult Compute(LinearAlgebraRequest request, VectorAlgebra algebra, IReadOnlyList<Entity>[] vectors, Entity[] coefficients) => request.Operation switch
     {
         LinearAlgebraOperation.ADD_VECTORS => algebra.Add(vectors),
         LinearAlgebraOperation.SUBTRACT_VECTORS => algebra.Subtract(vectors[0], vectors[1]),

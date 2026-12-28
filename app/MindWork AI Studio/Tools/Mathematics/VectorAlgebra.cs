@@ -59,7 +59,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// </summary>
     /// <param name="vectors">The vectors.</param>
     /// <returns>The sum.</returns>
-    public VectorResult Add(IReadOnlyList<IReadOnlyList<Entity>> vectors) => this.VectorOf([..Enumerable.Range(0, vectors[0].Count).Select(index => vectors.Select(vector => vector[index]).Aggregate((sum, entry) => sum + entry))]);
+    public LinearAlgebraResult Add(IReadOnlyList<IReadOnlyList<Entity>> vectors) => this.VectorOf([..Enumerable.Range(0, vectors[0].Count).Select(index => vectors.Select(vector => vector[index]).Aggregate((sum, entry) => sum + entry))]);
 
     /// <summary>
     /// Subtracts one vector from another one of the same length.
@@ -67,7 +67,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="first">The vector to subtract from.</param>
     /// <param name="second">The vector which is subtracted.</param>
     /// <returns>The difference.</returns>
-    public VectorResult Subtract(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second) => this.VectorOf(DifferenceOf(first, second));
+    public LinearAlgebraResult Subtract(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second) => this.VectorOf(DifferenceOf(first, second));
 
     /// <summary>
     /// Adds up multiples of vectors of the same length.
@@ -75,7 +75,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="coefficients">One coefficient for each vector.</param>
     /// <param name="vectors">The vectors; a single one is scaled.</param>
     /// <returns>The linear combination.</returns>
-    public VectorResult Combine(IReadOnlyList<Entity> coefficients, IReadOnlyList<IReadOnlyList<Entity>> vectors) => this.VectorOf([..Enumerable.Range(0, vectors[0].Count).Select(index => vectors.Select((vector, number) => coefficients[number] * vector[index]).Aggregate((sum, product) => sum + product))]);
+    public LinearAlgebraResult Combine(IReadOnlyList<Entity> coefficients, IReadOnlyList<IReadOnlyList<Entity>> vectors) => this.VectorOf([..Enumerable.Range(0, vectors[0].Count).Select(index => vectors.Select((vector, number) => coefficients[number] * vector[index]).Aggregate((sum, product) => sum + product))]);
 
     /// <summary>
     /// Multiplies two vectors of the same length to a number.
@@ -83,7 +83,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="first">One vector.</param>
     /// <param name="second">The other vector.</param>
     /// <returns>The dot product.</returns>
-    public VectorResult Dot(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second) => this.NumberOf(DotOf(first, second));
+    public LinearAlgebraResult Dot(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second) => this.NumberOf(DotOf(first, second));
 
     /// <summary>
     /// Multiplies two vectors with three entries to a vector perpendicular to both.
@@ -91,7 +91,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="first">One vector.</param>
     /// <param name="second">The other vector.</param>
     /// <returns>The cross product.</returns>
-    public VectorResult Cross(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second)
+    public LinearAlgebraResult Cross(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second)
     {
         Entity[] raw =
         [
@@ -111,7 +111,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="vector">The vector.</param>
     /// <param name="norm">How the length is measured.</param>
     /// <returns>The length.</returns>
-    public VectorResult Norm(IReadOnlyList<Entity> vector, VectorNorm norm) => norm switch
+    public LinearAlgebraResult Norm(IReadOnlyList<Entity> vector, VectorNorm norm) => norm switch
     {
         VectorNorm.MANHATTAN => this.NumberOf(SumOf(vector.Select(AbsoluteValueOf))),
         VectorNorm.MAXIMUM => this.MaximumOf([..vector.Select(AbsoluteValueOf)]),
@@ -125,7 +125,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="second">The other vector.</param>
     /// <param name="norm">How the length is measured.</param>
     /// <returns>The distance.</returns>
-    public VectorResult Distance(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second, VectorNorm norm) => this.Norm(DifferenceOf(first, second), norm);
+    public LinearAlgebraResult Distance(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second, VectorNorm norm) => this.Norm(DifferenceOf(first, second), norm);
 
     /// <summary>
     /// The vector of length 1 with the same direction.
@@ -133,7 +133,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="vector">The vector.</param>
     /// <returns>The normalized vector.</returns>
     /// <exception cref="MathComputationException">Every entry of the vector is 0.</exception>
-    public VectorResult Normalize(IReadOnlyList<Entity> vector)
+    public LinearAlgebraResult Normalize(IReadOnlyList<Entity> vector)
     {
         RefuseZeroVector(vector, "vector 1", "a zero vector has no direction");
         var square = this.SquareOf(vector);
@@ -149,7 +149,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="second">The vector it is projected onto.</param>
     /// <returns>The projection.</returns>
     /// <exception cref="MathComputationException">Every entry of the second vector is 0.</exception>
-    public VectorResult Project(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second)
+    public LinearAlgebraResult Project(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second)
     {
         RefuseZeroVector(second, "vector 2", "nothing can be projected onto a zero vector");
         var square = this.SquareOf(second);
@@ -171,7 +171,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="second">The other vector.</param>
     /// <returns>The angle in radians, and in degrees when it has decimals.</returns>
     /// <exception cref="MathComputationException">Every entry of one of the vectors is 0.</exception>
-    public VectorResult Angle(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second)
+    public LinearAlgebraResult Angle(IReadOnlyList<Entity> first, IReadOnlyList<Entity> second)
     {
         RefuseZeroVector(first, "vector 1", "a zero vector has no direction");
         RefuseZeroVector(second, "vector 2", "a zero vector has no direction");
@@ -239,7 +239,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <param name="exact">The exact form.</param>
     /// <param name="verification">What the check found.</param>
     /// <param name="number">The form which the decimals come from.</param>
-    private VectorResult AngleOf(Entity exact, SymbolicVerification verification, Entity number)
+    private LinearAlgebraResult AngleOf(Entity exact, SymbolicVerification verification, Entity number)
     {
         var result = this.Written(exact, verification);
         var value = NumericEvaluator.Evaluate(number, ResultDecimals.DIGITS, token);
@@ -271,7 +271,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// AngouriMath leaves the maximum of two roots open, see AngouriMathVectorBehaviorTests, so their decimals decide.
     /// With variables, the maximum of all of them is the answer.
     /// </remarks>
-    private VectorResult MaximumOf(IReadOnlyList<Entity> values)
+    private LinearAlgebraResult MaximumOf(IReadOnlyList<Entity> values)
     {
         RefuseLargeResult(values);
         Entity[] numbers = [..values.Where(value => !MathVariables.HasAny(value))];
@@ -285,7 +285,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// </summary>
     /// <param name="raw">The expression as the definition gives it.</param>
     /// <param name="verification">How far the way to that expression was checked.</param>
-    private VectorResult NumberOf(Entity raw, SymbolicVerification verification = SymbolicVerification.PROVED)
+    private LinearAlgebraResult NumberOf(Entity raw, SymbolicVerification verification = SymbolicVerification.PROVED)
     {
         RefuseLargeResult([raw]);
         var result = this.Simplify(raw);
@@ -302,7 +302,7 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// </summary>
     /// <param name="raw">The entries as the definition gives them.</param>
     /// <param name="property">Checks the property which defines the result, or null when the entries are the definition.</param>
-    private VectorResult VectorOf(IReadOnlyList<Entity> raw, Func<IReadOnlyList<Entity>, SymbolicVerification>? property = null)
+    private LinearAlgebraResult VectorOf(IReadOnlyList<Entity> raw, Func<IReadOnlyList<Entity>, SymbolicVerification>? property = null)
     {
         RefuseLargeResult(raw);
         Entity[] result = [..raw.Select(this.Simplify)];
@@ -333,16 +333,16 @@ public sealed class VectorAlgebra(Domain domain, List<string> issues, ILogger lo
     /// <summary>
     /// Writes a result, whose length is thereby checked before anything is proved about it.
     /// </summary>
-    private VectorResult Written(Entity value, SymbolicVerification verification)
+    private LinearAlgebraResult Written(Entity value, SymbolicVerification verification)
     {
         if (this.simplifier.LeftUnsimplified)
             issues.Add("Parts of the result were computed, but not simplified, since they are too large.");
 
         var condition = this.simplifier.Conditions.Distinct().Where(condition => !this.IsExcluded(condition)).Aggregate((Entity?)null, (all, one) => all is null ? one : new Entity.Andf(all, one))?.InnerSimplified;
-        return new(value, MathFormatting.ToText(value, "The result"), MathFormatting.ToLatex(value, "The LaTeX of the result"), verification) { Condition = condition is null or Entity.Boolean ? null : condition };
+        return new(value is Entity.Matrix ? LinearAlgebraShape.VECTOR : LinearAlgebraShape.NUMBER, MathFormatting.ToText(value, "The result"), MathFormatting.ToLatex(value, "The LaTeX of the result"), verification) { Condition = condition is null or Entity.Boolean ? null : condition };
     }
 
-    private VectorResult WithDecimals(VectorResult result, IReadOnlyList<Entity> values)
+    private LinearAlgebraResult WithDecimals(LinearAlgebraResult result, IReadOnlyList<Entity> values)
     {
         if (values.Any(MathVariables.HasAny))
             return result;
