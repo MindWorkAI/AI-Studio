@@ -57,4 +57,16 @@ public sealed class ExactArithmetic
     /// Reads expressions.
     /// </summary>
     public ExactReader Reader { get; }
+
+    /// <summary>
+    /// Whether everything known about the values so far is certain, and nothing rests on digits.
+    /// </summary>
+    public bool IsCertain => this.ZeroTest.IsCertain && this.Reader.IsCertain;
+
+    /// <summary>
+    /// Whether the value of a polynomial depends on variables.
+    /// </summary>
+    /// <param name="value">The polynomial.</param>
+    /// <returns>True, when there is a variable or a formula with variables among its unknowns.</returns>
+    public bool DependsOnVariables(ExactPolynomial value) => value.Unknowns.Any(unknown => this.Ring.Unknowns[unknown].Kind is ExactUnknownKind.VARIABLE or ExactUnknownKind.FUNCTION);
 }

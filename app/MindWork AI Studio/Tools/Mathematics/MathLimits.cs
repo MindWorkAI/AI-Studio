@@ -249,6 +249,15 @@ public static class MathLimits
     public const int MAX_MATRIX_STEPS = 1_000_000;
 
     /// <summary>
+    /// The most digits which the numbers of a computation with matrices may get, see MatrixElimination.
+    /// </summary>
+    /// <remarks>
+    /// The digits of the result cost the time, not the length of the entries: on a Mac, inverting 20 rows of integers with
+    /// 250 digits, whose determinant has 5,000, takes 1.9 seconds, and with 500 digits 5.9.
+    /// </remarks>
+    public const int MAX_MATRIX_DIGITS = 5_000;
+
+    /// <summary>
     /// The largest exponent of a power within an entry of a matrix, see ExactReader.
     /// </summary>
     public const int MAX_MATRIX_ENTRY_EXPONENT = 10_000;

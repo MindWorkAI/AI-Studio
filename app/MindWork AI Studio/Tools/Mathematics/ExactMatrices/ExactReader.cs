@@ -52,6 +52,11 @@ public sealed class ExactReader(ExactRing ring, ExactFractions fractions, ExactW
     public IReadOnlyList<ExactPolynomial> Divisors => this.divisors;
 
     /// <summary>
+    /// Whether every entry so far is certain to be what it was read as. Taking 2 for e^(ln(2)) rests on digits.
+    /// </summary>
+    public bool IsCertain { get; private set; } = true;
+
+    /// <summary>
     /// Reads an entry.
     /// </summary>
     /// <param name="expression">The entry.</param>
@@ -238,7 +243,11 @@ public sealed class ExactReader(ExactRing ring, ExactFractions fractions, ExactW
         if (number is Entity.TrigonometricFunction && number.DirectChildren is [var angle] && this.MultipleOf(MathS.pi, 0, angle) is { } multiple && multiple.Denominator.Integer <= MAX_DENOMINATOR_OF_ANGLE)
             return NumericCheck.AreEqual(number, simplified) is NumericCheckOutcome.PASSED;
 
-        return doubtfulValues.HasLeft && NumericEvaluator.IsZero(number - simplified, doubtfulValues);
+        if (!doubtfulValues.HasLeft || !NumericEvaluator.IsZero(number - simplified, doubtfulValues))
+            return false;
+
+        this.IsCertain = false;
+        return true;
     }
 
     /// <summary>
