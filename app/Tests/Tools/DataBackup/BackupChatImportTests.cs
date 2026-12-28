@@ -372,7 +372,7 @@ public sealed class BackupChatImportTests
     }
 
     private static async Task<StoredCalculationResult> StoreResultAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(
-        new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, 1, 1, null, null, [new() { Exact = ["1/3"] }]),
+        new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 1, 1, null, null, [new() { Exact = ["1/3"] }]),
         CancellationToken.None))!;
 
     /// <summary>

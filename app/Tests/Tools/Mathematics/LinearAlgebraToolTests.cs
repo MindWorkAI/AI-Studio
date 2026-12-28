@@ -121,9 +121,9 @@ public sealed class LinearAlgebraToolTests
         }
     }
 
-    [TestCase("""{"operation": "add", "vectors": [["1", "1", "0"], ["1/3", 0.1, "2"], ["1", "1", "1"]]}""", "[7/3, 21/10, 3]")]
-    [TestCase("""{"operation": "subtract", "vectors": [["5", "1"], ["3", "4"]]}""", "[2, -3]")]
-    [TestCase("""{"operation": "scale", "vectors": [["2", "-4"]], "coefficients": ["1/2"]}""", "[1, -2]")]
+    [TestCase("""{"operation": "add_vectors", "vectors": [["1", "1", "0"], ["1/3", 0.1, "2"], ["1", "1", "1"]]}""", "[7/3, 21/10, 3]")]
+    [TestCase("""{"operation": "subtract_vectors", "vectors": [["5", "1"], ["3", "4"]]}""", "[2, -3]")]
+    [TestCase("""{"operation": "scale_vector", "vectors": [["2", "-4"]], "coefficients": ["1/2"]}""", "[1, -2]")]
     [TestCase("""{"operation": "linear_combination", "vectors": [["1", "0"], ["1", "1"]], "coefficients": ["2", "-1"]}""", "[1, -1]")]
     [TestCase("""{"operation": "dot", "vectors": [["1", "2", "3"], ["4", "5", "6"]]}""", "32")]
     [TestCase("""{"operation": "norm", "vectors": [["3", "-4"]]}""", "5")]
@@ -145,7 +145,7 @@ public sealed class LinearAlgebraToolTests
     [Test]
     public async Task ShowsTheCoefficientsAndTheNormItUsed()
     {
-        var scaled = await Execute("""{"operation": "scale", "vectors": [["x", "1"]], "coefficients": [2]}""");
+        var scaled = await Execute("""{"operation": "scale_vector", "vectors": [["x", "1"]], "coefficients": [2]}""");
         var length = await Execute("""{"operation": "norm", "vectors": [["1", "1"]]}""");
         using (Assert.EnterMultipleScope())
         {
@@ -167,8 +167,8 @@ public sealed class LinearAlgebraToolTests
         }
     }
 
-    [TestCase("add", "[2 + i, 0]")]
-    [TestCase("subtract", "[i, 2]")]
+    [TestCase("add_vectors", "[2 + i, 0]")]
+    [TestCase("subtract_vectors", "[i, 2]")]
     public async Task ComplexEntriesAreTakenWhereNoLengthMatters(string operation, string expected)
     {
         var result = await Execute($$"""{"operation": "{{operation}}", "vectors": [["1 + i", "1"], ["1", "-1"]]}""");
@@ -195,26 +195,26 @@ public sealed class LinearAlgebraToolTests
         Assert.That(await Refusal($$"""{"operation": "{{operation}}", "vectors": [["sqrt(-2) * x", "2"]]}"""), Does.StartWith("Entry 1 of vector 1 is ").And.Contain($"the operation '{operation}' takes real numbers only"));
     }
 
-    [TestCase("""{"operation": "add", "vectors": [["1", "2"], ["3", "2x"]]}""", "Argument 'vectors, entry 2 of vector 2' ")]
-    [TestCase("""{"operation": "scale", "vectors": [["1"]], "coefficients": ["x = 1"]}""", "Argument 'coefficients, entry 1' ")]
+    [TestCase("""{"operation": "add_vectors", "vectors": [["1", "2"], ["3", "2x"]]}""", "Argument 'vectors, entry 2 of vector 2' ")]
+    [TestCase("""{"operation": "scale_vector", "vectors": [["1"]], "coefficients": ["x = 1"]}""", "Argument 'coefficients, entry 1' ")]
     [TestCase("""{"operation": "norm", "vectors": [["1", ""]]}""", "Argument 'vectors, entry 2 of vector 1' is empty.")]
     public async Task ARefusalNamesTheEntry(string arguments, string expected)
     {
         Assert.That(await Refusal(arguments), Does.StartWith(expected));
     }
 
-    [TestCase("""{"operation": "transpose", "vectors": [["1"]]}""", "Argument 'operation' must be one of add, subtract, scale, linear_combination, dot, cross, norm, normalize, distance, angle, project, but was \"transpose\".")]
+    [TestCase("""{"operation": "transpose", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, but was \"transpose\".")]
     [TestCase("""{"operation": "norm"}""", "Missing required argument 'vectors'.")]
     [TestCase("""{"operation": "norm", "vectors": []}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 0.")]
     [TestCase("""{"operation": "norm", "vectors": [["1"], ["2"]]}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 2.")]
-    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "The operation 'add' takes at least two vectors, but argument 'vectors' has 1.")]
+    [TestCase("""{"operation": "add_vectors", "vectors": [["1"]]}""", "The operation 'add_vectors' takes at least two vectors, but argument 'vectors' has 1.")]
     [TestCase("""{"operation": "linear_combination", "vectors": [], "coefficients": []}""", "The operation 'linear_combination' takes at least one vector, but argument 'vectors' has 0.")]
     [TestCase("""{"operation": "dot", "vectors": [["1"], ["1"], ["1"]]}""", "The operation 'dot' takes exactly two vectors, but argument 'vectors' has 3.")]
     [TestCase("""{"operation": "dot", "vectors": [["1", "2"], ["1"]]}""", "All vectors must have the same number of entries, but vector 1 has 2 and vector 2 has 1.")]
     [TestCase("""{"operation": "dot", "vectors": [["1"], []]}""", "Vector 2 has no entries.")]
     [TestCase("""{"operation": "cross", "vectors": [["1", "2"], ["3", "4"]]}""", "A cross product takes vectors with exactly 3 entries, but vector 1 has 2.")]
-    [TestCase("""{"operation": "scale", "vectors": [["1"]]}""", "Argument 'coefficients' is required for the operation 'scale': it names the numbers the vectors are multiplied by.")]
-    [TestCase("""{"operation": "scale", "vectors": [["1"]], "coefficients": ["1", "2"]}""", "The operation 'scale' takes one coefficient for each vector, but argument 'coefficients' has 2 and argument 'vectors' has 1.")]
+    [TestCase("""{"operation": "scale_vector", "vectors": [["1"]]}""", "Argument 'coefficients' is required for the operation 'scale_vector': it names the numbers the vectors are multiplied by.")]
+    [TestCase("""{"operation": "scale_vector", "vectors": [["1"]], "coefficients": ["1", "2"]}""", "The operation 'scale_vector' takes one coefficient for each vector, but argument 'coefficients' has 2 and argument 'vectors' has 1.")]
     [TestCase("""{"operation": "linear_combination", "vectors": [["1"], ["2"]], "coefficients": ["1"]}""", "The operation 'linear_combination' takes one coefficient for each vector, but argument 'coefficients' has 1 and argument 'vectors' has 2.")]
     [TestCase("""{"operation": "dot", "vectors": [["1"], ["2"]], "coefficients": ["1"]}""", "Argument 'coefficients' is not used by the operation 'dot'. Leave it out.")]
     [TestCase("""{"operation": "normalize", "vectors": [["1"]], "norm_type": "maximum"}""", "Argument 'norm_type' is not used by the operation 'normalize'. Leave it out.")]
@@ -233,7 +233,7 @@ public sealed class LinearAlgebraToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(RequestRefusal($$"""{"operation": "norm", "vectors": [{{longVector}}]}"""), Is.EqualTo("Vector 1 has 101 entries, but a vector has at most 100."));
-            Assert.That(RequestRefusal($$"""{"operation": "add", "vectors": {{manyVectors}}}"""), Is.EqualTo("Argument 'vectors' has 21 vectors, but one call takes at most 20."));
+            Assert.That(RequestRefusal($$"""{"operation": "add_vectors", "vectors": {{manyVectors}}}"""), Is.EqualTo("Argument 'vectors' has 21 vectors, but one call takes at most 20."));
             Assert.That(RequestRefusal($$"""{"operation": "norm", "vectors": [{{Entries(MathLimits.MAX_VECTOR_LENGTH, $"\"{longEntry}\"")}}]}"""), Is.EqualTo("All entries and coefficients together have 20,100 characters, but at most 20,000 are read."));
         }
     }
@@ -258,7 +258,7 @@ public sealed class LinearAlgebraToolTests
         using var place = new TemporaryResultPlace();
         var entries = string.Join(',', Enumerable.Range(1, 26).Select(number => string.Create(CultureInfo.InvariantCulture, $"\"sqrt({number})\"")));
 
-        var result = await Run($$"""{"operation": "scale", "vectors": [[{{entries}}]], "coefficients": ["1/3"]}""", place.Store);
+        var result = await Run($$"""{"operation": "scale_vector", "vectors": [[{{entries}}]], "coefficients": ["1/3"]}""", place.Store);
 
         var json = (JsonObject)result.JsonContent!;
         var stored = result.StoredResults.Single();
@@ -272,7 +272,7 @@ public sealed class LinearAlgebraToolTests
             Assert.That(Texts(json, "decimals").Take(4), Is.EqualTo(new[] { "0.3333", "0.4714", "0.5774", "0.6667" }));
             Assert.That(json["digits"]!.GetValue<int>(), Is.EqualTo(4));
 
-            Assert.That(stored, Is.EqualTo(new StoredCalculationResult { Id = "r1", ToolCallId = "call-1", Name = "result", ToolId = "linear_algebra", Operation = "scale", Kind = CalculationResultKind.VECTOR, RowCount = 26, ColumnCount = 1 }));
+            Assert.That(stored, Is.EqualTo(new StoredCalculationResult { Id = "r1", ToolCallId = "call-1", Name = "result", ToolId = "linear_algebra", Operation = "scale_vector", Kind = CalculationResultKind.VECTOR, RowCount = 26, ColumnCount = 1 }));
             Assert.That(reader.Header.Digits, Is.EqualTo(15));
             Assert.That(rows, Has.Count.EqualTo(26));
             Assert.That(rows[1].Exact, Is.EqualTo(new[] { "sqrt(2) / 3" }));
@@ -285,7 +285,7 @@ public sealed class LinearAlgebraToolTests
     {
         using var place = new TemporaryResultPlace();
 
-        var result = await Run($$"""{"operation": "scale", "vectors": [{{Entries(25, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
+        var result = await Run($$"""{"operation": "scale_vector", "vectors": [{{Entries(25, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
 
         var json = (JsonObject)result.JsonContent!;
         using (Assert.EnterMultipleScope())
@@ -304,7 +304,7 @@ public sealed class LinearAlgebraToolTests
     {
         using var place = new TemporaryResultPlace();
 
-        var result = await Run($$"""{"operation": "scale", "vectors": [{{Entries(26, $"\"{entry}\"")}}], "coefficients": ["1"]}""", place.Store);
+        var result = await Run($$"""{"operation": "scale_vector", "vectors": [{{Entries(26, $"\"{entry}\"")}}], "coefficients": ["1"]}""", place.Store);
 
         var json = (JsonObject)result.JsonContent!;
         using (Assert.EnterMultipleScope())
@@ -344,7 +344,7 @@ public sealed class LinearAlgebraToolTests
     [Test]
     public async Task ALongResultWithoutAStoreKeepsAllDigits()
     {
-        var json = await Execute($$"""{"operation": "scale", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""");
+        var json = await Execute($$"""{"operation": "scale_vector", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(json.ContainsKey("stored_result"), Is.False);
@@ -360,7 +360,7 @@ public sealed class LinearAlgebraToolTests
         using var place = new TemporaryResultPlace();
         place.LastNumber = ulong.MaxValue;
 
-        var result = await Run($$"""{"operation": "scale", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
+        var result = await Run($$"""{"operation": "scale_vector", "vectors": [{{Entries(26, "\"1/3\"")}}], "coefficients": ["1"]}""", place.Store);
 
         var json = (JsonObject)result.JsonContent!;
         using (Assert.EnterMultipleScope())

@@ -17,7 +17,7 @@ public sealed class CalculationResultFileTests
         Id = "r1",
         Name = "result",
         Tool = "linear_algebra",
-        Operation = "scale",
+        Operation = "scale_vector",
         Created = new DateTimeOffset(2026, 12, 27, 10, 15, 0, TimeSpan.Zero),
         Kind = CalculationResultKind.VECTOR,
         RowCount = 2,
@@ -38,7 +38,7 @@ public sealed class CalculationResultFileTests
                                          "id": "r1",
                                          "name": "result",
                                          "tool": "linear_algebra",
-                                         "operation": "scale",
+                                         "operation": "scale_vector",
                                          "created": "2026-12-27T10:15:00+00:00",
                                          "kind": "vector",
                                          "rowCount": 2,
@@ -201,7 +201,7 @@ public sealed class CalculationResultFileTests
     /// </summary>
     [TestCase("[\"1/3\"]", "[\"{0}\"]", TestName = "Refuses an endless exact entry")]
     [TestCase("[\"0.333333333333333\"]", "[\"{0}\"]", TestName = "Refuses an endless decimal")]
-    [TestCase("\"operation\": \"scale\"", "\"operation\": \"{0}\"", TestName = "Refuses an endless operation")]
+    [TestCase("\"operation\": \"scale_vector\"", "\"operation\": \"{0}\"", TestName = "Refuses an endless operation")]
     public Task AFileWithAnEndlessTextIsRefused(string original, string replacement) => this.ADamagedFileIsRefused(original, replacement.Replace("{0}", new('1', CalculationResultLimits.MAX_TEXT_LENGTH + 1), StringComparison.Ordinal));
 
     [Test]
@@ -227,7 +227,7 @@ public sealed class CalculationResultFileTests
     public async Task AFileWithInvalidBytesIsRefused()
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes(VECTOR_FILE);
-        bytes[VECTOR_FILE.IndexOf("scale", StringComparison.Ordinal)] = 0xFF;
+        bytes[VECTOR_FILE.IndexOf("scale_vector", StringComparison.Ordinal)] = 0xFF;
         await File.WriteAllBytesAsync(this.FilePath, bytes);
 
         await this.AssertRefusedAsync(CalculationResultIssue.UNREADABLE);

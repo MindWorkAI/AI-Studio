@@ -31,7 +31,7 @@ public sealed class StoredResultsLoopTests : ToolRegistryTestBase
 
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
-    private static readonly string LONG_VECTOR = $$"""{"operation": "scale", "vectors": [[{{string.Join(',', Enumerable.Range(1, 30).Select(number => string.Create(CultureInfo.InvariantCulture, $"\"sqrt({number})\"")))}}]], "coefficients": ["1"]}""";
+    private static readonly string LONG_VECTOR = $$"""{"operation": "scale_vector", "vectors": [[{{string.Join(',', Enumerable.Range(1, 30).Select(number => string.Create(CultureInfo.InvariantCulture, $"\"sqrt({number})\"")))}}]], "coefficients": ["1"]}""";
 
     private FakeRuntime runtime = null!;
 

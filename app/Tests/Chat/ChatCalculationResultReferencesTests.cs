@@ -193,7 +193,7 @@ public sealed class ChatCalculationResultReferencesTests
         ToolCallId = $"call-{id}",
         Name = "result",
         ToolId = "linear_algebra",
-        Operation = "scale",
+        Operation = "scale_vector",
         Kind = CalculationResultKind.VECTOR,
         RowCount = 40,
         ColumnCount = 1,

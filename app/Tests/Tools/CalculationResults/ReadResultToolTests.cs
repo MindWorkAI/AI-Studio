@@ -77,7 +77,7 @@ public sealed class ReadResultToolTests
     [Test]
     public async Task AMissingValueIsNullAndAMissingFormIsLeftOut()
     {
-        await this.place.AddAsync(new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, 2, 1, 15, null, [new() { Decimals = ["1.5"] }, new() { Decimals = [null] }]));
+        await this.place.AddAsync(new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 2, 1, 15, null, [new() { Decimals = ["1.5"] }, new() { Decimals = [null] }]));
 
         var answer = await this.ReadAsync("r1", "all");
 
@@ -325,7 +325,7 @@ public sealed class ReadResultToolTests
 
     private static CalculationResultRow Row(string exact, string? decimalText) => new() { Exact = [exact], Decimals = [decimalText] };
 
-    private static NewCalculationResult NewVector(int? digits, params CalculationResultRow[] rows) => new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, rows.Length, 1, digits, null, rows);
+    private static NewCalculationResult NewVector(int? digits, params CalculationResultRow[] rows) => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, rows.Length, 1, digits, null, rows);
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 

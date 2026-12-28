@@ -53,7 +53,7 @@ public sealed class CalculationResultStoreTests
                 ToolCallId = "call-1",
                 Name = "result",
                 ToolId = "linear_algebra",
-                Operation = "scale",
+                Operation = "scale_vector",
                 Kind = CalculationResultKind.VECTOR,
                 RowCount = 2,
                 ColumnCount = 1,
@@ -194,7 +194,7 @@ public sealed class CalculationResultStoreTests
 
     private static async Task<StoredCalculationResult> StoreAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None))!;
 
-    private static NewCalculationResult NewResult() => new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, 2, 1, 15, "not a = 0",
+    private static NewCalculationResult NewResult() => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 2, 1, 15, "not a = 0",
     [
         new() { Exact = ["sqrt(2)"], Decimals = ["1.41421356237310"] },
         new() { Exact = ["1/3"], Decimals = ["0.333333333333333"] },

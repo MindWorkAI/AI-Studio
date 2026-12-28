@@ -53,9 +53,9 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
 
     private static readonly Dictionary<string, LinearAlgebraOperation> OPERATIONS = new(StringComparer.Ordinal)
     {
-        ["add"] = LinearAlgebraOperation.ADD,
-        ["subtract"] = LinearAlgebraOperation.SUBTRACT,
-        ["scale"] = LinearAlgebraOperation.SCALE,
+        ["add_vectors"] = LinearAlgebraOperation.ADD_VECTORS,
+        ["subtract_vectors"] = LinearAlgebraOperation.SUBTRACT_VECTORS,
+        ["scale_vector"] = LinearAlgebraOperation.SCALE_VECTOR,
         ["linear_combination"] = LinearAlgebraOperation.LINEAR_COMBINATION,
         ["dot"] = LinearAlgebraOperation.DOT,
         ["cross"] = LinearAlgebraOperation.CROSS,
@@ -107,9 +107,9 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
             Name = ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID,
             DescriptionForLLM = "Compute with vectors locally: add, subtract, and scale them, take a dot product or cross product, and find a length, a distance, the angle between two vectors, or a projection. Fractions, roots, and variables stay exact, and each result is checked where possible.",
             Parameters = ToolParameterSchemaBuilder.Create()
-                .RequiredEnum(OPERATION_ARGUMENT, "What to do with the vectors. add takes two vectors or more, linear_combination one or more, scale, norm, and normalize one, and every other operation two. subtract takes the second vector from the first one, and project projects the first vector onto the second one. dot, norm, normalize, distance, angle, and project take real entries only.", OPERATION_NAMES)
+                .RequiredEnum(OPERATION_ARGUMENT, "What to do with the vectors. add_vectors takes two vectors or more, linear_combination one or more, scale_vector, norm, and normalize one, and every other operation two. subtract_vectors takes the second vector from the first one, and project projects the first vector onto the second one. dot, norm, normalize, distance, angle, and project take real entries only.", OPERATION_NAMES)
                 .RequiredStringLists(VECTORS_ARGUMENT, $"The vectors in their order. Every vector is a list of its own with one string for each entry, e.g., {EXAMPLE_VECTORS} for two vectors with three entries. All vectors have the same number of entries, at most {MathLimits.MAX_VECTOR_LENGTH}, and exactly {CROSS_PRODUCT_LENGTH} for cross. One call takes at most {MathLimits.MAX_VECTORS} vectors. An entry is a number or a formula. {CalculateTool.NUMBER_SYNTAX}. A list which holds only the ID of a stored vector, such as [\"r1\"], stands for that whole vector.")
-                .OptionalStringArray(COEFFICIENTS_ARGUMENT, "Only for scale and linear_combination, and required there: the numbers or formulas to multiply the vectors by, in the order of the vectors, i.e., one for scale and one for each vector for linear_combination.")
+                .OptionalStringArray(COEFFICIENTS_ARGUMENT, "Only for scale_vector and linear_combination, and required there: the numbers or formulas to multiply the vectors by, in the order of the vectors, i.e., one for scale_vector and one for each vector for linear_combination.")
                 .OptionalEnum(NORM_TYPE_ARGUMENT, "Only for norm and distance: how to measure the length. euclidean is the usual length, manhattan the sum of the absolute values of the entries, and maximum the largest one of them. Leave it out for euclidean.", NORM_TYPE_NAMES)
                 .Build(),
         },
@@ -148,9 +148,9 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         [
             request.Operation switch
             {
-                LinearAlgebraOperation.ADD => new(TB("The AI wants to add the vectors {0}."), [all]),
-                LinearAlgebraOperation.SUBTRACT => new(TB("The AI wants to subtract the vector '{0}' from the vector '{1}'."), [second, first]),
-                LinearAlgebraOperation.SCALE => new(TB("The AI wants to multiply the vector '{0}' by '{1}'."), [first, ToolCallValue.Of(request.Coefficients[0])]),
+                LinearAlgebraOperation.ADD_VECTORS => new(TB("The AI wants to add the vectors {0}."), [all]),
+                LinearAlgebraOperation.SUBTRACT_VECTORS => new(TB("The AI wants to subtract the vector '{0}' from the vector '{1}'."), [second, first]),
+                LinearAlgebraOperation.SCALE_VECTOR => new(TB("The AI wants to multiply the vector '{0}' by '{1}'."), [first, ToolCallValue.Of(request.Coefficients[0])]),
                 LinearAlgebraOperation.LINEAR_COMBINATION => new(TB("The AI wants to multiply the vectors {0} by the numbers {1}, in this order, and to add up the results."), [all, ToolCallValue.List(request.Coefficients)]),
                 LinearAlgebraOperation.DOT => new(TB("The AI wants to calculate the dot product of the vectors '{0}' and '{1}'."), [first, second]),
                 LinearAlgebraOperation.CROSS => new(TB("The AI wants to calculate the cross product of the vectors '{0}' and '{1}'."), [first, second]),
@@ -227,11 +227,11 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         var operationName = ToolArgumentReader.ReadRequiredChoice(arguments, OPERATION_ARGUMENT, OPERATION_NAMES);
         var operation = OPERATIONS[operationName];
         var lists = ExpressionLists.ReadRequiredLists(arguments, VECTORS_ARGUMENT, "vector", VECTOR_EXPECTATION);
-        var coefficients = ExpressionLists.ReadOptionalList(arguments, COEFFICIENTS_ARGUMENT, "for any operation but scale and linear_combination");
+        var coefficients = ExpressionLists.ReadOptionalList(arguments, COEFFICIENTS_ARGUMENT, "for any operation but scale_vector and linear_combination");
         var normType = ToolArgumentReader.ReadOptionalChoice(arguments, NORM_TYPE_ARGUMENT, NORM_TYPE_NAMES, "for the usual length, and for any operation but norm and distance");
 
         var given = new OperationArguments(operationName);
-        var takesCoefficients = operation is LinearAlgebraOperation.SCALE or LinearAlgebraOperation.LINEAR_COMBINATION;
+        var takesCoefficients = operation is LinearAlgebraOperation.SCALE_VECTOR or LinearAlgebraOperation.LINEAR_COMBINATION;
         given.RefuseUnused(COEFFICIENTS_ARGUMENT, coefficients, takesCoefficients);
         given.Require(COEFFICIENTS_ARGUMENT, coefficients, takesCoefficients, "it names the numbers the vectors are multiplied by");
         given.RefuseUnused(NORM_TYPE_ARGUMENT, normType, operation is LinearAlgebraOperation.NORM or LinearAlgebraOperation.DISTANCE);
@@ -250,9 +250,9 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     {
         var expectation = operation switch
         {
-            LinearAlgebraOperation.ADD => count >= 2 ? null : "at least two vectors",
+            LinearAlgebraOperation.ADD_VECTORS => count >= 2 ? null : "at least two vectors",
             LinearAlgebraOperation.LINEAR_COMBINATION => count >= 1 ? null : "at least one vector",
-            LinearAlgebraOperation.SCALE or LinearAlgebraOperation.NORM or LinearAlgebraOperation.NORMALIZE => count == 1 ? null : "exactly one vector",
+            LinearAlgebraOperation.SCALE_VECTOR or LinearAlgebraOperation.NORM or LinearAlgebraOperation.NORMALIZE => count == 1 ? null : "exactly one vector",
             _ => count == 2 ? null : "exactly two vectors",
         };
 
@@ -329,9 +329,9 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
 
     private static VectorResult Compute(LinearAlgebraRequest request, VectorAlgebra algebra, IReadOnlyList<Entity>[] vectors, Entity[] coefficients) => request.Operation switch
     {
-        LinearAlgebraOperation.ADD => algebra.Add(vectors),
-        LinearAlgebraOperation.SUBTRACT => algebra.Subtract(vectors[0], vectors[1]),
-        LinearAlgebraOperation.SCALE or LinearAlgebraOperation.LINEAR_COMBINATION => algebra.Combine(coefficients, vectors),
+        LinearAlgebraOperation.ADD_VECTORS => algebra.Add(vectors),
+        LinearAlgebraOperation.SUBTRACT_VECTORS => algebra.Subtract(vectors[0], vectors[1]),
+        LinearAlgebraOperation.SCALE_VECTOR or LinearAlgebraOperation.LINEAR_COMBINATION => algebra.Combine(coefficients, vectors),
         LinearAlgebraOperation.DOT => algebra.Dot(vectors[0], vectors[1]),
         LinearAlgebraOperation.CROSS => algebra.Cross(vectors[0], vectors[1]),
         LinearAlgebraOperation.NORM => algebra.Norm(vectors[0], request.Norm),

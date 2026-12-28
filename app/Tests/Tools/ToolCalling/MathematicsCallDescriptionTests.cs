@@ -60,9 +60,9 @@ public sealed class MathematicsCallDescriptionTests
     public void AnArgumentWhichTheOperationDoesNotUseIsRefusedHereAsWell() =>
         Assert.That(async () => await COMPUTE_SYMBOLICALLY.DescribeCallAsync(Arguments("""{"operation":"simplify","expression":"x","variable":"x"}"""), Context()), Throws.ArgumentException);
 
-    [TestCase("""{"operation":"add","vectors":[["1","2"],["1/3","x"],[0,1.5]]}""", "The AI wants to add the vectors [(1, 2)], [(1/3, x)], [(0, 1.5)].")]
-    [TestCase("""{"operation":"subtract","vectors":[["1","2"],["3","4"]]}""", "The AI wants to subtract the vector '[(3, 4)]' from the vector '[(1, 2)]'.")]
-    [TestCase("""{"operation":"scale","vectors":[["1","2"]],"coefficients":["1/2"]}""", "The AI wants to multiply the vector '[(1, 2)]' by '[1/2]'.")]
+    [TestCase("""{"operation":"add_vectors","vectors":[["1","2"],["1/3","x"],[0,1.5]]}""", "The AI wants to add the vectors [(1, 2)], [(1/3, x)], [(0, 1.5)].")]
+    [TestCase("""{"operation":"subtract_vectors","vectors":[["1","2"],["3","4"]]}""", "The AI wants to subtract the vector '[(3, 4)]' from the vector '[(1, 2)]'.")]
+    [TestCase("""{"operation":"scale_vector","vectors":[["1","2"]],"coefficients":["1/2"]}""", "The AI wants to multiply the vector '[(1, 2)]' by '[1/2]'.")]
     [TestCase("""{"operation":"linear_combination","vectors":[["1","2"],["3","4"]],"coefficients":["2","-1"]}""", "The AI wants to multiply the vectors [(1, 2)], [(3, 4)] by the numbers [2], [-1], in this order, and to add up the results.")]
     [TestCase("""{"operation":"dot","vectors":[["1","2"],["3","4"]]}""", "The AI wants to calculate the dot product of the vectors '[(1, 2)]' and '[(3, 4)]'.")]
     [TestCase("""{"operation":"cross","vectors":[["1","2","3"],["4","5","6"]]}""", "The AI wants to calculate the cross product of the vectors '[(1, 2, 3)]' and '[(4, 5, 6)]'.")]

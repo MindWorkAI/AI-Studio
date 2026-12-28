@@ -5,9 +5,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// </summary>
 public enum LinearAlgebraOperation
 {
-    ADD = 0,
-    SUBTRACT,
-    SCALE,
+    ADD_VECTORS = 0,
+    SUBTRACT_VECTORS,
+    SCALE_VECTOR,
     LINEAR_COMBINATION,
     DOT,
     CROSS,

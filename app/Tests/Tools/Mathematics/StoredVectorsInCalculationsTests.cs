@@ -56,7 +56,7 @@ public sealed class StoredVectorsInCalculationsTests
     public async Task AStoredResultIsComputedWithExactly()
     {
         var roots = string.Join(',', Enumerable.Range(1, 30).Select(number => string.Create(CultureInfo.InvariantCulture, $"\"sqrt({number})/7\"")));
-        await this.RunAsync($$"""{"operation": "scale", "vectors": [[{{roots}}]], "coefficients": ["7"]}""");
+        await this.RunAsync($$"""{"operation": "scale_vector", "vectors": [[{{roots}}]], "coefficients": ["7"]}""");
 
         var squared = await this.RunAsync("""{"operation": "dot", "vectors": [["r1"], ["r1"]]}""");
         var difference = await this.RunAsync($$"""{"operation": "linear_combination", "vectors": [["r1"], [{{roots}}]], "coefficients": ["1", "-7"]}""");
@@ -77,8 +77,8 @@ public sealed class StoredVectorsInCalculationsTests
     {
         var zeros = string.Join(',', Enumerable.Repeat("\"0\"", 24));
         await this.RunAsync($$"""{"operation": "normalize", "vectors": [["a", "b", {{zeros}}]]}""");
-        await this.RunAsync("""{"operation": "scale", "vectors": [["r1"]], "coefficients": ["2"]}""");
-        var scaledAgain = await this.RunAsync("""{"operation": "scale", "vectors": [["r2"]], "coefficients": ["1/2"]}""");
+        await this.RunAsync("""{"operation": "scale_vector", "vectors": [["r1"]], "coefficients": ["2"]}""");
+        var scaledAgain = await this.RunAsync("""{"operation": "scale_vector", "vectors": [["r2"]], "coefficients": ["1/2"]}""");
         await this.place.AddAsync(NewResult(["1", "x"], condition: "not x = 5"));
 
         var sum = await this.RunAsync("""{"operation": "dot", "vectors": [["r4"], ["r4"]]}""");
@@ -117,7 +117,7 @@ public sealed class StoredVectorsInCalculationsTests
     {
         await this.place.AddAsync(NewResult(["1", "2"]));
 
-        var result = await this.RunAsync("""{"operation": "scale", "vectors": [["r_1"]], "coefficients": ["2"]}""");
+        var result = await this.RunAsync("""{"operation": "scale_vector", "vectors": [["r_1"]], "coefficients": ["2"]}""");
 
         Assert.That(result["result"]!.GetValue<string>(), Is.EqualTo("[2 * r_1]"));
     }
@@ -185,7 +185,7 @@ public sealed class StoredVectorsInCalculationsTests
     public async Task AResultWithoutExactEntriesIsRefused()
     {
         await this.place.AddAsync(new("call-1", "linear_algebra", "eigenvalues", "result", CalculationResultKind.VECTOR, 1, 1, 15, null, [new() { Decimals = ["1.5"] }]));
-        await this.place.AddAsync(new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, 2, 1, 15, null, [new() { Exact = ["1"] }, new() { Exact = [null] }]));
+        await this.place.AddAsync(new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 2, 1, 15, null, [new() { Exact = ["1"] }, new() { Exact = [null] }]));
 
         using (Assert.EnterMultipleScope())
         {
@@ -224,13 +224,13 @@ public sealed class StoredVectorsInCalculationsTests
         Assert.That(this.runtime.FilteredTexts, Has.Count.EqualTo(filteredBefore), "Plain numbers say nothing to a model.");
     }
 
-    private static NewCalculationResult NewResult(string[] entries, string? condition = null) => new("call-1", "linear_algebra", "scale", "result", CalculationResultKind.VECTOR, entries.Length, 1, null, condition, entries.Select(entry => new CalculationResultRow { Exact = [entry] }));
+    private static NewCalculationResult NewResult(string[] entries, string? condition = null) => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, entries.Length, 1, null, condition, entries.Select(entry => new CalculationResultRow { Exact = [entry] }));
 
     private static IEnumerable<string> Texts(JsonObject json, string property) => json[property]!.AsArray().Select(value => value!.GetValue<string>());
 
     private ToolCallDescriptionContext Context() => DescribedToolCall.Context(calculationResults: this.place.Store);
 
-    private Task<string> RefusalAsync(string vectors) => DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, $$"""{"operation": "{{(vectors.Contains("], [", StringComparison.Ordinal) ? "add" : "norm")}}", "vectors": {{vectors}}}""", this.Context());
+    private Task<string> RefusalAsync(string vectors) => DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, $$"""{"operation": "{{(vectors.Contains("], [", StringComparison.Ordinal) ? "add_vectors" : "norm")}}", "vectors": {{vectors}}}""", this.Context());
 
     /// <summary>
     /// Runs a call, and remembers what it stored, as the loop of the tool calls does.
