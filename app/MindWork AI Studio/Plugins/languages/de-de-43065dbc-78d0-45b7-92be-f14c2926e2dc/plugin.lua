@@ -29749,10 +29749,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1192756314"] = "Chat kopi
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1307384014"] = "Unbenannter Arbeitsbereich"
 
 -- AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. Are you sure you want to delete this chat?
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1672746656"] = "AI Studio kann den Chat „{0}“ nicht öffnen. Wenn er mit einer neueren Version von AI Studio gespeichert wurde, können Sie ihn wieder öffnen, sobald Sie diese oder eine neuere Version verwenden. Andernfalls ist die Datei möglicherweise beschädigt. Möchten Sie diesen Chat wirklich löschen?"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1672746656"] = "AI Studio kann den Chat „{0}“ nicht öffnen. Wenn er mit einer neueren Version von AI Studio gespeichert wurde, können Sie ihn wieder öffnen, sobald Sie diese neuere oder eine spätere Version verwenden. Andernfalls ist die Datei möglicherweise beschädigt. Möchten Sie diesen Chat wirklich löschen?"
 
 -- AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. Are you sure you want to delete this chat?
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1672746656::INFORMAL"] = "AI Studio kann den Chat „{0}“ nicht öffnen. Wenn er mit einer neueren Version von AI Studio gespeichert wurde, kannst du ihn wieder öffnen, sobald du diese oder eine neuere Version verwendest. Andernfalls ist die Datei möglicherweise beschädigt. Möchtest du diesen Chat wirklich löschen?"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1672746656::INFORMAL"] = "AI Studio kann den Chat „{0}“ nicht öffnen. Wenn er mit einer neueren Version von AI Studio gespeichert wurde, kannst du ihn wieder öffnen, sobald du diese neuere oder eine spätere Version verwendest. Andernfalls ist die Datei möglicherweise beschädigt. Möchtest du diesen Chat wirklich löschen?"
 
 -- Copy
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1703884388"] = "Kopieren"
@@ -29788,7 +29788,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3365678931"] = "Kopie von
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3891063690"] = "Chatname"
 
 -- AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. AI Studio leaves the file unchanged.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3921859888"] = "AI Studio kann den Chat „{0}“ nicht öffnen. Wenn er mit einer neueren Version von AI Studio gespeichert wurde, können Sie ihn wieder öffnen, sobald Sie diese oder eine neuere Version verwenden. Andernfalls ist die Datei möglicherweise beschädigt. AI Studio verändert die Datei nicht."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3921859888"] = "AI Studio kann den Chat „{0}“ nicht öffnen. Wenn er mit einer neueren Version von AI Studio gespeichert wurde, können Sie ihn wieder öffnen, sobald Sie diese neuere oder eine spätere Version verwenden. Andernfalls ist die Datei möglicherweise beschädigt. AI Studio lässt die Datei unverändert."
 
 -- AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. AI Studio leaves the file unchanged.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3921859888::INFORMAL"] = "AI Studio kann den Chat „{0}“ nicht öffnen. Wenn er mit einer neueren Version von AI Studio gespeichert wurde, kannst du ihn wieder öffnen, sobald du diese oder eine neuere Version verwendest. Andernfalls ist die Datei möglicherweise beschädigt. AI Studio verändert die Datei nicht."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3921859888::INFORMAL"] = "AI Studio kann den Chat „{0}“ nicht öffnen. Wenn er mit einer neueren Version von AI Studio gespeichert wurde, kannst du ihn wieder öffnen, sobald du diese neuere oder eine spätere Version verwendest. Andernfalls ist die Datei möglicherweise beschädigt. AI Studio lässt die Datei unverändert."
