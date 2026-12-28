@@ -76,6 +76,8 @@ public static partial class WorkspaceBehaviour
         PropertyNameCaseInsensitive = true,
         Converters =
         {
+            // Comes first, so that a chat of a newer version loads. The other one is left for an enumeration without an entry there:
+            new ChatEnumConverterFactory(),
             new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper),
         },
         TypeInfoResolver = ChatJsonContext.Default,

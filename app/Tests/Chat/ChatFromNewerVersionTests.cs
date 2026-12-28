@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using AIStudio.Chat;
 using AIStudio.Chat.Charts;
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Chat.Charts;
 using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
@@ -145,6 +146,30 @@ public sealed class ChatFromNewerVersionTests
         answer.Presentation = answer.Presentation!.DeepClone();
         await StoreAsync(loaded!);
         Assert.That(JsonNode.DeepEquals(ReadContent(await ReadThreadAsync(chat))["presentation"], writtenByNewerVersion), Is.True, "The newer version has to find its view again.");
+    }
+
+    [Test]
+    public async Task AChatWithUnknownValuesIsLoadedFoundAndStoredAgain()
+    {
+        var chat = await StoreChatAsync(new() { Text = "The harvest was good." });
+        await ReplaceInThreadAsync(chat, "\"role\": \"AI\"", "\"role\": \"MODERATOR\"");
+        await ReplaceInThreadAsync(chat, "\"data_security\": \"NOT_SPECIFIED\"", "\"data_security\": { \"region\": \"EU\" }");
+        await WorkspaceBehaviour.ForceReloadWorkspaceTreeAsync();
+
+        var found = await WorkspaceBehaviour.SearchWorkspaceChatsAsync("harvest", true);
+        var loaded = await LoadAsync(chat);
+        Assert.That(loaded, Is.Not.Null, "One value must not cost the whole chat.");
+        await StoreAsync(loaded!);
+        var loadedAgain = await LoadAsync(chat);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(found.TemporaryChats.Select(result => result.Chat.ChatId), Is.EqualTo(new[] { chat.ChatId }));
+            Assert.That(AnswerOf(loaded!).Text, Is.EqualTo("The harvest was good."));
+            Assert.That(loaded!.Blocks.Single().Role, Is.EqualTo(ChatRole.UNKNOWN));
+            Assert.That(loaded.DataSecurity, Is.EqualTo(DataSourceSecurity.SELF_HOSTED), "What this version does not know counts as the strictest value.");
+            Assert.That(loadedAgain!.DataSecurity, Is.EqualTo(DataSourceSecurity.SELF_HOSTED));
+        }
     }
 
     private static ContentText AnswerOf(ChatThread chat) => (ContentText)chat.Blocks.Single().Content!;

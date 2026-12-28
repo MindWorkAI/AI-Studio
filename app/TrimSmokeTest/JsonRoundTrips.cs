@@ -61,6 +61,7 @@ public static class JsonRoundTrips
         chat.RequireRestrictions(restrictions);
 
         var failures = new List<string>();
+        AddUnreadableUnknownValue(failures);
         AddLoss(chat, WorkspaceBehaviour.JSON_OPTIONS, failures);
         AddLoss(new Data(), SettingsManager.JSON_OPTIONS, failures);
         AddLoss(new VisualBriefingManifest { Name = "Trim smoke test", Restrictions = restrictions }, VisualBriefingJson.Persistence, failures);
@@ -70,6 +71,23 @@ public static class JsonRoundTrips
         //
         AddLoss(new AntiforgeryRequestToken("Trim smoke test", "__RequestVerificationToken"), BLAZOR_STATE_OPTIONS, failures);
         return failures;
+    }
+
+    /// <summary>
+    /// A chat of a newer version loads through a converter for each enumeration, which a published build has to keep.
+    /// </summary>
+    private static void AddUnreadableUnknownValue(List<string> failures)
+    {
+        try
+        {
+            var chat = JsonSerializer.Deserialize<ChatThread>("""{ "data_security": "FROM_A_NEWER_VERSION" }""", WorkspaceBehaviour.JSON_OPTIONS);
+            if (chat?.DataSecurity is not DataSourceSecurity.SELF_HOSTED)
+                failures.Add($"{nameof(DataSourceSecurity)}: an unknown value of a chat counts as '{chat?.DataSecurity}' instead of the strictest one.");
+        }
+        catch (Exception exception) when (exception is NotSupportedException or InvalidOperationException or JsonException)
+        {
+            failures.Add($"{nameof(DataSourceSecurity)}: {exception.Message}");
+        }
     }
 
     private static void AddLoss<T>(T value, JsonSerializerOptions options, List<string> failures)

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 
 using AIStudio.Chat;
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Tests.Tools.Databases;
 using AIStudio.Tools;
@@ -241,6 +242,27 @@ public sealed class BackupChatImportTests
         }
     }
 
+    /// <summary>
+    /// The computer which wrote the backup may have a newer version of AI Studio, which knows more roles and levels.
+    /// </summary>
+    [Test]
+    public async Task AChatWithUnknownValuesArrives()
+    {
+        await using var provenance = await TemporaryProvenanceStore.CreateAsync();
+        var storedChat = await this.WriteBackupWithAChatAsync(withUnknownValues: true);
+        await UseDataDirectoryAsync(this.TargetDataDirectory);
+
+        var result = await ChatArchiveImporter.ImportAsync(this.ArchivePath, provenance.Client, ChatArchiveCollisionBehavior.SKIP, null, CancellationToken.None);
+        var chat = await WorkspaceBehaviour.LoadChatAsync(new(storedChat.WorkspaceId, storedChat.ChatId));
+
+        Assert.That(result.ImportedChats, Is.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chat!.Blocks.Single().Role, Is.EqualTo(ChatRole.UNKNOWN));
+            Assert.That(chat.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH), "The chat may demand more on this computer, but never less.");
+        }
+    }
+
     [Test]
     public async Task AZipFileWithoutManifestIsNoBackup()
     {
@@ -262,7 +284,8 @@ public sealed class BackupChatImportTests
     /// <param name="sourceProvenance">The provenance store of the source computer, which then holds what the chat received, or null when the backup holds no store.</param>
     /// <param name="withStoredResult">Whether the chat also has an answer with a calculation result.</param>
     /// <param name="kindName">The kind of this result, as the chat names it.</param>
-    private async Task<StoredChat> WriteBackupWithAChatAsync(TemporaryProvenanceStore? sourceProvenance = null, bool withStoredResult = false, string kindName = nameof(CalculationResultKind.VECTOR))
+    /// <param name="withUnknownValues">Whether the chat holds a role and a confidence level which this version does not know.</param>
+    private async Task<StoredChat> WriteBackupWithAChatAsync(TemporaryProvenanceStore? sourceProvenance = null, bool withStoredResult = false, string kindName = nameof(CalculationResultKind.VECTOR), bool withUnknownValues = false)
     {
         await UseDataDirectoryAsync(this.SourceDataDirectory);
 
@@ -306,6 +329,14 @@ public sealed class BackupChatImportTests
         }
 
         Assert.That(await WorkspaceBehaviour.StoreChatAsync(chat), Is.True, "The chat could not be stored.");
+        if (withUnknownValues)
+        {
+            var threadPath = Path.Combine(WorkspaceBehaviour.GetChatDirectory(workspaceId, chatId), "thread.json");
+            var thread = await File.ReadAllTextAsync(threadPath);
+            await File.WriteAllTextAsync(threadPath, thread
+                .Replace("\"role\": \"USER\"", "\"role\": \"MODERATOR\"", StringComparison.Ordinal)
+                .Replace("\"required_provider_confidence\": \"NONE\"", "\"required_provider_confidence\": \"VERY_HIGH\"", StringComparison.Ordinal));
+        }
 
         //
         // What the chat received, next to an entry of a chat the backup does not hold, copied the way
