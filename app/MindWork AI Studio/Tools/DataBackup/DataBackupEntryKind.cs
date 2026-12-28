@@ -110,6 +110,12 @@ public enum DataBackupEntryKind
     INTERFACE_KEYS,
 
     /// <summary>
+    /// The newest version of AI Studio installed on this computer. A backup leaves it out, because it says
+    /// nothing about another computer.
+    /// </summary>
+    NEWEST_INSTALLED_VERSION,
+
+    /// <summary>
     /// The log files.
     /// </summary>
     LOGS,

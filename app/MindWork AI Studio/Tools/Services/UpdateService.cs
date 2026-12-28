@@ -1,5 +1,8 @@
+using System.Reflection;
+
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Metadata;
 using AIStudio.Tools.PluginSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -18,6 +21,7 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
     private readonly MessageBus messageBus;
     private readonly RustService rust;
     private readonly UpdatePolicy updatePolicy;
+    private readonly NewestInstalledVersion newestInstalledVersion;
     private readonly ILogger<UpdateService> logger;
 
     /// <summary>
@@ -25,12 +29,13 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
     /// </summary>
     private readonly TaskCompletionSource configurationReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     
-    public UpdateService(MessageBus messageBus, SettingsManager settingsManager, RustService rust, UpdatePolicy updatePolicy, ILogger<UpdateService> logger)
+    public UpdateService(MessageBus messageBus, SettingsManager settingsManager, RustService rust, UpdatePolicy updatePolicy, NewestInstalledVersion newestInstalledVersion, ILogger<UpdateService> logger)
     {
         this.settingsManager = settingsManager;
         this.messageBus = messageBus;
         this.rust = rust;
         this.updatePolicy = updatePolicy;
+        this.newestInstalledVersion = newestInstalledVersion;
         this.logger = logger;
 
         this.messageBus.RegisterComponent(this);
@@ -46,6 +51,8 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
         //
         while (!stoppingToken.IsCancellationRequested && !IS_INITIALIZED)
             await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+
+        await this.newestInstalledVersion.RememberStartAsync(Assembly.GetExecutingAssembly().GetCustomAttribute<MetaDataAttribute>()?.Version ?? string.Empty);
 
         //
         // Until the plugins were loaded, the settings hold what the configuration of an organization
@@ -138,7 +145,7 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
                     return;
 
                 // The main layout installs the update, since it hides the app meanwhile and reports a failure:
-                await this.messageBus.SendMessage<bool>(null, Event.INSTALL_UPDATE);
+                await this.messageBus.SendMessage(null, Event.INSTALL_UPDATE, response);
             }
             else
                 await this.messageBus.SendMessage(null, Event.UPDATE_AVAILABLE, response);

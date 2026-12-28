@@ -142,7 +142,7 @@ public enum Event
     UPDATE_AVAILABLE,
 
     /// <summary>
-    /// Requests installation of the available application update.
+    /// Requests installation of the available application update, cf. <see cref="Rust.UpdateResponse"/> for the data.
     /// </summary>
     INSTALL_UPDATE,
     

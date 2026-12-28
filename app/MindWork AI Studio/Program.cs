@@ -293,6 +293,7 @@ internal sealed class Program
         builder.Services.AddSingleton<EmbeddedChatService>();
         builder.Services.AddSingleton<PluginInstallService>();
         builder.Services.AddSingleton<UpdatePolicy>();
+        builder.Services.AddSingleton<NewestInstalledVersion>();
         builder.Services.AddSingleton<AssistantPluginGenerationService>();
         builder.Services.AddSingleton<DataSourceService>();
         builder.Services.AddSingleton<DataSourceDescriptionService>();

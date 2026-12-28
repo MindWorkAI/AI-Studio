@@ -96,6 +96,7 @@ public partial class DataFolders : MSGComponentBase
         DataBackupEntryKind.TEMPORARY_FILES => T("Files which AI Studio needs only for a moment and deletes again."),
         DataBackupEntryKind.DOWNLOADED_TOOLS => T("Tools which AI Studio downloaded for this OS, such as Pandoc. On another computer, AI Studio downloads them again."),
         DataBackupEntryKind.INTERFACE_KEYS => T("Keys with which AI Studio protects data in its user interface. Only the Flatpak keeps them here, and on another computer, AI Studio creates new ones."),
+        DataBackupEntryKind.NEWEST_INSTALLED_VERSION => T("The newest version of AI Studio that was installed on this computer. An older version reads it so that it does not install that version again by itself. Another computer keeps its own."),
         DataBackupEntryKind.LOGS => TA("Log files. They help when something goes wrong, but they hold none of your data."),
 
         _ => string.Empty,

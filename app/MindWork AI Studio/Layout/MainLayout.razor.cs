@@ -36,6 +36,9 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
     private UpdatePolicy UpdatePolicy { get; init; } = null!;
 
     [Inject]
+    private NewestInstalledVersion NewestInstalledVersion { get; init; } = null!;
+
+    [Inject]
     private AIJobService AIJobService { get; init; } = null!;
 
     [Inject]
@@ -259,7 +262,9 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
             switch (triggeredEvent)
             {
                 case Event.INSTALL_UPDATE:
-                    await this.InstallUpdate();
+                    if (data is UpdateResponse updateToInstall)
+                        await this.InstallUpdate(updateToInstall.NewVersion);
+
                     break;
                 
                 case Event.UPDATE_AVAILABLE:
@@ -635,7 +640,7 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         if (dialogResult is null || dialogResult.Canceled)
             return;
 
-        await this.InstallUpdate();
+        await this.InstallUpdate(updatedResponse.NewVersion);
     }
 
     /// <summary>
@@ -645,7 +650,8 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
     /// On success, the runtime stops this server before it installs the update, and then restarts the app, so the
     /// notice stays until the end. When the runtime answers, it did not install the update, and the app keeps running.
     /// </remarks>
-    private async Task InstallUpdate()
+    /// <param name="newVersion">The version of the update.</param>
+    private async Task InstallUpdate(string newVersion)
     {
         if (!this.UpdatePolicy.AllowsInstallations)
             return;
@@ -653,9 +659,13 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         this.performingUpdate = true;
         this.StateHasChanged();
 
+        // Should the new version not even start, the older one, once it is back, still knows that it was here:
+        await this.NewestInstalledVersion.RememberInstallationAsync(newVersion);
+
         try
         {
             await this.RustService.InstallUpdate();
+            await this.NewestInstalledVersion.ForgetInstallationAsync();
         }
         catch (Exception e)
         {
