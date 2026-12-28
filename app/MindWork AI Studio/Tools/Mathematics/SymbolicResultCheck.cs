@@ -37,6 +37,16 @@ public sealed class SymbolicResultCheck(Domain domain, List<string> issues, ILog
     public SymbolicVerification IsEqual(Entity expression, Entity result) => this.Holds(expression, result, "The result", "the expression", "the result");
 
     /// <summary>
+    /// Checks whether a part of a result still equals its form before it was simplified.
+    /// </summary>
+    /// <param name="raw">The part as its definition gives it.</param>
+    /// <param name="simplified">The simplified part.</param>
+    /// <param name="subject">What does not hold when they differ, as an issue names it, e.g., Entry 3 of the result.</param>
+    /// <param name="noun">What an issue calls the part, e.g., entry.</param>
+    /// <returns>What the check found.</returns>
+    public SymbolicVerification IsSimplified(Entity raw, Entity simplified, string subject, string noun) => this.Holds(raw, simplified, subject, $"the {noun} before simplifying it", $"the simplified {noun}");
+
+    /// <summary>
     /// Checks whether two expressions are equal, one of which a result or a part of it.
     /// </summary>
     /// <param name="left">One expression.</param>

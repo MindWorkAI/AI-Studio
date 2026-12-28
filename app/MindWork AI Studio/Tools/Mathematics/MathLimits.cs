@@ -206,35 +206,35 @@ public static class MathLimits
     public const int MAX_VECTOR_RESULT_SIZE = 5_000;
 
     /// <summary>
-    /// The largest expression with variables which is simplified within a result with vectors, see ExpressionSize.
+    /// The largest expression with variables which is simplified within a result, see ResultSimplifier and ExpressionSize.
     /// </summary>
     /// <remarks>
     /// AngouriMath bounds this simplification by nothing, and it takes far more of the time than any proof does: up to
     /// a second for 100 nodes on a Mac. Without this limit, projecting twelve entries with roots took 11.5 seconds.
     /// </remarks>
-    public const int MAX_VECTOR_SIMPLIFICATION_SIZE = 60;
+    public const int MAX_RESULT_SIMPLIFICATION_SIZE = 60;
 
     /// <summary>
     /// The size of all expressions with variables which are simplified within one call, see ExpressionSize.
     /// </summary>
-    public const int MAX_VECTOR_SIMPLIFICATION_TOTAL = 600;
+    public const int MAX_RESULT_SIMPLIFICATION_TOTAL = 600;
 
     /// <summary>
-    /// The largest expression without variables which is simplified as a whole within a result with vectors, see ExpressionSize.
+    /// The largest expression without variables which is simplified as a whole within a result, see ExpressionSize.
     /// </summary>
     /// <remarks>
     /// The cosine of two vectors with a hundred sines and logarithms has about 1,800 nodes, and simplifying it took
     /// 6.5 seconds on a Mac.
     /// </remarks>
-    public const int MAX_VECTOR_NUMBER_SIMPLIFICATION_SIZE = 300;
+    public const int MAX_RESULT_NUMBER_SIMPLIFICATION_SIZE = 300;
 
     /// <summary>
     /// The size of all expressions without variables which are simplified within one call, see ExpressionSize.
     /// </summary>
-    public const int MAX_VECTOR_NUMBER_SIMPLIFICATION_TOTAL = 5_000;
+    public const int MAX_RESULT_NUMBER_SIMPLIFICATION_TOTAL = 5_000;
 
     /// <summary>
     /// The size a simplified expression counts for at least, since a small one takes time as well.
     /// </summary>
-    public const int MIN_VECTOR_SIMPLIFICATION_SIZE = 20;
+    public const int MIN_RESULT_SIMPLIFICATION_SIZE = 20;
 }

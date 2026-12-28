@@ -66,7 +66,7 @@ public sealed class VectorAlgebraTests
             Assert.That(combined.Text, Is.EqualTo("[2, -1/2]"));
             Assert.That(combined.Latex, Does.Contain("bmatrix"));
             Assert.That(combined.Decimals, Is.EqualTo(new[] { "2", "-0.5" }));
-            Assert.That(combined.Digits, Is.EqualTo(VectorAlgebra.DIGITS));
+            Assert.That(combined.Digits, Is.EqualTo(ResultDecimals.DIGITS));
         }
     }
 
@@ -291,7 +291,7 @@ public sealed class VectorAlgebraTests
             Assert.That(hasIssue, Is.True);
             Assert.That(variables.Verification, Is.EqualTo(SymbolicVerification.PASSED));
             Assert.That(this.issues, Is.EqualTo(new[] { ISSUE }));
-            Assert.That(numbers.Digits, Is.EqualTo(VectorAlgebra.DIGITS));
+            Assert.That(numbers.Digits, Is.EqualTo(ResultDecimals.DIGITS));
             Assert.That(numbers.Verification, Is.EqualTo(SymbolicVerification.PASSED));
         }
     }
