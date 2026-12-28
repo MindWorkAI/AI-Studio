@@ -49,8 +49,6 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
     private const bool IMAGE_EMBEDDING_ENABLED = false;
     private const int MAX_LOGGED_EXCLUDED_FILE_EXAMPLES = 3;
 
-    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(FileSourceIndexer).Namespace, nameof(FileSourceIndexer));
-
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(FileSourceIndexer).Namespace, nameof(FileSourceIndexer));
 
     private readonly HeldBackRemovals heldBackRemovals = new();
@@ -333,7 +331,7 @@ internal sealed partial class FileSourceIndexer(SettingsManager settingsManager,
                 VanishedFileCheck.ThrowIfGone(file.FullName);
                 var fingerprintAfterEmbedding = BuildFileMetadataHash(file);
                 if (!string.Equals(fingerprint, fingerprintAfterEmbedding, StringComparison.Ordinal))
-                    throw new IOException(string.Format(TB("The file '{0}' changed while it was being indexed. What was indexed of it is discarded, and the file is tried again during the next run."), file.FullName));
+                    throw new FileChangedException(file.FullName);
 
                 await progress.RecordDocumentIndexedAsync(document, indexed, existingRecord is null, token);
 

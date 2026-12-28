@@ -7,6 +7,7 @@ using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.Indexing;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools;
@@ -451,6 +452,40 @@ public sealed class DocumentRunProgressTests
         Assert.That(statuses[^1].Failures[0].DisplayName, Is.EqualTo("report.pdf"));
     }
 
+    [Test]
+    public async Task AFileWhichChangedMeanwhileIsLoggedWithoutAStackTrace()
+    {
+        var log = new LogRecorder();
+        var (progress, statuses, _) = CreateProgress(totalDocuments: 1, logger: log);
+
+        await progress.RecordDocumentFailureAsync(Document("/tmp/test-data/Größe 日本.md"), new FileChangedException("/tmp/test-data/Größe 日本.md"), CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(log.Entries, Has.Count.EqualTo(1));
+            Assert.That(log.Entries[0].Level, Is.EqualTo(LogLevel.Warning));
+            Assert.That(log.Entries[0].Exception, Is.Null, "Files change all the time, so a stack trace is nothing but noise.");
+            Assert.That(log.Entries[0].Message, Does.Contain("'/tmp/test-data/Größe 日本.md'").And.Contain("changed while it was being indexed"));
+            Assert.That(statuses[^1].FailedDocuments, Is.EqualTo(1), "The index does not hold the file as it is now, and the page has to say so until the next run.");
+        }
+    }
+
+    [Test]
+    public async Task AnyOtherFailureIsLoggedWithItsStackTrace()
+    {
+        var log = new LogRecorder();
+        var (progress, _, _) = CreateProgress(totalDocuments: 1, logger: log);
+        var failure = new IOException("The vector store refused the chunks.");
+
+        await progress.RecordDocumentFailureAsync(Document("/tmp/test-data/report.pdf"), failure, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(log.Entries, Has.Count.EqualTo(1));
+            Assert.That(log.Entries[0].Exception, Is.SameAs(failure), "The log is the only place which tells why.");
+        }
+    }
+
     [TestCase("Audio file might be corrupted or unsupported", "Audio file might be corrupted or unsupported.")]
     [TestCase("The container is damaged. ", "The container is damaged.")]
     [TestCase("Is it damaged?", "Is it damaged?")]
@@ -476,7 +511,8 @@ public sealed class DocumentRunProgressTests
         IndexingPass? pass = null,
         IEnumerable<DataSourceEmbeddingIgnoredFile>? ignoredFiles = null,
         IEnumerable<DataSourceEmbeddingFilePatternGroup>? filePatternExclusions = null,
-        IEnumerable<DataSourceEmbeddingExcludedFolderGroup>? excludedFolders = null)
+        IEnumerable<DataSourceEmbeddingExcludedFolderGroup>? excludedFolders = null,
+        ILogger? logger = null)
     {
         var statuses = new List<DataSourceEmbeddingStatus>();
         var manifest = new DataSourceEmbeddingManifest();
@@ -506,7 +542,7 @@ public sealed class DocumentRunProgressTests
             statuses.Add,
             NullLogger.Instance);
 
-        return (new DocumentRunProgress(context, totalDocuments, failedInputs, string.Empty, [], NullLogger.Instance, ignoredFiles, filePatternExclusions, excludedFolders), statuses, manifest);
+        return (new DocumentRunProgress(context, totalDocuments, failedInputs, string.Empty, [], logger ?? NullLogger.Instance, ignoredFiles, filePatternExclusions, excludedFolders), statuses, manifest);
     }
 
     private static EmbeddingDocument Document(string path) => Document(path, Path.GetFileName(path));

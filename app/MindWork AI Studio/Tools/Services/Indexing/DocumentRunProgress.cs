@@ -404,7 +404,15 @@ internal sealed class DocumentRunProgress(IndexedRunContext context, int totalDo
                 await context.ForgetPermanentFailureAsync(document.Key, token);
                 await context.CleanupFailedDocumentAsync(document.Key, token);
 
-                logger.LogWarning(exception, "Failed to embed file '{FilePath}' for data source '{DataSourceName}'.", document.Key, dataSource.Name);
+                //
+                // Files change all the time, e.g., in a Git repository, so the log says it in one line.
+                // A stack trace would only show where the run noticed the change:
+                //
+                if (exception is FileChangedException)
+                    logger.LogWarning("File '{FilePath}' of data source '{DataSourceName}' ({DataSourceId}) changed while it was being indexed. The next run reads it again.", document.Key, dataSource.Name, dataSource.Id);
+                else
+                    logger.LogWarning(exception, "Failed to embed file '{FilePath}' for data source '{DataSourceName}'.", document.Key, dataSource.Name);
+
                 this.Publish(document.DisplayName);
                 break;
             }
