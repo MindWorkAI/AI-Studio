@@ -351,6 +351,34 @@ public sealed class StoredResultsInCalculationsTests
         }
     }
 
+    /// <summary>
+    /// A product with roots is checked only numerically itself, so its verification needs no explanation. A transposed matrix would be proved.
+    /// </summary>
+    [Test]
+    public async Task AStoredResultIsNamedOnlyWhereItWasCheckedLessThanTheCalculation()
+    {
+        var matrix = Rows(6, 6, (row, column) => Math.Abs(row - column) switch
+        {
+            0 => "3",
+            1 => "sqrt(2)",
+            _ => "0",
+        });
+
+        var inverse = await this.RunAsync($$"""{"operation": "inverse", "vectors": [], "matrix": {{matrix}}}""");
+        var product = await this.RunAsync($$"""{"operation": "multiply_matrices", "vectors": [], "matrix": [["r1"]], "second_matrix": {{matrix}}}""");
+        var transposed = await this.RunAsync("""{"operation": "transpose", "vectors": [], "matrix": [["r1"]]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(inverse["verification"]!.GetValue<string>(), Is.EqualTo("passed"));
+            Assert.That(product["result"]!.GetValue<string>(), Does.StartWith("[[1, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0], "));
+            Assert.That(product["verification"]!.GetValue<string>(), Is.EqualTo("passed"));
+            Assert.That(product.ContainsKey("issues"), Is.False);
+            Assert.That(transposed["verification"]!.GetValue<string>(), Is.EqualTo("passed"));
+            Assert.That(Texts(transposed, "issues"), Is.EqualTo(new[] { "The stored result r1 was checked only numerically, so nothing computed from it counts as proved." }));
+        }
+    }
+
     [Test]
     public async Task AStoredMatrixAndAStoredVectorSolveASystem()
     {
