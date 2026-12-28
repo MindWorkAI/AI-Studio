@@ -37,7 +37,8 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
         if (solutions.Condition is not null)
             json["condition"] = MathFormatting.ToText(solutions.Condition, "The condition of the solutions");
 
-        json["complete"] = solutions.IsComplete;
+        // A solution without any values says less than the model asked for:
+        json["complete"] = solutions.IsComplete && solutions.Solutions.All(solution => solution.Roots is not { Numbers.Count: 0 });
         json["verification"] = solutions.Verification.ResultName;
 
         if (system.GivenVariables is { Count: > 0 } given)
@@ -54,6 +55,18 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
     private JsonNode Write(SystemSolution solution)
     {
         var json = new JsonObject { ["values"] = this.WriteValues(solution.Values) };
+        if (solution.Roots is { } roots)
+        {
+            json["values"]![roots.Unknown.Name] = new JsonObject
+            {
+                ["root_of"] = MathFormatting.ToText(roots.Polynomial, "A polynomial of the solutions"),
+                ["root_of_latex"] = MathFormatting.ToLatex(roots.Polynomial, "The LaTeX of a polynomial of the solutions"),
+            };
+
+            if (roots.Numbers.Count > 0)
+                json["decimals"] = new JsonArray([..roots.Numbers.Select(this.WriteNumbers)]);
+        }
+
         if (solution.Indices.Count == 0)
             return json;
 
@@ -66,9 +79,11 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
 
     private JsonObject WriteValues(IReadOnlyList<Entity> values) => new(system.Unknowns.Zip(values, (unknown, value) => KeyValuePair.Create<string, JsonNode?>(unknown.Name, SolutionWriter.Write(value))));
 
+    private JsonNode WriteNumbers(IReadOnlyList<Entity.Number.Complex> numbers) => new JsonObject(system.Unknowns.Zip(numbers, (unknown, number) => KeyValuePair.Create<string, JsonNode?>(unknown.Name, MathFormatting.FormatNumber(number, ResultDecimals.DIGITS))));
+
     private static void CheckLength(IReadOnlyList<SystemSolution> solutions)
     {
-        var length = solutions.Sum(solution => solution.Values.Sum(value => (long)value.Stringize().Length));
+        var length = solutions.Sum(solution => solution.Values.Append(solution.Roots?.Polynomial).Sum(value => (long)(value?.Stringize().Length ?? 0)));
         if (length > MathLimits.MAX_RESULT_LENGTH)
             throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The solutions have {length:N0} characters together, but at most {MathLimits.MAX_RESULT_LENGTH:N0} are returned."));
     }

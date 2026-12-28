@@ -146,6 +146,15 @@ public sealed class ExactPolynomial : IEquatable<ExactPolynomial>
     }
 
     /// <summary>
+    /// Sorts it by the products of some of its unknowns.
+    /// </summary>
+    /// <param name="isKept">Whether an unknown is one of them. All others belong to the coefficients.</param>
+    /// <returns>What each product is multiplied by. None of the coefficients is 0, and the number 0 has none at all.</returns>
+    public IReadOnlyDictionary<ExactMonomial, ExactPolynomial> CoefficientsBy(Func<int, bool> isKept) => this.terms
+        .GroupBy(term => term.Key.Monomial.Only(isKept))
+        .ToDictionary(group => group.Key, group => new ExactPolynomial(group.ToDictionary(term => term.Key with { Monomial = term.Key.Monomial.Only(unknown => !isKept(unknown)) }, term => term.Value)));
+
+    /// <summary>
     /// The same value with the opposite sign.
     /// </summary>
     /// <returns>The opposite.</returns>

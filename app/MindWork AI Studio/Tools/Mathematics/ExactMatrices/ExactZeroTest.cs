@@ -66,10 +66,7 @@ public sealed class ExactZeroTest(ExactRing ring, ExactWriter writer, Domain dom
             return this.DecideFormula(value);
 
         // It is 0 for all values of the variables exactly when the number in front of each of their products is 0:
-        var coefficients = value.Terms
-            .GroupBy(term => term.Key.Monomial.Only(this.IsVariable))
-            .Select(group => new ExactPolynomial(group.ToDictionary(term => term.Key with { Monomial = term.Key.Monomial.Only(unknown => !this.IsVariable(unknown)) }, term => term.Value)))
-            .ToList();
+        var coefficients = value.CoefficientsBy(this.IsVariable).Values.ToList();
         if (coefficients.Any(this.IsCertainlyNotZero))
             return false;
 

@@ -113,6 +113,9 @@ public sealed class PolynomialRoots(ExactArithmetic arithmetic, int unknown, ILo
     /// <summary>
     /// A square root of a value, exactly where it is the square of a polynomial, and otherwise as an unknown.
     /// </summary>
+    /// <remarks>
+    /// Which of the two square roots it is stays open, since a polynomial has both of them among its roots.
+    /// </remarks>
     private ExactFraction SquareRootOf(ExactPolynomial value)
     {
         if (this.RootOfComplexInteger(value) is { } complexRoot)
@@ -120,9 +123,28 @@ public sealed class PolynomialRoots(ExactArithmetic arithmetic, int unknown, ILo
 
         var content = value.LeadingCoefficient.Sign < 0 ? -value.Content : value.Content;
         if (this.RootOfSquare(value.WithoutFactor(content, ExactMonomial.ONE)) is not { } root)
-            return arithmetic.Reader.Read(MathS.Sqrt(arithmetic.Writer.Write(value)));
+            return this.RootWithoutSquares(value);
 
         return arithmetic.Fractions.Multiply(arithmetic.Reader.Read(MathS.Sqrt(arithmetic.Writer.Write(ExactPolynomial.Of(content)))), ExactFraction.Of(root));
+    }
+
+    /// <summary>
+    /// A square root with every known square in front of it, such as 2 * r * sqrt(m + 1) for 4 * r^2 * m + 4 * r^2.
+    /// </summary>
+    private ExactFraction RootWithoutSquares(ExactPolynomial value)
+    {
+        var ring = arithmetic.Ring;
+        var number = ring.SquareRootOf(value.Content)?.LeadingCoefficient ?? BigInteger.One;
+        var outside = ExactPolynomial.Of(number);
+        var inside = value.WithoutFactor(number * number, ExactMonomial.ONE);
+        foreach (var (factor, exponent) in arithmetic.Cancellation.FactorsOf(inside).Factors.Where(factor => factor.Value > 1))
+        {
+            var root = Enumerable.Repeat(factor, exponent / 2).Aggregate(ExactPolynomial.ONE, ring.Multiply);
+            outside = ring.Multiply(outside, root);
+            inside = new ExactDivisor(ring, ring.Multiply(root, root)).Divide(inside) ?? throw new InvalidOperationException("A factor does not divide its product.");
+        }
+
+        return arithmetic.Fractions.Multiply(arithmetic.Reader.Read(MathS.Sqrt(arithmetic.Writer.Write(inside))), ExactFraction.Of(outside));
     }
 
     /// <summary>

@@ -28,6 +28,14 @@ public sealed class UnivariatePolynomials(ExactArithmetic arithmetic, int unknow
     public static ExactPolynomial PrimitiveOf(ExactPolynomial polynomial) => polynomial.WithoutFactor(polynomial.LeadingCoefficient.Sign < 0 ? -polynomial.Content : polynomial.Content, ExactMonomial.ONE);
 
     /// <summary>
+    /// Leaves out what all coefficients have in common, such as a in a * b * x^2 + a.
+    /// </summary>
+    /// <param name="polynomial">The polynomial, other than 0.</param>
+    /// <returns>The polynomial with the same roots, wherever what it left out is not 0.</returns>
+    /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
+    public ExactPolynomial WithoutCommonFactor(ExactPolynomial polynomial) => this.WithoutDenominators(this.FractionsOf(polynomial));
+
+    /// <summary>
     /// The derivative by the unknown.
     /// </summary>
     /// <param name="polynomial">The polynomial.</param>
@@ -85,6 +93,19 @@ public sealed class UnivariatePolynomials(ExactArithmetic arithmetic, int unknow
     public ExactPolynomial QuotientOf(ExactPolynomial polynomial, ExactPolynomial divisor) => this.WithoutDenominators(this.Divide(this.FractionsOf(polynomial), this.FractionsOf(divisor)).Key);
 
     /// <summary>
+    /// Divides a value whose denominator does not contain the unknown.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="divisor">The divisor, whose first coefficient is not 0.</param>
+    /// <returns>The quotient and the remainder, both of them exact.</returns>
+    /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
+    public PolynomialQuotient Divide(ExactFraction value, ExactPolynomial divisor)
+    {
+        var (quotient, remainder) = this.Divide(this.FractionsOf(value.Numerator), this.FractionsOf(divisor));
+        return new(this.Join(quotient, value.Denominator), this.Join(remainder, value.Denominator));
+    }
+
+    /// <summary>
     /// The quotient and the remainder of a division, each from the exponent 0 on.
     /// </summary>
     private KeyValuePair<List<ExactFraction>, List<ExactFraction>> Divide(IReadOnlyList<ExactFraction> dividend, IReadOnlyList<ExactFraction> divisor)
@@ -121,6 +142,12 @@ public sealed class UnivariatePolynomials(ExactArithmetic arithmetic, int unknow
         ExactFraction[] monic = [..coefficients.Select(coefficient => arithmetic.Cancellation.Cancel(arithmetic.Fractions.Divide(coefficient, coefficients[^1])))];
         var denominator = arithmetic.Fractions.CommonDenominatorOf(monic);
         return PrimitiveOf(this.Join([..monic.Select(coefficient => arithmetic.Fractions.NumeratorOver(coefficient, denominator))]));
+    }
+
+    private ExactFraction Join(IReadOnlyList<ExactFraction> coefficients, ExactPolynomial divisor)
+    {
+        var denominator = arithmetic.Fractions.CommonDenominatorOf(coefficients);
+        return arithmetic.Fractions.Of(this.Join([..coefficients.Select(coefficient => arithmetic.Fractions.NumeratorOver(coefficient, denominator))]), arithmetic.Ring.Multiply(denominator, divisor));
     }
 
     private ExactPolynomial Join(IReadOnlyList<ExactPolynomial> coefficients) => coefficients

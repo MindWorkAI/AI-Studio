@@ -63,15 +63,15 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
     {
         RefuseLargeResult((long)polynomial.Numerator.Terms.Count + polynomial.Denominator.Terms.Count);
 
-        Entity? sum = null;
         var size = 0L;
+        var terms = new List<WrittenTerm>();
         var coefficients = polynomial.Numerator.CoefficientsOf(unknown);
         for (var exponent = coefficients.Count - 1; exponent >= 0; exponent--)
         {
             token.ThrowIfCancellationRequested();
             var coefficient = arithmetic.Cancellation.Cancel(arithmetic.Fractions.Of(coefficients[exponent], polynomial.Denominator));
-            var isSubtracted = sum is not null && ExactWriter.IsNegativeThroughout(coefficient.Numerator);
-            var written = this.WriteEntry(isSubtracted ? coefficient with { Numerator = coefficient.Numerator.Negated() } : coefficient);
+            var isNegative = ExactWriter.IsNegativeThroughout(coefficient.Numerator);
+            var written = this.WriteEntry(isNegative ? coefficient with { Numerator = coefficient.Numerator.Negated() } : coefficient);
             if (written.Equals(ZERO))
                 continue;
 
@@ -83,10 +83,18 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
                 written = written.Equals(Entity.Number.Integer.One) ? power : written * power;
             }
 
-            sum = sum is null ? written : isSubtracted ? sum - written : sum + written;
+            terms.Add(new(written, isNegative));
         }
 
-        return sum ?? ZERO;
+        if (terms.Count == 0)
+            return ZERO;
+
+        // As in ExactWriter, a negative term does not begin the sum when a positive one can:
+        var first = terms.Find(term => !term.IsNegative);
+        if (first is null)
+            return -terms.Select(term => term.Expression).Aggregate((sum, term) => sum + term);
+
+        return terms.Where(term => term != first).Aggregate(first.Expression, (sum, term) => term.IsNegative ? sum - term.Expression : sum + term.Expression);
     }
 
     /// <summary>

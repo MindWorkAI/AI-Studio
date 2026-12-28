@@ -339,6 +339,16 @@ public static class MathLimits
     public const int MAX_MATRIX_ENTRY_EXPONENT = 10_000;
 
     /// <summary>
+    /// The most products of powers of the unknowns which an elimination with polynomial equations has a column for, see SystemElimination.
+    /// </summary>
+    public const int MAX_SYSTEM_MATRIX_SIZE = 300;
+
+    /// <summary>
+    /// The most cases of a system of equations which are looked at, see PolynomialSystemSolver.
+    /// </summary>
+    public const int MAX_SYSTEM_CASES = 500;
+
+    /// <summary>
     /// The most different values of one call which only hundreds of digits tell from rounding, see DoubtfulValues.
     /// </summary>
     /// <remarks>
