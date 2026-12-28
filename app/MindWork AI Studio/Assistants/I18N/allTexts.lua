@@ -29746,6 +29746,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1192756314"] = "Copy Chat
 -- Unnamed workspace
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1307384014"] = "Unnamed workspace"
 
+-- AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. Are you sure you want to delete this chat?
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1672746656"] = "AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. Are you sure you want to delete this chat?"
+
+-- AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. Are you sure you want to delete this chat?
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1672746656::INFORMAL"] = "AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. Are you sure you want to delete this chat?"
+
 -- Copy
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T1703884388"] = "Copy"
 
@@ -29778,3 +29784,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3365678931"] = "Copy of {
 
 -- Chat Name
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3891063690"] = "Chat Name"
+
+-- AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. AI Studio leaves the file unchanged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3921859888"] = "AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. AI Studio leaves the file unchanged."
+
+-- AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. AI Studio leaves the file unchanged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::WORKSPACEBEHAVIOUR::T3921859888::INFORMAL"] = "AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. AI Studio leaves the file unchanged."
