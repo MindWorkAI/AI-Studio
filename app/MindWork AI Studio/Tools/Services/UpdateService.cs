@@ -19,6 +19,11 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
     private readonly RustService rust;
     private readonly UpdatePolicy updatePolicy;
     private readonly ILogger<UpdateService> logger;
+
+    /// <summary>
+    /// Completes once the settings hold what the configuration of an organization says about updates.
+    /// </summary>
+    private readonly TaskCompletionSource configurationReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     
     public UpdateService(MessageBus messageBus, SettingsManager settingsManager, RustService rust, UpdatePolicy updatePolicy, ILogger<UpdateService> logger)
     {
@@ -41,6 +46,15 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
         //
         while (!stoppingToken.IsCancellationRequested && !IS_INITIALIZED)
             await Task.Delay(TimeSpan.FromSeconds(3), stoppingToken);
+
+        //
+        // Until the plugins were loaded, the settings hold what the configuration of an organization
+        // said last time. It may have turned off updates meanwhile, because of a faulty version:
+        //
+        if (!await PluginFactory.WaitForFirstLoadAsync(stoppingToken))
+            this.logger.LogWarning("The plugins were not loaded within {TimeoutSeconds:F0} seconds. AI Studio searches for updates with the settings as they are, without what the configuration of an organization may change later.", PluginFactory.FIRST_LOAD_WAIT_LIMIT.TotalSeconds);
+
+        this.configurationReady.TrySetResult();
 
         DateTimeOffset? lastAutomaticCheck = null;
         while (!stoppingToken.IsCancellationRequested)
@@ -77,6 +91,7 @@ public sealed class UpdateService : BackgroundService, IMessageBusReceiver
         switch (triggeredEvent)
         {
             case Event.USER_SEARCH_FOR_UPDATE:
+                await this.configurationReady.Task;
                 if (this.updatePolicy.AllowsManualChecks)
                     await this.CheckForUpdate(notifyUserWhenNoUpdate: true);
                 break;

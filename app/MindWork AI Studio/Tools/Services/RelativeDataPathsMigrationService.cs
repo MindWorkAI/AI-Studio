@@ -17,11 +17,6 @@ namespace AIStudio.Tools.Services;
 /// </remarks>
 public sealed class RelativeDataPathsMigrationService(ILogger<RelativeDataPathsMigrationService> logger, SettingsManager settingsManager) : BackgroundService
 {
-    /// <summary>
-    /// How long to wait for the plugins to load for the first time, before storing the settings anyway.
-    /// </summary>
-    private static readonly TimeSpan FIRST_PLUGIN_LOAD_TIMEOUT = TimeSpan.FromMinutes(2);
-
     #region Overrides of BackgroundService
 
     /// <summary>Waits for the settings, stores every chat and the settings once more, and then exits.</summary>
@@ -46,14 +41,8 @@ public sealed class RelativeDataPathsMigrationService(ILogger<RelativeDataPathsM
             // While the plugins load for the first time, they bring their providers and tokenizers into
             // the settings. Storing the settings meanwhile could meet a list in the middle of a change:
             //
-            try
-            {
-                await PluginFactory.FirstLoadCompleted.WaitAsync(FIRST_PLUGIN_LOAD_TIMEOUT, stoppingToken);
-            }
-            catch (TimeoutException)
-            {
-                logger.LogWarning("The plugins did not finish loading within {Timeout} minutes. The settings are stored with relative paths anyway.", FIRST_PLUGIN_LOAD_TIMEOUT.TotalMinutes);
-            }
+            if (!await PluginFactory.WaitForFirstLoadAsync(stoppingToken))
+                logger.LogWarning("The plugins did not finish loading within {Timeout} minutes. The settings are stored with relative paths anyway.", PluginFactory.FIRST_LOAD_WAIT_LIMIT.TotalMinutes);
 
             settingsManager.ConfigurationData.StoredDataPathsAreRelative = true;
             await settingsManager.StoreSettings();
