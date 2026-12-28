@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace AIStudio.Chat.Charts;
 
 /// <summary>
@@ -27,6 +30,12 @@ public sealed class ChatChart
     public ChatChartSpec Spec { get; set; } = new();
 
     /// <summary>
+    /// What a newer version of AI Studio stored in addition, kept as it is; null when there is nothing.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? UnknownProperties { get; set; }
+
+    /// <summary>
     /// Copies the chart, so that a clone of a message never shares it.
     /// </summary>
     public ChatChart DeepClone() => new()
@@ -34,5 +43,6 @@ public sealed class ChatChart
         Id = this.Id,
         ToolCallId = this.ToolCallId,
         Spec = this.Spec.DeepClone(),
+        UnknownProperties = this.UnknownProperties is null ? null : new(this.UnknownProperties),
     };
 }

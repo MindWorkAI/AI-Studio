@@ -637,7 +637,7 @@ public partial class ContentBlockComponent : MSGComponentBase
             if (segment.Type is not MarkdownRenderSegmentType.CHART)
                 continue;
 
-            var chart = text.Charts.FirstOrDefault(candidate => string.Equals(candidate.Id, segment.ChartId, StringComparison.Ordinal));
+            var chart = text.FindChart(segment.ChartId);
             if (chart is null)
                 continue;
 
