@@ -1524,7 +1524,7 @@ public static partial class WorkspaceBehaviour
     {
         LOG.LogWarning(exception, "The chat in '{ChatDirectory}' could not be read.", chatDirectory);
         var chatName = await ReadNameOrDefaultAsync(Path.Join(chatDirectory, "name"), TB("Unnamed chat"));
-        await MessageBus.INSTANCE.SendWarning(new(AppIcons.CHAT, string.Format(TB("AI Studio cannot open the chat '{0}'. Its file may be damaged, or a newer version of AI Studio stored it. AI Studio leaves the file unchanged."), chatName)));
+        await MessageBus.INSTANCE.SendWarning(new(AppIcons.CHAT, string.Format(TA("AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. AI Studio leaves the file unchanged."), chatName)));
     }
 
     public static async Task<string> LoadWorkspaceNameAsync(Guid workspaceId)
@@ -1630,7 +1630,7 @@ public static partial class WorkspaceBehaviour
     private static async Task<string> GetDeleteQuestionAsync(ChatThread? chat, string chatDirectory) => chat switch
     {
         // The user cannot look into this chat, and a newer version of AI Studio may still open it:
-        null => string.Format(TA("AI Studio cannot open the chat '{0}'. Its file may be damaged, or a newer version of AI Studio stored it, which can still open it. Are you sure you want to delete this chat?"), await ReadNameOrDefaultAsync(Path.Join(chatDirectory, "name"), TB("Unnamed chat"))),
+        null => string.Format(TA("AI Studio cannot open the chat '{0}'. If a newer version of AI Studio stored it, you can open it again once you use that version or a later one. Otherwise, its file may be damaged. Are you sure you want to delete this chat?"), await ReadNameOrDefaultAsync(Path.Join(chatDirectory, "name"), TB("Unnamed chat"))),
 
         _ when chat.WorkspaceId == Guid.Empty => string.Format(TA("Are you sure you want to delete the temporary chat '{0}'?"), chat.Name),
         _ => string.Format(TA("Are you sure you want to delete the chat '{0}' in the workspace '{1}'?"), chat.Name, await LoadWorkspaceNameAsync(chat.WorkspaceId)),
