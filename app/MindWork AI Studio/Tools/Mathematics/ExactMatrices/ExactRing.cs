@@ -121,6 +121,32 @@ public sealed class ExactRing(CancellationToken token)
     }
 
     /// <summary>
+    /// How many digits the numbers of a value have: the decimal logarithm of the sum of all coefficients without their signs, each times its root.
+    /// </summary>
+    /// <remarks>
+    /// The sum of a product is never larger than the product of the sums, and that of a sum never larger than their sum. So the digits
+    /// of a result can be estimated before anything is computed.
+    /// </remarks>
+    /// <param name="value">The value, other than 0.</param>
+    /// <returns>The logarithm.</returns>
+    public double DigitsOf(ExactPolynomial value) => SumOfPowers(value.Terms.Select(term => BigInteger.Log10(BigInteger.Abs(term.Value)) + BigInteger.Log10(this.RadicandOf(term.Key.Roots)) / 2));
+
+    /// <summary>
+    /// The decimal logarithm of a sum, from the logarithms of its terms. The terms themselves may be too large for a double.
+    /// </summary>
+    /// <param name="logarithms">The logarithms of the terms.</param>
+    /// <returns>The logarithm of the sum, which is negative infinity without any terms.</returns>
+    internal static double SumOfPowers(IEnumerable<double> logarithms)
+    {
+        double[] all = [..logarithms];
+        if (all.Length == 0)
+            return double.NegativeInfinity;
+
+        var largest = all.Max();
+        return largest + Math.Log10(all.Sum(logarithm => Math.Pow(10, logarithm - largest)));
+    }
+
+    /// <summary>
     /// Adds two values.
     /// </summary>
     /// <param name="first">One value.</param>

@@ -239,6 +239,39 @@ public static class MathLimits
     public const int MIN_RESULT_SIMPLIFICATION_SIZE = 20;
 
     /// <summary>
+    /// The most rows and columns of a matrix whose entries are all fractions, see MatrixAlgebra.
+    /// </summary>
+    public const int MAX_NUMBER_MATRIX_SIZE = 20;
+
+    /// <summary>
+    /// The most rows and columns of a matrix without variables which has a root or a value such as pi among its entries.
+    /// </summary>
+    public const int MAX_ROOT_MATRIX_SIZE = 10;
+
+    /// <summary>
+    /// The most rows and columns of a matrix with variables.
+    /// </summary>
+    public const int MAX_VARIABLE_MATRIX_SIZE = 10;
+
+    /// <summary>
+    /// The largest result with matrices, see ExpressionSize.
+    /// </summary>
+    public const int MAX_MATRIX_RESULT_SIZE = 25_000;
+
+    /// <summary>
+    /// The longest result with matrices, in characters over all of its entries.
+    /// </summary>
+    /// <remarks>
+    /// A model never reads so much: a long result goes into a file, and stays below 1 MB there.
+    /// </remarks>
+    public const int MAX_MATRIX_RESULT_LENGTH = 500_000;
+
+    /// <summary>
+    /// The most entries which the check of a power compares over all of its steps. Beyond that, it looks at a few entries of each step.
+    /// </summary>
+    public const int MAX_MATRIX_COMPARISONS = 400;
+
+    /// <summary>
     /// The most products of single terms which one call computes with matrices, see ExactRing.
     /// </summary>
     /// <remarks>

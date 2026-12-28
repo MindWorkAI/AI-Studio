@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Numerics;
 
 namespace AIStudio.Tools.Mathematics.ExactMatrices;
 
@@ -142,7 +141,7 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
     /// </summary>
     private ExactPolynomial[] WithoutDenominators(ExactMatrix matrix, int row, out ExactPolynomial factor)
     {
-        ExactFraction[] entries = [..Enumerable.Range(0, matrix.ColumnCount).Select(column => matrix[row, column])];
+        var entries = matrix.RowAt(row);
         var denominator = arithmetic.Fractions.CommonDenominatorOf(entries);
         factor = denominator;
         return [..entries.Select(entry => arithmetic.Fractions.NumeratorOver(entry, denominator))];
@@ -157,23 +156,8 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
     /// </remarks>
     private static void CheckDigits(IEnumerable<ExactPolynomial[]> rows, ExactRing ring)
     {
-        var digits = rows.Sum(row =>
-        {
-            var logarithms = row.Where(entry => !entry.IsZero).Select(entry => 2 * SizeOf(entry, ring)).ToList();
-            return logarithms.Count == 0 ? 0 : (logarithms.Max() + Math.Log10(logarithms.Sum(logarithm => Math.Pow(10, logarithm - logarithms.Max())))) / 2;
-        });
-
+        var digits = rows.Sum(row => Math.Max(ExactRing.SumOfPowers(row.Where(entry => !entry.IsZero).Select(entry => 2 * ring.DigitsOf(entry))) / 2, 0));
         if (digits > MathLimits.MAX_MATRIX_DIGITS)
             throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result may contain numbers with about {digits:N0} digits, but at most {MathLimits.MAX_MATRIX_DIGITS:N0} are computed with matrices. The digits of all rows add up."));
-    }
-
-    /// <summary>
-    /// The decimal logarithm of the sum of all coefficients, with the value of the root each of them is multiplied by.
-    /// </summary>
-    private static double SizeOf(ExactPolynomial entry, ExactRing ring)
-    {
-        var logarithms = entry.Terms.Select(term => BigInteger.Log10(BigInteger.Abs(term.Value)) + BigInteger.Log10(ring.RadicandOf(term.Key.Roots)) / 2).ToList();
-        var largest = logarithms.Max();
-        return largest + Math.Log10(logarithms.Sum(logarithm => Math.Pow(10, logarithm - largest)));
     }
 }

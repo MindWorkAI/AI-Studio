@@ -17,7 +17,7 @@ public sealed class ExactFractions(ExactRing ring)
     /// </summary>
     /// <remarks>
     /// Each of them may double the number of terms: the inverse of a matrix with 4 rows and 16 different roots had 4.6 million
-    /// characters without any roots in its denominators, and has 5,000 with them.
+    /// characters without any roots in its denominators, and has about 7,000 with them.
     /// </remarks>
     private const int MAX_RATIONALIZED_ROOTS = 3;
 

@@ -55,6 +55,13 @@ public sealed class ExactMatrix
     public IEnumerable<ExactFraction> Entries => this.rows.SelectMany(row => row);
 
     /// <summary>
+    /// The entries of a single row.
+    /// </summary>
+    /// <param name="row">The row, counted from 0.</param>
+    /// <returns>The entries, from left to right.</returns>
+    public IReadOnlyList<ExactFraction> RowAt(int row) => this.rows[row];
+
+    /// <summary>
     /// Puts another matrix to the right of this one.
     /// </summary>
     /// <param name="right">The other matrix, with as many rows.</param>
