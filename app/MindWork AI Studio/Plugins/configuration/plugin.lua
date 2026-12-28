@@ -436,10 +436,15 @@ CONFIG["SETTINGS"] = {}
 -- An unknown value of DataApp.UpdateInterval counts as ONCE_STARTUP, so that AI Studio keeps
 -- looking for updates.
 --
+-- In a list or a table, AI Studio ignores only the unknown entries, and the log does not name
+-- all of them. Two tables are stricter: with an unknown value in
+-- DataTools.MinimumProviderConfidenceByToolId or DataTools.ToolApprovalByToolId, AI Studio
+-- refuses your whole configuration, and the log says why.
+--
 -- Before you use a value which a newer version of AI Studio brought, wait until all of your
 -- devices run that version. With LOCAL_TRUST_ONLY, for example, the older ones trust every
--- provider in the cloud only as VERY_LOW. AI Studio v26.12.1 and older ignore every unknown
--- value.
+-- provider in the cloud only as VERY_LOW. AI Studio v26.12.1 and older ignore an unknown value
+-- even when the setting protects data.
 -- ------
 
 -- Both update settings below only ever apply to installations AI Studio is able to update.
