@@ -126,12 +126,13 @@ public sealed record DataDocumentAnalysisPolicy : ConfigurationBaseObject
         }
 
         var minimumConfidence = ConfidenceLevel.NONE;
-        if (table.TryGetValue("MinimumProviderConfidence", out var minConfValue) && minConfValue.TryRead<string>(out var minConfText))
+        if (table.TryGetValue("MinimumProviderConfidence", out var minConfValue))
         {
-            if (!Enum.TryParse(minConfText, true, out minimumConfidence))
+            // The author of the policy wanted to require something, so a level nobody can read must not let every provider in:
+            if (!minConfValue.TryRead<string>(out var minConfText) || !ConfidenceLevel.TryParseName(minConfText, out minimumConfidence))
             {
-                LOG.LogWarning("The configured document analysis policy {PolicyIndex} contains an invalid MinimumProviderConfidence: {ConfidenceLevel}.", idx, minConfText);
-                minimumConfidence = ConfidenceLevel.NONE;
+                minimumConfidence = ConfidenceLevel.HIGH;
+                LOG.LogWarning("The configured document analysis policy {PolicyIndex} contains an invalid MinimumProviderConfidence: {ConfidenceLevel}. It counts as {MinimumProviderConfidence}.", idx, minConfValue, minimumConfidence);
             }
         }
         

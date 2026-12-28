@@ -311,7 +311,7 @@ public sealed class ManagedSettingOwnershipTests
     {
         await ProcessSettingAsync(settingName, ORGANIZATION_PLUGIN_ID, organizationValue);
 
-        var recorder = new WarningRecorder();
+        var recorder = new ManagedConfigurationWarnings();
         Program.LOGGER_FACTORY = recorder;
 
         await ProcessSettingAsync(settingName, LOCAL_PLUGIN_ID, "nil");
@@ -431,41 +431,6 @@ public sealed class ManagedSettingOwnershipTests
     /// An entry of a tool table, with the value an organization configures and the one a local plugin configures.
     /// </summary>
     private sealed record ToolTableEntry(string Key, string OrganizationValue, string LocalValue);
-
-    /// <summary>
-    /// Records the warnings ManagedConfiguration writes to the log.
-    /// </summary>
-    /// <remarks>
-    /// Every other category gets a logger which writes nowhere. A type which keeps its logger in a
-    /// static field, and happens to be initialized during the test, would otherwise keep this recorder
-    /// for the rest of the test run.
-    /// </remarks>
-    private sealed class WarningRecorder : ILoggerFactory, ILogger
-    {
-        private readonly List<string> warnings = [];
-
-        public IReadOnlyList<string> Warnings => this.warnings;
-
-        public ILogger CreateLogger(string categoryName) => categoryName == nameof(ManagedConfiguration) ? this : NullLogger.Instance;
-
-        public void AddProvider(ILoggerProvider provider)
-        {
-        }
-
-        public void Dispose()
-        {
-        }
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => logLevel is LogLevel.Warning;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            if (logLevel is LogLevel.Warning)
-                this.warnings.Add(formatter(state, exception));
-        }
-    }
 
     /// <summary>
     /// Builds the table of settings a configuration plugin declares.

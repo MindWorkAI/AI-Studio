@@ -15,7 +15,10 @@ public static partial class ManagedConfiguration
     /// <remarks>
     /// When the configuration is successfully processed, it updates the configuration metadata with the configured value.
     /// Furthermore, it locks the managed state of the configuration metadata to the provided configuration plugin ID.
-    /// The setting's value is set to the configured value.
+    /// The setting's value is set to the configured value.<br/><br/>
+    ///
+    /// A value which this version of AI Studio does not know counts as the one which UnknownSettingsValues has for the
+    /// enum, the strictest one when the setting protects data. Without one, the plugin does not set anything.
     /// </remarks>
     /// <param name="configPluginId">The ID of the related configuration plugin.</param>
     /// <param name="settings">The Lua table containing the settings to process.</param>
@@ -51,17 +54,31 @@ public static partial class ManagedConfiguration
         // Step 1 -- try to read the Lua value out of the Lua table:
         if(settings.TryGetValue(SettingsManager.ToSettingName(propertyExpression), out var configuredEnumValue))
         {
-            // Step 2 -- try to read the Lua value as a string:
-            if(configuredEnumValue.TryRead<string>(out var configuredEnumText))
+            // Step 2 -- try to read the Lua value as a string, and step 3 -- try to parse it as the enum type:
+            if(configuredEnumValue.TryRead<string>(out var configuredEnumText)
+               && EnumNames.TryParse(typeof(TValue), configuredEnumText, out var configuredEnum)
+               && (validator?.Invoke((TValue)configuredEnum) ?? true))
             {
-                // Step 3 -- try to parse the string as the enum type:
-                if (EnumNames.TryParse(typeof(TValue), configuredEnumText, out var configuredEnum)
-                    && (validator?.Invoke((TValue)configuredEnum) ?? true))
-                {
-                    configuredValue = (TValue)configuredEnum;
-                    successful = true;
-                }
+                configuredValue = (TValue)configuredEnum;
+                successful = true;
             }
+
+            //
+            // The organization wanted to set something, but mistyped it, or wrote it for a newer version.
+            // When the setting protects data, leaving it to the user would be looser than anything the
+            // organization can have meant. A dry run comes before the actual one, so only the actual one
+            // reports the value:
+            //
+            else if (UnknownSettingsValues.TryGet(typeof(TValue), out var valueWhenUnknown))
+            {
+                configuredValue = (TValue)valueWhenUnknown;
+                successful = true;
+
+                if (!dryRun)
+                    Log.LogWarning($"The configuration plugin '{configPluginId}' names '{configuredEnumValue}' in the setting '{configMeta.SettingName}', which is no valid value. It counts as '{valueWhenUnknown}'.");
+            }
+            else if (!dryRun)
+                Log.LogWarning($"The configuration plugin '{configPluginId}' names '{configuredEnumValue}' in the setting '{configMeta.SettingName}', which is no valid value. Ignoring it.");
         }
 
         if(dryRun)
@@ -963,6 +980,10 @@ public static partial class ManagedConfiguration
                     && EnumNames.TryParseName<TKey>(keyText, out var key)
                     && EnumNames.TryParseName<TValue>(valueText, out var value))
                     configuredValue[key] = value;
+
+                // A dry run comes before the actual one, so only the actual one reports the entry:
+                else if (!dryRun)
+                    Log.LogWarning($"The configuration plugin '{configPluginId}' has the entry '{pair.Key}' = '{pair.Value}' in the setting '{configMeta.SettingName}', which is no valid entry. Ignoring it.");
             }
 
             successful = true;

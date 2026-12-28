@@ -77,14 +77,16 @@ public sealed class ImageInputModeSettingsTests
     }
 
     [Test]
-    public async Task AMisspelledModeKeepsTheProtection()
+    public async Task AMisspelledModeKeepsImagesFromTheAI()
     {
         var processed = await ProcessAsync("NATIV");
 
+        ManagedConfiguration.TryGet(x => x.App, x => x.ImageInputMode, out var configMeta);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(processed, Is.False);
-            Assert.That(this.settingsManager.ConfigurationData.App.ImageInputMode, Is.EqualTo(ImageInputMode.DESCRIBE));
+            Assert.That(processed, Is.True);
+            Assert.That(this.settingsManager.ConfigurationData.App.ImageInputMode, Is.EqualTo(ImageInputMode.DISABLED), "Nobody knows which mode the organization meant, so the strictest one applies.");
+            Assert.That(configMeta.IsLocked, Is.True);
         }
     }
 
