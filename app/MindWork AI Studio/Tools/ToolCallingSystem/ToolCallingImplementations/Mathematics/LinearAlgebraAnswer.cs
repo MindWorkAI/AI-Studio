@@ -17,13 +17,13 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <param name="operationName">The operation, as the model names it.</param>
 /// <param name="question">The computation as the tool read it, which every answer begins with.</param>
 /// <param name="result">The result.</param>
-/// <param name="givenConditions">Where the vectors hold which the result was computed from, since it holds nowhere else either.</param>
+/// <param name="origins">The stored results which this one was computed from. It holds only where they do, and counts as checked no further than they were.</param>
 /// <param name="issues">What the model has to know about the result.</param>
-internal sealed class LinearAlgebraAnswer(string operationName, JsonObject question, VectorResult result, IReadOnlyList<string> givenConditions, IReadOnlyList<string> issues)
+internal sealed class LinearAlgebraAnswer(string operationName, JsonObject question, VectorResult result, IReadOnlyList<StoredResultOrigin> origins, IReadOnlyList<string> issues)
 {
     private const string CONDITION_NAME = "The condition of the result";
 
-    private readonly string? condition = Combine(result.Condition is null ? givenConditions : [..givenConditions, MathFormatting.ToText(result.Condition, CONDITION_NAME)]);
+    private readonly string? condition = Combine([..origins.Select(origin => origin.Condition), result.Condition is null ? null : MathFormatting.ToText(result.Condition, CONDITION_NAME)]);
 
     private readonly string? exactDegrees = result.ExactDegrees is null ? null : MathFormatting.ToText(result.ExactDegrees, "The angle in degrees");
 
@@ -33,6 +33,11 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
     /// Whether the result is too long to be copied into the next call, so that it belongs into a file.
     /// </summary>
     public bool IsWorthStoring => this.storedEntries.Length > 0;
+
+    /// <summary>
+    /// How far the result was checked, together with the stored results it was computed from.
+    /// </summary>
+    public SymbolicVerification Verification { get; } = origins.Aggregate(result.Verification, (verification, origin) => SymbolicResultCheck.Combined(verification, origin.Verification));
 
     /// <summary>
     /// Whether the entries lose nothing when they are rounded, or cannot be rounded at all: whole numbers and variables.
@@ -53,7 +58,7 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
             Decimals = hasDecimals ? [result.Decimals[index]] : null,
         });
 
-        return new(toolCallId, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, operationName, "result", CalculationResultKind.VECTOR, this.storedEntries.Length, 1, hasDecimals ? result.Digits : null, this.condition, rows);
+        return new(toolCallId, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, operationName, "result", CalculationResultKind.VECTOR, this.storedEntries.Length, 1, hasDecimals ? result.Digits : null, this.condition, this.Verification, rows);
     }
 
     /// <summary>
@@ -94,17 +99,29 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
         if (this.exactDegrees is not null)
             json["degrees_exact"] = this.exactDegrees;
 
-        json["verification"] = result.Verification.ResultName;
-        string[] allIssues = [..issues, ..furtherIssues];
+        json["verification"] = this.Verification.ResultName;
+        string[] allIssues = [..issues, ..this.DescribeWeakOrigins(), ..furtherIssues];
         if (allIssues.Length > 0)
             json["issues"] = new JsonArray([..allIssues.Select(issue => JsonValue.Create(issue))]);
 
         return json;
     }
 
-    private static string? Combine(IReadOnlyList<string> conditions)
+    /// <summary>
+    /// Names the stored results which were checked less far than this calculation, since the model would wonder about its verification otherwise.
+    /// </summary>
+    private IEnumerable<string> DescribeWeakOrigins() => origins
+        .Where(origin => SymbolicResultCheck.Combined(result.Verification, origin.Verification) != result.Verification)
+        .Select(origin => origin.Verification switch
+        {
+            SymbolicVerification.PASSED => $"The stored result {origin.ResultId} was checked only numerically, so nothing computed from it counts as proved.",
+            SymbolicVerification.FAILED => $"The stored result {origin.ResultId} failed its check, so nothing computed from it is reliable.",
+            _ => $"The stored result {origin.ResultId} was not checked, so nothing computed from it counts as checked.",
+        });
+
+    private static string? Combine(IReadOnlyList<string?> conditions)
     {
-        string[] different = [..conditions.Distinct(StringComparer.Ordinal)];
+        string[] different = [..conditions.OfType<string>().Distinct(StringComparer.Ordinal)];
         return different.Length switch
         {
             0 => null,

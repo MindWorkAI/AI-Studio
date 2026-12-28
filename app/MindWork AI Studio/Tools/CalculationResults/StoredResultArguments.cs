@@ -116,7 +116,7 @@ public static class StoredResultArguments
     /// <param name="guardService">Filters what the file says besides numbers.</param>
     /// <param name="reportingScope">The action the vector is read for.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>The entries and their condition.</returns>
+    /// <returns>The entries, their condition, and how far they were checked.</returns>
     /// <exception cref="ArgumentException">The file cannot be used, holds no exact entries, or holds text which the filter removed.</exception>
     public static async Task<StoredVectorEntries> ReadVectorAsync(StoredCalculationResult result, CalculationResultStore store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
@@ -143,7 +143,7 @@ public static class StoredResultArguments
         if (!texts.SequenceEqual(await StoredResultTexts.SanitizeAsync(texts, result, guardService, reportingScope), StringComparer.Ordinal))
             throw new ArgumentException($"The stored result {result.DescriptionForModel} holds text which was removed as a possible prompt injection, so nothing can be computed with it.");
 
-        return new(entries, condition);
+        return new(entries, new(result.Id, condition, reader.Header.Verification));
     }
 
     /// <summary>

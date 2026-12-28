@@ -178,6 +178,9 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         if (context.CalculationResults is not { } store || !answer.IsWorthStoring)
             return new() { JsonContent = answer.ToJson() };
 
+        if (answer.Verification is SymbolicVerification.FAILED)
+            return new() { JsonContent = answer.ToJson(null, "The result was not stored, since it failed its check, so no ID names it.") };
+
         return await store.StoreAsync(answer.ToNewResult(context.ToolCallId), token) is { } stored
             ? new() { JsonContent = answer.ToJson(stored), StoredResults = [stored] }
             : new() { JsonContent = answer.ToJson(null, "The result could not be stored, so no ID names it.") };
@@ -209,7 +212,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
             }
 
             var read = await StoredResultArguments.ReadVectorAsync(stored, store, guardService, reportingScope, token);
-            vectors.Add(vector with { Entries = read.Entries, Condition = read.Condition });
+            vectors.Add(vector with { Entries = read.Entries, Origin = read.Origin });
         }
 
         CheckInputLength(vectors, request.Coefficients);
@@ -324,7 +327,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
                 issues.Add("The variables stand for real numbers.");
         }
 
-        return new(operationName, question, Compute(request, new VectorAlgebra(domain, issues, logger, token), vectors, coefficients), [..request.Vectors.Select(vector => vector.Condition).OfType<string>()], issues);
+        return new(operationName, question, Compute(request, new VectorAlgebra(domain, issues, logger, token), vectors, coefficients), [..request.Vectors.Select(vector => vector.Origin).OfType<StoredResultOrigin>().Distinct()], issues);
     }
 
     private static VectorResult Compute(LinearAlgebraRequest request, VectorAlgebra algebra, IReadOnlyList<Entity>[] vectors, Entity[] coefficients) => request.Operation switch

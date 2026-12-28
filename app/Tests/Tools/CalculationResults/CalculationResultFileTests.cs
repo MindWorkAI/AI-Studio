@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using AIStudio.Tools.CalculationResults;
+using AIStudio.Tools.Mathematics;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -24,6 +25,7 @@ public sealed class CalculationResultFileTests
         ColumnCount = 1,
         Digits = 15,
         Condition = "not a = 0",
+        Verification = SymbolicVerification.PASSED,
     };
 
     private static readonly CalculationResultRow[] VECTOR_ROWS =
@@ -45,6 +47,7 @@ public sealed class CalculationResultFileTests
                                          "columnCount": 1,
                                          "digits": 15,
                                          "condition": "not a = 0",
+                                         "verification": "passed",
                                          "data": [
                                            {"exact":["sqrt(2)"],"decimals":["1.41421356237310"]},
                                            {"exact":["1/3"],"decimals":["0.333333333333333"]}
@@ -126,6 +129,22 @@ public sealed class CalculationResultFileTests
     }
 
     /// <summary>
+    /// The values are fine whatever the file says about their check, so nobody has to do without them.
+    /// </summary>
+    [TestCase(",\n  \"verification\": \"passed\"", "", TestName = "A file without a verification counts as not checked")]
+    [TestCase("\"verification\": \"passed\"", "\"verification\": \"certified\"", TestName = "A verification nobody knows counts as not checked")]
+    public async Task WhatNobodyKnowsAboutTheCheckIsNoReasonToRefuseTheFile(string original, string replacement)
+    {
+        var text = VECTOR_FILE.ReplaceLineEndings("\n");
+        Assert.That(text, Does.Contain(original));
+        await this.WriteTextAsync(text.Replace(original, replacement, StringComparison.Ordinal));
+
+        await using var reader = await CalculationResultReader.OpenAsync(this.FilePath, CancellationToken.None);
+
+        Assert.That(reader.Header.Verification, Is.EqualTo(SymbolicVerification.NOT_POSSIBLE));
+    }
+
+    /// <summary>
     /// A later version may add a property to the header or to a row, such as the columns of a table.
     /// </summary>
     [Test]
@@ -202,6 +221,7 @@ public sealed class CalculationResultFileTests
     [TestCase("[\"1/3\"]", "[\"{0}\"]", TestName = "Refuses an endless exact entry")]
     [TestCase("[\"0.333333333333333\"]", "[\"{0}\"]", TestName = "Refuses an endless decimal")]
     [TestCase("\"operation\": \"scale_vector\"", "\"operation\": \"{0}\"", TestName = "Refuses an endless operation")]
+    [TestCase("\"verification\": \"passed\"", "\"verification\": \"{0}\"", TestName = "Refuses an endless verification")]
     public Task AFileWithAnEndlessTextIsRefused(string original, string replacement) => this.ADamagedFileIsRefused(original, replacement.Replace("{0}", new('1', CalculationResultLimits.MAX_TEXT_LENGTH + 1), StringComparison.Ordinal));
 
     [Test]

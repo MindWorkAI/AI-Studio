@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools;
 using AIStudio.Tools.CalculationResults;
+using AIStudio.Tools.Mathematics;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -244,7 +245,7 @@ public sealed class ChatCalculationResultFilesTests
     private static CalculationResultStore StoreOf(ChatThread chat) => new(ChatCalculationResults.For(chat)!, NullLogger.Instance);
 
     private static async Task<StoredCalculationResult> StoreResultAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(
-        new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 1, 1, null, null, [new() { Exact = ["1/3"] }]),
+        new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 1, 1, null, null, SymbolicVerification.PROVED, [new() { Exact = ["1/3"] }]),
         CancellationToken.None))!;
 
     private static async Task<bool> CanBeReadAsync(ChatThread chat, string id)

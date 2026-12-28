@@ -68,6 +68,7 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         - Ask for what you need instead of reading everything: `largest` and `smallest` give the {ResultPage.MAX_OUTERMOST_ENTRIES} outermost entries, `greater_than` and `less_than` those above or below a number, and `text` those which contain a text, such as `sqrt(2)` or the name of a variable. `match_count` counts all entries of the result which match.
         - An entry of a vector comes with its number `entry`, one of a matrix with its `row` and `column`, all counted from 1. `exact` is its exact form in plain syntax, and `decimal` its decimal with the `digits` returned, never more. The comparisons use the decimals.
         - A `condition` says where the result holds, e.g., `not (a = 0 and b = 0)`; mention it.
+        - `verification` says how the result was checked when it was computed: `proved` for all numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
         - When `has_more` is true, `next` holds the arguments which read on. Pass them unchanged, and read on only as far as the request of the user needs it.
         """;
 
@@ -274,6 +275,8 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         if (condition.Length > 0)
             json["condition"] = condition;
 
+        // Never the text of the file, which could say anything:
+        json["verification"] = header.Verification.ResultName;
         if (header.Digits is not null)
             json["digits"] = header.Digits;
 

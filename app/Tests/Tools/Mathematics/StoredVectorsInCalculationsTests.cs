@@ -91,6 +91,64 @@ public sealed class StoredVectorsInCalculationsTests
     }
 
     [Test]
+    public async Task ANumericCheckLimitsEverythingComputedFromIt()
+    {
+        var numbers = Enumerable.Range(1, 30).Select(number => number.ToString(CultureInfo.InvariantCulture)).ToArray();
+        await this.place.AddAsync(NewResult(numbers, verification: SymbolicVerification.PASSED));
+
+        var doubled = await this.RunAsync("""{"operation": "scale_vector", "vectors": [["r1"]], "coefficients": ["2"]}""");
+        var quadrupled = await this.RunAsync("""{"operation": "add_vectors", "vectors": [["r2"], ["r2"]]}""");
+
+        await using var reader = await this.place.Store.OpenAsync(this.place.Results[2], CancellationToken.None);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(doubled["verification"]!.GetValue<string>(), Is.EqualTo("passed"));
+            Assert.That(quadrupled["verification"]!.GetValue<string>(), Is.EqualTo("passed"), "Whole numbers are added up exactly, but the first ones may be wrong.");
+            Assert.That(Texts(quadrupled, "issues"), Is.EqualTo(new[] { "The stored result r2 was checked only numerically, so nothing computed from it counts as proved." }));
+            Assert.That(reader.Header.Verification, Is.EqualTo(SymbolicVerification.PASSED));
+        }
+    }
+
+    [TestCase(SymbolicVerification.PROVED, "proved", null)]
+    [TestCase(SymbolicVerification.PASSED, "passed", "The stored result r1 was checked only numerically, so nothing computed from it counts as proved.")]
+    [TestCase(SymbolicVerification.NOT_POSSIBLE, "not_possible", "The stored result r1 was not checked, so nothing computed from it counts as checked.")]
+    public async Task TheAnswerSaysWhichStoredResultLimitsItsVerification(SymbolicVerification verification, string expected, string? issue)
+    {
+        await this.place.AddAsync(NewResult(["1", "2"], verification: verification));
+        await this.place.AddAsync(NewResult(["3", "4"]));
+
+        var sum = await this.RunAsync("""{"operation": "linear_combination", "vectors": [["r1"], ["r2"], ["r1"]], "coefficients": ["1", "1", "1"]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sum["verification"]!.GetValue<string>(), Is.EqualTo(expected));
+            Assert.That(sum.ContainsKey("issues") ? Texts(sum, "issues") : [], Is.EqualTo(issue is null ? Array.Empty<string>() : [issue]));
+        }
+    }
+
+    /// <summary>
+    /// AI Studio stores no such result, but a chat which somebody imports may bring one along.
+    /// </summary>
+    [Test]
+    public async Task NothingComputedFromAFailedResultIsStored()
+    {
+        var entries = Enumerable.Range(1, 30).Select(number => number.ToString(CultureInfo.InvariantCulture)).ToArray();
+        await this.place.AddAsync(NewResult(entries));
+        await File.WriteAllTextAsync(this.place.PathOf("r1"), (await File.ReadAllTextAsync(this.place.PathOf("r1"))).Replace("\"verification\": \"proved\"", "\"verification\": \"failed\"", StringComparison.Ordinal));
+
+        var doubled = await this.RunAsync("""{"operation": "scale_vector", "vectors": [["r1"]], "coefficients": ["2"]}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(doubled["verification"]!.GetValue<string>(), Is.EqualTo("failed"));
+            Assert.That(doubled.ContainsKey("stored_result"), Is.False);
+            Assert.That(Texts(doubled, "decimals"), Has.Exactly(30).Items);
+            Assert.That(Texts(doubled, "issues"), Is.EqualTo(new[] { "The stored result r1 failed its check, so nothing computed from it is reliable.", "The result was not stored, since it failed its check, so no ID names it." }));
+            Assert.That(this.place.Results, Has.Exactly(1).Items);
+        }
+    }
+
+    [Test]
     public async Task TheConfirmationNamesAStoredResultByItsId()
     {
         await this.place.AddAsync(NewResult(["sqrt(2)", "1/3"]));
@@ -107,7 +165,7 @@ public sealed class StoredVectorsInCalculationsTests
     public async Task AReferenceWhichDoesNotFitIsRefusedBeforehand(string vectors, string expected)
     {
         await this.place.AddAsync(NewResult(["1", "2"]));
-        await this.place.AddAsync(new("call-1", "linear_algebra", "invert", "result", CalculationResultKind.MATRIX, 2, 3, null, null, [new() { Exact = ["1", "2", "3"] }, new() { Exact = ["4", "5", "6"] }]));
+        await this.place.AddAsync(new("call-1", "linear_algebra", "invert", "result", CalculationResultKind.MATRIX, 2, 3, null, null, SymbolicVerification.PROVED, [new() { Exact = ["1", "2", "3"] }, new() { Exact = ["4", "5", "6"] }]));
 
         Assert.That(await this.RefusalAsync(vectors), Is.EqualTo(expected));
     }
@@ -184,8 +242,8 @@ public sealed class StoredVectorsInCalculationsTests
     [Test]
     public async Task AResultWithoutExactEntriesIsRefused()
     {
-        await this.place.AddAsync(new("call-1", "linear_algebra", "eigenvalues", "result", CalculationResultKind.VECTOR, 1, 1, 15, null, [new() { Decimals = ["1.5"] }]));
-        await this.place.AddAsync(new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 2, 1, 15, null, [new() { Exact = ["1"] }, new() { Exact = [null] }]));
+        await this.place.AddAsync(new("call-1", "linear_algebra", "eigenvalues", "result", CalculationResultKind.VECTOR, 1, 1, 15, null, SymbolicVerification.PASSED, [new() { Decimals = ["1.5"] }]));
+        await this.place.AddAsync(new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 2, 1, 15, null, SymbolicVerification.PROVED, [new() { Exact = ["1"] }, new() { Exact = [null] }]));
 
         using (Assert.EnterMultipleScope())
         {
@@ -224,7 +282,7 @@ public sealed class StoredVectorsInCalculationsTests
         Assert.That(this.runtime.FilteredTexts, Has.Count.EqualTo(filteredBefore), "Plain numbers say nothing to a model.");
     }
 
-    private static NewCalculationResult NewResult(string[] entries, string? condition = null) => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, entries.Length, 1, null, condition, entries.Select(entry => new CalculationResultRow { Exact = [entry] }));
+    private static NewCalculationResult NewResult(string[] entries, string? condition = null, SymbolicVerification verification = SymbolicVerification.PROVED) => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, entries.Length, 1, null, condition, verification, entries.Select(entry => new CalculationResultRow { Exact = [entry] }));
 
     private static IEnumerable<string> Texts(JsonObject json, string property) => json[property]!.AsArray().Select(value => value!.GetValue<string>());
 

@@ -11,6 +11,7 @@ using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.ChatArchive;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.DataBackup;
+using AIStudio.Tools.Mathematics;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -372,7 +373,7 @@ public sealed class BackupChatImportTests
     }
 
     private static async Task<StoredCalculationResult> StoreResultAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(
-        new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 1, 1, null, null, [new() { Exact = ["1/3"] }]),
+        new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 1, 1, null, null, SymbolicVerification.PROVED, [new() { Exact = ["1/3"] }]),
         CancellationToken.None))!;
 
     /// <summary>

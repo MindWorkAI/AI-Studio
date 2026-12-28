@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools;
 using AIStudio.Tools.CalculationResults;
+using AIStudio.Tools.Mathematics;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -63,11 +64,15 @@ public sealed class CalculationResultStoreTests
             Assert.That(reader.Header.Tool, Is.EqualTo("linear_algebra"));
             Assert.That(reader.Header.Digits, Is.EqualTo(15));
             Assert.That(reader.Header.Condition, Is.EqualTo("not a = 0"));
+            Assert.That(reader.Header.Verification, Is.EqualTo(SymbolicVerification.PASSED));
             Assert.That(reader.Header.Created, Is.EqualTo(DateTimeOffset.UtcNow).Within(TimeSpan.FromMinutes(5)));
             Assert.That(rows.Select(row => row.Exact!.Single()), Is.EqualTo(new[] { "sqrt(2)", "1/3" }));
             Assert.That(Directory.Exists(WorkspaceBehaviour.GetChatDirectory(chat.WorkspaceId, chat.ChatId)), Is.False, "Only storing a chat creates its folder.");
         }
     }
+
+    [Test]
+    public Task AResultWhichFailedItsCheckIsAMistakeOfTheCaller() => Assert.ThatAsync(() => StoreOf(CreateChat()).StoreAsync(NewResult() with { Verification = SymbolicVerification.FAILED }, CancellationToken.None), Throws.InvalidOperationException);
 
     [Test]
     public async Task EveryResultGetsANumberOfItsOwn()
@@ -194,7 +199,7 @@ public sealed class CalculationResultStoreTests
 
     private static async Task<StoredCalculationResult> StoreAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None))!;
 
-    private static NewCalculationResult NewResult() => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 2, 1, 15, "not a = 0",
+    private static NewCalculationResult NewResult() => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 2, 1, 15, "not a = 0", SymbolicVerification.PASSED,
     [
         new() { Exact = ["sqrt(2)"], Decimals = ["1.41421356237310"] },
         new() { Exact = ["1/3"], Decimals = ["0.333333333333333"] },

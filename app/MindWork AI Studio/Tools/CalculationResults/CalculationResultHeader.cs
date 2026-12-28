@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 
+using AIStudio.Tools.Mathematics;
+
 namespace AIStudio.Tools.CalculationResults;
 
 /// <summary>
@@ -79,4 +81,24 @@ public sealed record CalculationResultHeader
     /// Where the result holds, in the syntax of the Mathematics tools; null when it holds everywhere, or when nothing is known about it.
     /// </summary>
     public string? Condition { get; set; }
+
+    /// <summary>
+    /// How far the result was checked, by the name a tool gives it in its answer, e.g., proved; null in a file which does not say it.
+    /// </summary>
+    /// <remarks>
+    /// Read as a text for the same reason as the kind. What nobody knows is no reason to refuse the file, though: the
+    /// result then counts as one which could not be checked.
+    /// </remarks>
+    [JsonPropertyName("verification")]
+    public string? VerificationName { get; set; }
+
+    /// <summary>
+    /// How far the result was checked, as far as this version of AI Studio knows it.
+    /// </summary>
+    [JsonIgnore]
+    public SymbolicVerification Verification
+    {
+        get => SymbolicVerification.FromResultName(this.VerificationName);
+        set => this.VerificationName = value.ResultName;
+    }
 }
