@@ -247,6 +247,43 @@ public static class NumericEvaluator
     }
 
     /// <summary>
+    /// Whether a real or complex number is 0, or cannot be told from it.
+    /// </summary>
+    /// <remarks>
+    /// SignOf looks at the real part alone, so it calls i * sqrt(2) a 0. This looks at the whole number, never at its parts:
+    /// one of them may be nothing but the rounding of the other.<br/><br/>
+    /// A number other than 0 takes 1 to 8 milliseconds on a Mac, but 0 itself about 40, since only the last precision settles it.
+    /// </remarks>
+    /// <param name="expression">The expression, without variables.</param>
+    /// <param name="doubtfulValues">Counts the numbers which need the last precision.</param>
+    /// <returns>True, when 400 digits do not tell the number from 0.</returns>
+    /// <exception cref="MathComputationException">The call has too many of these numbers.</exception>
+    public static bool IsZero(Entity expression, DoubtfulValues doubtfulValues)
+    {
+        if (IsExactArithmetic(expression) && expression.InnerSimplified is Entity.Number.Complex exact)
+            return IsZero(exact);
+
+        // As for SignOf, two precisions next to each other have to agree:
+        Entity.Number.Complex? previous = null;
+        for (var index = 0; index < SIGN_PRECISIONS.Length; index++)
+        {
+            if (index == SIGN_PRECISIONS.Length - 1)
+                doubtfulValues.Count();
+
+            var value = EvaluateAt(expression, SIGN_PRECISIONS[index], ZERO_RANGE, index * GUARD_DIGITS);
+            if (IsNaN(value) || IsInfinite(value))
+                return false;
+
+            if (previous is not null && !IsZero(value) && MathFormatting.CountMatchingDigits(previous, value, GUARD_DIGITS) >= GUARD_DIGITS / 2)
+                return false;
+
+            previous = value;
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// The value of an expression at a precision, or null when it is 0 or nothing but rounding.
     /// </summary>
     /// <remarks>

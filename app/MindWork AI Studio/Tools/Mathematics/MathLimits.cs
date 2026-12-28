@@ -247,4 +247,17 @@ public static class MathLimits
     /// milliseconds, and one of 6 rows with 36 variables 3.1 million products and 1.8 seconds, for a result far too long.
     /// </remarks>
     public const int MAX_MATRIX_STEPS = 1_000_000;
+
+    /// <summary>
+    /// The largest exponent of a power within an entry of a matrix, see ExactReader.
+    /// </summary>
+    public const int MAX_MATRIX_ENTRY_EXPONENT = 10_000;
+
+    /// <summary>
+    /// The most different values of one call which only hundreds of digits tell from rounding, see DoubtfulValues.
+    /// </summary>
+    /// <remarks>
+    /// On a Mac, each of them takes 40 to 100 milliseconds.
+    /// </remarks>
+    public const int MAX_DOUBTFUL_VALUES = 25;
 }
