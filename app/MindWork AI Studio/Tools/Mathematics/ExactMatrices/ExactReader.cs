@@ -218,7 +218,7 @@ public sealed class ExactReader(ExactRing ring, ExactFractions fractions, ExactW
         if (this.ReadTurn(expression) is { } turn)
             return turn;
 
-        var simplified = expression.InnerSimplified;
+        var simplified = this.SimplerValueOf(expression);
         if (simplified.Equals(expression) || !this.HaveSameValue(expression, simplified))
             return this.UnknownFor(expression);
 
@@ -231,6 +231,31 @@ public sealed class ExactReader(ExactRing ring, ExactFractions fractions, ExactW
         {
             this.isSimplified = false;
         }
+    }
+
+    /// <summary>
+    /// What AngouriMath makes of a number.
+    /// </summary>
+    /// <remarks>
+    /// It knows cos(pi/12), but neither cos(5*pi/12) nor sin(5*pi/12). The sine and the cosine of the complementary angle are
+    /// the same numbers.
+    /// </remarks>
+    private Entity SimplerValueOf(Entity number)
+    {
+        var simplified = number.InnerSimplified;
+        if (number is not (Entity.Sinf or Entity.Cosf or Entity.Tanf or Entity.Cotanf) || !simplified.Nodes.Any(node => node is Entity.TrigonometricFunction) || this.MultipleOf(MathS.pi, 0, number.DirectChildren[0]) is not { } multiple)
+            return simplified;
+
+        var complement = writer.Write(fractions.Subtract(fractions.Of(ExactPolynomial.ONE, ExactPolynomial.Of(TWO)), multiple)) * MathS.pi;
+        var other = (number switch
+        {
+            Entity.Sinf => MathS.Cos(complement),
+            Entity.Cosf => MathS.Sin(complement),
+            Entity.Tanf => MathS.Cotan(complement),
+            _ => MathS.Tan(complement),
+        }).InnerSimplified;
+
+        return other.Nodes.Any(node => node is Entity.TrigonometricFunction) ? simplified : other;
     }
 
     /// <summary>
