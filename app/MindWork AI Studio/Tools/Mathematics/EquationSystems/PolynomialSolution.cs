@@ -7,4 +7,5 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// </summary>
 /// <param name="Values">The value of each unknown, in their order. With a root, they are polynomials of the unknown which is the root.</param>
 /// <param name="Root">The unknown whose values only a polynomial describes, or null when all of them are written out.</param>
-public sealed record PolynomialSolution(IReadOnlyList<ExactFraction> Values, UnknownRoot? Root);
+/// <param name="NonZeroValues">What must not be 0 for the free parameters of the solution, such as a divisor of an equation.</param>
+public sealed record PolynomialSolution(IReadOnlyList<ExactFraction> Values, UnknownRoot? Root, IReadOnlyList<ExactPolynomial> NonZeroValues);

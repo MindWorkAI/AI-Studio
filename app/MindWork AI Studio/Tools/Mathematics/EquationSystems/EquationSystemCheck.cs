@@ -73,9 +73,9 @@ public sealed class EquationSystemCheck(MatrixWorkspace workspace, EquationSyste
         if (RootIdentity.IsProvedZero(insertedDifference - multiple))
             return SymbolicVerification.PROVED;
 
-        // Without given variables, both sides are fractions of polynomials in one unknown. They differ at nearly every point when they are
+        // Without other variables, both sides are fractions of polynomials in one unknown. They differ at nearly every point when they are
         // not equal, so the positive ones suffice, and nothing but RationalIdentity could prove more:
-        if (system.GivenVariables.Count == 0 && NumericCheck.AreEqual(insertedDifference, multiple) is NumericCheckOutcome.PASSED)
+        if (MathVariables.FreeIn(insertedDifference - multiple).All(variable => variable == roots.Unknown) && NumericCheck.AreEqual(insertedDifference, multiple) is NumericCheckOutcome.PASSED)
             return RationalIdentity.Decide(insertedDifference, multiple, ref this.remainingDigits).Verdict is IdentityVerdict.PROVED ? SymbolicVerification.PROVED : SymbolicVerification.PASSED;
 
         return workspace.ResultCheck.Holds(insertedDifference, multiple, name, $"the difference of both sides of equation {position + 1}", "the multiple of the polynomial");

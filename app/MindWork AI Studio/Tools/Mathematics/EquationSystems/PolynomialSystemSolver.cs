@@ -5,23 +5,26 @@ using AngouriMath;
 namespace AIStudio.Tools.Mathematics.EquationSystems;
 
 /// <summary>
-/// Finds all solutions of polynomial equations with finitely many of them, exactly.
+/// Finds all solutions of polynomial equations exactly.
 /// </summary>
 /// <remarks>
 /// It makes a system easier step by step, and stops where nothing is left to do:<br/>
 /// - An equation such as x + y = 7 gives the value of an unknown, which the others then do without.<br/>
 /// - A product is 0 when one of its factors is, so it leads to a case for each of them, and so does an equation with one unknown.<br/>
+/// - When there are fewer equations than unknowns, one of these may have any value and becomes a free parameter.<br/>
 /// - Otherwise, SystemElimination combines the equations into others.<br/><br/>
 /// None of these steps loses a solution, and in the end, each case makes all of its equations 0 or falls away. So these are all solutions,
 /// and when no case is left, there is none. A case which no step helps with makes the answer incomplete.<br/><br/>
-/// With given variables, this holds for nearly all of their values: every value a step divides by is among NonZeroValues.<br/><br/>
+/// With given variables, this holds for nearly all of their values: every value a step divides by is among NonZeroValues. For a free
+/// parameter, the values for which such a divisor is 0 are a case of their own instead, as x = 0 is for x * y = x.<br/><br/>
 /// Make one for each call of a tool, and call it inside a computation of MathComputationService.
 /// </remarks>
 /// <param name="workspace">What the call computes with.</param>
 /// <param name="system">The system.</param>
+/// <param name="parameters">The free parameters of the call.</param>
 /// <param name="logger">Hears about formulas whose values are no roots.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, PolynomialSystem system, ILogger logger, CancellationToken token)
+public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, PolynomialSystem system, SystemParameters parameters, ILogger logger, CancellationToken token)
 {
     private readonly ExactArithmetic arithmetic = workspace.Arithmetic;
 
@@ -36,6 +39,18 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
     /// </summary>
     private readonly HashSet<ExactPolynomial> whole = [];
 
+    private readonly Stack<SystemCase> open = new();
+
+    /// <summary>
+    /// The cases for the values of free parameters which a step does not hold for. They come last, since most of them have no solution, or none which is new.
+    /// </summary>
+    private readonly Queue<SystemCase> exceptions = new();
+
+    /// <summary>
+    /// The equations which made exceptions of a case, so that none of them comes twice.
+    /// </summary>
+    private readonly Dictionary<SystemCase, HashSet<ExactPolynomial>> knownExceptions = [];
+
     private bool isComplete = true;
 
     /// <summary>
@@ -45,16 +60,15 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
     /// <exception cref="MathComputationException">The system has too many cases, its numbers get too long, or the work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
     public PolynomialSolutions Solve()
     {
-        var open = new Stack<SystemCase>();
-        open.Push(new(system.Equations, new Dictionary<int, ExactFraction>()));
-        for (var count = 1; open.TryPop(out var current); count++)
+        this.open.Push(new(system.Equations, new Dictionary<int, ExactFraction>()));
+        for (var count = 1; this.open.TryPop(out var current) || this.exceptions.TryDequeue(out current); count++)
         {
             token.ThrowIfCancellationRequested();
             if (count > MathLimits.MAX_SYSTEM_CASES)
                 throw new MathComputationException($"The system falls into more than {MathLimits.MAX_SYSTEM_CASES} cases, which is the limit of the tool.");
 
             foreach (var next in this.Advance(current).Reverse())
-                open.Push(next);
+                this.open.Push(next);
         }
 
         return new(this.solutions, this.isComplete, this.nonZeroValues);
@@ -70,42 +84,41 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
         current = current with { Equations = [..current.Equations.Select(this.Clean).Where(equation => !equation.IsZero).Distinct()] };
         if (current.Equations.Where(equation => !system.HasUnknowns(equation)).OrderBy(this.arithmetic.DependsOnVariables).FirstOrDefault() is { } contradiction)
         {
-            this.nonZeroValues.Add(contradiction);
+            this.RequireNonZero(current, contradiction);
             return [];
         }
 
-        int[] open = [..this.unknowns.Where(unknown => !current.Values.ContainsKey(unknown))];
+        // Nothing restricts an unknown which occurs in no equation any more:
+        var used = current.Equations.SelectMany(equation => equation.Unknowns).ToHashSet();
+        current = this.unknowns.Where(unknown => !current.Values.ContainsKey(unknown) && !used.Contains(unknown)).Aggregate(current, this.Free);
         if (current.Equations.Count == 0)
         {
-            if (open.Length == 0)
-                this.Accept(current);
-            else
-                this.isComplete = false;
-
+            this.Accept(current);
             return [];
         }
 
-        if (this.FindIsolation(current.Equations, open) is { } isolation)
+        int[] unsolved = [..this.unknowns.Where(used.Contains)];
+        if (this.FindIsolation(current.Equations, unsolved) is { } isolation)
         {
-            this.nonZeroValues.Add(isolation.Coefficient);
+            this.RequireNonZero(current, isolation.Coefficient);
             return [this.Insert(this.Without(current, isolation.Equation), isolation.Unknown, this.Quotient(isolation.Rest.Negated(), isolation.Coefficient))];
         }
 
-        if (open is [var last])
+        if (unsolved is [var last])
             return current.Equations is [var single] ? this.SplitEquation(current, single) ?? this.AcceptRoots(current, new(last, single)) : [this.CombineTwo(current, last)];
 
         foreach (var equation in current.Equations.OrderBy(equation => equation.Terms.Count))
             if (this.SplitEquation(current, equation) is { } cases)
                 return cases;
 
-        return this.Eliminate(current, open);
+        return SystemStructure.FindFreeUnknown(current.Equations, unsolved) is { } free ? [this.Free(current, free)] : this.Eliminate(current, unsolved);
     }
 
     /// <summary>
     /// Finds an equation which gives the value of an unknown: preferably without a condition, then the simplest one, and the last unknown, so that the first ones stay.
     /// </summary>
-    private UnknownIsolation? FindIsolation(IReadOnlyList<ExactPolynomial> equations, int[] open) => equations
-        .SelectMany(equation => open.Select(unknown => equation.CoefficientsOf(unknown) is [var rest, var coefficient] && !system.HasUnknowns(coefficient) ? new UnknownIsolation(equation, unknown, coefficient, rest) : null))
+    private UnknownIsolation? FindIsolation(IReadOnlyList<ExactPolynomial> equations, int[] unsolved) => equations
+        .SelectMany(equation => unsolved.Select(unknown => equation.CoefficientsOf(unknown) is [var rest, var coefficient] && !system.HasUnknowns(coefficient) ? new UnknownIsolation(equation, unknown, coefficient, rest) : null))
         .OfType<UnknownIsolation>()
         .OrderBy(isolation => this.arithmetic.DependsOnVariables(isolation.Coefficient))
         .ThenBy(isolation => system.DegreeOf(isolation.Rest))
@@ -134,7 +147,7 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
                     return null;
             }
 
-            this.nonZeroValues.AddRange(factors.Select(found => found.Polynomial).Prepend(equation).Select(polynomial => polynomial.CoefficientsOf(unknown)[^1]));
+            this.RequireNonZero(current, factors.Select(found => found.Polynomial).Prepend(equation).Select(polynomial => polynomial.CoefficientsOf(unknown)[^1]));
             if (factors is not [{ Polynomial: var only }])
                 return [..factors.Select(found => others with { Equations = [found.Polynomial, ..others.Equations] })];
 
@@ -150,7 +163,7 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
             return null;
         }
 
-        this.nonZeroValues.AddRange(factorization.Factors.Select(part => part.Key).Where(part => !system.HasUnknowns(part)));
+        this.RequireNonZero(current, factorization.Factors.Select(part => part.Key).Where(part => !system.HasUnknowns(part)));
         return [..parts.Select(part => others with { Equations = [part, ..others.Equations] })];
     }
 
@@ -167,8 +180,9 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
         if (system.HasGivenVariables(first) || system.HasGivenVariables(second))
         {
             // For some values of the given variables, the other factors may have a common root as well:
-            this.nonZeroValues.AddRange([first.CoefficientsOf(unknown)[^1], second.CoefficientsOf(unknown)[^1], common.CoefficientsOf(unknown)[^1]]);
-            this.RequireNoCommonRoot(polynomials, polynomials.QuotientOf(first, common), polynomials.QuotientOf(second, common));
+            this.RequireNonZero(current, [first.CoefficientsOf(unknown)[^1], second.CoefficientsOf(unknown)[^1], common.CoefficientsOf(unknown)[^1]]);
+            if (this.ResultantOf(polynomials, polynomials.QuotientOf(first, common), polynomials.QuotientOf(second, common)) is { } resultant)
+                this.RequireNonZero(current, resultant);
         }
 
         return current with { Equations = [common, ..others] };
@@ -177,20 +191,20 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
     /// <summary>
     /// Combines the equations of a case into easier ones.
     /// </summary>
-    private IReadOnlyList<SystemCase> Eliminate(SystemCase current, int[] open)
+    private IReadOnlyList<SystemCase> Eliminate(SystemCase current, int[] unsolved)
     {
-        if (new SystemElimination(workspace, open, token).FindConsequences(current.Equations) is not { } found)
+        if (new SystemElimination(workspace, unsolved, token).FindConsequences(current.Equations) is not { } found)
         {
             this.isComplete = false;
             return [];
         }
 
-        this.nonZeroValues.AddRange(found.NonZeroValues);
+        this.RequireNonZero(current, found.NonZeroValues);
         if (found.Values.Count > 0)
         {
             // Only the remainders are left of the equations, which are 0 already in nearly every case:
             var polynomial = this.Clean(found.Equations[0]);
-            var polynomials = new UnivariatePolynomials(this.arithmetic, open.Single(unknown => !found.Values.ContainsKey(unknown)));
+            var polynomials = new UnivariatePolynomials(this.arithmetic, unsolved.Single(unknown => !found.Values.ContainsKey(unknown)));
             var next = found.Values.Aggregate(current, (all, value) => this.Insert(all, value.Key, value.Value));
             return [next with { Equations = [polynomial, ..next.Equations.Select(equation => polynomials.Divide(ExactFraction.Of(equation), polynomial).Remainder.Numerator)] }];
         }
@@ -214,16 +228,18 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
     /// </summary>
     private void Accept(SystemCase current)
     {
+        ExactFraction[] values = [..this.unknowns.Select(unknown => current.Values[unknown])];
+        var divisors = values.Select(value => value.Denominator).ToList();
         foreach (var divisor in system.Divisors)
         {
             var value = this.ValueOf(divisor, current.Values).Numerator;
             if (this.arithmetic.ZeroTest.IsZero(value))
                 return;
 
-            this.nonZeroValues.Add(value);
+            divisors.Add(value);
         }
 
-        this.Add(new([..this.unknowns.Select(unknown => current.Values[unknown])], null));
+        this.Add(values, null, divisors);
     }
 
     /// <summary>
@@ -233,6 +249,7 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
     private IReadOnlyList<SystemCase> AcceptRoots(SystemCase current, UnknownRoot root)
     {
         var polynomials = new UnivariatePolynomials(this.arithmetic, root.Unknown);
+        var divisors = new List<ExactPolynomial>();
         foreach (var divisor in system.Divisors)
         {
             var value = this.Clean(polynomials.Divide(this.ValueOf(divisor, current.Values), root.Polynomial).Remainder.Numerator);
@@ -241,25 +258,47 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
 
             var common = polynomials.CommonDivisorOf(root.Polynomial, value);
             var rest = polynomials.QuotientOf(root.Polynomial, common);
-            if (system.HasGivenVariables(root.Polynomial) || system.HasGivenVariables(value))
-                this.RequireNoCommonRoot(polynomials, rest, value);
+            if ((system.HasGivenVariables(root.Polynomial) || system.HasGivenVariables(value)) && this.ResultantOf(polynomials, rest, value) is { } resultant)
+            {
+                this.RequireNonZero(current, resultant);
+                divisors.Add(resultant);
+            }
 
             if (polynomials.DegreeOf(common) > 0)
                 return [current with { Equations = [rest] }];
         }
 
         var unknown = ExactFraction.Of(ExactPolynomial.Of(new(0, ExactMonomial.PowerOf(root.Unknown)), 1));
-        this.Add(new([..this.unknowns.Select(position => position == root.Unknown ? unknown : this.arithmetic.Cancellation.Cancel(polynomials.Divide(current.Values[position], root.Polynomial).Remainder))], root));
+        ExactFraction[] values = [..this.unknowns.Select(position => position == root.Unknown ? unknown : this.arithmetic.Cancellation.Cancel(polynomials.Divide(current.Values[position], root.Polynomial).Remainder))];
+        this.Add(values, root, [..values.Select(value => value.Denominator), ..divisors]);
         return [];
     }
 
     /// <summary>
-    /// Adds a solution, unless another case led to the same one.
+    /// Adds a solution, unless another case led to the same one, or to one with free unknowns which it is a part of.
     /// </summary>
-    private void Add(PolynomialSolution solution)
+    /// <param name="values">The value of each unknown.</param>
+    /// <param name="root">The unknown whose values only a polynomial describes, or null.</param>
+    /// <param name="divisors">What must not be 0 for the solution to hold.</param>
+    private void Add(ExactFraction[] values, UnknownRoot? root, List<ExactPolynomial> divisors)
     {
-        if (!this.solutions.Any(other => Equals(other.Root, solution.Root) && other.Values.Zip(solution.Values).All(pair => this.AreEqual(pair.First, pair.Second))))
-            this.solutions.Add(solution);
+        var factors = divisors.Where(this.arithmetic.DependsOnVariables).Distinct().SelectMany(divisor => this.arithmetic.Cancellation.FactorsOf(divisor).Factors).Select(factor => factor.Key).ToLookup(parameters.AreIn);
+        this.nonZeroValues.AddRange(factors[false]);
+        var solution = new PolynomialSolution(values, root, [..factors[true].Distinct()]);
+        if (this.solutions.Any(other => this.IsPartOf(solution, other)))
+            return;
+
+        this.solutions.RemoveAll(other => this.IsPartOf(other, solution));
+        this.solutions.Add(solution);
+    }
+
+    private bool IsPartOf(PolynomialSolution solution, PolynomialSolution other)
+    {
+        if (!Equals(other.Root, solution.Root))
+            return false;
+
+        var free = parameters.FreeIn(other.Values);
+        return other.Values.Zip(solution.Values).All(pair => (free.Count == 0 ? pair.First : parameters.ValueFor(pair.First, free, solution.Values)) is { } value && this.AreEqual(value, pair.Second));
     }
 
     private bool AreEqual(ExactFraction first, ExactFraction second)
@@ -274,13 +313,47 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
     }
 
     /// <summary>
-    /// Notes that two polynomials must not have a common root for the result to hold.
+    /// The value which is 0 exactly where two polynomials have a common root, or null when both of them are numbers.
     /// </summary>
-    private void RequireNoCommonRoot(UnivariatePolynomials polynomials, ExactPolynomial first, ExactPolynomial second)
+    private ExactPolynomial? ResultantOf(UnivariatePolynomials polynomials, ExactPolynomial first, ExactPolynomial second) => polynomials.DegreeOf(first) + polynomials.DegreeOf(second) > 0
+        ? workspace.Elimination.DeterminantOf(polynomials.SylvesterMatrixOf(first, second)).Numerator
+        : null;
+
+    private void RequireNonZero(SystemCase current, IEnumerable<ExactPolynomial> values)
     {
-        if (polynomials.DegreeOf(first) + polynomials.DegreeOf(second) > 0)
-            this.nonZeroValues.Add(workspace.Elimination.DeterminantOf(polynomials.SylvesterMatrixOf(first, second)).Numerator);
+        foreach (var value in values)
+            this.RequireNonZero(current, value);
     }
+
+    /// <summary>
+    /// Notes that a step holds only where a value is not 0.
+    /// </summary>
+    private void RequireNonZero(SystemCase current, ExactPolynomial value)
+    {
+        if (current.Origin is not { } origin || !parameters.AreIn(value))
+        {
+            this.nonZeroValues.Add(value);
+            return;
+        }
+
+        // Back where the unknown was not free yet, the value being 0 is one more equation:
+        if (parameters.PutBack(value) is not { } putBack || this.Clean(putBack) is not { IsZero: false } equation || origin.Equations.Contains(equation))
+        {
+            this.isComplete = false;
+            return;
+        }
+
+        if (!this.knownExceptions.TryGetValue(origin, out var known))
+            this.knownExceptions[origin] = known = [];
+
+        if (known.Add(equation))
+            this.exceptions.Enqueue(origin with { Equations = [equation, ..origin.Equations] });
+    }
+
+    /// <summary>
+    /// Lets an unknown have any value, which the others then depend on.
+    /// </summary>
+    private SystemCase Free(SystemCase current, int unknown) => this.Insert(current, unknown, parameters.For(unknown)) with { Origin = current.Origin ?? current };
 
     /// <summary>
     /// Puts the value of an unknown into the equations and the other values of a case.
@@ -290,7 +363,7 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
         var substitution = new ExactSubstitution(this.arithmetic, unknown, value);
         var values = current.Values.ToDictionary(pair => pair.Key, pair => substitution.Into(pair.Value));
         values[unknown] = value;
-        return new([..current.Equations.Select(equation => substitution.Into(equation).Numerator)], values);
+        return current with { Equations = [..current.Equations.Select(equation => substitution.Into(equation).Numerator)], Values = values };
     }
 
     private ExactFraction ValueOf(ExactPolynomial polynomial, IReadOnlyDictionary<int, ExactFraction> values) => values

@@ -177,7 +177,11 @@ public sealed class LinearSystemAlgebra(MatrixWorkspace workspace)
     /// <summary>
     /// The parameters for the unknowns which may have any value, under names which the system does not use.
     /// </summary>
-    private static Entity.Variable[] ParametersFor(int count, IEnumerable<Entity> entries)
+    /// <param name="count">How many are needed.</param>
+    /// <param name="entries">Everything the system consists of, its unknowns included.</param>
+    /// <returns>The parameters, such as p_1 and p_2.</returns>
+    /// <exception cref="MathComputationException">The system uses the names for all of the letters.</exception>
+    public static Entity.Variable[] ParametersFor(int count, IEnumerable<Entity> entries)
     {
         if (count == 0)
             return [];

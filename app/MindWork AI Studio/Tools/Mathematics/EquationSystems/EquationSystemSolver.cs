@@ -1,5 +1,3 @@
-using AIStudio.Tools.Mathematics.ExactMatrices;
-
 using AngouriMath.Core;
 
 namespace AIStudio.Tools.Mathematics.EquationSystems;
@@ -20,8 +18,6 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// <param name="token">The cancellation token of the computation.</param>
 public sealed class EquationSystemSolver(EquationSystem system, List<string> issues, ILogger logger, CancellationToken token)
 {
-    private static readonly MatrixOperand NO_ENTRIES = new([], ExactMatrix.Of(0, 1, (_, _) => ExactFraction.ZERO));
-
     /// <summary>
     /// Solves the system for its unknowns.
     /// </summary>
@@ -54,17 +50,22 @@ public sealed class EquationSystemSolver(EquationSystem system, List<string> iss
 
     private SystemSolutions SolvePolynomials(MatrixWorkspace workspace, PolynomialSystem polynomials, EquationSystemCheck check)
     {
-        var found = new PolynomialSystemSolver(workspace, polynomials, logger, token).Solve();
+        var parameters = new SystemParameters(workspace.Arithmetic, system);
+        var found = new PolynomialSystemSolver(workspace, polynomials, parameters, logger, token).Solve();
         if (found is { Solutions.Count: 0, IsComplete: false })
             return SystemSolutions.UNDECIDED;
 
-        var solutions = new PolynomialSolutionWriter(workspace, system, issues, logger, token).Write(found.Solutions);
-        var condition = workspace.Writer.Draft(NO_ENTRIES, LinearAlgebraShape.NONE, found.NonZeroValues).Condition;
+        var solutions = new PolynomialSolutionWriter(workspace, system, parameters, issues, logger, token).Write(found.Solutions);
+        var condition = workspace.Writer.ConditionOf(found.NonZeroValues);
         if (condition is not null)
             issues.Add(solutions.Count == 0 ? "For values which violate the condition, the system can have solutions." : "For values which violate the condition, the system can have no solution, or further ones.");
 
         // That none is missing follows from exact arithmetic, unless many digits had to decide whether a value is 0:
         var certainty = workspace.Arithmetic.IsCertain ? SymbolicVerification.PROVED : SymbolicVerification.PASSED;
-        return new(solutions, found.IsComplete, SymbolicResultCheck.Combined(certainty, SymbolicResultCheck.Combined(check.AreSolutions(solutions), check.IsReadCorrectly()))) { Condition = condition };
+        return new(solutions, found.IsComplete, SymbolicResultCheck.Combined(certainty, SymbolicResultCheck.Combined(check.AreSolutions(solutions), check.IsReadCorrectly())))
+        {
+            Condition = condition,
+            FreeParameters = parameters.NamesOf(solutions.Select(solution => solution.FreeParameterCount).DefaultIfEmpty(0).Max()),
+        };
     }
 }

@@ -14,10 +14,11 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// </remarks>
 /// <param name="workspace">What the call computes with.</param>
 /// <param name="system">The system.</param>
+/// <param name="parameters">The free parameters of the call.</param>
 /// <param name="issues">The issues of the result.</param>
 /// <param name="logger">Hears about formulas whose values are no roots.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, EquationSystem system, List<string> issues, ILogger logger, CancellationToken token)
+public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, EquationSystem system, SystemParameters parameters, List<string> issues, ILogger logger, CancellationToken token)
 {
     /// <summary>
     /// The precision at which solutions are put into their order.
@@ -44,7 +45,7 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
         // Many solutions of a system are combinations of few values, each of which is written once:
         ExactFraction[] values = [..certain.SelectMany(solution => solution.Values).Distinct()];
         var texts = values.Length == 0 ? [] : values.Zip(workspace.Writer.Write(ExactMatrix.Of(1, values.Length, (_, column) => values[column])).Entries).ToDictionary(pair => pair.First, pair => pair.Second);
-        SystemSolution[] written = [..certain.Select(solution => new SystemSolution([..solution.Values.Select(value => texts[value])], []))];
+        SystemSolution[] written = [..certain.Select(solution => this.Complete(solution, new([..solution.Values.Select(value => texts[value])], [])))];
         SystemSolution[] ordered = written.Any(solution => solution.Values.Any(MathVariables.HasAny)) ? written : [..this.Sort(written)];
         return [..ordered, ..solutions.Where(solution => solution.Root is not null).Select((solution, index) => this.WriteRoots(solution, solution.Root!, ordered.Length + index + 1))];
     }
@@ -54,10 +55,27 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
         token.ThrowIfCancellationRequested();
         var unknown = system.Unknowns[root.Unknown];
         var polynomial = workspace.Writer.WritePolynomial(ExactFraction.Of(root.Polynomial), root.Unknown);
-        return new([..solution.Values.Select(value => this.Write(value, root.Unknown))], [])
+        return this.Complete(solution, new([..solution.Values.Select(value => this.Write(value, root.Unknown))], [])
         {
             Roots = new(unknown, polynomial, this.NumbersOf(solution, root, polynomial, unknown, number)),
+        });
+    }
+
+    /// <summary>
+    /// Numbers the free parameters of a solution, and adds what must not be 0 for them.
+    /// </summary>
+    private SystemSolution Complete(PolynomialSolution solution, SystemSolution written)
+    {
+        var free = parameters.FreeIn(solution.Values);
+        return free.Count == 0 ? written : written with
+        {
+            Values = [..written.Values.Select(Number)],
+            Roots = written.Roots is { } roots ? roots with { Polynomial = Number(roots.Polynomial) } : null,
+            FreeParameterCount = free.Count,
+            Condition = workspace.Writer.ConditionOf(solution.NonZeroValues) is { } condition ? Number(condition) : null,
         };
+
+        Entity Number(Entity part) => parameters.Number(part, free);
     }
 
     /// <summary>

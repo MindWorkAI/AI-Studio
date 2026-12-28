@@ -30,7 +30,7 @@ public sealed class SystemElimination(MatrixWorkspace workspace, IReadOnlyList<i
     /// <summary>
     /// Looks for equations which are easier to solve.
     /// </summary>
-    /// <param name="equations">The polynomials, each of which has at least one of the unknowns.</param>
+    /// <param name="equations">The polynomials, each of which has at least one of the unknowns. There are at least as many as unknowns.</param>
     /// <returns>The consequences, or null when there are none up to the degrees and sizes which are tried.</returns>
     /// <exception cref="MathComputationException">The numbers get too long, or the work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
     public SystemConsequences? FindConsequences(IReadOnlyList<ExactPolynomial> equations)
@@ -38,9 +38,8 @@ public sealed class SystemElimination(MatrixWorkspace workspace, IReadOnlyList<i
         IReadOnlyDictionary<ExactMonomial, ExactPolynomial>[] coefficients = [..equations.Select(equation => equation.CoefficientsBy(position => unknowns.Contains(position)))];
         int[] degrees = [..coefficients.Select(equation => equation.Keys.Max(monomial => monomial.Degree))];
 
-        // Macaulay: when there are finitely many solutions, and none at infinity, this degree is enough. A little more helps with the latter.
-        // Without enough equations, only a contradiction can be found, which shows early:
-        var lastDegree = equations.Count < unknowns.Count ? degrees.Max() + 1 : degrees.OrderDescending().Take(unknowns.Count).Sum(degree => degree - 1) + 2;
+        // Macaulay: when there are finitely many solutions, and none at infinity, this degree is enough. A little more helps with the latter:
+        var lastDegree = degrees.OrderDescending().Take(unknowns.Count).Sum(degree => degree - 1) + 2;
         for (var degree = degrees.Max(); degree <= lastDegree && this.MonomialCountOf(degree) <= MathLimits.MAX_SYSTEM_MATRIX_SIZE; degree++)
         {
             token.ThrowIfCancellationRequested();

@@ -1,13 +1,10 @@
 using System.Diagnostics;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 
 using AIStudio.Tools.Mathematics;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using AngouriMath;
 
-using Microsoft.Extensions.Logging.Abstractions;
+using static AIStudio.Tests.Tools.Mathematics.SystemAnswers;
 
 namespace AIStudio.Tests.Tools.Mathematics;
 
@@ -17,32 +14,6 @@ namespace AIStudio.Tests.Tools.Mathematics;
 [TestFixture]
 public sealed class SolvePolynomialSystemTests
 {
-    private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
-
-    private static async Task<JsonObject> Solve(string equations, params string[] variables)
-    {
-        var json = new JsonObject { ["operation"] = "solve_system", ["expression"] = equations, ["variables"] = new JsonArray([..variables.Select(variable => JsonValue.Create(variable))]) };
-        using var document = JsonDocument.Parse(json.ToString());
-        var arguments = document.RootElement.Clone();
-        return await SERVICE.ComputeAsync(token => ComputeSymbolicallyTool.Compute(ComputeSymbolicallyTool.ReadRequest(arguments), NullLogger.Instance, token));
-    }
-
-    private static string Text(JsonNode json, string property) => json[property]!.GetValue<string>();
-
-    private static bool IsComplete(JsonObject json) => json["complete"]!.GetValue<bool>();
-
-    private static IEnumerable<string> Issues(JsonObject json) => json["issues"]?.AsArray().Select(issue => issue!.GetValue<string>()) ?? [];
-
-    /// <summary>
-    /// The solutions in short, e.g., x = 3, y = 4, and x = root of x ^ 3 - 2, y = 2 * x.
-    /// </summary>
-    private static string[] Solutions(JsonObject json) =>
-    [
-        ..json["solutions"]!.AsArray().Select(solution => string.Join(", ", solution!["values"]!.AsObject().Select(value => value.Value!["root_of"] is { } polynomial
-            ? $"{value.Key} = root of {polynomial.GetValue<string>()}"
-            : $"{value.Key} = {Text(value.Value!, "value")}")))
-    ];
-
     [TestCase("x^2 + y^2 = 25 and x + y = 7", "x = 3, y = 4", "x = 4, y = 3")]
     [TestCase("x^2 + y^2 = 25 and x*y = 12", "x = -4, y = -3", "x = -3, y = -4", "x = 3, y = 4", "x = 4, y = 3")]
     [TestCase("x^2 + y^2 = 4 and y = x + 1", "x = -(1 + sqrt(7)) / 2, y = (1 - sqrt(7)) / 2", "x = (sqrt(7) - 1) / 2, y = (1 + sqrt(7)) / 2")]
@@ -265,7 +236,7 @@ public sealed class SolvePolynomialSystemTests
             Entity y = random.Next(-4, 5);
             string[] equations = [..Enumerable.Range(0, 2).Select(_ => EquationWith(random, x, y))];
             var result = await Solve(string.Join(" and ", equations), "x", "y");
-            Assert.That(!IsComplete(result) && !result.ContainsKey("solutions") || result["solutions"]!.AsArray().Any(solution => Holds(solution!["values"]!, x, y)), Is.True, () => $"{string.Join(" and ", equations)} has the solution ({x}, {y}): {result}");
+            Assert.That(!IsComplete(result) && !result.ContainsKey("solutions") || HasSolution(result, new Dictionary<string, Entity> { ["x"] = x, ["y"] = y }), Is.True, () => $"{string.Join(" and ", equations)} has the solution ({x}, {y}): {result}");
             Assert.That(Text(result, "verification"), Is.EqualTo("proved").Or.EqualTo("not_possible"), () => string.Join(" and ", equations));
         }
     }
@@ -275,16 +246,5 @@ public sealed class SolvePolynomialSystemTests
         string[] terms = ["x^2", "x*y", "y^2", "x", "y"];
         var left = string.Join(" + ", terms.Where(_ => random.Next(3) > 0).DefaultIfEmpty("x").Select(term => $"({random.Next(1, 6) * (random.Next(2) * 2 - 1)})*{term}"));
         return $"{left} = {MathExpressionReader.Read(left, "expression").Substitute(MathS.Var("x"), x).Substitute(MathS.Var("y"), y).EvalNumerical()}";
-    }
-
-    private static bool Holds(JsonNode values, Entity x, Entity y)
-    {
-        // Each value, or the polynomial of its roots, is an expression in the unknown which stays:
-        return new[] { "x", "y" }.Zip([x, y], (name, value) =>
-        {
-            var polynomial = values[name]!["root_of"];
-            var expression = MathExpressionReader.Read(polynomial?.GetValue<string>() ?? Text(values[name]!, "value"), "value").Substitute(MathS.Var("x"), x).Substitute(MathS.Var("y"), y);
-            return expression.EvalNumerical() == (polynomial is null ? value.EvalNumerical() : 0);
-        }).All(holds => holds);
     }
 }

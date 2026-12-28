@@ -7,4 +7,10 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// </summary>
 /// <param name="Equations">What still has to be 0.</param>
 /// <param name="Values">The unknowns which are solved for already. Their values may contain the others, but only in the numerator.</param>
-public sealed record SystemCase(IReadOnlyList<ExactPolynomial> Equations, IReadOnlyDictionary<int, ExactFraction> Values);
+public sealed record SystemCase(IReadOnlyList<ExactPolynomial> Equations, IReadOnlyDictionary<int, ExactFraction> Values)
+{
+    /// <summary>
+    /// The same case before the first unknown became a free parameter, or null when none is one.
+    /// </summary>
+    public SystemCase? Origin { get; init; }
+}

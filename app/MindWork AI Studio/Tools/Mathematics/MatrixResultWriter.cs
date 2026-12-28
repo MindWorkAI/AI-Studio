@@ -213,7 +213,10 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
     /// <summary>
     /// A single condition for all values which must not be 0: that the product of their different factors is not 0.
     /// </summary>
-    private Entity? ConditionOf(IEnumerable<ExactPolynomial> nonZeroValues)
+    /// <param name="nonZeroValues">The values. Only those with variables become a part of the condition.</param>
+    /// <returns>The condition, or null when it always holds.</returns>
+    /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
+    public Entity? ConditionOf(IEnumerable<ExactPolynomial> nonZeroValues)
     {
         var factors = new List<ExactPolynomial>();
         foreach (var value in nonZeroValues.Where(arithmetic.DependsOnVariables))

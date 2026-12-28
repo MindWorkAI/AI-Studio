@@ -74,6 +74,9 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
                 json["decimals"] = new JsonArray([..roots.Numbers.Select(this.WriteNumbers)]);
         }
 
+        if (solution.Condition is not null)
+            json["condition"] = MathFormatting.ToText(solution.Condition, "The condition of a solution");
+
         if (solution.Indices.Count == 0)
             return json;
 

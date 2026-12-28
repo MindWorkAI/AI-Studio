@@ -13,4 +13,14 @@ public sealed record SystemSolution(IReadOnlyList<Entity> Values, IReadOnlyList<
     /// The polynomial for whose roots the solution holds, or null when its values are written out.
     /// </summary>
     public SystemRoots? Roots { get; init; }
+
+    /// <summary>
+    /// How many free parameters the solution has.
+    /// </summary>
+    public int FreeParameterCount { get; init; }
+
+    /// <summary>
+    /// For which values of the free parameters the solution holds, or null when it always does.
+    /// </summary>
+    public Entity? Condition { get; init; }
 }
