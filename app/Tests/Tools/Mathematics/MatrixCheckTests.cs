@@ -67,6 +67,22 @@ public sealed class MatrixCheckTests
         }
     }
 
+    /// <summary>
+    /// The equations are x + y = 1 and x + y = 2, so the first one has to be subtracted from the second one.
+    /// </summary>
+    [TestCase("-1;1", SymbolicVerification.PROVED, null)]
+    [TestCase("1;0", SymbolicVerification.FAILED, "the coefficient of unknown 1 in their weighted sum")]
+    [TestCase("1;-1", SymbolicVerification.FAILED, "the right side of their weighted sum")]
+    public async Task FindsEquationsWhichDoNotContradictEachOther(string weights, SymbolicVerification expected, string? issue)
+    {
+        var verification = await this.Check(workspace => workspace.Check.IsContradiction(workspace.Read(MatrixTexts.Read("1;1|1;1")), workspace.ReadVector(MatrixTexts.Read("1;2")[0]), workspace.ReadSecond(MatrixTexts.Read(weights))));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(verification, Is.EqualTo(expected));
+            Assert.That(this.issues, issue is null ? Is.Empty : Has.Some.StartsWith("The contradiction between the equations").And.Some.Contain(issue));
+        }
+    }
+
     [Test]
     public async Task FindsColumnsWhichAreNoSumsOfThePivotColumns()
     {

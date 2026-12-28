@@ -55,6 +55,16 @@ public sealed record LinearAlgebraResult(LinearAlgebraShape Shape, string? Text,
     public int? Dimension { get; init; }
 
     /// <summary>
+    /// How many solutions a system of equations has; null for any other result.
+    /// </summary>
+    public SolutionCount? Solutions { get; init; }
+
+    /// <summary>
+    /// The variables in the solution of a system which may have any value; null for any other result.
+    /// </summary>
+    public IReadOnlyList<string>? FreeParameters { get; init; }
+
+    /// <summary>
     /// An angle in degrees, as a decimal; null for any other result, and for an angle without a decimal.
     /// </summary>
     public string? Degrees { get; init; }

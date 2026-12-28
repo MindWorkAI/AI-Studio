@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using AIStudio.Tools.Mathematics.ExactMatrices;
 
 using AngouriMath;
@@ -6,7 +8,7 @@ using AngouriMath.Core;
 namespace AIStudio.Tools.Mathematics;
 
 /// <summary>
-/// Computes what follows from the rank of a matrix: its echelon form and its null space.
+/// Solves systems of linear equations, and computes the rank of a matrix with all that follows from it: its echelon form and its null space.
 /// </summary>
 /// <remarks>
 /// All of it depends on which entries become pivots, so with variables, every result holds only where the last pivot is not 0. The
@@ -24,6 +26,12 @@ namespace AIStudio.Tools.Mathematics;
 /// <param name="token">The cancellation token of the computation.</param>
 public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulValues, List<string> issues, ILogger logger, CancellationToken token)
 {
+    /// <summary>
+    /// The letters free parameters may have, the first one unless the entries use it. Neither r nor t is among them: the stored
+    /// results of a chat are called r1, and tables t1.
+    /// </summary>
+    private const string PARAMETER_LETTERS = "pquvw";
+
     private static readonly Entity ZERO = Entity.Number.Integer.Zero;
 
     private readonly MatrixWorkspace workspace = new(domain, doubtfulValues, issues, logger, token);
@@ -99,6 +107,35 @@ public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulVa
     }
 
     /// <summary>
+    /// Solves a system of linear equations.
+    /// </summary>
+    /// <remarks>
+    /// An unknown without a pivot becomes a free parameter, so a single vector stands for all solutions. Only equations which
+    /// contradict each other mean that there is none, and the check adds them up to 0 = 1.
+    /// </remarks>
+    /// <param name="rows">The coefficients of the unknowns, one row for each equation.</param>
+    /// <param name="rightSide">The right side of the equations, one entry for each.</param>
+    /// <returns>The solution, a vector with an entry for each unknown. Without a solution, there is no value.</returns>
+    /// <exception cref="MathComputationException">The system or its solution is too large, or nothing decides whether a value is 0.</exception>
+    public LinearAlgebraResult Solve(IReadOnlyList<IReadOnlyList<Entity>> rows, IReadOnlyList<Entity> rightSide)
+    {
+        var matrix = this.workspace.Read(rows);
+        var right = this.workspace.ReadVector(rightSide);
+        var reduced = this.workspace.Elimination.Reduce(matrix.Exact.With(right.Exact), matrix.ColumnCount);
+        if (this.ContradictionsOf(reduced, matrix.ColumnCount).Any())
+            return this.WithoutSolution(matrix, right);
+
+        var pivot = this.workspace.Writer.Simplify(reduced.Denominator);
+        var others = ColumnsWithoutPivot(matrix, reduced);
+        var parameters = ParametersFor(others.Length, [..matrix.Entries, ..right.Entries]);
+        var solution = this.workspace.Writer.Write(this.SolutionOf(this.workspace.Elimination.Divide(reduced, pivot, matrix.ColumnCount), reduced.PivotColumns, others, parameters));
+        var result = this.workspace.ResultOf(solution, LinearAlgebraShape.VECTOR, pivot, "the system can have no solution, or further ones", () =>
+            SymbolicResultCheck.Combined(this.IsRankNotSmaller(matrix, reduced), this.workspace.Check.HasProduct(matrix, solution, "The solution", (row, _) => right[row, 0])));
+
+        return result with { Solutions = others.Length == 0 ? SolutionCount.ONE : SolutionCount.INFINITELY_MANY, FreeParameters = [..parameters.Select(parameter => parameter.Name)] };
+    }
+
+    /// <summary>
     /// The vectors which span the null space, one for each column without a pivot: 1 there, 0 in the others, and in the pivot columns what makes up for it.
     /// </summary>
     private ExactMatrix BasisOf(ExactMatrix echelon, IReadOnlyList<int> pivotColumns, int[] others)
@@ -111,6 +148,77 @@ public sealed class LinearSystemAlgebra(Domain domain, DoubtfulValues doubtfulVa
 
             return row == others[column] ? ExactFraction.ONE : ExactFraction.ZERO;
         });
+    }
+
+    /// <summary>
+    /// The solution of a system: each unknown without a pivot is a parameter, and each other one follows from its row of the echelon form.
+    /// </summary>
+    private ExactMatrix SolutionOf(ExactMatrix echelon, IReadOnlyList<int> pivotColumns, int[] others, Entity.Variable[] parameters)
+    {
+        var arithmetic = this.workspace.Arithmetic;
+        ExactFraction[] values = [..parameters.Select(arithmetic.Reader.Read)];
+        var solution = new ExactFraction[pivotColumns.Count + others.Length];
+        for (var index = 0; index < others.Length; index++)
+            solution[others[index]] = values[index];
+
+        for (var step = 0; step < pivotColumns.Count; step++)
+        {
+            var value = echelon[step, solution.Length];
+            for (var index = 0; index < others.Length; index++)
+                value = arithmetic.Fractions.Subtract(value, arithmetic.Fractions.Multiply(echelon[step, others[index]], values[index]));
+
+            solution[pivotColumns[step]] = arithmetic.Cancellation.Cancel(value);
+        }
+
+        return ExactMatrix.Of(solution.Length, 1, (row, _) => solution[row]);
+    }
+
+    /// <summary>
+    /// The parameters for the unknowns which may have any value, under names which no entry uses.
+    /// </summary>
+    private static Entity.Variable[] ParametersFor(int count, IEnumerable<Entity> entries)
+    {
+        if (count == 0)
+            return [];
+
+        HashSet<string> used = [..entries.SelectMany(MathVariables.FreeIn).Select(variable => variable.Name)];
+        var letter = PARAMETER_LETTERS.Cast<char?>().FirstOrDefault(letter => !Enumerable.Range(1, count).Any(number => used.Contains(NameOf(letter!.Value, number))))
+            ?? throw new MathComputationException($"The system has infinitely many solutions, but the tool finds no names for their free parameters, since the entries use variables such as {NameOf(PARAMETER_LETTERS[0], 1)} for each of the letters {string.Join(", ", PARAMETER_LETTERS.ToCharArray())}.");
+
+        return [..Enumerable.Range(1, count).Select(number => MathS.Var(NameOf(letter, number)))];
+    }
+
+    private static string NameOf(char letter, int number) => string.Create(CultureInfo.InvariantCulture, $"{letter}_{number}");
+
+    /// <summary>
+    /// The rows of a reduced system which say that 0 equals something else. Those with the simplest contradiction come first.
+    /// </summary>
+    private IEnumerable<IReadOnlyList<ExactPolynomial>> ContradictionsOf(ReducedMatrix reduced, int unknownCount) => reduced.Numerators
+        .Skip(reduced.Rank)
+        .Where(row => !row[unknownCount].IsZero)
+        .OrderBy(row => this.workspace.Arithmetic.DependsOnVariables(row[unknownCount]))
+        .ThenBy(row => row[unknownCount].HasUnknowns)
+        .ThenBy(row => row[unknownCount].Terms.Count)
+        .Where(row => !this.workspace.Arithmetic.ZeroTest.IsZero(row[unknownCount]));
+
+    /// <summary>
+    /// The result for a system whose equations contradict each other.
+    /// </summary>
+    /// <remarks>
+    /// The identity matrix takes part in the elimination, so that each row tells which sum of the equations it is.
+    /// </remarks>
+    private LinearAlgebraResult WithoutSolution(MatrixOperand matrix, MatrixOperand right)
+    {
+        var fractions = this.workspace.Arithmetic.Fractions;
+        var unknownCount = matrix.ColumnCount;
+        var reduced = this.workspace.Elimination.Reduce(matrix.Exact.With(right.Exact).With(ExactMatrix.Identity(matrix.RowCount)), unknownCount);
+        var contradiction = this.ContradictionsOf(reduced, unknownCount).First();
+        var divisor = ExactFraction.Of(contradiction[unknownCount]);
+        var weights = ExactMatrix.Of(1, matrix.RowCount, (_, equation) => this.workspace.Arithmetic.Cancellation.Cancel(fractions.Divide(ExactFraction.Of(contradiction[unknownCount + 1 + equation]), divisor)));
+        var result = this.workspace.ResultOf(new([], ExactMatrix.Of(0, 1, (_, _) => ExactFraction.ZERO)), LinearAlgebraShape.NONE, ExactFraction.Of(fractions.CommonDenominatorOf(weights.Entries)), "the system can have solutions", () =>
+            this.workspace.Check.IsContradiction(matrix, right, this.workspace.Writer.Write(weights)));
+
+        return result with { Solutions = SolutionCount.NONE };
     }
 
     private SymbolicVerification IsRankNotSmaller(MatrixOperand matrix, ReducedMatrix reduced) => this.workspace.Determinants.IsOtherThanZero(matrix.Part(reduced.PivotRows, reduced.PivotColumns));

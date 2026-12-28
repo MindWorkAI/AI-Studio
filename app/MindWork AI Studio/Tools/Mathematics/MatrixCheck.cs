@@ -66,6 +66,21 @@ public sealed class MatrixCheck(SymbolicResultCheck check, List<string> issues, 
     }
 
     /// <summary>
+    /// Checks whether the equations of a system contradict each other: multiplied by the weights and added up, they have to say 0 = 1.
+    /// </summary>
+    /// <param name="matrix">The coefficients of the unknowns, one row for each equation.</param>
+    /// <param name="rightSide">The right side of the equations, a single column.</param>
+    /// <param name="weights">What each equation is multiplied by, a single row.</param>
+    /// <returns>What the check found.</returns>
+    public SymbolicVerification IsContradiction(MatrixOperand matrix, MatrixOperand rightSide, MatrixOperand weights)
+    {
+        const string SUBJECT = "The contradiction between the equations";
+        var isRightSideOne = check.Holds(ProductAt(weights, rightSide, 0, 0), Entity.Number.Integer.One, SUBJECT, "the right side of their weighted sum", "the expected one");
+        return SymbolicResultCheck.Combined(isRightSideOne, this.CheckEntries(1, matrix.ColumnCount, (_, column) =>
+            check.Holds(ProductAt(weights, matrix, 0, column), ZERO, SUBJECT, $"the coefficient of unknown {column + 1} in their weighted sum", "the expected one")));
+    }
+
+    /// <summary>
     /// Checks the products which lead to a power, as many entries of each one as the limit allows.
     /// </summary>
     /// <param name="steps">The products.</param>
