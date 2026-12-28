@@ -207,7 +207,7 @@ public partial class MainLayout : LayoutComponentBase, IMessageBusReceiver, ILan
         var reason = this.SettingsManager.SettingsWriteBlockReason;
         var message = reason switch
         {
-            SettingsWriteBlockReason.VERSION_NEWER_THAN_APP => TA("Your settings were created by a newer AI Studio version. Changes in this session will not be saved. Please install or start the latest available update."),
+            SettingsWriteBlockReason.VERSION_NEWER_THAN_APP => TA("Your settings were created by a newer AI Studio version. This older version does not save changes to your settings, but it saves your chats as usual. Your settings are back once you use that newer version or a later one."),
             SettingsWriteBlockReason.VERSION_MISSING => TA("Your settings file does not contain a settings-format version. Changes in this session will not be saved to avoid overwriting your settings. Please check for updates or contact support."),
             SettingsWriteBlockReason.VERSION_UNKNOWN => TA("AI Studio does not recognize your settings-format version. Changes in this session will not be saved to avoid overwriting your settings. Please check for updates or contact support."),
             SettingsWriteBlockReason.FILE_UNREADABLE => TA("AI Studio could not read your settings file. Changes in this session will not be saved to avoid overwriting recoverable settings. Please check for updates or contact support."),
