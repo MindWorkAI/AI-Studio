@@ -193,7 +193,20 @@ public sealed class ExactRingTests
         // The powers of a sum of ten variables have more and more terms:
         var sum = this.Sum([..Enumerable.Range(0, 10).Select(number => this.ring.UnknownFor(MathS.Var($"x_{number}")))]);
         var exception = Assert.Throws<MathComputationException>(() => this.ring.Power(sum, 20));
-        Assert.That(exception!.Message, Does.StartWith("The exact result needs more than 1,000,000 products of single terms"));
+        Assert.That(exception!.Message, Does.StartWith("The exact result needs more than 1,000,000 steps, which is the limit of the tool."));
+    }
+
+    [Test]
+    public void StopsBeforeTheNumbersTakeTooLong()
+    {
+        // With 5,000 digits, a product counts 138 times, so 7,300 of them are too many:
+        var number = ExactPolynomial.Of(BigInteger.Pow(10, 5_000));
+        var pairs = Enumerable.Repeat(KeyValuePair.Create(number, number), 7_300);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(() => this.ring.SumOfProducts(pairs), Throws.TypeOf<MathComputationException>().With.Message.EndsWith("and with the length of its numbers."));
+            Assert.That(new ExactRing(CancellationToken.None).SumOfProducts(pairs.Skip(100)).IsZero, Is.False);
+        }
     }
 
     [Test]

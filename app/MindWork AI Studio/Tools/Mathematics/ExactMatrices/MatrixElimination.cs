@@ -164,7 +164,8 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
         var pivot = pivotRow[pivotColumn];
         var factor = row[pivotColumn];
         for (var column = 0; column < row.Length; column++)
-            if (column != pivotColumn)
+            // The matrix of a system of equations consists of zeros for the most part, and these stay:
+            if (column != pivotColumn && !(row[column].IsZero && (factor.IsZero || pivotRow[column].IsZero)))
                 row[column] = divisor.Divide(this.ring.DifferenceOfProducts(pivot, row[column], factor, pivotRow[column])) ?? throw new InvalidOperationException("A step of the elimination left a remainder.");
 
         row[pivotColumn] = ExactPolynomial.ZERO;
@@ -205,6 +206,6 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
     {
         var digits = rows.Sum(row => Math.Max(ExactRing.SumOfPowers(row.Where(entry => !entry.IsZero).Select(entry => 2 * ring.DigitsOf(entry))) / 2, 0));
         if (digits > MathLimits.MAX_MATRIX_DIGITS)
-            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result may contain numbers with about {digits:N0} digits, but at most {MathLimits.MAX_MATRIX_DIGITS:N0} are computed with matrices. The digits of all rows add up."));
+            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result may contain numbers with about {digits:N0} digits, but the tool computes with at most {MathLimits.MAX_MATRIX_DIGITS:N0}. The digits of all rows of a matrix, or of all equations of a system, add up."));
     }
 }

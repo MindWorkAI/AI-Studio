@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -223,6 +224,30 @@ public sealed class SolvePolynomialSystemTests
             Assert.That(IsComplete(result), Is.False);
             Assert.That(Issues(result), Has.Member("Solution 1: the polynomial has variables, so there are neither values nor decimals for its roots."));
         }
+    }
+
+    /// <summary>
+    /// The largest systems which the limits let through, or refuse only after a while.
+    /// </summary>
+    [TestCase("x^2 = 2 and y^2 = 3 and z^2 = 5 and u^2 = 7 and v^2 = 11", "x y z u v", null)]
+    [TestCase("a^2 + b*c = 1 and b^2 + c*d = 2 and c^2 + d*f = 3 and d^2 + f*a = 4 and f^2 + a*b = 5", "a b c d f", null, Description = "MAX_SYSTEM_MATRIX_SIZE")]
+    [TestCase("x^12*y + y^12 + x = 1 and y^12*x + x^12 + y*x = 2", "x y", null, Description = "MAX_SYSTEM_MATRIX_SIZE")]
+    [TestCase("a^2 = 1 and b^2 = 1 and c^2 = 1 and d^2 = 1 and f^2 = 1 and g^2 = 1 and h^2 = 1", "a b c d f g h", "The system falls into more than 500 cases, which is the limit of the tool.")]
+    [TestCase("a^2 = 1 and b^2 = 1 and c^2 = 1 and d^2 = 1 and f^2 = 1 and g^2 = 1", "a b c d f g", "The solutions have about 23,616 characters together, but at most 20,000 are returned.")]
+    [TestCase("sqrt(2)*x^2 + sqrt(3)*x*y + sqrt(5)*y^2 + sqrt(7)*x + sqrt(11)*y = 1 and sqrt(13)*x^2 + sqrt(17)*x*y + sqrt(19)*y^2 + sqrt(23)*x + sqrt(29)*y = 2", "x y", "The exact result needs more than 1,000,000 steps, which is the limit of the tool.")]
+    [TestCase("x^2 + a_1*x*y + a_2*y^2 + a_3*x = a_4 and x^2 + b_1*x*y + b_2*y^2 + b_3*y = b_4", "x y", "The exact result needs more than 1,000,000 steps, which is the limit of the tool.")]
+    [TestCase("(10^700 + 1)*x^2 + (10^700 + 3)*x*y + (10^700 + 7)*y^2 = 1 and (10^700 + 9)*x^2 + (10^700 + 11)*x*y + (10^700 + 13)*y^2 = 2", "x y", "The exact result may contain numbers with about")]
+    public async Task StaysWithinItsLimits(string equations, string variables, string? refusal)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var answer = Solve(equations, variables.Split(' '));
+        if (refusal is null)
+            Assert.That(Text(await answer, "verification"), Is.EqualTo("proved").Or.EqualTo("not_possible"));
+        else
+            Assert.That(async () => await answer, Throws.TypeOf<MathComputationException>().With.Message.StartsWith(refusal));
+
+        // On a Mac, all of them take less than 2 seconds. The time budget of the tool would only end them after 20:
+        Assert.That(Stopwatch.GetElapsedTime(started), Is.LessThan(TimeSpan.FromSeconds(15)));
     }
 
     /// <summary>

@@ -30,6 +30,15 @@ public sealed class ExactRing(CancellationToken token)
     /// </summary>
     private const long MAX_RADICAND = 1_000_000_000_000;
 
+    /// <summary>
+    /// The product of the lengths of two numbers, in bits, for which multiplying them counts as one more step, as for two numbers with 425 digits.
+    /// </summary>
+    /// <remarks>
+    /// With it, a step takes about 1.8 microseconds on a Mac, whatever is computed. Removing seven roots from a divisor leaves
+    /// numbers with thousands of digits: without it, a system with that many roots ran for 11 seconds until it was refused.
+    /// </remarks>
+    private const long BITS_OF_LONG_PRODUCT = 2_000_000;
+
     private readonly List<long> primes = [];
 
     private readonly List<ExactUnknown> unknowns = [];
@@ -287,14 +296,14 @@ public sealed class ExactRing(CancellationToken token)
     /// <summary>
     /// Counts work against the limit of the call.
     /// </summary>
-    /// <param name="steps">How many products of two terms are computed next.</param>
+    /// <param name="steps">How many products of two terms are computed next. One of long numbers counts several times, see BITS_OF_LONG_PRODUCT.</param>
     /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
     public void Use(long steps)
     {
         token.ThrowIfCancellationRequested();
         this.remainingSteps -= steps;
         if (this.remainingSteps < 0)
-            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result needs more than {MathLimits.MAX_MATRIX_STEPS:N0} products of single terms, which is the limit of the tool. The number of terms grows with the size of the matrix, and with the number of different variables and roots in it."));
+            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result needs more than {MathLimits.MAX_MATRIX_STEPS:N0} steps, which is the limit of the tool. Their number grows with the size of the matrix or the system, with the number of different variables and roots in it, and with the length of its numbers."));
     }
 
     /// <summary>
@@ -307,7 +316,7 @@ public sealed class ExactRing(CancellationToken token)
     /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
     internal void AddProductTo(IDictionary<ExactTerm, BigInteger> sum, ExactPolynomial first, ExactPolynomial second, bool isSubtracted)
     {
-        this.Use((long)first.Terms.Count * second.Terms.Count);
+        this.Use((long)first.Terms.Count * second.Terms.Count * (1 + LongestCoefficientOf(first) * LongestCoefficientOf(second) / BITS_OF_LONG_PRODUCT));
         foreach (var (firstTerm, firstCoefficient) in first.Terms)
         {
             foreach (var (secondTerm, secondCoefficient) in second.Terms)
@@ -323,6 +332,8 @@ public sealed class ExactRing(CancellationToken token)
             }
         }
     }
+
+    private static long LongestCoefficientOf(ExactPolynomial value) => value.Terms.Values.Select(coefficient => coefficient.GetBitLength()).DefaultIfEmpty(0).Max();
 
     private static void AddTo(IDictionary<ExactTerm, BigInteger> sum, ExactTerm term, BigInteger coefficient)
     {

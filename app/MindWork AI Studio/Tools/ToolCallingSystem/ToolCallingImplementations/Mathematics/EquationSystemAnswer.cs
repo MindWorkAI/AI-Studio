@@ -17,6 +17,13 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolutions solutions, List<string> issues)
 {
     /// <summary>
+    /// About how many characters a value takes next to its text: its LaTeX, its decimal, and the names of all of them.
+    /// </summary>
+    private const int CHARACTERS_NEXT_TO_VALUE = 60;
+
+    private readonly Dictionary<Entity, JsonNode> writtenValues = [];
+
+    /// <summary>
     /// Adds the system and its solutions to the answer.
     /// </summary>
     /// <param name="json">The answer.</param>
@@ -77,15 +84,27 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
         return json;
     }
 
-    private JsonObject WriteValues(IReadOnlyList<Entity> values) => new(system.Unknowns.Zip(values, (unknown, value) => KeyValuePair.Create<string, JsonNode?>(unknown.Name, SolutionWriter.Write(value))));
+    private JsonObject WriteValues(IReadOnlyList<Entity> values) => new(system.Unknowns.Zip(values, (unknown, value) => KeyValuePair.Create<string, JsonNode?>(unknown.Name, this.Write(value))));
+
+    /// <summary>
+    /// Writes a value, or takes it from another solution which has the same one.
+    /// </summary>
+    private JsonNode Write(Entity value)
+    {
+        if (!this.writtenValues.TryGetValue(value, out var json))
+            this.writtenValues[value] = json = SolutionWriter.Write(value);
+
+        return json.DeepClone();
+    }
 
     private JsonNode WriteNumbers(IReadOnlyList<Entity.Number.Complex> numbers) => new JsonObject(system.Unknowns.Zip(numbers, (unknown, number) => KeyValuePair.Create<string, JsonNode?>(unknown.Name, MathFormatting.FormatNumber(number, ResultDecimals.DIGITS))));
 
     private static void CheckLength(IReadOnlyList<SystemSolution> solutions)
     {
-        var length = solutions.Sum(solution => solution.Values.Append(solution.Roots?.Polynomial).Sum(value => (long)(value?.Stringize().Length ?? 0)));
+        var lengths = solutions.SelectMany(solution => solution.Values.Append(solution.Roots?.Polynomial)).OfType<Entity>().Distinct().ToDictionary(value => value, value => value.Stringize().Length + CHARACTERS_NEXT_TO_VALUE);
+        var length = solutions.Sum(solution => solution.Values.Append(solution.Roots?.Polynomial).OfType<Entity>().Sum(value => (long)lengths[value]));
         if (length > MathLimits.MAX_RESULT_LENGTH)
-            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The solutions have {length:N0} characters together, but at most {MathLimits.MAX_RESULT_LENGTH:N0} are returned."));
+            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The solutions have about {length:N0} characters together, but at most {MathLimits.MAX_RESULT_LENGTH:N0} are returned."));
     }
 
     private static void AddUnlessTooLong(JsonObject json, string name, string text)

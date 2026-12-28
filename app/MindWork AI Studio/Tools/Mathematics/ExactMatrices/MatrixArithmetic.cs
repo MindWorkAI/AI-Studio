@@ -78,7 +78,7 @@ public sealed class MatrixArithmetic(ExactArithmetic arithmetic)
 
         var digits = exponent * rows.Append(arithmetic.Ring.DigitsOf(denominator)).Max();
         if (digits > MathLimits.MAX_MATRIX_DIGITS)
-            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact power may contain numbers with about {digits:N0} digits, but at most {MathLimits.MAX_MATRIX_DIGITS:N0} are computed with matrices."));
+            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact power may contain numbers with about {digits:N0} digits, but the tool computes with at most {MathLimits.MAX_MATRIX_DIGITS:N0}."));
     }
 
     /// <summary>

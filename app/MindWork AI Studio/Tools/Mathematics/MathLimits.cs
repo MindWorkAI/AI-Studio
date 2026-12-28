@@ -297,12 +297,13 @@ public static class MathLimits
     public const int MAX_MATRIX_COMPARISONS = 400;
 
     /// <summary>
-    /// The most products of single terms which one call computes with matrices, see ExactRing.
+    /// The most products of single terms which one call computes with matrices and systems, see ExactRing. A product of long numbers counts several times.
     /// </summary>
     /// <remarks>
-    /// Numbers need few of them: solving 20 equations with fractions takes about 10,000. With variables, their number
-    /// grows with that of the terms: on a Mac, inverting a matrix of 5 rows with 25 different variables takes 62
-    /// milliseconds, and one of 6 rows with 36 variables 3.1 million products and 1.8 seconds, for a result far too long.
+    /// Numbers need few of them: solving 20 equations with fractions takes about 10,000, and inverting 20 rows of integers with 240 digits
+    /// 630,000. With variables, their number grows with that of the terms: on a Mac, inverting a matrix of 5 rows with 25 different
+    /// variables takes 62 milliseconds, and one of 6 rows with 36 variables 3.1 million products, for a result far too long. All steps
+    /// together take about 1.8 seconds.
     /// </remarks>
     public const int MAX_MATRIX_STEPS = 1_000_000;
 
@@ -341,11 +342,20 @@ public static class MathLimits
     /// <summary>
     /// The most products of powers of the unknowns which an elimination with polynomial equations has a column for, see SystemElimination.
     /// </summary>
+    /// <remarks>
+    /// Where more would be needed, the tool cannot tell whether there are solutions. With this limit and those for the steps and the digits,
+    /// no system measured took more than four seconds on a Mac. Two equations with all products of degree 5 and numbers of one digit
+    /// take 2.6 of them.
+    /// </remarks>
     public const int MAX_SYSTEM_MATRIX_SIZE = 300;
 
     /// <summary>
     /// The most cases of a system of equations which are looked at, see PolynomialSystemSolver.
     /// </summary>
+    /// <remarks>
+    /// Each factor of an equation leads to further cases, so seven equations such as x^2 = 1, which have 128 solutions, have too many. On a Mac,
+    /// the tool notices this after 0.4 seconds. An answer with so many solutions would be far too long in any case.
+    /// </remarks>
     public const int MAX_SYSTEM_CASES = 500;
 
     /// <summary>
