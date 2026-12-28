@@ -55,6 +55,7 @@ public sealed class EigenvectorTests
     [TestCase("1/2;1/3|1/4;1/5", "(21 - sqrt(381)) / 60 : [9 - sqrt(381), 15] | (21 + sqrt(381)) / 60 : [9 + sqrt(381), 15]", true, SymbolicVerification.PROVED)]
     [TestCase("0;1|-1;0", "-i : [i, 1] | i : [-i, 1]", true, SymbolicVerification.PROVED)]
     [TestCase("0;-i|i;0", "-1 : [1, -i] | 1 : [1, i]", true, SymbolicVerification.PASSED)]
+    [TestCase("1;1;1;1|1;-i;-1;i|1;-1;1;-1|1;i;-1;-i", "-2 : [-1, 1, 1, 1] | -2 * i : [0, -1, 0, 1] | 2 : [1, 0, 1, 0] [2, 1, 0, 1]", true, SymbolicVerification.PASSED)]
     [TestCase("sqrt(2);1|1;0", "(sqrt(2) - sqrt(6)) / 2 : [sqrt(2) - sqrt(6), 2] | (sqrt(2) + sqrt(6)) / 2 : [sqrt(2) + sqrt(6), 2]", true, SymbolicVerification.PROVED)]
     [TestCase("2;1;0;0|1;1;0;0|0;0;2;1|0;0;1;1", "(3 - sqrt(5)) / 2 : [1 - sqrt(5), 2, 0, 0] [0, 0, 1 - sqrt(5), 2] | (3 + sqrt(5)) / 2 : [1 + sqrt(5), 2, 0, 0] [0, 0, 1 + sqrt(5), 2]", true, SymbolicVerification.PROVED)]
     [TestCase("1;a|0;2", "1 : [1, 0] | 2 : [a, 1]", true, SymbolicVerification.PROVED)]

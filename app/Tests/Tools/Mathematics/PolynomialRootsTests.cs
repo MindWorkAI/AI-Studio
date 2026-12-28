@@ -35,6 +35,11 @@ public sealed class PolynomialRootsTests
     [TestCase("x^2 - (a + b)*x + a*b", "b | a")]
     [TestCase("x^2 - a*x - 1", "(a - sqrt(a ^ 2 + 4)) / 2 | (a + sqrt(a ^ 2 + 4)) / 2")]
     [TestCase("x^2 - 2*sqrt(2)*x + 1", "sqrt(2) - 1 | 1 + sqrt(2)")]
+    [TestCase("x^2 + (2 + 2*i)*x + 4*i", "-2 | -2 * i")]
+    [TestCase("x^2 - i", "-(sqrt(2) + i * sqrt(2)) / 2 | (sqrt(2) + i * sqrt(2)) / 2")]
+    [TestCase("x^2 + 5 - 12*i", "-(2 + 3 * i) | 2 + 3 * i")]
+    [TestCase("x^2 + 5 + 12*i", "3 * i - 2 | 2 - 3 * i")]
+    [TestCase("x^2 - 1 - i", "-sqrt(1 + i) | sqrt(1 + i)")]
     public async Task WritesOutRootsUpToTheSecondDegree(string polynomial, string expected)
     {
         var values = await With(polynomial, (workspace, roots, read, _) => string.Join(" | ", roots.ValuesOf(read)!.Select(value => workspace.Writer.Write(ExactMatrix.Of(1, 1, (_, _) => value)).Entries[0].ToString())));

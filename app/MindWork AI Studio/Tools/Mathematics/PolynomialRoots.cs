@@ -115,11 +115,35 @@ public sealed class PolynomialRoots(ExactArithmetic arithmetic, int unknown, ILo
     /// </summary>
     private ExactFraction SquareRootOf(ExactPolynomial value)
     {
+        if (this.RootOfComplexInteger(value) is { } complexRoot)
+            return complexRoot;
+
         var content = value.LeadingCoefficient.Sign < 0 ? -value.Content : value.Content;
         if (this.RootOfSquare(value.WithoutFactor(content, ExactMonomial.ONE)) is not { } root)
             return arithmetic.Reader.Read(MathS.Sqrt(arithmetic.Writer.Write(value)));
 
         return arithmetic.Fractions.Multiply(arithmetic.Reader.Read(MathS.Sqrt(arithmetic.Writer.Write(ExactPolynomial.Of(content)))), ExactFraction.Of(root));
+    }
+
+    /// <summary>
+    /// The square root of a + b*i for two integers, such as 2 - 2*i for -8*i, or null when it takes a root inside of a root.
+    /// </summary>
+    /// <remarks>
+    /// With r for the absolute value, the real part is sqrt((r + a) / 2), and the imaginary part sqrt((r - a) / 2) with the sign of b.
+    /// </remarks>
+    private ExactFraction? RootOfComplexInteger(ExactPolynomial value)
+    {
+        var imaginaryUnit = new ExactTerm(ExactTerm.IMAGINARY_UNIT, ExactMonomial.ONE);
+        if (!value.Terms.TryGetValue(imaginaryUnit, out var imaginary) || value.Terms.Keys.Any(term => term != ExactTerm.ONE && term != imaginaryUnit))
+            return null;
+
+        var ring = arithmetic.Ring;
+        var real = value.Terms.GetValueOrDefault(ExactTerm.ONE);
+        if (ring.SquareRootOf(real * real + imaginary * imaginary) is not { Integer: { } size } || ring.SquareRootOf(2 * (size + real)) is not { } realPart || ring.SquareRootOf(2 * (size - real)) is not { } imaginaryPart)
+            return null;
+
+        var root = ring.Add(realPart, ring.Multiply(ExactPolynomial.Of(imaginaryUnit, imaginary.Sign), imaginaryPart));
+        return arithmetic.Fractions.Divide(ExactFraction.Of(root), ExactFraction.Of(2));
     }
 
     /// <summary>
