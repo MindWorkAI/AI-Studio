@@ -207,7 +207,7 @@ public sealed class ImapMailboxConnectorTests
         //
         RuntimeHelpers.RunClassConstructor(typeof(ImapMailboxConnector).TypeHandle);
 
-        var recipients = string.Join(",\r\n ", Enumerable.Range(1, 1000).Select(number => $"recipient{number.ToString(CultureInfo.InvariantCulture)}@example.org"));
+        var recipients = string.Join(",\r\n ", Enumerable.Range(1, 2000).Select(number => $"recipient{number.ToString(CultureInfo.InvariantCulture)}@example.org"));
         var headerBlock = Encoding.ASCII.GetBytes($"From: alice@example.org\r\nTo: {recipients}\r\nSubject: All hands\r\n\r\n");
 
         var headers = Parse(headerBlock, ParserOptions.Default);
@@ -215,7 +215,7 @@ public sealed class ImapMailboxConnectorTests
         {
             Assert.That(() => Parse(headerBlock, new ParserOptions()), Throws.TypeOf<FormatException>(), "MimeKit reads such a field by default, so the limit needs no raising.");
             Assert.That(headers[HeaderId.Subject], Is.EqualTo("All hands"));
-            Assert.That(MailHeaders.ReadMailboxes(headers, HeaderId.To), Has.Count.EqualTo(1000));
+            Assert.That(MailHeaders.ReadMailboxes(headers, HeaderId.To), Has.Count.EqualTo(2000));
         }
 
         return;

@@ -1,0 +1,10 @@
+Return-Path: <root@server.example>
+From: root
+To: Alice <alice@example.org>, =?utf-8?q?M=C3=BCller?= <mueller@example.org>, admin
+Subject: Backup finished
+Date: Tue, 29 Dec 2026 03:00:00 +0100
+Message-ID: <local-sender@server.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+The nightly backup finished without errors.

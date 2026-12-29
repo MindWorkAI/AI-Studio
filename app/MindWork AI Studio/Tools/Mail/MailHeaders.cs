@@ -13,6 +13,19 @@ namespace AIStudio.Tools.Mail;
 public static class MailHeaders
 {
     /// <summary>
+    /// How the addresses of a header are read, with those which name no domain, e.g., the "root" of a cron job.
+    /// </summary>
+    /// <remarks>
+    /// MimeKit refuses such an address by default since version 5.1, and with it every other address of
+    /// the same header. The mail would lose its sender or all its recipients, and since its key depends on
+    /// the sender, see MailContentKey, it would be embedded anew. MimeKit 6 removes the option: by then,
+    /// such a header needs a reader of its own.
+    /// </remarks>
+    #pragma warning disable CS0618 // Type or member is obsolete
+    private static readonly ParserOptions ADDRESS_OPTIONS = new() { AllowAddressesWithoutDomain = true };
+    #pragma warning restore CS0618 // Type or member is obsolete
+
+    /// <summary>
     /// Reads the addresses of all headers of one kind, e.g. both To lines of a mail which has two.
     /// </summary>
     /// <remarks>
@@ -28,7 +41,7 @@ public static class MailHeaders
         var mailboxes = new List<MailboxAddress>();
         foreach (var header in headers.Where(header => header.Id == headerId))
         {
-            if (InternetAddressList.TryParse(ParserOptions.Default, header.RawValue, out var list))
+            if (InternetAddressList.TryParse(ADDRESS_OPTIONS, header.RawValue, out var list))
                 mailboxes.AddRange(list.Mailboxes);
         }
 

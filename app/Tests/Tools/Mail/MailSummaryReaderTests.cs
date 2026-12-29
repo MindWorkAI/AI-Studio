@@ -50,6 +50,7 @@ public sealed class MailSummaryReaderTests
     [TestCase("header-injection.eml", "mail:4ad6f665ee9a7b698d32276855cc2c8da31e5c7d25057c45d15484712ee045ad")]
     [TestCase("priority-with-attachment.eml", "mail:797ac20c552b0aed439f87095a2345f38a5268a7656024b5394349652ac08e18")]
     [TestCase("idn-sender.eml", "mail:e7284cb3afe9041918d344de00e01f55aebc7b29ebcd25967a8810eca13068d8")]
+    [TestCase("local-sender.eml", "mail:c77e65688dadcb344646394d6fc11de1a36fb7ecc1f6e167e38110f396196ffb")]
     public void TheKeysOfIndexedMailsStayTheSame(string fixtureName, string expectedKey)
     {
         var summary = Summary(fixtureName);
@@ -71,6 +72,28 @@ public sealed class MailSummaryReaderTests
                 new MailAddressRecord(MailAddressRole.TO, "team@example.org", "Team"),
                 new MailAddressRecord(MailAddressRole.CC, "info@bücher.example", "Library"),
             }), "The index keeps an address in the form the mails indexed before keep it.");
+        }
+    }
+
+    /// <remarks>
+    /// A server which mails its own administrators, e.g., the result of a cron job, often names them by
+    /// their local names alone. MimeKit refuses such names by default since version 5.1, and with them
+    /// every other address of the same header.
+    /// </remarks>
+    [Test]
+    public void AnAddressWithoutADomainIsReadLikeAnyOther()
+    {
+        var summary = Summary("local-sender.eml");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MailSummaryReader.ReadIdentity(summary).FromAddresses, Is.EqualTo(new[] { "root" }));
+            Assert.That(MailSummaryReader.ReadAddresses(summary.Headers!), Is.EqualTo(new[]
+            {
+                new MailAddressRecord(MailAddressRole.FROM, "root", string.Empty),
+                new MailAddressRecord(MailAddressRole.TO, "alice@example.org", "Alice"),
+                new MailAddressRecord(MailAddressRole.TO, "mueller@example.org", "Müller"),
+                new MailAddressRecord(MailAddressRole.TO, "admin", string.Empty),
+            }));
         }
     }
 
