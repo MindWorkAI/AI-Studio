@@ -214,11 +214,14 @@ still in use, the setup stops with a message, which an automatic update often sh
 so users only see that AI Studio does not come back. Tauri's setup closes the main program, but it knows
 nothing about the .NET server, and Windows may keep a program file locked for a moment after its process has
 ended. `packaging/windows/installer-hooks.nsh` therefore ends a leftover server and waits up to one minute
-until the files are free. Thousands of users depend on this setup, and only a test on Windows shows what a hook
-really does. Therefore:
+until the files are free. Afterward, it moves the server and PDFium aside, so that the setup creates them anew:
+the setup copies them late, when somebody may already use them again, and a file which is still mapped into
+memory passes the check, although NSIS cannot overwrite it. Thousands of users depend on this setup, and only a
+test on Windows shows what a hook really does. Therefore:
 
-- Keep the hook to cases in which the setup would stop anyway. It must cost no time when no file is in use, and
-  it must always come to an end.
+- The hook must cost no time when no file is in use, and it must always come to an end.
+- Whatever goes wrong in the hook, the setup must go on as it would without the hook. An aborted setup must not
+  leave AI Studio without a file: `.onInstFailed` moves back what the setup did not create anew.
 - Whatever program the runtime starts from the installation folder, and whatever library it loads from there,
   belongs into the hook as well. The test `the_windows_setup_waits_for_the_dotnet_server` only compares it with
   `externalBin`.
