@@ -1,7 +1,7 @@
 namespace AIStudio.Tools.Mail;
 
 /// <summary>
-/// How a folder stands on the server when the sync opens it.
+/// How a folder stands on the server when the sync opens it, or asks for it without opening it.
 /// </summary>
 /// <param name="UidValidity">The UIDVALIDITY. When it differs from the stored one, every stored UID of the folder is void.</param>
 /// <param name="UidNext">The UID the next mail will get, or null when the server does not say.</param>

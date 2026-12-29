@@ -577,7 +577,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
             await using var connector = new ImapMailboxConnector(this.Logger);
             await connector.ConnectAsync(mailbox, settings.Password, policy, timeout.Token);
             this.dataPasswordEncoding = policy.GetPasswordEncoding(mailbox);
-            this.serverFolders = await connector.GetFoldersAsync(timeout.Token);
+            this.serverFolders = await connector.GetFoldersAsync(false, timeout.Token);
             this.testFailure = null;
             this.Logger.LogInformation($"Tested the connection of the mailbox '{this.dataId}' successfully.");
         }

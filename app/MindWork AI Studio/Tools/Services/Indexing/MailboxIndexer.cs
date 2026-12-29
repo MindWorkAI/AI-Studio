@@ -222,7 +222,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
 
         try
         {
-            var selection = MailFolderSelection.Select(await connector.GetFoldersAsync(token), mailbox.RootFolder, mailbox.IncludeSentAndDrafts);
+            var selection = MailFolderSelection.Select(await connector.GetFoldersAsync(false, token), mailbox.RootFolder, mailbox.IncludeSentAndDrafts);
             if (!selection.RootFolderFound)
             {
                 //

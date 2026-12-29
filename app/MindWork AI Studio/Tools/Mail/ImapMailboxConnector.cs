@@ -59,6 +59,12 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     private const string PLAIN_MECHANISM = "PLAIN";
 
     /// <summary>
+    /// What a server is asked to tell a MailFolderState. The IMAP client leaves out HIGHESTMODSEQ for
+    /// a server without CONDSTORE, which would answer it with an error.
+    /// </summary>
+    private const StatusItems FOLDER_STATE_ITEMS = StatusItems.UidValidity | StatusItems.UidNext | StatusItems.HighestModSeq | StatusItems.Count | StatusItems.Unread;
+
+    /// <summary>
     /// The IMAP section of the text of a mail, i.e., everything below its header.
     /// </summary>
     private const string TEXT_SECTION = "TEXT";
@@ -176,18 +182,45 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// <summary>
     /// Lists all folders of the mailbox, ordered by their full names.
     /// </summary>
+    /// <remarks>
+    /// A server with LIST-STATUS tells within the one answer how every folder stands. For any other
+    /// one, the IMAP client would ask about each folder in turn, those included which the caller has
+    /// no use for, and fail as a whole at the first folder the server refuses to talk about. So the
+    /// states stay unknown then, and the caller asks about the folders it needs, cf.
+    /// GetFolderStateAsync.
+    /// </remarks>
+    /// <param name="withStates">Whether to ask how the folders stand as well.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The folders, each with its state where the server told it.</returns>
     /// <exception cref="MailboxConnectionException">The server could not list the folders.</exception>
-    public async Task<IReadOnlyList<MailServerFolder>> GetFoldersAsync(CancellationToken token)
+    public async Task<IReadOnlyList<MailServerFolder>> GetFoldersAsync(bool withStates, CancellationToken token)
     {
         try
         {
             var folders = new Dictionary<string, MailServerFolder>(StringComparer.Ordinal);
+            var listsStates = withStates && this.client.Capabilities.Contains(ImapCapability.ListStatus);
             foreach (var folderNamespace in this.client.PersonalNamespaces)
             {
-                foreach (var folder in await this.client.GetFoldersAsync(folderNamespace, StatusItems.None, false, token))
+                IList<IMailFolder> listedFolders;
+                try
                 {
+                    listedFolders = await this.client.GetFoldersAsync(folderNamespace, listsStates ? FOLDER_STATE_ITEMS : StatusItems.None, false, token);
+                }
+                catch (ImapCommandException) when (listsStates)
+                {
+                    // The server offers LIST-STATUS, yet refuses the command. The folders matter more than their states:
+                    listsStates = false;
+                    listedFolders = await this.client.GetFoldersAsync(folderNamespace, StatusItems.None, false, token);
+                }
+
+                foreach (var folder in listedFolders)
+                {
+                    //
+                    // The client keeps what it once learned about a folder. Only a list which carries
+                    // the states makes them the current ones:
+                    //
                     if (!folder.Attributes.HasFlag(FolderAttributes.NonExistent))
-                        folders.TryAdd(folder.FullName, ToServerFolder(folder));
+                        folders.TryAdd(folder.FullName, ToServerFolder(folder) with { State = listsStates ? this.ReadToldState(folder) : null });
                 }
             }
 
@@ -200,6 +233,27 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         catch (Exception e) when (Classify(e, token) is { } failure)
         {
             throw new MailboxConnectionException(failure, $"Listing the folders failed: {failure}.", e);
+        }
+    }
+
+    /// <summary>
+    /// Asks how a folder stands, without opening it (STATUS).
+    /// </summary>
+    /// <param name="folderPath">The full path of the folder. It must not be the open one, since a server need not answer about that.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>How the folder stands, or null when the server did not tell its UIDVALIDITY.</returns>
+    /// <exception cref="MailboxConnectionException">The server did not answer about the folder.</exception>
+    public async Task<MailFolderState?> GetFolderStateAsync(string folderPath, CancellationToken token)
+    {
+        try
+        {
+            var folder = await this.client.GetFolderAsync(folderPath, token);
+            await folder.StatusAsync(FOLDER_STATE_ITEMS, token);
+            return this.ReadToldState(folder);
+        }
+        catch (Exception e) when (Classify(e, token) is { } failure)
+        {
+            throw new MailboxConnectionException(failure, $"Asking about a folder failed: {failure}.", e);
         }
     }
 
@@ -259,8 +313,7 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
             await folder.OpenAsync(FolderAccess.ReadOnly, token);
             this.openFolder = folder;
 
-            var highestModSeq = this.SupportsChangeTracking && folder.HighestModSeq > 0 ? (long)folder.HighestModSeq : (long?)null;
-            return new(folder.UidValidity, folder.UidNext?.Id, highestModSeq, folder.Count, unseenCount);
+            return this.ReadState(folder) with { UnseenCount = unseenCount };
         }
         catch (Exception e) when (Classify(e, token) is { } failure)
         {
@@ -462,6 +515,23 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
 
         return MailFolderSpecialUse.NONE;
     }
+
+    /// <summary>
+    /// Reads the state the server told of a folder, once it was asked for.
+    /// </summary>
+    /// <remarks>
+    /// Zero is no UIDVALIDITY, so it means that the server left the folder out of its answer. With
+    /// LIST-STATUS, it may do so without an error, e.g., for a folder which cannot hold mails.
+    /// </remarks>
+    /// <returns>The state, or null when the server did not tell it.</returns>
+    private MailFolderState? ReadToldState(IMailFolder folder) => folder.UidValidity is 0 ? null : this.ReadState(folder);
+
+    private MailFolderState ReadState(IMailFolder folder) => new(
+        folder.UidValidity,
+        folder.UidNext is { IsValid: true } uidNext ? uidNext.Id : null,
+        this.SupportsChangeTracking && folder.HighestModSeq > 0 ? (long)folder.HighestModSeq : null,
+        folder.Count,
+        folder.Unread);
 
     private IMailFolder GetOpenFolder() => this.openFolder is { IsOpen: true } folder
         ? folder

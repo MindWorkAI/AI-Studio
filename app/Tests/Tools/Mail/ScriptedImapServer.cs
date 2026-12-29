@@ -37,7 +37,7 @@ internal sealed class ScriptedImapServer
         this.Answer("CAPABILITY", $"* CAPABILITY {capabilities}");
         this.Answer("AUTHENTICATE PLAIN", $"OK [CAPABILITY {capabilitiesAfterSignIn ?? capabilities}] Signed in");
         this.Answer("NAMESPACE", """* NAMESPACE (("" "/")) NIL NIL""");
-        this.Answer("LIST \"\" \"INBOX\"", """* LIST (\HasNoChildren) "/" "INBOX" """.TrimEnd());
+        this.Answer("LIST \"\" \"INBOX\"", """* LIST (\HasNoChildren) "/" "INBOX" """);
         this.Answer("LOGOUT", "* BYE Goodbye");
     }
 
@@ -57,7 +57,7 @@ internal sealed class ScriptedImapServer
     /// Sets what the server answers to a command. A later entry takes precedence over an earlier one.
     /// </summary>
     /// <param name="commandStart">How the command begins, without its tag, e.g., "STATUS INBOX".</param>
-    /// <param name="lines">The lines of the answer, without line breaks. The last one is the result of the command, e.g., "NO Not now", unless it starts with an asterisk; the server then reports success on its own.</param>
+    /// <param name="lines">The lines of the answer, without line breaks. The last one is the result of the command, e.g., "NO Not now", unless it starts with an asterisk; the server then reports success on its own. A space at the end is left out, since a raw string literal cannot end with a quotation mark.</param>
     public void Answer(string commandStart, params string[] lines) => this.Answer(commandStart, () => lines);
 
     /// <param name="commandStart">How the command begins, without its tag.</param>
@@ -106,7 +106,7 @@ internal sealed class ScriptedImapServer
             return;
         }
 
-        var lines = answer.GetLines();
+        var lines = answer.GetLines().Select(answerLine => answerLine.TrimEnd()).ToList();
         var reportsSuccess = lines.Count is 0 || lines[^1].StartsWith('*');
         foreach (var untaggedLine in reportsSuccess ? lines : lines.SkipLast(1))
             this.Send(untaggedLine);
