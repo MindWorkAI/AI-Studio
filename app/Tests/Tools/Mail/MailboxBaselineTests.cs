@@ -51,7 +51,7 @@ public sealed class MailboxBaselineTests
     public void OnlyARunNobodyAskedForLeavesFoldersOut()
     {
         var partialPasses = Enum.GetValues<DataSourceEmbeddingRefreshMode>().Where(refreshMode => BASELINE.AllowsPartialPass(refreshMode, SCOPE, LAST_FULL_PASS.AddMinutes(16)));
-        Assert.That(partialPasses, Is.EquivalentTo(new[] { DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, DataSourceEmbeddingRefreshMode.CONTINUATION, DataSourceEmbeddingRefreshMode.TOOL_REQUEST }));
+        Assert.That(partialPasses, Is.EquivalentTo(new[] { DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, DataSourceEmbeddingRefreshMode.SERVER_NOTIFICATION, DataSourceEmbeddingRefreshMode.CONTINUATION,DataSourceEmbeddingRefreshMode.TOOL_REQUEST }));
     }
 
     [TestCase(0, ExpectedResult = true)]
@@ -117,6 +117,31 @@ public sealed class MailboxBaselineTests
     {
         var folder = FOLDER with { FullName = "日本", Name = "日本" };
         Assert.That(BASELINE.FindUnchanged(folder, STATE, STORED with { Path = "日本" }), Is.Null);
+    }
+
+    /// <remarks>
+    /// Between two runs, only what is certainly a change asks for the next one.
+    /// </remarks>
+    [Test]
+    public void AComparisonTellsWhatIsCertain()
+    {
+        var stateWithoutChangeTracking = STATE with { HighestModSeq = null };
+        var baselineWithoutChangeTracking = CreateBaseline(stateWithoutChangeTracking);
+        var stateWithoutUidNext = STATE with { UidNext = null };
+        var baselineWithoutUidNext = CreateBaseline(stateWithoutUidNext);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(BASELINE.Compare("Entwürfe", STATE with { }), Is.EqualTo(MailFolderComparison.UNCHANGED));
+            Assert.That(BASELINE.Compare("Entwürfe", STATE with { UnseenCount = 11 }), Is.EqualTo(MailFolderComparison.CHANGED));
+            Assert.That(BASELINE.Compare("日本", STATE), Is.EqualTo(MailFolderComparison.CHANGED), "A new folder.");
+            Assert.That(BASELINE.Compare("Entwürfe", null), Is.EqualTo(MailFolderComparison.UNKNOWN));
+            Assert.That(baselineWithoutChangeTracking.Compare("Entwürfe", stateWithoutChangeTracking), Is.EqualTo(MailFolderComparison.UNCHANGED));
+            Assert.That(baselineWithoutChangeTracking.Compare("Entwürfe", stateWithoutChangeTracking with { UnseenCount = 11 }), Is.EqualTo(MailFolderComparison.ONLY_READ_STATUS_CHANGED));
+            Assert.That(baselineWithoutChangeTracking.Compare("Entwürfe", stateWithoutChangeTracking with { UnseenCount = 13, UidNext = 4393, MessageCount = 232 }), Is.EqualTo(MailFolderComparison.CHANGED), "A new mail, which nobody read yet.");
+            Assert.That(baselineWithoutUidNext.Compare("Entwürfe", stateWithoutUidNext), Is.EqualTo(MailFolderComparison.UNKNOWN));
+            Assert.That(baselineWithoutUidNext.Compare("Entwürfe", stateWithoutUidNext with { MessageCount = 232 }), Is.EqualTo(MailFolderComparison.CHANGED));
+        }
     }
 
     [TestCaseSource(nameof(UNFIT_RECORDS))]

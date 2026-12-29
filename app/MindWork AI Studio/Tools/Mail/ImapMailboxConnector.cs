@@ -112,6 +112,11 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// </summary>
     private IMailFolder? openFolder;
 
+    /// <summary>
+    /// Whether the server refused to list the folders together with their states, although it offers that.
+    /// </summary>
+    private bool refusesFolderStates;
+
     /// <param name="capabilitiesLog">Gets to know what the server can do. Whoever connects again and again keeps one of them, since it knows what the log says already.</param>
     internal ImapMailboxConnector(MailServerCapabilitiesLog capabilitiesLog) : this(capabilitiesLog, new ImapClient
     {
@@ -147,6 +152,21 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// Without it, the flags of every mail have to be fetched to find the changed ones.
     /// </summary>
     public bool SupportsChangeTracking => this.client.Capabilities.Contains(ImapCapability.CondStore);
+
+    /// <summary>
+    /// Whether the server announces changes of the open folder on its own (IDLE). Without it, WaitForChangesAsync asks every minute.
+    /// </summary>
+    public bool SupportsAnnouncements => this.client.Capabilities.Contains(ImapCapability.Idle);
+
+    /// <summary>
+    /// Whether the server tells within a single answer how all folders stand (LIST-STATUS), cf. GetFoldersAsync.
+    /// </summary>
+    public bool ListsFolderStates => !this.refusesFolderStates && this.client.Capabilities.Contains(ImapCapability.ListStatus);
+
+    /// <summary>
+    /// When the sign-in succeeded, or null before.
+    /// </summary>
+    public DateTimeOffset? SignedInAtUtc { get; private set; }
 
     /// <summary>
     /// How long the server may take to answer when nothing but a sign of life is expected of it.
@@ -187,6 +207,7 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
 
             await this.SignInAsync(textEncoding, preparedUsername, preparedPassword, offersPlain, token);
             isSignedIn = true;
+            this.SignedInAtUtc = DateTimeOffset.UtcNow;
         }
         catch (Exception e) when (Classify(e, token) is { } failure)
         {
@@ -199,6 +220,30 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     }
 
     /// <summary>
+    /// Finds out whether the server still answers, after nobody used the connection for a while.
+    /// </summary>
+    /// <remarks>
+    /// Many a connection is dead without anybody noticing, e.g., after the computer slept or changed
+    /// the network. Only a command tells, and without an answer, the connection is of no use anymore.
+    /// </remarks>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>True when the server answered.</returns>
+    public async Task<bool> IsAliveAsync(CancellationToken token)
+    {
+        using var limitSource = CancellationTokenSource.CreateLinkedTokenSource(token);
+        limitSource.CancelAfter(this.AnswerLimit);
+        try
+        {
+            await this.client.NoOpAsync(limitSource.Token);
+            return true;
+        }
+        catch (Exception e) when (Classify(e, token) is not null)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Lists all folders of the mailbox, ordered by their full names.
     /// </summary>
     /// <remarks>
@@ -206,7 +251,8 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// one, the IMAP client would ask about each folder in turn, those included which the caller has
     /// no use for, and fail as a whole at the first folder the server refuses to talk about. So the
     /// states stay unknown then, and the caller asks about the folders it needs, cf.
-    /// GetFolderStateAsync.
+    /// GetFolderStateAsync.<br/><br/>
+    /// The open folder is closed first, since a server need not tell how that one stands.
     /// </remarks>
     /// <param name="withStates">Whether to ask how the folders stand as well.</param>
     /// <param name="token">The cancellation token.</param>
@@ -216,8 +262,10 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     {
         try
         {
+            await this.CloseOpenFolderAsync(token);
+
             var folders = new Dictionary<string, MailServerFolder>(StringComparer.Ordinal);
-            var listsStates = withStates && this.client.Capabilities.Contains(ImapCapability.ListStatus);
+            var listsStates = withStates && this.ListsFolderStates;
             foreach (var folderNamespace in this.client.PersonalNamespaces)
             {
                 IList<IMailFolder> listedFolders;
@@ -228,6 +276,7 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
                 catch (ImapCommandException) when (listsStates)
                 {
                     // The server offers LIST-STATUS, yet refuses the command. The folders matter more than their states:
+                    this.refusesFolderStates = true;
                     listsStates = false;
                     listedFolders = await this.client.GetFoldersAsync(folderNamespace, StatusItems.None, false, token);
                 }
@@ -258,7 +307,10 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// <summary>
     /// Asks how a folder stands, without opening it (STATUS).
     /// </summary>
-    /// <param name="folderPath">The full path of the folder. It must not be the open one, since a server need not answer about that.</param>
+    /// <remarks>
+    /// Should it be the open folder, it is closed first, since a server need not answer about that one.
+    /// </remarks>
+    /// <param name="folderPath">The full path of the folder.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>How the folder stands, or null when the server did not tell its UIDVALIDITY.</returns>
     /// <exception cref="MailboxConnectionException">The server did not answer about the folder.</exception>
@@ -266,6 +318,9 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     {
         try
         {
+            if (this.openFolder?.FullName == folderPath)
+                await this.CloseOpenFolderAsync(token);
+
             var folder = await this.client.GetFolderAsync(folderPath, token);
             await folder.StatusAsync(FOLDER_STATE_ITEMS, token);
             return this.ReadToldState(folder);

@@ -14,7 +14,8 @@ namespace AIStudio.Tests.Tools.Mail;
 /// <param name="capabilities">What its server offers, separated by spaces. LIST-STATUS and CONDSTORE decide what it tells about the folders.</param>
 internal sealed class ScriptedMailbox(string capabilities)
 {
-    private readonly List<ScriptedMailFolder> folders = [];
+    // Replaced as a whole, since a server may read it on another thread:
+    private volatile IReadOnlyList<ScriptedMailFolder> folders = [];
 
     private readonly bool tracksChanges = capabilities.Contains("CONDSTORE", StringComparison.Ordinal);
 
@@ -27,7 +28,7 @@ internal sealed class ScriptedMailbox(string capabilities)
     public ScriptedMailFolder AddFolder(string name, string attributes = @"\HasNoChildren")
     {
         var folder = new ScriptedMailFolder(name, attributes);
-        this.folders.Add(folder);
+        this.folders = [..this.folders, folder];
         return folder;
     }
 
@@ -35,7 +36,7 @@ internal sealed class ScriptedMailbox(string capabilities)
     /// Deletes a folder together with its mails.
     /// </summary>
     /// <param name="folder">The folder.</param>
-    public void DeleteFolder(ScriptedMailFolder folder) => this.folders.Remove(folder);
+    public void DeleteFolder(ScriptedMailFolder folder) => this.folders = this.folders.Where(otherFolder => otherFolder != folder).ToList();
 
     /// <summary>
     /// Makes the server for one connection to the mailbox.
