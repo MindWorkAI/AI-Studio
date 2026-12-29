@@ -23,6 +23,8 @@ public sealed class NumericEvaluatorTests
     [TestCase("arccos(10^20/sqrt(10^40 + 1))", 1)]
     [TestCase("arccos(10^20/sqrt(10^40 + 1)) - arctan(1/10^20)", 0)]
     [TestCase("sin(1/10^20) - 1/10^20", -1)]
+    [TestCase("tan(1/(1/pi))", 0)]
+    [TestCase("cotan(1/(2/pi))", 0)]
     public async Task TellsTheSignFromRounding(string expression, int sign) => Assert.That(await SERVICE.ComputeAsync(_ => NumericEvaluator.SignOf(MathExpressionReader.Read(expression, "expression"))), Is.EqualTo(sign));
 
     [TestCase("1/3 - 2/6", true)]

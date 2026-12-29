@@ -47,12 +47,35 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
         var texts = values.Length == 0 ? [] : values.Zip(workspace.Writer.Write(ExactMatrix.Of(1, values.Length, (_, column) => values[column])).Entries).ToDictionary(pair => pair.First, pair => pair.Second);
 
         // Simplifying makes e^(z/5) of (e^z)^(1/5), which for z = 2 * pi * i * n is another of the five roots:
-        foreach (var value in certain.Where(solution => solution.Indices.Count > 0).SelectMany(solution => solution.Values))
-            texts.TryAdd(value, this.arithmetic.Writer.Write(value));
+        foreach (var solution in certain.Where(solution => solution.Indices.Count > 0))
+            foreach (var value in solution.Values)
+                texts.TryAdd(value, this.WriteFamily(value, solution.Indices));
 
         SystemSolution[] written = [..certain.Select(solution => this.Complete(solution, new([..solution.Values.Select(value => texts[value])], solution.Indices)))];
         SystemSolution[] ordered = written.Any(solution => solution.Values.Any(MathVariables.HasAny)) ? written : [..this.Sort(written)];
         return [..ordered, ..solutions.Where(solution => solution.Root is not null).Select((solution, index) => this.WriteRoots(solution, solution.Root!, ordered.Length + index + 1))];
+    }
+
+    /// <summary>
+    /// Writes the terms with an index apart from the rest, as in pi / 6 + 2 * pi * n instead of (12 * pi * n + pi) / 6.
+    /// </summary>
+    private Entity WriteFamily(ExactFraction value, IReadOnlyList<SolutionIndex> indices)
+    {
+        HashSet<int> positions = [..indices.Select(index => this.arithmetic.Ring.UnknownFor(index.Variable).Unknowns.Single())];
+        var coefficients = value.Numerator.CoefficientsBy(positions.Contains);
+        if (coefficients.Count <= 1 || value.Denominator.Unknowns.Any(positions.Contains))
+            return this.arithmetic.Writer.Write(value);
+
+        var parts = coefficients
+            .OrderByDescending(part => part.Key.IsOne)
+            .ThenByDescending(part => part.Key)
+            .Select(part => this.arithmetic.Cancellation.Cancel(this.arithmetic.Fractions.Of(this.arithmetic.Ring.Multiply(part.Value, ExactPolynomial.Of(ExactTerm.ONE with { Monomial = part.Key }, 1)), value.Denominator)))
+            .ToLookup(part => ExactWriter.IsNegativeThroughout(part.Numerator));
+
+        // 2 * pi * n - pi / 3 is easier to read than -pi / 3 + 2 * pi * n:
+        return parts[false].Any()
+            ? parts[true].Aggregate(parts[false].Select(this.arithmetic.Writer.Write).Aggregate((sum, part) => sum + part), (sum, part) => sum - this.arithmetic.Writer.Write(part with { Numerator = part.Numerator.Negated() }))
+            : this.arithmetic.Writer.Write(value);
     }
 
     private SystemSolution WriteRoots(PolynomialSolution solution, UnknownRoot root, int number)

@@ -4,6 +4,8 @@ using AIStudio.Tools.Mathematics.ExactMatrices;
 
 using AngouriMath;
 
+using PeterO.Numbers;
+
 namespace AIStudio.Tools.Mathematics.EquationSystems;
 
 /// <summary>
@@ -30,6 +32,16 @@ public sealed class FunctionSystemSolver(MatrixWorkspace workspace, SystemFuncti
     private static readonly string[] INDEX_NAMES = ["n", "m", "k", "l", "j"];
 
     /// <summary>
+    /// The precision which tells whether a number is negative.
+    /// </summary>
+    private const int DIGITS = 50;
+
+    /// <summary>
+    /// What may be left of 0 with this precision.
+    /// </summary>
+    private static readonly EDecimal MAX_ROUNDING = EDecimal.FromString("1e-30");
+
+    /// <summary>
     /// How many members of a family are compared where only their values tell whether an equation holds for all of them.
     /// </summary>
     private const int COMPARED_MEMBERS = 7;
@@ -42,6 +54,8 @@ public sealed class FunctionSystemSolver(MatrixWorkspace workspace, SystemFuncti
     private readonly ExactArithmetic arithmetic = workspace.Arithmetic;
 
     private readonly IndexPeriods periods = new(workspace.Arithmetic);
+
+    private readonly IndexZeros zeros = new(workspace.Arithmetic);
 
     private readonly FunctionInverter inverter = new(workspace.Arithmetic, functions.NewVariable(), variable => functions.Polynomials.Unknowns.Contains(variable) || parameters.Contain(variable));
 
@@ -133,6 +147,9 @@ public sealed class FunctionSystemSolver(MatrixWorkspace workspace, SystemFuncti
 
             var equation = new Entity.Equalsf(this.periods.LeaveOut(source.Left, current.Indices), this.periods.LeaveOut(source.Right, current.Indices));
             var polynomial = this.arithmetic.Fractions.Subtract(this.arithmetic.Reader.Read(equation.Left), this.arithmetic.Reader.Read(equation.Right)).Numerator;
+            if (this.NeverHolds(equation, polynomial))
+                return [];
+
             if (this.arithmetic.ZeroTest.IsZero(polynomial))
                 continue;
 
@@ -183,14 +200,19 @@ public sealed class FunctionSystemSolver(MatrixWorkspace workspace, SystemFuncti
             if (current.Values.Select(value => this.periods.ClassesOf(value, current.Indices)).FirstOrDefault(classes => classes is { Count: 2 }) is { } halves)
                 return SplitBy(current, halves);
 
-            this.Accept(current);
-            return [];
+            return this.Accept(current);
         }
 
         var cases = this.Isolate(current, equations, 1) ?? this.Split(current, equations) ?? this.Isolate(current, [..equations.Where(equation => equation.Variables.Count == 1)], 2) ?? this.DivideByCosine(current, equations) ?? this.Invert(current, equations) ?? this.Isolate(current, equations, 2) ?? this.TurnIntoConditions(current, equations);
         this.isComplete &= cases is not null;
         return cases ?? [];
     }
+
+    /// <summary>
+    /// Whether an equation holds for no value of its variables, such as e^x = 0 and abs(x) = -1.
+    /// </summary>
+    private bool NeverHolds(Entity.Equalsf equation, ExactPolynomial polynomial) => this.arithmetic.DependsOnVariables(polynomial) && this.inverter.IsNeverZero(polynomial)
+        || equation is (Entity.Absf, var value) && !MathVariables.HasAny(value) && NumericEvaluator.EvaluateAt(value, DIGITS) is var number && (number.RealPart.EDecimal.CompareTo(MAX_ROUNDING.Negate()) < 0 || number.ImaginaryPart.EDecimal.Abs().CompareTo(MAX_ROUNDING) > 0);
 
     private static IReadOnlyList<FunctionCase> SplitBy(FunctionCase current, IndexClasses classes) => [..Enumerable.Range(0, classes.Count).Select(rest => current.Insert(classes.Variable, classes.Count * classes.Variable + rest))];
 
@@ -380,41 +402,77 @@ public sealed class FunctionSystemSolver(MatrixWorkspace workspace, SystemFuncti
     /// <summary>
     /// Takes a case without any equations left for a solution, unless its values solve nothing.
     /// </summary>
-    private void Accept(FunctionCase current)
+    /// <returns>The parts of its family when only some of them may solve the system, or else none.</returns>
+    private IReadOnlyList<FunctionCase> Accept(FunctionCase current)
     {
         ExactPolynomial[] nonZero = [..current.NonZeroValues.Select(value => this.arithmetic.Reader.Read(this.periods.LeaveOut(value, current.Indices)).Numerator)];
         if (nonZero.Any(this.IsSurelyZero))
-            return;
+            return [];
 
         ExactFraction[] values = [..current.Values.Select(value => this.arithmetic.Cancellation.Cancel(this.arithmetic.Reader.Read(this.periods.LeaveOut(value, current.Indices))))];
         var free = parameters.FreeIn(values);
         if (values.SelectMany(value => this.UnknownVariablesOf(value.Numerator).Concat(this.UnknownVariablesOf(value.Denominator))).Distinct().Count() > free.Count)
         {
             this.isComplete = false;
-            return;
+            return [];
         }
 
         var isNumber = values.All(value => !this.arithmetic.DependsOnVariables(value.Numerator) && !this.arithmetic.DependsOnVariables(value.Denominator));
         Entity[] conditions = [..current.Conditions.Select(this.Simplify).Where(MathVariables.HasAny)];
-        switch (this.Check([..values.Select(this.arithmetic.Writer.Write)], current.Indices, ConditionOf(conditions)))
+        Entity[] written = [..values.Select(this.arithmetic.Writer.Write)];
+        var inserted = current.Indices.Count == 0 ? null : this.periods.LeaveOut(this.Insert(functions.System.Statement, written), current.Indices);
+        if (inserted?.Nodes.Any(node => node is Entity.Tanf or Entity.Cotanf && HasNoValue(node)) is true)
+        {
+            // For x = pi * n, cotan(x) * tan(x) = 0 has no value:
+            this.hasUnprovedSteps = true;
+            return [];
+        }
+
+        var outcome = this.Check(written, current.Indices, ConditionOf(conditions));
+
+        // For x = pi * n / 2, tan(x) * sin(2 * x) = 0 has a value only for every other member:
+        if (outcome is not NumericCheckOutcome.PASSED && inserted is not null && this.periods.ClassesOf(inserted, current.Indices) is { } classes)
+            return SplitBy(current, classes);
+
+        switch (outcome)
         {
             // An inverse function led to a number which solves nothing:
             case NumericCheckOutcome.FAILED when isNumber:
                 this.hasUnprovedSteps = true;
-                return;
+                return [];
 
             // No value tried fulfills sqrt(a) = a and sqrt(a) = -a at once:
             case NumericCheckOutcome.FAILED:
             case NumericCheckOutcome.NOT_POSSIBLE when isNumber || conditions.Length > 0:
                 this.isComplete = false;
-                return;
+                return [];
         }
 
-        ILookup<bool, ExactPolynomial> ofSolution = nonZero.Concat(values.Select(value => value.Denominator)).Where(this.arithmetic.DependsOnVariables).ToLookup(value => parameters.AreIn(value) || this.HasAnyOf(value, current.Indices));
+        ILookup<bool, ExactPolynomial> ofSolution = nonZero.Concat(values.Select(value => value.Denominator)).Concat(free.Count == 0 ? [] : this.DivisorsOf(written)).Distinct().Where(value => this.arithmetic.DependsOnVariables(value) && !this.inverter.IsNeverZero(value) && !this.zeros.IsNeverZero(value, current.Indices)).ToLookup(value => parameters.AreIn(value) || this.HasAnyOf(value, current.Indices));
         this.nonZeroValues.AddRange(ofSolution[false]);
-        if (!this.solutions.Any(other => other.Indices.Count == current.Indices.Count && other.Values.SequenceEqual(values)))
+        if (!this.solutions.Any(other => other.Indices.Count == current.Indices.Count && other.Values.SequenceEqual(values) && other.Conditions.SequenceEqual(conditions)))
             this.solutions.Add(new(values, null, [..ofSolution[true]]) { Indices = current.Indices, Conditions = conditions });
+
+        return [];
     }
+
+    /// <summary>
+    /// What must not be 0 so that each function of a free parameter has a value, such as cos(p_1) for tan(p_1).
+    /// </summary>
+    /// <remarks>
+    /// The equation itself may lose it: tan(x) * cos(x) = sin(x) holds for any value but pi / 2 and the like.
+    /// </remarks>
+    private IEnumerable<ExactPolynomial> DivisorsOf(IReadOnlyList<Entity> values) => this.Insert(functions.System.Statement, values).Nodes
+        .Where(node => MathVariables.FreeIn(node).Any(parameters.Contain))
+        .Select(node => node switch
+        {
+            Entity.Tanf(var angle) => MathS.Cos(angle),
+            Entity.Cotanf(var angle) => MathS.Sin(angle),
+            Entity.Logf(_, var antilogarithm) => antilogarithm,
+            _ => null,
+        })
+        .OfType<Entity>()
+        .Select(divisor => this.arithmetic.Reader.Read(divisor).Numerator);
 
     /// <summary>
     /// Compares both sides of every equation of the system as it was read.
@@ -507,8 +565,16 @@ public sealed class FunctionSystemSolver(MatrixWorkspace workspace, SystemFuncti
             return current;
         }
 
+        if (this.zeros.IsNeverZero(leading, current.Indices))
+            return current;
+
         // Where the coefficient is 0 for a member of the family, 2 * pi * n * x = 1 has no solution, but others may hold for any value:
-        this.isComplete &= coefficients.Count == 2 && !this.arithmetic.DependsOnVariables(coefficients[0]) && !this.arithmetic.ZeroTest.IsZero(coefficients[0]);
+        var rest = this.zeros.ValueWhereZero(leading, coefficients[0], current.Indices);
+        if (coefficients.Count > 2 || this.HasAnyOf(rest, current.Indices) || this.UnknownVariablesOf(rest).Count > 0 || this.arithmetic.ZeroTest.IsZero(rest))
+            this.isComplete = false;
+        else if (this.arithmetic.DependsOnVariables(rest))
+            this.nonZeroValues.Add(rest);
+
         return current with { NonZeroValues = [..current.NonZeroValues, this.arithmetic.Writer.Write(leading)] };
     }
 

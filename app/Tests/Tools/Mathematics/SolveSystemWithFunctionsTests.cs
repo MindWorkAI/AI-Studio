@@ -23,12 +23,12 @@ public sealed class SolveSystemWithFunctionsTests
     [TestCase("sqrt(x + sqrt(y)) = 3 and x - y = 3", "x y", "x = 7, y = 4")]
     [TestCase("sqrt(x) + sqrt(y) + sqrt(z) = 6 and x + y + z = 14 and sqrt(x)*sqrt(y)*sqrt(z) = 6", "x y z", "x = 1, y = 4, z = 9", "x = 1, y = 9, z = 4", "x = 4, y = 1, z = 9", "x = 4, y = 9, z = 1", "x = 9, y = 1, z = 4", "x = 9, y = 4, z = 1")]
     [TestCase("1/sqrt(x) + 1/sqrt(y) = 5/6 and x + y = 13", "x y", "x = 4, y = 9", "x = 9, y = 4")]
-    [TestCase("tan(x) = y and y^2 = 3", "x y", "x = (3 * pi * n - pi) / 3, y = -sqrt(3), " + EVERY_N, "x = (3 * pi * n + pi) / 3, y = sqrt(3), " + EVERY_N)]
-    [TestCase("r*cos(t) = 3 and r*sin(t) = 4", "r t", "r = 5, t = arctan(4/3) + 2 * pi * n, " + EVERY_N, "r = -5, t = arctan(4/3) + 2 * pi * n + pi, " + EVERY_N)]
+    [TestCase("tan(x) = y and y^2 = 3", "x y", "x = pi * n - pi / 3, y = -sqrt(3), " + EVERY_N, "x = pi / 3 + pi * n, y = sqrt(3), " + EVERY_N)]
+    [TestCase("r*cos(t) = 3 and r*sin(t) = 4", "r t", "r = 5, t = arctan(4/3) + 2 * pi * n, " + EVERY_N, "r = -5, t = arctan(4/3) + pi + 2 * pi * n, " + EVERY_N)]
     [TestCase("3*sin(x) + 4*cos(x) = 5 and y = x", "x y", "x = arccos(4/5) + 2 * pi * n, y = arccos(4/5) + 2 * pi * n, " + EVERY_N)]
-    [TestCase("2^x + 3^y = 17 and 2^(x+2) - 3^(y+1) = 5", "x y", "x = (2 * i * pi * n + 3 * ln(2)) / ln(2), y = (2 * i * pi * m + 2 * ln(3)) / ln(3), " + EVERY_N_AND_M, Description = "For n = 0 and m = 0, these are 3 and 2.")]
-    [TestCase("sin(x+y) = 1 and cos(x-y) = 1", "x y", "x = (4 * pi * m + pi) / 4, y = (8 * pi * n - 4 * pi * m + pi) / 4, " + EVERY_N_AND_M)]
-    [TestCase("sin(x) = 1/2 and cos(x) = sqrt(3)/2", "x", "x = (12 * pi * n + pi) / 6, " + EVERY_N, Description = "The other angle with this sine has another cosine.")]
+    [TestCase("2^x + 3^y = 17 and 2^(x+2) - 3^(y+1) = 5", "x y", "x = 3 + 2 * i * pi * n / ln(2), y = 2 + 2 * i * pi * m / ln(3), " + EVERY_N_AND_M, Description = "For n = 0 and m = 0, these are 3 and 2.")]
+    [TestCase("sin(x+y) = 1 and cos(x-y) = 1", "x y", "x = pi / 4 + pi * m, y = pi / 4 + 2 * pi * n - pi * m, " + EVERY_N_AND_M)]
+    [TestCase("sin(x) = 1/2 and cos(x) = sqrt(3)/2", "x", "x = pi / 6 + 2 * pi * n, " + EVERY_N, Description = "The other angle with this sine has another cosine.")]
     [TestCase("(x + y)^2 = 4 and e^(x - y) = 1 and x - y = 0", "x y", "x = -1, y = -1", "x = 1, y = 1")]
     public async Task FindsAllSolutions(string equations, string variables, params string[] expected)
     {
@@ -42,11 +42,50 @@ public sealed class SolveSystemWithFunctionsTests
     }
 
     /// <summary>
+    /// Where the unknown stands below a fraction, a family may hold a member without a value, and a tangent has none where the cosine is 0.
+    /// </summary>
+    [TestCase("tan(x)*cos(x) = 0", "x = pi * n, " + EVERY_N, Description = "cos(x) = 0 leaves tan(x) without a value.")]
+    [TestCase("tan(x)*sin(2*x) = 0", "x = pi * n, " + EVERY_N)]
+    [TestCase("tan(1/x) = 0", "x = 1 / (pi * n), not n = 0, " + EVERY_N)]
+    [TestCase("sin(x)/x = 0", "x = 2 * pi * n, not n = 0, " + EVERY_N, "x = pi + 2 * pi * n, " + EVERY_N)]
+    [TestCase("cos(1/(x+1)) = 1/2", "x = (3 - 6 * pi * n - pi) / (6 * pi * n + pi), " + EVERY_N, "x = (pi - 6 * pi * n + 3) / (6 * pi * n - pi), " + EVERY_N, Description = "6 * pi * n - pi is 0 for no integer.")]
+    [TestCase("sin(1/(x+1)) = 0", "x = (1 - 2 * pi * n) / (2 * pi * n), not n = 0, " + EVERY_N, "x = (1 - 2 * pi * n - pi) / (2 * pi * n + pi), " + EVERY_N)]
+    [TestCase("arcsin(x) = 1/2", "x = sin(1/2)")]
+    [TestCase("arcsin(x) = a", "x = sin(a), arcsin(sin(a)) = a")]
+    [TestCase("x*e^x = 2", "x = lambertw(n, 2), " + EVERY_N)]
+    public async Task FindsAllSolutionsForASingleUnknown(string equation, params string[] expected)
+    {
+        var result = await Solve(equation, "x");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Solutions(result), Is.EqualTo(expected));
+            Assert.That(IsComplete(result), Is.True);
+            Assert.That(Text(result, "verification"), Is.EqualTo("passed"));
+        }
+    }
+
+    [TestCase("sin(x)^2 + cos(x)^2 = 1", "x", "x = p_1", "proved")]
+    [TestCase("tan(x) = tan(x)", "x", "x = p_1, not cos(p_1) = 0", "proved")]
+    [TestCase("tan(x)*cos(x) = sin(x)", "x", "x = p_1, not cos(p_1) = 0", "passed")]
+    [TestCase("e^ln(x) = x", "x", "x = p_1, not p_1 = 0", "passed")]
+    [TestCase("sin(x + y) = sin(x)*cos(y) + cos(x)*sin(y)", "x y", "x = p_1, y = p_2", "passed")]
+    public async Task SaysForWhichValuesAnIdentityHolds(string equation, string variables, string expected, string verification)
+    {
+        var result = await Solve(equation, variables.Split(' '));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Solutions(result), Is.EqualTo(new[] { expected }));
+            Assert.That(IsComplete(result), Is.True);
+            Assert.That(Text(result, "verification"), Is.EqualTo(verification));
+        }
+    }
+
+    /// <summary>
     /// AngouriMath loses the first family of sin(1/x) = 0, and gives numbers which solve nothing for sin(x/2) = cos(x).
     /// </summary>
-    [TestCase("sin(1/x) = 0 and y = x", "x = 1 / (2 * pi * n), y = 1 / (2 * pi * n), not n = 0, " + EVERY_N, "x = 1 / (2 * pi * n + pi), y = 1 / (2 * pi * n + pi), not 2 * n + 1 = 0, " + EVERY_N)]
-    [TestCase("sin(x/2) = cos(x) and y = 2*x", "x = 4 * pi * n - pi, y = 8 * pi * n - 2 * pi, " + EVERY_N, "x = (12 * pi * n + 5 * pi) / 3, y = (24 * pi * n + 10 * pi) / 3, " + EVERY_N, "x = (12 * pi * n + pi) / 3, y = (24 * pi * n + 2 * pi) / 3, " + EVERY_N)]
-    [TestCase("sin(x + pi/3) = cos(x) and y = 2*x", "x = (24 * pi * n + pi) / 12, y = (24 * pi * n + pi) / 6, " + EVERY_N, "x = (24 * pi * n - 11 * pi) / 12, y = (24 * pi * n - 11 * pi) / 6, " + EVERY_N)]
+    [TestCase("sin(1/x) = 0 and y = x", "x = 1 / (2 * pi * n), y = 1 / (2 * pi * n), not n = 0, " + EVERY_N, "x = 1 / (2 * pi * n + pi), y = 1 / (2 * pi * n + pi), " + EVERY_N)]
+    [TestCase("sin(x/2) = cos(x) and y = 2*x", "x = 4 * pi * n - pi, y = 8 * pi * n - 2 * pi, " + EVERY_N, "x = 5 * pi / 3 + 4 * pi * n, y = 10 * pi / 3 + 8 * pi * n, " + EVERY_N, "x = pi / 3 + 4 * pi * n, y = 2 * pi / 3 + 8 * pi * n, " + EVERY_N)]
+    [TestCase("sin(x + pi/3) = cos(x) and y = 2*x", "x = pi / 12 + 2 * pi * n, y = pi / 6 + 4 * pi * n, " + EVERY_N, "x = 2 * pi * n - 11 * pi / 12, y = 4 * pi * n - 11 * pi / 6, " + EVERY_N)]
     public async Task SolvesWhatTheLibraryDoesNotSolveReliably(string equations, params string[] expected)
     {
         var result = await Solve(equations, "x", "y");
@@ -60,10 +99,10 @@ public sealed class SolveSystemWithFunctionsTests
     /// <summary>
     /// For some members of a family, the other equation may hold for every value, or for none.
     /// </summary>
-    [TestCase("sin(x) = 0 and x*cos(y) = x", "x = 0, y = p_1", "x = 2 * pi * m, y = 2 * pi * n, " + EVERY_N_AND_M, "x = 2 * pi * m + pi, y = 2 * pi * n, " + EVERY_N_AND_M)]
-    [TestCase("sin(x) = 0 and cos(x)*e^y + e^y = 1 + cos(x)", "x = 2 * pi * m, y = 2 * i * pi * n, " + EVERY_N_AND_M, "x = 2 * pi * m + pi, y = 2 * i * pi * n, " + EVERY_N_AND_M, "x = 2 * pi * n + pi, y = p_1, " + EVERY_N)]
-    [TestCase("sin(x) = 1/2 and cos(x - y + pi/3) + cos(3*x + y) = 0", "x = (12 * pi * n + pi) / 6, y = p_1, " + EVERY_N, "x = (12 * pi * n + 5 * pi) / 6, y = (12 * pi * m - pi) / 6, " + EVERY_N_AND_M, "x = (12 * pi * n + 5 * pi) / 6, y = (12 * pi * m + 5 * pi) / 6, " + EVERY_N_AND_M)]
-    [TestCase("sin(x) = 0 and x*cos(y) = 1", "x = 2 * pi * n, y = 2 * pi * m + arccos(1 / (2 * pi * n)), not n = 0, " + EVERY_N_AND_M, "x = 2 * pi * n, y = 2 * pi * m - arccos(1 / (2 * pi * n)), not n = 0, " + EVERY_N_AND_M, "x = 2 * pi * n + pi, y = 2 * pi * m + arccos(1 / (pi + 2 * pi * n)), not 2 * n + 1 = 0, " + EVERY_N_AND_M, "x = 2 * pi * n + pi, y = 2 * pi * m - arccos(1 / (pi + 2 * pi * n)), not 2 * n + 1 = 0, " + EVERY_N_AND_M)]
+    [TestCase("sin(x) = 0 and x*cos(y) = x", "x = 0, y = p_1", "x = 2 * pi * m, y = 2 * pi * n, " + EVERY_N_AND_M, "x = pi + 2 * pi * m, y = 2 * pi * n, " + EVERY_N_AND_M)]
+    [TestCase("sin(x) = 0 and cos(x)*e^y + e^y = 1 + cos(x)", "x = 2 * pi * m, y = 2 * i * pi * n, " + EVERY_N_AND_M, "x = pi + 2 * pi * m, y = 2 * i * pi * n, " + EVERY_N_AND_M, "x = pi + 2 * pi * n, y = p_1, " + EVERY_N)]
+    [TestCase("sin(x) = 1/2 and cos(x - y + pi/3) + cos(3*x + y) = 0", "x = pi / 6 + 2 * pi * n, y = p_1, " + EVERY_N, "x = 5 * pi / 6 + 2 * pi * n, y = 2 * pi * m - pi / 6, " + EVERY_N_AND_M, "x = 5 * pi / 6 + 2 * pi * n, y = 5 * pi / 6 + 2 * pi * m, " + EVERY_N_AND_M)]
+    [TestCase("sin(x) = 0 and x*cos(y) = 1", "x = 2 * pi * n, y = arccos(1 / (2 * pi * n)) + 2 * pi * m, not n = 0, " + EVERY_N_AND_M, "x = 2 * pi * n, y = 2 * pi * m - arccos(1 / (2 * pi * n)), not n = 0, " + EVERY_N_AND_M, "x = pi + 2 * pi * n, y = arccos(1 / (pi + 2 * pi * n)) + 2 * pi * m, " + EVERY_N_AND_M, "x = pi + 2 * pi * n, y = 2 * pi * m - arccos(1 / (pi + 2 * pi * n)), " + EVERY_N_AND_M)]
     public async Task LooksAtTheMembersOfAFamily(string equations, params string[] expected)
     {
         var result = await Solve(equations, "x", "y");
@@ -78,8 +117,8 @@ public sealed class SolveSystemWithFunctionsTests
     /// AngouriMath divides by cos(a) here without saying so.
     /// </summary>
     [TestCase("cos(a+x) + cos(a-x) = b and y = x", "not cos(a) = 0", "x = arccos(b / (2 * cos(a))) + 2 * pi * n, y = arccos(b / (2 * cos(a))) + 2 * pi * n, " + EVERY_N, "x = 2 * pi * n - arccos(b / (2 * cos(a))), y = 2 * pi * n - arccos(b / (2 * cos(a))), " + EVERY_N)]
-    [TestCase("cos(a*x) = 1/2 and y = a*x", "not a = 0", "x = (6 * pi * n + pi) / (3 * a), y = (6 * pi * n + pi) / 3, " + EVERY_N, "x = (6 * pi * n - pi) / (3 * a), y = (6 * pi * n - pi) / 3, " + EVERY_N)]
-    [TestCase("e^(a*x) = 2 and y = a*x", "not a = 0", "x = (ln(2) + 2 * i * pi * n) / a, y = ln(2) + 2 * i * pi * n, " + EVERY_N)]
+    [TestCase("cos(a*x) = 1/2 and y = a*x", "not a = 0", "x = pi / (3 * a) + 2 * pi * n / a, y = pi / 3 + 2 * pi * n, " + EVERY_N, "x = 2 * pi * n / a - pi / (3 * a), y = 2 * pi * n - pi / 3, " + EVERY_N)]
+    [TestCase("e^(a*x) = 2 and y = a*x", "not a = 0", "x = ln(2) / a + 2 * i * pi * n / a, y = ln(2) + 2 * i * pi * n, " + EVERY_N)]
     public async Task NamesTheConditionForTheGivenVariables(string equations, string condition, params string[] expected)
     {
         var result = await Solve(equations, "x", "y");
@@ -88,7 +127,7 @@ public sealed class SolveSystemWithFunctionsTests
             Assert.That(Solutions(result), Is.EqualTo(expected));
             Assert.That(Text(result, "condition"), Is.EqualTo(condition));
             Assert.That(IsComplete(result), Is.True);
-            Assert.That(Issues(result), Has.Member("For values which violate the condition, the system can have no solution, or further ones."));
+            Assert.That(Issues(result), Has.Member("For values which violate the condition, there can be no solution, or further ones."));
         }
     }
 
@@ -107,6 +146,8 @@ public sealed class SolveSystemWithFunctionsTests
     [TestCase("sqrt(x) = -2 and x + y = 1")]
     [TestCase("sqrt(x) + sqrt(y) = -1 and x + y = 5")]
     [TestCase("e^x = y and e^x = y + 1")]
+    [TestCase("e^x = 0 and y = x")]
+    [TestCase("abs(x) = -1 and y = x")]
     public async Task ProvesThatThereIsNoSolution(string equations)
     {
         var result = await Solve(equations, "x", "y");
@@ -124,9 +165,9 @@ public sealed class SolveSystemWithFunctionsTests
     [TestCase("e^x = y and x + y = 1", Description = "(0, 1) is one.")]
     [TestCase("x^(1/3) = -2 and y = x", Description = "Over the real numbers, it is -8, since the tool takes (-8)^(1/3) for -2 as well.")]
     [TestCase("abs(x) = 2 and y = x", Description = "They are -2, 2, and 2 * e^(i * t) for every real t.")]
-    [TestCase("e^x = 0 and y = x")]
     [TestCase("ln(x) - ln(x) + x = 0 and y = x", Description = "ln(0) has no value.")]
     [TestCase("sin(3*x) + cos(5*x) = 1 and y = x")]
+    [TestCase("tan(x)*cotan(x) = 0 and y = x", Description = "Where one of them is 0, the other one has no value.")]
     public async Task SaysWhenItCannotDecide(string equations)
     {
         var result = await Solve(equations, "x", "y");
@@ -139,7 +180,7 @@ public sealed class SolveSystemWithFunctionsTests
     }
 
     [TestCase("(x-1)*(sin(x)+y-1) = 0 and x + y = 1", "x = 1, y = 0")]
-    [TestCase("sin(x) = 0 and cos(x*y) = 1", "x = 2 * pi * m, y = n / m, not m = 0, " + EVERY_N_AND_M, "x = 2 * pi * m + pi, y = 2 * n / (2 * m + 1), not 2 * m + 1 = 0, " + EVERY_N_AND_M, Description = "For x = 0, y may have any value.")]
+    [TestCase("sin(x) = 0 and cos(x*y) = 1", "x = 2 * pi * m, y = n / m, not m = 0, " + EVERY_N_AND_M, "x = pi + 2 * pi * m, y = 2 * n / (2 * m + 1), " + EVERY_N_AND_M, Description = "For x = 0, y may have any value.")]
     public async Task SaysThatThereMayBeFurtherSolutions(string equations, params string[] expected)
     {
         var result = await Solve(equations, "x", "y");

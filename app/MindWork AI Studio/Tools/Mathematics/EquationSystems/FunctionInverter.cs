@@ -67,10 +67,14 @@ public sealed class FunctionInverter(ExactArithmetic arithmetic, Entity.Variable
             return null;
 
         var replaced = new Entity.Equalsf(this.Replace(equation.Left, inner), this.Replace(equation.Right, inner));
+        if (this.OnlyCandidateOf(replaced) is { } candidate)
+            return new(inner, [new(candidate, [])], []);
+
         if (!this.HasPolynomialExponents(replaced))
             return null;
 
         ExactPolynomial? leading = null;
+        var hasFraction = replaced.Nodes.OfType<Entity.Divf>().Any(fraction => this.HasPlaceholder(fraction.Divisor));
         var hasAngles = replaced.Nodes.Any(node => node is Entity.TrigonometricFunction && this.HasPlaceholder(node));
         if (hasAngles)
         {
@@ -85,6 +89,9 @@ public sealed class FunctionInverter(ExactArithmetic arithmetic, Entity.Variable
                 inner /= multiple;
             }
 
+            // AngouriMath solves 3 * tan(t) + 3 * cotan(t) - 1 = 0 at once, but not tan(t) = (1 - 3 * cotan(t)) / 3:
+            hasFraction |= angles.Count > 1 && replaced.Nodes.OfType<Entity.Divf>().Any(fraction => fraction.Dividend.Nodes.Any(node => node is Entity.TrigonometricFunction && this.HasPlaceholder(node)));
+
             // 2 * sin(a) * cos(t) = 1 is easier to solve than sin(a + t) + sin(a - t) = 1:
             var expanded = this.DifferenceOf(new(this.WithoutShifts(replaced.Left), this.WithoutShifts(replaced.Right)));
             if (angles.Count > 1 && expanded.Unknowns.Where(this.HasPlaceholder).ToList() is [var function])
@@ -94,9 +101,8 @@ public sealed class FunctionInverter(ExactArithmetic arithmetic, Entity.Variable
             }
         }
 
-        // AngouriMath finds more without divisors, such as the solutions of t * e^t - 1 = 0 instead of e^t = 1/t:
-        var hasDivisor = replaced.Nodes.OfType<Entity.Divf>().Any(fraction => this.HasPlaceholder(fraction.Divisor));
-        var solvable = hasDivisor || this.IsTooLarge(replaced) ? new(arithmetic.Writer.Write(this.DifferenceOf(replaced)), Entity.Number.Integer.Zero) : replaced;
+        // AngouriMath finds more without fractions, such as the solutions of t * e^t - 1 = 0 instead of e^t = 1/t:
+        var solvable = hasFraction || this.IsTooLarge(replaced) ? new(arithmetic.Writer.Write(this.DifferenceOf(replaced)), Entity.Number.Integer.Zero) : replaced;
         if (this.IsTooLarge(solvable) || this.Solve(solvable) is not { } members || members.Any(member => ExpressionSize.Of(member.Value) > MathLimits.MAX_SYSTEM_FUNCTION_SIZE))
             return null;
 
@@ -109,6 +115,31 @@ public sealed class FunctionInverter(ExactArithmetic arithmetic, Entity.Variable
 
         // For sin(t) = 1, it gives the same solution twice, as pi/2 and as pi - pi/2:
         return new(inner, [..members.Select(member => member with { Value = this.WithAngles(member.Value) }).DistinctBy(member => member.Value is Entity.Providedf ? member.Value : this.Write(member.Value))], nonZeroValues);
+    }
+
+    /// <summary>
+    /// The only number which may solve an equation such as arcsin(t) = 1/2: since sin(arcsin(t)) is t for every t, this is sin(1/2).
+    /// </summary>
+    /// <remarks>
+    /// Whether it does depends on the values arcsin takes: sin(2) does not solve arcsin(t) = 2, and sin(a) solves arcsin(t) = a only on this condition.
+    /// </remarks>
+    /// <returns>The number, or null for another equation.</returns>
+    private Entity? OnlyCandidateOf(Entity.Equalsf equation)
+    {
+        var (function, value) = this.HasPlaceholder(equation.Left) ? (equation.Left, equation.Right) : (equation.Right, equation.Left);
+        if (this.HasPlaceholder(value) || !function.DirectChildren.SequenceEqual([placeholder]))
+            return null;
+
+        Entity? candidate = function switch
+        {
+            Entity.Arcsinf => MathS.Sin(value),
+            Entity.Arccosf => MathS.Cos(value),
+            Entity.Arctanf => MathS.Tan(value),
+            Entity.Arccotanf => MathS.Cotan(value),
+            _ => null,
+        };
+
+        return candidate is not null && MathVariables.HasAny(value) ? new Entity.Providedf(candidate, new Entity.Equalsf(function.Substitute(placeholder, candidate), value)) : candidate;
     }
 
     private bool IsTooLarge(Entity.Equalsf equation) => equation.Left.Nodes.Concat(equation.Right.Nodes).Count(this.HasPlaceholder) > MathLimits.MAX_SYSTEM_UNKNOWN_SIZE;
@@ -255,15 +286,17 @@ public sealed class FunctionInverter(ExactArithmetic arithmetic, Entity.Variable
             .Distinct()
             .Where(divisor => !divisors.Contains(divisor) && MathVariables.HasAny(divisor))
             .Select(divisor => arithmetic.Reader.Read(divisor).Numerator)
-            .Where(divisor => arithmetic.DependsOnVariables(divisor) && !this.IsPower(divisor))
+            .Where(divisor => arithmetic.DependsOnVariables(divisor) && !this.IsNeverZero(divisor))
             .Select(divisor => arithmetic.Reader.Read(this.WithCosines(arithmetic.Writer.Write(divisor))).Numerator)
             .Distinct()];
     }
 
     /// <summary>
-    /// Whether a value is a product of powers such as e^a, which are never 0.
+    /// Whether a value is a product of powers such as e^a and values such as lambertw(n, 2), which are never 0.
     /// </summary>
-    private bool IsPower(ExactPolynomial value) => value.Terms.Count == 1 && value.Unknowns.All(unknown => arithmetic.Ring.Unknowns[unknown].Expression is Entity.Powf(Entity.Constant or Entity.Number.Rational { IsPositive: true }, _));
+    /// <param name="value">The value, which is not 0 itself.</param>
+    /// <returns>True, when it is.</returns>
+    public bool IsNeverZero(ExactPolynomial value) => value.Terms.Count == 1 && value.Unknowns.All(unknown => arithmetic.Ring.Unknowns[unknown].Expression is Entity.Powf(Entity.Constant or Entity.Number.Rational { IsPositive: true }, _) or Entity.LambertWf(_, Entity.Number.Rational { IsZero: false }));
 
     /// <summary>
     /// Writes e^(i * a) as cos(a) + i * sin(a), since AngouriMath solves an equation with angles for a power of e.

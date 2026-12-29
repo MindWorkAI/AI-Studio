@@ -1,3 +1,4 @@
+using AngouriMath;
 using AngouriMath.Core;
 
 namespace AIStudio.Tools.Mathematics.EquationSystems;
@@ -29,9 +30,46 @@ public sealed class EquationSystemSolver(EquationSystem system, List<string> iss
         var domain = system.Sides.All(new RealEntryTest(doubtfulValues, logger, token).IsReal) ? Domain.Real : Domain.Complex;
         var workspace = new MatrixWorkspace(domain, doubtfulValues, issues, logger, token);
         var functions = new SystemFunctions(system);
+        if (functions.All.Count > 0 && this.SolveIdentities() is { } everything)
+            return everything;
+
         var polynomials = new PolynomialSystem(workspace.Arithmetic, functions);
         var check = new EquationSystemCheck(workspace, functions, polynomials, token);
         return polynomials.IsLinear ? this.SolveLinear(workspace, polynomials, check) : this.SolveNonlinear(workspace, functions, polynomials, check);
+    }
+
+    /// <summary>
+    /// Solves a system whose equations hold for all values of the unknowns, such as sin(x)^2 + cos(x)^2 = 1.
+    /// </summary>
+    /// <remarks>
+    /// Otherwise, the answer would say so only in a roundabout way: this one is x = p_1 for sin(p_1) = sqrt(1 - cos(p_1)^2), and once more for the other sign of the root.
+    /// </remarks>
+    /// <returns>The solution, or null when that is not proved for every equation.</returns>
+    private SystemSolutions? SolveIdentities()
+    {
+        var prover = new IdentityProver(Domain.Complex, false, logger);
+        if (system.Equations.Any(equation => prover.Prove(equation.Left, equation.Right).Verdict is not IdentityVerdict.PROVED))
+            return null;
+
+        Entity condition = Entity.Boolean.True;
+        foreach (var equation in system.Equations)
+        {
+            token.ThrowIfCancellationRequested();
+            if (IdentityPoints.ConditionOf(equation.Left, equation.Right, Domain.Complex) is not { } ofEquation)
+                return null;
+
+            condition = new Entity.Andf(condition, ofEquation).InnerSimplified;
+        }
+
+        var parameters = LinearSystemAlgebra.ParametersFor(system.Unknowns.Count, [..system.Sides, ..system.Unknowns]);
+        return new([new(parameters, [])
+        {
+            FreeParameterCount = parameters.Length,
+            Condition = condition.Equals(Entity.Boolean.True) ? null : system.Unknowns.Zip(parameters).Aggregate(condition, (rest, pair) => rest.Substitute(pair.First, pair.Second)),
+        }], true, SymbolicVerification.PROVED)
+        {
+            FreeParameters = [..parameters.Select(parameter => parameter.Name)],
+        };
     }
 
     /// <summary>
@@ -60,7 +98,7 @@ public sealed class EquationSystemSolver(EquationSystem system, List<string> iss
         var solutions = new PolynomialSolutionWriter(workspace, system, parameters, issues, logger, token).Write(found.Solutions);
         var condition = workspace.Writer.ConditionOf(found.NonZeroValues);
         if (condition is not null)
-            issues.Add(solutions.Count == 0 ? "For values which violate the condition, the system can have solutions." : "For values which violate the condition, the system can have no solution, or further ones.");
+            issues.Add(solutions.Count == 0 ? "For values which violate the condition, there can be solutions." : "For values which violate the condition, there can be no solution, or further ones.");
 
         // That none is missing follows from exact arithmetic, unless many digits had to decide whether a value is 0, or AngouriMath found the inverse of a function:
         var certainty = workspace.Arithmetic.IsCertain && (functions.All.Count == 0 || solutions.Count == 0) ? SymbolicVerification.PROVED : SymbolicVerification.PASSED;

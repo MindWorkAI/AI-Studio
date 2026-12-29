@@ -175,13 +175,13 @@ public sealed class SolvePolynomialSystemTests
         {
             Assert.That(Solutions(circle), Is.EqualTo(new[] { "x = -r * (1 + m ^ 2) ^ (-1/2), y = -r * m * sqrt(m ^ 2 + 1) / (m ^ 2 + 1)", "x = r * (1 + m ^ 2) ^ (-1/2), y = r * m * sqrt(m ^ 2 + 1) / (m ^ 2 + 1)" }));
             Assert.That(Text(circle, "condition"), Is.EqualTo("not m ^ 2 + 1 = 0"));
-            Assert.That(Issues(circle), Has.Member("For values which violate the condition, the system can have no solution, or further ones."));
+            Assert.That(Issues(circle), Has.Member("For values which violate the condition, there can be no solution, or further ones."));
             Assert.That(Solutions(sum), Is.EqualTo(new[] { "x = (s - sqrt(s ^ 2 - 4 * p)) / 2, y = (s + sqrt(s ^ 2 - 4 * p)) / 2", "x = (s + sqrt(s ^ 2 - 4 * p)) / 2, y = (s - sqrt(s ^ 2 - 4 * p)) / 2" }));
             Assert.That(sum.ContainsKey("condition"), Is.False);
             Assert.That(Text(sum, "verification"), Is.EqualTo("proved"));
             Assert.That(Solutions(contradiction), Is.Empty);
             Assert.That(Text(contradiction, "condition"), Is.EqualTo("not a - b = 0"));
-            Assert.That(Issues(contradiction), Has.Member("For values which violate the condition, the system can have solutions."));
+            Assert.That(Issues(contradiction), Has.Member("For values which violate the condition, there can be solutions."));
         }
     }
 

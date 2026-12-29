@@ -275,7 +275,7 @@ public static class MathematicsChecks
 
         Expect(failures, "solve sin(x) + y = 1 and y = 1/2", SystemOfEquations("sin(x) + y = 1 and y = 1/2", "x", "y"), new()
         {
-            ["solutions/0/values/x/value"] = "(12 * pi * n + pi) / 6",
+            ["solutions/0/values/x/value"] = "pi / 6 + 2 * pi * n",
             ["solutions/0/values/y/value"] = "1/2",
             ["solutions/0/holds_for"] = "every integer n",
             ["complete"] = "true",

@@ -480,7 +480,7 @@ public static class NumericEvaluator
     private static Entity.Number.Complex? ValueWith(Entity expression, int precision, bool leaveOutRounding)
     {
         using var context = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(precision));
-        return WithRoots(WithReliableInverseFunctions(expression), precision, leaveOutRounding)?.EvalNumerical();
+        return WithRoots(WithReliableInverseFunctions(expression), precision, leaveOutRounding) is { } withRoots ? WithReliableTangents(withRoots).EvalNumerical() : null;
     }
 
     /// <summary>
@@ -677,6 +677,24 @@ public static class NumericEvaluator
     private static Entity ArccosThroughArctan(Entity argument) => 2 * MathS.Arctan(MathS.Sqrt((1 - argument) / (1 + argument)));
 
     private static Entity ArcsinThroughArctan(Entity argument) => 2 * MathS.Arctan(argument / (1 + MathS.Sqrt(1 - MathS.Pow(argument, 2))));
+
+    /// <summary>
+    /// The expression with the values of the tangents and cotangents which AngouriMath has none for, although they are close to 0.
+    /// </summary>
+    /// <remarks>
+    /// It gives no value for tan(1 / (1/pi)), but one for the tangent of the number 1 / (1/pi) evaluates to. Where that is large, the tangent may
+    /// really have no value, and would get one from the rounding of its angle.
+    /// </remarks>
+    private static Entity WithReliableTangents(Entity expression) => expression.Nodes.Any(node => node is Entity.Tanf or Entity.Cotanf)
+        ? expression.Replace(node => node is Entity.Tanf or Entity.Cotanf && node.EvaluableNumerical && IsNaN(node.EvalNumerical()) && SmallTangentOf(node) is { } value ? value : node)
+        : expression;
+
+    private static Entity? SmallTangentOf(Entity function)
+    {
+        var angle = function.DirectChildren[0].EvalNumerical();
+        var value = (function is Entity.Tanf ? MathS.Tan(angle) : MathS.Cotan(angle)).EvalNumerical();
+        return IsBetweenMinusOneAndOne(value) ? value : null;
+    }
 
     /// <summary>
     /// Whether a part is a real number between -1 and 1. Both ends are left out: there, the formulas divide by 0, and AngouriMath has the exact value.
