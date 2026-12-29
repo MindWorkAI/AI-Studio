@@ -12,9 +12,10 @@ namespace AIStudio.Tests.Tools.Mail;
 /// </summary>
 /// <remarks>
 /// It lives in memory: the client reads and writes a stream instead of a network connection, so no
-/// test needs a port, a certificate, or an account. It answers signing in, listing the inbox, and
-/// signing out by itself, and refuses every command nobody gave it an answer for. The text of the
-/// answers is what a server sends, so a test shows at a glance which behavior it is about.<br/><br/>
+/// test needs a port, a certificate, or an account. It answers signing in, listing the inbox, waiting
+/// for changes, closing a folder, and signing out by itself, and refuses every command nobody gave it an
+/// answer for. The text of the answers is what a server sends, so a test shows at a glance which
+/// behavior it is about.<br/><br/>
 /// Commands arrive as a single line each. A command which carries a literal, such as a username
 /// beyond ASCII in LOGIN, is not supported.
 /// </remarks>
@@ -25,8 +26,13 @@ internal sealed class ScriptedImapServer
     private readonly Pipe answers = new(new PipeOptions(pauseWriterThreshold: 0));
     private readonly List<ScriptedAnswer> script = [];
     private readonly List<string> commands = [];
+    private readonly List<string> lateAnnouncements = [];
     private readonly StringBuilder pendingInput = new();
+    private readonly Lock stateLock = new();
     private readonly string capabilities;
+    private string? idleTag;
+    private bool isBroken;
+    private bool isClosed;
 
     /// <param name="capabilities">What the server offers before the sign-in, separated by spaces.</param>
     /// <param name="capabilitiesAfterSignIn">What it offers after the sign-in. Null when that is the same.</param>
@@ -38,6 +44,8 @@ internal sealed class ScriptedImapServer
         this.Answer("AUTHENTICATE PLAIN", $"OK [CAPABILITY {capabilitiesAfterSignIn ?? capabilities}] Signed in");
         this.Answer("NAMESPACE", """* NAMESPACE (("" "/")) NIL NIL""");
         this.Answer("LIST \"\" \"INBOX\"", """* LIST (\HasNoChildren) "/" "INBOX" """);
+        this.Answer("NOOP");
+        this.Answer("UNSELECT");
         this.Answer("LOGOUT", "* BYE Goodbye");
     }
 
@@ -51,7 +59,43 @@ internal sealed class ScriptedImapServer
     /// <summary>
     /// The commands which arrived so far, without their tags.
     /// </summary>
-    public IReadOnlyList<string> Commands => this.commands;
+    public IReadOnlyList<string> Commands
+    {
+        get
+        {
+            lock (this.stateLock)
+                return this.commands.ToList();
+        }
+    }
+
+    /// <summary>
+    /// Whether the client waits for announcements at this moment.
+    /// </summary>
+    public bool IsIdle
+    {
+        get
+        {
+            lock (this.stateLock)
+                return this.idleTag is not null;
+        }
+    }
+
+    /// <summary>
+    /// Whether the server answers when the client ends its wait for announcements. Gmail does not after five minutes.
+    /// </summary>
+    public bool AnswersDone { get; set; } = true;
+
+    /// <summary>
+    /// Whether the client ended the connection.
+    /// </summary>
+    public bool IsClosed
+    {
+        get
+        {
+            lock (this.stateLock)
+                return this.isClosed;
+        }
+    }
 
     /// <summary>
     /// Sets what the server answers to a command. A later entry takes precedence over an earlier one.
@@ -67,7 +111,61 @@ internal sealed class ScriptedImapServer
     /// <summary>
     /// Forgets the commands which arrived so far, so that a test sees only the ones which follow.
     /// </summary>
-    public void ForgetCommands() => this.commands.Clear();
+    public void ForgetCommands()
+    {
+        lock (this.stateLock)
+            this.commands.Clear();
+    }
+
+    /// <summary>
+    /// Sends something the client did not ask for.
+    /// </summary>
+    /// <param name="lines">The lines, e.g., "* 3 EXISTS".</param>
+    public void Announce(params string[] lines)
+    {
+        lock (this.stateLock)
+            foreach (var line in lines)
+                this.Send(line);
+    }
+
+    /// <summary>
+    /// Keeps an announcement to itself until the client ends its wait, as Microsoft 365 does at times.
+    /// </summary>
+    /// <param name="lines">The lines, e.g., "* 3 EXISTS".</param>
+    public void AnnounceAfterTheWait(params string[] lines)
+    {
+        lock (this.stateLock)
+            this.lateAnnouncements.AddRange(lines);
+    }
+
+    /// <summary>
+    /// Ends the connection without a word, as a router does.
+    /// </summary>
+    public void Break()
+    {
+        lock (this.stateLock)
+        {
+            this.isBroken = true;
+            this.answers.Writer.Complete();
+        }
+    }
+
+    /// <summary>
+    /// Waits until something is the case, e.g., until the client waits for announcements.
+    /// </summary>
+    /// <param name="condition">What has to be the case.</param>
+    /// <param name="what">What it is, in words for the message of a test which fails.</param>
+    public static async Task WaitUntilAsync(Func<bool> condition, string what)
+    {
+        var deadline = Environment.TickCount64 + 10_000;
+        while (!condition())
+        {
+            if (Environment.TickCount64 > deadline)
+                Assert.Fail($"This did not happen within ten seconds: {what}.");
+
+            await Task.Delay(5);
+        }
+    }
 
     /// <summary>
     /// Connects an IMAP client to this server, without signing in.
@@ -84,20 +182,48 @@ internal sealed class ScriptedImapServer
 
     private void Receive(ReadOnlySpan<byte> bytes)
     {
-        this.pendingInput.Append(Encoding.UTF8.GetString(bytes));
-        while (this.pendingInput.ToString() is var input && input.IndexOf(LINE_END, StringComparison.Ordinal) is var lineLength and >= 0)
+        lock (this.stateLock)
         {
-            this.pendingInput.Remove(0, lineLength + LINE_END.Length);
-            this.Handle(input[..lineLength]);
+            if (this.isBroken || this.isClosed)
+                throw new IOException("The connection is closed.");
+
+            this.pendingInput.Append(Encoding.UTF8.GetString(bytes));
+            while (this.pendingInput.ToString() is var input && input.IndexOf(LINE_END, StringComparison.Ordinal) is var lineLength and >= 0)
+            {
+                this.pendingInput.Remove(0, lineLength + LINE_END.Length);
+                this.Handle(input[..lineLength]);
+            }
+        }
+    }
+
+    private void Close()
+    {
+        lock (this.stateLock)
+        {
+            this.isClosed = true;
+            this.answers.Writer.Complete();
         }
     }
 
     private void Handle(string line)
     {
+        // The end of a wait is the only thing a client says without a tag:
+        if (line is "DONE")
+        {
+            this.HandleDone();
+            return;
+        }
+
         var tagLength = line.IndexOf(' ');
         var tag = line[..tagLength];
         var command = line[(tagLength + 1)..];
         this.commands.Add(command);
+        if (command is "IDLE")
+        {
+            this.idleTag = tag;
+            this.Send("+ Waiting for DONE");
+            return;
+        }
 
         var answer = this.script.FirstOrDefault(entry => command.StartsWith(entry.CommandStart, StringComparison.Ordinal));
         if (answer is null)
@@ -112,6 +238,19 @@ internal sealed class ScriptedImapServer
             this.Send(untaggedLine);
 
         this.Send(reportsSuccess ? $"{tag} OK Done" : $"{tag} {lines[^1]}");
+    }
+
+    private void HandleDone()
+    {
+        if (this.idleTag is not { } tag || !this.AnswersDone)
+            return;
+
+        this.idleTag = null;
+        foreach (var line in this.lateAnnouncements)
+            this.Send(line);
+
+        this.lateAnnouncements.Clear();
+        this.Send($"{tag} OK Done waiting");
     }
 
     private void Send(string line)
@@ -172,5 +311,14 @@ internal sealed class ScriptedImapServer
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 
         public override void SetLength(long value) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            // As with a real connection, whoever still reads from it learns that nothing comes anymore:
+            if (disposing)
+                server.Close();
+
+            base.Dispose(disposing);
+        }
     }
 }

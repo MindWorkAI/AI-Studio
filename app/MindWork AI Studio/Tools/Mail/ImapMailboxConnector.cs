@@ -56,6 +56,16 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// </summary>
     private const int MAX_UIDS_PER_FETCH = 500;
 
+    /// <summary>
+    /// The longest time to wait for changes at a stretch, cf. WaitForChangesAsync.
+    /// </summary>
+    /// <remarks>
+    /// Gmail no longer notices the end of a wait which took five minutes, and the connection hangs
+    /// from then on, cf. https://github.com/jstedfast/MailKit/issues/1697. Many routers and firewalls
+    /// drop a connection which is silent for much longer, too.
+    /// </remarks>
+    public static readonly TimeSpan LONGEST_WAIT = TimeSpan.FromMinutes(4);
+
     private const string PLAIN_MECHANISM = "PLAIN";
 
     /// <summary>
@@ -137,6 +147,15 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// Without it, the flags of every mail have to be fetched to find the changed ones.
     /// </summary>
     public bool SupportsChangeTracking => this.client.Capabilities.Contains(ImapCapability.CondStore);
+
+    /// <summary>
+    /// How long the server may take to answer when nothing but a sign of life is expected of it.
+    /// </summary>
+    /// <remarks>
+    /// Far less than COMMAND_TIMEOUT, since the answer takes the server no work at all. Only a test
+    /// sets another value.
+    /// </remarks>
+    internal TimeSpan AnswerLimit { get; init; } = TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// Connects to the IMAP server of the mailbox and signs in.
@@ -320,6 +339,41 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     }
 
     /// <summary>
+    /// Waits until something changes in a folder, for a limited time.
+    /// </summary>
+    /// <remarks>
+    /// A server announces changes only in the one folder which is open (IDLE). One which cannot do
+    /// that is asked about the folder every minute instead (NOOP).<br/><br/>
+    /// An announcement is only a hint. Some servers send it late, others once the wait is over, or not
+    /// at all. So ask how the folder stands after every wait, whatever it returned, cf.
+    /// GetFolderStateAsync. The folder is closed by then, since a server need not answer about the open
+    /// one.<br/><br/>
+    /// Nobody announces what changed between two waits. Therefore, the folder is compared with what the
+    /// caller knows about it as soon as it is open.<br/><br/>
+    /// After an exception, the connection is of no use anymore.
+    /// </remarks>
+    /// <param name="folderPath">The full path of the folder.</param>
+    /// <param name="knownState">How the folder stood when the caller asked last, or null to wait however it stands.</param>
+    /// <param name="duration">How long to wait at most, cf. LONGEST_WAIT.</param>
+    /// <param name="stopToken">Ends the wait. This is no cancellation: the method returns as usual, and the connection can be used on.</param>
+    /// <returns>True when the server announced a change, or the folder no longer stands as the caller knew it. False when the time was up, or the caller ended the wait.</returns>
+    /// <exception cref="MailboxConnectionException">The connection broke, or the server did not answer.</exception>
+    public async Task<bool> WaitForChangesAsync(string folderPath, MailFolderState? knownState, TimeSpan duration, CancellationToken stopToken)
+    {
+        var state = await this.OpenFolderAsync(folderPath, CancellationToken.None);
+        try
+        {
+            var hasChanged = IsAnotherMailCount(state, knownState) || await this.WaitForAnnouncementAsync(duration, stopToken);
+            await this.CloseOpenFolderAsync(CancellationToken.None);
+            return hasChanged;
+        }
+        catch (Exception e) when (Classify(e, CancellationToken.None) is { } failure)
+        {
+            throw new MailboxConnectionException(failure, $"Waiting for changes in a folder failed: {failure}.", e);
+        }
+    }
+
+    /// <summary>
     /// Finds the mails of the open folder which belong into the index.
     /// </summary>
     /// <remarks>
@@ -473,6 +527,9 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         // A timeout may surface as any of these, a cancellation the user never asked for included:
         SocketException or IOException or TimeoutException or OperationCanceledException => MailboxConnectionFailure.NETWORK_UNAVAILABLE,
 
+        // The server ended the connection some time ago, which only the next command noticed:
+        ServiceNotConnectedException => MailboxConnectionFailure.NETWORK_UNAVAILABLE,
+
         ProtocolException or CommandException or FolderNotFoundException => MailboxConnectionFailure.SERVER_ERROR,
 
         _ => null,
@@ -534,6 +591,72 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     private IMailFolder GetOpenFolder() => this.openFolder is { IsOpen: true } folder
         ? folder
         : throw new InvalidOperationException("No folder is open. Call OpenFolderAsync first.");
+
+    /// <summary>
+    /// Closes the open folder, when there is one, and leaves every mail in it.
+    /// </summary>
+    /// <remarks>
+    /// IMAP has two ways to close a folder, and the older one (CLOSE) deletes the mails which were
+    /// marked for it. That one is never used. For a server without the other one (UNSELECT), the folder
+    /// is closed only on this side, and stays open there until the next one is opened.
+    /// </remarks>
+    private async Task CloseOpenFolderAsync(CancellationToken token)
+    {
+        var folder = this.openFolder;
+        this.openFolder = null;
+        if (folder is { IsOpen: true })
+            await folder.CloseAsync(false, token);
+    }
+
+    /// <summary>
+    /// Whether mails came into a folder or left it since the caller asked about it last.
+    /// </summary>
+    /// <remarks>
+    /// Opening a folder tells no more than that for certain: how many mails are unread is missing, cf.
+    /// OpenFolderAsync. UIDNEXT may be missing as well, and then says nothing.
+    /// </remarks>
+    private static bool IsAnotherMailCount(MailFolderState state, MailFolderState? knownState) =>
+        knownState is not null &&
+        (state.UidValidity != knownState.UidValidity ||
+         state.MessageCount != knownState.MessageCount ||
+         (state.UidNext is not null && knownState.UidNext is not null && state.UidNext != knownState.UidNext));
+
+    /// <summary>
+    /// Waits until the server announces a change in the open folder, for a limited time.
+    /// </summary>
+    /// <remarks>
+    /// At the end of the wait, the server has to answer once more, and the IMAP client would wait for
+    /// that answer forever. A server which does not send it loses the connection.
+    /// </remarks>
+    /// <returns>True when the server announced a change, false when the wait ended without one.</returns>
+    private async Task<bool> WaitForAnnouncementAsync(TimeSpan duration, CancellationToken stopToken)
+    {
+        using var endSource = CancellationTokenSource.CreateLinkedTokenSource(stopToken);
+        endSource.CancelAfter(duration);
+
+        // First the wait itself, and then the time the server has to answer that it is over:
+        var waiting = this.client.CreateIdleSession().WaitForChangesAsync(endSource.Token);
+        await Task.WhenAny(waiting, Task.Delay(Timeout.InfiniteTimeSpan, endSource.Token));
+        try
+        {
+            await waiting.WaitAsync(this.AnswerLimit);
+            return true;
+        }
+        catch (TimeoutException) when (!waiting.IsCompleted)
+        {
+            //
+            // Only closing the connection ends the client's wait. It then fails some time later, and
+            // nobody is left to look at the exception:
+            //
+            _ = waiting.ContinueWith(static task => task.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            await this.client.DisconnectAsync(false, CancellationToken.None);
+            throw;
+        }
+        catch (OperationCanceledException) when (endSource.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// Fetches from the open folder, a limited number of UIDs per command.
