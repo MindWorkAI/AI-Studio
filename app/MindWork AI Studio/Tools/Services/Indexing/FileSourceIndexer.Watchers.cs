@@ -75,7 +75,7 @@ internal sealed partial class FileSourceIndexer
     internal Func<int, TimeSpan> WatcherRetryDelay { get; init; } = GetWatcherRetryDelay;
 
     /// <inheritdoc />
-    public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun)
+    public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun, Action<string, DateTimeOffset> reportUpToDate)
     {
         this.requestRunCallback = requestRun;
 

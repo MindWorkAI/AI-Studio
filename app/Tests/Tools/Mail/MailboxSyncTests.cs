@@ -414,6 +414,60 @@ public sealed class MailboxSyncTests
     }
 
     [Test]
+    public async Task ARoundLeavesOutAMailboxWhereNothingHappened()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.AskForARoundAsync();
+        var runsBeforeTheFirstSync = sync.RequestedRuns.Count;
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        await sync.AskForARoundAsync();
+        var runsWhileNothingHappened = sync.RequestedRuns.Count;
+        sync.Indexer.StopTracking(MAILBOX_ID);
+        await sync.AskForARoundAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(runsBeforeTheFirstSync, Is.EqualTo(1));
+            Assert.That(runsWhileNothingHappened, Is.EqualTo(1), "The watch would know about a change.");
+            Assert.That(sync.RequestedRuns, Has.Count.EqualTo(2), "Without a connection, only a sync finds out.");
+        }
+    }
+
+    /// <remarks>
+    /// Without a sync, the row of the mailbox would name a time up to an hour ago, as if the mails since
+    /// then were missing.
+    /// </remarks>
+    [Test]
+    public async Task ALookWhichFindsNothingNewCountsAsTheLastSync()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        var firstSyncUtc = sync.LastStatus.LastSyncUtc;
+        await sync.WaitForIdleAsync();
+
+        // A mail which another program moved on at once:
+        sync.Server.Announce("* 3 EXISTS", "* 3 EXPUNGE");
+        await ScriptedImapServer.WaitUntilAsync(() => !sync.UpToDateTimes.IsEmpty, "the watch looks at the folders");
+        var upToDateUtc = sync.UpToDateTimes.Single();
+
+        // The next sync fails, so its status names the last time all was well:
+        await sync.WaitForIdleAsync();
+        sync.Server.Answer("NOOP", "NO Not now");
+        sync.Inbox.Add("invitation");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, sync.Inbox, () => throw new IOException("The connection broke."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sync.RequestedRuns, Is.Empty, "There is nothing to sync.");
+            Assert.That(upToDateUtc > firstSyncUtc, Is.True);
+            Assert.That(sync.LastStatus.State, Is.EqualTo(DataSourceEmbeddingState.FAILED));
+            Assert.That(sync.LastStatus.LastSyncUtc, Is.EqualTo(upToDateUtc));
+        }
+    }
+
+    [Test]
     public async Task TheLogSumsUpTheFoldersWithoutNamingOne()
     {
         await using var sync = await MailboxSync.CreateAsync();
@@ -509,6 +563,11 @@ public sealed class MailboxSyncTests
         public ConcurrentQueue<DataSourceEmbeddingRefreshMode> RequestedRuns { get; } = [];
 
         /// <summary>
+        /// When the watch found nothing new since the last sync.
+        /// </summary>
+        public ConcurrentQueue<DateTimeOffset> UpToDateTimes { get; } = [];
+
+        /// <summary>
         /// The commands the last run sent after its sign-in. In a tracked mailbox, the first ones of the watch may be among them.
         /// </summary>
         public IReadOnlyList<string> Commands { get; private set; } = [];
@@ -538,11 +597,18 @@ public sealed class MailboxSyncTests
         /// <summary>
         /// Lets the indexer watch the mailbox between two runs. Nobody carries out the runs it asks for, cf. RequestedRuns.
         /// </summary>
-        public void Track() => this.Indexer.TrackChanges([MAILBOX], (_, refreshMode) =>
+        public void Track() => this.Indexer.TrackChanges([MAILBOX], this.RequestRunAsync, (_, upToDateUtc) => this.UpToDateTimes.Enqueue(upToDateUtc));
+
+        /// <summary>
+        /// Does what the timer does for every tracked mailbox at the interval.
+        /// </summary>
+        public Task AskForARoundAsync() => this.Indexer.RequestSyncIfNeededAsync(MAILBOX_ID, DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, this.RequestRunAsync);
+
+        private Task RequestRunAsync(string mailboxId, DataSourceEmbeddingRefreshMode refreshMode)
         {
             this.RequestedRuns.Enqueue(refreshMode);
             return Task.CompletedTask;
-        });
+        }
 
         /// <summary>
         /// Waits until the watch took over the connection of the last run.

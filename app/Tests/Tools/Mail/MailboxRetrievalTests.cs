@@ -222,6 +222,26 @@ public sealed class MailboxRetrievalTests
         }
     }
 
+    /// <remarks>
+    /// Otherwise, a model tells the user that the mails since the last sync are missing, although AI
+    /// Studio looked a minute ago and there were none.
+    /// </remarks>
+    [Test]
+    public void TheCoverageNamesTheLaterTimeTheIndexWasComplete()
+    {
+        var completed = new DateTimeOffset(2026, 10, 1, 9, 16, 0, TimeSpan.Zero);
+        var coverage = new MailboxCoverage(null, completed, null, null, null, []);
+        var firstSyncIsRunning = coverage with { LastCompleteSyncUtc = null };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(coverage.WithLastSync(completed.AddMinutes(40)).LastCompleteSyncUtc, Is.EqualTo(completed.AddMinutes(40)));
+            Assert.That(coverage.WithLastSync(completed.AddMinutes(-1)).LastCompleteSyncUtc, Is.EqualTo(completed));
+            Assert.That(coverage.WithLastSync(null).LastCompleteSyncUtc, Is.EqualTo(completed));
+            Assert.That(firstSyncIsRunning.WithLastSync(completed).LastCompleteSyncUtc, Is.Null, "Mails are still missing.");
+        }
+    }
+
     private static MailLocationRecord At(long uid, bool isSeen) => new(INBOX, uid, new MailFlags(isSeen, false, false));
 
     private static MailRecord Mail(DateTimeOffset received, MailLocationRecord location) => new(

@@ -305,14 +305,35 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     /// <inheritdoc />
     /// <remarks>
     /// After its first sync, a watch notices what changes in a mailbox, as far as its server tells, cf.
-    /// MailboxWatch. Every mailbox is also synced at an interval, cf. SYNC_INTERVAL, and one whose server
-    /// was out of reach is tried again soon. A mailbox whose sign-in failed is left out by the embedding
-    /// service, and it would not sign in anyway.
+    /// MailboxWatch. Every mailbox is also synced at an interval, cf. SYNC_INTERVAL, unless its watch
+    /// knows that there is nothing to find, and one whose server was out of reach is tried again soon.
+    /// A mailbox whose sign-in failed is left out by the embedding service, and it would not sign in
+    /// anyway.
     /// </remarks>
-    public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun)
+    public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun, Action<string, DateTimeOffset> reportUpToDate)
     {
-        this.syncRequester.Track(dataSources, requestRun);
-        this.watches.Track(dataSources.Select(dataSource => dataSource.Id), new(host => MailServerPolicy.Read(settingsManager).IsAllowed(host), requestRun, (_, _) => { }, this.syncRequester.RecordServerOutOfReach));
+        this.syncRequester.Track(dataSources, (mailboxId, refreshMode) => this.RequestSyncIfNeededAsync(mailboxId, refreshMode, requestRun));
+        this.watches.Track(dataSources.Select(dataSource => dataSource.Id), new MailboxWatchCallbacks(
+            host => MailServerPolicy.Read(settingsManager).IsAllowed(host),
+            requestRun,
+            (mailboxId, upToDateUtc) =>
+            {
+                this.upToDateTimes[mailboxId] = upToDateUtc;
+                reportUpToDate(mailboxId, upToDateUtc);
+            },
+            this.syncRequester.RecordServerOutOfReach));
+    }
+
+    /// <summary>
+    /// Asks for a sync at the interval, unless the watch of the mailbox knows that it would find nothing.
+    /// </summary>
+    internal Task RequestSyncIfNeededAsync(string mailboxId, DataSourceEmbeddingRefreshMode refreshMode, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun)
+    {
+        if (!this.watches.IsUpToDate(mailboxId, DateTimeOffset.UtcNow))
+            return requestRun(mailboxId, refreshMode);
+
+        logger.LogDebug("Leaving out the regular sync of mailbox '{MailboxId}', since nothing changed on its server.", mailboxId);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -321,6 +342,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         this.syncRequester.Stop(dataSourceId);
         this.watches.Stop(dataSourceId);
         this.baselines.TryRemove(dataSourceId, out _);
+        this.upToDateTimes.TryRemove(dataSourceId, out _);
     }
 
     /// <inheritdoc />
@@ -329,6 +351,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         this.syncRequester.StopAll();
         this.watches.StopAll();
         this.baselines.Clear();
+        this.upToDateTimes.Clear();
     }
 
     /// <inheritdoc />
@@ -384,7 +407,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             //
             progress = new DocumentRunProgress(context, plannedFolders.Sum(folder => folder.IndexedUidCount), 0, string.Empty, [], logger)
             {
-                LastSyncUtc = syncState.LastSyncCompletedUtc,
+                LastSyncUtc = this.GetLastSyncUtc(mailbox.Id, syncState),
             };
 
             progress.RecordUnchanged(plannedFolders.Sum(folder => folder.Plan.KeptUids.Count));
@@ -791,7 +814,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         var dataSourceId = context.DataSource.Id;
         var locationCount = await this.CountStoredDocumentsAsync(context.IndexStore, dataSourceId, context.Manifest, token);
         var progress = DocumentRunProgress.FromStoredState(context, locationCount, logger);
-        progress.LastSyncUtc = (await context.IndexStore.GetMailboxSyncStateAsync(dataSourceId, token)).LastSyncCompletedUtc;
+        progress.LastSyncUtc = this.GetLastSyncUtc(dataSourceId, await context.IndexStore.GetMailboxSyncStateAsync(dataSourceId, token));
         return progress;
     }
 

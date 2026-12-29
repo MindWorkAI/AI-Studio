@@ -393,7 +393,7 @@ public sealed class GitBranchBindingTests
     private static FileSourceIndexer CreateWatchingIndexer(DataSourceLocalDirectory dataSource)
     {
         var indexer = new FileSourceIndexer(new SettingsManager(NullLogger<SettingsManager>.Instance, null!), null!, null!, null!, NullLogger.Instance);
-        indexer.TrackChanges([dataSource], (_, _) => Task.CompletedTask);
+        indexer.TrackChanges([dataSource], (_, _) => Task.CompletedTask, (_, _) => { });
         return indexer;
     }
 

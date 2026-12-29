@@ -108,7 +108,8 @@ internal interface IIndexedSourceIndexer : IDisposable
     /// </remarks>
     /// <param name="dataSources">The data sources to track.</param>
     /// <param name="requestRun">Asks the embedding service for a run of the data source with the given id.</param>
-    public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun);
+    /// <param name="reportUpToDate">Tells the embedding service that the index of the data source with the given id held everything at the given time, although no run looked. For a kind of data source whose status names the last sync, such as a mailbox.</param>
+    public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun, Action<string, DateTimeOffset> reportUpToDate);
 
     /// <summary>
     /// Stops tracking changes to one data source, and drops what was about to be reported for it.

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 
+using AIStudio.Tools.Databases.IndexStore;
+
 namespace AIStudio.Tools.Services.Indexing;
 
 /// <remarks>
@@ -17,6 +19,26 @@ internal sealed partial class MailboxIndexer
     /// How the mailboxes stood when their last run got through them, by their ids.
     /// </summary>
     private readonly ConcurrentDictionary<string, MailboxBaseline> baselines = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// When the watches found the mailboxes unchanged since their last sync, by their ids.
+    /// </summary>
+    /// <remarks>
+    /// Only in memory. A watch looks every few minutes, and the index store has nothing to gain from
+    /// a time which the next sync replaces anyway.
+    /// </remarks>
+    private readonly ConcurrentDictionary<string, DateTimeOffset> upToDateTimes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// When the index of a mailbox last held everything the server had: after a sync, or when its watch found nothing new.
+    /// </summary>
+    /// <param name="mailboxId">The id of the mailbox.</param>
+    /// <param name="syncState">What the index store knows about the last sync.</param>
+    /// <returns>The later one of both times, or null when the mailbox was never synced completely.</returns>
+    private DateTimeOffset? GetLastSyncUtc(string mailboxId, MailboxSyncState syncState) =>
+        syncState.LastSyncCompletedUtc is { } lastSyncUtc && this.upToDateTimes.TryGetValue(mailboxId, out var upToDateUtc) && upToDateUtc > lastSyncUtc
+            ? upToDateUtc
+            : syncState.LastSyncCompletedUtc;
 
     /// <summary>
     /// Takes what the last run of a mailbox left, when this one may be a partial pass.
