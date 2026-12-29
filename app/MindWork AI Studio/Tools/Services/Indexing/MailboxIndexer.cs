@@ -45,8 +45,8 @@ namespace AIStudio.Tools.Services.Indexing;
 ///
 /// Starting AI Studio asks no server anything: the run at startup shows what the index holds. Logs
 /// name the mailbox by its id, never by a subject, an address, a folder, an attachment or what a
-/// server answered. The one exception is what the server says it can do, which the connector logs
-/// with every connection, cf. MailServerCapabilities.
+/// server answered. The one exception is what the server says it can do, cf.
+/// MailServerCapabilitiesLog.
 ///
 /// An organization may allow only its own mail servers, cf. MailServerPolicy. A mailbox on another
 /// server is then not even signed in to, and its index stays as it is.
@@ -76,6 +76,8 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     private static readonly TimeSpan FIRST_SYNC_DELAY = TimeSpan.FromMinutes(1);
 
     private readonly IntervalRunRequester syncRequester = new(SYNC_INTERVAL, FIRST_SYNC_DELAY, DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, logger);
+
+    private readonly MailServerCapabilitiesLog capabilitiesLog = new(logger);
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(MailboxIndexer).Namespace, nameof(MailboxIndexer));
 
@@ -157,7 +159,11 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             return IndexedRunOutcome.DONE;
         }
 
-        await using var connector = new ImapMailboxConnector(logger);
+        // These runs the user asked for, perhaps since the support wants to see the log:
+        if (refreshMode is DataSourceEmbeddingRefreshMode.HASH_CHECK or DataSourceEmbeddingRefreshMode.MANUAL_RETRY)
+            this.capabilitiesLog.Repeat(mailbox.Id);
+
+        await using var connector = new ImapMailboxConnector(this.capabilitiesLog);
         try
         {
             await connector.ConnectAsync(mailbox, password, policy, token);

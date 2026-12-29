@@ -98,7 +98,7 @@ public sealed class ImapMailboxConnectorTests
         // The host of the mailbox does not exist. Were anything sent, the failure would be a network
         // failure instead of this one.
         //
-        await using var connector = new ImapMailboxConnector(NullLogger.Instance);
+        await using var connector = new ImapMailboxConnector(new MailServerCapabilitiesLog(NullLogger.Instance));
         var exception = await Assert.ThrowsAsync<MailboxConnectionException>(() => connector.ConnectAsync(mailbox, password, MailServerPolicy.ANY_SERVER, CancellationToken.None));
         Assert.That(exception?.Failure, Is.EqualTo(MailboxConnectionFailure.INVALID_SETTINGS));
     }
@@ -110,7 +110,7 @@ public sealed class ImapMailboxConnectorTests
         // As above, the host of the mailbox does not exist. Were anything sent, the failure would be
         // a network failure instead of this one.
         //
-        await using var connector = new ImapMailboxConnector(NullLogger.Instance);
+        await using var connector = new ImapMailboxConnector(new MailServerCapabilitiesLog(NullLogger.Instance));
         var policy = new MailServerPolicy(true, [new("imap.intra.example.org", null)]);
         var exception = await Assert.ThrowsAsync<MailboxConnectionException>(() => connector.ConnectAsync(MAILBOX, PASSWORD, policy, CancellationToken.None));
         Assert.That(exception?.Failure, Is.EqualTo(MailboxConnectionFailure.SERVER_NOT_ALLOWED));

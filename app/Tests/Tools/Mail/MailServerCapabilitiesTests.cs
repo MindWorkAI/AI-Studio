@@ -12,8 +12,8 @@ namespace AIStudio.Tests.Tools.Mail;
 /// </summary>
 /// <remarks>
 /// The line is what the support asks a user for when a mailbox is synced slowly or not at all, so it
-/// has to be there with every connection, a failed sign-in included. The names in it come from the
-/// server, and the log must stay free of whatever else a server writes.
+/// has to be there, a failed sign-in included, without coming again with every sync. The names in it
+/// come from the server, and the log must stay free of whatever else a server writes.
 /// </remarks>
 [TestFixture]
 public sealed class MailServerCapabilitiesTests
@@ -32,12 +32,12 @@ public sealed class MailServerCapabilitiesTests
     };
 
     [Test]
-    public async Task EveryConnectionLogsOnceWhatTheServerOffersAfterTheSignIn()
+    public async Task AConnectionLogsWhatTheServerOffersAfterTheSignIn()
     {
         var server = new ScriptedImapServer("IMAP4rev1 SASL-IR AUTH=PLAIN IDLE", "IMAP4rev1 SASL-IR AUTH=PLAIN IDLE NAMESPACE UNSELECT LIST-STATUS LIST-EXTENDED X-SOMETHING-NEW");
         var log = new LogRecorder();
 
-        await using var connector = new ImapMailboxConnector(log, await server.ConnectAsync());
+        await using var connector = new ImapMailboxConnector(new MailServerCapabilitiesLog(log), await server.ConnectAsync());
         await connector.ConnectAsync(MAILBOX, PASSWORD, MailServerPolicy.ANY_SERVER, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
@@ -58,7 +58,7 @@ public sealed class MailServerCapabilitiesTests
         server.Answer("AUTHENTICATE PLAIN", $"NO [AUTHENTICATIONFAILED] {USERNAME} is not allowed to sign in");
         var log = new LogRecorder();
 
-        await using var connector = new ImapMailboxConnector(log, await server.ConnectAsync());
+        await using var connector = new ImapMailboxConnector(new MailServerCapabilitiesLog(log), await server.ConnectAsync());
         var exception = await Assert.ThrowsAsync<MailboxConnectionException>(() => connector.ConnectAsync(MAILBOX, PASSWORD, MailServerPolicy.ANY_SERVER, CancellationToken.None));
 
         using (Assert.EnterMultipleScope())
@@ -78,7 +78,7 @@ public sealed class MailServerCapabilitiesTests
         var server = new ScriptedImapServer("IMAP4rev1 AUTH=NTLM AUTH=GSSAPI LOGINDISABLED");
         var log = new LogRecorder();
 
-        await using var connector = new ImapMailboxConnector(log, await server.ConnectAsync());
+        await using var connector = new ImapMailboxConnector(new MailServerCapabilitiesLog(log), await server.ConnectAsync());
         var exception = await Assert.ThrowsAsync<MailboxConnectionException>(() => connector.ConnectAsync(MAILBOX, PASSWORD, MailServerPolicy.ANY_SERVER, CancellationToken.None));
 
         using (Assert.EnterMultipleScope())
@@ -89,6 +89,68 @@ public sealed class MailServerCapabilitiesTests
             Assert.That(log.Entries[0].Message, Does.Contain("accepts no username and password, only other ways to sign in"));
             Assert.That(log.Entries[0].Message, Does.Contain("AUTH=GSSAPI, AUTH=NTLM, IMAP4rev1, LOGINDISABLED"), "This list is the reason why the sign-in is impossible.");
         }
+    }
+
+    [Test]
+    public async Task TheLineComesAgainOnlyWhenThereIsSomethingNewOrTheUserAsks()
+    {
+        const string OTHER_MAILBOX_ID = "7b1d9c3e-5f2a-4d8b-9e6c-3a4b5c6d7e8f";
+        const string CAPABILITIES = "IMAP4rev1 SASL-IR AUTH=PLAIN NAMESPACE";
+
+        var log = new LogRecorder();
+        var capabilitiesLog = new MailServerCapabilitiesLog(log);
+
+        await ConnectAsync(MAILBOX, CAPABILITIES);
+        await ConnectAsync(MAILBOX, CAPABILITIES);
+        var linesAfterTheSecondConnection = log.Entries.Count;
+
+        await ConnectAsync(MAILBOX with { Id = OTHER_MAILBOX_ID }, CAPABILITIES);
+        var linesAfterAnotherMailbox = log.Entries.Count;
+
+        await ConnectAsync(MAILBOX, $"{CAPABILITIES} IDLE");
+        var linesAfterAnUpdateOfTheServer = log.Entries.Count;
+
+        capabilitiesLog.Repeat(MAILBOX_ID);
+        await ConnectAsync(MAILBOX, $"{CAPABILITIES} IDLE");
+        await ConnectAsync(MAILBOX, $"{CAPABILITIES} IDLE");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(linesAfterTheSecondConnection, Is.EqualTo(1), "A mailbox connects several times an hour.");
+            Assert.That(linesAfterAnotherMailbox, Is.EqualTo(2));
+            Assert.That(linesAfterAnUpdateOfTheServer, Is.EqualTo(3));
+            Assert.That(log.Entries, Has.Count.EqualTo(4), "The user asked once, so the line came once more.");
+        }
+
+        return;
+
+        async Task ConnectAsync(DataSourceMailbox mailbox, string capabilities)
+        {
+            await using var connector = new ImapMailboxConnector(capabilitiesLog, await new ScriptedImapServer(capabilities).ConnectAsync());
+            await connector.ConnectAsync(mailbox, PASSWORD, MailServerPolicy.ANY_SERVER, CancellationToken.None);
+        }
+    }
+
+    /// <remarks>
+    /// The first line says no more than whether the server takes a password.
+    /// </remarks>
+    [Test]
+    public async Task ASignInWhichWorksAfterARefusedOneLogsWhatTheServerCanDo()
+    {
+        const string CAPABILITIES = "IMAP4rev1 SASL-IR AUTH=PLAIN NAMESPACE";
+
+        var log = new LogRecorder();
+        var capabilitiesLog = new MailServerCapabilitiesLog(log);
+
+        var refusingServer = new ScriptedImapServer(CAPABILITIES);
+        refusingServer.Answer("AUTHENTICATE PLAIN", "NO [AUTHENTICATIONFAILED] Refused");
+        await using var refusedConnector = new ImapMailboxConnector(capabilitiesLog, await refusingServer.ConnectAsync());
+        await Assert.ThrowsAsync<MailboxConnectionException>(() => refusedConnector.ConnectAsync(MAILBOX, PASSWORD, MailServerPolicy.ANY_SERVER, CancellationToken.None));
+
+        await using var connector = new ImapMailboxConnector(capabilitiesLog, await new ScriptedImapServer(CAPABILITIES).ConnectAsync());
+        await connector.ConnectAsync(MAILBOX, PASSWORD, MailServerPolicy.ANY_SERVER, CancellationToken.None);
+
+        Assert.That(log.Entries.Select(entry => entry.Message), Is.EqualTo(new[] { "did not succeed", "cannot: " }).Using<string>((message, part) => message.Contains(part, StringComparison.Ordinal)));
     }
 
     [TestCase("", true, Description = "Every server knows the LOGIN command unless it says otherwise.")]

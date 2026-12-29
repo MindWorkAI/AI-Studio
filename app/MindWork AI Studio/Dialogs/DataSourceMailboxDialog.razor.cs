@@ -66,6 +66,11 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
     private ILogger<DataSourceMailboxDialog> Logger { get; init; } = null!;
 
     /// <summary>
+    /// Writes what the mail server can do with every connection test, but not again when creating a folder afterward.
+    /// </summary>
+    private MailServerCapabilitiesLog CapabilitiesLog => field ??= new(this.Logger);
+
+    /// <summary>
     /// How long a connection test may take, signing in and listing the folders included.
     /// </summary>
     private static readonly TimeSpan CONNECTION_TEST_TIMEOUT = TimeSpan.FromMinutes(2);
@@ -574,7 +579,8 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
             var mailbox = this.CreateDataSource();
             var policy = MailServerPolicy.Read(this.SettingsManager);
             using var timeout = new CancellationTokenSource(CONNECTION_TEST_TIMEOUT);
-            await using var connector = new ImapMailboxConnector(this.Logger);
+            this.CapabilitiesLog.Repeat(mailbox.Id);
+            await using var connector = new ImapMailboxConnector(this.CapabilitiesLog);
             await connector.ConnectAsync(mailbox, settings.Password, policy, timeout.Token);
             this.dataPasswordEncoding = policy.GetPasswordEncoding(mailbox);
             this.serverFolders = await connector.GetFoldersAsync(false, timeout.Token);
@@ -614,7 +620,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
         try
         {
             using var timeout = new CancellationTokenSource(CONNECTION_TEST_TIMEOUT);
-            await using var connector = new ImapMailboxConnector(this.Logger);
+            await using var connector = new ImapMailboxConnector(this.CapabilitiesLog);
             await connector.ConnectAsync(this.CreateDataSource(), settings.Password, MailServerPolicy.Read(this.SettingsManager), timeout.Token);
             var createdFolder = await connector.CreateFolderAsync(parentFullName, name, timeout.Token);
 

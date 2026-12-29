@@ -26,8 +26,8 @@ namespace AIStudio.Tools.Mail;
 /// Before signing in, the caller has to make sure that no failed sign-in is on record for this
 /// mailbox. Whatever fails arrives as MailboxConnectionException with its failure code. The answers of
 /// a server may name the user, so none of them goes into the log: the caller logs the mailbox ID and
-/// the failure code instead. The one exception is what the server says it can do, which every
-/// connection logs once, cf. LogCapabilities.
+/// the failure code instead. The one exception is what the server says it can do, cf.
+/// MailServerCapabilitiesLog.
 /// </remarks>
 public sealed class ImapMailboxConnector : IAsyncDisposable
 {
@@ -93,7 +93,7 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         ParserOptions.Default.MaxHeaderLength = Math.Max(ParserOptions.Default.MaxHeaderLength, MAX_HEADER_FIELD_BYTES);
     }
 
-    private readonly ILogger logger;
+    private readonly MailServerCapabilitiesLog capabilitiesLog;
 
     private readonly ImapClient client;
 
@@ -102,8 +102,8 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// </summary>
     private IMailFolder? openFolder;
 
-    /// <param name="logger">The logger of whoever connects, which gets to know what the server can do.</param>
-    public ImapMailboxConnector(ILogger logger) : this(logger, new ImapClient
+    /// <param name="capabilitiesLog">Gets to know what the server can do. Whoever connects again and again keeps one of them, since it knows what the log says already.</param>
+    internal ImapMailboxConnector(MailServerCapabilitiesLog capabilitiesLog) : this(capabilitiesLog, new ImapClient
     {
         Timeout = (int)COMMAND_TIMEOUT.TotalMilliseconds,
 
@@ -124,11 +124,11 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// Only for tests: the app always connects by itself, and never without encryption, cf.
     /// TryGetSocketOptions.
     /// </remarks>
-    /// <param name="logger">The logger which gets to know what the server can do.</param>
+    /// <param name="capabilitiesLog">Gets to know what the server can do.</param>
     /// <param name="client">The client, connected but not signed in.</param>
-    internal ImapMailboxConnector(ILogger logger, ImapClient client)
+    internal ImapMailboxConnector(MailServerCapabilitiesLog capabilitiesLog, ImapClient client)
     {
-        this.logger = logger;
+        this.capabilitiesLog = capabilitiesLog;
         this.client = client;
     }
 
@@ -175,7 +175,7 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         }
         finally
         {
-            this.LogCapabilities(mailbox.Id, isSignedIn, isSignedIn ? MailServerCapabilities.Read(this.client.Capabilities) : capabilitiesBeforeSignIn);
+            this.capabilitiesLog.Write(mailbox.Id, isSignedIn, isSignedIn ? MailServerCapabilities.Read(this.client.Capabilities) : capabilitiesBeforeSignIn);
         }
     }
 
@@ -599,31 +599,6 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         {
             throw new MailboxConnectionException(failure, $"Connecting to the IMAP server failed: {failure}.", e);
         }
-    }
-
-    /// <summary>
-    /// Writes into the log what the server can do, once per connection, in words for somebody who does not know IMAP.
-    /// </summary>
-    /// <remarks>
-    /// On the level Info, so the line is there in a release as well: it tells the support which way a
-    /// mailbox is synced, and an organization what its own mail server offers. Many servers name
-    /// everything only after the sign-in. When that failed, nobody knows yet what the server can do, so
-    /// the line says no more than whether it takes a password at all. The names from before the sign-in
-    /// often tell why it failed, e.g., LOGINDISABLED, or AUTH=NTLM without AUTH=PLAIN.
-    /// </remarks>
-    /// <param name="mailboxId">The ID of the mailbox.</param>
-    /// <param name="isSignedIn">Whether the sign-in succeeded.</param>
-    /// <param name="capabilities">What the server offers.</param>
-    private void LogCapabilities(string mailboxId, bool isSignedIn, MailServerCapabilities capabilities)
-    {
-        if (isSignedIn)
-            this.logger.LogInformation("The mail server of mailbox '{MailboxId}' {Explanation}. All its capabilities after the sign-in: {Capabilities}.", mailboxId, capabilities.Explanation, capabilities.NamesText);
-        else
-            this.logger.LogInformation(
-                "Signing in to the mail server of mailbox '{MailboxId}' did not succeed. The server says that it {PasswordSignIn}. All its capabilities before the sign-in, of which many servers name only a part: {Capabilities}.",
-                mailboxId,
-                capabilities.AcceptsPassword ? "accepts a username and a password" : "accepts no username and password, only other ways to sign in",
-                capabilities.NamesText);
     }
 
     /// <summary>

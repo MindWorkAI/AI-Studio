@@ -189,11 +189,13 @@ Rules which are easy to break:
   full pass. Only a run which got through everything, without a failed mail, leaves a baseline. A setting which
   decides which mails belong into the index goes into `MailboxBaselineScope`, so that changing it brings a full pass.
 - **A mail server is asked what it can do, never who runs it.** Whatever depends on the server follows from the
-  capabilities it names after the sign-in, not from its provider, and works without each of them. Every connection
-  logs them on the level Info, so that users can send the line to the support: first what matters for a mailbox,
-  in words for somebody who does not know IMAP (`MailServerCapabilities.Explanation`), then all names. Keep these
-  words true when AI Studio starts to use a capability. The names are the only text of a server which goes into the
-  log; otherwise, a line names the mailbox by its id, and a folder by its number in the run.
+  capabilities it names after the sign-in, not from its provider, and works without each of them.
+  `MailServerCapabilitiesLog` writes them on the level Info, so that users can send the line to the support: first
+  what matters for a mailbox, in words for somebody who does not know IMAP (`MailServerCapabilities.Explanation`),
+  then all names. The line comes with the first connection after a start, with every sync and connection test the
+  user asks for (`Repeat`), and when the server says something else than before, but never with every connection.
+  Keep its words true when AI Studio starts to use a capability. The names are the only text of a server which goes
+  into the log; otherwise, a line names the mailbox by its id, and a folder by its number in the run.
 - **Test a sync with `ScriptedMailbox`, never with an account.** It is a mailbox with folders and mails on a
   `ScriptedImapServer`, which speaks IMAP with the real client in memory. `MailboxSyncTests` syncs one several
   times, changes it in between, and checks what each run asked the server.

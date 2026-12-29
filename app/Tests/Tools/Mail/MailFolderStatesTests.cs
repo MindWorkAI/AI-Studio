@@ -168,7 +168,7 @@ public sealed class MailFolderStatesTests
     /// </summary>
     private static async Task<ImapMailboxConnector> ConnectAsync(ScriptedImapServer server)
     {
-        var connector = new ImapMailboxConnector(NullLogger.Instance, await server.ConnectAsync());
+        var connector = new ImapMailboxConnector(new MailServerCapabilitiesLog(NullLogger.Instance), await server.ConnectAsync());
         await connector.ConnectAsync(MAILBOX, "correct horse battery staple", MailServerPolicy.ANY_SERVER, CancellationToken.None);
         server.ForgetCommands();
         return connector;

@@ -365,7 +365,7 @@ public sealed class MailboxSyncTests
         {
             this.embeddings.Texts.Clear();
             var server = this.Mailbox.CreateServer(folderToWaitFor, beforeOpening);
-            await using (var connector = new ImapMailboxConnector(this.Log, await server.ConnectAsync()))
+            await using (var connector = new ImapMailboxConnector(new MailServerCapabilitiesLog(this.Log), await server.ConnectAsync()))
             {
                 await connector.ConnectAsync(MAILBOX, "correct horse battery staple", MailServerPolicy.ANY_SERVER, TOKEN);
                 server.ForgetCommands();
