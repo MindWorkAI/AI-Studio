@@ -313,7 +313,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                 break;
 
             case SymbolicOperation.SOLVE:
-                Solve(json, issues, check, expression, VariableOf(request, expression, "solve for"));
+                Solve(json, issues, check, expression, VariableOf(request, expression, "solve for"), logger, token);
                 break;
 
             case SymbolicOperation.CHECK_IDENTITY:
@@ -490,7 +490,14 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
             issues.Add("The result is NaN, which the tool gives where the limit does not exist, e.g., where the one-sided limits differ.");
     }
 
-    private static void Solve(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity.Variable variable)
+    /// <summary>
+    /// Solves an equation or an inequality for a variable.
+    /// </summary>
+    /// <remarks>
+    /// With functions of the variable, AngouriMath loses solutions without a word, see FunctionEquationSolver. So it only gets those equations which
+    /// the solver for systems of equations cannot decide, and then the answer says that there may be further solutions, or gives none.
+    /// </remarks>
+    private static void Solve(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity.Variable variable, ILogger logger, CancellationToken token)
     {
         var statement = expression;
         if (expression is not Entity.Statement)
@@ -500,7 +507,43 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         }
 
         json["variable"] = variable.Name;
-        Solutions(json, issues, check, expression, statement, variable, statement.Solve(variable));
+        if (statement is not Entity.Equalsf equation || FunctionEquationSolver.For(equation, variable, logger, token) is not { } solver)
+        {
+            Solutions(json, issues, check, expression, statement, variable, statement.Solve(variable));
+            return;
+        }
+
+        if (solver.Solve(issues) is { } solutions)
+        {
+            Solutions(json, issues, solutions);
+            return;
+        }
+
+        var found = statement.Solve(variable);
+        var members = MathSolutions.MembersOf(found);
+        Solutions(json, issues, check, expression, statement, variable, members is { Count: 0 } ? new Entity.Set.ConditionalSet(variable, statement) : found);
+        if (members is { Count: > 0 })
+            issues.Add("The tool cannot tell whether the equation has further solutions.");
+    }
+
+    /// <summary>
+    /// Writes all solutions of an equation with functions of its variable.
+    /// </summary>
+    private static void Solutions(JsonObject json, List<string> issues, SystemSolutions solutions)
+    {
+        SolutionMember[] members = [..solutions.Solutions.Select(solution => new SolutionMember(solution.Condition is null ? solution.Values[0] : new Entity.Providedf(solution.Values[0], solution.Condition), solution.Indices))];
+        var set = MathSolutions.SetOf(members);
+        json["result"] = MathFormatting.ToText(set, "The set of solutions");
+        json["result_latex"] = MathFormatting.ToLatex(set, "The LaTeX of the solutions");
+        if (solutions.Condition is not null)
+            json["condition"] = MathFormatting.ToText(solutions.Condition, "The condition of the solutions");
+
+        json["complete"] = true;
+        json["solutions"] = new JsonArray([..members.Select(SolutionWriter.Write)]);
+        json["verification"] = solutions.Verification.ResultName;
+        issues.AddRange(solutions.FreeParameters.Select(parameter => $"{parameter} stands for any number."));
+        if (members.Length == 0)
+            issues.Add("There is no solution.");
     }
 
     /// <summary>

@@ -468,6 +468,7 @@ public sealed class AngouriMathBehaviorTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Parse("sin(1/x) = 0").Solve(X).ToString(), Is.EqualTo("union({ 1 / (pi + 2 * pi * n) }, n in ZZ)"), "1 / (2 * pi * n) is missing.");
+            Assert.That(Parse("tan(1/x) = 0").Solve(X).ToString(), Is.EqualTo("{  }"), "1 / (pi * n) solves it for each integer but 0.");
 
             var halfAngle = (Entity.Set.IndexedUnionf)Parse("sin(x/2) = cos(x)").Solve(X);
             var members = (Entity.Set.FiniteSet)halfAngle.Body;

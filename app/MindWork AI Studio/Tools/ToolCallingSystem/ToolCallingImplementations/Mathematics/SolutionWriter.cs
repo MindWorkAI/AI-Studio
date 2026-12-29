@@ -25,25 +25,30 @@ internal static class SolutionWriter
             return json;
 
         json["holds_for"] = DescribeIndices(member.Indices);
-        if (!member.Indices.All(index => index.Takes(0)))
+        if (!HasMemberAtIndexZero(member))
             return json;
 
-        json["at_index_0"] = Write(AtIndexZero(member.Value, member.Indices));
+        json["at_index_0"] = Write(AtIndexZero(WithoutCondition(member.Value), member.Indices));
         return json;
     }
 
     /// <summary>
-    /// Writes a single value, with its decimal when it has one.
+    /// Writes a single value, with its condition apart when it has one, and with its decimal.
     /// </summary>
     /// <param name="solution">The value.</param>
     /// <returns>The value as JSON.</returns>
     public static JsonObject Write(Entity solution)
     {
+        var condition = (solution as Entity.Providedf)?.Predicate;
+        solution = WithoutCondition(solution);
         var json = new JsonObject
         {
             ["value"] = MathFormatting.ToText(solution, "A solution"),
             ["latex"] = MathFormatting.ToLatex(solution, "The LaTeX of a solution"),
         };
+
+        if (condition is not null)
+            json["condition"] = MathFormatting.ToText(condition, "The condition of a solution");
 
         if (MathVariables.HasAny(solution))
             return json;
@@ -84,6 +89,14 @@ internal static class SolutionWriter
         var member = indices.Aggregate(value, (solution, index) => solution.Substitute(index.Variable, 0));
         return ExpressionSize.Of(member) > MathLimits.MAX_RESULT_SIMPLIFICATION_SIZE ? member.InnerSimplified : member.Simplify();
     }
+
+    /// <summary>
+    /// Whether the index 0 belongs to a family, which it does not for 1 / (2 * pi * n) provided not n = 0.
+    /// </summary>
+    private static bool HasMemberAtIndexZero(SolutionMember member) => member.Indices.All(index => index.Takes(0))
+        && (member.Value is not Entity.Providedf(_, var condition) || !NumericCheck.IsViolated(condition, member.Indices.ToDictionary(index => index.Variable, _ => (Entity)0)));
+
+    private static Entity WithoutCondition(Entity solution) => solution is Entity.Providedf(var value, _) ? value : solution;
 
     private static string DescribeIndex(SolutionIndex index) => index.Over is Entity.Set.SpecialSet.Integers
         ? $"every integer {index.Variable.Name}"

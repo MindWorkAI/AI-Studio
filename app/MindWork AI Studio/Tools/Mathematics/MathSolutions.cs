@@ -37,6 +37,16 @@ public static class MathSolutions
         return Collect(solutions, [], members) ? members : null;
     }
 
+    /// <summary>
+    /// The set which holds some solutions, i.e., the opposite of MembersOf.
+    /// </summary>
+    /// <param name="members">The solutions.</param>
+    /// <returns>A union of a set for all single solutions and of one for each kind of indices, or the empty set.</returns>
+    public static Entity SetOf(IReadOnlyList<SolutionMember> members) => members
+        .GroupBy(member => string.Join(' ', member.Indices.Select(index => $"{index.Variable.Name} {index.Over}")), StringComparer.Ordinal)
+        .Select(group => group.First().Indices.Reverse().Aggregate<SolutionIndex, Entity>(new Entity.Set.FiniteSet(group.Select(member => member.Value)), (body, index) => new Entity.Set.IndexedUnionf(index.Variable, index.Over, body)))
+        .Aggregate((Entity?)null, (all, part) => all is null ? part : new Entity.Set.Unionf(all, part)) ?? Entity.Set.Empty;
+
     private static bool Collect(Entity part, IReadOnlyList<SolutionIndex> indices, List<SolutionMember> members)
     {
         switch (part)
