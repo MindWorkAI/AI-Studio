@@ -52,6 +52,13 @@ public sealed record MailFolderSyncPlan(bool UidValidityChanged, IReadOnlyList<l
     }
 
     /// <summary>
+    /// The plan for a folder which did not change since the index got through it.
+    /// </summary>
+    /// <param name="storedLocations">The UIDs the index holds for the folder, with their flags.</param>
+    /// <returns>A plan which keeps all of them and asks the server nothing.</returns>
+    public static MailFolderSyncPlan KeepAll(IReadOnlyDictionary<long, MailFlags> storedLocations) => new(false, [], [], storedLocations.Keys.Order().ToList(), false, null);
+
+    /// <summary>
     /// Picks the flags which differ from what the index holds.
     /// </summary>
     /// <param name="storedLocations">The UIDs the index holds for the folder, with their flags.</param>

@@ -295,8 +295,9 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// </summary>
     /// <remarks>
     /// The folder is opened read-only (EXAMINE), so nothing fetched from it can mark a mail as read,
-    /// whatever the server makes of the request. The unread count comes from STATUS, which is asked
-    /// before the folder is opened: a server need not answer STATUS for the folder which is open.
+    /// whatever the server makes of the request. Opening a folder does not tell how many of its mails
+    /// are unread. That number is the one the server told last, so ask for it beforehand, cf.
+    /// GetFoldersAsync and GetFolderStateAsync: a server need not answer STATUS for the open folder.
     /// </remarks>
     /// <param name="folderPath">The full path of the folder.</param>
     /// <param name="token">The cancellation token.</param>
@@ -307,13 +308,10 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         try
         {
             var folder = await this.client.GetFolderAsync(folderPath, token);
-            await folder.StatusAsync(StatusItems.Unread, token);
-            var unseenCount = folder.Unread;
-
             await folder.OpenAsync(FolderAccess.ReadOnly, token);
             this.openFolder = folder;
 
-            return this.ReadState(folder) with { UnseenCount = unseenCount };
+            return this.ReadState(folder);
         }
         catch (Exception e) when (Classify(e, token) is { } failure)
         {

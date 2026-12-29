@@ -28,6 +28,10 @@ namespace AIStudio.Tools.Services.Indexing;
 /// had its chance to link a mail which merely moved there. Even then, a mail is only orphaned, and
 /// deleted one run later, should it not turn up again by then.
 ///
+/// Most runs find nothing new in most folders. So a run asks first how each folder stands, and opens
+/// only those which changed since the last one, cf. MailboxBaseline. About once an hour, and whenever
+/// the user asks for a refresh, a run is a full pass and opens every folder.
+///
 /// A run reads a limited number of mails, for a limited time, cf. Share, and leaves the rest to the
 /// next run. The first sync of a large mailbox takes hours, and the other data sources wait in the
 /// same queue. Nothing is removed before a run got through the whole mailbox, and a removal of a
@@ -81,12 +85,14 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     /// One folder after the first pass of a run.
     /// </summary>
     /// <param name="Folder">The folder as the server lists it.</param>
+    /// <param name="StateBeforeOpening">What the server told about the folder before anything opened it, or null when it did not. The next run compares with it.</param>
     /// <param name="ServerState">How the folder stood on the server during the first pass.</param>
     /// <param name="StoredAtStart">The folder as the first pass stored it.</param>
     /// <param name="Plan">What is left to do in the folder.</param>
     /// <param name="IndexedUidCount">How many of its mails belong into the index.</param>
     /// <param name="StoredLocationCount">How many locations the index held in the folder before the run.</param>
-    private sealed record PlannedFolder(MailServerFolder Folder, MailFolderState ServerState, MailFolderRecord StoredAtStart, MailFolderSyncPlan Plan, int IndexedUidCount, int StoredLocationCount);
+    /// <param name="IsUnchanged">Whether the folder stands as it did when the last run got through it, so that this one did not open it.</param>
+    private sealed record PlannedFolder(MailServerFolder Folder, MailFolderState? StateBeforeOpening, MailFolderState ServerState, MailFolderRecord StoredAtStart, MailFolderSyncPlan Plan, int IndexedUidCount, int StoredLocationCount, bool IsUnchanged);
 
     /// <summary>
     /// What a run found gone, once it got through the whole mailbox.
@@ -199,10 +205,18 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun) => this.syncRequester.Track(dataSources, requestRun);
 
     /// <inheritdoc />
-    public void StopTracking(string dataSourceId) => this.syncRequester.Stop(dataSourceId);
+    public void StopTracking(string dataSourceId)
+    {
+        this.syncRequester.Stop(dataSourceId);
+        this.baselines.TryRemove(dataSourceId, out _);
+    }
 
     /// <inheritdoc />
-    public void StopTrackingAll() => this.syncRequester.StopAll();
+    public void StopTrackingAll()
+    {
+        this.syncRequester.StopAll();
+        this.baselines.Clear();
+    }
 
     /// <inheritdoc />
     public bool CannotWatch(string dataSourceId) => false;
@@ -215,14 +229,22 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     /// <summary>
     /// Works through the folders of a mailbox, once the connector is signed in.
     /// </summary>
-    private async Task<IndexedRunOutcome> SyncAsync(IndexedRunContext context, DataSourceMailbox mailbox, ImapMailboxConnector connector, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token)
+    /// <param name="context">The run.</param>
+    /// <param name="mailbox">The mailbox.</param>
+    /// <param name="connector">The connection to its server.</param>
+    /// <param name="refreshMode">Why the run was asked for.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>How the run ended.</returns>
+    internal async Task<IndexedRunOutcome> SyncAsync(IndexedRunContext context, DataSourceMailbox mailbox, ImapMailboxConnector connector, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token)
     {
         var runStartedUtc = DateTimeOffset.UtcNow;
+        var baselineScope = MailboxBaselineScope.Of(mailbox, context.Pass.RunSignature.EmbeddingSignature);
+        var baseline = this.TakeBaseline(mailbox.Id, refreshMode, baselineScope, runStartedUtc);
         DocumentRunProgress? progress = null;
 
         try
         {
-            var selection = MailFolderSelection.Select(await connector.GetFoldersAsync(false, token), mailbox.RootFolder, mailbox.IncludeSentAndDrafts);
+            var selection = MailFolderSelection.Select(await connector.GetFoldersAsync(true, token), mailbox.RootFolder, mailbox.IncludeSentAndDrafts);
             if (!selection.RootFolderFound)
             {
                 //
@@ -236,7 +258,8 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
 
             var syncState = await context.IndexStore.GetMailboxSyncStateAsync(mailbox.Id, token);
             var storedFolders = (await context.IndexStore.GetMailFoldersAsync(mailbox.Id, token)).ToDictionary(folder => folder.Path, StringComparer.Ordinal);
-            var plannedFolders = await this.PlanFoldersAsync(context, mailbox, connector, selection, storedFolders, token);
+            var plannedFolders = await this.PlanFoldersAsync(context, mailbox, connector, selection, storedFolders, baseline, token);
+            this.LogPlan(mailbox.Id, plannedFolders, baseline is null);
 
             //
             // Counted by location: a mail which lies in two folders counts twice, as it does on the
@@ -261,6 +284,14 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
                 break;
             }
 
+            //
+            // Whatever cannot be read in a folder nothing opened is still there, and the user still
+            // sees why. A full pass comes across all of it by itself:
+            //
+            if (baseline is not null)
+                foreach (var (key, failure) in context.Manifest.PermanentFailures.Where(entry => !encounteredKeys.Contains(entry.Key)))
+                    progress.RecordStillUnreadable(key, failure);
+
             var sourceHash = BuildSourceHash(plannedFolders);
             if (!workedThrough)
                 return await this.PauseAsync(mailbox, progress, sourceHash, refreshMode, token);
@@ -281,19 +312,30 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             }
 
             var deletedMails = await this.ApplyRemovalsAsync(context, mailbox, plannedFolders, removals, runStartedUtc, token);
-            await ForgetVanishedFailuresAsync(context, encounteredKeys, token);
-            await ForgetVanishedAttemptsAsync(context, encounteredKeys, token);
+
+            //
+            // Only a full pass comes across every mail which belongs into the index. After a partial
+            // one, a mail which did not turn up may as well lie in a folder nothing opened:
+            //
+            if (baseline is null)
+            {
+                await ForgetVanishedFailuresAsync(context, encounteredKeys, token);
+                await ForgetVanishedAttemptsAsync(context, encounteredKeys, token);
+            }
 
             var completedUtc = DateTimeOffset.UtcNow;
             await context.IndexStore.CompleteMailboxSyncAsync(mailbox.Id, completedUtc, token);
             progress.LastSyncUtc = completedUtc;
 
             await progress.CompleteRunAsync(sourceHash, "mailbox sync finished", token);
+            this.KeepBaseline(mailbox.Id, baselineScope, baseline?.LastFullPassUtc ?? runStartedUtc, plannedFolders, progress);
             logger.LogInformation(
-                "Finished syncing mailbox '{MailboxId}'. RefreshMode={RefreshMode}, Folders={FolderCount}, Embedded={EmbeddedMails}, LinkedOrUnchanged={UnchangedMails}, PermanentlySkipped={PermanentlySkippedMails}, Failed={FailedMails}, RemovedLocations={RemovedLocations}, Deleted={DeletedMails}, SourceHashPrefix={SourceHashPrefix}.",
+                "Finished syncing mailbox '{MailboxId}'. RefreshMode={RefreshMode}, FullPass={IsFullPass}, Folders={FolderCount}, OpenedFolders={OpenedFolderCount}, Embedded={EmbeddedMails}, LinkedOrUnchanged={UnchangedMails}, PermanentlySkipped={PermanentlySkippedMails}, Failed={FailedMails}, RemovedLocations={RemovedLocations}, Deleted={DeletedMails}, SourceHashPrefix={SourceHashPrefix}.",
                 mailbox.Id,
                 refreshMode,
+                baseline is null,
                 plannedFolders.Count,
+                plannedFolders.Count(folder => !folder.IsUnchanged),
                 progress.IndexedDocuments,
                 progress.UnchangedDocuments,
                 progress.PermanentlySkippedDocuments,
@@ -367,7 +409,12 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     /// <summary>
     /// The first pass: finds out what there is to do in every folder, and settles all of it which needs no text.
     /// </summary>
-    private async Task<IReadOnlyList<PlannedFolder>> PlanFoldersAsync(IndexedRunContext context, DataSourceMailbox mailbox, ImapMailboxConnector connector, MailFolderSelection selection, IReadOnlyDictionary<string, MailFolderRecord> storedFolders, CancellationToken token)
+    /// <remarks>
+    /// How a folder stands is asked before the folder is opened. A mail which arrives in between is
+    /// then found by this run, and makes the next one open the folder once more without need, while
+    /// the other way round, it would stay unseen until the next full pass.
+    /// </remarks>
+    private async Task<IReadOnlyList<PlannedFolder>> PlanFoldersAsync(IndexedRunContext context, DataSourceMailbox mailbox, ImapMailboxConnector connector, MailFolderSelection selection, IReadOnlyDictionary<string, MailFolderRecord> storedFolders, MailboxBaseline? baseline, CancellationToken token)
     {
         var receivedSince = mailbox.MaxAge.GetReceivedSince(DateTimeOffset.UtcNow);
         var plannedFolders = new List<PlannedFolder>(selection.Folders.Count);
@@ -375,9 +422,16 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         {
             token.ThrowIfCancellationRequested();
 
-            var serverState = await connector.OpenFolderAsync(folder.FullName, token);
+            var stateBeforeOpening = folder.State ?? await connector.GetFolderStateAsync(folder.FullName, token);
             var storedFolder = storedFolders.GetValueOrDefault(folder.FullName);
             var storedLocations = await context.IndexStore.GetMailLocationsAsync(mailbox.Id, folder.FullName, token);
+            if (stateBeforeOpening is not null && storedFolder is not null && baseline?.FindUnchanged(folder, stateBeforeOpening, storedFolder) is { } folderBaseline)
+            {
+                plannedFolders.Add(new(folder, stateBeforeOpening, stateBeforeOpening, storedFolder, MailFolderSyncPlan.KeepAll(storedLocations), folderBaseline.IndexedMailCount, storedLocations.Count, true));
+                continue;
+            }
+
+            var serverState = await connector.OpenFolderAsync(folder.FullName, token);
             var indexedUids = await connector.SearchIndexedMailsAsync(MailFolderSelection.GetReceivedSince(folder, receivedSince), token);
             var plan = MailFolderSyncPlan.Create(storedFolder, storedLocations, serverState, indexedUids);
 
@@ -406,17 +460,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
                 await context.IndexStore.UpdateMailFlagsAsync(mailbox.Id, folder.FullName, MailFolderSyncPlan.GetChangedFlags(storedLocations, fetchedFlags), token);
             }
 
-            logger.LogDebug(
-                "Planned folder {FolderNumber}/{FolderCount} of mailbox '{MailboxId}'. New={NewMails}, Gone={GoneMails}, Kept={KeptMails}, ChecksFlags={ChecksFlags}.",
-                plannedFolders.Count + 1,
-                selection.Folders.Count,
-                mailbox.Id,
-                plan.NewUids.Count,
-                plan.GoneUids.Count,
-                plan.KeptUids.Count,
-                plan.ChecksFlags);
-
-            plannedFolders.Add(new(folder, serverState, storedAtStart, plan, indexedUids.Count, storedLocations.Count));
+            plannedFolders.Add(new(folder, stateBeforeOpening, serverState, storedAtStart, plan, indexedUids.Count, storedLocations.Count, false));
         }
 
         return plannedFolders;
@@ -428,6 +472,10 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     /// <returns>True when the folder is through, false when the run did its share of the work before.</returns>
     private async Task<bool> SyncNewMailsAsync(IndexedRunContext context, DataSourceMailbox mailbox, ImapMailboxConnector connector, PlannedFolder folder, DocumentRunProgress progress, ISet<string> encounteredKeys, CancellationToken token)
     {
+        // Nothing to do, and the index knows already how far it got here:
+        if (folder.IsUnchanged)
+            return true;
+
         if (folder.Plan.NewUids.Count > 0)
         {
             //

@@ -45,8 +45,8 @@ internal sealed class ScriptedImapServer
     /// One entry of the script.
     /// </summary>
     /// <param name="CommandStart">How the command begins, without its tag.</param>
-    /// <param name="GetLines">What the server answers, asked anew for every command.</param>
-    private sealed record ScriptedAnswer(string CommandStart, Func<IReadOnlyList<string>> GetLines);
+    /// <param name="GetLines">What the server answers, asked anew for every command, which it gets without its tag.</param>
+    private sealed record ScriptedAnswer(string CommandStart, Func<string, IReadOnlyList<string>> GetLines);
 
     /// <summary>
     /// The commands which arrived so far, without their tags.
@@ -58,11 +58,11 @@ internal sealed class ScriptedImapServer
     /// </summary>
     /// <param name="commandStart">How the command begins, without its tag, e.g., "STATUS INBOX".</param>
     /// <param name="lines">The lines of the answer, without line breaks. The last one is the result of the command, e.g., "NO Not now", unless it starts with an asterisk; the server then reports success on its own. A space at the end is left out, since a raw string literal cannot end with a quotation mark.</param>
-    public void Answer(string commandStart, params string[] lines) => this.Answer(commandStart, () => lines);
+    public void Answer(string commandStart, params string[] lines) => this.Answer(commandStart, _ => lines);
 
     /// <param name="commandStart">How the command begins, without its tag.</param>
-    /// <param name="getLines">Tells the lines of the answer each time the command arrives, as above.</param>
-    public void Answer(string commandStart, Func<IReadOnlyList<string>> getLines) => this.script.Insert(0, new(commandStart, getLines));
+    /// <param name="getLines">Tells the lines of the answer each time such a command arrives, as above. It gets the whole command, without its tag.</param>
+    public void Answer(string commandStart, Func<string, IReadOnlyList<string>> getLines) => this.script.Insert(0, new(commandStart, getLines));
 
     /// <summary>
     /// Forgets the commands which arrived so far, so that a test sees only the ones which follow.
@@ -106,7 +106,7 @@ internal sealed class ScriptedImapServer
             return;
         }
 
-        var lines = answer.GetLines().Select(answerLine => answerLine.TrimEnd()).ToList();
+        var lines = answer.GetLines(command).Select(answerLine => answerLine.TrimEnd()).ToList();
         var reportsSuccess = lines.Count is 0 || lines[^1].StartsWith('*');
         foreach (var untaggedLine in reportsSuccess ? lines : lines.SkipLast(1))
             this.Send(untaggedLine);
