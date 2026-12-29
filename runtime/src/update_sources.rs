@@ -303,7 +303,7 @@ mod tests {
         let sources: Vec<String> = updater_config.endpoints.into_iter().map(|url| UpdateSource(url).to_string()).collect();
 
         assert!(updater_config.require_signed_version);
-        assert_eq!(sources, ["github.com", "updates.mindworkai.org", "gitlab.com"]);
+        assert_eq!(sources, ["ai-studio-update.test"]);
     }
 
     #[test]
