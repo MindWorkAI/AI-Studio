@@ -41,7 +41,8 @@ namespace AIStudio.Tools.Services.Indexing;
 ///
 /// Starting AI Studio asks no server anything: the run at startup shows what the index holds. Logs
 /// name the mailbox by its id, never by a subject, an address, a folder, an attachment or what a
-/// server answered.
+/// server answered. The one exception is what the server says it can do, which the connector logs
+/// with every connection, cf. MailServerCapabilities.
 ///
 /// An organization may allow only its own mail servers, cf. MailServerPolicy. A mailbox on another
 /// server is then not even signed in to, and its index stays as it is.
@@ -150,7 +151,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             return IndexedRunOutcome.DONE;
         }
 
-        await using var connector = new ImapMailboxConnector();
+        await using var connector = new ImapMailboxConnector(logger);
         try
         {
             await connector.ConnectAsync(mailbox, password, policy, token);

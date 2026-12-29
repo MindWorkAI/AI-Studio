@@ -24,9 +24,10 @@ namespace AIStudio.Tools.Mail;
 /// the mailbox cannot carry the username and the password, cf. TryPrepareSignIn. AI Studio never
 /// switches to another encoding on its own: only the user chooses another one.<br/><br/>
 /// Before signing in, the caller has to make sure that no failed sign-in is on record for this
-/// mailbox. Whatever fails arrives as MailboxConnectionException with its failure code, and nothing
-/// here writes to the log: the answers of a server may name the user, so the caller logs the
-/// mailbox ID and the failure code instead.
+/// mailbox. Whatever fails arrives as MailboxConnectionException with its failure code. The answers of
+/// a server may name the user, so none of them goes into the log: the caller logs the mailbox ID and
+/// the failure code instead. The one exception is what the server says it can do, which every
+/// connection logs once, cf. LogCapabilities.
 /// </remarks>
 public sealed class ImapMailboxConnector : IAsyncDisposable
 {
@@ -86,7 +87,17 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         ParserOptions.Default.MaxHeaderLength = Math.Max(ParserOptions.Default.MaxHeaderLength, MAX_HEADER_FIELD_BYTES);
     }
 
-    private readonly ImapClient client = new()
+    private readonly ILogger logger;
+
+    private readonly ImapClient client;
+
+    /// <summary>
+    /// The folder the reading methods work in, cf. OpenFolderAsync.
+    /// </summary>
+    private IMailFolder? openFolder;
+
+    /// <param name="logger">The logger of whoever connects, which gets to know what the server can do.</param>
+    public ImapMailboxConnector(ILogger logger) : this(logger, new ImapClient
     {
         Timeout = (int)COMMAND_TIMEOUT.TotalMilliseconds,
 
@@ -96,12 +107,24 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         // which is common inside a Flatpak and outside the company network.
         //
         CheckCertificateRevocation = false,
-    };
+    })
+    {
+    }
 
     /// <summary>
-    /// The folder the reading methods work in, cf. OpenFolderAsync.
+    /// Works with a client which a test connected to a server of its own.
     /// </summary>
-    private IMailFolder? openFolder;
+    /// <remarks>
+    /// Only for tests: the app always connects by itself, and never without encryption, cf.
+    /// TryGetSocketOptions.
+    /// </remarks>
+    /// <param name="logger">The logger which gets to know what the server can do.</param>
+    /// <param name="client">The client, connected but not signed in.</param>
+    internal ImapMailboxConnector(ILogger logger, ImapClient client)
+    {
+        this.logger = logger;
+        this.client = client;
+    }
 
     /// <summary>
     /// Whether the server tells which mails changed since a point it handed out before (CONDSTORE).
@@ -125,32 +148,28 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         if (!policy.IsAllowed(mailbox.Host))
             throw new MailboxConnectionException(MailboxConnectionFailure.SERVER_NOT_ALLOWED, "The organization allows only its own mail servers, and the server of this mailbox is none of them.");
 
-        this.client.ServerCertificateValidationCallback = ExternalHttpClientTimeout.CreateServerCertificateValidationCallback(idnHost, ExternalHttpTrustPolicy.ALLOW_CUSTOM_ROOTS_WHEN_HOST_WHITELISTED);
+        // Only the client of a test is connected already, cf. the internal constructor:
+        if (!this.client.IsConnected)
+            await this.ConnectToServerAsync(idnHost, mailbox.Port, socketOptions, token);
+
+        var capabilitiesBeforeSignIn = MailServerCapabilities.Read(this.client.Capabilities);
+        var isSignedIn = false;
         try
         {
-            await this.client.ConnectAsync(idnHost, mailbox.Port, socketOptions, token);
-        }
-        catch (NotSupportedException e)
-        {
-            // Thrown when the server does not offer STARTTLS. The connection never goes on without it:
-            throw new MailboxConnectionException(MailboxConnectionFailure.TLS_FAILED, "The IMAP server does not offer STARTTLS.", e);
-        }
-        catch (Exception e) when (Classify(e, token) is { } failure)
-        {
-            throw new MailboxConnectionException(failure, $"Connecting to the IMAP server failed: {failure}.", e);
-        }
+            var offersPlain = this.client.AuthenticationMechanisms.Contains(PLAIN_MECHANISM);
+            if (!TryPrepareSignIn(passwordEncoding, mailbox.Username, password, offersPlain, out var preparedUsername, out var preparedPassword))
+                throw new MailboxConnectionException(MailboxConnectionFailure.UNSUITABLE_ENCODING, "The encoding of the mailbox cannot carry the username and the password to this IMAP server.");
 
-        var offersPlain = this.client.AuthenticationMechanisms.Contains(PLAIN_MECHANISM);
-        if (!TryPrepareSignIn(passwordEncoding, mailbox.Username, password, offersPlain, out var preparedUsername, out var preparedPassword))
-            throw new MailboxConnectionException(MailboxConnectionFailure.UNSUITABLE_ENCODING, "The encoding of the mailbox cannot carry the username and the password to this IMAP server.");
-
-        try
-        {
             await this.SignInAsync(textEncoding, preparedUsername, preparedPassword, offersPlain, token);
+            isSignedIn = true;
         }
         catch (Exception e) when (Classify(e, token) is { } failure)
         {
             throw new MailboxConnectionException(failure, $"Signing in to the IMAP server failed: {failure}.", e);
+        }
+        finally
+        {
+            this.LogCapabilities(mailbox.Id, isSignedIn, isSignedIn ? MailServerCapabilities.Read(this.client.Capabilities) : capabilitiesBeforeSignIn);
         }
     }
 
@@ -492,6 +511,50 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         var entity = await this.GetOpenFolder().GetBodyPartAsync(uid, part, token);
         return entity is TextPart textPart ? textPart.Text : null;
     }
+
+    /// <summary>
+    /// Opens the encrypted connection to the server, without signing in.
+    /// </summary>
+    private async Task ConnectToServerAsync(string idnHost, int port, SecureSocketOptions socketOptions, CancellationToken token)
+    {
+        this.client.ServerCertificateValidationCallback = ExternalHttpClientTimeout.CreateServerCertificateValidationCallback(idnHost, ExternalHttpTrustPolicy.ALLOW_CUSTOM_ROOTS_WHEN_HOST_WHITELISTED);
+        try
+        {
+            await this.client.ConnectAsync(idnHost, port, socketOptions, token);
+        }
+        catch (NotSupportedException e)
+        {
+            // Thrown when the server does not offer STARTTLS. The connection never goes on without it:
+            throw new MailboxConnectionException(MailboxConnectionFailure.TLS_FAILED, "The IMAP server does not offer STARTTLS.", e);
+        }
+        catch (Exception e) when (Classify(e, token) is { } failure)
+        {
+            throw new MailboxConnectionException(failure, $"Connecting to the IMAP server failed: {failure}.", e);
+        }
+    }
+
+    /// <summary>
+    /// Writes into the log what the server can do, once per connection.
+    /// </summary>
+    /// <remarks>
+    /// On the level Info, so the line is there in a release as well: it tells the support which way a
+    /// mailbox is synced, and an organization what its own mail server offers. Many servers name
+    /// everything only after the sign-in. When that failed, the list from before it often says why,
+    /// e.g., with LOGINDISABLED or without AUTH=PLAIN.
+    /// </remarks>
+    /// <param name="mailboxId">The ID of the mailbox.</param>
+    /// <param name="isSignedIn">Whether the sign-in succeeded.</param>
+    /// <param name="capabilities">What the server offers.</param>
+    private void LogCapabilities(string mailboxId, bool isSignedIn, MailServerCapabilities capabilities) => this.logger.LogInformation(
+        "The mail server of mailbox '{MailboxId}' offers {Moment}: IDLE={SupportsIdle}, NOTIFY={SupportsNotify}, CONDSTORE={SupportsChangeTracking}, LIST-STATUS={SupportsListStatus}, UNSELECT={SupportsUnselect}. All capabilities: {Capabilities}.",
+        mailboxId,
+        isSignedIn ? "after the sign-in" : "before the sign-in, which did not succeed",
+        capabilities.SupportsIdle,
+        capabilities.SupportsNotify,
+        capabilities.SupportsChangeTracking,
+        capabilities.SupportsListStatus,
+        capabilities.SupportsUnselect,
+        capabilities.NamesText);
 
     /// <summary>
     /// Prepares the username and the password for one sign-in in the encoding of the mailbox, cf. MailServerPolicy.GetPasswordEncoding.

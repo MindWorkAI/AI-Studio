@@ -574,7 +574,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
             var mailbox = this.CreateDataSource();
             var policy = MailServerPolicy.Read(this.SettingsManager);
             using var timeout = new CancellationTokenSource(CONNECTION_TEST_TIMEOUT);
-            await using var connector = new ImapMailboxConnector();
+            await using var connector = new ImapMailboxConnector(this.Logger);
             await connector.ConnectAsync(mailbox, settings.Password, policy, timeout.Token);
             this.dataPasswordEncoding = policy.GetPasswordEncoding(mailbox);
             this.serverFolders = await connector.GetFoldersAsync(timeout.Token);
@@ -614,7 +614,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
         try
         {
             using var timeout = new CancellationTokenSource(CONNECTION_TEST_TIMEOUT);
-            await using var connector = new ImapMailboxConnector();
+            await using var connector = new ImapMailboxConnector(this.Logger);
             await connector.ConnectAsync(this.CreateDataSource(), settings.Password, MailServerPolicy.Read(this.SettingsManager), timeout.Token);
             var createdFolder = await connector.CreateFolderAsync(parentFullName, name, timeout.Token);
 

@@ -1,0 +1,134 @@
+using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Mail;
+
+using MailKit.Net.Imap;
+
+using Microsoft.Extensions.Logging;
+
+namespace AIStudio.Tests.Tools.Mail;
+
+/// <summary>
+/// Checks what the log says about the abilities of a mail server.
+/// </summary>
+/// <remarks>
+/// The line is what the support asks a user for when a mailbox is synced slowly or not at all, so it
+/// has to be there with every connection, a failed sign-in included. The names in it come from the
+/// server, and the log must stay free of whatever else a server writes.
+/// </remarks>
+[TestFixture]
+public sealed class MailServerCapabilitiesTests
+{
+    private const string MAILBOX_ID = "2c5e8f1a-7b3d-4e9c-8a6f-1d2b3c4d5e6f";
+
+    private const string USERNAME = "erika.musterfrau@example.org";
+
+    private const string PASSWORD = "correct horse battery staple";
+
+    private static readonly DataSourceMailbox MAILBOX = new()
+    {
+        Id = MAILBOX_ID,
+        Host = "imap.example.org",
+        Username = USERNAME,
+    };
+
+    [Test]
+    public async Task EveryConnectionLogsOnceWhatTheServerOffersAfterTheSignIn()
+    {
+        var server = new ScriptedImapServer("IMAP4rev1 SASL-IR AUTH=PLAIN IDLE", "IMAP4rev1 SASL-IR AUTH=PLAIN IDLE NAMESPACE UNSELECT LIST-STATUS LIST-EXTENDED X-SOMETHING-NEW");
+        var log = new LogRecorder();
+
+        await using var connector = new ImapMailboxConnector(log, await server.ConnectAsync());
+        await connector.ConnectAsync(MAILBOX, PASSWORD, MailServerPolicy.ANY_SERVER, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(log.Entries, Has.Count.EqualTo(1));
+            Assert.That(log.Entries[0].Level, Is.EqualTo(LogLevel.Information), "A release writes nothing below Info, and the support needs the line from users.");
+            Assert.That(log.Entries[0].Message, Is.EqualTo($"The mail server of mailbox '{MAILBOX_ID}' offers after the sign-in: IDLE=True, NOTIFY=False, CONDSTORE=False, LIST-STATUS=True, UNSELECT=True. All capabilities: AUTH=PLAIN, IDLE, IMAP4rev1, LIST-EXTENDED, LIST-STATUS, NAMESPACE, SASL-IR, UNSELECT, X-SOMETHING-NEW."));
+        }
+    }
+
+    [Test]
+    public async Task ARefusedSignInLogsWhatTheServerOfferedBefore()
+    {
+        var server = new ScriptedImapServer("IMAP4rev1 SASL-IR AUTH=NTLM AUTH=PLAIN");
+        server.Answer("AUTHENTICATE PLAIN", $"NO [AUTHENTICATIONFAILED] {USERNAME} is not allowed to sign in");
+        var log = new LogRecorder();
+
+        await using var connector = new ImapMailboxConnector(log, await server.ConnectAsync());
+        var exception = await Assert.ThrowsAsync<MailboxConnectionException>(() => connector.ConnectAsync(MAILBOX, PASSWORD, MailServerPolicy.ANY_SERVER, CancellationToken.None));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception?.Failure, Is.EqualTo(MailboxConnectionFailure.AUTHENTICATION_FAILED));
+            Assert.That(server.Commands.Count(command => command.StartsWith("AUTHENTICATE", StringComparison.Ordinal) || command.StartsWith("LOGIN", StringComparison.Ordinal)), Is.EqualTo(1), "Every further attempt brings the account closer to being locked.");
+            Assert.That(log.Entries, Has.Count.EqualTo(1));
+            Assert.That(log.Entries[0].Message, Does.Contain("before the sign-in, which did not succeed").And.Contain("AUTH=NTLM, AUTH=PLAIN"));
+            Assert.That(log.Entries[0].Message, Does.Not.Contain("erika").IgnoreCase, "The answer of a server may name the user.");
+        }
+    }
+
+    [Test]
+    public async Task AServerWithoutAWayToSignInLogsWhatItOffers()
+    {
+        var server = new ScriptedImapServer("IMAP4rev1 AUTH=NTLM AUTH=GSSAPI LOGINDISABLED");
+        var log = new LogRecorder();
+
+        await using var connector = new ImapMailboxConnector(log, await server.ConnectAsync());
+        var exception = await Assert.ThrowsAsync<MailboxConnectionException>(() => connector.ConnectAsync(MAILBOX, PASSWORD, MailServerPolicy.ANY_SERVER, CancellationToken.None));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception?.Failure, Is.EqualTo(MailboxConnectionFailure.SERVER_ERROR));
+            Assert.That(server.Commands, Is.Empty, "Nothing is sent to a server which takes no password.");
+            Assert.That(log.Entries, Has.Count.EqualTo(1));
+            Assert.That(log.Entries[0].Message, Does.Contain("AUTH=GSSAPI, AUTH=NTLM, IMAP4rev1, LOGINDISABLED"), "This list is the reason why the sign-in is impossible.");
+        }
+    }
+
+    [Test]
+    public void NamesWhichLookLikeNoCapabilityAreOnlyCounted()
+    {
+        var capabilities = MailServerCapabilities.Read(new ImapCapabilities([ImapCapability.Idle],
+        [
+            "IDLE",
+            "idle",
+            "LITERAL+",
+            "I18NLEVEL=1",
+            "X_VENDOR",
+            "X-HOST=imap.example.org",
+            "IMAPSIEVE=sieve://sieve.example.org:4190",
+            "X-USER=erika@example.org",
+            "X-LINE\r\n2026-12-29 forged entry",
+            "X-GRÜẞE",
+            new string('X', MailServerCapabilities.MAX_NAME_LENGTH + 1),
+        ]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(capabilities.SupportsIdle, Is.True);
+            Assert.That(capabilities.Names, Is.EqualTo(new[] { "I18NLEVEL=1", "IDLE", "LITERAL+", "X_VENDOR" }));
+            Assert.That(capabilities.OmittedNames, Is.EqualTo(6));
+            Assert.That(capabilities.NamesText, Is.EqualTo("I18NLEVEL=1, IDLE, LITERAL+, X_VENDOR (and 6 not shown)"));
+        }
+    }
+
+    [Test]
+    public void AServerCannotFillTheLog()
+    {
+        var names = Enumerable.Range(0, 5_000).Select(number => $"X-{number}");
+        var capabilities = MailServerCapabilities.Read(new ImapCapabilities([], names));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(capabilities.Names, Has.Count.EqualTo(MailServerCapabilities.MAX_NAMES));
+            Assert.That(capabilities.OmittedNames, Is.EqualTo(5_000 - MailServerCapabilities.MAX_NAMES));
+        }
+    }
+
+    [Test]
+    public void AServerWhichNamesNothingIsSaidToOfferNothing()
+    {
+        Assert.That(MailServerCapabilities.Read(new ImapCapabilities([])).NamesText, Is.EqualTo("none"));
+    }
+}
