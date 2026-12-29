@@ -24,9 +24,10 @@ namespace AIStudio.Tools.Mail;
 /// the mailbox cannot carry the username and the password, cf. TryPrepareSignIn. AI Studio never
 /// switches to another encoding on its own: only the user chooses another one.<br/><br/>
 /// Before signing in, the caller has to make sure that no failed sign-in is on record for this
-/// mailbox. Whatever fails arrives as MailboxConnectionException with its failure code, and nothing
-/// here writes to the log: the answers of a server may name the user, so the caller logs the
-/// mailbox ID and the failure code instead.
+/// mailbox. Whatever fails arrives as MailboxConnectionException with its failure code. The answers of
+/// a server may name the user, so none of them goes into the log: the caller logs the mailbox ID and
+/// the failure code instead. The one exception is what the server says it can do, cf.
+/// MailServerCapabilitiesLog.
 /// </remarks>
 public sealed class ImapMailboxConnector : IAsyncDisposable
 {
@@ -58,6 +59,12 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     private const string PLAIN_MECHANISM = "PLAIN";
 
     /// <summary>
+    /// What a server is asked to tell a MailFolderState. The IMAP client leaves out HIGHESTMODSEQ for
+    /// a server without CONDSTORE, which would answer it with an error.
+    /// </summary>
+    private const StatusItems FOLDER_STATE_ITEMS = StatusItems.UidValidity | StatusItems.UidNext | StatusItems.HighestModSeq | StatusItems.Count | StatusItems.Unread;
+
+    /// <summary>
     /// The IMAP section of the text of a mail, i.e., everything below its header.
     /// </summary>
     private const string TEXT_SECTION = "TEXT";
@@ -86,7 +93,17 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         ParserOptions.Default.MaxHeaderLength = Math.Max(ParserOptions.Default.MaxHeaderLength, MAX_HEADER_FIELD_BYTES);
     }
 
-    private readonly ImapClient client = new()
+    private readonly MailServerCapabilitiesLog capabilitiesLog;
+
+    private readonly ImapClient client;
+
+    /// <summary>
+    /// The folder the reading methods work in, cf. OpenFolderAsync.
+    /// </summary>
+    private IMailFolder? openFolder;
+
+    /// <param name="capabilitiesLog">Gets to know what the server can do. Whoever connects again and again keeps one of them, since it knows what the log says already.</param>
+    internal ImapMailboxConnector(MailServerCapabilitiesLog capabilitiesLog) : this(capabilitiesLog, new ImapClient
     {
         Timeout = (int)COMMAND_TIMEOUT.TotalMilliseconds,
 
@@ -96,12 +113,24 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         // which is common inside a Flatpak and outside the company network.
         //
         CheckCertificateRevocation = false,
-    };
+    })
+    {
+    }
 
     /// <summary>
-    /// The folder the reading methods work in, cf. OpenFolderAsync.
+    /// Works with a client which a test connected to a server of its own.
     /// </summary>
-    private IMailFolder? openFolder;
+    /// <remarks>
+    /// Only for tests: the app always connects by itself, and never without encryption, cf.
+    /// TryGetSocketOptions.
+    /// </remarks>
+    /// <param name="capabilitiesLog">Gets to know what the server can do.</param>
+    /// <param name="client">The client, connected but not signed in.</param>
+    internal ImapMailboxConnector(MailServerCapabilitiesLog capabilitiesLog, ImapClient client)
+    {
+        this.capabilitiesLog = capabilitiesLog;
+        this.client = client;
+    }
 
     /// <summary>
     /// Whether the server tells which mails changed since a point it handed out before (CONDSTORE).
@@ -125,50 +154,73 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         if (!policy.IsAllowed(mailbox.Host))
             throw new MailboxConnectionException(MailboxConnectionFailure.SERVER_NOT_ALLOWED, "The organization allows only its own mail servers, and the server of this mailbox is none of them.");
 
-        this.client.ServerCertificateValidationCallback = ExternalHttpClientTimeout.CreateServerCertificateValidationCallback(idnHost, ExternalHttpTrustPolicy.ALLOW_CUSTOM_ROOTS_WHEN_HOST_WHITELISTED);
+        // Only the client of a test is connected already, cf. the internal constructor:
+        if (!this.client.IsConnected)
+            await this.ConnectToServerAsync(idnHost, mailbox.Port, socketOptions, token);
+
+        var capabilitiesBeforeSignIn = MailServerCapabilities.Read(this.client.Capabilities);
+        var isSignedIn = false;
         try
         {
-            await this.client.ConnectAsync(idnHost, mailbox.Port, socketOptions, token);
-        }
-        catch (NotSupportedException e)
-        {
-            // Thrown when the server does not offer STARTTLS. The connection never goes on without it:
-            throw new MailboxConnectionException(MailboxConnectionFailure.TLS_FAILED, "The IMAP server does not offer STARTTLS.", e);
-        }
-        catch (Exception e) when (Classify(e, token) is { } failure)
-        {
-            throw new MailboxConnectionException(failure, $"Connecting to the IMAP server failed: {failure}.", e);
-        }
+            var offersPlain = this.client.AuthenticationMechanisms.Contains(PLAIN_MECHANISM);
+            if (!TryPrepareSignIn(passwordEncoding, mailbox.Username, password, offersPlain, out var preparedUsername, out var preparedPassword))
+                throw new MailboxConnectionException(MailboxConnectionFailure.UNSUITABLE_ENCODING, "The encoding of the mailbox cannot carry the username and the password to this IMAP server.");
 
-        var offersPlain = this.client.AuthenticationMechanisms.Contains(PLAIN_MECHANISM);
-        if (!TryPrepareSignIn(passwordEncoding, mailbox.Username, password, offersPlain, out var preparedUsername, out var preparedPassword))
-            throw new MailboxConnectionException(MailboxConnectionFailure.UNSUITABLE_ENCODING, "The encoding of the mailbox cannot carry the username and the password to this IMAP server.");
-
-        try
-        {
             await this.SignInAsync(textEncoding, preparedUsername, preparedPassword, offersPlain, token);
+            isSignedIn = true;
         }
         catch (Exception e) when (Classify(e, token) is { } failure)
         {
             throw new MailboxConnectionException(failure, $"Signing in to the IMAP server failed: {failure}.", e);
+        }
+        finally
+        {
+            this.capabilitiesLog.Write(mailbox.Id, isSignedIn, isSignedIn ? MailServerCapabilities.Read(this.client.Capabilities) : capabilitiesBeforeSignIn);
         }
     }
 
     /// <summary>
     /// Lists all folders of the mailbox, ordered by their full names.
     /// </summary>
+    /// <remarks>
+    /// A server with LIST-STATUS tells within the one answer how every folder stands. For any other
+    /// one, the IMAP client would ask about each folder in turn, those included which the caller has
+    /// no use for, and fail as a whole at the first folder the server refuses to talk about. So the
+    /// states stay unknown then, and the caller asks about the folders it needs, cf.
+    /// GetFolderStateAsync.
+    /// </remarks>
+    /// <param name="withStates">Whether to ask how the folders stand as well.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The folders, each with its state where the server told it.</returns>
     /// <exception cref="MailboxConnectionException">The server could not list the folders.</exception>
-    public async Task<IReadOnlyList<MailServerFolder>> GetFoldersAsync(CancellationToken token)
+    public async Task<IReadOnlyList<MailServerFolder>> GetFoldersAsync(bool withStates, CancellationToken token)
     {
         try
         {
             var folders = new Dictionary<string, MailServerFolder>(StringComparer.Ordinal);
+            var listsStates = withStates && this.client.Capabilities.Contains(ImapCapability.ListStatus);
             foreach (var folderNamespace in this.client.PersonalNamespaces)
             {
-                foreach (var folder in await this.client.GetFoldersAsync(folderNamespace, StatusItems.None, false, token))
+                IList<IMailFolder> listedFolders;
+                try
                 {
+                    listedFolders = await this.client.GetFoldersAsync(folderNamespace, listsStates ? FOLDER_STATE_ITEMS : StatusItems.None, false, token);
+                }
+                catch (ImapCommandException) when (listsStates)
+                {
+                    // The server offers LIST-STATUS, yet refuses the command. The folders matter more than their states:
+                    listsStates = false;
+                    listedFolders = await this.client.GetFoldersAsync(folderNamespace, StatusItems.None, false, token);
+                }
+
+                foreach (var folder in listedFolders)
+                {
+                    //
+                    // The client keeps what it once learned about a folder. Only a list which carries
+                    // the states makes them the current ones:
+                    //
                     if (!folder.Attributes.HasFlag(FolderAttributes.NonExistent))
-                        folders.TryAdd(folder.FullName, ToServerFolder(folder));
+                        folders.TryAdd(folder.FullName, ToServerFolder(folder) with { State = listsStates ? this.ReadToldState(folder) : null });
                 }
             }
 
@@ -181,6 +233,27 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         catch (Exception e) when (Classify(e, token) is { } failure)
         {
             throw new MailboxConnectionException(failure, $"Listing the folders failed: {failure}.", e);
+        }
+    }
+
+    /// <summary>
+    /// Asks how a folder stands, without opening it (STATUS).
+    /// </summary>
+    /// <param name="folderPath">The full path of the folder. It must not be the open one, since a server need not answer about that.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>How the folder stands, or null when the server did not tell its UIDVALIDITY.</returns>
+    /// <exception cref="MailboxConnectionException">The server did not answer about the folder.</exception>
+    public async Task<MailFolderState?> GetFolderStateAsync(string folderPath, CancellationToken token)
+    {
+        try
+        {
+            var folder = await this.client.GetFolderAsync(folderPath, token);
+            await folder.StatusAsync(FOLDER_STATE_ITEMS, token);
+            return this.ReadToldState(folder);
+        }
+        catch (Exception e) when (Classify(e, token) is { } failure)
+        {
+            throw new MailboxConnectionException(failure, $"Asking about a folder failed: {failure}.", e);
         }
     }
 
@@ -222,8 +295,9 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// </summary>
     /// <remarks>
     /// The folder is opened read-only (EXAMINE), so nothing fetched from it can mark a mail as read,
-    /// whatever the server makes of the request. The unread count comes from STATUS, which is asked
-    /// before the folder is opened: a server need not answer STATUS for the folder which is open.
+    /// whatever the server makes of the request. Opening a folder does not tell how many of its mails
+    /// are unread. That number is the one the server told last, so ask for it beforehand, cf.
+    /// GetFoldersAsync and GetFolderStateAsync: a server need not answer STATUS for the open folder.
     /// </remarks>
     /// <param name="folderPath">The full path of the folder.</param>
     /// <param name="token">The cancellation token.</param>
@@ -234,14 +308,10 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         try
         {
             var folder = await this.client.GetFolderAsync(folderPath, token);
-            await folder.StatusAsync(StatusItems.Unread, token);
-            var unseenCount = folder.Unread;
-
             await folder.OpenAsync(FolderAccess.ReadOnly, token);
             this.openFolder = folder;
 
-            var highestModSeq = this.SupportsChangeTracking && folder.HighestModSeq > 0 ? (long)folder.HighestModSeq : (long?)null;
-            return new(folder.UidValidity, folder.UidNext?.Id, highestModSeq, folder.Count, unseenCount);
+            return this.ReadState(folder);
         }
         catch (Exception e) when (Classify(e, token) is { } failure)
         {
@@ -444,6 +514,23 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         return MailFolderSpecialUse.NONE;
     }
 
+    /// <summary>
+    /// Reads the state the server told of a folder, once it was asked for.
+    /// </summary>
+    /// <remarks>
+    /// Zero is no UIDVALIDITY, so it means that the server left the folder out of its answer. With
+    /// LIST-STATUS, it may do so without an error, e.g., for a folder which cannot hold mails.
+    /// </remarks>
+    /// <returns>The state, or null when the server did not tell it.</returns>
+    private MailFolderState? ReadToldState(IMailFolder folder) => folder.UidValidity is 0 ? null : this.ReadState(folder);
+
+    private MailFolderState ReadState(IMailFolder folder) => new(
+        folder.UidValidity,
+        folder.UidNext is { IsValid: true } uidNext ? uidNext.Id : null,
+        this.SupportsChangeTracking && folder.HighestModSeq > 0 ? (long)folder.HighestModSeq : null,
+        folder.Count,
+        folder.Unread);
+
     private IMailFolder GetOpenFolder() => this.openFolder is { IsOpen: true } folder
         ? folder
         : throw new InvalidOperationException("No folder is open. Call OpenFolderAsync first.");
@@ -491,6 +578,27 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
 
         var entity = await this.GetOpenFolder().GetBodyPartAsync(uid, part, token);
         return entity is TextPart textPart ? textPart.Text : null;
+    }
+
+    /// <summary>
+    /// Opens the encrypted connection to the server, without signing in.
+    /// </summary>
+    private async Task ConnectToServerAsync(string idnHost, int port, SecureSocketOptions socketOptions, CancellationToken token)
+    {
+        this.client.ServerCertificateValidationCallback = ExternalHttpClientTimeout.CreateServerCertificateValidationCallback(idnHost, ExternalHttpTrustPolicy.ALLOW_CUSTOM_ROOTS_WHEN_HOST_WHITELISTED);
+        try
+        {
+            await this.client.ConnectAsync(idnHost, port, socketOptions, token);
+        }
+        catch (NotSupportedException e)
+        {
+            // Thrown when the server does not offer STARTTLS. The connection never goes on without it:
+            throw new MailboxConnectionException(MailboxConnectionFailure.TLS_FAILED, "The IMAP server does not offer STARTTLS.", e);
+        }
+        catch (Exception e) when (Classify(e, token) is { } failure)
+        {
+            throw new MailboxConnectionException(failure, $"Connecting to the IMAP server failed: {failure}.", e);
+        }
     }
 
     /// <summary>

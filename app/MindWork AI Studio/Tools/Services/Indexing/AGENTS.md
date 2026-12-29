@@ -179,6 +179,26 @@ Rules which are easy to break:
   data source selection that a run got through the whole data source (`IsIndexAwaitingRebuild`). Files pass
   `null` to `PauseRunAsync`, so a folder stays out of the selection until its first indexing or its rebuild is
   complete. The mailbox passes its hash, since every mail it indexed can be searched right away.
+- **A mailbox sync opens only the folders which changed.** Before it opens anything, a run asks how each folder
+  stands and compares that with `MailboxBaseline`, what the last run was told. A folder which stands the same stays
+  closed, unless the run is a full pass: the first one after a start, one about every hour
+  (`MailboxBaseline.FULL_PASS_INTERVAL`), and every one the user asks for. A partial pass comes across only the
+  mails of the folders it opened, so never conclude there that a mail is gone because it did not turn up; only the
+  list of the folders is complete in every run. Keep in the baseline what the server told before the folder was
+  opened, never what it told while opening it: a mail which arrives in between would stay unseen until the next
+  full pass. Only a run which got through everything, without a failed mail, leaves a baseline. A setting which
+  decides which mails belong into the index goes into `MailboxBaselineScope`, so that changing it brings a full pass.
+- **A mail server is asked what it can do, never who runs it.** Whatever depends on the server follows from the
+  capabilities it names after the sign-in, not from its provider, and works without each of them.
+  `MailServerCapabilitiesLog` writes them on the level Info, so that users can send the line to the support: first
+  what matters for a mailbox, in words for somebody who does not know IMAP (`MailServerCapabilities.Explanation`),
+  then all names. The line comes with the first connection after a start, with every sync and connection test the
+  user asks for (`Repeat`), and when the server says something else than before, but never with every connection.
+  Keep its words true when AI Studio starts to use a capability. The names are the only text of a server which goes
+  into the log; otherwise, a line names the mailbox by its id, and a folder by its number in the run.
+- **Test a sync with `ScriptedMailbox`, never with an account.** It is a mailbox with folders and mails on a
+  `ScriptedImapServer`, which speaks IMAP with the real client in memory. `MailboxSyncTests` syncs one several
+  times, changes it in between, and checks what each run asked the server.
 - **Every run passes the pause.** A backup pauses the indexing with `PauseIndexingAsync` while it copies the
   stores. Runs wait for the end of a pause in `ProcessDataSourceRunAsync`, in front of the run gate, so start
   every run there. A run which starts any other way writes to the stores while they are copied, and the backup
