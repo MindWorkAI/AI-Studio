@@ -45,17 +45,20 @@ internal sealed partial class MailboxIndexer
     /// <param name="lastFullPassUtc">When the last run which opened every folder started.</param>
     /// <param name="plannedFolders">All folders of the mailbox.</param>
     /// <param name="progress">What became of the mails.</param>
-    private void KeepBaseline(string mailboxId, MailboxBaselineScope scope, DateTimeOffset lastFullPassUtc, IReadOnlyList<PlannedFolder> plannedFolders, DocumentRunProgress progress)
+    /// <returns>The baseline, or null when the run left none.</returns>
+    private MailboxBaseline? KeepBaseline(string mailboxId, MailboxBaselineScope scope, DateTimeOffset lastFullPassUtc, IReadOnlyList<PlannedFolder> plannedFolders, DocumentRunProgress progress)
     {
         if (progress.FailedDocuments > 0)
-            return;
+            return null;
 
         var folders = new Dictionary<string, MailFolderBaseline>(plannedFolders.Count, StringComparer.Ordinal);
         foreach (var folder in plannedFolders)
             if (folder.StateBeforeOpening is { } state)
                 folders[folder.Folder.FullName] = new(state, folder.IndexedUidCount);
 
-        this.baselines[mailboxId] = new(scope, lastFullPassUtc, folders);
+        var baseline = new MailboxBaseline(scope, lastFullPassUtc, folders);
+        this.baselines[mailboxId] = baseline;
+        return baseline;
     }
 
     /// <summary>

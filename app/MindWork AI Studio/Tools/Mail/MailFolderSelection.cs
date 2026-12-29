@@ -55,6 +55,18 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
     }
 
     /// <summary>
+    /// Picks the folder whose changes matter most, since a server announces those of a single folder only.
+    /// </summary>
+    /// <remarks>
+    /// New mails arrive in the inbox. In a mailbox which is limited to a root folder, that one counts,
+    /// although the sent mails and the drafts come before it.
+    /// </remarks>
+    /// <param name="rootFolder">The full name of the root folder. Empty for the whole mailbox.</param>
+    /// <returns>The folder, or null when the sync works through none.</returns>
+    public MailServerFolder? FindFolderToWatch(string rootFolder) =>
+        this.Folders.FirstOrDefault(folder => IsRootFolder(folder, rootFolder)) ?? this.Folders.FirstOrDefault();
+
+    /// <summary>
     /// From which day on the mails of a folder belong into the index.
     /// </summary>
     /// <remarks>

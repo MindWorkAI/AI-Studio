@@ -415,9 +415,12 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     /// <exception cref="MailboxConnectionException">The connection broke, or the server did not answer.</exception>
     public async Task<bool> WaitForChangesAsync(string folderPath, MailFolderState? knownState, TimeSpan duration, CancellationToken stopToken)
     {
-        var state = await this.OpenFolderAsync(folderPath, CancellationToken.None);
         try
         {
+            // Should it still be open, opening it again would tell nothing new:
+            await this.CloseOpenFolderAsync(CancellationToken.None);
+
+            var state = await this.OpenFolderAsync(folderPath, CancellationToken.None);
             var hasChanged = IsAnotherMailCount(state, knownState) || await this.WaitForAnnouncementAsync(duration, stopToken);
             await this.CloseOpenFolderAsync(CancellationToken.None);
             return hasChanged;

@@ -6,7 +6,7 @@ namespace AIStudio.Tools.Services.Indexing;
 /// What a run leaves to the MailboxWatch which takes over its connection.
 /// </summary>
 /// <param name="Mailbox">The settings of the mailbox during the run.</param>
-/// <param name="FolderPath">The folder whose changes the server announces, the first one the sync works through: the inbox, or the folder the mailbox is limited to.</param>
+/// <param name="FolderPath">The folder whose changes the server announces, cf. MailFolderSelection.FindFolderToWatch: the inbox, or the folder the mailbox is limited to.</param>
 /// <param name="Baseline">How the folders stood, or null when the run left something undone. Then the watch only keeps the connection for the next run, since every folder would look changed.</param>
 /// <param name="ComparedUtc">When the run asked the server how all folders stand.</param>
 /// <param name="HasMoreToDo">Whether the run was one step of several, so that the next one follows by itself.</param>

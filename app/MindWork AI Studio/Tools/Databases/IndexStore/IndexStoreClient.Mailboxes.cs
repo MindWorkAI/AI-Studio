@@ -118,8 +118,8 @@ public abstract partial class IndexStoreClient
     /// </summary>
     /// <remarks>
     /// A moved mail disappears from one folder before it shows up in the other one, maybe only in
-    /// the next run. Asking with the start of the current run therefore leaves out every mail
-    /// which became an orphan during that run, and those get one more run to be found again.
+    /// the next run. Asking with a time before the start of the current run therefore gives a mail
+    /// which became an orphan only just some more time to be found again.
     /// </remarks>
     /// <param name="dataSourceId">The mailbox.</param>
     /// <param name="orphanedBefore">Only mails orphaned before this point in time.</param>
