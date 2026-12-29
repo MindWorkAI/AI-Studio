@@ -43,8 +43,8 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     public const long MAX_TEXT_PART_BYTES = 4 * 1024 * 1024;
 
     /// <summary>
-    /// The longest single header field which is read, in bytes. MimeKit reads 16 KB by default, and the
-    /// IMAP client hands over a mail with a longer one with an empty header block. A mail to a few
+    /// The longest single header field which is read, in bytes. MimeKit reads 32 KB by default, and the
+    /// IMAP client hands over a mail with a longer one with an empty header block. A mail to several
     /// hundred people has such a To field, and so has a long thread its References field.
     /// </summary>
     internal const int MAX_HEADER_FIELD_BYTES = 1024 * 1024;
