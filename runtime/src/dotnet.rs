@@ -369,6 +369,18 @@ mod tests {
     }
 
     #[test]
+    fn the_windows_setup_waits_for_the_dotnet_server() {
+        let tauri_config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let hooks_path = tauri_config["bundle"]["windows"]["nsis"]["installerHooks"].as_str().unwrap();
+        let hooks = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(hooks_path)).unwrap();
+
+        for binary in tauri_config["bundle"]["externalBin"].as_array().unwrap() {
+            let file_name = Path::new(binary.as_str().unwrap()).file_name().unwrap().to_str().unwrap();
+            assert!(hooks.contains(&format!("\"{file_name}.exe\"")), "The setup for Windows does not wait for '{file_name}.exe'.");
+        }
+    }
+
+    #[test]
     fn the_ipc_environment_carries_every_variable_the_dotnet_server_needs() {
         // Only the start of the app generates the certificate this fingerprint belongs to:
         let _ = CERTIFICATE_FINGERPRINT.set(String::from("test-fingerprint"));

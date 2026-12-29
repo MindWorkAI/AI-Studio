@@ -41,6 +41,11 @@
         "bundleMediaFramework": true
       }
     },
+    "windows": {
+      "nsis": {
+        "installerHooks": "./packaging/windows/installer-hooks.nsh"
+      }
+    },
     "createUpdaterArtifacts": "v1Compatible"
   },
   
