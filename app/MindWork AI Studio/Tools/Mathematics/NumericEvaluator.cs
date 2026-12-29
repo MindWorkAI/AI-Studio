@@ -47,6 +47,11 @@ public static class NumericEvaluator
     private const int BOUND_PRECISION = 30;
 
     /// <summary>
+    /// The precision for whatever needs values only roughly, see WithFewDigits.
+    /// </summary>
+    private const int ROUGH_PRECISION = 50;
+
+    /// <summary>
     /// The precisions at which an exact value is compared with the expression it was computed from. The second one
     /// finds a difference which the first one takes for rounding.
     /// </summary>
@@ -75,6 +80,24 @@ public static class NumericEvaluator
     /// Rounding is smaller than the number before any digits are added, and shrinks by one power of ten with each of them.
     /// </remarks>
     private static readonly EDecimal MAX_ROUNDING_OF_PART = EDecimal.FromString("1E-390");
+
+    /// <summary>
+    /// The digits added where the sign of a tiny imaginary part decides about the value of a root or a logarithm.
+    /// </summary>
+    private const int DIGITS_AT_NEGATIVE_NUMBERS = 50;
+
+    /// <summary>
+    /// How many powers of ten an imaginary part may lie apart from the last digit of its number and still look like rounding, both directions together.
+    /// </summary>
+    /// <remarks>
+    /// It is less than DIGITS_AT_NEGATIVE_NUMBERS, so a part which belongs to the number does not look like rounding a second time.
+    /// </remarks>
+    private const int DIGITS_OF_ROUNDING = 3 * GUARD_DIGITS;
+
+    /// <summary>
+    /// The exponent of a square root.
+    /// </summary>
+    private static readonly ERational HALF = ERational.Create(1, 2);
 
     /// <summary>
     /// The size below which AngouriMath takes a value for 0 by itself.
@@ -440,10 +463,145 @@ public static class NumericEvaluator
     private static Entity.Number.Complex EvaluateAt(Entity expression, int precision, EDecimal zeroRange, int additionalDigits)
     {
         precision = Math.Min(precision + LeadingZerosOfFractions(expression), MAX_PRECISION) + additionalDigits;
-        using var context = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(precision));
         using var withoutDowncasting = MathS.Settings.DowncastingEnabled.Set(false);
         using var withZeroRange = MathS.Settings.PrecisionErrorZeroRange.Set(zeroRange);
-        return WithReliableInverseFunctions(expression).EvalNumerical();
+
+        // What counts as rounding is different for EvaluateAt and EvaluateAgainAt, so they disagree about a part which only looks like it:
+        return ValueWith(expression, precision, false) ?? ValueWith(expression, precision + DIGITS_AT_NEGATIVE_NUMBERS + DIGITS_OF_ROUNDING / GUARD_DIGITS * additionalDigits, true)!;
+    }
+
+    /// <summary>
+    /// The value of an expression, computed with exactly so many digits.
+    /// </summary>
+    /// <param name="expression">The expression, without variables.</param>
+    /// <param name="precision">The digits.</param>
+    /// <param name="leaveOutRounding">Whether a tiny negative imaginary part of a radicand counts as rounding, see WithRoots.</param>
+    /// <returns>The value, or null when there is such a part, but it does not count as rounding.</returns>
+    private static Entity.Number.Complex? ValueWith(Entity expression, int precision, bool leaveOutRounding)
+    {
+        using var context = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(precision));
+        return WithRoots(WithReliableInverseFunctions(expression), precision, leaveOutRounding) is { } withRoots ? WithReliableTangents(withRoots).EvalNumerical() : null;
+    }
+
+    /// <summary>
+    /// The expression with the values of its roots and logarithms, or null when rounding would decide about one of them.
+    /// </summary>
+    /// <remarks>
+    /// The formula for the roots of a polynomial has the same few roots dozens of times, each within others, and AngouriMath computes them anew
+    /// wherever they occur. Here, each one is computed once.<br/><br/>
+    /// The square root of -2 is i * sqrt(2), but that of -2 - 10^(-30) * i is -i * sqrt(2), and the logarithm jumps in the same way. Those formulas
+    /// add complex numbers whose sum is such a real one, and the rounding of its imaginary part then chose one of two roots, another one with each
+    /// precision. So a negative imaginary part around the last digit is left out, once there are many more digits than asked for: one which
+    /// belongs to the number, such as that above, does not lie there anymore.<br/><br/>
+    /// A maximum or a minimum stays as it is: AngouriMath cannot evaluate one of roots, and the tools refuse it as an entry, but with the values
+    /// of its roots it could.
+    /// </remarks>
+    /// <param name="expression">The expression.</param>
+    /// <param name="precision">The current precision.</param>
+    /// <param name="leaveOutRounding">Whether such an imaginary part is left out. Otherwise, there is no expression with it.</param>
+    private static Entity? WithRoots(Entity expression, int precision, bool leaveOutRounding)
+    {
+        if (!expression.Nodes.Any(node => ArgumentOf(node) is not null) || expression.Nodes.Any(node => node is Entity.Maxf or Entity.Minf))
+            return expression;
+
+        var hasRounding = false;
+        var known = new Dictionary<Entity, Entity>();
+        var replaced = expression.Replace(node =>
+        {
+            if (hasRounding && !leaveOutRounding || ArgumentOf(node) is not { } argument)
+                return node;
+
+            if (!known.TryGetValue(node, out var value))
+                known[node] = value = ValueFor(node, argument);
+
+            return value;
+        });
+
+        return hasRounding && !leaveOutRounding ? null : replaced;
+
+        Entity? ArgumentOf(Entity node) => node switch
+        {
+            Entity.Powf(var radicand, Entity.Number.Rational exponent) when exponent is not Entity.Number.Integer => radicand,
+            Entity.Logf(_, var antilogarithm) => antilogarithm,
+            _ => null,
+        };
+
+        Entity ValueFor(Entity node, Entity argument)
+        {
+            // Within a sum, for example, the argument may have the variable of the sum:
+            if (MathVariables.HasAny(node))
+                return node;
+
+            if (node is Entity.Powf(Entity.Number.Rational radicand, Entity.Number.Rational exponent) && exponent.ERational.CompareTo(HALF) == 0)
+                return SquareRootOf(radicand.ERational, precision);
+
+            // The parts of exact arithmetic have no rounding:
+            if (!IsExactArithmetic(argument) && argument.EvaluableNumerical)
+            {
+                var number = argument.EvalNumerical();
+                var isRounding = IsNegativeWithRounding(number, precision);
+                hasRounding |= isRounding;
+                Entity withoutRounding = isRounding ? number.RealPart : number;
+                node = node is Entity.Logf(var logarithmBase, _) ? new Entity.Logf(logarithmBase, withoutRounding) : new Entity.Powf(withoutRounding, ((Entity.Powf)node).Exponent);
+            }
+
+            return node.EvaluableNumerical && node.EvalNumerical() is var value && !IsNaN(value) && !IsInfinite(value) ? value : node;
+        }
+    }
+
+    /// <summary>
+    /// Whether a number is negative but for an imaginary part below 0 which is about as large as its rounding.
+    /// </summary>
+    private static bool IsNegativeWithRounding(Entity.Number.Complex number, int precision)
+    {
+        var (real, imaginary) = (number.RealPart.EDecimal, number.ImaginaryPart.EDecimal);
+        if (!real.IsFinite || !imaginary.IsFinite || !real.IsNegative || !imaginary.IsNegative || imaginary.IsZero)
+            return false;
+
+        var largest = real.Abs().ScaleByPowerOfTen(GUARD_DIGITS - precision);
+        return imaginary.Abs().CompareTo(largest) <= 0 && imaginary.Abs().CompareTo(largest.ScaleByPowerOfTen(-DIGITS_OF_ROUNDING)) >= 0;
+    }
+
+    /// <summary>
+    /// Whether AngouriMath can evaluate an expression without variables to a number, which may be NaN or infinite.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath computes the value to answer this, with the current precision. Here, a few digits are enough.
+    /// </remarks>
+    /// <param name="expression">The expression.</param>
+    /// <returns>False for, e.g., an infinite sum.</returns>
+    public static bool IsEvaluable(Entity expression)
+    {
+        using var context = WithFewDigits();
+        return (context is null ? expression : WithRoots(expression, ROUGH_PRECISION, true)!).EvaluableNumerical;
+    }
+
+    /// <summary>
+    /// Lowers the current precision where it is high, for whatever needs values only roughly.
+    /// </summary>
+    /// <remarks>
+    /// With a low precision, nothing changes at all: AngouriMath keeps what it computed with an expression only as long as its settings
+    /// stay the same.
+    /// </remarks>
+    /// <returns>What brings the former precision back, or null when it was low already.</returns>
+    public static IDisposable? WithFewDigits() => MathS.Settings.DecimalPrecisionContext.Value.Precision.CompareTo(ROUGH_PRECISION) > 0
+        ? MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(ROUGH_PRECISION))
+        : null;
+
+    /// <summary>
+    /// The square root of a rational number.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath computes it with a series. On a Mac, that takes 14 milliseconds with 200 digits and half a second with 1,000, but the root of an
+    /// integer less than one.
+    /// </remarks>
+    private static Entity.Number.Complex SquareRootOf(ERational radicand, int precision)
+    {
+        // sqrt(n/d) is sqrt(n*d)/d, and the root of an integer which is not 0 has all of its digits before the point:
+        var digits = precision + GUARD_DIGITS;
+        var root = (radicand.Numerator.Abs() * radicand.Denominator * EInteger.FromInt32(10).Pow(2 * digits)).Sqrt();
+        Entity.Number.Real value = Entity.Number.Real.Create(EDecimal.Create(root, -digits).Divide(EDecimal.FromEInteger(radicand.Denominator), EContext.ForPrecision(precision)));
+        return radicand.IsNegative ? Entity.Number.Complex.Create(Entity.Number.Integer.Zero, value) : value;
     }
 
     /// <summary>
@@ -521,6 +679,24 @@ public static class NumericEvaluator
     private static Entity ArcsinThroughArctan(Entity argument) => 2 * MathS.Arctan(argument / (1 + MathS.Sqrt(1 - MathS.Pow(argument, 2))));
 
     /// <summary>
+    /// The expression with the values of the tangents and cotangents which AngouriMath has none for, although they are close to 0.
+    /// </summary>
+    /// <remarks>
+    /// It gives no value for tan(1 / (1/pi)), but one for the tangent of the number 1 / (1/pi) evaluates to. Where that is large, the tangent may
+    /// really have no value, and would get one from the rounding of its angle.
+    /// </remarks>
+    private static Entity WithReliableTangents(Entity expression) => expression.Nodes.Any(node => node is Entity.Tanf or Entity.Cotanf)
+        ? expression.Replace(node => node is Entity.Tanf or Entity.Cotanf && node.EvaluableNumerical && IsNaN(node.EvalNumerical()) && SmallTangentOf(node) is { } value ? value : node)
+        : expression;
+
+    private static Entity? SmallTangentOf(Entity function)
+    {
+        var angle = function.DirectChildren[0].EvalNumerical();
+        var value = (function is Entity.Tanf ? MathS.Tan(angle) : MathS.Cotan(angle)).EvalNumerical();
+        return IsBetweenMinusOneAndOne(value) ? value : null;
+    }
+
+    /// <summary>
     /// Whether a part is a real number between -1 and 1. Both ends are left out: there, the formulas divide by 0, and AngouriMath has the exact value.
     /// </summary>
     private static bool IsBetweenMinusOneAndOne(Entity argument) => argument.EvaluableNumerical
@@ -580,15 +756,20 @@ public static class NumericEvaluator
     /// 21/10^50 from 3/10^50 * 7. A quotient or a power within a function counts by itself, since the simplification
     /// takes sin(1/10^50) for 0.
     /// </remarks>
-    private static int LeadingZerosOfFractions(Entity expression) => expression.Nodes
-        .Concat(expression.InnerSimplified.Nodes)
-        .Concat(expression.Nodes.Where(node => node is Entity.Divf or Entity.Powf && IsExactArithmetic(node)).Select(node => node.InnerSimplified))
-        .OfType<Entity.Number.Complex>()
-        .SelectMany(number => new[] { number.RealPart, number.ImaginaryPart })
-        .OfType<Entity.Number.Rational>()
-        .Select(fraction => fraction.ERational.Denominator.ToString().Length - fraction.ERational.Numerator.Abs().ToString().Length)
-        .Append(0)
-        .Max();
+    private static int LeadingZerosOfFractions(Entity expression)
+    {
+        // Simplifying computes the values of roots and functions along the way:
+        using var context = WithFewDigits();
+        return expression.Nodes
+            .Concat(expression.InnerSimplified.Nodes)
+            .Concat(expression.Nodes.Where(node => node is Entity.Divf or Entity.Powf && IsExactArithmetic(node)).Select(node => node.InnerSimplified))
+            .OfType<Entity.Number.Complex>()
+            .SelectMany(number => new[] { number.RealPart, number.ImaginaryPart })
+            .OfType<Entity.Number.Rational>()
+            .Select(fraction => fraction.ERational.Denominator.ToString().Length - fraction.ERational.Numerator.Abs().ToString().Length)
+            .Append(0)
+            .Max();
+    }
 
     /// <summary>
     /// How many zeros a number has after its decimal point, e.g., 18 for 3.97e-19, and 0 for a number of at least 0.1.

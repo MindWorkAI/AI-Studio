@@ -68,6 +68,25 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
     });
 
     /// <summary>
+    /// The vectors which span the null space of a matrix, one for each column without a pivot: 1 there, 0 in the others, and in the pivot columns what makes up for it.
+    /// </summary>
+    /// <param name="echelon">The reduced row echelon form of the matrix, as Divide returned it.</param>
+    /// <param name="pivotColumns">The column of each pivot, counted from 0.</param>
+    /// <returns>The vectors, one in each column.</returns>
+    public ExactMatrix NullSpaceOf(ExactMatrix echelon, IReadOnlyList<int> pivotColumns)
+    {
+        int[] others = [..Enumerable.Range(0, echelon.ColumnCount).Except(pivotColumns)];
+        var steps = pivotColumns.Select(KeyValuePair.Create).ToDictionary();
+        return ExactMatrix.Of(echelon.ColumnCount, others.Length, (row, column) =>
+        {
+            if (steps.TryGetValue(row, out var step))
+                return arithmetic.Fractions.Subtract(ExactFraction.ZERO, echelon[step, others[column]]);
+
+            return row == others[column] ? ExactFraction.ONE : ExactFraction.ZERO;
+        });
+    }
+
+    /// <summary>
     /// Computes the determinant of a matrix.
     /// </summary>
     /// <param name="matrix">The matrix, with as many rows as columns.</param>
@@ -145,7 +164,8 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
         var pivot = pivotRow[pivotColumn];
         var factor = row[pivotColumn];
         for (var column = 0; column < row.Length; column++)
-            if (column != pivotColumn)
+            // The matrix of a system of equations consists of zeros for the most part, and these stay:
+            if (column != pivotColumn && !(row[column].IsZero && (factor.IsZero || pivotRow[column].IsZero)))
                 row[column] = divisor.Divide(this.ring.DifferenceOfProducts(pivot, row[column], factor, pivotRow[column])) ?? throw new InvalidOperationException("A step of the elimination left a remainder.");
 
         row[pivotColumn] = ExactPolynomial.ZERO;
@@ -186,6 +206,6 @@ public sealed class MatrixElimination(ExactArithmetic arithmetic)
     {
         var digits = rows.Sum(row => Math.Max(ExactRing.SumOfPowers(row.Where(entry => !entry.IsZero).Select(entry => 2 * ring.DigitsOf(entry))) / 2, 0));
         if (digits > MathLimits.MAX_MATRIX_DIGITS)
-            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result may contain numbers with about {digits:N0} digits, but at most {MathLimits.MAX_MATRIX_DIGITS:N0} are computed with matrices. The digits of all rows add up."));
+            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result may contain numbers with about {digits:N0} digits, but the tool computes with at most {MathLimits.MAX_MATRIX_DIGITS:N0}. The digits of all rows of a matrix, or of all equations of a system, add up."));
     }
 }

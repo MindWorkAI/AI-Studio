@@ -28,14 +28,24 @@ public static class EntryReader
     /// <param name="name">Where it stands, named in every message, e.g., vectors, entry 3 of vector 1.</param>
     /// <returns>The entry. A rational root of a negative number, such as (-8)^(1/3), is replaced by its value.</returns>
     /// <exception cref="MathComputationException">MathExpressionReader or MathGuards refuses the entry, or it is no finite number.</exception>
-    public static Entity Read(string text, string name)
+    public static Entity Read(string text, string name) => Check(MathExpressionReader.Read(text, name), name, "an entry and a coefficient", "no entry and no coefficient");
+
+    /// <summary>
+    /// Checks a side of an equation, which has to be a single number or a formula for one as well.
+    /// </summary>
+    /// <param name="side">The side, as MathExpressionReader read it.</param>
+    /// <param name="name">Where the equation stands, named in every message, e.g., expression, equation 2.</param>
+    /// <returns>The side. A rational root of a negative number, such as (-8)^(1/3), is replaced by its value.</returns>
+    /// <exception cref="MathComputationException">MathGuards refuses the side, or it is no finite number.</exception>
+    public static Entity CheckSide(Entity side, string name) => Check(side, name, "the sides of an equation", "no part of a system of equations");
+
+    private static Entity Check(Entity entry, string name, string expected, string calculusIs)
     {
-        var entry = MathExpressionReader.Read(text, name);
         if (entry.Nodes.FirstOrDefault(node => node is Entity.Statement or Entity.Set or Entity.Matrix or Entity.Lambda or Entity.Application or Entity.Piecewise or Entity.Providedf) is { } noNumber)
-            throw new MathComputationException($"Argument '{name}' contains '{Show(noNumber)}', but an entry and a coefficient are single numbers or formulas for them.");
+            throw new MathComputationException($"Argument '{name}' contains '{Show(noNumber)}', but {expected} are single numbers or formulas for them.");
 
         if (entry.Nodes.FirstOrDefault(node => node is Entity.CalculusOperator) is { } calculus)
-            throw new MathComputationException($"Argument '{name}' contains '{Show(calculus)}'. An integral, a limit, a derivative, a sum, or a product over a range is no entry and no coefficient, only its result is.");
+            throw new MathComputationException($"Argument '{name}' contains '{Show(calculus)}'. An integral, a limit, a derivative, a sum, or a product over a range is {calculusIs}, only its result is.");
 
         MathGuards.CheckExactSize(entry);
         MathGuards.CheckExpansion(entry);

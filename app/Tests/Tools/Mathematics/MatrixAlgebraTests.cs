@@ -113,6 +113,7 @@ public sealed class MatrixAlgebraTests
     [TestCase("a-x;1|1;a-x", "a ^ 2 - 2 * a * x + x ^ 2 - 1", SymbolicVerification.PROVED)]
     [TestCase("sqrt(2);1|1;sqrt(2)", "1", SymbolicVerification.PASSED)]
     [TestCase("i;1|1;i", "-2", SymbolicVerification.PASSED)]
+    [TestCase("0;-i|i;0", "-1", SymbolicVerification.PASSED)]
     [TestCase("1/t;1|0;t", "1", SymbolicVerification.PROVED)]
     [TestCase("cos(t);-sin(t)|sin(t);cos(t)", "1", SymbolicVerification.PASSED)]
     [TestCase("2;1;0;0;0|1;2;1;0;0|0;1;2;1;0|0;0;1;2;1|0;0;0;1;2", "6", SymbolicVerification.PROVED)]

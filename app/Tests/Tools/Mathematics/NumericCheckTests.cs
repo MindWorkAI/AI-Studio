@@ -1,3 +1,5 @@
+using System.Numerics;
+
 using AIStudio.Tools.Mathematics;
 
 using AngouriMath;
@@ -114,6 +116,31 @@ public sealed class NumericCheckTests
         {
             Assert.That(NumericCheck.AreEqual(inserted, 0), Is.EqualTo(NumericCheckOutcome.PASSED));
             Assert.That(NumericCheck.AreEqual(wrong, 0), Is.EqualTo(NumericCheckOutcome.FAILED), "The other factors enlarge even a tiny error.");
+        }
+    }
+
+    /// <summary>
+    /// The powers of 99 - 70 * sqrt(2), which is about 0.005, are ever smaller differences of ever longer terms.
+    /// </summary>
+    [TestCase(16)]
+    [TestCase(25)]
+    [TestCase(40)]
+    public void UsesMoreDigitsWhenTermsCancel(int exponent)
+    {
+        var first = BigInteger.One;
+        var second = BigInteger.Zero;
+        for (var count = 0; count < exponent; count++)
+        {
+            var next = 99 * first + 140 * second;
+            second = 70 * first + 99 * second;
+            first = next;
+        }
+
+        var quotient = $"1/({first} - {second}*sqrt(2))";
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Check($"{quotient} - {first}", $"{second}*sqrt(2)"), Is.EqualTo(NumericCheckOutcome.PASSED));
+            Assert.That(Check($"{quotient} - {first}", $"{second}*sqrt(2)*(1 + 10^(-9))"), Is.EqualTo(NumericCheckOutcome.FAILED), "A real difference stays.");
         }
     }
 

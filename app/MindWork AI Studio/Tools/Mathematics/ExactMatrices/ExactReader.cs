@@ -295,8 +295,12 @@ public sealed class ExactReader(ExactRing ring, ExactFractions fractions, ExactW
     /// <summary>
     /// How many times a constant, and i when asked for, a number is, such as 3/4 for 3*i*pi/4.
     /// </summary>
+    /// <param name="constant">The constant, such as pi.</param>
+    /// <param name="roots">The roots which stand next to it, such as ExactTerm.IMAGINARY_UNIT, or 0 for none.</param>
+    /// <param name="number">The number.</param>
     /// <returns>The rational multiple, or null when the number is no such multiple.</returns>
-    private ExactFraction? MultipleOf(Entity constant, ulong roots, Entity number)
+    /// <exception cref="MathComputationException">The number divides by 0, or takes too much work.</exception>
+    public ExactFraction? MultipleOf(Entity constant, ulong roots, Entity number)
     {
         var value = this.Read(number);
         if (value.IsZero)

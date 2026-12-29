@@ -65,6 +65,26 @@ public sealed record LinearAlgebraResult(LinearAlgebraShape Shape, string? Text,
     public IReadOnlyList<string>? FreeParameters { get; init; }
 
     /// <summary>
+    /// The variable of a characteristic polynomial, or of the polynomials among the eigenvalues, which no entry of the matrix uses; null without any polynomial.
+    /// </summary>
+    public string? PolynomialVariable { get; init; }
+
+    /// <summary>
+    /// The different eigenvalues of a matrix; null for any other result.
+    /// </summary>
+    public IReadOnlyList<Eigenvalue>? Eigenvalues { get; init; }
+
+    /// <summary>
+    /// Whether each eigenvalue has a value or at least its decimals; null for any other result.
+    /// </summary>
+    public bool? IsComplete { get; init; }
+
+    /// <summary>
+    /// Whether a matrix has as many independent eigenvectors as rows, over the complex numbers; null for any other result.
+    /// </summary>
+    public bool? IsDiagonalizable { get; init; }
+
+    /// <summary>
     /// An angle in degrees, as a decimal; null for any other result, and for an angle without a decimal.
     /// </summary>
     public string? Degrees { get; init; }

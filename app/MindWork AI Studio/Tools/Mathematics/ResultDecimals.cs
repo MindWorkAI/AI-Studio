@@ -61,6 +61,13 @@ public sealed class ResultDecimals(DoubtfulValues doubtfulValues, List<string> i
     }
 
     /// <summary>
+    /// Whether a decimal tells anything new about a value without variables: not for a whole number, nor for one such as 2 - i.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>True for any other number.</returns>
+    public static bool TellsMoreThan(Entity value) => !NumericEvaluator.IsExactArithmetic(value) || NumericEvaluator.ExactValueOf(value) is not { RealPart: Entity.Number.Integer, ImaginaryPart: Entity.Number.Integer };
+
+    /// <summary>
     /// Evaluates each different value once, or returns null when too many of them take many digits.
     /// </summary>
     private Dictionary<Entity, NumericValue>? Evaluate(IReadOnlyList<Entity> values)

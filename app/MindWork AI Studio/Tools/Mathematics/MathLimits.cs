@@ -34,6 +34,15 @@ public static class MathLimits
     public const int MAX_EXACT_DIGITS = 20_000;
 
     /// <summary>
+    /// The most digits before the point which the value of a power such as e^1000000 may have, or zeros after it.
+    /// </summary>
+    /// <remarks>
+    /// AngouriMath writes them all out: on a Mac, e^1000000 takes it a second, and e^10000000 more than twenty. The checks of a result, which
+    /// need many values, make do with MAX_EXACT_DIGITS.
+    /// </remarks>
+    public const int MAX_POWER_DIGITS = 500_000;
+
+    /// <summary>
     /// The largest exponent of a sum which may be expanded.
     /// </summary>
     /// <remarks>
@@ -297,12 +306,13 @@ public static class MathLimits
     public const int MAX_MATRIX_COMPARISONS = 400;
 
     /// <summary>
-    /// The most products of single terms which one call computes with matrices, see ExactRing.
+    /// The most products of single terms which one call computes with matrices and systems, see ExactRing. A product of long numbers counts several times.
     /// </summary>
     /// <remarks>
-    /// Numbers need few of them: solving 20 equations with fractions takes about 10,000. With variables, their number
-    /// grows with that of the terms: on a Mac, inverting a matrix of 5 rows with 25 different variables takes 62
-    /// milliseconds, and one of 6 rows with 36 variables 3.1 million products and 1.8 seconds, for a result far too long.
+    /// Numbers need few of them: solving 20 equations with fractions takes about 10,000, and inverting 20 rows of integers with 240 digits
+    /// 630,000. With variables, their number grows with that of the terms: on a Mac, inverting a matrix of 5 rows with 25 different
+    /// variables takes 62 milliseconds, and one of 6 rows with 36 variables 3.1 million products, for a result far too long. All steps
+    /// together take about 1.8 seconds.
     /// </remarks>
     public const int MAX_MATRIX_STEPS = 1_000_000;
 
@@ -316,9 +326,73 @@ public static class MathLimits
     public const int MAX_MATRIX_DIGITS = 5_000;
 
     /// <summary>
+    /// The most work for proving a characteristic polynomial, see DeterminantCheck: the fourth power of the number of rows times the digits of its longest number.
+    /// </summary>
+    /// <remarks>
+    /// Beyond it, the polynomial is compared at a few points only. On a Mac, the proof takes about a second at this limit, as for 20 rows of
+    /// fractions with two digits, or of integers with 40.
+    /// </remarks>
+    public const int MAX_POLYNOMIAL_PROOF_WORK = 140_000_000;
+
+    /// <summary>
+    /// The most digits a characteristic polynomial may have until AngouriMath looks for its factors, see PolynomialFactors.
+    /// </summary>
+    /// <remarks>
+    /// Beyond it, the polynomial stays whole, unless one of its roots occurs several times. On a Mac, a product of degree 20 with 4,000
+    /// digits takes up to a second, but some with 8,000 take more than six.
+    /// </remarks>
+    public const int MAX_FACTORED_DIGITS = 5_000;
+
+    /// <summary>
     /// The largest exponent of a power within an entry of a matrix, see ExactReader.
     /// </summary>
     public const int MAX_MATRIX_ENTRY_EXPONENT = 10_000;
+
+    /// <summary>
+    /// The most products of powers of the unknowns which an elimination with polynomial equations has a column for, see SystemElimination.
+    /// </summary>
+    /// <remarks>
+    /// Where more would be needed, the tool cannot tell whether there are solutions. With this limit and those for the steps and the digits,
+    /// no system measured took more than four seconds on a Mac. Two equations with all products of degree 5 and numbers of one digit
+    /// take 2.6 of them.
+    /// </remarks>
+    public const int MAX_SYSTEM_MATRIX_SIZE = 300;
+
+    /// <summary>
+    /// The most cases of a system of equations which are looked at, see PolynomialSystemSolver.
+    /// </summary>
+    /// <remarks>
+    /// Each factor of an equation leads to further cases, so seven equations such as x^2 = 1, which have 128 solutions, have too many. On a Mac,
+    /// the tool notices this after 0.4 seconds. An answer with so many solutions would be far too long in any case.
+    /// </remarks>
+    public const int MAX_SYSTEM_CASES = 500;
+
+    /// <summary>
+    /// The most steps with which the tool looks for the unknowns once the functions of a system have values, see FunctionSystemSolver.
+    /// </summary>
+    /// <remarks>
+    /// The 27 solutions of x^3 = x, y^3 = y, z^3 = z, and sqrt(x + 4) + sqrt(y + 4) + sqrt(z + 4) = sqrt(u) take more than 200 steps and, on a Mac,
+    /// less than a second.
+    /// </remarks>
+    public const int MAX_SYSTEM_FUNCTION_STEPS = 500;
+
+    /// <summary>
+    /// The largest equation with functions which the tool solves for an unknown of a system, and the largest of its values, by ExpressionSize.
+    /// </summary>
+    /// <remarks>
+    /// Where sin(a - x) and cos(b + 2 * x) occur together, each value takes up to 10,000 numbers, variables, and operations. No answer has room for it,
+    /// and to put it into the other equations takes minutes.
+    /// </remarks>
+    public const int MAX_SYSTEM_FUNCTION_SIZE = 300;
+
+    /// <summary>
+    /// How many parts of such an equation may contain its unknown, counting each number, variable, and operation with everything below it.
+    /// </summary>
+    /// <remarks>
+    /// The other parts are numbers, however long, which cost nothing. Of 550 equations measured, AngouriMath solved 415, all but one of them below
+    /// this size and each within 0.1 seconds on a Mac. It gave up on the larger ones, but only after up to 7 seconds.
+    /// </remarks>
+    public const int MAX_SYSTEM_UNKNOWN_SIZE = 25;
 
     /// <summary>
     /// The most different values of one call which only hundreds of digits tell from rounding, see DoubtfulValues.

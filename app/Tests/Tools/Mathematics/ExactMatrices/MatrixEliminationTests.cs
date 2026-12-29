@@ -234,13 +234,13 @@ public sealed class MatrixEliminationTests
         if (isComputed)
             Assert.That(await determinant, Has.Length.EqualTo(20 * exponent + 1));
         else
-            Assert.That(async () => await determinant, Throws.TypeOf<MathComputationException>().With.Message.EqualTo("The exact result may contain numbers with about 5,020 digits, but at most 5,000 are computed with matrices. The digits of all rows add up."));
+            Assert.That(async () => await determinant, Throws.TypeOf<MathComputationException>().With.Message.EqualTo("The exact result may contain numbers with about 5,020 digits, but the tool computes with at most 5,000. The digits of all rows of a matrix, or of all equations of a system, add up."));
     }
 
     [Test]
     public async Task RefusesWhatNeedsTooManySteps()
     {
         var inverse = With(arithmetic => InverseOf(arithmetic, ExactMatrix.Of(6, 6, (row, column) => ExactFraction.Of(arithmetic.Ring.UnknownFor(MathS.Var($"a_{6 * row + column + 1}"))))));
-        Assert.That(async () => await inverse, Throws.TypeOf<MathComputationException>().With.Message.StartsWith("The exact result needs more than 1,000,000 products of single terms, which is the limit of the tool."));
+        Assert.That(async () => await inverse, Throws.TypeOf<MathComputationException>().With.Message.StartsWith("The exact result needs more than 1,000,000 steps, which is the limit of the tool."));
     }
 }

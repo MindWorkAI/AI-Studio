@@ -23,6 +23,8 @@ public sealed class NumericEvaluatorTests
     [TestCase("arccos(10^20/sqrt(10^40 + 1))", 1)]
     [TestCase("arccos(10^20/sqrt(10^40 + 1)) - arctan(1/10^20)", 0)]
     [TestCase("sin(1/10^20) - 1/10^20", -1)]
+    [TestCase("tan(1/(1/pi))", 0)]
+    [TestCase("cotan(1/(2/pi))", 0)]
     public async Task TellsTheSignFromRounding(string expression, int sign) => Assert.That(await SERVICE.ComputeAsync(_ => NumericEvaluator.SignOf(MathExpressionReader.Read(expression, "expression"))), Is.EqualTo(sign));
 
     [TestCase("1/3 - 2/6", true)]
@@ -37,6 +39,22 @@ public sealed class NumericEvaluatorTests
     [TestCase("sqrt(5 + 2*sqrt(6)) - sqrt(2) - sqrt(3)", true)]
     [TestCase("ln(0)", false)]
     public async Task TellsComplexNumbersFromZero(string expression, bool isZero) => Assert.That(await SERVICE.ComputeAsync(_ => NumericEvaluator.IsZero(MathExpressionReader.Read(expression, "expression"), new())), Is.EqualTo(isZero));
+
+    /// <summary>
+    /// A root of x^4 + x + 1, written by the formula in two ways. Rounding once chose another root in one of them, depending on the precision.
+    /// </summary>
+    [Test]
+    public async Task ChoosesTheSameRootWithEachPrecision([Values(50, 73, 100, 157, 400)] int precision)
+    {
+        const string CUBE = "((1/16 + sqrt(-229/6912))^(1/3) + 1/(3*(1/16 + sqrt(-229/6912))^(1/3)))";
+        const string FIRST = $"(sqrt(2*{CUBE}) - sqrt(-(2*{CUBE} + 2/sqrt(2*{CUBE}))))/2";
+        const string SECOND = $"sqrt({CUBE}/2) - sqrt(-{CUBE}/2 - 1/(2*sqrt(2*{CUBE})))";
+        var distance = await SERVICE.ComputeAsync(_ => NumericCheck.DistanceBetween(
+            NumericEvaluator.EvaluateAt(MathExpressionReader.Read(FIRST, "expression"), precision),
+            NumericEvaluator.EvaluateAt(MathExpressionReader.Read(SECOND, "expression"), precision),
+            PrecisionContexts.Of(precision)).ToDouble());
+        Assert.That(distance, Is.LessThan(1e-40));
+    }
 
     [Test]
     public async Task CountsOnlyTheNumbersWhichNeedManyDigits()

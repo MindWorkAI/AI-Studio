@@ -30,16 +30,22 @@ public static class NumericCheck
     private const int PRECISION = 50;
 
     /// <summary>
-    /// The precision which decides whether two values differ or only their rounding does.
+    /// The least precision which decides whether two values differ or only their rounding does, see HighPrecisionFor.
     /// </summary>
-    /// <remarks>
-    /// Next to 0, the rounding of large terms which cancel exceeds the tolerance, e.g., for a root which makes one of
-    /// twenty factors 0. With 50 digits more, it shrinks to about 1e-50 of itself, while a real difference stays.
-    /// </remarks>
     private const int HIGH_PRECISION = 100;
 
     /// <summary>
-    /// How much of a difference may remain with HIGH_PRECISION when it was nothing but rounding.
+    /// How many digits a number may have before it takes a higher precision than that.
+    /// </summary>
+    private const int DIGITS_OF_SHORT_NUMBERS = 10;
+
+    /// <summary>
+    /// The highest precision for the same decision.
+    /// </summary>
+    private const int MAX_HIGH_PRECISION = 1_000;
+
+    /// <summary>
+    /// How much of a difference may remain with the higher precision when it was nothing but rounding.
     /// </summary>
     private static readonly EDecimal MAX_REMAINING_ROUNDING = EDecimal.FromString("1e-40");
 
@@ -106,8 +112,9 @@ public static class NumericCheck
     /// <param name="left">One expression.</param>
     /// <param name="right">The other expression.</param>
     /// <param name="indices">The indices which occur freely in the expressions, e.g., n for any integer.</param>
+    /// <param name="condition">Where the expressions have to be equal, or null for everywhere.</param>
     /// <returns>What the check found; not possible when an index takes none of the integers tried.</returns>
-    public static NumericCheckOutcome AreEqual(Entity left, Entity right, IReadOnlyList<SolutionIndex> indices)
+    public static NumericCheckOutcome AreEqual(Entity left, Entity right, IReadOnlyList<SolutionIndex> indices, Entity? condition = null)
     {
         left = WithoutCondition(left);
         right = WithoutCondition(right);
@@ -116,7 +123,7 @@ public static class NumericCheck
         if (indexValues.Values.Any(values => values.Count == 0))
             return NumericCheckOutcome.NOT_POSSIBLE;
 
-        using var precision = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(PRECISION));
+        using var precision = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(PRECISION));
         var validPoints = 0;
 
         // Without variables, every sample point would be the same:
@@ -124,6 +131,14 @@ public static class NumericCheck
         for (var point = 0; point < points; point++)
         {
             var assignment = SampleAssignment(point, variables, indexValues);
+            if (condition is not null)
+            {
+                // The condition sqrt(a^2) = -a leaves only negative values:
+                assignment = WithOtherSigns(assignment, [..variables.Where(variable => !indexValues.ContainsKey(variable))]).FirstOrDefault(candidate => !IsViolated(condition, candidate));
+                if (assignment is null)
+                    continue;
+            }
+
             var leftValue = ValueAt(left, assignment);
             var rightValue = ValueAt(right, assignment);
             if (leftValue is null || rightValue is null)
@@ -138,13 +153,91 @@ public static class NumericCheck
     }
 
     /// <summary>
+    /// Whether two expressions agree at any point, among them negative ones, such as sqrt(a^2) and a.
+    /// </summary>
+    /// <param name="left">One expression.</param>
+    /// <param name="right">The other expression.</param>
+    /// <param name="indices">The indices which occur freely in the expressions, e.g., n for any integer.</param>
+    /// <returns>True, when a point was found.</returns>
+    public static bool AgreeSomewhere(Entity left, Entity right, IReadOnlyList<SolutionIndex> indices)
+    {
+        var indexValues = IndexValues(indices);
+        if (indexValues.Values.Any(values => values.Count == 0))
+            return false;
+
+        using var precision = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(PRECISION));
+        var variables = MathVariables.FreeIn(left).Concat(MathVariables.FreeIn(right)).Distinct().OrderBy(variable => variable.Name, StringComparer.Ordinal).ToArray();
+        return Enumerable.Range(0, SAMPLE_POINTS)
+            .SelectMany(point => WithOtherSigns(SampleAssignment(point, variables, indexValues), [..variables.Where(variable => !indexValues.ContainsKey(variable))]))
+            .Any(assignment => ValueAt(left, assignment) is { } leftValue && ValueAt(right, assignment) is { } rightValue && AreClose(leftValue, rightValue));
+    }
+
+    /// <summary>
+    /// A sample point, whose values are positive, followed by the same point with all of its values negative, and with every second one.
+    /// </summary>
+    private static IEnumerable<Dictionary<Entity.Variable, Entity>> WithOtherSigns(Dictionary<Entity.Variable, Entity> assignment, IReadOnlyList<Entity.Variable> variables)
+    {
+        yield return assignment;
+        if (variables.Count > 0)
+            yield return variables.Aggregate(assignment, (negated, variable) => With(negated, variable, -assignment[variable]));
+
+        if (variables.Count > 1)
+            yield return variables.Index().Where(pair => pair.Index % 2 == 0).Aggregate(assignment, (negated, pair) => With(negated, pair.Item, -assignment[pair.Item]));
+    }
+
+    /// <summary>
+    /// The precision which decides whether two expressions differ at a point or only their rounding does.
+    /// </summary>
+    /// <remarks>
+    /// Next to 0, the rounding of large terms which cancel exceeds any tolerance, e.g., for a root which makes one of twenty
+    /// factors 0. With 50 digits more, it shrinks to about 1e-50 of itself, while a real difference stays. Long numbers use up
+    /// digits before any of them is certain: like 99 - 70 * sqrt(2), which is about 0.005, a difference of two terms with n
+    /// digits may begin only n digits behind the point.
+    /// </remarks>
+    /// <param name="left">One expression.</param>
+    /// <param name="right">The other expression.</param>
+    /// <returns>The number of digits.</returns>
+    public static int HighPrecisionFor(Entity left, Entity right) => (int)Math.Min(HIGH_PRECISION + 2 * Math.Max(Math.Max(ExpressionSize.LongestNumberOf(left), ExpressionSize.LongestNumberOf(right)) - DIGITS_OF_SHORT_NUMBERS, 0), MAX_HIGH_PRECISION);
+
+    /// <summary>
+    /// The precisions at which two values are compared until they agree. In most cases, they do so long before the highest one, in a fraction of the time.
+    /// </summary>
+    /// <remarks>
+    /// Only the highest one tells that they do not: at the others, they may still differ by their rounding.
+    /// </remarks>
+    /// <param name="highPrecision">What HighPrecisionFor returned.</param>
+    /// <returns>The numbers of digits, in ascending order. The last one is the highest precision.</returns>
+    public static IEnumerable<int> PrecisionsUpTo(int highPrecision)
+    {
+        for (var digits = HIGH_PRECISION; digits < highPrecision; digits *= 2)
+            yield return digits;
+
+        yield return highPrecision;
+    }
+
+    /// <summary>
     /// Whether the difference of two values all but disappears with more digits.
     /// </summary>
     private static bool DifferOnlyByRounding(Entity left, Entity right, IReadOnlyDictionary<Entity.Variable, Entity> assignment, EDecimal distance)
     {
-        var context = EContext.ForPrecision(HIGH_PRECISION);
-        using var precision = MathS.Settings.DecimalPrecisionContext.Set(context);
-        return ValueAt(left, assignment) is { } leftValue && ValueAt(right, assignment) is { } rightValue && DistanceBetween(leftValue, rightValue, context).CompareTo(distance.Multiply(MAX_REMAINING_ROUNDING, context)) <= 0;
+        var highPrecision = HighPrecisionFor(left, right);
+        foreach (var digits in PrecisionsUpTo(highPrecision))
+        {
+            var context = PrecisionContexts.Of(digits);
+            using var precision = MathS.Settings.DecimalPrecisionContext.Set(context);
+
+            // Where terms cancel, too few digits leave a divisor of 0:
+            if (ValueAt(left, assignment) is not { } leftValue || ValueAt(right, assignment) is not { } rightValue)
+                continue;
+
+            // Rounding may still hide a difference as long as it is larger than the tolerance itself:
+            var remaining = DistanceBetween(leftValue, rightValue, context);
+            var isGone = remaining.CompareTo(distance.Multiply(MAX_REMAINING_ROUNDING, context)) <= 0;
+            if (AreClose(leftValue, rightValue, TOLERANCE) || isGone && (digits == highPrecision || remaining.CompareTo(TOLERANCE) <= 0))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -166,7 +259,7 @@ public static class NumericCheck
         function = WithoutCondition(function);
         var variables = MathVariables.FreeIn(derivative).Concat(MathVariables.FreeIn(function)).Append(variable).Distinct().OrderBy(free => free.Name, StringComparer.Ordinal).ToArray();
 
-        using var precision = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(DERIVATIVE_PRECISION));
+        using var precision = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(DERIVATIVE_PRECISION));
         var validPoints = 0;
         var realPoints = 0;
         var hasDifferentBranches = false;
@@ -183,7 +276,7 @@ public static class NumericCheck
             if (digits > MAX_DERIVATIVE_PRECISION)
                 continue;
 
-            using var pointPrecision = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(digits));
+            using var pointPrecision = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(digits));
             var above = ValueAt(function, With(assignment, variable, (at + DERIVATIVE_STEP).InnerSimplified));
             var below = ValueAt(function, With(assignment, variable, (at - DERIVATIVE_STEP).InnerSimplified));
             if (above is null || below is null)
@@ -304,6 +397,24 @@ public static class NumericCheck
     }
 
     /// <summary>
+    /// Whether a condition does not hold at a point.
+    /// </summary>
+    /// <param name="condition">The condition, such as not x = 0.</param>
+    /// <param name="assignment">The value of each variable.</param>
+    /// <returns>True only when AngouriMath can tell.</returns>
+    public static bool IsViolated(Entity condition, IReadOnlyDictionary<Entity.Variable, Entity> assignment)
+    {
+        try
+        {
+            return Substitute(condition, assignment).Evaled is Entity.Boolean holds && !(bool)holds;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Puts the values of the variables into an expression.
     /// </summary>
     /// <param name="expression">The expression.</param>
@@ -321,9 +432,9 @@ public static class NumericCheck
     {
         // A value of a variable may make a factorial or a power too large to be computed exactly, as x = 2.23 in
         // (10^6 * x)!, or take a special function beyond its limits, as in gamma(1/2, 1000 * x). The check comes
-        // first, since EvaluableNumerical already computes the exact value:
+        // first, since IsEvaluable already computes the exact value:
         MathGuards.CheckValueAtPoint(substituted);
-        if (!substituted.EvaluableNumerical)
+        if (!NumericEvaluator.IsEvaluable(substituted))
             return null;
 
         //

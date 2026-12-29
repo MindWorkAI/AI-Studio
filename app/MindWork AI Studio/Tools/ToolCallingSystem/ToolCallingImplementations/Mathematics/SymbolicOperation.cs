@@ -13,4 +13,5 @@ public enum SymbolicOperation
     LIMIT,
     SOLVE,
     CHECK_IDENTITY,
+    SOLVE_SYSTEM,
 }

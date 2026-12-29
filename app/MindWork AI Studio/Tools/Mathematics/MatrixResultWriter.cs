@@ -53,6 +53,51 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
     }
 
     /// <summary>
+    /// Writes a polynomial by the powers of its variable, such as x^2 - (a + d) * x + a * d - b * c.
+    /// </summary>
+    /// <param name="polynomial">The polynomial, whose denominator does not contain the variable.</param>
+    /// <param name="unknown">The position of the variable in the ring.</param>
+    /// <returns>The expression.</returns>
+    /// <exception cref="MathComputationException">The expression is too large.</exception>
+    public Entity WritePolynomial(ExactFraction polynomial, int unknown)
+    {
+        RefuseLargeResult((long)polynomial.Numerator.Terms.Count + polynomial.Denominator.Terms.Count);
+
+        var size = 0L;
+        var terms = new List<WrittenTerm>();
+        var coefficients = polynomial.Numerator.CoefficientsOf(unknown);
+        for (var exponent = coefficients.Count - 1; exponent >= 0; exponent--)
+        {
+            token.ThrowIfCancellationRequested();
+            var coefficient = arithmetic.Cancellation.Cancel(arithmetic.Fractions.Of(coefficients[exponent], polynomial.Denominator));
+            var isNegative = ExactWriter.IsNegativeThroughout(coefficient.Numerator);
+            var written = this.WriteEntry(isNegative ? coefficient with { Numerator = coefficient.Numerator.Negated() } : coefficient);
+            if (written.Equals(ZERO))
+                continue;
+
+            size += ExpressionSize.Of(written);
+            RefuseLargeResult(size);
+            if (exponent > 0)
+            {
+                var power = ExactWriter.Write(arithmetic.Ring.Unknowns[unknown], exponent);
+                written = written.Equals(Entity.Number.Integer.One) ? power : written * power;
+            }
+
+            terms.Add(new(written, isNegative));
+        }
+
+        if (terms.Count == 0)
+            return ZERO;
+
+        // As in ExactWriter, a negative term does not begin the sum when a positive one can:
+        var first = terms.Find(term => !term.IsNegative);
+        if (first is null)
+            return -terms.Select(term => term.Expression).Aggregate((sum, term) => sum + term);
+
+        return terms.Where(term => term != first).Aggregate(first.Expression, (sum, term) => term.IsNegative ? sum - term.Expression : sum + term.Expression);
+    }
+
+    /// <summary>
     /// Looks for a simpler form of a value which formulas are a part of, such as 1 for cos(t)^2 + sin(t)^2.
     /// </summary>
     /// <remarks>
@@ -118,6 +163,14 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
     }
 
     /// <summary>
+    /// The decimals of values which are no entries of the result.
+    /// </summary>
+    /// <param name="values">The values, without variables.</param>
+    /// <param name="nameOf">What an issue calls the value at a position, counted from 0.</param>
+    /// <returns>The decimals; none at all when too many of the values take many digits, which the issues say.</returns>
+    public DecimalTexts DecimalsOf(IReadOnlyList<Entity> values, Func<int, string> nameOf) => this.decimals.Of(values, nameOf);
+
+    /// <summary>
     /// What a text calls an entry of a result.
     /// </summary>
     /// <param name="shape">What the result is.</param>
@@ -160,7 +213,10 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
     /// <summary>
     /// A single condition for all values which must not be 0: that the product of their different factors is not 0.
     /// </summary>
-    private Entity? ConditionOf(IEnumerable<ExactPolynomial> nonZeroValues)
+    /// <param name="nonZeroValues">The values. Only those with variables become a part of the condition.</param>
+    /// <returns>The condition, or null when it always holds.</returns>
+    /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS.</exception>
+    public Entity? ConditionOf(IEnumerable<ExactPolynomial> nonZeroValues)
     {
         var factors = new List<ExactPolynomial>();
         foreach (var value in nonZeroValues.Where(arithmetic.DependsOnVariables))
@@ -196,6 +252,6 @@ public sealed class MatrixResultWriter(ExactArithmetic arithmetic, DoubtfulValue
     private static void RefuseLargeResult(long size)
     {
         if (size > MathLimits.MAX_MATRIX_RESULT_SIZE)
-            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result has more than {MathLimits.MAX_MATRIX_RESULT_SIZE:N0} numbers, variables, and operations, which is the limit of the tool. The entries grow with the size of the matrix, and with the number of different variables and roots in it."));
+            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result has more than {MathLimits.MAX_MATRIX_RESULT_SIZE:N0} numbers, variables, and operations, which is the limit of the tool. Exact results grow with the number of different variables and roots, and with the size of a matrix."));
     }
 }

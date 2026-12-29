@@ -28,21 +28,27 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
 
     private const string LATEX_NAME = "result_latex";
 
-    private readonly string? condition = Combine([..origins.Select(origin => origin.Condition), result.Condition is null ? null : MathFormatting.ToText(result.Condition, CONDITION_NAME)]);
+    private readonly string? condition = CombineConditions([..origins.Select(origin => origin.Condition), result.Condition is null ? null : MathFormatting.ToText(result.Condition, CONDITION_NAME)]);
 
     private readonly string? exactDegrees = result.ExactDegrees is null ? null : MathFormatting.ToText(result.ExactDegrees, "The angle in degrees");
 
     private readonly string[] storedEntries = IsLong(result) || result.Text is null ? [..result.Entries.Select((entry, index) => MathFormatting.ToText(entry, MatrixResultWriter.NameOf(result.Shape, result.ColumnCount, index)))] : [];
+
+    private readonly EigenvalueAnswer? eigenvalues = result.Eigenvalues is null ? null : new(result.Eigenvalues, result.Digits);
 
     /// <summary>
     /// Whether the exact form of the result is what the model reads at best: rounding whole numbers loses digits and saves little, and there may be no decimals to round.
     /// </summary>
     private readonly bool isBestShownExactly = result.Text is not null && (result.Decimals.Count == 0 || result.Entries.All(entry => entry is Entity.Number.Integer));
 
+    private IReadOnlyList<StorablePart>? parts;
+
     /// <summary>
-    /// Whether the result is too long to be copied into the next call, so that it belongs into a file.
+    /// What is too long to be copied into the next call, so that it belongs into files; empty for a short result.
     /// </summary>
-    public bool IsWorthStoring => this.storedEntries.Length > 0;
+    public IReadOnlyList<StorablePart> Parts => this.parts ??= this.storedEntries.Length > 0
+        ? [new(RESULT_NAME, "The result could not be stored, so no ID names it.", result.Shape is LinearAlgebraShape.MATRIX ? CalculationResultKind.MATRIX : CalculationResultKind.VECTOR, this.storedEntries, result.ColumnCount, result.Decimals, result.Digits, this.condition)]
+        : this.eigenvalues?.CreateParts(this.condition) ?? [];
 
     /// <summary>
     /// How far the result was checked, together with the stored results it was computed from.
@@ -50,34 +56,25 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
     public SymbolicVerification Verification { get; } = origins.Aggregate(result.Verification, (verification, origin) => SymbolicResultCheck.Combined(verification, origin.Verification));
 
     /// <summary>
-    /// The result for the store.
+    /// The parts of the result for the store.
     /// </summary>
     /// <param name="toolCallId">The ID of the call.</param>
-    /// <returns>The result with its exact entries and their decimals.</returns>
-    public NewCalculationResult ToNewResult(string toolCallId)
-    {
-        var hasDecimals = result.Decimals.Count > 0;
-        var columnCount = result.ColumnCount;
-        var rows = this.storedEntries.Chunk(columnCount).Select((entries, row) => new CalculationResultRow
-        {
-            Exact = [..entries],
-            Decimals = hasDecimals ? [..result.Decimals.Skip(row * columnCount).Take(columnCount)] : null,
-        });
-
-        return new(toolCallId, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, operationName, "result", result.Shape is LinearAlgebraShape.MATRIX ? CalculationResultKind.MATRIX : CalculationResultKind.VECTOR, this.storedEntries.Length / columnCount, columnCount, hasDecimals ? result.Digits : null, this.condition, this.Verification, rows);
-    }
+    /// <returns>The parts in their order, with their exact entries and decimals.</returns>
+    public IEnumerable<NewCalculationResult> ToNewResults(string toolCallId) => this.Parts.Select(part =>
+        new NewCalculationResult(toolCallId, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, operationName, part.Name, part.Kind, part.Entries.Count / part.ColumnCount, part.ColumnCount, part.Decimals.Count > 0 ? part.Digits : null, part.Condition, this.Verification, part.Rows));
 
     /// <summary>
     /// The answer for the model.
     /// </summary>
-    /// <param name="stored">The reference of the stored result, or null when nobody stored it. The model then needs all digits.</param>
+    /// <param name="stored">The reference of each of the Parts, null for one which could not be stored; empty when nobody stored any. The model then needs all digits.</param>
     /// <param name="furtherIssues">What the model has to know in addition.</param>
     /// <returns>The answer as JSON.</returns>
     /// <exception cref="MathComputationException">Nobody stored the result, and it is too long to be returned.</exception>
-    public JsonObject ToJson(StoredCalculationResult? stored = null, params ReadOnlySpan<string> furtherIssues)
+    public JsonObject ToJson(IReadOnlyList<StoredCalculationResult?> stored, params ReadOnlySpan<string> furtherIssues)
     {
         var hasDecimals = result.Decimals.Count > 0;
-        if (this.IsWorthStoring && stored is null && result.Text is null && !hasDecimals)
+        var storedResult = this.storedEntries.Length > 0 ? stored.FirstOrDefault() : null;
+        if (this.storedEntries.Length > 0 && storedResult is null && result.Text is null && !hasDecimals)
             throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result has more than {MathLimits.MAX_RESULT_LENGTH:N0} characters. The tool returns such a result only as a stored one, and this one was not stored."));
 
         var json = question.DeepClone().AsObject();
@@ -87,19 +84,24 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
         if (result.Dimension is not null)
             json["dimension"] = result.Dimension;
 
-        if (stored is not null)
-            json["stored_result"] = stored.Id;
+        if (storedResult is not null)
+            json["stored_result"] = storedResult.Id;
 
-        List<string> allIssues = [..issues, ..this.DescribeWeakOrigins(), ..furtherIssues];
-        var isRounded = stored is not null && IsLong(result) && hasDecimals && !this.isBestShownExactly;
+        List<string> allIssues = [..issues, ..this.DescribeWeakOrigins(), ..furtherIssues, ..this.Parts.Zip(stored).Where(pair => pair.Second is null).Select(pair => pair.First.NotStoredIssue)];
+        var isRounded = storedResult is not null && IsLong(result) && hasDecimals && !this.isBestShownExactly;
         if (!isRounded && result.Shape is not LinearAlgebraShape.NONE)
         {
             AddOrName(json, RESULT_NAME, result.Text, allIssues);
             AddOrName(json, LATEX_NAME, result.Latex, allIssues);
         }
 
-        if (stored is not null && this.storedEntries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
-            allIssues.Add(string.Create(CultureInfo.InvariantCulture, $"The stored result {stored.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no tool can compute with it."));
+        allIssues.AddRange(this.Parts.Zip(stored)
+            .Where(pair => pair.Second is not null && pair.First.Entries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
+            .Select(pair => string.Create(CultureInfo.InvariantCulture, $"The stored result {pair.Second!.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no tool can compute with it.")));
+
+        var hasDecimalsOfEigenvalues = this.eigenvalues?.AddTo(json, stored, allIssues) is true;
+        if (result.PolynomialVariable is not null)
+            json["polynomial_variable"] = result.PolynomialVariable;
 
         if (result.FreeParameters is { Count: > 0 } freeParameters)
             json["free_parameters"] = ArrayOf(freeParameters);
@@ -121,6 +123,15 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
 
             json["digits"] = isRounded ? Math.Min(result.Digits, MathLimits.ROUNDED_DIGITS) : result.Digits;
         }
+
+        if (hasDecimalsOfEigenvalues)
+            json["digits"] = result.Digits;
+
+        if (result.IsDiagonalizable is not null)
+            json["diagonalizable"] = result.IsDiagonalizable;
+
+        if (result.IsComplete is not null)
+            json["complete"] = result.IsComplete;
 
         if (result.Degrees is not null)
             json["degrees"] = result.Degrees;
@@ -169,7 +180,13 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
             _ => $"The stored result {origin.ResultId} was not checked, so nothing computed from it counts as checked.",
         });
 
-    private static string? Combine(IReadOnlyList<string?> conditions)
+    /// <summary>
+    /// The condition under which all of the given ones are met, or null when there is none.
+    /// </summary>
+    /// <param name="conditions">The conditions; null stands for none.</param>
+    /// <returns>The condition in the syntax of the tools.</returns>
+    /// <exception cref="MathComputationException">The condition is too long.</exception>
+    public static string? CombineConditions(IReadOnlyList<string?> conditions)
     {
         string[] different = [..conditions.OfType<string>().Distinct(StringComparer.Ordinal)];
         return different.Length switch

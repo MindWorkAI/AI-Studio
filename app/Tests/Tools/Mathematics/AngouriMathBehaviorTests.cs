@@ -459,6 +459,26 @@ public sealed class AngouriMathBehaviorTests
         }
     }
 
+    /// <summary>
+    /// Records why FunctionInverter solves equations with a changed argument, and looks for hidden divisors.
+    /// </summary>
+    [Test]
+    public void SolveLosesAndInventsFamiliesOfAngles()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Parse("sin(1/x) = 0").Solve(X).ToString(), Is.EqualTo("union({ 1 / (pi + 2 * pi * n) }, n in ZZ)"), "1 / (2 * pi * n) is missing.");
+            Assert.That(Parse("tan(1/x) = 0").Solve(X).ToString(), Is.EqualTo("{  }"), "1 / (pi * n) solves it for each integer but 0.");
+
+            var halfAngle = (Entity.Set.IndexedUnionf)Parse("sin(x/2) = cos(x)").Solve(X);
+            var members = (Entity.Set.FiniteSet)halfAngle.Body;
+            Assert.That(members.Count, Is.EqualTo(1), "There are three families, and all of them repeat after 4 * pi.");
+            Assert.That((double)Parse("sin(x/2) - cos(x)").Substitute(X, members.Single().Substitute(halfAngle.Var, 1)).EvalNumerical().RealPart, Is.EqualTo(-1).Within(1e-12), "This one solves the equation for every other n only.");
+
+            Assert.That(Parse("cos(a + x) + cos(a - x) = 0").Solve(X).ToString(), Does.StartWith("union({ ln(sqrt(-(e ^ (-a * i)").And.Not.Contain("provided"), "It divides by cos(a) without saying so.");
+        }
+    }
+
     [Test]
     public void WithoutNewtonSolveAnswersOnlyInClosedForm()
     {

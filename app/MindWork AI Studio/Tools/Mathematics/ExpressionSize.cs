@@ -36,6 +36,16 @@ public static class ExpressionSize
     });
 
     /// <summary>
+    /// How many digits the longest number of an expression has; the numerator and the denominator of a fraction count on their own.
+    /// </summary>
+    /// <param name="expression">The expression.</param>
+    /// <returns>The number of digits, or 1 without a rational number.</returns>
+    public static long LongestNumberOf(Entity expression) => expression.Nodes.OfType<Entity.Number.Rational>()
+        .Select(number => Math.Max(number.ERational.Numerator.Abs().GetDigitCountAsInt64(), number.ERational.Denominator.GetDigitCountAsInt64()))
+        .DefaultIfEmpty(1)
+        .Max();
+
+    /// <summary>
     /// How many terms an expression has once its products of sums are expanded.
     /// </summary>
     private static long TermsOf(Entity expression) => expression switch

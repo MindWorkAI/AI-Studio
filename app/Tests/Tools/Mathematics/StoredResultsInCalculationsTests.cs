@@ -127,6 +127,58 @@ public sealed class StoredResultsInCalculationsTests
     }
 
     /// <summary>
+    /// With P for the stored eigenvectors, the inverse of P times A times P has the eigenvalues on its diagonal, in the order of the answer.
+    /// </summary>
+    [Test]
+    public async Task ComputesWithStoredEigenvectors()
+    {
+        const string MATRIX = """[["0","1","0","0","0","0"],["2","0","0","0","0","0"],["0","0","0","1","0","0"],["0","0","3","0","0","0"],["0","0","0","0","2","1"],["0","0","0","0","1","2"]]""";
+        var eigenvectors = await this.RunAsync($$"""{"operation": "eigenvectors", "vectors": [], "matrix": {{MATRIX}}}""");
+        await this.RunAsync("""{"operation": "inverse", "vectors": [], "matrix": [["r1"]]}""");
+        await this.RunAsync($$"""{"operation": "multiply_matrices", "vectors": [], "matrix": [["r2"]], "second_matrix": {{MATRIX}}}""");
+        var diagonal = await this.RunAsync("""{"operation": "multiply_matrices", "vectors": [], "matrix": [["r3"]], "second_matrix": [["r1"]]}""");
+
+        string[] values = [..eigenvectors["eigenvalues"]!.AsArray().Select(eigenvalue => eigenvalue!["value"]!.GetValue<string>())];
+        await using var reader = await this.place.Store.OpenAsync(this.place.Results[^1], CancellationToken.None);
+        var rows = await reader.ReadRowsAsync().ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(values, Is.EqualTo(new[] { "-sqrt(3)", "-sqrt(2)", "1", "sqrt(2)", "sqrt(3)", "3" }));
+            Assert.That(eigenvectors["stored_result"]!.GetValue<string>(), Is.EqualTo("r1"));
+            Assert.That(eigenvectors["eigenvalues"]![0]!["eigenvector_decimals"]!.ToJsonString(), Is.EqualTo("""[["0","0","-1.732","3","0","0"]]"""));
+            Assert.That(eigenvectors["eigenvalues"]![2]!["eigenvectors"]!.ToJsonString(), Is.EqualTo("""[["0","0","0","0","-1","1"]]"""));
+            Assert.That(eigenvectors["diagonalizable"]!.GetValue<bool>(), Is.True);
+            Assert.That(diagonal["stored_result"]!.GetValue<string>(), Is.EqualTo("r4"));
+            Assert.That(rows.Select((row, index) => row.Exact![index]), Is.EqualTo(values));
+            Assert.That(rows.SelectMany((row, index) => row.Exact!.Where((_, column) => column != index)), Is.All.EqualTo("0"));
+        }
+    }
+
+    /// <summary>
+    /// Whatever is computed from eigenvectors with a polynomial holds for its roots only, too.
+    /// </summary>
+    [Test]
+    public async Task EigenvectorsOfAPolynomialKeepItsRootsAsTheirCondition()
+    {
+        const string MATRIX = """[["1","2","3","0","0","0","0"],["4","5","6","0","0","0","0"],["7","8","10","0","0","0","0"],["0","0","0","2","1","0","0"],["0","0","0","1","2","0","0"],["0","0","0","0","0","5","0"],["0","0","0","0","0","0","7"]]""";
+        const string ROOTS = "x ^ 3 - 16 * x ^ 2 - 12 * x + 3 = 0";
+        var eigenvectors = await this.RunAsync($$"""{"operation": "eigenvectors", "vectors": [], "matrix": {{MATRIX}}}""");
+        var product = await this.RunAsync($$"""{"operation": "multiply_matrix_by_vector", "vectors": [["r2"]], "matrix": {{MATRIX}}}""");
+
+        var roots = eigenvectors["eigenvalues"]!.AsArray()[^1]!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.place.Results.Select(result => result.DescriptionForModel), Is.EqualTo(new[] { "r1 (7 x 4 matrix)", "r2 (vector with 7 entries)" }));
+            Assert.That(eigenvectors["stored_result"]!.GetValue<string>(), Is.EqualTo("r1"));
+            Assert.That(roots["stored_result"]!.GetValue<string>(), Is.EqualTo("r2"));
+            Assert.That(roots["eigenvector_decimals"]![0]![0]!.ToJsonString(), Is.EqualTo("""["16.41","-1.623","-9.34","0","0","0","0"]"""));
+            Assert.That(eigenvectors.ContainsKey("condition"), Is.False);
+            Assert.That(product["condition"]!.GetValue<string>(), Is.EqualTo(ROOTS));
+            Assert.That(product["result"]!.GetValue<string>(), Does.StartWith("[x ^ 2 + 14 * x - 3, "));
+        }
+    }
+
+    /// <summary>
     /// AI Studio stores no such result, but a chat which somebody imports may bring one along.
     /// </summary>
     [Test]

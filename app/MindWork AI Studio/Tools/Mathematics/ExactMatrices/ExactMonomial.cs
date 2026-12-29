@@ -50,6 +50,11 @@ public sealed class ExactMonomial : IEquatable<ExactMonomial>, IComparable<Exact
     public bool IsOne => this.exponents.Length == 0;
 
     /// <summary>
+    /// The sum of the exponents of all unknowns.
+    /// </summary>
+    public int Degree => this.exponents.Sum();
+
+    /// <summary>
     /// The unknowns in it, as their positions in the ring.
     /// </summary>
     public IEnumerable<int> Unknowns => Enumerable.Range(0, this.exponents.Length).Where(unknown => this.exponents[unknown] > 0);

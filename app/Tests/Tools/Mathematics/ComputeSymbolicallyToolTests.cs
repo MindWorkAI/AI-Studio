@@ -21,7 +21,7 @@ public sealed class ComputeSymbolicallyToolTests
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
     private static Task<JsonObject> Compute(SymbolicOperation operation, string expression, string? variable = null, int order = 1, string? lowerBound = null, string? upperBound = null, string? approach = null, ApproachFrom direction = ApproachFrom.BothSides, Domain? domain = null) =>
-        SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, variable, order, lowerBound, upperBound, approach, direction, domain), NullLogger.Instance));
+        SERVICE.ComputeAsync(token => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, variable, order, lowerBound, upperBound, approach, direction, domain), NullLogger.Instance, token));
 
     private static string Text(JsonObject json, string property) => json[property]!.GetValue<string>();
 
@@ -204,6 +204,81 @@ public sealed class ComputeSymbolicallyToolTests
         }
     }
 
+    /// <summary>
+    /// AngouriMath loses solutions of these equations, or invents some, see AngouriMathBehaviorTests.
+    /// </summary>
+    [TestCase("sin(1/x) = 0", "union({ 1 / (2 * pi * n) provided not n = 0, 1 / (2 * pi * n + pi) }, n in ZZ)")]
+    [TestCase("tan(1/x) = 0", "union({ 1 / (pi * n) provided not n = 0 }, n in ZZ)")]
+    [TestCase("sin(x/2) = cos(x)", "union({ 4 * pi * n - pi, 5 * pi / 3 + 4 * pi * n, pi / 3 + 4 * pi * n }, n in ZZ)")]
+    [TestCase("tan(x)*cos(x) = 0", "union({ pi * n }, n in ZZ)")]
+    [TestCase("arcsin(x) = a", "{ sin(a) provided arcsin(sin(a)) = a }")]
+    [TestCase("ln(x)*(sin(x) - 1) = 0", "{ 1 } \\/ union({ pi / 2 + 2 * pi * n }, n in ZZ)")]
+    public async Task FindsEverySolutionOfAnEquationWithFunctions(string equation, string expected)
+    {
+        var result = await Compute(SymbolicOperation.SOLVE, equation, "x");
+        var members = await SERVICE.ComputeAsync(_ => MathSolutions.MembersOf(MathExpressionReader.Read(Text(result, "result"), "result")));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(result, "result"), Is.EqualTo(expected));
+            Assert.That(members, Has.Count.EqualTo(result["solutions"]!.AsArray().Count), "The set can be taken apart again.");
+            Assert.That(result["complete"]!.GetValue<bool>(), Is.True);
+            Assert.That(Text(result, "verification"), Is.EqualTo("passed"));
+            Assert.That(Issues(result), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task NamesTheConditionOfASolutionApart()
+    {
+        var family = Member(await Compute(SymbolicOperation.SOLVE, "sin(1/x) = 0"), 0).AsObject();
+        var given = await Compute(SymbolicOperation.SOLVE, "sin(b*x) = 0", "x");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(family, "value"), Is.EqualTo("1 / (2 * pi * n)"));
+            Assert.That(Text(family, "condition"), Is.EqualTo("not n = 0"));
+            Assert.That(family.ContainsKey("at_index_0"), Is.False, "There is no solution for the index 0.");
+            Assert.That(Text(given, "condition"), Is.EqualTo("not b = 0"));
+            Assert.That(Issues(given), Is.EqualTo(new[] { "For values which violate the condition, there can be no solution, or further ones." }));
+        }
+    }
+
+    [Test]
+    public async Task SaysThatEveryNumberIsASolution()
+    {
+        var identity = await Compute(SymbolicOperation.SOLVE, "sin(x)^2 + cos(x)^2 = 1");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(identity, "result"), Is.EqualTo("{ p_1 }"));
+            Assert.That(Text(identity, "verification"), Is.EqualTo("proved"));
+            Assert.That(Issues(identity), Is.EqualTo(new[] { "p_1 stands for any number." }));
+        }
+    }
+
+    /// <summary>
+    /// What the solver for systems cannot decide goes to AngouriMath, which may lose solutions without a word.
+    /// </summary>
+    [Test]
+    public async Task SaysWhenAnEquationWithFunctionsMayHaveFurtherSolutions()
+    {
+        const string FURTHER = "The tool cannot tell whether the equation has further solutions.";
+        var angles = await Compute(SymbolicOperation.SOLVE, "sin(3*x) = sin(x)");
+        var impossible = await Compute(SymbolicOperation.SOLVE, "sin(x)^2 + cos(x)^2 = 2");
+        var none = await Compute(SymbolicOperation.SOLVE, "e^x = 0");
+        var polynomial = await Compute(SymbolicOperation.SOLVE, "x^2 = sin(a)", "x");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(angles["solutions"]!.AsArray(), Has.Count.EqualTo(6));
+            Assert.That(Text(angles, "verification"), Is.EqualTo("passed"));
+            Assert.That(Issues(angles), Is.EqualTo(new[] { FURTHER }));
+            Assert.That(impossible["complete"]!.GetValue<bool>(), Is.False, "Finding none proves nothing.");
+            Assert.That(Issues(impossible), Has.None.EqualTo("There is no solution."));
+            Assert.That(none["complete"]!.GetValue<bool>(), Is.True);
+            Assert.That(Text(none, "verification"), Is.EqualTo("proved"));
+            Assert.That(Issues(none), Is.EqualTo(new[] { "There is no solution." }));
+            Assert.That(Issues(polynomial), Has.None.EqualTo(FURTHER), "The equation is a polynomial of x.");
+        }
+    }
+
     [Test]
     public async Task ListsAndChecksTheMembersOfAFamilyOfSolutions()
     {
@@ -368,12 +443,12 @@ public sealed class ComputeSymbolicallyToolTests
     public async Task SaysWhereAResultFails()
     {
         var kepler = await Compute(SymbolicOperation.SOLVE, "x^(3/2) = a", "x");
-        var arcsine = await Compute(SymbolicOperation.SOLVE, "arcsin(x) = a", "x");
+        var arcsine = await DescribeSolutions("arcsin(x) = a", "{ sin(a) }");
         var wrong = await DescribeSolutions("x^2 = 5*x - 6", "{ 2, 4 }");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Text(kepler, "verification"), Is.EqualTo("failed"));
-            Assert.That(Issues(kepler).Single(), Is.EqualTo("Solution 1 does not hold for a = -3/7: there, the left side of the equation is 0.428571428571429, and the right side -0.428571428571429. It does hold at all positive values the tool compared."));
+            Assert.That(Issues(kepler).First(), Is.EqualTo("Solution 1 does not hold for a = -3/7: there, the left side of the equation is 0.428571428571429, and the right side -0.428571428571429. It does hold at all positive values the tool compared."));
             Assert.That(Text(arcsine, "verification"), Is.EqualTo("failed"));
             Assert.That(Issues(arcsine).Single(), Does.StartWith("Solution 1 does not hold for a = ").And.Not.Contain("positive"), "Beyond pi/2, no positive value is a solution either.");
             Assert.That(Text(wrong, "verification"), Is.EqualTo("failed"));
@@ -461,7 +536,7 @@ public sealed class ComputeSymbolicallyToolTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(async () => await Compute(SymbolicOperation.SIMPLIFY, "x = 2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' is a statement, such as an equation or a comparison, which only the operations 'solve' and 'check_identity' take."));
+            Assert.That(async () => await Compute(SymbolicOperation.SIMPLIFY, "x = 2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' is a statement, such as an equation or a comparison, which only the operations 'solve', 'check_identity', and 'solve_system' take."));
             Assert.That(async () => await Compute(SymbolicOperation.DIFFERENTIATE, "a*x^2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' has the variables a, x, so argument 'variable' has to say which one to differentiate by."));
             Assert.That(async () => await Compute(SymbolicOperation.INTEGRATE, "2"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'expression' has no variable to integrate over."));
             Assert.That(async () => await Compute(SymbolicOperation.SOLVE, "x^2 = 2", "pi"), Throws.InstanceOf<MathComputationException>().With.Message.EqualTo("Argument 'variable' must name a variable, such as x, but was 'pi'."));
@@ -483,7 +558,7 @@ public sealed class ComputeSymbolicallyToolTests
             Assert.That(RequestRefusal("""{"operation": "simplify", "expression": "x", "domain": "real"}"""), Is.EqualTo("Argument 'domain' is not used by the operation 'simplify'. Leave it out."));
             Assert.That(RequestRefusal("""{"operation": "check_identity", "expression": "x = x"}"""), Is.EqualTo("Argument 'domain' is required for the operation 'check_identity': it says whether the variables stand for real or for complex numbers."));
             Assert.That(RequestRefusal("""{"operation": "check_identity", "expression": "x = x", "domain": "real", "variable": "x"}"""), Is.EqualTo("Argument 'variable' is not used by the operation 'check_identity'. Leave it out."));
-            Assert.That(RequestRefusal("""{"operation": "derive", "expression": "x"}"""), Is.EqualTo("Argument 'operation' must be one of simplify, expand, factor, differentiate, integrate, limit, solve, check_identity, but was 'derive'."));
+            Assert.That(RequestRefusal("""{"operation": "derive", "expression": "x"}"""), Is.EqualTo("Argument 'operation' must be one of simplify, expand, factor, differentiate, integrate, limit, solve, check_identity, solve_system, but was 'derive'."));
         }
     }
 

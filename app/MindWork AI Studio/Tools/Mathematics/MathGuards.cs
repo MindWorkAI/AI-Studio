@@ -51,7 +51,12 @@ public static class MathGuards
     /// </remarks>
     /// <param name="expression">The expression with the values of its variables in their place.</param>
     /// <exception cref="MathComputationException">A part of the expression would grow too large or take too long.</exception>
-    public static void CheckValueAtPoint(Entity expression) => EstimateDigits(expression, true);
+    public static void CheckValueAtPoint(Entity expression)
+    {
+        // A check may ask with a thousand digits, with which the values of long bases would take half a second:
+        using var precision = NumericEvaluator.WithFewDigits();
+        EstimateDigits(expression, true);
+    }
 
     /// <summary>
     /// Refuses an expression whose expansion would take a power of a sum beyond
@@ -105,6 +110,11 @@ public static class MathGuards
     private static double EstimatePower(Entity.Powf power, bool largestPart)
     {
         var baseDigits = EstimateDigits(power.Base, largestPart);
+
+        // A root has no more digits than its radicand, whose value would take time to compute:
+        if (power.Exponent is Entity.Number.Rational root && root.ERational.Abs().CompareTo(ERational.One) <= 0)
+            return baseDigits;
+
         var exponentDigits = EstimateDigits(power.Exponent, largestPart);
         if (MathVariables.HasAny(power.Base))
             return baseDigits + exponentDigits;
@@ -124,8 +134,25 @@ public static class MathGuards
             return digits;
         }
 
+        // The value of e^(10^7) is no exact number, but AngouriMath still writes out all of its digits before the point:
+        var decimalLogarithm = DecimalLogarithmOf(power);
+        if (Math.Abs(decimalLogarithm) > (largestPart ? MathLimits.MAX_EXACT_DIGITS : MathLimits.MAX_POWER_DIGITS))
+            throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"'{Show(power)}' has a value of about 10^{decimalLogarithm:0}. The tool writes out all digits of such a number and cannot stop midway, so the exponent of 10 is limited to {MathLimits.MAX_POWER_DIGITS:N0} in both directions."));
+
         // A base which is exact without being rational, such as sqrt(2), can still become one, as 2^500000:
         return magnitude * Math.Max(baseDigits, 0);
+    }
+
+    /// <summary>
+    /// The decimal logarithm of the absolute value of a power, which for e^(i * x) is 0, or 0 when it has none.
+    /// </summary>
+    private static double DecimalLogarithmOf(Entity.Powf power)
+    {
+        if (NumberOf(power.Base) is not { } powerBase || NumberOf(power.Exponent) is not { } exponent)
+            return 0;
+
+        var logarithm = (exponent.RealPart.EDecimal.ToDouble() * Math.Log(AbsoluteValueOf(powerBase)) - exponent.ImaginaryPart.EDecimal.ToDouble() * Math.Atan2(powerBase.ImaginaryPart.EDecimal.ToDouble(), powerBase.RealPart.EDecimal.ToDouble())) / Math.Log(10);
+        return double.IsFinite(logarithm) ? logarithm : 0;
     }
 
     private static double EstimateFactorial(Entity.Factorialf factorial, bool largestPart)

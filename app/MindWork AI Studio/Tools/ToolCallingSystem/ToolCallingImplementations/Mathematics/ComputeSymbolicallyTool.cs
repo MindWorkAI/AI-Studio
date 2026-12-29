@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Mathematics.EquationSystems;
 using AIStudio.Tools.PluginSystem;
 
 using AngouriMath;
@@ -11,14 +12,16 @@ using AngouriMath.Core;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 /// <summary>
-/// Computes with formulas: simplifies, expands, factors, differentiates, integrates, takes limits, solves, and proves that two formulas are equal.
+/// Computes with formulas: simplifies, expands, factors, differentiates, integrates, takes limits, solves equations and systems of them, and
+/// proves that two formulas are equal.
 /// </summary>
 /// <remarks>
 /// AngouriMath does the algebra locally, and the tool checks each answer wherever it can, by a proof or
 /// numerically, see SymbolicResultCheck: a symbolic answer is only as good as the library which gave it,
 /// and AngouriMath changes answers between releases. Where AngouriMath finds no closed form, the result says so
 /// instead of passing the unsolved problem off as an answer. IdentityProver answers whether two expressions are
-/// equal, and says only what it can prove.<br/><br/>
+/// equal, and says only what it can prove. EquationSystemSolver solves systems of equations, since AngouriMath loses
+/// solutions of them without a word.<br/><br/>
 /// The arguments are checked strictly against the operation: an argument which the operation does
 /// not use is refused rather than ignored, since the model meant something by it.<br/><br/>
 /// Like Calculate, its result holds nothing but the expression of the model and what was computed
@@ -40,10 +43,9 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     private const string APPROACH_ARGUMENT = "approach";
     private const string DIRECTION_ARGUMENT = "direction";
     private const string DOMAIN_ARGUMENT = "domain";
+    internal const string VARIABLES_ARGUMENT = "variables";
 
     private const int MAX_ORDER = 10;
-
-    private const int SOLUTION_DIGITS = 15;
 
     private const int MAX_ECHO_LENGTH = 40;
 
@@ -68,6 +70,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         ["limit"] = SymbolicOperation.LIMIT,
         ["solve"] = SymbolicOperation.SOLVE,
         ["check_identity"] = SymbolicOperation.CHECK_IDENTITY,
+        ["solve_system"] = SymbolicOperation.SOLVE_SYSTEM,
     };
 
     private static readonly Dictionary<string, ApproachFrom> DIRECTIONS = new(StringComparer.Ordinal)
@@ -92,7 +95,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     /// <summary>
     /// When to use the tool. The model reads it before it loads the tool as well, see ToolDefinition.RuleBeforeLoading.
     /// </summary>
-    private const string USAGE_RULE = "Use `compute_symbolically` to simplify, expand, or factor an expression, to differentiate or integrate it, to take a limit, or to solve an equation or an inequality, also to rearrange a formula for one of its variables, and to prove or refute that two expressions are equal. Never do the algebra yourself.";
+    private const string USAGE_RULE = "Use `compute_symbolically` to simplify, expand, or factor an expression, to differentiate or integrate it, to take a limit, to solve an equation or an inequality, also to rearrange a formula for one of its variables, to solve several equations together for their unknowns, linear or not, and to prove or refute that two expressions are equal. Never do the algebra yourself.";
 
     public string ImplementationKey => ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID;
 
@@ -107,26 +110,30 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                                    {{USAGE_RULE}}
                                    - It reads the same plain syntax as `calculate`, not LaTeX.
                                    - `result` is the answer in plain syntax, and `result_latex` the same for your reply. A `condition` says where the result holds, e.g., `not x - 1 = 0`; mention it.
-                                   - When `complete` is false, the tool found no closed form, and `result` still holds the integral, the limit, or the equation. Never present it as an answer; `calculate` gives a definite integral numerically.
+                                   - When `complete` is false for an operation other than `solve_system`, the tool found no closed form, and `result` still holds the integral, the limit, or the equation. Never present it as an answer; `calculate` gives a definite integral numerically.
                                    - `verification` says how the result was checked: `proved` for all real numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct; when `issues` say where it fails and that it holds for positive values, give it with this restriction. Say when the check was `not_possible`.
                                    - Solutions may be complex; `real` tells for each one with a value. A solution with `holds_for` is one solution for every value of its index, such as n in pi / 6 + 2 * pi * n; `at_index_0` gives it for the index 0, with its decimal. `issues` say what other names in a result stand for, such as r_1 or C.
+                                   - `solve_system` takes all equations as `expression`, joined by `and`, e.g., `x^2 + y^2 = 25 and x + y = 7`, and the unknowns as `variables`. Each entry of `solutions` is one solution, with the value of every unknown in `values`. A `condition` or `holds_for` within an entry belongs to this solution alone, and a `condition` next to `solutions` to all of them. Each of the `free_parameters`, such as `p_1`, stands for any number; say so.
+                                   - `root_of` in the place of a value stands for all roots of this polynomial at once. The other unknowns are written with that one, and `decimals` lists the solutions as numbers, one entry for each root.
+                                   - A system without solutions has `complete` as `true` and an empty list of `solutions`. When `complete` is `false`, there can be solutions, or decimals of them, which the tool did not find, and `issues` say which. Tell the user so, and never call such a system unsolvable.
                                    - `check_identity` says in `identity` whether an equation, such as (x + 1)^2 = x^2 + 2*x + 1, holds for all values of its variables in the `domain`, wherever both sides have a value: `proved`; `proved_under_conditions`, when the proof used rules which hold only under conditions the tool cannot list; `refuted`, with a `counterexample`; or `undecided`, which means neither. Call an identity proved only when `identity` is `proved`. `numerically_equal` supports an undecided one, but does not prove it.
                                    - `calculate` compares two numbers digit by digit; `check_identity` can also prove that they are equal.
                                    """,
         Function = new()
         {
             Name = ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID,
-            DescriptionForLLM = "Compute with formulas locally: simplify, expand, or factor an expression, differentiate it up to the tenth derivative, integrate it with or without bounds, take a limit, solve an equation or inequality, or prove or refute that two expressions are equal. Each result is checked where possible, and says when no closed form was found.",
+            DescriptionForLLM = "Compute with formulas locally: simplify, expand, or factor an expression, differentiate it up to the tenth derivative, integrate it with or without bounds, take a limit, solve an equation, an inequality, or a system of equations, linear or not, or prove or refute that two expressions are equal. Each result is checked where possible, and says when no closed form was found.",
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredEnum(OPERATION_ARGUMENT, "What to do with the expression.", OPERATION_NAMES)
-                .RequiredString(EXPRESSION_ARGUMENT, $"The expression, for solve the equation or inequality, or for check_identity the equation. {CalculateTool.SYNTAX} Example: x^2 - 5*x + 6 = 0")
-                .OptionalString(VARIABLE_ARGUMENT, "For differentiate, integrate, limit, and solve: the variable to differentiate by, integrate over, approach in, or solve for, e.g., x. Leave it out when the expression has only one variable, and always for simplify, expand, factor, and check_identity.")
+                .RequiredString(EXPRESSION_ARGUMENT, $"The expression, for solve the equation or inequality, for check_identity the equation, or for solve_system all equations, joined by 'and', such as x + y = 3 and x - y = 1. {CalculateTool.SYNTAX} Example: x^2 - 5*x + 6 = 0")
+                .OptionalString(VARIABLE_ARGUMENT, "For differentiate, integrate, limit, and solve: the variable to differentiate by, integrate over, approach in, or solve for, e.g., x. Leave it out when the expression has only one variable, and always for simplify, expand, factor, check_identity, and solve_system.")
                 .OptionalInteger(ORDER_ARGUMENT, $"Only for differentiate: how often to differentiate, from 1 to {MAX_ORDER}. Leave it out for the first derivative.")
                 .OptionalString(LOWER_BOUND_ARGUMENT, "Only for integrate: the lower bound of a definite integral, such as 0 or -oo. Give both bounds or none; leave both out for an antiderivative.")
                 .OptionalString(UPPER_BOUND_ARGUMENT, "Only for integrate: the upper bound of a definite integral, such as pi or +oo.")
                 .OptionalString(APPROACH_ARGUMENT, "Only for limit, and required there: the point the variable approaches, such as 0 or +oo.")
                 .OptionalEnum(DIRECTION_ARGUMENT, "Only for limit: approach from both sides, from the left, or from the right. Leave it out for both sides.", DIRECTION_NAMES)
                 .OptionalEnum(DOMAIN_ARGUMENT, "Only for check_identity, and required there: whether the variables stand for real or for complex numbers.", DOMAIN_NAMES)
+                .OptionalStringArray(VARIABLES_ARGUMENT, "Only for solve_system, and required there: the unknowns to solve for, e.g., [\"x\", \"y\"]. All other variables of the equations count as given.")
                 .Build(),
         },
     };
@@ -140,7 +147,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
 
     public string GetDisplayName() => TB("Compute Symbolically");
 
-    public string GetDescription() => TA("Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, solve equations, and prove that two formulas are equal. Every result is checked where possible, right on your computer.");
+    public string GetDescription() => TA("Lets the AI work with formulas: simplify and factor them, differentiate and integrate them, take limits, solve equations and systems of equations, and prove that two formulas are equal. Every result is checked where possible, right on your computer.");
 
     /// <inheritdoc />
     /// <remarks>
@@ -172,6 +179,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                 SymbolicOperation.LIMIT => new(TB("The AI wants the limit of '{0}' as its only variable approaches '{1}'."), [expression, ToolCallValue.Of(request.Approach ?? string.Empty)]),
                 SymbolicOperation.SOLVE when variable is not null => new(TB("The AI wants to solve '{0}' for '{1}'."), [expression, variable]),
                 SymbolicOperation.SOLVE => new(TB("The AI wants to solve '{0}' for its only variable."), [expression]),
+                SymbolicOperation.SOLVE_SYSTEM => new(TB("The AI wants to solve the system of equations '{0}' for '{1}'."), [expression, ToolCallValue.Of(string.Join(", ", request.Variables))]),
                 _ when request.Domain is Domain.Complex => new(TB("The AI wants to prove or refute '{0}' for all complex numbers."), [expression]),
                 _ => new ToolCallSentence(TB("The AI wants to prove or refute '{0}' for all real numbers."), [expression]),
             }
@@ -197,7 +205,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = ReadRequest(arguments);
-        var result = await computationService.ComputeAsync(_ => Compute(request, logger), token);
+        var result = await computationService.ComputeAsync(budget => Compute(request, logger, budget), token);
         return new ToolExecutionResult { JsonContent = result };
     }
 
@@ -219,6 +227,9 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         var direction = ToolArgumentReader.ReadOptionalChoice(arguments, DIRECTION_ARGUMENT, DIRECTION_NAMES, "to approach from both sides");
         var domain = ToolArgumentReader.ReadOptionalChoice(arguments, DOMAIN_ARGUMENT, DOMAIN_NAMES, "for any operation but check_identity");
 
+        // Models which pass a list for every argument mean none by an empty one:
+        var variables = ExpressionLists.ReadOptionalNames(arguments, VARIABLES_ARGUMENT, "for any operation but solve_system") is { Count: > 0 } names ? names : null;
+
         var given = new OperationArguments(operationName);
         given.RefuseUnused(VARIABLE_ARGUMENT, variable, operation is SymbolicOperation.DIFFERENTIATE or SymbolicOperation.INTEGRATE or SymbolicOperation.LIMIT or SymbolicOperation.SOLVE);
         if (variable is "")
@@ -238,7 +249,9 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         given.RefuseUnused(DIRECTION_ARGUMENT, direction, operation is SymbolicOperation.LIMIT);
         given.RefuseUnused(DOMAIN_ARGUMENT, domain, operation is SymbolicOperation.CHECK_IDENTITY);
         given.Require(DOMAIN_ARGUMENT, domain, operation is SymbolicOperation.CHECK_IDENTITY, "it says whether the variables stand for real or for complex numbers");
-        return new(operation, expression, variable, order ?? 1, lowerBound, upperBound, approach, direction is null ? ApproachFrom.BothSides : DIRECTIONS[direction], domain is null ? null : DOMAINS[domain]);
+        given.RefuseUnused(VARIABLES_ARGUMENT, variables, operation is SymbolicOperation.SOLVE_SYSTEM);
+        given.Require(VARIABLES_ARGUMENT, variables, operation is SymbolicOperation.SOLVE_SYSTEM, "it names the unknowns, such as [\"x\", \"y\"]");
+        return new(operation, expression, variable, order ?? 1, lowerBound, upperBound, approach, direction is null ? ApproachFrom.BothSides : DIRECTIONS[direction], domain is null ? null : DOMAINS[domain]) { Variables = variables ?? [] };
     }
 
     /// <summary>
@@ -246,9 +259,13 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     /// </summary>
     /// <param name="request">The computation, as ReadRequest read it.</param>
     /// <param name="logger">Hears about proofs which contradict the values of the expressions.</param>
+    /// <param name="token">The cancellation token of the computation.</param>
     /// <returns>The result as JSON.</returns>
-    internal static JsonObject Compute(SymbolicRequest request, ILogger logger)
+    internal static JsonObject Compute(SymbolicRequest request, ILogger logger, CancellationToken token)
     {
+        if (request.Operation is SymbolicOperation.SOLVE_SYSTEM)
+            return SolveSystem(request, logger, token);
+
         var expression = MathExpressionReader.Read(request.Expression, EXPRESSION_ARGUMENT);
         MathGuards.CheckExactSize(expression);
         MathGuards.CheckExpansion(expression);
@@ -258,11 +275,11 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                 throw new MathComputationException($"Argument '{EXPRESSION_ARGUMENT}' is not a single equation, such as (x + 1)^2 = x^2 + 2*x + 1, which the operation 'check_identity' takes.");
         }
         else if (expression is Entity.Statement && request.Operation is not SymbolicOperation.SOLVE)
-            throw new MathComputationException($"Argument '{EXPRESSION_ARGUMENT}' is a statement, such as an equation or a comparison, which only the operations 'solve' and 'check_identity' take.");
+            throw new MathComputationException($"Argument '{EXPRESSION_ARGUMENT}' is a statement, such as an equation or a comparison, which only the operations 'solve', 'check_identity', and 'solve_system' take.");
 
         var json = new JsonObject
         {
-            ["operation"] = OPERATIONS.First(pair => pair.Value == request.Operation).Key,
+            ["operation"] = NameOf(request.Operation),
             ["expression"] = MathFormatting.ToText(expression, "The expression as read"),
             ["latex"] = MathFormatting.ToLatex(expression, "The LaTeX of the expression"),
         };
@@ -296,7 +313,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                 break;
 
             case SymbolicOperation.SOLVE:
-                Solve(json, issues, check, expression, VariableOf(request, expression, "solve for"));
+                Solve(json, issues, check, expression, VariableOf(request, expression, "solve for"), logger, token);
                 break;
 
             case SymbolicOperation.CHECK_IDENTITY:
@@ -304,10 +321,30 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
                 break;
         }
 
+        AddIssues(json, issues);
+        return json;
+    }
+
+    /// <summary>
+    /// Solves a system of equations, whose expression holds more than one equation and is therefore read in another way.
+    /// </summary>
+    private static JsonObject SolveSystem(SymbolicRequest request, ILogger logger, CancellationToken token)
+    {
+        var system = EquationSystemReader.Read(request.Expression, EXPRESSION_ARGUMENT, request.Variables, VARIABLES_ARGUMENT);
+        var issues = new List<string>();
+        var solutions = new EquationSystemSolver(system, issues, logger, token).Solve();
+        var json = new JsonObject { ["operation"] = NameOf(request.Operation) };
+        new EquationSystemAnswer(system, solutions, issues).AddTo(json);
+        AddIssues(json, issues);
+        return json;
+    }
+
+    private static string NameOf(SymbolicOperation operation) => OPERATIONS.First(pair => pair.Value == operation).Key;
+
+    private static void AddIssues(JsonObject json, List<string> issues)
+    {
         if (issues.Count > 0)
             json["issues"] = new JsonArray([..issues.Select(issue => JsonValue.Create(issue))]);
-
-        return json;
     }
 
     /// <summary>
@@ -453,7 +490,14 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
             issues.Add("The result is NaN, which the tool gives where the limit does not exist, e.g., where the one-sided limits differ.");
     }
 
-    private static void Solve(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity.Variable variable)
+    /// <summary>
+    /// Solves an equation or an inequality for a variable.
+    /// </summary>
+    /// <remarks>
+    /// With functions of the variable, AngouriMath loses solutions without a word, see FunctionEquationSolver. So it only gets those equations which
+    /// the solver for systems of equations cannot decide, and then the answer says that there may be further solutions, or gives none.
+    /// </remarks>
+    private static void Solve(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity.Variable variable, ILogger logger, CancellationToken token)
     {
         var statement = expression;
         if (expression is not Entity.Statement)
@@ -463,7 +507,43 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         }
 
         json["variable"] = variable.Name;
-        Solutions(json, issues, check, expression, statement, variable, statement.Solve(variable));
+        if (statement is not Entity.Equalsf equation || FunctionEquationSolver.For(equation, variable, logger, token) is not { } solver)
+        {
+            Solutions(json, issues, check, expression, statement, variable, statement.Solve(variable));
+            return;
+        }
+
+        if (solver.Solve(issues) is { } solutions)
+        {
+            Solutions(json, issues, solutions);
+            return;
+        }
+
+        var found = statement.Solve(variable);
+        var members = MathSolutions.MembersOf(found);
+        Solutions(json, issues, check, expression, statement, variable, members is { Count: 0 } ? new Entity.Set.ConditionalSet(variable, statement) : found);
+        if (members is { Count: > 0 })
+            issues.Add("The tool cannot tell whether the equation has further solutions.");
+    }
+
+    /// <summary>
+    /// Writes all solutions of an equation with functions of its variable.
+    /// </summary>
+    private static void Solutions(JsonObject json, List<string> issues, SystemSolutions solutions)
+    {
+        SolutionMember[] members = [..solutions.Solutions.Select(solution => new SolutionMember(solution.Condition is null ? solution.Values[0] : new Entity.Providedf(solution.Values[0], solution.Condition), solution.Indices))];
+        var set = MathSolutions.SetOf(members);
+        json["result"] = MathFormatting.ToText(set, "The set of solutions");
+        json["result_latex"] = MathFormatting.ToLatex(set, "The LaTeX of the solutions");
+        if (solutions.Condition is not null)
+            json["condition"] = MathFormatting.ToText(solutions.Condition, "The condition of the solutions");
+
+        json["complete"] = true;
+        json["solutions"] = new JsonArray([..members.Select(SolutionWriter.Write)]);
+        json["verification"] = solutions.Verification.ResultName;
+        issues.AddRange(solutions.FreeParameters.Select(parameter => $"{parameter} stands for any number."));
+        if (members.Length == 0)
+            issues.Add("There is no solution.");
     }
 
     /// <summary>
@@ -574,7 +654,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         var list = new JsonArray();
         foreach (var member in members)
         {
-            list.Add(Solution(member));
+            list.Add(SolutionWriter.Write(member));
             if (statement is Entity.Equalsf equation)
                 outcome = SymbolicResultCheck.Combined(outcome, check.IsSolution(equation, variable, member, list.Count));
         }
@@ -583,53 +663,6 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
         json["verification"] = outcome.ResultName;
         if (members.Count == 0)
             issues.Add("There is no solution.");
-    }
-
-    /// <summary>
-    /// Writes a member of the solutions, and for a member of a family the values its indices take and its solution for the index 0.
-    /// </summary>
-    private static JsonObject Solution(SolutionMember member)
-    {
-        var json = Solution(member.Value);
-        if (member.Indices.Count == 0)
-            return json;
-
-        json["holds_for"] = string.Join(" and ", member.Indices.Select(DescribeIndex));
-        if (!member.Indices.All(index => index.Takes(0)))
-            return json;
-
-        var atIndexZero = member.Indices.Aggregate(member.Value, (solution, index) => solution.Substitute(index.Variable, 0));
-        json["at_index_0"] = Solution(atIndexZero.Simplify());
-        return json;
-    }
-
-    private static string DescribeIndex(SolutionIndex index) => index.Over is Entity.Set.SpecialSet.Integers
-        ? $"every integer {index.Variable.Name}"
-        : $"every {index.Variable.Name} in {MathFormatting.ToText(index.Over, "The set of an index")}";
-
-    private static JsonObject Solution(Entity solution)
-    {
-        var json = new JsonObject
-        {
-            ["value"] = MathFormatting.ToText(solution, "A solution"),
-            ["latex"] = MathFormatting.ToLatex(solution, "The LaTeX of a solution"),
-        };
-
-        if (MathVariables.HasAny(solution))
-            return json;
-
-        try
-        {
-            var value = NumericEvaluator.Evaluate(solution, SOLUTION_DIGITS, CancellationToken.None);
-            json["decimal"] = MathFormatting.FormatNumber(value.Value, Math.Max(value.Digits, 1));
-            json["real"] = value.Value.ImaginaryPart.EDecimal.IsZero;
-        }
-        catch (MathComputationException)
-        {
-            // A solution without a value, such as NaN, keeps only its exact form.
-        }
-
-        return json;
     }
 
     /// <summary>

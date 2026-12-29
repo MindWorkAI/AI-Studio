@@ -116,9 +116,43 @@ public sealed class ExactPolynomial : IEquatable<ExactPolynomial>
     public BigInteger Content => this.terms.Values.Aggregate(BigInteger.Zero, BigInteger.GreatestCommonDivisor);
 
     /// <summary>
+    /// How many digits its coefficients have together, about.
+    /// </summary>
+    public double Digits => this.terms.Values.Sum(coefficient => BigInteger.Log10(BigInteger.Abs(coefficient)) + 1);
+
+    /// <summary>
     /// The largest monomial which divides all of its terms.
     /// </summary>
     public ExactMonomial CommonMonomial => this.IsZero ? ExactMonomial.ONE : this.terms.Keys.Select(term => term.Monomial).Aggregate((all, one) => all.CommonDivisorWith(one));
+
+    /// <summary>
+    /// Sorts it by the powers of one unknown.
+    /// </summary>
+    /// <param name="unknown">The position of the unknown in its ring.</param>
+    /// <returns>What each power is multiplied by, from the exponent 0 on. The last one is not 0, and the number 0 has none at all.</returns>
+    public IReadOnlyList<ExactPolynomial> CoefficientsOf(int unknown)
+    {
+        var coefficients = new List<Dictionary<ExactTerm, BigInteger>>();
+        foreach (var (term, coefficient) in this.terms)
+        {
+            var exponent = term.Monomial.ExponentOf(unknown);
+            while (coefficients.Count <= exponent)
+                coefficients.Add([]);
+
+            coefficients[exponent].Add(term with { Monomial = term.Monomial.Only(other => other != unknown) }, coefficient);
+        }
+
+        return [..coefficients.Select(coefficient => new ExactPolynomial(coefficient))];
+    }
+
+    /// <summary>
+    /// Sorts it by the products of some of its unknowns.
+    /// </summary>
+    /// <param name="isKept">Whether an unknown is one of them. All others belong to the coefficients.</param>
+    /// <returns>What each product is multiplied by. None of the coefficients is 0, and the number 0 has none at all.</returns>
+    public IReadOnlyDictionary<ExactMonomial, ExactPolynomial> CoefficientsBy(Func<int, bool> isKept) => this.terms
+        .GroupBy(term => term.Key.Monomial.Only(isKept))
+        .ToDictionary(group => group.Key, group => new ExactPolynomial(group.ToDictionary(term => term.Key with { Monomial = term.Key.Monomial.Only(unknown => !isKept(unknown)) }, term => term.Value)));
 
     /// <summary>
     /// The same value with the opposite sign.

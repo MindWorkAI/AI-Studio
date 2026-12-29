@@ -39,11 +39,6 @@ public sealed class IdentityPoints
     private const int PRECISION = 50;
 
     /// <summary>
-    /// The precision which tells a difference from rounding.
-    /// </summary>
-    private const int HIGH_PRECISION = 100;
-
-    /// <summary>
     /// How often a difference has to exceed what the higher precision changes.
     /// </summary>
     private static readonly EDecimal MIN_CERTAINTY = EDecimal.FromString("1e10");
@@ -80,6 +75,11 @@ public sealed class IdentityPoints
     private readonly bool containsComplexNumbers;
 
     /// <summary>
+    /// The precision which tells a difference from rounding.
+    /// </summary>
+    private readonly int highPrecision;
+
+    /// <summary>
     /// Where both sides have a value, or null when no point can be judged.
     /// </summary>
     private readonly Entity? condition;
@@ -97,6 +97,7 @@ public sealed class IdentityPoints
         this.left = left;
         this.right = right;
         this.domain = domain;
+        this.highPrecision = NumericCheck.HighPrecisionFor(left, right);
         this.variables = [..MathVariables.FreeIn(left).Concat(MathVariables.FreeIn(right)).Distinct().OrderBy(variable => variable.Name, StringComparer.Ordinal)];
 
         var nodes = left.Nodes.Concat(right.Nodes).ToList();
@@ -154,14 +155,22 @@ public sealed class IdentityPoints
                 continue;
             }
 
-            if (this.ValuesAt(point, HIGH_PRECISION) is not { } preciseValues)
-                continue;
+            foreach (var precision in NumericCheck.PrecisionsUpTo(this.highPrecision))
+            {
+                // Where terms cancel, too few digits leave a divisor of 0:
+                if (this.ValuesAt(point, precision) is not { } preciseValues)
+                    continue;
 
-            if (DifferenceBetween(point, values, preciseValues) is { } counterexample)
-                return new(NumericCheckOutcome.FAILED, counterexample);
+                var difference = this.DifferenceBetween(point, values, preciseValues);
+                if (difference is null && (AreCertainlyClose(preciseValues) || this.IsOnlyRounding(preciseValues)))
+                {
+                    agreements++;
+                    break;
+                }
 
-            if (IsOnlyRounding(preciseValues))
-                agreements++;
+                if (difference is not null && precision == this.highPrecision)
+                    return new(NumericCheckOutcome.FAILED, difference);
+            }
         }
 
         var enough = this.variables.Count == 0 ? 1 : MIN_COMPARED_POINTS;
@@ -174,7 +183,7 @@ public sealed class IdentityPoints
     /// <param name="point">The value of each variable.</param>
     /// <returns>The counterexample, or null when both sides agree, one of them has no value, or it cannot be told.</returns>
     public IdentityCounterexample? DifferenceAt(IReadOnlyDictionary<Entity.Variable, Entity> point) =>
-        this.ValuesAt(point, PRECISION) is { } values && this.ValuesAt(point, HIGH_PRECISION) is { } preciseValues ? DifferenceBetween(point, values, preciseValues) : null;
+        this.ValuesAt(point, PRECISION) is { } values && this.ValuesAt(point, this.highPrecision) is { } preciseValues ? this.DifferenceBetween(point, values, preciseValues) : null;
 
     /// <summary>
     /// Tells from the values at both precisions whether both sides certainly differ.
@@ -183,13 +192,13 @@ public sealed class IdentityPoints
     /// Exact values are compared as such. Others count as different only when their distance is far larger than what
     /// twice the digits change about them, so neither rounding nor terms which cancel pass for a difference.
     /// </remarks>
-    private static IdentityCounterexample? DifferenceBetween(IReadOnlyDictionary<Entity.Variable, Entity> point, PointValues values, PointValues preciseValues)
+    private IdentityCounterexample? DifferenceBetween(IReadOnlyDictionary<Entity.Variable, Entity> point, PointValues values, PointValues preciseValues)
     {
         var counterexample = new IdentityCounterexample(point, preciseValues.Left, preciseValues.Right);
         if (preciseValues.AreExact)
             return preciseValues.Left.Equals(preciseValues.Right) ? null : counterexample;
 
-        var context = EContext.ForPrecision(HIGH_PRECISION);
+        var context = EContext.ForPrecision(this.highPrecision);
         var change = NumericCheck.DistanceBetween(values.Left, preciseValues.Left, context).Add(NumericCheck.DistanceBetween(values.Right, preciseValues.Right, context), context);
         var distance = NumericCheck.DistanceBetween(preciseValues.Left, preciseValues.Right, context);
         return !distance.IsZero && distance.CompareTo(change.Multiply(MIN_CERTAINTY, context)) > 0 ? counterexample : null;
@@ -209,8 +218,8 @@ public sealed class IdentityPoints
     /// <summary>
     /// Whether both sides come out as the same number but for their rounding, as sin(2*x) - 2*sin(x)*cos(x) does next to 0.
     /// </summary>
-    private static bool IsOnlyRounding(PointValues preciseValues) =>
-        NumericCheck.DistanceBetween(preciseValues.Left, preciseValues.Right, EContext.ForPrecision(HIGH_PRECISION)).CompareTo(MAX_ROUNDING) <= 0;
+    private bool IsOnlyRounding(PointValues preciseValues) =>
+        NumericCheck.DistanceBetween(preciseValues.Left, preciseValues.Right, EContext.ForPrecision(this.highPrecision)).CompareTo(MAX_ROUNDING) <= 0;
 
     /// <summary>
     /// The values of both sides at a point, or null when the point does not count, see the remarks of the class.
@@ -222,7 +231,7 @@ public sealed class IdentityPoints
 
         try
         {
-            using var context = MathS.Settings.DecimalPrecisionContext.Set(EContext.ForPrecision(precision));
+            using var context = MathS.Settings.DecimalPrecisionContext.Set(PrecisionContexts.Of(precision));
             var leftHere = NumericCheck.Substitute(this.left, point);
             var rightHere = NumericCheck.Substitute(this.right, point);
 

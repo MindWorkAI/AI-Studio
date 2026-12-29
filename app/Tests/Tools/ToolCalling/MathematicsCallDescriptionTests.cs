@@ -47,6 +47,7 @@ public sealed class MathematicsCallDescriptionTests
     [TestCase("""{"operation":"limit","expression":"1/x","approach":"0","direction":"right"}""", "The AI wants the limit of '[1/x]' as its only variable approaches '[0]'. The variable is to approach the point from the right, from larger values.")]
     [TestCase("""{"operation":"solve","expression":"x^2 = 2","variable":"x"}""", "The AI wants to solve '[x^2 = 2]' for '[x]'.")]
     [TestCase("""{"operation":"solve","expression":"x^2 = 2"}""", "The AI wants to solve '[x^2 = 2]' for its only variable.")]
+    [TestCase("""{"operation":"solve_system","expression":"x + y = 3 and x - y = 1","variables":["x","y"]}""", "The AI wants to solve the system of equations '[x + y = 3 and x - y = 1]' for '[x, y]'.")]
     [TestCase("""{"operation":"check_identity","expression":"sqrt(x^2) = x","domain":"real"}""", "The AI wants to prove or refute '[sqrt(x^2) = x]' for all real numbers.")]
     [TestCase("""{"operation":"check_identity","expression":"sqrt(x^2) = x","domain":"complex"}""", "The AI wants to prove or refute '[sqrt(x^2) = x]' for all complex numbers.")]
     public void EveryOperationIsNamedWithWhatChangesItsResult(string argumentsJson, string expected)
@@ -93,6 +94,9 @@ public sealed class MathematicsCallDescriptionTests
     [TestCase("""{"operation":"rank","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the rank of the matrix '[[[1]]]'.")]
     [TestCase("""{"operation":"null_space","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the null space of the matrix '[[[1]]]', i.e., all vectors which it turns into zero.")]
     [TestCase("""{"operation":"solve_linear_system","vectors":[["5","1"]],"matrix":[["2","3"],["1","-1"]]}""", "The AI wants to solve the system of linear equations with the coefficients '[[[2, 3], [1, -1]]]' and the right side '[(5, 1)]'.")]
+    [TestCase("""{"operation":"characteristic_polynomial","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the characteristic polynomial of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"eigenvalues","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the eigenvalues of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"eigenvectors","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the eigenvectors of the matrix '[[[1]]]'.")]
     public async Task EveryComputationWithMatricesNamesThemInTheirRoles(string argumentsJson, string expected)
     {
         var description = await LINEAR_ALGEBRA.DescribeCallAsync(Arguments(argumentsJson), Context());

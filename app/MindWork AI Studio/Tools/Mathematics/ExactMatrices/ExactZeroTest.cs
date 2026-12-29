@@ -58,15 +58,7 @@ public sealed class ExactZeroTest(ExactRing ring, ExactWriter writer, Domain dom
     /// <summary>
     /// Whether the terms alone tell that a polynomial is not 0.
     /// </summary>
-    /// <remarks>
-    /// Neither pi nor e is a root of a polynomial with integers and their roots as coefficients. Nobody knows whether the same holds
-    /// for the two together.
-    /// </remarks>
-    private bool IsCertainlyNotZero(ExactPolynomial value)
-    {
-        var kinds = value.Unknowns.Select(unknown => ring.Unknowns[unknown].Kind).ToList();
-        return kinds.All(kind => kind is ExactUnknownKind.VARIABLE or ExactUnknownKind.TRANSCENDENTAL_NUMBER) && kinds.Count(kind => kind is ExactUnknownKind.TRANSCENDENTAL_NUMBER) <= 1;
-    }
+    private bool IsCertainlyNotZero(ExactPolynomial value) => ring.AreIndependent(value.Unknowns);
 
     private bool Decide(ExactPolynomial value)
     {
@@ -74,10 +66,7 @@ public sealed class ExactZeroTest(ExactRing ring, ExactWriter writer, Domain dom
             return this.DecideFormula(value);
 
         // It is 0 for all values of the variables exactly when the number in front of each of their products is 0:
-        var coefficients = value.Terms
-            .GroupBy(term => term.Key.Monomial.Only(this.IsVariable))
-            .Select(group => new ExactPolynomial(group.ToDictionary(term => term.Key with { Monomial = term.Key.Monomial.Only(unknown => !this.IsVariable(unknown)) }, term => term.Value)))
-            .ToList();
+        var coefficients = value.CoefficientsBy(this.IsVariable).Values.ToList();
         if (coefficients.Any(this.IsCertainlyNotZero))
             return false;
 

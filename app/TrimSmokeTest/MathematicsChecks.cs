@@ -18,7 +18,7 @@ namespace AIStudio.TrimSmokeTest;
 /// The trimmer therefore removes every part of AngouriMath which nothing but reflection reaches, and
 /// Trimming.props suppresses the warnings which would name such a part. Each check takes another part of it:
 /// the parser, exact and precise arithmetic, LaTeX, Compile for the numerical integration, and the symbolic
-/// operations together with their numerical check. The expected values are those of the tests in
+/// operations together with their numerical check, and the matrices and systems, for which it factors and simplifies. The expected values are those of the tests in
 /// app/Tests/Tools/Mathematics, which run untrimmed.
 /// </remarks>
 public static class MathematicsChecks
@@ -243,18 +243,59 @@ public static class MathematicsChecks
             ["verification"] = "proved",
         });
 
+        //
+        // Eigenvalues: written out with a root, and as the roots of a polynomial, whose formula leads to their decimals:
+        //
+        Expect(failures, "find the eigenvectors of ((1, 2), (3, 4))", Matrix(LinearAlgebraOperation.EIGENVECTORS, ["1", "2"], ["3", "4"]), new()
+        {
+            ["eigenvalues/0/value"] = "(5 - sqrt(33)) / 2",
+            ["eigenvalues/1/decimal"] = "5.37228132326901",
+            ["diagonalizable"] = "true",
+            ["verification"] = "proved",
+        });
+
+        Expect(failures, "find the eigenvalues of ((1, 2, 3), (4, 5, 6), (7, 8, 10))", Matrix(LinearAlgebraOperation.EIGENVALUES, ["1", "2", "3"], ["4", "5", "6"], ["7", "8", "10"]), new()
+        {
+            ["eigenvalues/0/root_of"] = "x ^ 3 - 16 * x ^ 2 - 12 * x + 3",
+            ["eigenvalues/0/decimals/2"] = "16.7074933161247",
+            ["complete"] = "true",
+            ["verification"] = "proved",
+        });
+
+        //
+        // Systems of equations: polynomials, whose factors AngouriMath finds, and a function, whose inverse it finds:
+        //
+        Expect(failures, "solve x^2 + y^2 = 25 and x + y = 7", SystemOfEquations("x^2 + y^2 = 25 and x + y = 7", "x", "y"), new()
+        {
+            ["solutions/0/values/x/value"] = "3",
+            ["solutions/1/values/y/value"] = "3",
+            ["complete"] = "true",
+            ["verification"] = "proved",
+        });
+
+        Expect(failures, "solve sin(x) + y = 1 and y = 1/2", SystemOfEquations("sin(x) + y = 1 and y = 1/2", "x", "y"), new()
+        {
+            ["solutions/0/values/x/value"] = "pi / 6 + 2 * pi * n",
+            ["solutions/0/values/y/value"] = "1/2",
+            ["solutions/0/holds_for"] = "every integer n",
+            ["complete"] = "true",
+            ["verification"] = "passed",
+        });
+
         return failures;
     }
 
     private static Func<JsonObject> Calculation(string expression, int digits) => () => SERVICE.ComputeAsync(token => CalculateTool.Calculate(expression, digits, token)).GetAwaiter().GetResult();
 
-    private static Func<JsonObject> Symbolic(SymbolicOperation operation, string expression, string? lowerBound = null, string? upperBound = null, string? approach = null, Domain? domain = null) => () => SERVICE.ComputeAsync(_ => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, null, 1, lowerBound, upperBound, approach, ApproachFrom.BothSides, domain), NullLogger.Instance)).GetAwaiter().GetResult();
+    private static Func<JsonObject> Symbolic(SymbolicOperation operation, string expression, string? lowerBound = null, string? upperBound = null, string? approach = null, Domain? domain = null) => () => SERVICE.ComputeAsync(token => ComputeSymbolicallyTool.Compute(new SymbolicRequest(operation, expression, null, 1, lowerBound, upperBound, approach, ApproachFrom.BothSides, domain), NullLogger.Instance, token)).GetAwaiter().GetResult();
+
+    private static Func<JsonObject> SystemOfEquations(string equations, params string[] unknowns) => () => SERVICE.ComputeAsync(token => ComputeSymbolicallyTool.Compute(new SymbolicRequest(SymbolicOperation.SOLVE_SYSTEM, equations, null, 1, null, null, null, ApproachFrom.BothSides) { Variables = unknowns }, NullLogger.Instance, token)).GetAwaiter().GetResult();
 
     private static Func<JsonObject> Vectors(LinearAlgebraOperation operation, params string[][] vectors) => LinearAlgebra(new(operation, [..vectors.Select(entries => new VectorArgument(entries))], []));
 
     private static Func<JsonObject> Matrix(LinearAlgebraOperation operation, params string[][] rows) => LinearAlgebra(new(operation, [], []) { Matrix = new(rows) });
 
-    private static Func<JsonObject> LinearAlgebra(LinearAlgebraRequest request) => () => SERVICE.ComputeAsync(token => new LinearAlgebraComputation(request, NullLogger.Instance, token).Compute().ToJson()).GetAwaiter().GetResult();
+    private static Func<JsonObject> LinearAlgebra(LinearAlgebraRequest request) => () => SERVICE.ComputeAsync(token => new LinearAlgebraComputation(request, NullLogger.Instance, token).Compute().ToJson([])).GetAwaiter().GetResult();
 
     /// <summary>
     /// Runs a computation and compares the values of its result with the expected ones.

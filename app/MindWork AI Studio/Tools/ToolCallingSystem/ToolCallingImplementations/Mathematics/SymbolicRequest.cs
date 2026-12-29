@@ -14,4 +14,10 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <param name="Approach">The point a limit approaches, or null for any other operation.</param>
 /// <param name="Direction">From where the limit approaches.</param>
 /// <param name="Domain">The numbers the variables of an identity stand for, or null for any other operation.</param>
-public sealed record SymbolicRequest(SymbolicOperation Operation, string Expression, string? Variable, int Order, string? LowerBound, string? UpperBound, string? Approach, ApproachFrom Direction, Domain? Domain = null);
+public sealed record SymbolicRequest(SymbolicOperation Operation, string Expression, string? Variable, int Order, string? LowerBound, string? UpperBound, string? Approach, ApproachFrom Direction, Domain? Domain = null)
+{
+    /// <summary>
+    /// The unknowns of a system of equations, as the model wrote them, or none for any other operation.
+    /// </summary>
+    public IReadOnlyList<string> Variables { get; init; } = [];
+}

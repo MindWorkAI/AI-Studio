@@ -61,6 +61,22 @@ public sealed class MathGuardsTests
     }
 
     [Test]
+    public void RefusesAPowerWhoseValueHasTooManyDigits()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ExactSizeRefusal("e^(10^7)"), Is.EqualTo("'e ^ 10 ^ 7' has a value of about 10^4342945. The tool writes out all digits of such a number and cannot stop midway, so the exponent of 10 is limited to 500,000 in both directions."));
+            Assert.That(ExactSizeRefusal("e^(-10^7)"), Does.Contain("has a value of about 10^-4342945."));
+            Assert.That(ExactSizeRefusal("(1 + i)^(10^7 + 1/2)"), Does.Contain("has a value of about 10^1505150."));
+            Assert.DoesNotThrow(() => MathGuards.CheckExactSize(Read("e^(10^7 * i)")), "It lies on the unit circle.");
+
+            // The checks compute many values:
+            Assert.DoesNotThrow(() => MathGuards.CheckExactSize(Read("e^100000")));
+            Assert.That(() => MathGuards.CheckValueAtPoint(Read("e^100000")), Throws.InstanceOf<MathComputationException>());
+        }
+    }
+
+    [Test]
     public void RefusesAtAPointWhatAValueMakesTooLarge()
     {
         using (Assert.EnterMultipleScope())
