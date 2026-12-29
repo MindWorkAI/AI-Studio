@@ -18,8 +18,9 @@ namespace AIStudio.Tools.Services;
 /// has to decide, and PendingRemovalCount is the number a held back removal asks about: agreeing to
 /// it hands that very number back, cf. ApprovePendingRemovalAsync.
 ///
-/// LastSyncUtc is when the data source was last worked through as a whole, for those which are
-/// synced rather than watched, such as mailboxes. It stays null for the others.
+/// LastSyncUtc is when the index last held everything of the data source, for those which lie on a
+/// server, such as mailboxes: either a run worked through it as a whole then, or its indexer looked
+/// and found nothing new. It stays null for the others.
 ///
 /// While the State is PAUSED, PauseReason says why, and PausedSinceUtc since when, as far as it is
 /// known. The counts of a paused data source are those of its stored index, since no run counts

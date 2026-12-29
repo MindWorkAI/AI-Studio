@@ -7,9 +7,11 @@ namespace AIStudio.Tools.Services.Indexing;
 /// server was out of reach.
 /// </summary>
 /// <remarks>
-/// For a kind of data source whose changes nothing reports, e.g. a mailbox on a server, so an indexer
-/// has to look again from time to time. The indexer hands its tracking over to this, and the
-/// embedding service decides as for every indexer whether anything is tracked at all.
+/// For a kind of data source of which nobody reports every change, e.g. a mailbox on a server, so an
+/// indexer has to look again from time to time. The indexer hands its tracking over to this, and the
+/// embedding service decides as for every indexer whether anything is tracked at all. An indexer
+/// which knows that a data source did not change drops the request for its run, cf.
+/// MailboxIndexer.RequestSyncIfNeededAsync.
 ///
 /// One timer serves all data sources of an indexer, and they come round together. The queue works
 /// through them one after the other anyway. Which data sources are tracked never moves the rounds,

@@ -4,8 +4,8 @@ namespace AIStudio.Tools.Services;
 
 /// <remarks>
 /// A watcher here is whatever an indexer uses to notice that one of its data sources changed, a file
-/// system watcher for local files, an interval for mailboxes. The indexers own them; this service
-/// only decides when they run.
+/// system watcher for local files, an open connection and an interval for mailboxes. The indexers own
+/// them; this service only decides when they run.
 /// </remarks>
 public sealed partial class DataSourceEmbeddingService
 {

@@ -13,8 +13,9 @@ namespace AIStudio.Tools.Services.Indexing;
 /// own, and tables of its own for whatever it has to remember beyond its documents.
 ///
 /// What an indexer does bring is how it notices that a data source changed. Files are watched by
-/// the file system; another kind may have to look again at an interval. Whether anything is tracked
-/// at all is not the indexer's to decide: the embedding service starts and stops the tracking.
+/// the file system; a mail server announces some changes, and for the others, the indexer looks again
+/// at an interval. Whether anything is tracked at all is not the indexer's to decide: the embedding
+/// service starts and stops the tracking.
 /// </remarks>
 internal interface IIndexedSourceIndexer : IDisposable
 {

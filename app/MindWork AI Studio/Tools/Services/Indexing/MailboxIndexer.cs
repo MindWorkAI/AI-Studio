@@ -69,9 +69,13 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     private const int SUMMARY_BATCH_SIZE = 100;
 
     /// <summary>
-    /// How often every mailbox is synced while AI Studio runs. It goes by the clock, so a computer
-    /// which slept longer than this syncs right after waking up.
+    /// How often a mailbox is synced while AI Studio runs, whatever its server announces. It goes by
+    /// the clock, so a computer which slept longer than this syncs right after waking up.
     /// </summary>
+    /// <remarks>
+    /// Within this time, the watch of a mailbox compares all folders at least once, so most of these
+    /// syncs are left out, cf. RequestSyncIfNeededAsync.
+    /// </remarks>
     private static readonly TimeSpan SYNC_INTERVAL = TimeSpan.FromMinutes(16);
 
     /// <summary>
