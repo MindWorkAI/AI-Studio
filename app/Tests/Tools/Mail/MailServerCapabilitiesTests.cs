@@ -44,7 +44,10 @@ public sealed class MailServerCapabilitiesTests
         {
             Assert.That(log.Entries, Has.Count.EqualTo(1));
             Assert.That(log.Entries[0].Level, Is.EqualTo(LogLevel.Information), "A release writes nothing below Info, and the support needs the line from users.");
-            Assert.That(log.Entries[0].Message, Is.EqualTo($"The mail server of mailbox '{MAILBOX_ID}' offers after the sign-in: IDLE=True, NOTIFY=False, CONDSTORE=False, LIST-STATUS=True, UNSELECT=True. All capabilities: AUTH=PLAIN, IDLE, IMAP4rev1, LIST-EXTENDED, LIST-STATUS, NAMESPACE, SASL-IR, UNSELECT, X-SOMETHING-NEW."));
+            Assert.That(log.Entries[0].Message, Is.EqualTo(
+                $"The mail server of mailbox '{MAILBOX_ID}' can: tell in a single answer which folders changed (LIST-STATUS); announce new mails in one folder right away (IDLE), which AI Studio does not use yet. "
+                + "It cannot: tell which mails got or lost a star since the last sync (CONDSTORE), so such a change may take about an hour to arrive in AI Studio; announce changes in all folders right away (NOTIFY). "
+                + "All its capabilities after the sign-in: AUTH=PLAIN, IDLE, IMAP4rev1, LIST-EXTENDED, LIST-STATUS, NAMESPACE, SASL-IR, UNSELECT, X-SOMETHING-NEW."));
         }
     }
 
@@ -63,7 +66,8 @@ public sealed class MailServerCapabilitiesTests
             Assert.That(exception?.Failure, Is.EqualTo(MailboxConnectionFailure.AUTHENTICATION_FAILED));
             Assert.That(server.Commands.Count(command => command.StartsWith("AUTHENTICATE", StringComparison.Ordinal) || command.StartsWith("LOGIN", StringComparison.Ordinal)), Is.EqualTo(1), "Every further attempt brings the account closer to being locked.");
             Assert.That(log.Entries, Has.Count.EqualTo(1));
-            Assert.That(log.Entries[0].Message, Does.Contain("before the sign-in, which did not succeed").And.Contain("AUTH=NTLM, AUTH=PLAIN"));
+            Assert.That(log.Entries[0].Message, Does.Contain("did not succeed. The server says that it accepts a username and a password.").And.Contain("AUTH=NTLM, AUTH=PLAIN"));
+            Assert.That(log.Entries[0].Message, Does.Not.Contain("cannot"), "Many servers name most of their abilities only after the sign-in.");
             Assert.That(log.Entries[0].Message, Does.Not.Contain("erika").IgnoreCase, "The answer of a server may name the user.");
         }
     }
@@ -82,7 +86,39 @@ public sealed class MailServerCapabilitiesTests
             Assert.That(exception?.Failure, Is.EqualTo(MailboxConnectionFailure.SERVER_ERROR));
             Assert.That(server.Commands, Is.Empty, "Nothing is sent to a server which takes no password.");
             Assert.That(log.Entries, Has.Count.EqualTo(1));
+            Assert.That(log.Entries[0].Message, Does.Contain("accepts no username and password, only other ways to sign in"));
             Assert.That(log.Entries[0].Message, Does.Contain("AUTH=GSSAPI, AUTH=NTLM, IMAP4rev1, LOGINDISABLED"), "This list is the reason why the sign-in is impossible.");
+        }
+    }
+
+    [TestCase("", true, Description = "Every server knows the LOGIN command unless it says otherwise.")]
+    [TestCase("AUTH=PLAIN", true)]
+    [TestCase("auth=plain LOGINDISABLED", true, Description = "Such a server refuses only the LOGIN command.")]
+    [TestCase("LOGINDISABLED AUTH=XOAUTH2", false)]
+    public async Task AServerSaysWhetherItTakesAPassword(string capabilities, bool acceptsPassword)
+    {
+        using var client = await new ScriptedImapServer($"IMAP4rev1 {capabilities}".TrimEnd()).ConnectAsync();
+        Assert.That(MailServerCapabilities.Read(client.Capabilities).AcceptsPassword, Is.EqualTo(acceptsPassword));
+    }
+
+    /// <remarks>
+    /// Whoever reads the log knows a star, a folder, and an hour, but none of the names in parentheses.
+    /// </remarks>
+    [Test]
+    public void TheExplanationNamesOnlyWhatThereIsToSay()
+    {
+        var everything = MailServerCapabilities.Read(new ImapCapabilities([ImapCapability.Idle, ImapCapability.Notify, ImapCapability.CondStore, ImapCapability.ListStatus], [])).Explanation;
+        var nothing = MailServerCapabilities.Read(new ImapCapabilities([])).Explanation;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(everything, Does.StartWith("can: ").And.Not.Contain("cannot"));
+            Assert.That(nothing, Does.StartWith("cannot: ").And.Contain("so AI Studio asks about each folder in turn"));
+            foreach (var name in new[] { "IDLE", "NOTIFY", "CONDSTORE", "LIST-STATUS" })
+            {
+                Assert.That(everything, Does.Contain($"({name})"), "The name is what an administrator looks for.");
+                Assert.That(nothing, Does.Contain($"({name})"));
+            }
         }
     }
 

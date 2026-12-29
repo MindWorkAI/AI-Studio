@@ -602,27 +602,29 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
     }
 
     /// <summary>
-    /// Writes into the log what the server can do, once per connection.
+    /// Writes into the log what the server can do, once per connection, in words for somebody who does not know IMAP.
     /// </summary>
     /// <remarks>
     /// On the level Info, so the line is there in a release as well: it tells the support which way a
     /// mailbox is synced, and an organization what its own mail server offers. Many servers name
-    /// everything only after the sign-in. When that failed, the list from before it often says why,
-    /// e.g., with LOGINDISABLED or without AUTH=PLAIN.
+    /// everything only after the sign-in. When that failed, nobody knows yet what the server can do, so
+    /// the line says no more than whether it takes a password at all. The names from before the sign-in
+    /// often tell why it failed, e.g., LOGINDISABLED, or AUTH=NTLM without AUTH=PLAIN.
     /// </remarks>
     /// <param name="mailboxId">The ID of the mailbox.</param>
     /// <param name="isSignedIn">Whether the sign-in succeeded.</param>
     /// <param name="capabilities">What the server offers.</param>
-    private void LogCapabilities(string mailboxId, bool isSignedIn, MailServerCapabilities capabilities) => this.logger.LogInformation(
-        "The mail server of mailbox '{MailboxId}' offers {Moment}: IDLE={SupportsIdle}, NOTIFY={SupportsNotify}, CONDSTORE={SupportsChangeTracking}, LIST-STATUS={SupportsListStatus}, UNSELECT={SupportsUnselect}. All capabilities: {Capabilities}.",
-        mailboxId,
-        isSignedIn ? "after the sign-in" : "before the sign-in, which did not succeed",
-        capabilities.SupportsIdle,
-        capabilities.SupportsNotify,
-        capabilities.SupportsChangeTracking,
-        capabilities.SupportsListStatus,
-        capabilities.SupportsUnselect,
-        capabilities.NamesText);
+    private void LogCapabilities(string mailboxId, bool isSignedIn, MailServerCapabilities capabilities)
+    {
+        if (isSignedIn)
+            this.logger.LogInformation("The mail server of mailbox '{MailboxId}' {Explanation}. All its capabilities after the sign-in: {Capabilities}.", mailboxId, capabilities.Explanation, capabilities.NamesText);
+        else
+            this.logger.LogInformation(
+                "Signing in to the mail server of mailbox '{MailboxId}' did not succeed. The server says that it {PasswordSignIn}. All its capabilities before the sign-in, of which many servers name only a part: {Capabilities}.",
+                mailboxId,
+                capabilities.AcceptsPassword ? "accepts a username and a password" : "accepts no username and password, only other ways to sign in",
+                capabilities.NamesText);
+    }
 
     /// <summary>
     /// Prepares the username and the password for one sign-in in the encoding of the mailbox, cf. MailServerPolicy.GetPasswordEncoding.
