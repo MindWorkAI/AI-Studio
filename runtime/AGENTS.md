@@ -209,6 +209,27 @@ Therefore:
   check, it waits 95 seconds, enough for three sources: the test `the_app_waits_until_every_source_had_its_time`
   fails when a further source needs a longer wait, which `RustService.CheckForUpdate` then has to grant.
 
+**The setup for Windows waits for files in use.** NSIS tries to replace a file only once. When the file is
+still in use, the setup stops with a message, which an automatic update often shows behind all other windows,
+so users only see that AI Studio does not come back. Tauri's setup closes the main program, but it knows
+nothing about the .NET server, and Windows may keep a program file locked for a moment after its process has
+ended. `packaging/windows/installer-hooks.nsh` therefore ends a leftover server and waits up to one minute
+until the files are free. Afterward, it moves the server and PDFium aside, so that the setup creates them anew:
+the setup copies them late, when somebody may already use them again, and a file which is still mapped into
+memory passes the check, although NSIS cannot overwrite it. Thousands of users depend on this setup, and only a
+test on Windows shows what a hook really does. Therefore:
+
+- The hook must cost no time when no file is in use, and it must always come to an end.
+- Whatever goes wrong in the hook, the setup must go on as it would without the hook. An aborted setup must not
+  leave AI Studio without a file: `.onInstFailed` moves back what the setup did not create anew.
+- Whatever program the runtime starts from the installation folder, and whatever library it loads from there,
+  belongs into the hook as well. The test `the_windows_setup_waits_for_the_dotnet_server` only compares it with
+  `externalBin`.
+- Never start PowerShell or another program in a hook. In other projects, the setup then hung forever, or it did
+  not find the process, because the setup is a 32-bit program.
+- The hook uses the macro `CheckIfAppIsRunning` and the plugin `nsis_tauri_utils` of the Tauri CLI. When you
+  raise `TAURI_CLI_VERSION`, check that both still take the same parameters.
+
 **Every build uses the Rust toolchain of `metadata.txt`.** Line 6 names it for the pipeline, the cloud
 sessions, and, since MindWorkAI/Flatpak#41, the Flatpak as well, which installs that toolchain instead of
 the extension `org.freedesktop.Sdk.Extension.rust-stable` of Flathub, which lagged behind by several

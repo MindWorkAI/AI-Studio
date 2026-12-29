@@ -66,7 +66,14 @@ public partial class AssistantLogViewer : MSGComponentBase
     private int skippedLineCount;
     private DateTimeOffset? lastLoadedAt;
 
-    private string CurrentLogPath => this.selectedLogFile is LogFileKind.APP ? this.logPaths.LogAppPath : this.logPaths.LogStartupPath;
+    private string CurrentLogPath => this.selectedLogFile switch
+    {
+        LogFileKind.APP => this.logPaths.LogAppPath,
+        LogFileKind.PREVIOUS_APP => this.logPaths.PreviousLogAppPath ?? string.Empty,
+        LogFileKind.STARTUP => this.logPaths.LogStartupPath,
+
+        _ => string.Empty,
+    };
 
     private bool CanOpenCurrentLogPath => !string.IsNullOrWhiteSpace(this.CurrentLogPath);
 

@@ -23,9 +23,6 @@ public partial class Information : MSGComponentBase
     private RustService RustService { get; init; } = null!;
 
     [Inject]
-    private ILogger<Information> Logger { get; init; } = null!;
-
-    [Inject]
     private IDialogService DialogService { get; init; } = null!;
 
     [Inject]
@@ -591,46 +588,6 @@ public partial class Information : MSGComponentBase
         base.DisposeResources();
     }
 
-    private async Task CopyStartupLogPath()
-    {
-        await this.RustService.CopyText2Clipboard(this.logPaths.LogStartupPath);
-    }
-    
-    private async Task CopyAppLogPath()
-    {
-        await this.RustService.CopyText2Clipboard(this.logPaths.LogAppPath);
-    }
-
-    private async Task OpenLogInFileManager(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            await this.MessageBus.SendWarning(new(AppIcons.FOLDER_OPEN, T("The log file path is not available yet.")));
-            return;
-        }
-
-        OpenPathResponse response;
-        try
-        {
-            response = await this.RustService.TryOpenPathInRuntimeFileManager(path);
-        }
-        catch (Exception e)
-        {
-            this.Logger.LogWarning(e, "Could not open the log file location in the file manager.");
-            await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, T("Could not open the log file location.")));
-            return;
-        }
-
-        if (response.Success)
-        {
-            await this.MessageBus.SendSuccess(new(AppIcons.FOLDER_OPEN, T("Opened the log file location.")));
-            return;
-        }
-
-        var issue = string.IsNullOrWhiteSpace(response.Issue) ? T("Unknown error") : response.Issue;
-        await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, string.Format(T("Could not open the log file location: {0}"), issue)));
-    }
-    
     private const string LICENSE = """
         # Functional Source License, Version 1.1, MIT Future License
 

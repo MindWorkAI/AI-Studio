@@ -1,0 +1,20 @@
+@inherits MSGComponentBase
+
+<MudText Typo="Typo.h4">
+    @this.Title
+</MudText>
+<MudList T="string" Class="mb-3">
+    <MudListItem T="string" Icon="@AppIcons.FOLDER">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1" Style="width: 100%; min-width: 0;">
+            <MudLink OnClick="@this.CopyPath" Style="min-width: 0; overflow-wrap: anywhere;">
+                @this.Path
+            </MudLink>
+            <MudTooltip Text="@T("Open in folder")">
+                <MudIconButton Icon="@AppIcons.FOLDER_OPEN"
+                               Size="Size.Medium"
+                               Disabled="@string.IsNullOrWhiteSpace(this.Path)"
+                               OnClick="@this.OpenInFileManager"/>
+            </MudTooltip>
+        </MudStack>
+    </MudListItem>
+</MudList>

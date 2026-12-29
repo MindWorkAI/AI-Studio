@@ -281,6 +281,10 @@
                 </MudJustifiedText>
                 
                 <MudJustifiedText Class="mb-3" Typo="Typo.body1">
+                    @TA("AI Studio also keeps the usage log of the previous run, which helps when you had to restart it.")
+                </MudJustifiedText>
+
+                <MudJustifiedText Class="mb-3" Typo="Typo.body1">
                     @TA("You can view and filter these files directly in AI Studio with the Log Viewer. Click a path to copy it to the clipboard, or use the folder button to open its location in your file manager. You can also open the files with a text editor.")
                 </MudJustifiedText>
 
@@ -291,43 +295,12 @@
                     @T("Open Log Viewer")
                 </MudButton>
                 
-                <MudText Typo="Typo.h4">
-                    @T("Startup log file")
-                </MudText>
-                <MudList T="string" Class="mb-3">
-                    <MudListItem T="string" Icon="@AppIcons.FOLDER">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1" Style="width: 100%; min-width: 0;">
-                            <MudLink OnClick="@this.CopyStartupLogPath" Style="min-width: 0; overflow-wrap: anywhere;">
-                                @this.logPaths.LogStartupPath
-                            </MudLink>
-                            <MudTooltip Text="@T("Open in folder")">
-                                <MudIconButton Icon="@AppIcons.FOLDER_OPEN"
-                                               Size="Size.Medium"
-                                               Disabled="@string.IsNullOrWhiteSpace(this.logPaths.LogStartupPath)"
-                                               OnClick="@(() => this.OpenLogInFileManager(this.logPaths.LogStartupPath))"/>
-                            </MudTooltip>
-                        </MudStack>
-                    </MudListItem>
-                </MudList>
-                
-                <MudText Typo="Typo.h4">
-                    @T("Usage log file")
-                </MudText>
-                <MudList T="string" Class="mb-3">
-                    <MudListItem T="string" Icon="@AppIcons.FOLDER">
-                        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1" Style="width: 100%; min-width: 0;">
-                            <MudLink OnClick="@this.CopyAppLogPath" Style="min-width: 0; overflow-wrap: anywhere;">
-                                @this.logPaths.LogAppPath
-                            </MudLink>
-                            <MudTooltip Text="@T("Open in folder")">
-                                <MudIconButton Icon="@AppIcons.FOLDER_OPEN"
-                                               Size="Size.Medium"
-                                               Disabled="@string.IsNullOrWhiteSpace(this.logPaths.LogAppPath)"
-                                               OnClick="@(() => this.OpenLogInFileManager(this.logPaths.LogAppPath))"/>
-                            </MudTooltip>
-                        </MudStack>
-                    </MudListItem>
-                </MudList>
+                <LogFileLocation Title="@T("Startup log file")" Path="@this.logPaths.LogStartupPath"/>
+                <LogFileLocation Title="@T("Usage log file")" Path="@this.logPaths.LogAppPath"/>
+                @if (this.logPaths.PreviousLogAppPath is { } previousLogPath)
+                {
+                    <LogFileLocation Title="@T("Previous usage log file")" Path="@previousLogPath"/>
+                }
             </ExpansionPanel>
 
             <ExpansionPanel HeaderIcon="@AppIcons.DATA_BACKUP" HeaderText="@T("Data Backup & Restore")">

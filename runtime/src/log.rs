@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::env::{current_dir, home_dir, temp_dir};
 use std::error::Error;
 use std::fmt::Debug;
-use std::fs::{create_dir_all, OpenOptions};
+use std::fs::{create_dir_all, rename, OpenOptions};
+use std::io::ErrorKind;
 use std::path::{absolute, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -25,6 +26,12 @@ const LOG_BASENAME: &str = if cfg!(unix) {
     "AI Studio Events"
 };
 
+/// The name of the log file while the app is in use, without its extension.
+const APP_LOG_BASENAME: &str = "events";
+
+/// The log file of the previous run, next to the one of this run.
+const PREVIOUS_APP_LOG_FILE_NAME: &str = "events.previous.log";
+
 /// The key under which a log record carries the time its event happened, in microseconds
 /// since the Unix epoch. A record without it happened when it reached the logger. The
 /// formatters start the line with this time and never write the key itself.
@@ -42,6 +49,9 @@ static LOGGER: OnceLock<RuntimeLoggerHandle> = OnceLock::new();
 static LOG_STARTUP_PATH: OnceLock<String> = OnceLock::new();
 
 static LOG_APP_PATH: OnceLock<String> = OnceLock::new();
+
+/// Stays unset when there is no log of the previous run.
+static PREVIOUS_LOG_APP_PATH: OnceLock<String> = OnceLock::new();
 
 /// Whether we already warned that the .NET server sent a timestamp we cannot read.
 /// Once is enough: when one is unreadable, all of them are.
@@ -253,17 +263,44 @@ fn ensure_log_directory_is_writable(directory: &Path) -> Result<(), String> {
         .map_err(|error| format!("could not write '{}': {error}", log_file_path.display()))
 }
 
-/// Switch the logging system to a file-based output inside the given directory.
+/// Switch the logging system to a file-based output inside the given directory. The log of the previous
+/// run stays there under another name.
 pub fn switch_to_file_logging(logger_path: PathBuf) -> Result<(), Box<dyn Error>>{
     let log_path = FileSpec::default()
-        .directory(logger_path)
-        .basename("events")
+        .directory(&logger_path)
+        .basename(APP_LOG_BASENAME)
         .suppress_timestamp()
         .suffix("log");
+
+    // The logger empties an existing file as soon as it opens it:
+    let previous_log = keep_previous_log(&log_path.as_pathbuf(None), &logger_path.join(PREVIOUS_APP_LOG_FILE_NAME));
+
     let _ = LOG_APP_PATH.set(convert_log_path_to_string(&log_path));
     LOGGER.get().expect("No LOGGER was set").handle.reset_flw(&FileLogWriter::builder(log_path))?;
 
+    // Only now does a message reach the new log file:
+    match previous_log {
+        Ok(Some(previous_log)) => {
+            let _ = PREVIOUS_LOG_APP_PATH.set(previous_log.to_string_lossy().to_string());
+        },
+        Ok(None) => {},
+        Err(error) => log::warn!("Could not keep the log file of the previous run: {error}"),
+    }
+
     Ok(())
+}
+
+/// Renames the log file of the previous run, so that this run can start a new one. Replaces the log file
+/// of the run before that. We do not use the rotation of flexi_logger for this: it picks changing names,
+/// and when it cannot rename a file, AI Studio would not start.
+///
+/// Returns the new path, or `None` when there is no log file, e.g., at the very first start.
+fn keep_previous_log(log_path: &Path, previous_log_path: &Path) -> std::io::Result<Option<PathBuf>> {
+    match rename(log_path, previous_log_path) {
+        Ok(()) => Ok(Some(previous_log_path.to_path_buf())),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 struct RuntimeLoggerHandle {
@@ -408,6 +445,7 @@ pub async fn get_log_paths() -> Json<LogPathsResponse> {
     Json(LogPathsResponse {
         log_startup_path: LOG_STARTUP_PATH.get().expect("No startup log path was set").clone(),
         log_app_path: LOG_APP_PATH.get().expect("No app log path was set").clone(),
+        previous_log_app_path: PREVIOUS_LOG_APP_PATH.get().cloned(),
     })
 }
 
@@ -508,6 +546,9 @@ fn log_dotnet_event(logger: &dyn log::Log, event: &LogEvent) {
 pub struct LogPathsResponse {
     log_startup_path: String,
     log_app_path: String,
+
+    /// `None` when there is no log of the previous run.
+    previous_log_app_path: Option<String>,
 }
 
 /// A log event from the .NET server.
@@ -575,6 +616,48 @@ mod tests {
             .unwrap()
             .format(flexi_logger::TS_DASHES_BLANK_COLONS_DOT_BLANK)
             .to_string()
+    }
+
+    #[test]
+    fn the_first_run_has_no_previous_log() {
+        let directory = tempfile::tempdir().unwrap();
+        let previous_log_path = directory.path().join(PREVIOUS_APP_LOG_FILE_NAME);
+
+        let previous_log = keep_previous_log(&directory.path().join("events.log"), &previous_log_path).unwrap();
+
+        assert_eq!(previous_log, None);
+        assert!(!previous_log_path.exists());
+    }
+
+    #[test]
+    fn every_run_keeps_only_the_log_of_the_run_before() {
+        let directory = tempfile::tempdir().unwrap();
+        let log_path = directory.path().join("events.log");
+        let previous_log_path = directory.path().join(PREVIOUS_APP_LOG_FILE_NAME);
+
+        for run in ["first run", "second run"] {
+            std::fs::write(&log_path, run).unwrap();
+
+            let previous_log = keep_previous_log(&log_path, &previous_log_path).unwrap();
+
+            assert_eq!(previous_log.as_deref(), Some(previous_log_path.as_path()));
+            assert_eq!(std::fs::read_to_string(&previous_log_path).unwrap(), run);
+            assert!(!log_path.exists());
+        }
+    }
+
+    #[test]
+    fn a_previous_log_which_cannot_be_replaced_leaves_the_log_untouched() {
+        let directory = tempfile::tempdir().unwrap();
+        let log_path = directory.path().join("events.log");
+        let previous_log_path = directory.path().join(PREVIOUS_APP_LOG_FILE_NAME);
+        std::fs::write(&log_path, "last run").unwrap();
+
+        // No system replaces a folder by a file:
+        std::fs::create_dir(&previous_log_path).unwrap();
+
+        assert!(keep_previous_log(&log_path, &previous_log_path).is_err());
+        assert_eq!(std::fs::read_to_string(&log_path).unwrap(), "last run");
     }
 
     #[test]

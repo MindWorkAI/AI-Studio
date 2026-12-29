@@ -5428,6 +5428,9 @@ UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::LOGVIEWER::ASSISTANTLOGVIEWER::T315262563
 -- Loading log file...
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::LOGVIEWER::ASSISTANTLOGVIEWER::T333036481"] = "Loading log file..."
 
+-- Previous usage log
+UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::LOGVIEWER::ASSISTANTLOGVIEWER::T3397802745"] = "Previous usage log"
+
 -- Unknown error
 UI_TEXT_CONTENT["AISTUDIO::ASSISTANTS::LOGVIEWER::ASSISTANTLOGVIEWER::T3461425987"] = "Unknown error"
 
@@ -10848,6 +10851,21 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::HALLUZINATIONREMINDER::T3528806904::INFOR
 
 -- Issues
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ISSUES::T3229841001"] = "Issues"
+
+-- Could not open the log file location.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::LOGFILELOCATION::T1828231197"] = "Could not open the log file location."
+
+-- Could not open the log file location: {0}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::LOGFILELOCATION::T2533784927"] = "Could not open the log file location: {0}"
+
+-- Unknown error
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::LOGFILELOCATION::T3461425987"] = "Unknown error"
+
+-- Open in folder
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::LOGFILELOCATION::T4048746540"] = "Open in folder"
+
+-- Opened the log file location.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::LOGFILELOCATION::T4162897654"] = "Opened the log file location."
 
 -- Creates the folder on the server right away, inside '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILFOLDERPICKER::T1172945814"] = "Creates the folder on the server right away, inside '{0}'."
@@ -20671,9 +20689,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1722690800"] = "Copies the execu
 -- This library is used to display the differences between two texts. This is necessary, e.g., for the grammar and spelling assistant.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1772678682"] = "This library is used to display the differences between two texts. This is necessary, e.g., for the grammar and spelling assistant."
 
--- Could not open the log file location.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T1828231197"] = "Could not open the log file location."
-
 -- Pandoc Installation
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T185447014"] = "Pandoc Installation"
 
@@ -20712,6 +20727,9 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2029659664"] = "Copies the follo
 
 -- Copies the server URL to the clipboard
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2037899437"] = "Copies the server URL to the clipboard"
+
+-- Previous usage log file
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2038998069"] = "Previous usage log file"
 
 -- The Confluence logo by Atlassian identifies the Search Confluence tool.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2043537691"] = "The Confluence logo by Atlassian identifies the Search Confluence tool."
@@ -20808,9 +20826,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2444057400"] = "This installatio
 
 -- This installation cannot update itself. Contact the person or organization that installed AI Studio for information about new versions.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2444057400::INFORMAL"] = "This installation cannot update itself. Contact the person or organization that installed AI Studio for information about new versions."
-
--- Could not open the log file location: {0}
-UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2533784927"] = "Could not open the log file location: {0}"
 
 -- When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2534704962"] = "When the AI creates a table with formulas for you, AI Studio uses IronCalc to check and compute them, all locally on your computer. This way, an Excel file holds each formula together with its result."
@@ -21019,9 +21034,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3454691558"] = "You are running 
 -- You are running a development build of AI Studio, which never updates itself. Pull the latest changes and rebuild the app instead.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3454691558::INFORMAL"] = "You are running a development build of AI Studio, which never updates itself. Pull the latest changes and rebuild the app instead."
 
--- Unknown error
-UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3461425987"] = "Unknown error"
-
 -- chrono handles dates and times in the Rust runtime. We use it to record in the log when each event actually happened, even when the message about it arrives a moment later.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3489383665"] = "chrono handles dates and times in the Rust runtime. We use it to record in the log when each event actually happened, even when the message about it arrives a moment later."
 
@@ -21054,9 +21066,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3648362799"] = "active"
 
 -- standard; automatic updates supported
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3656709502"] = "standard; automatic updates supported"
-
--- The log file path is not available yet.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3686775689"] = "The log file path is not available yet."
 
 -- This library is used to read Excel and OpenDocument spreadsheet files. This is necessary, e.g., for using spreadsheets as a data source for a chat.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3722989559"] = "This library is used to read Excel and OpenDocument spreadsheet files. This is necessary, e.g., for using spreadsheets as a data source for a chat."
@@ -21109,9 +21118,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T3986423270"] = "Check Pandoc Ins
 -- Versions
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4010195468"] = "Versions"
 
--- Open in folder
-UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4048746540"] = "Open in folder"
-
 -- Allowed hosts: none configured
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4058524336"] = "Allowed hosts: none configured"
 
@@ -21132,9 +21138,6 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4139338110::INFORMAL"] = "MimeKi
 
 -- Community & Code
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4158546761"] = "Community & Code"
-
--- Opened the log file location.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4162897654"] = "Opened the log file location."
 
 -- Executable path
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T4164953312"] = "Executable path"
@@ -21231,6 +21234,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T864851737"] = "Axum is used to p
 
 -- For some data transfers, we need to encode the data in base64. This Rust library is great for this purpose.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T870640199"] = "For some data transfers, we need to encode the data in base64. This Rust library is great for this purpose."
+
+-- AI Studio also keeps the usage log of the previous run, which helps when you had to restart it.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T894513348"] = "AI Studio also keeps the usage log of the previous run, which helps when you had to restart it."
+
+-- AI Studio also keeps the usage log of the previous run, which helps when you had to restart it.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T894513348::INFORMAL"] = "AI Studio also keeps the usage log of the previous run, which helps when you had to restart it."
 
 -- How to update
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T906183311"] = "How to update"

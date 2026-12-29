@@ -76,6 +76,7 @@ public static class DataBackupContents
         new(DataBackupLocation.DATA_DIRECTORY, "data-protection-keys/", DataBackupEntryKind.INTERFACE_KEYS),
         new(DataBackupLocation.DATA_DIRECTORY, NewestInstalledVersion.FILENAME, DataBackupEntryKind.NEWEST_INSTALLED_VERSION),
         new(DataBackupLocation.DATA_DIRECTORY, "events.log", DataBackupEntryKind.LOGS),
+        new(DataBackupLocation.DATA_DIRECTORY, "events.previous.log", DataBackupEntryKind.LOGS),
 
         // The runtime hides the log of the startup on Linux and macOS:
         new(DataBackupLocation.DATA_DIRECTORY, OperatingSystem.IsWindows() ? "AI Studio Events.log" : ".AI Studio Events.log", DataBackupEntryKind.LOGS),
