@@ -193,7 +193,7 @@ public sealed class LinearAlgebraAnswerTests
             Assert.That(halfStored.ContainsKey("stored_result"), Is.False);
             Assert.That(halfStored["digits"]!.GetValue<int>(), Is.EqualTo(15));
             Assert.That(halfStored["eigenvalues"]![2]!["stored_result"]!.GetValue<string>(), Is.EqualTo("r2"));
-            Assert.That(halfStored["issues"]!.ToJsonString(), Is.EqualTo("""["The eigenvectors with a value were not stored, so no ID names them. The stored results of a chat take up at most 1 GB together, and this one takes up more than what is left. There is room again in a new chat, or once the user deleted answers which stored results."]"""));
+            Assert.That(halfStored["issues"]!.ToJsonString(), Is.EqualTo($"""["The eigenvectors with a value were not stored, so no ID names them. The stored results of a chat take up at most {CalculationResultLimits.MAX_GIGABYTES_PER_PLACE} GB together, and this one takes up more than what is left. There is room again in a new chat, or once the user deleted answers which stored results."]"""));
         }
 
         static IEnumerable<string> KeysOf(JsonObject json, int position) => json["eigenvalues"]![position]!.AsObject().Select(property => property.Key);
