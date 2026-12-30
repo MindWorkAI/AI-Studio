@@ -1,4 +1,5 @@
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Tables;
 
 namespace AIStudio.Tools.CalculationResults;
 
@@ -8,14 +9,26 @@ namespace AIStudio.Tools.CalculationResults;
 public static class CalculationResultLimits
 {
     /// <summary>
+    /// How many rows of a table are stored at most: as many as an Excel file holds below its header.
+    /// </summary>
+    public const int MAX_TABLE_ROWS = WorkbookCells.MAX_ROWS - 1;
+
+    /// <summary>
+    /// How many columns a table may have to be stored.
+    /// </summary>
+    public const int MAX_TABLE_COLUMNS = 50;
+
+    /// <summary>
     /// The largest file of a single result, in megabytes.
     /// </summary>
     /// <remarks>
-    /// A matrix of 1,000 by 1,000 with 15 digits for each entry takes about 20 MB, and one of 1,500 by 1,500 with complex
-    /// entries almost 100 MB. A version of AI Studio with a lower limit would call such a file damaged, so consider before
-    /// you raise it that organizations update late.
+    /// Every table of numbers within MAX_TABLE_ROWS and MAX_TABLE_COLUMNS fits: the largest one takes about 1,030 MB when
+    /// each number has 15 digits, and less than 1,270 MB when each has a sign and the longest exponent as well. Only long
+    /// texts take up more. A matrix of 1,000 by 1,000 with 15 digits for each entry takes about 20 MB.<br/><br/>
+    /// A version of AI Studio with a lower limit would call a larger file damaged, so consider before you raise the limit
+    /// that organizations update late.
     /// </remarks>
-    public const int MAX_FILE_MEGABYTES = 100;
+    public const int MAX_FILE_MEGABYTES = 1_300;
 
     /// <summary>
     /// The largest file of a single result, in bytes.
@@ -28,7 +41,7 @@ public static class CalculationResultLimits
     /// <remarks>
     /// A backup takes the results along with the chats, and so does a copy of a chat.
     /// </remarks>
-    public const int MAX_GIGABYTES_PER_PLACE = 1;
+    public const int MAX_GIGABYTES_PER_PLACE = 5;
 
     /// <summary>
     /// How much the results of a conversation may take up together, in bytes.

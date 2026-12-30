@@ -278,6 +278,24 @@ public sealed class CalculationResultFileTests
         }
     }
 
+    /// <summary>
+    /// Nobody should compute for minutes, only to hear that the numbers do not fit.
+    /// </summary>
+    [Test]
+    public async Task TheLargestTableOfNumbersFitsIntoAFile()
+    {
+        const string LONGEST_NUMBER = "-1.23456789012345e-308";
+        var row = new CalculationResultRow { Decimals = [..Enumerable.Repeat(LONGEST_NUMBER, CalculationResultLimits.MAX_TABLE_COLUMNS)] };
+        var header = VECTOR with { Kind = CalculationResultKind.MATRIX, RowCount = 1, ColumnCount = CalculationResultLimits.MAX_TABLE_COLUMNS };
+
+        await this.WriteAsync(header, [row]);
+        var sizeWithOneRow = new FileInfo(this.FilePath).Length;
+        await this.WriteAsync(header with { RowCount = 2 }, [row, row]);
+        var sizeOfRow = new FileInfo(this.FilePath).Length - sizeWithOneRow;
+
+        Assert.That(sizeWithOneRow + sizeOfRow * CalculationResultLimits.MAX_TABLE_ROWS, Is.LessThan(CalculationResultLimits.MAX_FILE_BYTES));
+    }
+
     [TestCase(1)]
     [TestCase(3)]
     public Task RowsWhichDoNotFitTheHeaderAreAMistakeOfTheCaller(int rowCount) => Assert.ThatAsync(() => this.WriteAsync(VECTOR with { RowCount = rowCount }, VECTOR_ROWS), Throws.InvalidOperationException);
