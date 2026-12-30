@@ -10,6 +10,7 @@ using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 

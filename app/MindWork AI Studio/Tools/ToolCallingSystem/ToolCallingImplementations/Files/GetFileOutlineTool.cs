@@ -8,6 +8,7 @@ using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
@@ -184,7 +185,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
         }
 
         if (!outline.IsSuccess || outline.Outline is not { } response)
-            throw FilesToolReading.FailureOf(outline.FailureCode, outline.FailureMessage);
+            throw FilePartFailures.FailureOf(outline.FailureCode, outline.FailureMessage);
 
         response.Format = readable.FormatOf(response.Format);
         if (request.Page > 1 && response.Entries.Count == 0)
@@ -240,7 +241,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
         {
             [PATH_ARGUMENT] = shownPath,
             ["format"] = outline.Format,
-            ["unit"] = FilesToolReading.UnitIdOf(unit)
+            ["unit"] = FileUnitNames.UnitIdOf(unit)
         };
 
         // Only what the reader of the file knows exactly is told, so the estimated pages of a Word file are not:

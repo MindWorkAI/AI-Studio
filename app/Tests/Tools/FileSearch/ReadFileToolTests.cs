@@ -16,6 +16,7 @@ using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
@@ -490,7 +491,7 @@ public sealed class ReadFileToolTests
     [TestCaseSource(nameof(FailuresOfAFile))]
     public void AFailureOfTheFileNeverRepeatsTheTextOfTheRuntime(FileExtractionErrorCode[] codes, string expectedMessage)
     {
-        var failures = codes.Select(code => FilesToolReading.FailureOf(code, "/home/user/Datei.pdf is broken.")).ToList();
+        var failures = codes.Select(code => FilePartFailures.FailureOf(code, "/home/user/Datei.pdf is broken.")).ToList();
 
         using (Assert.EnterMultipleScope())
         {
@@ -504,15 +505,15 @@ public sealed class ReadFileToolTests
     {
         FileExtractionErrorCode[] codes = [FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, FileExtractionErrorCode.RANGE_NOT_SUPPORTED, FileExtractionErrorCode.SHEET_NOT_FOUND, FileExtractionErrorCode.INVALID_REQUEST];
 
-        var withText = codes.Select(code => FilesToolReading.FailureOf(code, "The workbook has no sheet 'Q3'.")).ToList();
-        var withoutText = codes.Select(code => FilesToolReading.FailureOf(code, null)).ToList();
+        var withText = codes.Select(code => FilePartFailures.FailureOf(code, "The workbook has no sheet 'Q3'.")).ToList();
+        var withoutText = codes.Select(code => FilePartFailures.FailureOf(code, null)).ToList();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(withText.Concat(withoutText), Is.All.TypeOf<ArgumentException>());
             Assert.That(withText.Select(failure => failure.Message), Is.All.EqualTo("The workbook has no sheet 'Q3'."));
             Assert.That(withoutText.Select(failure => failure.Message), Is.All.EqualTo("The arguments do not fit this file."));
-            Assert.That(FilesToolReading.FailureOf(FileExtractionErrorCode.CANCELLED, "The caller cancelled reading."), Is.TypeOf<OperationCanceledException>(), "Whoever stops the answer reads no failure.");
+            Assert.That(FilePartFailures.FailureOf(FileExtractionErrorCode.CANCELLED, "The caller cancelled reading."), Is.TypeOf<OperationCanceledException>(), "Whoever stops the answer reads no failure.");
         }
     }
 

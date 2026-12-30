@@ -2,6 +2,7 @@ using System.Text;
 
 using AIStudio.AIOperations.ImageDescription;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 

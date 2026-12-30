@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;

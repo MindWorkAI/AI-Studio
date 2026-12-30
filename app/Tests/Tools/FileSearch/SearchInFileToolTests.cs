@@ -16,6 +16,7 @@ using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -199,7 +200,7 @@ public sealed class SearchInFileToolTests
     {
         var facts = new FileFacts("text", FileReadUnit.LINE, null, []);
         const int NEAR = SearchInFileTool.FAR_INSIDE_UNIT_CHARACTERS;
-        var hits = new[] { new SearchInFileHit(1, null, NEAR, NEAR + 9, "…nahe…", [0], NEAR), new SearchInFileHit(1, null, 48_213, 48_222, "…weit…", [0], 48_213) };
+        var hits = new[] { new FilePhraseHit(1, null, NEAR, NEAR + 9, "…nahe…", [0], NEAR), new FilePhraseHit(1, null, 48_213, 48_222, "…weit…", [0], 48_213) };
 
         var json = SearchInFileTool.DescribeResult("~/Interview ä 日本.txt", facts, ["Kündigung"], [new FilePartRange(null, 1, 1)], hits, null, []);
 
@@ -433,7 +434,7 @@ public sealed class SearchInFileToolTests
     public void AHitInAFileWithoutUnitsNamesTheCharactersInFrontOfIt()
     {
         var facts = new FileFacts("html", FileReadUnit.CHARACTER, null, []);
-        var hits = new[] { new SearchInFileHit(null, null, 1_200, 1_215, "…die Kündigung gilt…", [0], 1_200) };
+        var hits = new[] { new FilePhraseHit(null, null, 1_200, 1_215, "…die Kündigung gilt…", [0], 1_200) };
 
         var json = SearchInFileTool.DescribeResult("~/Seite.html", facts, ["Kündigung"], [], hits, new FilePartRequest(SkipCharacters: 1_500), []);
         var sources = SearchInFileTool.SourcesOf("~/Seite.html", "/home/user/Seite.html", facts, hits);
@@ -465,7 +466,7 @@ public sealed class SearchInFileToolTests
         var answer = new ContentText();
         foreach (var pages in new[] { new[] { 11, 12 }, [13, 33] })
         {
-            IReadOnlyList<SearchInFileHit> hits = [..pages.Select(page => new SearchInFileHit(page, null, 0, 3, $"USA auf Seite {page}", [0], 0))];
+            IReadOnlyList<FilePhraseHit> hits = [..pages.Select(page => new FilePhraseHit(page, null, 0, 3, $"USA auf Seite {page}", [0], 0))];
             answer.AddSources(SearchInFileTool.SourcesOf("~/Geschäftsbericht ä 日本.pdf", FULL_PATH, facts, hits), SearchInFileTool.PassagesOf("~/Geschäftsbericht ä 日本.pdf", FULL_PATH, facts, hits));
         }
 

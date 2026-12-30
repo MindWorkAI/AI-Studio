@@ -14,12 +14,13 @@ using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 /// <summary>
-/// What the Files tools which read a file share: the file a path names, the levels which reading it demands, and why it
-/// could not be read.
+/// What the Files tools which read a file share: the file a path names, the levels which reading it demands, and why an
+/// image or a recording could not be read.
 /// </summary>
 /// <remarks>
 /// Each tool reads a file in its own way, a part of it, its outline, or a search through it, but all of them name it by
@@ -252,7 +253,7 @@ internal static class FilesToolReading
             {
                 PersistentMediaTranscriptStatus.CANCELLED => new OperationCanceledException(token),
                 PersistentMediaTranscriptStatus.NO_PROVIDER => MissingTranscript(context),
-                PersistentMediaTranscriptStatus.SOURCE_UNREADABLE => FailureOf(FileExtractionErrorCode.FILE_NOT_READABLE, null),
+                PersistentMediaTranscriptStatus.SOURCE_UNREADABLE => FilePartFailures.FailureOf(FileExtractionErrorCode.FILE_NOT_READABLE, null),
                 PersistentMediaTranscriptStatus.TRANSCRIPT_UNREADABLE => new FileUnreadableException("The file is a recording. AI Studio found its transcript, but could not read it, e.g., for lack of permission."),
                 PersistentMediaTranscriptStatus.NO_AUDIBLE_SIGNAL => new FileUnreadableException("The recording is silent, so there is nothing to transcribe."),
                 PersistentMediaTranscriptStatus.EMPTY => new FileUnreadableException("The transcription provider returned no text for the recording, e.g., because nobody speaks in it."),
@@ -389,34 +390,6 @@ internal static class FilesToolReading
     public static string NoRoomMessage() => TB("The context window of the current AI model is nearly full, so AI Studio did not read the file. A new chat has room for it.");
 
     /// <summary>
-    /// Why a file could not be read, for the model.
-    /// </summary>
-    /// <remarks>
-    /// A failure which the arguments caused, such as a range behind the end of the file, becomes an ArgumentException,
-    /// whose text names what would have worked. A failure of the file, such as a damaged one, says what is wrong with it.
-    /// The texts of the runtime go to the model only where they concern the arguments; the others may name the full path.
-    /// </remarks>
-    /// <param name="code">Why the runtime could not read the file.</param>
-    /// <param name="message">The text of the runtime.</param>
-    public static Exception FailureOf(FileExtractionErrorCode code, string? message) => code switch
-    {
-        FileExtractionErrorCode.CANCELLED => new OperationCanceledException(),
-        FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS or FileExtractionErrorCode.RANGE_NOT_SUPPORTED or FileExtractionErrorCode.SHEET_NOT_FOUND or FileExtractionErrorCode.INVALID_REQUEST => new ArgumentException(message ?? "The arguments do not fit this file."),
-        FileExtractionErrorCode.PDF_ENCRYPTED => new FileUnreadableException("The file is protected by a password, so it cannot be read."),
-        FileExtractionErrorCode.NOT_A_VALID_PDF or FileExtractionErrorCode.NOT_A_VALID_SPREADSHEET or FileExtractionErrorCode.NOT_A_VALID_DOCUMENT or FileExtractionErrorCode.FORMAT_DETECTION_FAILED or FileExtractionErrorCode.EXTENSION_MISMATCH => new FileUnreadableException("The file is damaged, or its content does not match its type, so it cannot be read."),
-        FileExtractionErrorCode.EXECUTABLE_REJECTED => new FileUnreadableException("The file is a program, which the tool does not read."),
-        FileExtractionErrorCode.UNSUPPORTED or FileExtractionErrorCode.NOT_TEXT_CONTENT => new FileUnreadableException("The tool cannot read files of this kind as text."),
-        FileExtractionErrorCode.FILE_TOO_LARGE or FileExtractionErrorCode.PACKAGE_TOO_LARGE => new FileUnreadableException("The file is too large to be read."),
-        FileExtractionErrorCode.FILE_LOCKED => new FileUnreadableException("Another program locks the file, so it cannot be read right now."),
-        FileExtractionErrorCode.FILE_NOT_FOUND => new FileUnreadableException("The file was gone by the time it was to be read."),
-        FileExtractionErrorCode.FILE_NOT_READABLE => new FileUnreadableException("The file cannot be read, e.g., for lack of permission."),
-        FileExtractionErrorCode.NO_TEXT_EXTRACTED or FileExtractionErrorCode.NO_CONTENT or FileExtractionErrorCode.PAGE_EXTRACTION_FAILED => new FileUnreadableException("The file holds no text which the tool can read, e.g., because its pages are scanned images."),
-        FileExtractionErrorCode.PDFIUM_UNAVAILABLE or FileExtractionErrorCode.PANDOC_UNAVAILABLE => new FileUnreadableException("A component which reading files of this kind needs is missing on this computer."),
-        FileExtractionErrorCode.TIMEOUT => new FileUnreadableException("Reading the file took too long."),
-        _ => new FileUnreadableException("The file could not be read.")
-    };
-
-    /// <summary>
     /// The unit a part of a file of this type counts, as far as its extension tells, for the user who confirms a call: the
     /// runtime tells the unit only while it reads.
     /// </summary>
@@ -434,22 +407,4 @@ internal static class FilesToolReading
 
         return FileTypes.IsAllowedPath(path, FileTypes.SPREADSHEET) ? FileReadUnit.ROW : FileReadUnit.LINE;
     }
-
-    /// <summary>
-    /// The name of a unit in a text for the model, such as "page".
-    /// </summary>
-    /// <param name="unit">The unit, or null when it is unknown.</param>
-    public static string UnitNameOf(FileReadUnit? unit) => unit switch
-    {
-        FileReadUnit.PAGE or FileReadUnit.ESTIMATED_PAGE => "page",
-        FileReadUnit.SLIDE => "slide",
-        FileReadUnit.ROW => "row",
-        _ => "line"
-    };
-
-    /// <summary>
-    /// The unit as the results of the tools name it, such as "estimated_page".
-    /// </summary>
-    /// <param name="unit">The unit.</param>
-    public static string UnitIdOf(FileReadUnit unit) => unit.ToString().ToLowerInvariant();
 }

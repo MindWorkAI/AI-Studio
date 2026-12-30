@@ -6,6 +6,7 @@ using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
@@ -180,7 +181,7 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
         var kept = new KeptFilePart(segments, null, false, formulas);
         for (var attempt = 0; attempt < MAX_FITTING_ATTEMPTS; attempt++)
         {
-            var content = FilePartText.Write(facts, kept.Segments, request) + FileFormulasDescription.Write(kept.Formulas);
+            var content = FilePartText.Write(facts, kept.Segments, request) + FilePartFormulas.Write(kept.Formulas);
             var tokens = await contextWindowRoom.CountAsync(context, content, token);
             if (tokens <= roomTokens)
                 return kept;
@@ -253,7 +254,7 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
         if (part.DetectedFormat is { Length: > 0 })
             issues.Add($"The content of the file does not match its extension. It was read as {facts.Format}.");
 
-        issues.AddRange(FileFormulasDescription.DescribeIssues(formulas));
+        issues.AddRange(FilePartFormulas.DescribeIssues(formulas));
         return issues;
     }
 
@@ -273,7 +274,7 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
         {
             [FilesToolReading.PATH_ARGUMENT] = shownPath,
             ["format"] = facts.Format,
-            ["unit"] = FilesToolReading.UnitIdOf(facts.Unit)
+            ["unit"] = FileUnitNames.UnitIdOf(facts.Unit)
         };
 
         // The number of pages or slides is a fact of the document, and only what its reader knows exactly is told:
@@ -293,10 +294,10 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
             {
                 var rangeDescription = new JsonObject();
                 if (range.Sheet is { } sheet)
-                    rangeDescription[ReadFileTool.SHEET_ARGUMENT] = sheet;
+                    rangeDescription[FilePartArguments.SHEET_ARGUMENT] = sheet;
 
-                rangeDescription[ReadFileTool.FROM_ARGUMENT] = range.From;
-                rangeDescription[ReadFileTool.TO_ARGUMENT] = range.To;
+                rangeDescription[FilePartArguments.FROM_ARGUMENT] = range.From;
+                rangeDescription[FilePartArguments.TO_ARGUMENT] = range.To;
                 read.Add(rangeDescription);
             }
 
@@ -304,24 +305,24 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
         }
 
         description["content"] = content;
-        if (FileFormulasDescription.Describe(formulas) is { } formulasDescription)
-            description[FileFormulasDescription.FIELD] = formulasDescription;
+        if (FilePartFormulas.Describe(formulas) is { } formulasDescription)
+            description[FilePartFormulas.FIELD] = formulasDescription;
 
         description["has_more"] = next is not null;
         if (next is not null)
         {
             var nextDescription = new JsonObject { [FilesToolReading.PATH_ARGUMENT] = shownPath };
             if (next.Sheet is { } sheet)
-                nextDescription[ReadFileTool.SHEET_ARGUMENT] = sheet;
+                nextDescription[FilePartArguments.SHEET_ARGUMENT] = sheet;
 
             if (next.From is { } from)
-                nextDescription[ReadFileTool.FROM_ARGUMENT] = from;
+                nextDescription[FilePartArguments.FROM_ARGUMENT] = from;
 
             if (next.To is { } to)
-                nextDescription[ReadFileTool.TO_ARGUMENT] = to;
+                nextDescription[FilePartArguments.TO_ARGUMENT] = to;
 
             if (next.SkipCharacters > 0)
-                nextDescription[ReadFileTool.SKIP_CHARACTERS_ARGUMENT] = next.SkipCharacters;
+                nextDescription[FilePartArguments.SKIP_CHARACTERS_ARGUMENT] = next.SkipCharacters;
 
             description["next"] = nextDescription;
         }
@@ -341,6 +342,6 @@ internal sealed class FilePartReading(RustService rustService, ContextWindowRoom
     /// </remarks>
     /// <param name="part">The part which failed.</param>
     internal static Exception FailureOf(FilePart part) => part is { FailureCode: FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, End.LastUnit: { } lastUnit }
-        ? new ArgumentException($"Argument '{ReadFileTool.FROM_ARGUMENT}' lies behind the end of the file, whose last {FilesToolReading.UnitNameOf(part.Facts?.Unit)} is {lastUnit}.")
-        : FilesToolReading.FailureOf(part.FailureCode, part.FailureMessage);
+        ? new ArgumentException($"Argument '{FilePartArguments.FROM_ARGUMENT}' lies behind the end of the file, whose last {FileUnitNames.UnitNameOf(part.Facts?.Unit)} is {lastUnit}.")
+        : FilePartFailures.FailureOf(part.FailureCode, part.FailureMessage);
 }

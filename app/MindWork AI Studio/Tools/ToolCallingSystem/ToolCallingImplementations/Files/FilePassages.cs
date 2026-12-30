@@ -4,6 +4,7 @@ using AIStudio.Tools.FileReading;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 

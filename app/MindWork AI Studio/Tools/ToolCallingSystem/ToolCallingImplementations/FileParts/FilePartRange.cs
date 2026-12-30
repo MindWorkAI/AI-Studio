@@ -1,4 +1,4 @@
-namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 /// <summary>
 /// A range of units which the content of a part holds, such as the pages 10 to 12 of a PDF file.

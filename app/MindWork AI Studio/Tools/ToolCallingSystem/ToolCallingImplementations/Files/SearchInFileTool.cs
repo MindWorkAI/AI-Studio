@@ -11,6 +11,7 @@ using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
@@ -34,11 +35,11 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(SearchInFileTool).Namespace, nameof(SearchInFileTool));
 
     private const string PATH_ARGUMENT = FilesToolReading.PATH_ARGUMENT;
-    private const string PHRASES_ARGUMENT = "phrases";
-    private const string SHEET_ARGUMENT = "sheet";
-    private const string FROM_ARGUMENT = "from";
-    private const string TO_ARGUMENT = "to";
-    private const string SKIP_CHARACTERS_ARGUMENT = "skip_characters";
+    private const string PHRASES_ARGUMENT = FilePartArguments.PHRASES_ARGUMENT;
+    private const string SHEET_ARGUMENT = FilePartArguments.SHEET_ARGUMENT;
+    private const string FROM_ARGUMENT = FilePartArguments.FROM_ARGUMENT;
+    private const string TO_ARGUMENT = FilePartArguments.TO_ARGUMENT;
+    private const string SKIP_CHARACTERS_ARGUMENT = FilePartArguments.SKIP_CHARACTERS_ARGUMENT;
 
     /// <summary>
     /// How many phrases a call searches for at most.
@@ -50,11 +51,6 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     /// holds the same limit, see MAX_PHRASE_CHARACTERS in runtime/src/file_data/phrases.rs.
     /// </summary>
     internal const int MAX_PHRASE_CHARACTERS = 200;
-
-    /// <summary>
-    /// How long the name of a sheet may be, as for Read File.
-    /// </summary>
-    private const int MAX_SHEET_CHARACTERS = 500;
 
     /// <summary>
     /// How many hits a call returns at most.
@@ -264,7 +260,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
             throw FailureOf(search);
 
         var facts = new FileFacts(readable.FormatOf(found.Format), found.ParsedUnit, found.UnitCount, found.SheetNames ?? []);
-        IReadOnlyList<SearchInFileHit> foundHits = [..found.Hits.Select(hit => new SearchInFileHit(hit.Unit, hit.Sheet, hit.Start, hit.End, hit.Excerpt, hit.PhraseIndexes, hit.ResumeSkipCharacters))];
+        IReadOnlyList<FilePhraseHit> foundHits = [..found.Hits.Select(hit => new FilePhraseHit(hit.Unit, hit.Sheet, hit.Start, hit.End, hit.Excerpt, hit.PhraseIndexes, hit.ResumeSkipCharacters))];
         IReadOnlyList<FilePartRange> searched = [..found.Searched.Select(range => new FilePartRange(range.Sheet, range.From, range.To))];
 
         //
@@ -296,7 +292,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
             }
         }
 
-        IReadOnlyList<SearchInFileHit> hits = [..foundHits.Take(keptHits)];
+        IReadOnlyList<FilePhraseHit> hits = [..foundHits.Take(keptHits)];
         logger.LogInformation("A file was searched. ToolCallId={ToolCallId}, Format={Format}, Unit={Unit}, PhraseCount={PhraseCount}, HitCount={HitCount}, ElapsedMilliseconds={ElapsedMilliseconds}, RanOutOfTime={RanOutOfTime}, HasMore={HasMore}", context.ToolCallId, facts.Format, facts.Unit, request.Phrases.Count, hits.Count, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, found.RanOutOfTime, next is not null);
         return new ToolExecutionResult
         {
@@ -314,7 +310,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     /// <param name="searched">The ranges the runtime searched.</param>
     /// <param name="hits">The hits it found.</param>
     /// <param name="keptHits">How many of them the call returns.</param>
-    private static IReadOnlyList<FilePartRange> SearchedOf(IReadOnlyList<FilePartRange> searched, IReadOnlyList<SearchInFileHit> hits, int keptHits) => keptHits < hits.Count ? SearchedBefore(searched, hits[keptHits]) : searched;
+    private static IReadOnlyList<FilePartRange> SearchedOf(IReadOnlyList<FilePartRange> searched, IReadOnlyList<FilePhraseHit> hits, int keptHits) => keptHits < hits.Count ? SearchedBefore(searched, hits[keptHits]) : searched;
 
     /// <summary>
     /// The ranges searched in front of a hit, where a search goes on which stops in front of it, see ResumeBefore. The unit
@@ -322,7 +318,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     /// </summary>
     /// <param name="searched">The ranges the runtime searched.</param>
     /// <param name="hit">The first hit which the call leaves out.</param>
-    internal static IReadOnlyList<FilePartRange> SearchedBefore(IReadOnlyList<FilePartRange> searched, SearchInFileHit hit)
+    internal static IReadOnlyList<FilePartRange> SearchedBefore(IReadOnlyList<FilePartRange> searched, FilePhraseHit hit)
     {
         if (hit.Unit is not { } unit)
             return searched;
@@ -345,7 +341,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     /// </summary>
     /// <param name="hit">The first hit which the call leaves out.</param>
     /// <param name="asked">The part of the file the call was asked to search.</param>
-    internal static FilePartRequest ResumeBefore(SearchInFileHit hit, FilePartRequest asked) => new(hit.Unit, asked.To, asked.Sheet ?? hit.Sheet, hit.ResumeSkipCharacters);
+    internal static FilePartRequest ResumeBefore(FilePhraseHit hit, FilePartRequest asked) => new(hit.Unit, asked.To, asked.Sheet ?? hit.Sheet, hit.ResumeSkipCharacters);
 
     /// <summary>
     /// The call which goes on behind a search that returned all its hits, or null when it searched to the end of the file.
@@ -370,8 +366,8 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     /// What the model learns when the runtime did not search the file.
     /// </summary>
     private static Exception FailureOf(FileTextSearch search) => search is { FailureCode: FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, LastUnit: { } lastUnit }
-        ? new ArgumentException($"Argument '{FROM_ARGUMENT}' lies behind the end of the file, whose last {FilesToolReading.UnitNameOf(search.Unit)} is {lastUnit}.")
-        : FilesToolReading.FailureOf(search.FailureCode, search.FailureMessage);
+        ? new ArgumentException($"Argument '{FROM_ARGUMENT}' lies behind the end of the file, whose last {FileUnitNames.UnitNameOf(search.Unit)} is {lastUnit}.")
+        : FilePartFailures.FailureOf(search.FailureCode, search.FailureMessage);
 
     /// <summary>
     /// Reads the search the model asked for.
@@ -392,7 +388,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
         if (unsearchable is not null)
             throw new ArgumentException($"The phrase '{unsearchable}' of argument '{PHRASES_ARGUMENT}' holds no character which the tool can search for.");
 
-        var sheet = ToolArgumentReader.ReadOptionalLine(arguments, SHEET_ARGUMENT, MAX_SHEET_CHARACTERS, "to search every sheet");
+        var sheet = ToolArgumentReader.ReadOptionalLine(arguments, SHEET_ARGUMENT, FilePartArguments.MAX_SHEET_CHARACTERS, "to search every sheet");
         var from = ToolArgumentReader.ReadOptionalPositiveInt(arguments, FROM_ARGUMENT, "to start at the beginning");
         var to = ToolArgumentReader.ReadOptionalPositiveInt(arguments, TO_ARGUMENT, "to search to the end");
         if (from is { } first && to is { } last && first > last)
@@ -449,13 +445,13 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     /// <param name="hits">The hits to return.</param>
     /// <param name="next">The search which goes on behind this one, or null when it reached the end of the file.</param>
     /// <param name="issues">What the model learns about the search besides its hits.</param>
-    internal static JsonObject DescribeResult(string shownPath, FileFacts facts, IReadOnlyList<string> phrases, IReadOnlyList<FilePartRange> searched, IReadOnlyList<SearchInFileHit> hits, FilePartRequest? next, IReadOnlyList<string> issues)
+    internal static JsonObject DescribeResult(string shownPath, FileFacts facts, IReadOnlyList<string> phrases, IReadOnlyList<FilePartRange> searched, IReadOnlyList<FilePhraseHit> hits, FilePartRequest? next, IReadOnlyList<string> issues)
     {
         var description = new JsonObject
         {
             [PATH_ARGUMENT] = shownPath,
             ["format"] = facts.Format,
-            ["unit"] = FilesToolReading.UnitIdOf(facts.Unit)
+            ["unit"] = FileUnitNames.UnitIdOf(facts.Unit)
         };
 
         // The number of pages or slides is a fact of the document, and only what its reader knows exactly is told:
@@ -497,7 +493,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     /// <summary>
     /// Writes a hit: where it stands, as Read File takes it, and its excerpt.
     /// </summary>
-    private static JsonObject DescribeHit(SearchInFileHit hit, FileReadUnit unit, IReadOnlyList<string> phrases)
+    private static JsonObject DescribeHit(FilePhraseHit hit, FileReadUnit unit, IReadOnlyList<string> phrases)
     {
         var description = new JsonObject();
         if (hit.Sheet is { } sheet)
@@ -505,7 +501,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
 
         var isInUnit = unit.HasUnits && hit.Unit is not null;
         if (isInUnit)
-            description[FilesToolReading.UnitNameOf(unit)] = hit.Unit;
+            description[FileUnitNames.UnitNameOf(unit)] = hit.Unit;
 
         if (!isInUnit || hit.Start > FAR_INSIDE_UNIT_CHARACTERS)
             description[SKIP_CHARACTERS_ARGUMENT] = hit.Start;
@@ -557,7 +553,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     /// <param name="fullPath">The full path of the file.</param>
     /// <param name="facts">The facts about the file.</param>
     /// <param name="hits">The hits returned.</param>
-    internal static IReadOnlyList<Source> SourcesOf(string shownPath, string fullPath, FileFacts facts, IReadOnlyList<SearchInFileHit> hits) =>
+    internal static IReadOnlyList<Source> SourcesOf(string shownPath, string fullPath, FileFacts facts, IReadOnlyList<FilePhraseHit> hits) =>
         [FilePassages.SourceOf(shownPath, fullPath, facts, hits.FirstOrDefault(hit => hit.Unit is not null)?.Unit)];
 
     /// <summary>
@@ -568,6 +564,6 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
     /// <param name="fullPath">The full path of the file.</param>
     /// <param name="facts">The facts about the file.</param>
     /// <param name="hits">The hits returned, without those left out for the room.</param>
-    internal static IReadOnlyList<SourcePassage> PassagesOf(string shownPath, string fullPath, FileFacts facts, IReadOnlyList<SearchInFileHit> hits) =>
+    internal static IReadOnlyList<SourcePassage> PassagesOf(string shownPath, string fullPath, FileFacts facts, IReadOnlyList<FilePhraseHit> hits) =>
         [..hits.Select(hit => FilePassages.PassageOf(shownPath, fullPath, facts, hit.Unit is { } unit ? new FilePartRange(hit.Sheet, unit, unit) : null, hit.Excerpt))];
 }

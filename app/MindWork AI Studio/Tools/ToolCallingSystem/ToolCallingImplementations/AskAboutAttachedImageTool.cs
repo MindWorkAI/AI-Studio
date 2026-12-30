@@ -7,6 +7,7 @@ using AIStudio.Provider;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
