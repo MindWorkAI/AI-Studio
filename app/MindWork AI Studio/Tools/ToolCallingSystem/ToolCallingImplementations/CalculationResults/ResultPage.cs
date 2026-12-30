@@ -54,14 +54,23 @@ internal sealed class ResultPage(ReadResultRequest request)
     /// </summary>
     public bool IsShortened { get; private set; }
 
-    /// <summary>
-    /// Whether no further entry of the result makes a difference, so that the rest of the file need not be read. Only a call for all entries gets there, since any other one counts those which match.
-    /// </summary>
-    public bool IsDecided => request.Selection is ResultEntrySelection.ALL && this.NextPosition is not null;
-
     private bool TakesOutermostEntries => request.Selection is ResultEntrySelection.LARGEST or ResultEntrySelection.SMALLEST;
 
-    private bool ComparesNumbers => request.Selection is not (ResultEntrySelection.ALL or ResultEntrySelection.TEXT);
+    private bool ComparesNumbers => this.TakesOutermostEntries || request.Selection is ResultEntrySelection.GREATER_THAN or ResultEntrySelection.LESS_THAN;
+
+    /// <summary>
+    /// Whether no further entry of the result makes a difference, so that the rest of the file need not be read.
+    /// </summary>
+    /// <remarks>
+    /// A call which searches the entries never gets there, since it counts all of those which match.
+    /// </remarks>
+    /// <param name="row">The last row which was read, from 1.</param>
+    public bool IsDecidedAfter(int row) => request.Selection switch
+    {
+        ResultEntrySelection.ALL or ResultEntrySelection.COLUMN => this.NextPosition is not null,
+        ResultEntrySelection.ROW => row >= request.Line,
+        _ => false,
+    };
 
     /// <summary>
     /// Takes the next entry of the result.
@@ -103,6 +112,8 @@ internal sealed class ResultPage(ReadResultRequest request)
 
     private bool Matches(ResultEntry entry) => request.Selection switch
     {
+        ResultEntrySelection.ROW => entry.Row == request.Line,
+        ResultEntrySelection.COLUMN => entry.Column == request.Line,
         ResultEntrySelection.TEXT => this.Contains(entry.Exact) || this.Contains(entry.Decimal),
         ResultEntrySelection.GREATER_THAN => entry.Number!.CompareTo(request.Number) > 0,
         ResultEntrySelection.LESS_THAN => entry.Number!.CompareTo(request.Number) < 0,

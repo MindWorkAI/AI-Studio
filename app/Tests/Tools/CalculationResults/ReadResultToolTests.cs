@@ -75,6 +75,48 @@ public sealed class ReadResultToolTests
         }
     }
 
+    /// <summary>
+    /// The columns of a stored matrix are its eigenvectors, for example.
+    /// </summary>
+    [Test]
+    public async Task ASingleRowOrColumnIsRead()
+    {
+        await this.AddMatrixAsync();
+        await this.place.AddAsync(NewVector(15, Row("7", "7"), Row("8", "8")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await this.ReadAsync("r1", "row", "2"))["entries"]!.ToJsonString(), Is.EqualTo("""[{"row":2,"column":1,"exact":"-4","decimal":"-4"},{"row":2,"column":2,"exact":"5","decimal":"5"},{"row":2,"column":3,"exact":"6","decimal":"6"}]"""));
+            Assert.That((await this.ReadAsync("r1", "column", "3"))["entries"]!.ToJsonString(), Is.EqualTo("""[{"row":1,"column":3,"exact":"3","decimal":"3"},{"row":2,"column":3,"exact":"6","decimal":"6"}]"""));
+            Assert.That((await this.ReadAsync("r1", "column", "3")).ContainsKey("match_count"), Is.False);
+            Assert.That(ExactEntries(await this.ReadAsync("r2", "row", "2")), Is.EqualTo(new[] { "8" }), "A vector is a matrix with a single column.");
+            Assert.That(ExactEntries(await this.ReadAsync("r2", "column", "1")), Is.EqualTo(new[] { "7", "8" }));
+        }
+    }
+
+    [Test]
+    public async Task ALongRowOrColumnComesInPages()
+    {
+        const int SIZE = 50;
+        await this.place.AddAsync(new("call-1", "linear_algebra", "inverse", "result", CalculationResultKind.MATRIX, SIZE, SIZE, null, null, SymbolicVerification.PROVED, Enumerable.Range(1, SIZE).Select(row => new CalculationResultRow { Exact = [..Enumerable.Range(1, SIZE).Select(column => $"{new string('1', 900)}{Text(row * 100 + column)}")] })));
+
+        foreach (var find in new[] { "row", "column" })
+        {
+            List<string> read = [];
+            var arguments = Arguments("r1", find, "3", 1);
+            JsonObject answer;
+            do
+            {
+                answer = await this.RunAsync(arguments);
+                read.AddRange(ExactEntries(answer).Select(entry => entry[900..]));
+                arguments = answer["next"]?.DeepClone().AsObject() ?? [];
+            }
+            while (answer["has_more"]!.GetValue<bool>());
+
+            Assert.That(read, Is.EqualTo(Enumerable.Range(1, SIZE).Select(number => Text(find is "row" ? 300 + number : number * 100 + 3))));
+        }
+    }
+
     [Test]
     public async Task AMissingValueIsNullAndAMissingFormIsLeftOut()
     {
@@ -186,6 +228,7 @@ public sealed class ReadResultToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(answer["next"]!["from"]!.GetValue<int>(), Is.EqualTo(Positions(answer).Last() + 1));
+            Assert.That(ExactEntries(await this.ReadAsync("r1", "row", "3")), Has.Exactly(1).Items);
             Assert.That(() => this.ReadAsync("r1", "largest"), Throws.ArgumentException.With.Message.Contains("damaged"), "The largest entry may be the last one.");
         }
     }
@@ -234,6 +277,8 @@ public sealed class ReadResultToolTests
 
     [TestCase("r1", "all", "", 1, "The AI wants to read the entries of the stored result '[r1]'.")]
     [TestCase("r1", "all", "", 5, "The AI wants to read the entries of the stored result '[r1]'. The AI wants to begin with entry [5].")]
+    [TestCase("r1", "row", "2", 1, "The AI wants to read row [2] of the stored result '[r1]'.")]
+    [TestCase("r1", "column", "3", 1, "The AI wants to read column [3] of the stored result '[r1]'.")]
     [TestCase("r1", "text", "sqrt(2)", 1, "The AI wants to find the entries of the stored result '[r1]' which contain '[sqrt(2)]'.")]
     [TestCase("r1", "greater_than", "2.5", 1, "The AI wants to find the entries of the stored result '[r1]' which are greater than '[2.5]'.")]
     [TestCase("r1", "less_than", "-1e-3", 1, "The AI wants to find the entries of the stored result '[r1]' which are less than '[-1e-3]'.")]
@@ -253,6 +298,11 @@ public sealed class ReadResultToolTests
     [TestCase("r1", "all", "", 7, "Argument 'from' is 7, but the stored result r1 (2 x 3 matrix) has 6 entries only.")]
     [TestCase("r1", "all", "2", 1, "Argument 'value' must be an empty string when 'find' is 'all', but was '2'.")]
     [TestCase("r1", "largest", "2", 1, "Argument 'value' must be an empty string when 'find' is 'largest', but was '2'.")]
+    [TestCase("r1", "row", "3", 1, "Argument 'value' is 3, but the stored result r1 (2 x 3 matrix) has 2 rows only.")]
+    [TestCase("r1", "column", "4", 1, "Argument 'value' is 4, but the stored result r1 (2 x 3 matrix) has 3 columns only.")]
+    [TestCase("r1", "row", "0", 1, "Argument 'value' must be the number of a row, counted from 1, when 'find' is 'row', but was '0'.")]
+    [TestCase("r1", "column", "", 1, "Argument 'value' must be the number of a column, counted from 1, when 'find' is 'column', but was ''.")]
+    [TestCase("r1", "column", "1.0", 1, "Argument 'value' must be the number of a column, counted from 1, when 'find' is 'column', but was '1.0'.")]
     [TestCase("r1", "text", " ", 1, "Argument 'value' is empty, but 'find' is 'text', which looks for that text.")]
     [TestCase("r1", "greater_than", "1/3", 1, "Argument 'value' must be a decimal number, such as 2.5 or -1e-3, when 'find' is 'greater_than', but was '1/3'.")]
     [TestCase("r1", "less_than", "", 1, "Argument 'value' must be a decimal number, such as 2.5 or -1e-3, when 'find' is 'less_than', but was ''.")]

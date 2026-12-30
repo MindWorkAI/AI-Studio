@@ -11,6 +11,16 @@ public enum ResultEntrySelection
     ALL,
 
     /// <summary>
+    /// Those of a single row.
+    /// </summary>
+    ROW,
+
+    /// <summary>
+    /// Those of a single column.
+    /// </summary>
+    COLUMN,
+
+    /// <summary>
     /// Those whose exact form or decimal contains a text.
     /// </summary>
     TEXT,

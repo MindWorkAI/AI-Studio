@@ -398,15 +398,15 @@ activation: CONTEXT
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[CHAT], denied=[]
 function: read_result, strict=True
-function description: Look into a stored calculation result of this chat, which has an ID such as r1: read its exact entries and all of their digits, search them, or find the largest or smallest ones.
-function parameters: {"type":"object","properties":{"id":{"type":"string","description":"The ID of the stored result, e.g., r1."},"find":{"type":"string","description":"Which entries to return. all returns every entry, text those whose exact form or decimal contains the value, greater_than and less_than those above or below the value, and largest and smallest the 10 outermost ones.","enum":["all","text","greater_than","less_than","largest","smallest"]},"value":{"type":"string","description":"For text, the text to look for, where spaces make no difference. For greater_than and less_than, a decimal number such as 2.5 or -1e-3, and no formula. For everything else, an empty string."},"from":{"type":"integer","description":"The entry to begin with, counted from 1, for a matrix row by row. Entries before it are left out. Pass 1 to begin with the first one."}},"required":["id","find","value","from"],"additionalProperties":false}
+function description: Look into a stored calculation result of this chat, which has an ID such as r1: read its exact entries and all of their digits, a single row or column of them, search them, or find the largest or smallest ones.
+function parameters: {"type":"object","properties":{"id":{"type":"string","description":"The ID of the stored result, e.g., r1."},"find":{"type":"string","description":"Which entries to return. all returns every entry, row and column those of the row or column with the number in the value, text those whose exact form or decimal contains the value, greater_than and less_than those above or below the value, and largest and smallest the 10 outermost ones.","enum":["all","row","column","text","greater_than","less_than","largest","smallest"]},"value":{"type":"string","description":"For row and column, the number of the row or column, counted from 1, e.g., 3. For text, the text to look for, where spaces make no difference. For greater_than and less_than, a decimal number such as 2.5 or -1e-3, and no formula. For everything else, an empty string."},"from":{"type":"integer","description":"The entry to begin with, counted from 1, for a matrix row by row. Entries before it are left out. Pass 1 to begin with the first one."}},"required":["id","find","value","from"],"additionalProperties":false}
 settings schema: type=object, required=[]
 result filtering: BY_TOOL, execution timeout: none
 outbound data: NONE, enforces outbound data restriction: False, approval requirement: BY_MODE
 system prompt instructions:
 Use `read_result` to look into a stored result, i.e., one which has an ID such as `r1`. Never guess an entry you do not see, and never present a rounded entry as the exact one.
 - To compute with a stored result, pass its ID to the tool which computes. You do not need to read it for that.
-- Ask for what you need instead of reading everything: `largest` and `smallest` give the 10 outermost entries, `greater_than` and `less_than` those above or below a number, and `text` those which contain a text, such as `sqrt(2)` or the name of a variable. `match_count` counts all entries of the result which match.
+- Ask for what you need instead of reading everything: `row` and `column` give a single row or column of a matrix, such as one eigenvector, `largest` and `smallest` give the 10 outermost entries, `greater_than` and `less_than` those above or below a number, and `text` those which contain a text, such as `sqrt(2)` or the name of a variable. `match_count` counts all entries of the result which match.
 - An entry of a vector comes with its number `entry`, one of a matrix with its `row` and `column`, all counted from 1. `exact` is its exact form in plain syntax, and `decimal` its decimal with the `digits` returned, never more. The comparisons use the decimals.
 - An `error` says that the result was computed numerically and is approximate: each decimal may be off by so much at most, and has fewer digits when no further ones are certain. 0 then stands for a number which may be 0, or as small as the error.
 - A `condition` says where the result holds, e.g., `not (a = 0 and b = 0)`; mention it.
@@ -807,7 +807,7 @@ approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks i
 display name: Read Stored Result
 icon: lucide/
 description: Lets the AI look into long results of calculations, which AI Studio stores with your chat: read their exact entries, search them, and find the largest or smallest ones.
-description for the LLM: Look into a stored calculation result of this chat, which has an ID such as r1: read its exact entries and all of their digits, search them, or find the largest or smallest ones.
+description for the LLM: Look into a stored calculation result of this chat, which has an ID such as r1: read its exact entries and all of their digits, a single row or column of them, search them, or find the largest or smallest ones.
 tools: read_result
 configured: True, missing=[], message=
 switch-off reason: NONE
@@ -1076,7 +1076,7 @@ Use `read_mail` to read a mail which `search_mails` found, by its `mail_id`.
 ## Tool `read_result`
 Use `read_result` to look into a stored result, i.e., one which has an ID such as `r1`. Never guess an entry you do not see, and never present a rounded entry as the exact one.
 - To compute with a stored result, pass its ID to the tool which computes. You do not need to read it for that.
-- Ask for what you need instead of reading everything: `largest` and `smallest` give the 10 outermost entries, `greater_than` and `less_than` those above or below a number, and `text` those which contain a text, such as `sqrt(2)` or the name of a variable. `match_count` counts all entries of the result which match.
+- Ask for what you need instead of reading everything: `row` and `column` give a single row or column of a matrix, such as one eigenvector, `largest` and `smallest` give the 10 outermost entries, `greater_than` and `less_than` those above or below a number, and `text` those which contain a text, such as `sqrt(2)` or the name of a variable. `match_count` counts all entries of the result which match.
 - An entry of a vector comes with its number `entry`, one of a matrix with its `row` and `column`, all counted from 1. `exact` is its exact form in plain syntax, and `decimal` its decimal with the `digits` returned, never more. The comparisons use the decimals.
 - An `error` says that the result was computed numerically and is approximate: each decimal may be off by so much at most, and has fewer digits when no further ones are certain. 0 then stands for a number which may be 0, or as small as the error.
 - A `condition` says where the result holds, e.g., `not (a = 0 and b = 0)`; mention it.
