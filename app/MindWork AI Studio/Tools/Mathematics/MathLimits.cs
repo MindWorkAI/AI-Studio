@@ -309,7 +309,7 @@ public static class MathLimits
     public const int MAX_NUMERICAL_INPUT_LENGTH = 200_000;
 
     /// <summary>
-    /// The longest stored results read in one call with a matrix, in characters over all of their entries. One which is used twice counts twice.
+    /// The longest stored results read for an exact computation with a matrix, in characters over all of their entries. One which is used twice counts twice.
     /// </summary>
     /// <remarks>
     /// The model does not write them, and reading them takes milliseconds: what costs the time are the digits of the result, see

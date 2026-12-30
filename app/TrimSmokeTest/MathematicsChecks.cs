@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Rust;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using AngouriMath.Core;
@@ -18,8 +19,9 @@ namespace AIStudio.TrimSmokeTest;
 /// The trimmer therefore removes every part of AngouriMath which nothing but reflection reaches, and
 /// Trimming.props suppresses the warnings which would name such a part. Each check takes another part of it:
 /// the parser, exact and precise arithmetic, LaTeX, Compile for the numerical integration, and the symbolic
-/// operations together with their numerical check, and the matrices and systems, for which it factors and simplifies. The expected values are those of the tests in
-/// app/Tests/Tools/Mathematics, which run untrimmed.
+/// operations together with their numerical check, and the matrices and systems, for which it factors and simplifies.
+/// The runtime is not there, so of a numerical computation, only its entries and its answer are checked. The expected
+/// values are those of the tests in app/Tests/Tools/Mathematics, which run untrimmed.
 /// </remarks>
 public static class MathematicsChecks
 {
@@ -254,6 +256,15 @@ public static class MathematicsChecks
             ["verification"] = "proved",
         });
 
+        Expect(failures, "write the singular values of ((sqrt(2), 0), (0, 1/3))", SingularValuesOfDiagonal("sqrt(2)", "1/3"), new()
+        {
+            ["approximate"] = "true",
+            ["singular_values/decimals/0"] = "1.41421356237310",
+            ["singular_values/decimals/1"] = "0.33333333333333",
+            ["left_singular_vectors/decimals/1/1"] = "1.00000000000000",
+            ["verification"] = "passed",
+        });
+
         Expect(failures, "find the eigenvalues of ((1, 2, 3), (4, 5, 6), (7, 8, 10))", Matrix(LinearAlgebraOperation.EIGENVALUES, ["1", "2", "3"], ["4", "5", "6"], ["7", "8", "10"]), new()
         {
             ["eigenvalues/0/root_of"] = "x ^ 3 - 16 * x ^ 2 - 12 * x + 3",
@@ -312,6 +323,17 @@ public static class MathematicsChecks
     private static Func<JsonObject> Vectors(LinearAlgebraOperation operation, params string[][] vectors) => LinearAlgebra(new(operation, [..vectors.Select(entries => new VectorArgument(entries))], []));
 
     private static Func<JsonObject> Matrix(LinearAlgebraOperation operation, params string[][] rows) => LinearAlgebra(new(operation, [], []) { Matrix = new(rows) });
+
+    /// <summary>
+    /// Writes the singular values of a diagonal matrix, which are its entries. The runtime would compute them.
+    /// </summary>
+    private static Func<JsonObject> SingularValuesOfDiagonal(string first, string second) => () =>
+    {
+        var request = new LinearAlgebraRequest(LinearAlgebraOperation.SINGULAR_VALUE_DECOMPOSITION, [], []) { Matrix = new([[first, "0"], ["0", second]]) };
+        var entries = SERVICE.ComputeAsync(token => NumericalArguments.EntriesOf(request.Matrix, request.Operation).ToMatrix(token)).GetAwaiter().GetResult();
+        var identity = new NumericalMatrix(2, 2, [1, 0, 0, 1]);
+        return new NumericalAnswerWriter(request).Write(new NumericalSingularValues([entries.Real[0], entries.Real[3]], 1e-15, 2, [], null, identity, identity, [1e-15, 1e-15])).ToJson([]);
+    };
 
     private static Func<JsonObject> LinearAlgebra(LinearAlgebraRequest request) => () => SERVICE.ComputeAsync(token => new LinearAlgebraComputation(request, NullLogger.Instance, token).Compute().ToJson([])).GetAwaiter().GetResult();
 
