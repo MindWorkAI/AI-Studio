@@ -20266,7 +20266,7 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2149927097"] = "Ihre Datenquellen
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2149927097::INFORMAL"] = "Deine Datenquellen verwalten"
 
 -- While the automatic refresh is on, AI Studio usually notices new and deleted mails in the inbox of a mailbox within seconds, and those in the other folders within a few minutes. With some mail servers, this takes up to about a quarter of an hour. Each mail is embedded only once: when it moves to another folder, AI Studio merely notes where it lies now.
-UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2286779917"] = "Solange die automatische Aktualisierung aktiviert ist, erkennt AI Studio neue und gelöschte E-Mails im Posteingang eines Postfachs normalerweise innerhalb weniger Sekunden und in den übrigen Ordnern innerhalb weniger Minuten. Bei einigen Mailservern kann es bis zu etwa einer Viertelstunde dauern. Jede E-Mail wird nur einmal in einen Vektor umgewandelt: Wird sie in einen anderen Ordner verschoben, merkt sich AI Studio lediglich, wo sie sich jetzt befindet."
+UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2286779917"] = "Solange die automatische Aktualisierung aktiviert ist, erkennt AI Studio neue und gelöschte E-Mails im Posteingang eines Postfachs normalerweise innerhalb weniger Sekunden und in den übrigen Ordnern innerhalb weniger Minuten. Bei einigen Mailservern kann es bis zu etwa einer Viertelstunde dauern. Jede E-Mail wird nur einmal eingebettet: Wird sie in einen anderen Ordner verschoben, merkt sich AI Studio lediglich, wo sie sich jetzt befindet."
 
 -- Noticed
 UI_TEXT_CONTENT["AISTUDIO::PAGES::EMBEDDINGS::T2367007983"] = "Zur Kenntnis genommen"
