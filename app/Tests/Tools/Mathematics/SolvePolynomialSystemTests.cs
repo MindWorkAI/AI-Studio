@@ -104,6 +104,28 @@ public sealed class SolvePolynomialSystemTests
     }
 
     /// <summary>
+    /// The exact solution fits into the answer, but 100 roots with five decimals each do not.
+    /// </summary>
+    [Test]
+    public async Task LeavesOutDecimalsWhichAreTooLong()
+    {
+        const string EQUATIONS = "x^100 - x - 1 = 0 and y = x + 1 and z = x + 2 and u = x + 3";
+        var written = await Solve(EQUATIONS, "x", "y", "z", "u");
+        var leftOut = await Solve($"{EQUATIONS} and v = x + 4", "x", "y", "z", "u", "v");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(written["solutions"]![0]!["decimals"]!.AsArray(), Has.Count.EqualTo(100));
+            Assert.That(IsComplete(written), Is.True);
+            Assert.That(Issues(written), Is.Empty);
+
+            Assert.That(Solutions(leftOut), Is.EqualTo(new[] { "x = root of x ^ 100 - x - 1, y = x + 1, z = x + 2, u = x + 3, v = x + 4" }));
+            Assert.That(leftOut["solutions"]![0]!.AsObject().ContainsKey("decimals"), Is.False);
+            Assert.That(IsComplete(leftOut), Is.False);
+            Assert.That(Issues(leftOut), Is.EqualTo(new[] { "Solution 1: the decimals are left out, since the solutions would have more than 20,000 characters with them." }));
+        }
+    }
+
+    /// <summary>
     /// The coefficients of the polynomial are integers with up to 75 digits times different roots, of which only 21 digits are left. With too few digits, the check would refuse the right solution.
     /// </summary>
     [Test]

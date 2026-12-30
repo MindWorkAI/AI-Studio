@@ -18,7 +18,10 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <param name="digits">How many significant digits every decimal has for certain.</param>
 internal sealed class EigenvalueAnswer(IReadOnlyList<Eigenvalue> eigenvalues, int digits)
 {
-    private readonly bool hasManyEntries = eigenvalues.Sum(eigenvalue => eigenvalue.Vectors?.Sum(vector => vector.Entries.Count) ?? 0) > MathLimits.MAX_ENTRIES_SHOWN_IN_FULL;
+    /// <summary>
+    /// Whether the model would read too many entries with all of their digits. An eigenvector of a polynomial counts once for each root it has decimals for.
+    /// </summary>
+    private readonly bool hasManyEntries = eigenvalues.Sum(eigenvalue => eigenvalue.Vectors?.Sum(vector => vector.Entries.Count * Math.Max(1, vector.Decimals.Count)) ?? 0) > MathLimits.MAX_ENTRIES_SHOWN_IN_FULL;
 
     /// <summary>
     /// The positions of the eigenvalues whose exact eigenvectors are not too long for the answer, beginning with the shortest ones.

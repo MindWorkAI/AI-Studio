@@ -155,6 +155,32 @@ public sealed class StoredResultsInCalculationsTests
     }
 
     /// <summary>
+    /// The decimals of an eigenvector stand once for each root, so six rows have 36 of them. The eigenvalues keep all of their digits.
+    /// </summary>
+    [TestCase(5, false, "1.16730397826142", """["1","1.8566748838545","1.59056674048163","1.36259857766493","1.16730397826142"]""")]
+    [TestCase(6, true, "1.13472413840152", """["0.8813","1.658","1.461","1.288","1.135","1"]""")]
+    public async Task EigenvectorsWithManyDecimalsAreStored(int size, bool isStored, string largestEigenvalue, string itsEigenvector)
+    {
+        var matrix = string.Join(',', Enumerable.Range(0, size).Select(row => $"[{string.Join(',', Enumerable.Range(0, size).Select(column => column == row - 1 || (column == size - 1 && row <= 1) ? "\"1\"" : "\"0\""))}]"));
+        var eigenvectors = await this.RunAsync($$"""{"operation": "eigenvectors", "vectors": [], "matrix": [{{matrix}}]}""");
+
+        var roots = eigenvectors["eigenvalues"]!.AsArray().Single()!.AsObject();
+        var decimals = roots["eigenvector_decimals"]![0]!.AsArray();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(roots["root_of"]!.GetValue<string>(), Is.EqualTo($"x ^ {size} - x - 1"));
+            Assert.That(Texts(roots, "decimals"), Has.Exactly(size).Items);
+            Assert.That(Texts(roots, "decimals").Last(), Is.EqualTo(largestEigenvalue));
+            Assert.That(decimals, Has.Count.EqualTo(size));
+            Assert.That(decimals[^1]!.ToJsonString(), Is.EqualTo(itsEigenvector));
+            Assert.That(eigenvectors.ContainsKey("eigenvector_digits"), Is.EqualTo(isStored));
+            Assert.That(roots.ContainsKey("eigenvectors"), Is.EqualTo(!isStored));
+            Assert.That(this.place.Results.Select(result => result.DescriptionForModel), Is.EqualTo(isStored ? ["r1 (vector with 6 entries)"] : Array.Empty<string>()));
+            Assert.That(roots.ContainsKey("stored_result"), Is.EqualTo(isStored));
+        }
+    }
+
+    /// <summary>
     /// Whatever is computed from eigenvectors with a polynomial holds for its roots only, too.
     /// </summary>
     [Test]

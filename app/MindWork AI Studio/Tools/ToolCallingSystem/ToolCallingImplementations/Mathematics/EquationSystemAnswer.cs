@@ -21,9 +21,21 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
     /// </summary>
     private const int CHARACTERS_NEXT_TO_VALUE = 60;
 
+    /// <summary>
+    /// How many characters a decimal of a root takes next to its text and the name of its unknown, i.e., the quotation marks, the colon, and the comma.
+    /// </summary>
+    private const int CHARACTERS_NEXT_TO_DECIMAL = 6;
+
     private readonly Dictionary<Entity, JsonNode> writtenValues = [];
 
     private readonly Dictionary<Entity, Entity> valuesAtIndexZero = [];
+
+    /// <summary>
+    /// How many characters the decimals of the roots may still take.
+    /// </summary>
+    private long remainingLength;
+
+    private bool leavesOutDecimals;
 
     /// <summary>
     /// Adds the system and its solutions to the answer.
@@ -36,9 +48,9 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
         AddUnlessTooLong(json, "expression", statement.Stringize());
         AddUnlessTooLong(json, "latex", statement.Latexize());
         json["variables"] = ArrayOf(system.Unknowns.Select(unknown => unknown.Name));
-        CheckLength(solutions.Solutions);
+        this.remainingLength = MathLimits.MAX_RESULT_LENGTH - LengthOf(solutions.Solutions);
         if (solutions.Solutions.Count > 0 || solutions.IsComplete)
-            json["solutions"] = new JsonArray([..solutions.Solutions.Select(this.Write)]);
+            json["solutions"] = new JsonArray([..solutions.Solutions.Select((solution, index) => this.Write(solution, index + 1))]);
 
         if (solutions.FreeParameters.Count > 0)
             json["free_parameters"] = ArrayOf(solutions.FreeParameters);
@@ -47,7 +59,7 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
             json["condition"] = MathFormatting.ToText(solutions.Condition, "The condition of the solutions");
 
         // A solution without any values says less than the model asked for:
-        json["complete"] = solutions.IsComplete && solutions.Solutions.All(solution => solution.Roots is not { Numbers.Count: 0 });
+        json["complete"] = solutions.IsComplete && !this.leavesOutDecimals && solutions.Solutions.All(solution => solution.Roots is not { Numbers.Count: 0 });
         json["verification"] = solutions.Verification.ResultName;
 
         if (system.GivenVariables is { Count: > 0 } given)
@@ -61,7 +73,7 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
             issues.Add("The system has no solution.");
     }
 
-    private JsonNode Write(SystemSolution solution)
+    private JsonNode Write(SystemSolution solution, int number)
     {
         var json = new JsonObject { ["values"] = this.WriteValues(solution.Values) };
         if (solution.Roots is { } roots)
@@ -72,8 +84,8 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
                 ["root_of_latex"] = MathFormatting.ToLatex(roots.Polynomial, "The LaTeX of a polynomial of the solutions"),
             };
 
-            if (roots.Numbers.Count > 0)
-                json["decimals"] = new JsonArray([..roots.Numbers.Select(this.WriteNumbers)]);
+            if (roots.Numbers.Count > 0 && this.WriteDecimals(roots, number) is { } decimals)
+                json["decimals"] = decimals;
         }
 
         if (solution.Condition is not null)
@@ -113,14 +125,36 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
         return json.DeepClone();
     }
 
-    private JsonNode WriteNumbers(IReadOnlyList<Entity.Number.Complex> numbers) => new JsonObject(system.Unknowns.Zip(numbers, (unknown, number) => KeyValuePair.Create<string, JsonNode?>(unknown.Name, MathFormatting.FormatNumber(number, ResultDecimals.DIGITS))));
+    /// <summary>
+    /// Writes the decimals of a solution with the roots of a polynomial, unless they would make the answer too long. The exact solution then stands without them.
+    /// </summary>
+    private JsonArray? WriteDecimals(SystemRoots roots, int number)
+    {
+        string[][] texts = [..roots.Numbers.Select(values => values.Select(value => MathFormatting.FormatNumber(value, ResultDecimals.DIGITS)).ToArray())];
+        var length = texts.Sum(values => values.Zip(system.Unknowns).Sum(pair => (long)pair.First.Length + pair.Second.Name.Length + CHARACTERS_NEXT_TO_DECIMAL));
+        if (length > this.remainingLength)
+        {
+            this.leavesOutDecimals = true;
+            issues.Add(string.Create(CultureInfo.InvariantCulture, $"Solution {number}: the decimals are left out, since the solutions would have more than {MathLimits.MAX_RESULT_LENGTH:N0} characters with them."));
+            return null;
+        }
 
-    private static void CheckLength(IReadOnlyList<SystemSolution> solutions)
+        this.remainingLength -= length;
+        return new([..texts.Select(values => new JsonObject(system.Unknowns.Zip(values, (unknown, text) => KeyValuePair.Create<string, JsonNode?>(unknown.Name, text))))]);
+    }
+
+    /// <summary>
+    /// About how many characters the solutions have together, without the decimals of the roots.
+    /// </summary>
+    /// <exception cref="MathComputationException">They are too long to return them.</exception>
+    private static long LengthOf(IReadOnlyList<SystemSolution> solutions)
     {
         var lengths = solutions.SelectMany(solution => solution.Values.Append(solution.Roots?.Polynomial)).OfType<Entity>().Distinct().ToDictionary(value => value, value => value.Stringize().Length + CHARACTERS_NEXT_TO_VALUE);
         var length = solutions.Sum(solution => solution.Values.Append(solution.Roots?.Polynomial).OfType<Entity>().Sum(value => (long)lengths[value]));
         if (length > MathLimits.MAX_RESULT_LENGTH)
             throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The solutions have about {length:N0} characters together, but at most {MathLimits.MAX_RESULT_LENGTH:N0} are returned."));
+
+        return length;
     }
 
     private static void AddUnlessTooLong(JsonObject json, string name, string text)
