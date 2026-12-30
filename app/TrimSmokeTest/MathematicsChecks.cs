@@ -244,7 +244,7 @@ public static class MathematicsChecks
         });
 
         //
-        // Eigenvalues: written out with a root, and as the roots of a polynomial, whose formula leads to their decimals:
+        // Eigenvalues: written out with a root, and as the roots of a polynomial with their decimals:
         //
         Expect(failures, "find the eigenvectors of ((1, 2), (3, 4))", Matrix(LinearAlgebraOperation.EIGENVECTORS, ["1", "2"], ["3", "4"]), new()
         {
@@ -260,6 +260,24 @@ public static class MathematicsChecks
             ["eigenvalues/0/decimals/2"] = "16.7074933161247",
             ["complete"] = "true",
             ["verification"] = "proved",
+        });
+
+        //
+        // A polynomial without a formula for its roots, once with coefficients whose digits AngouriMath computes:
+        //
+        Expect(failures, "solve x^5 + 3*x + 1 = 0", Symbolic(SymbolicOperation.SOLVE, "x^5 + 3*x + 1 = 0"), new()
+        {
+            ["result"] = "{ x : x ^ 5 + 3 * x + 1 = 0 }",
+            ["solutions/0/decimals/2"] = "-0.331989029584509",
+            ["solutions/0/decimals/4"] = "1.00506694785886 + 0.937259156692892i",
+            ["complete"] = "true",
+            ["verification"] = "proved",
+        });
+
+        Expect(failures, "solve x^5 + x - sqrt(2) = 0", Symbolic(SymbolicOperation.SOLVE, "x^5 + x - sqrt(2) = 0"), new()
+        {
+            ["solutions/0/root_of"] = "x ^ 5 + x - sqrt(2)",
+            ["complete"] = "true",
         });
 
         //

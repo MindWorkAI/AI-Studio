@@ -695,7 +695,7 @@ An exact answer is only as good as the library which gave it, and AngouriMath ch
 - `differentiate`: each order agrees with a central difference of the order before, at 60 digits, and at one digit more for each power of ten by which the function exceeds its derivative, as for `100! + sin(x)`; the check of an antiderivative works the same way.
 - `integrate` without bounds: the derivative of the antiderivative is the integrand.
 - `integrate` with bounds: the value agrees with the quadrature.
-- `solve`: each solution satisfies the equation.
+- `solve`: each solution satisfies the equation. What `SingleEquationSolver` solves is checked like a system.
 - `solve_system`: each solution satisfies every equation, and that none is missing follows from how the tool found them, see "Systems Of Equations".
 - `limit`: not checked.
 - Every operation of `linear_algebra` with vectors: first the property which defines the result, where it has one, and then each part of it against its form before it was simplified, see "Vectors".
@@ -740,11 +740,24 @@ AngouriMath computes with matrices as well, but not in a way the tool can use. W
 
 - **The polynomial** is det(x*I - A). Its variable is `x`, or another letter when an entry uses `x`, and `polynomial_variable` names it. It is an unknown of the arithmetic like any other, but does not count for the size of the matrix.
 - **The eigenvalues.** `BlockStructure` first looks for blocks which decide on their own, so the eigenvalues of a triangular matrix are the entries on its diagonal, whatever they look like. `PolynomialFactors` then takes the polynomial of each block apart, into factors without a common root, so each root occurs as often as its factor does. `PolynomialRoots` writes out the roots of a factor up to the second degree. Beyond that, their formula takes hundreds of characters, or there is none, so the answer names the polynomial instead, as `root_of`.
-- **The decimals** next to `root_of` come from the formula, which only says where to look: `RootRefinement` brings each number closer with the method of Newton and proves how far away the root can be at most. When there is no formula, as for most polynomials of the fifth degree, or when the polynomial has variables, there are no decimals. `complete` is then `false`, and `issues` says why.
+- **The decimals** next to `root_of` come from `PolynomialRootFinder`, whether there is a formula or not, see "Decimals For The Roots Of A Polynomial". When the polynomial has variables, or when the digits stay uncertain, there are no decimals. `complete` is then `false`, and `issues` says why.
 - **The eigenvectors.** For `root_of`, their entries are polynomials of the root, such as `[1, x - 2]`, which holds for each root at once, without a formula. An eigenvalue which occurs once has a single eigenvector, and the other factors turn nearly any vector into it, with the matrix in place of their variable. One which occurs several times takes an elimination, since nobody knows beforehand how many eigenvectors it has. `diagonalizable` says whether there are as many as rows.
 - **Variables.** Different eigenvalues may become the same one for some values, such as `a` and `b` on the diagonal, and an eigenvector may become 0. `issues` says so, and `condition` names the second case.
 - **The checks.** A characteristic polynomial begins with a known power, so a polynomial from as many determinants as there are rows, computed by AngouriMath, proves it. With very long numbers, it is compared at a few points and stays `passed`. The matrix has to turn each eigenvector into a multiple of itself, for `root_of` up to a multiple of the polynomial, the eigenvectors have to be independent, and there must be no further ones.
-- **Storing them.** The eigenvectors are the columns of a matrix, so the model can use it to bring the matrix into its diagonal form. Those of all eigenvalues written out form one stored result, and those of each `root_of` another one, whose condition says that the polynomial is 0.
+- **Storing them.** The eigenvectors are the columns of a matrix, so the model can use it to bring the matrix into its diagonal form. Those of all eigenvalues written out form one stored result, and those of each `root_of` another one, whose condition says that the polynomial is 0. The answer lists the decimals of such an eigenvector for each root, so its entries count once per root for the limit above which a result is stored and the model sees rounded values. The eigenvalues always keep all digits.
+
+### Decimals For The Roots Of A Polynomial
+
+Most polynomials of degree 5 or more have no formula for their roots, and the formulas for the degrees 3 and 4 take hundreds of characters. So eigenvalues, `solve_system`, and `solve` name such a polynomial as `root_of` and list its roots as `decimals`. `PolynomialRootFinder` computes them, and every digit shown is proved:
+
+1. **Starting points** lie on circles whose radii come from the sizes of the coefficients, by the Newton polygon. So a polynomial may have roots of any magnitude, such as `x^5 - 10^40*x + 1`.
+2. **The method of Aberth** brings all numbers closer to the roots at once and lets each of them push the others away. The method of Newton alone does not: two starting points may run into the same root, and another root is missing.
+3. **The proof.** Around each number `z` lies a circle which holds at least one root for certain, with the radius n * |p(z) / p'(z)| for a polynomial `p` of degree n, plus the rounding. When no circle touches another one, each of them holds exactly one root, so none is missing and no digit is a guess. This proof does not depend on how the numbers were found. The circles even have to be four times as far apart, which also tells the real roots of a polynomial with real coefficients: where a circle reaches the real numbers, the conjugate of its root is too close for any other circle, so it is the root itself.
+4. **More digits.** The computation starts with 100 digits, and goes on with 200 and then 400 while the circles are still too large. `ComplexFloat` computes with them, as a pair of `BigInteger` with a common exponent, since `EDecimal` takes nearly 20 times as long.
+
+`CertainRoots` holds the result. It also gives the values of other polynomials at the roots, such as the entries of an eigenvector or the other unknowns of a system, with a bound for their error. A value is shown only with at least 20 certain digits. An entry which seems to be 0 is only shown as 0 when a common divisor of both polynomials proves it; otherwise, the decimals are missing, and `issues` says so. Never take a tiny value for 0 there: the largest entry of an eigenvector may be 10^40 times the smallest one.
+
+A root which occurs several times has no such circles. So a polynomial goes through `PolynomialFactors` first, which leaves only different roots. `CommonRootTest` tells whether there is anything to take apart, by the remainders modulo prime numbers if possible, see `ModularPolynomials`.
 
 ### Systems Of Equations
 
@@ -758,7 +771,10 @@ The operation `solve_system` of `compute_symbolically` takes equations joined by
 
 A system whose equations hold for all values, such as `sin(x)^2 + cos(x)^2 = 1`, is recognized first: each unknown is a free parameter then.
 
-`solve` uses the same steps for a single equation with functions of its variable, see `FunctionEquationSolver`; AngouriMath solves the polynomials and fractions, where it is reliable. It also gets the equations for which the steps find no complete answer, such as `sin(3*x) = sin(x)`. `issues` then says that there may be further solutions, and when AngouriMath finds none, the answer restates the equation instead of claiming that there is no solution.
+`solve` uses the same steps for a single equation, see `SingleEquationSolver`, but not for every one:
+
+- **With functions of its variable**, the steps come first. AngouriMath only gets the equations for which they find no complete answer, such as `sin(3*x) = sin(x)`. `issues` then says that there may be further solutions, and when AngouriMath finds none, the answer restates the equation instead of claiming that there is no solution.
+- **Polynomials and fractions** go to AngouriMath first, which is reliable there and writes the solutions out, such as those of `x^2 = 2`. Only when it finds no closed form, as for `x^5 + 3*x + 1 = 0`, the steps take over, and `solutions` holds the polynomial as `root_of` with its `decimals`. They do so only with a complete answer. With another variable, as in `x^5 + a*x + 1 = 0`, above degree 100, and for an inequality, the answer restates the equation.
 
 The answer says no more than what is certain:
 
@@ -823,6 +839,8 @@ For matrices, checking the result takes most of the time, not computing it. Near
 A system of equations has at most 20 equations, 20 unknowns, and 20,000 characters. When it is linear, the limits for matrices hold for its coefficients as well, so 10 of each with a root, a value such as `pi`, or a variable. Every system measured took less than 4 seconds on a Mac, and most of them a fraction of one.
 
 - `SystemElimination` stops at 300 different products of powers of the unknowns, and `PolynomialSystemSolver` at 500 cases. Seven equations such as `x^2 = 1` have 128 solutions and too many cases.
+- `PolynomialRootFinder` takes polynomials up to degree 100, and all of them together may take a limited number of steps, see `MathLimits.MAX_ROOT_WORK`: about 1.3 seconds on a Mac. Beyond that, the decimals are missing, and `issues` says so. The limits hold for eigenvalues and for `solve` as well.
+- `CommonRootTest` compares two polynomials by their values only up to a sum of degrees of 60. It needs this only where remainders tell nothing, as with `sin(1)` or `2^(1/3)` among the coefficients. Beyond that, a polynomial without other variables needs certain decimals, and everything else is refused, such as `x^300 + sin(1)*x + 1 = 0`: dividing the polynomials would take minutes, since their coefficients grow with every step.
 - `FunctionSystemSolver` takes up to 500 steps. It leaves an equation undecided when it is larger than 300, by `ExpressionSize`, when more than 25 of its parts contain the unknown, or when a value it would put into the others is that large.
 
 ### Why There Is No Prompt Injection Filter
