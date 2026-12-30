@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 
 using AIStudio.Tools.Web;
 
@@ -19,7 +20,7 @@ namespace AIStudio.Tools.Mail;
 ///   <item>hidden elements, by the rules web pages are read with (HtmlContentRules) and those only
 ///   a mail needs: a mail runs no scripts, so text with font-size:0 or opacity:0, or squeezed into
 ///   max-height:0 with overflow:hidden, never becomes visible;</item>
-///   <item>every image, since the user did not ask to load any;</item>
+///   <item>every image, unless the user asked for it, cf. ToMarkdown with images;</item>
 ///   <item>links which run code or carry data of their own (javascript:, vbscript:, data:), so only
 ///   their text remains.</item>
 /// </list>
@@ -32,7 +33,7 @@ public static class MailHtmlConverter
     private static readonly HashSet<string> REMOVED_ELEMENT_NAMES = new(StringComparer.OrdinalIgnoreCase)
     {
         "head", "title", "meta", "link", "base", "script", "style", "noscript", "template", "iframe", "frame", "frameset",
-        "object", "embed", "applet", "canvas", "svg", "math", "img", "picture", "video", "audio", "source", "track", "map", "area",
+        "object", "embed", "applet", "canvas", "svg", "math", "video", "audio", "source", "track", "map", "area",
         "button", "input", "select", "textarea", "colgroup", "col"
     };
 
@@ -44,26 +45,44 @@ public static class MailHtmlConverter
         "thead", "tbody", "tfoot", "tr", "td", "th", "caption"
     };
 
-    private static readonly string[] URL_ATTRIBUTE_NAMES = ["href", "src", "action", "formaction", "background", "poster", "xlink:href"];
+    private const string IMAGE_ELEMENT_NAME = "img";
 
     /// <summary>
-    /// Converts the HTML part of a mail.
+    /// How long all shown images of a mail may be together, as data: URLs and with every repetition.
+    /// </summary>
+    /// <remarks>
+    /// This leaves room for 20 MB of images, which Base64 makes a third longer, and for small ones to repeat.
+    /// </remarks>
+    private const int MAX_SHOWN_IMAGE_CHARACTERS = 32 * 1024 * 1024;
+
+    private static readonly string[] URL_ATTRIBUTE_NAMES = ["href", "src", "action", "formaction", "background", "poster", "xlink:href"];
+
+    private static readonly IReadOnlyDictionary<string, string> NO_IMAGES = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Converts the HTML part of a mail, without any image.
     /// </summary>
     /// <param name="html">The HTML part, already decoded from its transfer encoding and charset.</param>
     /// <returns>The Markdown, empty when nothing visible remains.</returns>
-    public static string ToMarkdown(string html)
+    public static string ToMarkdown(string html) => ToMarkdown(html, NO_IMAGES);
+
+    /// <summary>
+    /// Converts the HTML part of a mail with the images the user asked for.
+    /// </summary>
+    /// <remarks>
+    /// An image stays only when it is in the given list, and then with the address from there. So no
+    /// address of an image which the sender wrote gets into the Markdown, whatever the HTML looks like.
+    /// </remarks>
+    /// <param name="html">The HTML part, already decoded from its transfer encoding and charset.</param>
+    /// <param name="shownImages">What to show for each image, as a data: URL by MailImageReference.Source.</param>
+    /// <returns>The Markdown, empty when nothing visible remains.</returns>
+    public static string ToMarkdown(string html, IReadOnlyDictionary<string, string> shownImages)
     {
         if (string.IsNullOrWhiteSpace(html))
             return string.Empty;
 
-        var document = new HtmlDocument();
-        document.LoadHtml(html);
-
-        // HtmlAgilityPack annotates SelectSingleNode as never returning null, which it does without a body:
-        // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
-        var root = document.DocumentNode.SelectSingleNode("//body") ?? document.DocumentNode;
-
-        RemoveInvisibleNodes(root);
+        var root = LoadVisibleContent(html);
+        var placeholders = ReplaceImages(root, shownImages);
         RemoveScriptAndDataUrls(root);
         FlattenLayoutTables(root);
 
@@ -82,7 +101,92 @@ public static class MailHtmlConverter
             markdown = WebUtility.HtmlDecode(root.InnerText);
         }
 
-        return MailTextNormalization.NormalizeBody(markdown);
+        //
+        // The images themselves come last, so that nothing before has to work its way through
+        // megabytes of Base64:
+        //
+        var body = new StringBuilder(MailTextNormalization.NormalizeBody(markdown));
+        foreach (var (source, placeholder) in placeholders)
+            body.Replace(placeholder, shownImages[source]);
+
+        return body.ToString();
+    }
+
+    /// <summary>
+    /// Finds the images a reader of the mail would see, without loading any.
+    /// </summary>
+    /// <param name="html">The HTML part, already decoded from its transfer encoding and charset.</param>
+    /// <returns>Each image once, in the order of the mail.</returns>
+    public static IReadOnlyList<MailImageReference> FindImages(string html) => string.IsNullOrWhiteSpace(html)
+        ? []
+        : LoadVisibleContent(html).Descendants(IMAGE_ELEMENT_NAME).Select(ReadImage).OfType<MailImageReference>().Distinct().ToList();
+
+    private static HtmlNode LoadVisibleContent(string html)
+    {
+        var document = new HtmlDocument();
+        document.LoadHtml(html);
+
+        // HtmlAgilityPack annotates SelectSingleNode as never returning null, which it does without a body:
+        // ReSharper disable once NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract
+        var root = document.DocumentNode.SelectSingleNode("//body") ?? document.DocumentNode;
+        RemoveInvisibleNodes(root);
+        return root;
+    }
+
+    /// <summary>
+    /// Reads where an image comes from.
+    /// </summary>
+    /// <returns>The image, or null when it leads nowhere, e.g., to a file next to the mail.</returns>
+    private static MailImageReference? ReadImage(HtmlNode node)
+    {
+        var source = WebUtility.HtmlDecode(node.GetAttributeValue("src", string.Empty)).Trim();
+        if (source.StartsWith("cid:", StringComparison.OrdinalIgnoreCase) || source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            return new(MailImageKind.EMBEDDED, source);
+
+        return Uri.TryCreate(source, UriKind.Absolute, out var address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps)
+            ? new(MailImageKind.WEB, source)
+            : null;
+    }
+
+    /// <summary>
+    /// Removes every image which is not to be shown, and gives the others a placeholder for an address.
+    /// </summary>
+    /// <remarks>
+    /// The placeholders are random, so that no sender can write one into the text of a mail. An image
+    /// may appear many times, e.g., as the bullet of a list, but only up to a total length: otherwise,
+    /// a small mail could name a large image so often that it takes up all the memory.
+    /// </remarks>
+    /// <returns>The placeholder of each image which stays, by the source of the image.</returns>
+    private static IReadOnlyDictionary<string, string> ReplaceImages(HtmlNode root, IReadOnlyDictionary<string, string> shownImages)
+    {
+        var placeholders = new Dictionary<string, string>(StringComparer.Ordinal);
+        var remainingCharacters = MAX_SHOWN_IMAGE_CHARACTERS;
+        foreach (var node in root.Descendants(IMAGE_ELEMENT_NAME).ToList())
+        {
+            if (ReadImage(node) is not { } image || !shownImages.TryGetValue(image.Source, out var shownImage) || shownImage.Length > remainingCharacters)
+            {
+                node.Remove();
+                continue;
+            }
+
+            remainingCharacters -= shownImage.Length;
+            if (!placeholders.TryGetValue(image.Source, out var placeholder))
+            {
+                placeholder = $"mail-image-{Guid.NewGuid():N}";
+                placeholders.Add(image.Source, placeholder);
+            }
+
+            //
+            // Nothing else of the element stays, e.g., no srcset. The description comes from the
+            // sender, so it must not end the image in Markdown and begin something of its own:
+            //
+            var description = MailTextNormalization.NormalizeHeaderValue(WebUtility.HtmlDecode(node.GetAttributeValue("alt", string.Empty)));
+            node.Attributes.RemoveAll();
+            node.SetAttributeValue("src", placeholder);
+            node.SetAttributeValue("alt", WebUtility.HtmlEncode(string.Concat(description.Where(character => character is not ('[' or ']' or '(' or ')' or '\\' or '`')))));
+        }
+
+        return placeholders;
     }
 
     private static void RemoveInvisibleNodes(HtmlNode root)
@@ -102,6 +206,9 @@ public static class MailHtmlConverter
     private static bool IsHiddenInMail(HtmlNode node)
     {
         var style = HtmlContentRules.GetInlineStyle(node);
+        if (node.Name.Equals(IMAGE_ELEMENT_NAME, StringComparison.OrdinalIgnoreCase) && IsTrackingPixel(node, style))
+            return true;
+
         if (style.Count is 0)
             return false;
 
@@ -116,18 +223,39 @@ public static class MailHtmlConverter
     }
 
     /// <summary>
+    /// Whether an image is at most one pixel wide or high, as those are which only tell the sender that somebody opened the mail.
+    /// </summary>
+    private static bool IsTrackingPixel(HtmlNode image, IReadOnlyDictionary<string, string> style) =>
+        IsAtMostOnePixel(image.GetAttributeValue("width", string.Empty).Trim()) ||
+        IsAtMostOnePixel(image.GetAttributeValue("height", string.Empty).Trim()) ||
+        IsAtMostOnePixel(style.GetValueOrDefault("width")) ||
+        IsAtMostOnePixel(style.GetValueOrDefault("height"));
+
+    private static bool IsAtMostOnePixel(string? value) => IsZeroLength(value) || ReadLength(value, out var unit) <= 1 && unit is "" or "px";
+
+    /// <summary>
     /// Whether a style value is zero, whatever its unit: 0, 0px, 0.0em and 0% all are.
     /// </summary>
-    private static bool IsZeroLength(string? value)
+    private static bool IsZeroLength(string? value) => ReadLength(value, out _) is 0;
+
+    /// <summary>
+    /// Reads the number a style value begins with.
+    /// </summary>
+    /// <param name="value">The value, e.g., "0.5em".</param>
+    /// <param name="unit">What follows the number, e.g., "em".</param>
+    /// <returns>The number, or null when the value begins with none.</returns>
+    private static double? ReadLength(string? value, out string unit)
     {
+        unit = string.Empty;
         if (string.IsNullOrEmpty(value))
-            return false;
+            return null;
 
         var numberLength = 0;
         while (numberLength < value.Length && (char.IsAsciiDigit(value[numberLength]) || value[numberLength] is '.' or '+' or '-'))
             numberLength++;
 
-        return numberLength > 0 && double.TryParse(value.AsSpan(0, numberLength), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && number == 0;
+        unit = value[numberLength..];
+        return double.TryParse(value.AsSpan(0, numberLength), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : null;
     }
 
     private static void RemoveScriptAndDataUrls(HtmlNode root)

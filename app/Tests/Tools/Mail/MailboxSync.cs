@@ -4,6 +4,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.Databases;
+using AIStudio.Tools.Databases.IndexStore;
 using AIStudio.Tools.Mail;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -220,6 +221,19 @@ internal sealed class MailboxSync : IAsyncDisposable
     }
 
     public Task<DataSourceEmbeddingManifest> GetManifestAsync() => this.Store.Client.GetManifestAsync(MAILBOX_ID, TOKEN);
+
+    /// <summary>
+    /// Reads what the index keeps about a mail.
+    /// </summary>
+    /// <param name="subject">The subject of the mail, which only one mail of the mailbox has.</param>
+    public async Task<MailRecord> GetStoredMailAsync(string subject)
+    {
+        var mailIds = (await this.GetManifestAsync()).Files.Keys.Select(key => IndexedDocumentIds.CreateParentId(MAILBOX_ID, key)).ToList();
+        var summary = (await this.Store.Client.GetMailSummariesAsync(MAILBOX_ID, mailIds, TOKEN)).Single(mail => mail.Subject == subject);
+        return await this.Store.Client.GetMailAsync(MAILBOX_ID, summary.MailId, TOKEN) ?? throw new AssertionException($"The index does not know the mail '{subject}'.");
+    }
+
+    public Task<IReadOnlyList<MailFolderRecord>> GetStoredFoldersAsync() => this.Store.Client.GetMailFoldersAsync(MAILBOX_ID, TOKEN);
 
     public async Task<int> StoredMailCountAsync(string folderPath) => (await this.Store.Client.GetMailLocationsAsync(MAILBOX_ID, folderPath, TOKEN)).Count;
 
