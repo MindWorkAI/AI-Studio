@@ -89,12 +89,13 @@ public sealed class FileExportFormatTests
     }
 
     [Test]
-    public void OnlyTheTwoOfficeFormatsAreNoPlainText()
+    public void OnlyTheOfficeFormatsAreNoPlainText()
     {
         using (Assert.EnterMultipleScope())
         {
             Assert.That(FileExportFormat.MICROSOFT_WORD.IsPlainText, Is.False, "A Word file is an archive, and writing text into one breaks it.");
             Assert.That(FileExportFormat.OPEN_DOCUMENT_TEXT.IsPlainText, Is.False);
+            Assert.That(FileExportFormat.MICROSOFT_EXCEL.IsPlainText, Is.False);
             Assert.That(FileExportFormat.NONE.IsPlainText, Is.False, "No format means no file.");
             Assert.That(FileExportFormat.UNKNOWN.IsPlainText, Is.False);
             Assert.That(FileExportFormat.HTML.IsPlainText, Is.True, "A page the model wrote is a finished file, even though an entire answer needs Pandoc to become one.");
@@ -103,6 +104,19 @@ public sealed class FileExportFormatTests
             Assert.That(FileExportFormat.CSV.IsPlainText, Is.True);
             Assert.That(FileExportFormat.TSV.IsPlainText, Is.True);
             Assert.That(FileExportFormat.SOURCE_CODE.IsPlainText, Is.True, "Code is text, whatever its language.");
+        }
+    }
+
+    [Test]
+    public void AnExcelFileIsATableAndNoAnswer()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FileExportFormat.MICROSOFT_EXCEL.IsTabular, Is.True);
+            Assert.That(FileExportFormat.MICROSOFT_EXCEL.UsesPandoc, Is.False, "Pandoc writes no Excel file.");
+            Assert.That(FileExportFormat.MICROSOFT_EXCEL.ToSuggestedFileName("inverse r1"), Is.EqualTo("inverse r1.xlsx"));
+            Assert.That(FileExportFormat.MICROSOFT_EXCEL.FileTypeFilter, Is.SameAs(FileTypes.MS_EXCEL), "The filter for reading names formats which AI Studio does not write.");
+            Assert.That(FileExportFormat.AnswerFormats, Does.Not.Contain(FileExportFormat.MICROSOFT_EXCEL), "Only a stored result becomes one, never an answer.");
         }
     }
 

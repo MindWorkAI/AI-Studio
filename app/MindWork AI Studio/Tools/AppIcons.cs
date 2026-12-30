@@ -506,6 +506,9 @@ public static class AppIcons
     /// <summary>Marks a file filter, such as the file patterns a data source includes.</summary>
     public const string FILE_FILTER = LucideIcons.FUNNEL;
 
+    /// <summary>Marks the Microsoft Excel format for exports.</summary>
+    public const string FILE_FORMAT_EXCEL = LucideIcons.FILE_SPREADSHEET;
+
     /// <summary>Stands for the HTML file format, such as when exporting content.</summary>
     public const string FILE_FORMAT_HTML = LucideIcons.CODE_XML;
 

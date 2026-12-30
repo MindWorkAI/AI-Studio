@@ -33,6 +33,12 @@ public partial class StoredResultViewer : MSGComponentBase
     [Parameter, EditorRequired]
     public CalculationResultStore Store { get; set; } = null!;
 
+    /// <summary>
+    /// Tells that the file of the result is there and can be read.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnOpened { get; set; }
+
     [Inject]
     private ILogger<StoredResultViewer> Logger { get; init; } = null!;
 
@@ -148,6 +154,8 @@ public partial class StoredResultViewer : MSGComponentBase
         }
 
         await this.ShowRowsAsync(1);
+        if (this.page is not null)
+            await this.OnOpened.InvokeAsync();
     }
 
     /// <remarks>

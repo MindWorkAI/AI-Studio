@@ -13,6 +13,11 @@ public enum FileExportFormat
     LATEX,
     MARKDOWN,
     HTML,
+
+    /// <summary>
+    /// An Excel file, which only a stored result of a tool becomes, see StoredResultExport.
+    /// </summary>
+    MICROSOFT_EXCEL,
     CSV,
     TSV,
 

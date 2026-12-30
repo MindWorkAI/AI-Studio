@@ -24,6 +24,11 @@ public static class NumericalDecimals
     private const string MINUS = " - ";
 
     /// <summary>
+    /// Stands for a part which a decimal does not have.
+    /// </summary>
+    private const string NO_PART = "0";
+
+    /// <summary>
     /// How many significant digits of a number are certain.
     /// </summary>
     /// <remarks>
@@ -72,24 +77,44 @@ public static class NumericalDecimals
     /// <returns>False when the text is no such decimal.</returns>
     public static bool TryRead(string text, out double real, out double imaginary)
     {
-        real = imaginary = 0;
+        imaginary = 0;
+        Split(text, out var realText, out var imaginaryText);
+        return MathFormatting.TryReadDouble(realText, out real) && MathFormatting.TryReadDouble(imaginaryText, out imaginary);
+    }
+
+    /// <summary>
+    /// Takes a real or complex decimal apart, as Format and MathFormatting.FormatNumber write it, without losing a digit.
+    /// </summary>
+    /// <remarks>
+    /// Whether the parts are numbers is not checked: of a text which is no such decimal, they are anything.
+    /// </remarks>
+    /// <param name="text">The decimal, e.g., 1.50 - 2.25i.</param>
+    /// <param name="real">The real part, e.g., 1.50.</param>
+    /// <param name="imaginary">The imaginary part with its sign, e.g., -2.25; 0 for a real number.</param>
+    public static void Split(string text, out string real, out string imaginary)
+    {
+        real = text;
+        imaginary = NO_PART;
         if (!text.EndsWith('i'))
-            return MathFormatting.TryReadDouble(text, out real);
+            return;
 
         // Only the sign between both parts stands between spaces:
         var space = text.IndexOf(' ');
         if (space < 0)
-            return MathFormatting.TryReadDouble(text[..^1], out imaginary);
-
-        var isNegative = text.AsSpan(space).StartsWith(MINUS);
-        if (!isNegative && !text.AsSpan(space).StartsWith(PLUS))
-            return false;
-
-        if (!MathFormatting.TryReadDouble(text[..space], out real) || !MathFormatting.TryReadDouble(text[(space + PLUS.Length)..^1], out imaginary))
-            return false;
-
-        imaginary = isNegative ? -imaginary : imaginary;
-        return true;
+        {
+            real = NO_PART;
+            imaginary = text[..^1];
+        }
+        else if (text.AsSpan(space).StartsWith(PLUS))
+        {
+            real = text[..space];
+            imaginary = text[(space + PLUS.Length)..^1];
+        }
+        else if (text.AsSpan(space).StartsWith(MINUS))
+        {
+            real = text[..space];
+            imaginary = $"-{text[(space + MINUS.Length)..^1]}";
+        }
     }
 
     /// <summary>

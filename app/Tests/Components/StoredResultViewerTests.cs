@@ -5,6 +5,8 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Tables;
 using AIStudio.Tools.ToolCallingSystem;
 
+using Microsoft.AspNetCore.Components;
+
 using MudBlazor;
 
 using TableColumn = AIStudio.Tools.Tables.TableColumn;
@@ -104,6 +106,24 @@ public sealed class StoredResultViewerTests
             Assert.That(AppComponentRenderer.TextOf(html), Does.EndWith("The file of this result no longer exists."));
             Assert.That(html, Does.Not.Contain("<table"));
         }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task OnlyAFileWhichCanBeReadIsToldAsOpened(bool exists)
+    {
+        var result = await this.AddMatrixAsync(2, 2);
+        if (!exists)
+            File.Delete(this.place.PathOf(result.Id));
+
+        var openedCount = 0;
+        await using var renderer = new AppComponentRenderer();
+        await renderer.RenderAsync<StoredResultViewer>(new(this.ParametersFor(result))
+        {
+            [nameof(StoredResultViewer.OnOpened)] = EventCallback.Factory.Create(this, () => openedCount++),
+        });
+
+        Assert.That(openedCount, Is.EqualTo(exists ? 1 : 0), "The dialog offers the export then.");
     }
 
     private Task<StoredCalculationResult> AddMatrixAsync(int rowCount, int columnCount, bool withDecimals = true)

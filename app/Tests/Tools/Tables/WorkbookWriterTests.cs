@@ -358,7 +358,7 @@ public sealed class WorkbookWriterTests
     public void ManyColumnsOfTextsAreNamedInSeveralEntries()
     {
         const int COLUMN_COUNT = 1_001;
-        using var file = Write(Table([..Enumerable.Range(1, COLUMN_COUNT).Select(number => new TableColumn($"{number}", TableColumnType.TEXT))], [..Enumerable.Repeat("007", COLUMN_COUNT)]));
+        using var file = Write(Table([..Enumerable.Range(1, COLUMN_COUNT).Select(number => new TableColumn($"c{number}", TableColumnType.TEXT))], [..Enumerable.Repeat("007", COLUMN_COUNT)]));
 
         using var document = SpreadsheetDocument.Open(file, isEditable: false);
         var entries = document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<IgnoredError>().Select(entry => entry.SequenceOfReferences?.InnerText).ToList();
@@ -368,6 +368,20 @@ public sealed class WorkbookWriterTests
             Assert.That(entries, Has.Count.EqualTo(2));
             Assert.That(entries[0], Does.StartWith("A2:A2 B2:B2 "));
             Assert.That(entries[1], Is.EqualTo("ALM2:ALM2"));
+        }
+    }
+
+    [TestCase("2026", new[] { "A1:B1", "B2:B2" })]
+    [TestCase("Jahr", new[] { "B2:B2" })]
+    public void ANumberAsTheNameOfAColumnIsNoMistake(string name, string[] expectedRanges)
+    {
+        using var file = Write(Table([new(name, TableColumnType.NUMBER), new("ID", TableColumnType.TEXT)], ["1", "007"]));
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<IgnoredError>().Single().SequenceOfReferences?.InnerText, Is.EqualTo(string.Join(' ', expectedRanges)));
         }
     }
 

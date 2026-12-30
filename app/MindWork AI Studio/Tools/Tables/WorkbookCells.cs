@@ -60,7 +60,7 @@ internal static class WorkbookCells
     /// </summary>
     /// <param name="rowCount">How many rows the table has below its header.</param>
     /// <param name="columnCount">How many columns it has.</param>
-    public static bool HasRoomFor(int rowCount, int columnCount) => rowCount < MAX_ROWS && columnCount <= MAX_COLUMNS;
+    public static bool HasRoomFor(long rowCount, long columnCount) => rowCount < MAX_ROWS && columnCount <= MAX_COLUMNS;
 
     /// <summary>
     /// Finds out whether a cell can hold the name of a column.

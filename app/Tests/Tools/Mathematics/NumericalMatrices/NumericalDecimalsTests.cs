@@ -96,6 +96,16 @@ public sealed class NumericalDecimalsTests
         Assert.That((isRead, readReal, readImaginary), Is.EqualTo((true, real, imaginary)));
     }
 
+    [TestCase("1.500 - 2.250i", "1.500", "-2.250")]
+    [TestCase("-1e+400 + 3i", "-1e+400", "3")]
+    [TestCase("-2.0i", "0", "-2.0")]
+    [TestCase("12345678901234567890.123", "12345678901234567890.123", "0")]
+    public void ADecimalIsSplitWithoutLosingADigit(string text, string expectedReal, string expectedImaginary)
+    {
+        NumericalDecimals.Split(text, out var real, out var imaginary);
+        Assert.That(new[] { real, imaginary }, Is.EqualTo(new[] { expectedReal, expectedImaginary }));
+    }
+
     [TestCase("")]
     [TestCase("i")]
     [TestCase("1 +")]

@@ -1,5 +1,7 @@
 using AIStudio.Components;
 using AIStudio.Tools.CalculationResults;
+using AIStudio.Tools.Services;
+using AIStudio.Tools.Tables;
 
 using Microsoft.AspNetCore.Components;
 
@@ -27,6 +29,26 @@ public partial class StoredResultDialog : MSGComponentBase
     /// </summary>
     [Parameter, EditorRequired]
     public CalculationResultStore Store { get; set; } = null!;
+
+    [Inject]
+    private RustService RustService { get; init; } = null!;
+
+    /// <summary>
+    /// Whether the file of the result is there and can be read, so that an export makes sense.
+    /// </summary>
+    private bool canExport;
+
+    /// <summary>
+    /// Why the result cannot go into an Excel file; null when it can.
+    /// </summary>
+    private string? WhyNoWorkbook => WorkbookCells.HasRoomFor(this.Result.RowCount, this.Result.ColumnCount) ? null : StoredResultExport.TooLargeForWorkbookText;
+
+    private async Task ExportAsync(FileExportFormat format)
+    {
+        // Which characters separate columns and decimals depends on the language, see CsvWriter.SeparatorFor:
+        var language = await this.SettingsManager.GetActiveLanguagePlugin();
+        await StoredResultExport.ExportAsync(this.RustService, this.Store, this.Result, format, language.IETFTag);
+    }
 
     private void Close() => this.MudDialog.Cancel();
 

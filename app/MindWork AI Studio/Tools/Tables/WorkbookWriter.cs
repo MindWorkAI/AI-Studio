@@ -92,10 +92,10 @@ internal static partial class WorkbookWriter
     private const int NUMBER_RESERVE = 4;
 
     /// <summary>
-    /// How many columns an entry names at most which keeps Excel from marking mistakes. A file may hold any number of such
-    /// entries, but the programs which read it limit how much a single one may say.
+    /// How many ranges of cells an entry names at most which keeps Excel from marking mistakes. A file may hold any number of
+    /// such entries, but the programs which read it limit how much a single one may say.
     /// </summary>
-    private const int MAX_COLUMNS_WITH_IGNORED_ERRORS = 1_000;
+    private const int MAX_RANGES_WITH_IGNORED_ERRORS = 1_000;
 
     /// <summary>
     /// Writes a file with a table, and with a second sheet for its input values when it has some.
@@ -501,19 +501,26 @@ internal static partial class WorkbookWriter
     }
 
     /// <summary>
-    /// Keeps Excel from marking an ID such as 007 as a mistake, because it is a number stored as a text.
+    /// Keeps Excel from marking an ID such as 007 as a mistake, because it is a number stored as a text. The same holds for
+    /// the name of a column, such as a year.
     /// </summary>
     private static void WriteIgnoredErrors(XmlWriter writer, ITableRows rows, string[] columnNames)
     {
-        var textColumns = columnNames.Where((_, index) => rows.Columns[index].Type is TableColumnType.TEXT).ToArray();
-        if (textColumns.Length == 0 || rows.RowCount == 0)
+        List<string> ranges = [];
+        if (rows.Columns.Any(column => double.TryParse(column.Name, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
+            ranges.Add($"A1:{columnNames[^1]}1");
+
+        if (rows.RowCount > 0)
+            ranges.AddRange(columnNames.Where((_, index) => rows.Columns[index].Type is TableColumnType.TEXT).Select(name => $"{name}2:{name}{rows.RowCount + 1}"));
+
+        if (ranges.Count == 0)
             return;
 
         writer.WriteStartElement("ignoredErrors", MAIN_NAMESPACE);
-        foreach (var names in textColumns.Chunk(MAX_COLUMNS_WITH_IGNORED_ERRORS))
+        foreach (var rangesOfEntry in ranges.Chunk(MAX_RANGES_WITH_IGNORED_ERRORS))
         {
             writer.WriteStartElement("ignoredError", MAIN_NAMESPACE);
-            writer.WriteAttributeString("sqref", string.Join(' ', names.Select(name => $"{name}2:{name}{rows.RowCount + 1}")));
+            writer.WriteAttributeString("sqref", string.Join(' ', rangesOfEntry));
             writer.WriteAttributeString("numberStoredAsText", "1");
             writer.WriteEndElement();
         }
