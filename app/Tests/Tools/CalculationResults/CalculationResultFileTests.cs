@@ -286,6 +286,68 @@ public sealed class CalculationResultFileTests
         Assert.That(await reader.ReadRowsAsync().CountAsync(), Is.EqualTo(2));
     }
 
+    /// <summary>
+    /// The person pages through a result in both directions, and the texts of its rows are of any length and script.
+    /// </summary>
+    [TestCase("\n")]
+    [TestCase("\r\n")]
+    public async Task ReadingGoesOnFromAnyRow(string lineEnding)
+    {
+        const int ROW_COUNT = 3_210;
+        await this.WriteAsync(VECTOR with { RowCount = ROW_COUNT }, Enumerable.Range(1, ROW_COUNT).Select(NumberedRow));
+        await this.WriteTextAsync((await File.ReadAllTextAsync(this.FilePath)).ReplaceLineEndings(lineEnding));
+
+        await using var reader = await CalculationResultReader.OpenAsync(this.FilePath, CancellationToken.None);
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var row in new[] { 1, 2, 1_000, 1_001, ROW_COUNT, 2_001, 999, 2_000, 1 })
+            {
+                await reader.SeekAsync(row, CancellationToken.None);
+                Assert.That((await reader.ReadRowsAsync().FirstAsync()).Exact, Is.EqualTo(NumberedRow(row).Exact), $"Row {row}");
+            }
+
+            await reader.SeekAsync(ROW_COUNT - 9, CancellationToken.None);
+            Assert.That(await reader.ReadRowsAsync().CountAsync(), Is.EqualTo(10));
+
+            await reader.SeekAsync(ROW_COUNT, CancellationToken.None);
+            Assert.That(await reader.ReadRowsAsync().CountAsync(), Is.EqualTo(1), "The end of the rows is no end of the reader.");
+        }
+
+        CalculationResultRow NumberedRow(int row) => new() { Exact = [$"{new string('ä', row % 97)}{row}"] };
+    }
+
+    [TestCase(0)]
+    [TestCase(3)]
+    public async Task ReadingGoesOnlyToRowsWhichTheResultHas(int row)
+    {
+        await this.WriteAsync(VECTOR, VECTOR_ROWS);
+
+        await Assert.ThatAsync(async () =>
+        {
+            await using var reader = await CalculationResultReader.OpenAsync(this.FilePath, CancellationToken.None);
+            await reader.SeekAsync(row, CancellationToken.None);
+        }, Throws.InstanceOf<ArgumentOutOfRangeException>());
+    }
+
+    /// <summary>
+    /// Whoever goes to a row does not read those before it, but has to notice all the same that it is not there.
+    /// </summary>
+    [TestCase(4)]
+    [TestCase(400)]
+    public async Task ARowWhichTheFileLacksMakesItUnreadable(int row)
+    {
+        await this.WriteTextAsync(VECTOR_FILE.Replace("\"rowCount\": 2", "\"rowCount\": 400", StringComparison.Ordinal));
+
+        var exception = await Assert.ThrowsAsync<CalculationResultException>(async () =>
+        {
+            await using var reader = await CalculationResultReader.OpenAsync(this.FilePath, CancellationToken.None);
+            await reader.SeekAsync(row, CancellationToken.None);
+            await reader.ReadRowsAsync().CountAsync();
+        });
+
+        Assert.That(exception?.Issue, Is.EqualTo(CalculationResultIssue.UNREADABLE));
+    }
+
     [Test]
     public Task AMissingFileIsNamedAsSuch() => this.AssertRefusedAsync(CalculationResultIssue.MISSING);
 

@@ -178,8 +178,11 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         var page = new ResultPage(request);
         try
         {
-            var position = 0;
-            var rowNumber = 0;
+            var rowNumber = request.FirstRow - 1;
+            var position = rowNumber * header.ColumnCount;
+            if (rowNumber > 0)
+                await reader.SeekAsync(request.FirstRow, token);
+
             await foreach (var row in reader.ReadRowsAsync(token))
             {
                 rowNumber++;

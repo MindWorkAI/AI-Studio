@@ -233,6 +233,25 @@ public sealed class ReadResultToolTests
         }
     }
 
+    [TestCase("all", "")]
+    [TestCase("column", "1")]
+    [TestCase("row", "80")]
+    public async Task NothingIsReadBeforeTheRowToBeginWith(string find, string value)
+    {
+        await this.place.AddAsync(NewVector(15, [..Enumerable.Range(1, 90).Select(number => Row(Text(number), "1"))]));
+        var lines = await File.ReadAllLinesAsync(this.place.PathOf("r1"));
+        lines[^70] = "    no JSON";
+        await File.WriteAllLinesAsync(this.place.PathOf("r1"), lines);
+
+        var answer = await this.ReadAsync("r1", find, value, from: 80);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ExactEntries(answer), Is.EqualTo(find is "row" ? ["80"] : Enumerable.Range(80, 11).Select(Text)));
+            Assert.That(Positions(answer).First(), Is.EqualTo(80));
+        }
+    }
+
     [Test]
     public async Task ASingleLongEntryIsStillReturned()
     {

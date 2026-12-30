@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -5,7 +6,7 @@ using System.Text.Json;
 namespace AIStudio.Tools.CalculationResults;
 
 /// <summary>
-/// Reads the file of a calculation result: the header first, then one row after the other.
+/// Reads the file of a calculation result: the header first, then one row after the other, from any row on.
 /// </summary>
 /// <remarks>
 /// It takes the file for what a stranger may have changed, since a chat which somebody imports brings its results along:
@@ -16,22 +17,35 @@ public sealed class CalculationResultReader : IAsyncDisposable
 {
     private const int BUFFER_SIZE = 16_384;
 
+    /// <summary>
+    /// How much of the file is searched for line breaks at once.
+    /// </summary>
+    private const int SEEK_BUFFER_SIZE = 131_072;
+
+    /// <summary>
+    /// The place of every row with a number of this distance is remembered, so that the next search begins there.
+    /// </summary>
+    private const int ROWS_BETWEEN_PLACES = 1_000;
+
     private readonly StreamReader reader;
+
+    /// <summary>
+    /// Where the rows 1, 1001, 2001, and so on begin in the file, in bytes, as far as a search came.
+    /// </summary>
+    private readonly List<long> places = [];
+
+    private int headerLines;
 
     private int readRows;
 
     private bool isAtEnd;
 
-    private CalculationResultReader(StreamReader reader, CalculationResultHeader header)
-    {
-        this.reader = reader;
-        this.Header = header;
-    }
+    private CalculationResultReader(StreamReader reader) => this.reader = reader;
 
     /// <summary>
     /// What the file says about the result.
     /// </summary>
-    public CalculationResultHeader Header { get; }
+    public CalculationResultHeader Header { get; private set; } = new();
 
     /// <summary>
     /// Opens the file of a result and reads its header.
@@ -53,7 +67,8 @@ public sealed class CalculationResultReader : IAsyncDisposable
             if (stream.Length > CalculationResultLimits.MAX_FILE_BYTES)
                 throw Unreadable($"The file has {stream.Length} bytes, more than a calculation result may have.");
 
-            var result = new CalculationResultReader(reader, await ReadHeaderAsync(reader, token));
+            var result = new CalculationResultReader(reader);
+            await result.ReadHeaderAsync(token);
             reader = null;
             return result;
         }
@@ -83,6 +98,41 @@ public sealed class CalculationResultReader : IAsyncDisposable
             yield return row;
     }
 
+    /// <summary>
+    /// Goes to a row, before or behind those read so far, so that ReadRowsAsync continues with it.
+    /// </summary>
+    /// <remarks>
+    /// The rows in between are not checked: only their line breaks are searched for, which takes about a second for the
+    /// largest file. The reader remembers where it came by, so going back is fast.
+    /// </remarks>
+    /// <param name="row">The number of the row, from 1 to the number of rows.</param>
+    /// <param name="token">The cancellation token. After a cancellation, a caller which goes on has to go to a row first.</param>
+    /// <exception cref="CalculationResultException">The file does not hold what AI Studio wrote.</exception>
+    public async Task SeekAsync(int row, CancellationToken token)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(row, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(row, this.Header.RowCount);
+
+        try
+        {
+            if (this.places.Count == 0)
+                this.places.Add(await this.FindPlaceBehindLinesAsync(0, this.headerLines, token));
+
+            var index = (row - 1) / ROWS_BETWEEN_PLACES;
+            while (this.places.Count <= index)
+                this.places.Add(await this.FindPlaceBehindLinesAsync(this.places[^1], ROWS_BETWEEN_PLACES, token));
+
+            this.reader.BaseStream.Position = await this.FindPlaceBehindLinesAsync(this.places[index], (row - 1) % ROWS_BETWEEN_PLACES, token);
+            this.reader.DiscardBufferedData();
+            this.readRows = row - 1;
+            this.isAtEnd = false;
+        }
+        catch (Exception exception) when (IsReadError(exception))
+        {
+            throw Unreadable("The rows in the file of a calculation result cannot be read.", exception);
+        }
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
@@ -90,11 +140,12 @@ public sealed class CalculationResultReader : IAsyncDisposable
         return ValueTask.CompletedTask;
     }
 
-    private static async Task<CalculationResultHeader> ReadHeaderAsync(StreamReader reader, CancellationToken token)
+    private async Task ReadHeaderAsync(CancellationToken token)
     {
         var headerText = new StringBuilder();
-        while (await reader.ReadLineAsync(token) is { } line)
+        while (await this.reader.ReadLineAsync(token) is { } line)
         {
+            this.headerLines++;
             if (line.AsSpan().Trim() is not CalculationResultFile.DATA_LINE)
             {
                 headerText.Append(line).Append('\n');
@@ -103,11 +154,54 @@ public sealed class CalculationResultReader : IAsyncDisposable
 
             // The comma behind the last property leads to the rows, which the header does not know:
             var properties = headerText.ToString().TrimEnd().TrimEnd(',');
-            var header = JsonSerializer.Deserialize<CalculationResultHeader>($"{properties}}}", CalculationResultFile.HEADER_OPTIONS);
-            return Check(header);
+            this.Header = Check(JsonSerializer.Deserialize<CalculationResultHeader>($"{properties}}}", CalculationResultFile.HEADER_OPTIONS));
+            return;
         }
 
         throw Unreadable("The file of a calculation result has no rows.");
+    }
+
+    /// <summary>
+    /// Finds the first byte behind a number of lines.
+    /// </summary>
+    /// <remarks>
+    /// Every line of the file ends with a line feed, also when somebody gave it the line endings of Windows, and no value
+    /// holds one, since JSON writes it as \n. In UTF-8, no byte of another character looks like it.
+    /// </remarks>
+    /// <param name="start">Where the first of these lines begins.</param>
+    /// <param name="lineCount">How many lines to go by.</param>
+    /// <param name="token">The cancellation token.</param>
+    private async Task<long> FindPlaceBehindLinesAsync(long start, int lineCount, CancellationToken token)
+    {
+        if (lineCount == 0)
+            return start;
+
+        var stream = this.reader.BaseStream;
+        stream.Position = start;
+        var buffer = ArrayPool<byte>.Shared.Rent(SEEK_BUFFER_SIZE);
+        try
+        {
+            var remainingLines = lineCount;
+            var bufferPlace = start;
+            while (await stream.ReadAsync(buffer, token) is var length and > 0)
+            {
+                var place = 0;
+                while (buffer.AsSpan(place, length - place).IndexOf((byte)'\n') is var distance and >= 0)
+                {
+                    place += distance + 1;
+                    if (--remainingLines == 0)
+                        return bufferPlace + place;
+                }
+
+                bufferPlace += length;
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        throw Unreadable("The file of a calculation result ends within its rows.");
     }
 
     private static CalculationResultHeader Check(CalculationResultHeader? header)
