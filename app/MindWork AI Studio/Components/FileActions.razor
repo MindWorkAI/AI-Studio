@@ -23,7 +23,7 @@
         }
         break;
 
-    case FileActionsKind.FILE:
+    case FileActionsKind.PATH:
         @if (this.ShowCopy)
         {
             <MudTooltip Text="@string.Format(T("Copy the path: {0}"), this.Path)" Placement="@this.TooltipPlacement">
@@ -31,32 +31,27 @@
             </MudTooltip>
         }
 
-        @if (this.isMissing)
+        @* Only where there would have been a button which now is missing or leads elsewhere: *@
+        @if (this.IsMissing && this.WarnIfMissing && (this.ShowFileManager || this.ShowOpen))
         {
-            @* Instead of buttons which would only fail, and only where there would have been one: *@
-            @if (this.WarnIfMissing && (this.ShowFileManager || this.ShowOpen))
-            {
-                @* Not necessarily gone: the server of an ERI data source may name a file of its own, which was never on this computer. *@
-                <MudTooltip Text="@string.Format(T("AI Studio cannot find the file {0} on this computer. It may have been moved, renamed, or deleted, or it is on another computer, such as the server of a data source."), this.Path)" Placement="@this.TooltipPlacement">
-                    <MudIcon Icon="@AppIcons.WARNING" Color="Color.Warning" Size="Size.Small" Class="file-action-warning"/>
-                </MudTooltip>
-            }
+            @* Not necessarily gone: the server of an ERI data source may name a file of its own, which was never on this computer. *@
+            <MudTooltip Text="@string.Format(T("AI Studio cannot find {0} on this computer. It may have been moved, renamed, or deleted, its drive may not be connected, or it is on another computer, such as the server of a data source."), this.Path)" Placement="@this.TooltipPlacement">
+                <MudIcon Icon="@AppIcons.WARNING" Color="Color.Warning" Size="Size.Small" Class="file-action-warning"/>
+            </MudTooltip>
         }
-        else
-        {
-            @if (this.ShowFileManager)
-            {
-                <MudTooltip Text="@TA("Show this file in the file manager of your system")" Placement="@this.TooltipPlacement" ShowOnFocus="@false">
-                    <MudIconButton Icon="@AppIcons.FOLDER_OPEN" Size="Size.Small" Class="icon-button-compact" OnClick="@this.ShowInFileManager"/>
-                </MudTooltip>
-            }
 
-            @if (this.ShowOpen)
-            {
-                <MudTooltip Text="@GetOpenTooltip(this.PageNumber, this.CanOpenAtPage)" Placement="@this.TooltipPlacement" ShowOnFocus="@false">
-                    <MudIconButton Icon="@AppIcons.OPEN_EXTERNAL" Size="Size.Small" Class="icon-button-compact" OnClick="@this.Open"/>
-                </MudTooltip>
-            }
+        @if (this.OffersFileManager)
+        {
+            <MudTooltip Text="@this.FileManagerTooltip" Placement="@this.TooltipPlacement" ShowOnFocus="@false">
+                <MudIconButton Icon="@AppIcons.FOLDER_OPEN" Size="Size.Small" Class="icon-button-compact" OnClick="@this.ShowInFileManager"/>
+            </MudTooltip>
+        }
+
+        @if (this.OffersOpening)
+        {
+            <MudTooltip Text="@GetOpenTooltip(this.PageNumber, this.CanOpenAtPage)" Placement="@this.TooltipPlacement" ShowOnFocus="@false">
+                <MudIconButton Icon="@AppIcons.OPEN_EXTERNAL" Size="Size.Small" Class="icon-button-compact" OnClick="@this.Open"/>
+            </MudTooltip>
         }
         break;
 }

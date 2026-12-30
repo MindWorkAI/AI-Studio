@@ -7,18 +7,23 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Components;
 
 /// <summary>
-/// What the user can do with a file or a web page which a source, a passage, or an attachment
-/// names: copy its path, find it in the file manager, open it, at a page where there is one.
+/// What the user can do with a file, a folder, or a web page which a place in the app names: copy
+/// its path, find it in the file manager, open it, at a page where there is one.
 /// </summary>
 /// <remarks>
-/// Every place which names a file offers the same buttons the same way, which is why they live
-/// here. Each place decides which of them it shows, e.g., a title copies and finds, while the bar
-/// above a text opens.<br/><br/>
+/// Every place which names a file or a folder offers the same buttons the same way, which is why
+/// they live here. Each place decides which of them it shows, e.g., a title copies and finds, while
+/// the bar above a text opens. A place does not say whether it names a file or a folder, since some
+/// do not know: this component finds out. A folder is shown in the file manager, never opened.<br/><br/>
 ///
-/// A file which is no longer at its place gets a warning instead of the buttons which would only
-/// fail; copying its path stays, since it tells where the file was. Whether it is there is asked
-/// off the UI thread and once per path: on an unreachable network share, the answer takes until
-/// the timeout of the share, and a list of sources renders anew with every streamed chunk.<br/><br/>
+/// A file or a folder which is no longer at its place gets a warning instead of the button which
+/// would only fail. As long as the folder it was in is there, the file manager shows that one: what
+/// was renamed or moved is often close by. Copying its path stays, since it tells where it was.<br/><br/>
+///
+/// What lies at a path is asked once per path, since a list of sources renders anew with every
+/// streamed chunk, and on a thread of its own: on an unreachable network share, the answer takes
+/// until the timeout of the share, and a table may ask for a hundred files at once. On the threads
+/// of the pool, they would hold up the whole app meanwhile.<br/><br/>
 ///
 /// A web page is copied and opened in the browser. Anything else, such as a mail, which only
 /// AI Studio can find by its address, or a relative path, gets no buttons at all.<br/><br/>
@@ -33,17 +38,7 @@ public partial class FileActions : MSGComponentBase
     private new static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(FileActions).Namespace, nameof(FileActions));
 
     /// <summary>
-    /// What a path names.
-    /// </summary>
-    internal enum FileActionsKind
-    {
-        NONE,
-        FILE,
-        WEB_PAGE,
-    }
-
-    /// <summary>
-    /// The path of the file, or the address of the web page.
+    /// The path of the file or the folder, or the address of the web page.
     /// </summary>
     [Parameter]
     public string Path { get; set; } = string.Empty;
@@ -64,8 +59,8 @@ public partial class FileActions : MSGComponentBase
     public bool ShowOpen { get; set; } = true;
 
     /// <summary>
-    /// Whether a file which is no longer at its place gets a warning. False where the caller says so
-    /// itself, or where another place on the screen warns already.
+    /// Whether a file or a folder which is no longer at its place gets a warning. False where the
+    /// caller says so itself, or where another place on the screen warns already.
     /// </summary>
     [Parameter]
     public bool WarnIfMissing { get; set; } = true;
@@ -74,8 +69,8 @@ public partial class FileActions : MSGComponentBase
     public Placement TooltipPlacement { get; set; } = Placement.Top;
 
     /// <summary>
-    /// Tells the caller whether the file is at its place, once that is known, e.g., so that a title
-    /// which opens it stops being a link.
+    /// Tells the caller whether a file is at its place, once that is known, e.g., so that a title
+    /// which opens it stops being a link. A folder counts as no file, since no title opens one.
     /// </summary>
     [Parameter]
     public EventCallback<bool> OnExistenceChecked { get; set; }
@@ -89,14 +84,27 @@ public partial class FileActions : MSGComponentBase
     private FileActionsKind kind;
 
     /// <summary>
-    /// The path whose existence was asked last, so that a render with the same path does not ask again.
+    /// The path which was looked up last, so that a render with the same path does not ask again.
     /// </summary>
     private string? checkedPath;
 
     /// <summary>
-    /// Whether the file is known to be gone. Until the answer arrives, the buttons show: most files are there.
+    /// What lies at the path. Until the answer arrives, the buttons of a file show: most paths name one, and most files are there.
     /// </summary>
-    private bool isMissing;
+    private PathTarget target;
+
+    private bool IsMissing => this.target is PathTarget.MISSING_IN_FOLDER or PathTarget.MISSING;
+
+    private bool OffersFileManager => this.ShowFileManager && this.target is not PathTarget.MISSING;
+
+    private bool OffersOpening => this.ShowOpen && this.target is PathTarget.UNKNOWN or PathTarget.FILE;
+
+    private string FileManagerTooltip => this.target switch
+    {
+        PathTarget.FOLDER => TA("Show this folder in the file manager of your system"),
+        PathTarget.MISSING_IN_FOLDER => TA("Show the parent folder in the file manager of your system"),
+        _ => TA("Show this file in the file manager of your system"),
+    };
 
     /// <summary>
     /// Whether a page can reach the program which opens a file, see RuntimeInfoResponseExtensions.
@@ -126,20 +134,20 @@ public partial class FileActions : MSGComponentBase
     protected override async Task OnParametersSetAsync()
     {
         this.kind = DetermineKind(this.Path);
-        if (this.kind is FileActionsKind.FILE && !string.Equals(this.checkedPath, this.Path, StringComparison.Ordinal))
+        if (this.kind is FileActionsKind.PATH && !string.Equals(this.checkedPath, this.Path, StringComparison.Ordinal))
         {
             var path = this.Path;
             this.checkedPath = path;
-            this.isMissing = false;
+            this.target = PathTarget.UNKNOWN;
 
-            var exists = await Task.Run(() => File.Exists(path));
+            var foundTarget = await Task.Factory.StartNew(() => PathTools.FindTarget(path), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
             // Another path took over meanwhile, which asks for itself:
             if (!string.Equals(this.checkedPath, path, StringComparison.Ordinal))
                 return;
 
-            this.isMissing = !exists;
-            await this.OnExistenceChecked.InvokeAsync(exists);
+            this.target = foundTarget;
+            await this.OnExistenceChecked.InvokeAsync(foundTarget is PathTarget.FILE);
         }
 
         await base.OnParametersSetAsync();
@@ -148,11 +156,11 @@ public partial class FileActions : MSGComponentBase
     #endregion
 
     /// <summary>
-    /// Tells a web page from a file on this computer by its path.
+    /// Tells a web page from a path on this computer by its text.
     /// </summary>
     /// <remarks>
-    /// Only an absolute path names a file: a relative one would name another file depending on
-    /// where it is opened from.
+    /// Only an absolute path counts: a relative one would name another file depending on where it is
+    /// opened from.
     /// </remarks>
     internal static FileActionsKind DetermineKind(string path)
     {
@@ -163,7 +171,7 @@ public partial class FileActions : MSGComponentBase
             return FileActionsKind.WEB_PAGE;
 
         return System.IO.Path.IsPathRooted(path) && (uri is null || uri.IsFile)
-            ? FileActionsKind.FILE
+            ? FileActionsKind.PATH
             : FileActionsKind.NONE;
     }
 

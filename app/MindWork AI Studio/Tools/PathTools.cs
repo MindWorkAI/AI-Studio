@@ -231,6 +231,30 @@ public static class PathTools
     }
 
     /// <summary>
+    /// Finds out what lies at a path: a file, a folder, or nothing, and then whether its folder is still there.
+    /// </summary>
+    /// <remarks>
+    /// On a network share which does not answer, this takes until the timeout of the share, so never
+    /// ask on the UI thread. A place which AI Studio may not look into counts as missing, since the
+    /// system does not tell the difference.
+    /// </remarks>
+    /// <param name="path">The full path of the file or the folder.</param>
+    /// <returns>What lies there, never UNKNOWN.</returns>
+    public static PathTarget FindTarget(string path)
+    {
+        if (File.Exists(path))
+            return PathTarget.FILE;
+
+        if (Directory.Exists(path))
+            return PathTarget.FOLDER;
+
+        // Without the trailing separator, since the folder of 'projects/' would else be 'projects' itself:
+        return Directory.Exists(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path)))
+            ? PathTarget.MISSING_IN_FOLDER
+            : PathTarget.MISSING;
+    }
+
+    /// <summary>
     /// What the text of a relative path alone reveals about it.
     /// </summary>
     private static RelativePathIssue CheckRelativePathText(string relativePath)

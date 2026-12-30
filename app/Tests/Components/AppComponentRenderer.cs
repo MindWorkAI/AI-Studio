@@ -70,6 +70,11 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     /// </summary>
     public static string TextOf(string html) => WhiteSpace().Replace(WebUtility.HtmlDecode(Tags().Replace(html, " ")), " ").Trim();
 
+    /// <summary>
+    /// Whether an HTML text shows an icon. The icons are glyphs of a font, named 'lucide/' and the glyph, and the HTML holds only the glyph.
+    /// </summary>
+    public static bool ShowsIcon(string html, string icon) => TextOf(html).Contains(icon[(icon.IndexOf('/') + 1)..], StringComparison.Ordinal);
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
