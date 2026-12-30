@@ -22,9 +22,8 @@ const MAX_ROWS: usize = 1_500;
 /// Lets one computation run at a time, since nothing can interrupt it, and a small computer has no memory for two.
 static COMPUTATION_SLOT: Semaphore = Semaphore::const_new(1);
 
-/// What to compute.
+/// What to compute, spelled as the app sends its enums.
 #[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 enum Operation {
     Eigenvalues,
     SingularValues,
@@ -85,7 +84,7 @@ struct LinearAlgebraResponse {
     message: String,
 
     /// Why the matrix has no result, although nothing went wrong.
-    failure: Option<FailureCode>,
+    failure: FailureCode,
 
     eigenvalues: Option<EigenvaluesAnswer>,
     singular_values: Option<SingularValuesAnswer>,
@@ -93,9 +92,13 @@ struct LinearAlgebraResponse {
 }
 
 /// Why a matrix has no result. The app words the answer for the model.
-#[derive(Serialize)]
+#[derive(Default, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 enum FailureCode {
+    /// The matrix has a result, or something went wrong.
+    #[default]
+    None,
+
     /// No way led to a result which passed its check.
     NotVerified,
 
@@ -197,9 +200,9 @@ fn answer(body: Bytes) -> Result<LinearAlgebraResponse, String> {
     }.err();
 
     response.failure = match failure {
-        None => None,
-        Some(Failure::NotVerified) => Some(FailureCode::NotVerified),
-        Some(Failure::OutOfRange) => Some(FailureCode::OutOfRange),
+        None => FailureCode::None,
+        Some(Failure::NotVerified) => FailureCode::NotVerified,
+        Some(Failure::OutOfRange) => FailureCode::OutOfRange,
         Some(Failure::WrongShape) => return Err(format!("A matrix with {} rows and {} columns does not fit {:?}.", matrix.rows(), matrix.columns(), request.operation)),
         Some(Failure::ComplexEntries) => return Err(format!("{:?} takes real entries only.", request.operation)),
     };
@@ -289,9 +292,9 @@ mod tests {
 
     #[tokio::test]
     async fn returns_eigenvalues() {
-        let mut request = json!({ "operation": "EIGENVALUES", "matrix": { "rows": 2, "columns": 2, "real": [0, -1, 1, 0] } });
+        let mut request = json!({ "operation": "Eigenvalues", "matrix": { "rows": 2, "columns": 2, "real": [0, -1, 1, 0] } });
         let answer = send(request.clone()).await;
-        assert_eq!((&answer["success"], &answer["failure"], &answer["eigenvalues"]["vectors"]), (&json!(true), &Value::Null, &Value::Null));
+        assert_eq!((&answer["success"], &answer["failure"], &answer["eigenvalues"]["vectors"]), (&json!(true), &json!("NONE"), &Value::Null));
         assert_eq!(numbers(&answer["eigenvalues"]["imaginary"]).iter().map(|value| value.round()).collect::<Vec<_>>(), [-1.0, 1.0]);
         assert!(numbers(&answer["eigenvalues"]["errors"]).iter().all(|error| (1e-17..1e-14).contains(error)));
 
@@ -303,7 +306,7 @@ mod tests {
 
     #[tokio::test]
     async fn returns_singular_values_and_the_condition_number() {
-        let request = |second: f64| json!({ "operation": "SINGULAR_VALUES", "with_vectors": true, "matrix": { "rows": 3, "columns": 2, "real": [4, 0, 0, second, 0, 0] } });
+        let request = |second: f64| json!({ "operation": "SingularValues", "with_vectors": true, "matrix": { "rows": 3, "columns": 2, "real": [4, 0, 0, second, 0, 0] } });
         let regular = &send(request(-2.0)).await["singular_values"];
         assert_eq!((&regular["values"], &regular["rank"], &regular["condition"]["value"]), (&json!([4.0, 2.0]), &json!(2), &json!(2.0)));
         assert_eq!((&regular["left"]["rows"], &regular["right"]["rows"]), (&json!(3), &json!(2)));
@@ -317,7 +320,7 @@ mod tests {
     #[tokio::test]
     async fn returns_least_squares() {
         let request = |second: [i32; 3]| json!({
-            "operation": "LEAST_SQUARES",
+            "operation": "LeastSquares",
             "matrix": { "rows": 3, "columns": 2, "real": [1, second[0], 1, second[1], 1, second[2]] },
             "right_side": { "rows": 3, "columns": 1, "real": [1, 3, 5], "absolute_error": 0.01 },
         });
@@ -332,21 +335,21 @@ mod tests {
 
     #[tokio::test]
     async fn says_when_there_is_no_result() {
-        let answer = send(json!({ "operation": "EIGENVALUES", "matrix": { "rows": 2, "columns": 2, "real": [1.7e308, 1.7e308, 1.7e308, 1.7e308] } })).await;
+        let answer = send(json!({ "operation": "Eigenvalues", "matrix": { "rows": 2, "columns": 2, "real": [1.7e308, 1.7e308, 1.7e308, 1.7e308] } })).await;
         assert_eq!((&answer["success"], &answer["failure"], &answer["eigenvalues"]), (&json!(true), &json!("OUT_OF_RANGE"), &Value::Null));
     }
 
     #[tokio::test]
     async fn refuses_what_the_app_never_sends() {
         for (request, message) in [
-            (json!({ "operation": "EIGENVALUES" }), "cannot be read"),
-            (json!({ "operation": "EIGENVALUES", "matrix": { "rows": 2, "columns": 2, "real": [1, 2, 3] } }), "3 entries are no matrix"),
-            (json!({ "operation": "EIGENVALUES", "matrix": { "rows": 1, "columns": 2, "real": [1, 2] } }), "does not fit Eigenvalues"),
-            (json!({ "operation": "EIGENVALUES", "matrix": { "rows": 1, "columns": 1, "real": [1], "relative_error": -1 } }), "no error of a matrix"),
-            (json!({ "operation": "SINGULAR_VALUES", "matrix": { "rows": 1, "columns": 1, "real": [1], "imaginary": [1] } }), "real entries only"),
-            (json!({ "operation": "SINGULAR_VALUES", "matrix": { "rows": 1501, "columns": 1501, "real": [] } }), "too large"),
-            (json!({ "operation": "SINGULAR_VALUES", "matrix": { "rows": usize::MAX, "columns": 2, "real": [] } }), "too large"),
-            (json!({ "operation": "LEAST_SQUARES", "matrix": { "rows": 1, "columns": 1, "real": [1] } }), "right side"),
+            (json!({ "operation": "Eigenvalues" }), "cannot be read"),
+            (json!({ "operation": "Eigenvalues", "matrix": { "rows": 2, "columns": 2, "real": [1, 2, 3] } }), "3 entries are no matrix"),
+            (json!({ "operation": "Eigenvalues", "matrix": { "rows": 1, "columns": 2, "real": [1, 2] } }), "does not fit Eigenvalues"),
+            (json!({ "operation": "Eigenvalues", "matrix": { "rows": 1, "columns": 1, "real": [1], "relative_error": -1 } }), "no error of a matrix"),
+            (json!({ "operation": "SingularValues", "matrix": { "rows": 1, "columns": 1, "real": [1], "imaginary": [1] } }), "real entries only"),
+            (json!({ "operation": "SingularValues", "matrix": { "rows": 1501, "columns": 1501, "real": [] } }), "too large"),
+            (json!({ "operation": "SingularValues", "matrix": { "rows": usize::MAX, "columns": 2, "real": [] } }), "too large"),
+            (json!({ "operation": "LeastSquares", "matrix": { "rows": 1, "columns": 1, "real": [1] } }), "right side"),
         ] {
             let answer = send(request).await;
             assert_eq!(answer["success"], json!(false));
@@ -372,7 +375,7 @@ mod tests {
     async fn computes_one_matrix_at_a_time_without_blocking_the_runtime() {
         let size = 400;
         let entries: Vec<f64> = (0..size * size).map(|entry| ((entry * entry) % 1_009) as f64).collect();
-        let body = json!({ "operation": "EIGENVALUES", "matrix": { "rows": size, "columns": size, "real": entries } }).to_string();
+        let body = json!({ "operation": "Eigenvalues", "matrix": { "rows": size, "columns": size, "real": entries } }).to_string();
         let requests: Vec<_> = (0..2).map(|_| tokio::spawn(send_body(body.clone()))).collect();
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         assert_eq!(COMPUTATION_SLOT.available_permits(), 0);

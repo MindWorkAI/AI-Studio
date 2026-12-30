@@ -365,7 +365,7 @@ mod tests {
     #[tokio::test]
     async fn a_matrix_above_two_megabytes_is_computed() {
         let entries = vec![0.123_456_789_012_345_67; 400 * 400];
-        let body = serde_json::json!({ "operation": "SINGULAR_VALUES", "matrix": { "rows": 400, "columns": 400, "real": entries } }).to_string();
+        let body = serde_json::json!({ "operation": "SingularValues", "matrix": { "rows": 400, "columns": 400, "real": entries } }).to_string();
         assert!(body.len() > 2 * 1024 * 1024, "the matrix must exceed the default limit of Axum");
 
         let with_token = request("POST", "/mathematics/linear-algebra", Some(API_TOKEN.to_hex_text()), body);

@@ -37,6 +37,7 @@ namespace AIStudio.Tools.Services;
 [JsonSerializable(typeof(PrepareImageRequest))]
 [JsonSerializable(typeof(PrepareImageForModelRequest))]
 [JsonSerializable(typeof(ComputeFormulasRequest))]
+[JsonSerializable(typeof(NumericalLinearAlgebraRequest))]
 
 // The answers:
 [JsonSerializable(typeof(RequestedSecret))]
@@ -67,6 +68,7 @@ namespace AIStudio.Tools.Services;
 [JsonSerializable(typeof(GetLogPathsResponse))]
 [JsonSerializable(typeof(TokenizerResponse))]
 [JsonSerializable(typeof(ComputeFormulasResponse))]
+[JsonSerializable(typeof(NumericalLinearAlgebraResponse))]
 
 // The vector store, with the result of every query its client sends:
 [JsonSerializable(typeof(QdrantEdgeInfo))]
