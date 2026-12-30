@@ -10840,7 +10840,7 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILDETAILS::T1440341827"] = "Cc"
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILDETAILS::T2082676806"] = "Anhang ohne Namen"
 
 -- Bcc
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILDETAILS::T3569517283"] = "Blindkopie"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILDETAILS::T3569517283"] = "Bcc"
 
 -- Sent by
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILDETAILS::T3918345772"] = "Gesendet von"
@@ -10882,7 +10882,7 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T1186994842"] = "Die E
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T1186994842::INFORMAL"] = "Die E-Mail ist nicht mehr dort, wo AI Studio sie zuvor gefunden hat. AI Studio synchronisiert das Postfach, um sie zu finden. Das kann einige Minuten dauern. Du kannst diesen Dialog jederzeit schließen."
 
 -- Show the images which came with the mail ({0})
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T1575043387"] = "Bilder anzeigen, die in der E-Mail ({0}) enthalten sind"
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T1575043387"] = "Mitgeschickte Bilder anzeigen ({0})"
 
 -- AI Studio could not load the images because of an unexpected error. The log file has the details.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T1577503399"] = "AI Studio konnte die Bilder aufgrund eines unerwarteten Fehlers nicht laden. Die Protokolldatei enthält weitere Details."
@@ -10897,13 +10897,13 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T2734312077"] = "AI St
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T323258192"] = "Nicht vom Mailserver geladen: {0}"
 
 -- AI Studio is getting the images from the web.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T325254329"] = "AI Studio lädt die Bilder aus dem Internet."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T325254329"] = "AI Studio lädt die Bilder aus dem Web."
 
 -- The servers of these images learn that and when you opened this mail, and they see your IP address. Senders of spam and of fraudulent mails find out this way who reads them. So switch these images on only when you trust the sender.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T3362492737"] = "Die Server, auf denen diese Bilder liegen, erfahren dadurch, dass und wann Sie diese E-Mail geöffnet haben, und sehen Ihre IP-Adresse. Absender von Spam- und betrügerischen E-Mails finden so heraus, wer ihre Nachrichten liest. Blenden Sie diese Bilder daher nur ein, wenn Sie dem Absender vertrauen."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T3362492737"] = "Die Server, auf denen diese Bilder liegen, erfahren dadurch, dass und wann Sie diese E-Mail geöffnet haben, und sehen Ihre IP-Adresse. Absender von Spam und betrügerischen E-Mails finden so heraus, wer ihre Nachrichten liest. Blenden Sie diese Bilder daher nur ein, wenn Sie dem Absender vertrauen."
 
 -- The servers of these images learn that and when you opened this mail, and they see your IP address. Senders of spam and of fraudulent mails find out this way who reads them. So switch these images on only when you trust the sender.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T3362492737::INFORMAL"] = "Die Server, auf denen diese Bilder liegen, erfahren dadurch, dass und wann du diese E-Mail geöffnet hast, und sehen deine IP-Adresse. Absender von Spam- und betrügerischen E-Mails finden so heraus, wer ihre Nachrichten liest. Blende diese Bilder daher nur ein, wenn du dem Absender vertraust."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T3362492737::INFORMAL"] = "Die Server, auf denen diese Bilder liegen, erfahren dadurch, dass und wann du diese E-Mail geöffnet hast, und sehen deine IP-Adresse. Absender von Spam und betrügerischen E-Mails finden so heraus, wer ihre Nachrichten liest. Blende diese Bilder daher nur ein, wenn du dem Absender vertraust."
 
 -- Show the images from the web ({0})
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILIMAGESWITCHES::T4021753957"] = "Bilder aus dem Web anzeigen ({0})"
@@ -10936,10 +10936,10 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T2332568310"] = "AI Studio ru
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T2989747188"] = "Diese E-Mail enthält keinen Text."
 
 -- The mail is no longer where the last sync found it. AI Studio is syncing the mailbox to look for it, which may take a few minutes. You can close this dialog at any time.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T339959749"] = "Die E-Mail befindet sich nicht mehr an dem Ort, an dem sie bei der letzten Synchronisierung gefunden wurde. AI Studio synchronisiert das Postfach, um sie zu finden. Das kann einige Minuten dauern. Sie können diesen Dialog jederzeit schließen."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T339959749"] = "Die E-Mail ist nicht mehr dort, wo die letzte Synchronisierung sie gefunden hat. AI Studio synchronisiert das Postfach, um sie zu finden. Das kann einige Minuten dauern. Sie können diesen Dialog jederzeit schließen."
 
 -- The mail is no longer where the last sync found it. AI Studio is syncing the mailbox to look for it, which may take a few minutes. You can close this dialog at any time.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T339959749::INFORMAL"] = "Die E-Mail befindet sich nicht mehr an dem Ort, an dem sie bei der letzten Synchronisierung gefunden wurde. AI Studio synchronisiert das Postfach, um sie zu finden. Das kann einige Minuten dauern. Du kannst diesen Dialog jederzeit schließen."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T339959749::INFORMAL"] = "Die E-Mail ist nicht mehr dort, wo die letzte Synchronisierung sie gefunden hat. AI Studio synchronisiert das Postfach, um sie zu finden. Das kann einige Minuten dauern. Du kannst diesen Dialog jederzeit schließen."
 
 -- Text of the mail
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T3856770455"] = "Text der E-Mail"
@@ -10951,10 +10951,10 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T4157751722"] = "AI Studio ko
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T557748474"] = "Erneut versuchen"
 
 -- You see the mail as the last sync left it. AI Studio is getting the current one from its server.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T639134808"] = "Sie sehen die E-Mail in dem Zustand, den sie beim letzten Synchronisieren hatte. AI Studio ruft gerade die aktuelle Version vom Server ab."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T639134808"] = "Sie sehen die E-Mail so, wie sie bei der letzten Synchronisierung aussah. AI Studio ruft gerade die aktuelle Fassung vom Server ab."
 
 -- You see the mail as the last sync left it. AI Studio is getting the current one from its server.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T639134808::INFORMAL"] = "Du siehst die E-Mail in dem Zustand, den sie beim letzten Synchronisieren hatte. AI Studio ruft gerade die aktuelle Version vom Server ab."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILVIEWER::T639134808::INFORMAL"] = "Du siehst die E-Mail so, wie sie bei der letzten Synchronisierung aussah. AI Studio ruft gerade die aktuelle Fassung vom Server ab."
 
 -- Some tools selected for this run are not fully configured and stay unused: {0}. Please complete their settings.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MANAGEDTOOLSWARNING::T1319635088"] = "Einige der für diesen Durchlauf ausgewählten Werkzeuge sind nicht vollständig eingerichtet und bleiben daher ungenutzt: {0}. Bitte vervollständigen Sie deren Einstellungen."
@@ -16114,7 +16114,7 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::MAILVIEWERDIALOG::T1233490277"] = "E-Mail oh
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::MAILVIEWERDIALOG::T1399880782"] = "E-Mail"
 
 -- At the moment, AI Studio cannot look up where the mail is, for example, while AI Studio is still starting.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::MAILVIEWERDIALOG::T3418445851"] = "Derzeit kann AI Studio nicht nachsehen, wo sich die E-Mail befindet, zum Beispiel, solange AI Studio noch gestartet wird."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::MAILVIEWERDIALOG::T3418445851"] = "Derzeit kann AI Studio nicht nachsehen, wo die E-Mail liegt, zum Beispiel weil AI Studio noch startet."
 
 -- Close
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::MAILVIEWERDIALOG::T3448155331"] = "Schließen"
@@ -16372,10 +16372,10 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::OPENLINKDIALOG::T2567018875"] = "Dieser Link
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::OPENLINKDIALOG::T2567018875::INFORMAL"] = "Dieser Link übergibt eine Telefonnummer an das Programm, das dein System für Anrufe verwendet:"
 
 -- The sender chose the text of the link, and it may name another place than the one above. Open the link only when you trust the sender and know this address.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::OPENLINKDIALOG::T2969138626"] = "Der Absender hat den Linktext festgelegt. Er kann eine andere Adresse angeben als die oben angezeigte. Öffnen Sie den Link nur, wenn Sie dem Absender vertrauen und diese Adresse kennen."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::OPENLINKDIALOG::T2969138626"] = "Den Text des Links hat der Absender gewählt, und dieser Text kann ein anderes Ziel nennen, als oben steht. Öffnen Sie den Link nur, wenn Sie dem Absender vertrauen und diese Adresse kennen."
 
 -- The sender chose the text of the link, and it may name another place than the one above. Open the link only when you trust the sender and know this address.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::OPENLINKDIALOG::T2969138626::INFORMAL"] = "Der Absender hat den Linktext festgelegt. Er kann eine andere Adresse angeben als die oben angezeigte. Öffne den Link nur, wenn du dem Absender vertraust und diese Adresse kennst."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::OPENLINKDIALOG::T2969138626::INFORMAL"] = "Den Text des Links hat der Absender gewählt, und dieser Text kann ein anderes Ziel nennen, als oben steht. Öffne den Link nur, wenn du dem Absender vertraust und diese Adresse kennst."
 
 -- This link opens a page in your browser, from this server:
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::OPENLINKDIALOG::T3699456349"] = "Dieser Link öffnet in Ihrem Browser eine Seite dieses Servers:"
@@ -23956,10 +23956,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILBOXPROVIDERTEMPLATEEXTENSIONS::T4026
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T1559678980"] = "Verschlüsselt (S/MIME)"
 
 -- The content of this mail is enclosed in its S/MIME signature, which AI Studio cannot open. So you see only what the header of the mail says. To read the mail, please open it in your mail program.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T1752067111"] = "Der Inhalt dieser E-Mail ist in der S/MIME-Signatur enthalten, die AI Studio nicht öffnen kann. Daher sehen Sie nur die Angaben in der Kopfzeile der E-Mail. Um die E-Mail zu lesen, öffnen Sie sie bitte in Ihrem E-Mail-Programm."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T1752067111"] = "Der Inhalt dieser E-Mail ist in ihrer S/MIME-Signatur enthalten, die AI Studio nicht öffnen kann. Daher sehen Sie nur, was in den Kopfzeilen der E-Mail steht. Um die E-Mail zu lesen, öffnen Sie sie bitte in Ihrem E-Mail-Programm."
 
 -- The content of this mail is enclosed in its S/MIME signature, which AI Studio cannot open. So you see only what the header of the mail says. To read the mail, please open it in your mail program.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T1752067111::INFORMAL"] = "Der Inhalt dieser E-Mail ist in der S/MIME-Signatur enthalten, die AI Studio nicht öffnen kann. Daher siehst du nur die Angaben in der Kopfzeile der E-Mail. Um die E-Mail zu lesen, öffne sie bitte in deinem E-Mail-Programm."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T1752067111::INFORMAL"] = "Der Inhalt dieser E-Mail ist in ihrer S/MIME-Signatur enthalten, die AI Studio nicht öffnen kann. Daher siehst du nur, was in den Kopfzeilen der E-Mail steht. Um die E-Mail zu lesen, öffne sie bitte in deinem E-Mail-Programm."
 
 -- Enclosed in its signature (S/MIME)
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T2618151606"] = "In der Signatur enthalten (S/MIME)"
@@ -23974,43 +23974,43 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T334969947
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T4080263763"] = "Verschlüsselt"
 
 -- This mail is encrypted, and AI Studio cannot decrypt it. So you see only what the header of the mail says. To read the mail, please open it in your mail program.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T441548418"] = "Diese E-Mail ist verschlüsselt und AI Studio kann sie nicht entschlüsseln. Daher sehen Sie nur, was in der Kopfzeile der E-Mail steht. Um die E-Mail zu lesen, öffnen Sie sie bitte in Ihrem E-Mail-Programm."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T441548418"] = "Diese E-Mail ist verschlüsselt, und AI Studio kann sie nicht entschlüsseln. Daher sehen Sie nur, was in den Kopfzeilen der E-Mail steht. Um die E-Mail zu lesen, öffnen Sie sie bitte in Ihrem E-Mail-Programm."
 
 -- This mail is encrypted, and AI Studio cannot decrypt it. So you see only what the header of the mail says. To read the mail, please open it in your mail program.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T441548418::INFORMAL"] = "Diese E-Mail ist verschlüsselt und AI Studio kann sie nicht entschlüsseln. Daher siehst du nur, was in der Kopfzeile der E-Mail steht. Um die E-Mail zu lesen, öffne sie bitte in deinem E-Mail-Programm."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T441548418::INFORMAL"] = "Diese E-Mail ist verschlüsselt, und AI Studio kann sie nicht entschlüsseln. Daher siehst du nur, was in den Kopfzeilen der E-Mail steht. Um die E-Mail zu lesen, öffne sie bitte in deinem E-Mail-Programm."
 
 -- This mail is protected with Microsoft Information Rights Management, which AI Studio cannot open. So you see only what the header of the mail says. To read the mail, please open it in your mail program.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T575414034"] = "Diese E-Mail ist mit Microsoft Information Rights Management geschützt und kann von AI Studio nicht geöffnet werden. Daher sehen Sie nur die Informationen im E-Mail-Header. Um die E-Mail zu lesen, öffnen Sie sie bitte in Ihrem E-Mail-Programm."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T575414034"] = "Diese E-Mail ist mit Microsoft Information Rights Management geschützt und kann von AI Studio nicht geöffnet werden. Daher sehen Sie nur, was in den Kopfzeilen der E-Mail steht. Um die E-Mail zu lesen, öffnen Sie sie bitte in Ihrem E-Mail-Programm."
 
 -- This mail is protected with Microsoft Information Rights Management, which AI Studio cannot open. So you see only what the header of the mail says. To read the mail, please open it in your mail program.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T575414034::INFORMAL"] = "Diese E-Mail ist mit Microsoft Information Rights Management geschützt und kann von AI Studio nicht geöffnet werden. Daher siehst du nur die Informationen im E-Mail-Header. Um die E-Mail zu lesen, öffne sie bitte in deinem E-Mail-Programm."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILENCRYPTIONKINDEXTENSIONS::T575414034::INFORMAL"] = "Diese E-Mail ist mit Microsoft Information Rights Management geschützt und kann von AI Studio nicht geöffnet werden. Daher siehst du nur, was in den Kopfzeilen der E-Mail steht. Um die E-Mail zu lesen, öffne sie bitte in deinem E-Mail-Programm."
 
 -- Named by the mail, but not part of it: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMAGEISSUEEXTENSIONS::T1203728062"] = "In der E-Mail genannt, aber nicht Teil davon: {0}"
 
 -- On servers of an internal network, which AI Studio never asks for the images of a mail: {0}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMAGEISSUEEXTENSIONS::T1867426529"] = "AI Studio ruft niemals Bilder aus einer E-Mail von Servern in einem internen Netzwerk ab: {0}"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMAGEISSUEEXTENSIONS::T1867426529"] = "Auf Servern in einem internen Netzwerk, die AI Studio nie nach den Bildern einer E-Mail fragt: {0}"
 
 -- Neither PNG, nor JPEG, nor GIF, nor WebP, which are the only kinds of images AI Studio shows in mails: {0}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMAGEISSUEEXTENSIONS::T2238277317"] = "Weder PNG noch JPEG noch GIF noch WebP – die einzigen Bildformate, die AI Studio in E-Mails anzeigt: {0}"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMAGEISSUEEXTENSIONS::T2238277317"] = "In keinem der Bildformate, die AI Studio in E-Mails anzeigt, also weder PNG noch JPEG, GIF oder WebP: {0}"
 
 -- Too large, since AI Studio shows up to {0} images per mail, with up to {1} each and {2} in total: {3}
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMAGEISSUEEXTENSIONS::T3036231157"] = "Zu groß, da AI Studio pro Nachricht bis zu {0} Bilder mit jeweils bis zu {1} und insgesamt bis zu {2} anzeigt: {3}"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMAGEISSUEEXTENSIONS::T3036231157"] = "Zu groß, da AI Studio pro E-Mail bis zu {0} Bilder mit jeweils bis zu {1} und insgesamt bis zu {2} anzeigt: {3}"
 
 -- Low importance
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMPORTANCEEXTENSIONS::T3776114013"] = "Geringe Bedeutung"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMPORTANCEEXTENSIONS::T3776114013"] = "Niedrige Wichtigkeit"
 
 -- High importance
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILIMPORTANCEEXTENSIONS::T3847751561"] = "Hohe Wichtigkeit"
 
 -- The password of the mailbox could not be read from the operating system. Please enter it again in the settings of the mailbox.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T1047368183"] = "Das Passwort für das Postfach konnte nicht aus dem Betriebssystem ausgelesen werden. Bitte geben Sie es in den Einstellungen des Postfachs erneut ein."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T1047368183"] = "Das Passwort des Postfachs konnte nicht aus dem Betriebssystem gelesen werden. Bitte geben Sie es in den Einstellungen des Postfachs erneut ein."
 
 -- The password of the mailbox could not be read from the operating system. Please enter it again in the settings of the mailbox.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T1047368183::INFORMAL"] = "Das Passwort für das Postfach konnte nicht aus dem Betriebssystem ausgelesen werden. Bitte gib es in den Einstellungen des Postfachs erneut ein."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T1047368183::INFORMAL"] = "Das Passwort des Postfachs konnte nicht aus dem Betriebssystem gelesen werden. Bitte gib es in den Einstellungen des Postfachs erneut ein."
 
 -- The mail is no longer where the last sync found it. AI Studio cannot look for it in the other folders right now, for example, because the updates of the mailbox are paused.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T141480294"] = "Die E-Mail befindet sich nicht mehr dort, wo sie bei der letzten Synchronisierung gefunden wurde. AI Studio kann derzeit nicht in den anderen Ordnern danach suchen, zum Beispiel weil die Aktualisierung des Postfachs pausiert ist."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T141480294"] = "Die E-Mail ist nicht mehr dort, wo die letzte Synchronisierung sie gefunden hat. AI Studio kann derzeit nicht in den anderen Ordnern nach ihr suchen, zum Beispiel weil die Aktualisierungen des Postfachs pausiert sind."
 
 -- The mail server took too long to answer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T1713785640"] = "Der Mailserver hat zu lange gebraucht, um zu antworten."
@@ -24019,13 +24019,13 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T1713785640"
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T2898806290"] = "AI Studio kann derzeit nicht auf das Postfach zugreifen."
 
 -- The mail server refused to sign you in. Presumably your password changed. AI Studio does not try again on its own, so that your account is not locked. Please enter your current password in the settings of the mailbox.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T4199338506"] = "Der Mailserver hat Ihre Anmeldung abgelehnt. Vermutlich wurde Ihr Passwort geändert. AI Studio versucht nicht automatisch erneut, damit Ihr Konto nicht gesperrt wird. Bitte geben Sie Ihr aktuelles Passwort in den Einstellungen des Postfachs ein."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T4199338506"] = "Der Mailserver hat Ihre Anmeldung abgelehnt. Vermutlich wurde Ihr Passwort geändert. AI Studio versucht es nicht automatisch erneut, damit Ihr Konto nicht gesperrt wird. Bitte geben Sie Ihr aktuelles Passwort in den Einstellungen des Postfachs ein."
 
 -- The mail server refused to sign you in. Presumably your password changed. AI Studio does not try again on its own, so that your account is not locked. Please enter your current password in the settings of the mailbox.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T4199338506::INFORMAL"] = "Der Mailserver hat deine Anmeldung abgelehnt. Vermutlich wurde dein Passwort geändert. AI Studio versucht nicht automatisch erneut, damit dein Konto nicht gesperrt wird. Bitte gib dein aktuelles Passwort in den Einstellungen des Postfachs ein."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T4199338506::INFORMAL"] = "Der Mailserver hat deine Anmeldung abgelehnt. Vermutlich wurde dein Passwort geändert. AI Studio versucht es nicht automatisch erneut, damit dein Konto nicht gesperrt wird. Bitte gib dein aktuelles Passwort in den Einstellungen des Postfachs ein."
 
 -- AI Studio cannot find the mail on the server anymore. Presumably, somebody deleted it or moved it into a folder which AI Studio does not sync, or it is older than the period of the mailbox.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T481993894"] = "AI Studio kann die E-Mail auf dem Server nicht mehr finden. Vermutlich wurde sie gelöscht, in einen Ordner verschoben, den AI Studio nicht synchronisiert, oder sie ist älter als der im Postfach abgedeckte Zeitraum."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAIL::MAILSERVERRESULTEXTENSIONS::T481993894"] = "AI Studio kann die E-Mail auf dem Server nicht mehr finden. Vermutlich wurde sie gelöscht oder in einen Ordner verschoben, den AI Studio nicht synchronisiert, oder sie ist älter als der Zeitraum des Postfachs."
 
 -- Edit Mailbox
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::MAILBOXEDITING::T3250445637"] = "Postfach bearbeiten"
