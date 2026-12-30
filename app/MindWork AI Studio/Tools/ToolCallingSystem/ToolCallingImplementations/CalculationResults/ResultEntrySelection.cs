@@ -1,7 +1,7 @@
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 
 /// <summary>
-/// Which entries of a stored result read_result returns.
+/// Which entries of a stored result read_result returns; of a table, which of its rows.
 /// </summary>
 public enum ResultEntrySelection
 {

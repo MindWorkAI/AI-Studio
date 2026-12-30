@@ -37,8 +37,14 @@ public sealed record CalculationResultColumn
     /// <param name="column">The column. Nothing keeps the format of its numbers.</param>
     /// <exception cref="InvalidOperationException">The column holds formulas, which is a mistake of the caller.</exception>
     internal static CalculationResultColumn Of(TableColumn column) => TYPES.ContainsKey(column.Type.ToString())
-        ? new() { Name = column.Name, TypeName = column.Type.ToString().ToLowerInvariant() }
+        ? new() { Name = column.Name, TypeName = NameOf(column.Type) }
         : throw new InvalidOperationException($"A stored table cannot have a column of the type {column.Type}.");
+
+    /// <summary>
+    /// The name by which the file keeps a type, e.g., number.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    internal static string NameOf(TableColumnType type) => type.ToString().ToLowerInvariant();
 
     /// <summary>
     /// The column as every other table has it. One whose type this version of AI Studio does not know holds texts.
