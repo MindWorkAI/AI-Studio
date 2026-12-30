@@ -50,7 +50,27 @@ public partial class SourcesList : MSGComponentBase
     [Inject]
     private IJSRuntime JsRuntime { get; init; } = null!;
 
+    [Inject]
+    private MailMarkingReader MailMarkingReader { get; init; } = null!;
+
+    [Inject]
+    private ILogger<SourcesList> Logger { get; init; } = null!;
+
+    private readonly CancellationTokenSource disposal = new();
+
+    private CancellationToken disposalToken;
+
     private readonly List<SourceEntryGroup> groups = [];
+
+    /// <summary>
+    /// The mails whose markings were asked for, whatever the answer was.
+    /// </summary>
+    private readonly HashSet<SourceMailLocation> askedMails = [];
+
+    /// <summary>
+    /// How the sender marked the mails, and whether they are encrypted. A mail without any marking is missing.
+    /// </summary>
+    private readonly Dictionary<SourceMailLocation, MailMarking> mailMarkings = [];
 
     private ElementReference listElement;
 
@@ -66,10 +86,28 @@ public partial class SourcesList : MSGComponentBase
 
     #region Overrides of ComponentBase
 
+    protected override async Task OnInitializedAsync()
+    {
+        this.disposalToken = this.disposal.Token;
+        await base.OnInitializedAsync();
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         this.RebuildGroups();
         await base.OnParametersSetAsync();
+        await this.ReadMailMarkingsAsync();
+    }
+
+    #endregion
+
+    #region Overrides of MSGComponentBase
+
+    protected override void DisposeResources()
+    {
+        this.disposal.Cancel();
+        this.disposal.Dispose();
+        base.DisposeResources();
     }
 
     #endregion
@@ -107,6 +145,34 @@ public partial class SourcesList : MSGComponentBase
             }
 
             this.groups.Add(new(group.Heading, entries));
+        }
+    }
+
+    /// <summary>
+    /// Reads the markings of the mails which are new in the list.
+    /// </summary>
+    /// <remarks>
+    /// Once for each mail, whatever the answer is: while an answer streams, this runs for every chunk, and a list without
+    /// new mails asks nothing. The list shows without the markings until they are there.
+    /// </remarks>
+    private async Task ReadMailMarkingsAsync()
+    {
+        var newMails = this.groups.SelectMany(group => group.Entries).Select(entry => entry.Mail).OfType<SourceMailLocation>().Where(this.askedMails.Add).ToList();
+        if (newMails.Count is 0)
+            return;
+
+        try
+        {
+            foreach (var (mail, marking) in await this.MailMarkingReader.ReadAsync(newMails, this.disposalToken))
+                this.mailMarkings[mail] = marking;
+        }
+        catch (Exception) when (this.disposalToken.IsCancellationRequested)
+        {
+            // Nobody sees the list anymore.
+        }
+        catch (Exception exception)
+        {
+            this.Logger.LogWarning(exception, "Could not read the markings of {MailCount} mails among the sources of an answer.", newMails.Count);
         }
     }
 

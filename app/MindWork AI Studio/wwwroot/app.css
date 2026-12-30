@@ -735,6 +735,16 @@ tr:has(> .provider-group-header) .mud-icon-button {
 }
 
 /*
+ * An icon behind the title which says something about the source, e.g., that a mail is encrypted. It is as
+ * high as the letters of the title and stands on their line, also where a long title wraps.
+ */
+.mud-icon-root.source-entry-marking {
+    font-size: 1rem;
+    margin-left: 3px;
+    vertical-align: middle;
+}
+
+/*
  * A dialog which fits the window instead of scrolling as a whole. Its content is a column which
  * gives way when the window is too small, down to the one part which scrolls by itself, e.g., the
  * text of a ContentViewer. Every element in between is marked dialog-fit, so that it gives way as

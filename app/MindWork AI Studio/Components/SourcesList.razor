@@ -1,3 +1,4 @@
+@using AIStudio.Tools.Mail
 @using AIStudio.Tools.RAG
 @inherits MSGComponentBase
 
@@ -81,6 +82,23 @@
                             <MudLink Href="@entry.Link" Target="_blank" Typo="Typo.body1">
                                 @entry.Title
                             </MudLink>
+                        }
+
+                        @if (entry.Mail is { } markedMail && this.mailMarkings.TryGetValue(markedMail, out var marking))
+                        {
+                            @if (marking.Importance is not MailImportance.NORMAL)
+                            {
+                                <MudTooltip Text="@marking.Importance.Label" Placement="Placement.Top" RootClass="d-inline">
+                                    <MudIcon Icon="@marking.Importance.Icon" Color="@marking.Importance.Color" Size="Size.Small" Class="source-entry-marking"/>
+                                </MudTooltip>
+                            }
+
+                            @if (marking.EncryptionKind is not MailEncryptionKind.NONE)
+                            {
+                                <MudTooltip Text="@marking.EncryptionKind.Label" Placement="Placement.Top" RootClass="d-inline">
+                                    <MudIcon Icon="@AppIcons.MAIL_ENCRYPTED" Size="Size.Small" Class="source-entry-marking"/>
+                                </MudTooltip>
+                            }
                         }
                     </div>
 

@@ -33,7 +33,8 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     private readonly HtmlRenderer renderer;
 
     /// <param name="webImages">Loads the images of mails from the web, or null for the one of the app, which refuses the server of a test.</param>
-    public AppComponentRenderer(MailWebImages? webImages = null)
+    /// <param name="mailMarkings">Reads how mails are marked, or null for the one of the app, which finds no index in a test.</param>
+    public AppComponentRenderer(MailWebImages? webImages = null, MailMarkingReader? mailMarkings = null)
     {
         this.rustService = new RustService(this.runtime);
         this.Settings = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
@@ -48,6 +49,7 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<CircuitStateService>()
             .AddSingleton<AIGeneratedContentDisclosureService>()
             .AddSingleton<DatabaseClientProvider>()
+            .AddSingleton(provider => mailMarkings ?? new MailMarkingReader(provider.GetRequiredService<DatabaseClientProvider>()))
             .AddSingleton(webImages ?? new MailWebImages(new HTMLParser(), NullLogger<MailWebImages>.Instance))
             .AddSingleton<IJSRuntime, NoBrowser>()
             .AddSingleton<NavigationManager, NoNavigation>()
