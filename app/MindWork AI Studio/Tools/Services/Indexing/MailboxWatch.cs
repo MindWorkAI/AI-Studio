@@ -40,6 +40,18 @@ internal sealed class MailboxWatch(string mailboxId, MailboxWatchTimings timings
     private MailboxWatchKind loggedKind = MailboxWatchKind.NONE;
 
     /// <summary>
+    /// Whether the watch waits with a connection right now.
+    /// </summary>
+    public bool HoldsConnection
+    {
+        get
+        {
+            lock (this.stateLock)
+                return this.session is not null;
+        }
+    }
+
+    /// <summary>
     /// When the next announcement may be looked into, cf. MailboxWatchTimings.AnnouncementDistance.
     /// </summary>
     private DateTimeOffset nextAnnouncementUtc = DateTimeOffset.MinValue;
@@ -49,7 +61,7 @@ internal sealed class MailboxWatch(string mailboxId, MailboxWatchTimings timings
     /// </summary>
     /// <remarks>
     /// Whoever takes the session out of the watch owns its connection from then on: a run, somebody
-    /// who stops the watch, or the session itself after its connection broke.
+    /// who borrows it, somebody who stops the watch, or the session itself after its connection broke.
     /// </remarks>
     private sealed class WatchSession(ImapMailboxConnector connector, WatchedMailbox watched, MailboxWatchCallbacks callbacks)
     {
@@ -100,23 +112,8 @@ internal sealed class MailboxWatch(string mailboxId, MailboxWatchTimings timings
     /// <param name="callbacks">Whom to ask and tell.</param>
     public async Task KeepAsync(ImapMailboxConnector connector, WatchedMailbox watched, MailboxWatchCallbacks callbacks)
     {
-        bool isKept;
-        lock (this.stateLock)
-        {
-            isKept = !this.isStopped && this.earlyBreaks < MAX_EARLY_BREAKS && this.session is null;
-            if (isKept)
-            {
-                var newSession = new WatchSession(connector, watched, callbacks);
-                newSession.Waiting = Task.Run(() => this.WatchAsync(newSession));
-                this.session = newSession;
-            }
-        }
-
-        if (!isKept)
-        {
-            await this.CloseAsync(connector);
+        if (!await this.TryBeginAsync(new(connector, watched, callbacks)))
             return;
-        }
 
         if (watched.Baseline is not null)
             this.LogKind(connector.SupportsAnnouncements ? MailboxWatchKind.SERVER_ANNOUNCES : MailboxWatchKind.SERVER_IS_ASKED);
@@ -156,6 +153,49 @@ internal sealed class MailboxWatch(string mailboxId, MailboxWatchTimings timings
         this.RecordBreak(connector, "whoever wanted to go on with it got no answer");
         await this.CloseAsync(connector);
         return null;
+    }
+
+    /// <summary>
+    /// Takes a connection back from somebody who borrowed it, and goes on where the watch stopped.
+    /// </summary>
+    /// <remarks>
+    /// Whoever borrows a connection leaves the index as it is, so everything the watch knew still
+    /// holds, and no comparison is due earlier. A mail which arrived in the meantime shows as soon as
+    /// the watched folder is open again, since it is compared with what was known about it.
+    /// </remarks>
+    /// <param name="taken">The connection, which still works. It belongs to the watch from now on, whatever this method does with it.</param>
+    /// <param name="callbacks">Whom to ask and tell.</param>
+    public Task GiveBackAsync(TakenMailboxConnection taken, MailboxWatchCallbacks callbacks) => this.TryBeginAsync(new(taken.Connector, taken.Watched, callbacks)
+    {
+        UpToDateUtc = taken.UpToDateUtc,
+        ComparedUtc = taken.ComparedUtc,
+        KnownState = taken.KnownState,
+        IsRunRequested = taken.IsRunRequested,
+    });
+
+    /// <summary>
+    /// Closes a connection which broke, or can no longer be relied on, while somebody had borrowed it.
+    /// </summary>
+    /// <param name="taken">The connection.</param>
+    /// <param name="callbacks">Whom to tell, so that a run signs in anew.</param>
+    public async Task DropAsync(TakenMailboxConnection taken, MailboxWatchCallbacks callbacks)
+    {
+        this.RecordBreak(taken.Connector, "whoever borrowed it could not go on with it");
+        await this.CloseAsync(taken.Connector);
+        this.ReportConnectionLost(callbacks);
+    }
+
+    /// <summary>
+    /// Asks for a run which signs in anew, unless the connections break too often.
+    /// </summary>
+    /// <param name="callbacks">Whom to tell.</param>
+    public void ReportConnectionLost(MailboxWatchCallbacks callbacks)
+    {
+        lock (this.stateLock)
+            if (this.isStopped || this.earlyBreaks >= MAX_EARLY_BREAKS)
+                return;
+
+        callbacks.ReportConnectionLost(mailboxId);
     }
 
     /// <summary>
@@ -208,6 +248,29 @@ internal sealed class MailboxWatch(string mailboxId, MailboxWatchTimings timings
             var sinceLastComparison = nowUtc - upToDateUtc;
             return sinceLastComparison >= TimeSpan.Zero && sinceLastComparison <= timings.SyncInterval && !baseline.IsFullPassDue(nowUtc);
         }
+    }
+
+    /// <summary>
+    /// Begins to wait with a connection, or closes it when the watch wants none.
+    /// </summary>
+    /// <returns>True when the watch waits with it.</returns>
+    private async Task<bool> TryBeginAsync(WatchSession newSession)
+    {
+        bool isKept;
+        lock (this.stateLock)
+        {
+            isKept = !this.isStopped && this.earlyBreaks < MAX_EARLY_BREAKS && this.session is null;
+            if (isKept)
+            {
+                newSession.Waiting = Task.Run(() => this.WatchAsync(newSession));
+                this.session = newSession;
+            }
+        }
+
+        if (!isKept)
+            await this.CloseAsync(newSession.Connector);
+
+        return isKept;
     }
 
     /// <summary>

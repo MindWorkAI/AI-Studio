@@ -188,16 +188,26 @@ Rules which are easy to break:
   opened, never what it told while opening it: a mail which arrives in between would stay unseen until the next
   full pass. Only a run which got through everything, without a failed mail, leaves a baseline. A setting which
   decides which mails belong into the index goes into `MailboxBaselineScope`, so that changing it brings a full pass.
-- **Only a run signs in to a mail server.** Every refused attempt brings an account closer to being locked, so
-  besides the connection test of the dialog, one place alone signs in, `MailboxIndexer.RunAsync`, with a single
-  attempt. A run does not close its connection but hands it to the `MailboxWatch` of the mailbox, which waits with it
-  for changes (`IDLE`, or asking every minute) and asks for the next run; that run takes the connection over. So a
-  mailbox has one connection, and whoever took it out of the watch owns it and closes it. A run which the user
-  asks for signs in anew all the same, so that it really checks a changed password, and so does a run whose
-  connection does not answer; a run which failed hands none back. A connection which breaks ends the watch, and a run
-  follows after a growing delay. After three connections in a row which lasted less than one interval, the watch gives
-  up until a restart, a refresh by the user, or saved settings, so no network can make AI Studio sign in more often
-  than without a watch.
+- **Only a run and a lease sign in to a mail server.** Every refused attempt brings an account closer to being locked,
+  so besides the connection test of the dialog, one place alone signs in, `MailboxSignIn`, with a single attempt, and
+  never after a refused one. Only `MailboxIndexer` uses it, for a run and for a lease, both behind the gate of the
+  mailbox (`MailboxConnectionGates`): whoever comes later waits, even to sign in anew. A run does not close its
+  connection but hands it to the `MailboxWatch` of the mailbox, which waits with it for changes (`IDLE`, or asking
+  every minute) and asks for the next run; that run takes the connection over. So a mailbox has one connection, and
+  whoever took it out of the watch owns it and closes it. A run which the user asks for signs in anew all the same, so
+  that it really checks a changed password, and so does a run whose connection does not answer; a run which failed
+  hands none back. A connection which breaks ends the watch, and a run follows after a growing delay. After three
+  connections in a row which lasted less than one interval, the watch gives up until a restart, a refresh by the user,
+  or saved settings, so no network can make AI Studio sign in more often than without a watch.
+- **Whoever needs a mail server outside a run borrows the connection.** Showing a mail, or writing one, goes through
+  `DataSourceEmbeddingService.UseMailboxConnectionAsync`, which knows the password, the refused sign-ins, the allowed
+  servers, and the pause of a backup, so nobody else has to. A lease holds the gate for at most a minute from the ready
+  connection (`MailboxIndexer.LeaseLimit`), since a run which waits for it keeps every other data source waiting. Hand
+  `MailboxLease.CommandToken` to every command and nothing else: a command which is cut off costs the connection, and
+  the next one needs a sign-in. Whoever loses interest ends the work between two commands, with `ThrowIfStopped`. The
+  watch gets the connection back with everything it knew (`TakenMailboxConnection`), so that no sync follows; a
+  connection a lease signed in with is closed, since only a run knows how the folders stand. A lease writes nothing to
+  the index: what it found out, e.g., that a mail is gone, reaches the index with the next run.
 - **The comparison decides whether a mailbox changed, never the announcement.** Servers announce late, forget to, or
   announce what is none, and they announce only the changes of the one open folder. So the watch closes the folder
   after every wait and compares how the folders stand with `MailboxBaseline`: all of them when the server tells
@@ -221,8 +231,9 @@ Rules which are easy to break:
 - **Test a sync with `ScriptedMailbox`, never with an account.** It is a mailbox with folders and mails on a
   `ScriptedImapServer`, which speaks IMAP with the real client in memory. `MailboxSyncTests` syncs one several
   times, changes it in between, and checks what each run asked the server; `MailboxWatchTests` lets the server
-  announce changes, and `MailFolderWaitTests` lets it misbehave while the client waits. The watch works in the
-  background in the tests as well: wait for what it does with `ScriptedImapServer.WaitUntilAsync`, never for a fixed time.
+  announce changes, `MailboxLeaseTests` borrows the connection, and `MailFolderWaitTests` lets it misbehave while the
+  client waits. The watch works in the background in the tests as well: wait for what it does with
+  `ScriptedImapServer.WaitUntilAsync`, never for a fixed time.
 - **Every run passes the pause.** A backup pauses the indexing with `PauseIndexingAsync` while it copies the
   stores. Runs wait for the end of a pause in `ProcessDataSourceRunAsync`, in front of the run gate, so start
   every run there. A run which starts any other way writes to the stores while they are copied, and the backup

@@ -16,7 +16,7 @@ internal sealed class MailboxWatches(MailboxWatchTimings timings, ILogger logger
 {
     private readonly Lock stateLock = new();
     private readonly Dictionary<string, MailboxWatch> watches = new(StringComparer.OrdinalIgnoreCase);
-    private MailboxWatchCallbacks? callbacks;
+    private MailboxWatchCallbacks callbacks = MailboxWatchCallbacks.NONE;
 
     /// <summary>
     /// Watches exactly the given mailboxes from now on, each one as soon as a run leaves its connection.
@@ -74,19 +74,45 @@ internal sealed class MailboxWatches(MailboxWatchTimings timings, ILogger logger
     /// <inheritdoc cref="MailboxWatch.KeepAsync" />
     public async Task KeepAsync(ImapMailboxConnector connector, WatchedMailbox watched)
     {
-        MailboxWatch? watch;
-        MailboxWatchCallbacks? watchCallbacks;
-        lock (this.stateLock)
-        {
-            watch = this.watches.GetValueOrDefault(watched.Mailbox.Id);
-            watchCallbacks = this.callbacks;
-        }
-
-        if (watch is null || watchCallbacks is null)
-            await connector.DisposeAsync();
-        else
+        if (this.Find(watched.Mailbox.Id, out var watchCallbacks) is { } watch)
             await watch.KeepAsync(connector, watched, watchCallbacks);
+        else
+            await connector.DisposeAsync();
     }
+
+    /// <inheritdoc cref="MailboxWatch.GiveBackAsync" />
+    public async Task GiveBackAsync(TakenMailboxConnection taken)
+    {
+        if (this.Find(taken.Watched.Mailbox.Id, out var watchCallbacks) is { } watch)
+            await watch.GiveBackAsync(taken, watchCallbacks);
+        else
+            await taken.Connector.DisposeAsync();
+    }
+
+    /// <inheritdoc cref="MailboxWatch.DropAsync" />
+    public async Task DropAsync(TakenMailboxConnection taken)
+    {
+        if (this.Find(taken.Watched.Mailbox.Id, out var watchCallbacks) is { } watch)
+            await watch.DropAsync(taken, watchCallbacks);
+        else
+            await taken.Connector.DisposeAsync();
+    }
+
+    /// <summary>
+    /// Asks for a run which signs in anew, cf. MailboxWatch.ReportConnectionLost.
+    /// </summary>
+    /// <param name="mailboxId">The id of the mailbox.</param>
+    public void ReportConnectionLost(string mailboxId)
+    {
+        if (this.Find(mailboxId, out var watchCallbacks) is { } watch)
+            watch.ReportConnectionLost(watchCallbacks);
+    }
+
+    /// <summary>
+    /// Whether the watch of a mailbox waits with a connection right now.
+    /// </summary>
+    /// <param name="mailboxId">The id of the mailbox.</param>
+    public bool HoldsConnection(string mailboxId) => this.Find(mailboxId)?.HoldsConnection ?? false;
 
     /// <inheritdoc cref="MailboxWatch.TakeAsync" />
     public async Task<TakenMailboxConnection?> TakeAsync(DataSourceMailbox mailbox, CancellationToken token) => this.Find(mailbox.Id) is { } watch ? await watch.TakeAsync(mailbox, token) : null;
@@ -115,5 +141,17 @@ internal sealed class MailboxWatches(MailboxWatchTimings timings, ILogger logger
     {
         lock (this.stateLock)
             return this.watches.GetValueOrDefault(mailboxId);
+    }
+
+    /// <summary>
+    /// Finds the watch of a mailbox together with whom it asks and tells. Both come with the first tracked mailbox.
+    /// </summary>
+    private MailboxWatch? Find(string mailboxId, out MailboxWatchCallbacks watchCallbacks)
+    {
+        lock (this.stateLock)
+        {
+            watchCallbacks = this.callbacks;
+            return this.watches.GetValueOrDefault(mailboxId);
+        }
     }
 }

@@ -328,6 +328,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     {
         this.syncRequester.Stop(dataSourceId);
         this.watches.Stop(dataSourceId);
+        this.EndLease(dataSourceId);
         this.baselines.TryRemove(dataSourceId, out _);
         this.upToDateTimes.TryRemove(dataSourceId, out _);
     }
@@ -349,6 +350,8 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     {
         this.syncRequester.Dispose();
         this.watches.StopAll();
+        foreach (var mailboxId in this.activeLeases.Keys)
+            this.EndLease(mailboxId);
     }
 
     #endregion
