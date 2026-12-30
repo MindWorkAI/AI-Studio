@@ -1,4 +1,5 @@
 using AIStudio.Chat;
+using AIStudio.Tools.Mail;
 using Markdig;
 using Markdig.Extensions.Abbreviations;
 using Markdig.Extensions.Alerts;
@@ -18,7 +19,7 @@ namespace AIStudio.Tools;
 public static class Markdown
 {
     /// <summary>
-    /// The pipeline for any Markdown text AI Studio shows, unless one of the other two fits better.
+    /// The pipeline for any Markdown text AI Studio shows, unless one of the others fits better.
     /// </summary>
     /// <remarks>
     /// Every pipeline for showing a text carries the MarkdownDisplayExtension, which keeps the text from loading images
@@ -57,13 +58,22 @@ public static class Markdown
     /// not read in a figure. Taken for math, the text between two of them would turn into a formula
     /// which nobody wrote, without its spaces.
     /// </remarks>
-    public static readonly MarkdownPipeline CONTENT_MARKDOWN_PIPELINE = CreateContentPipeline();
+    public static readonly MarkdownPipeline CONTENT_MARKDOWN_PIPELINE = CreateContentBuilder().Build();
 
-    private static MarkdownPipeline CreateContentPipeline()
+    /// <summary>
+    /// The pipeline for a mail of the user: the one for text from somewhere else, but each line break
+    /// of the text stays one, and AI Studio asks before it opens a link.
+    /// </summary>
+    public static readonly MarkdownPipeline MAIL_MARKDOWN_PIPELINE = CreateContentBuilder()
+        .UseSoftlineBreakAsHardlineBreak()
+        .Use<MailLinkExtension>()
+        .Build();
+
+    private static MarkdownPipelineBuilder CreateContentBuilder()
     {
         var builder = CreateDisplayBuilder();
         builder.Extensions.TryRemove<MathExtension>();
-        return builder.Build();
+        return builder;
     }
 
     /// <summary>

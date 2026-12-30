@@ -189,7 +189,7 @@ public sealed partial class MarkdownRenderingTests
     [TestCase("Text.\n\n[^1]: one<br>two", "Text.[^1]: onetwo", 1, TestName = "{m}(in a footnote nobody refers to)")]
     public async Task TheTagOfALineBreakIsALineBreak(string markdown, string expected, int expectedLineBreaks)
     {
-        foreach (var pipeline in new[] { Markdown.CHAT_MARKDOWN_PIPELINE, Markdown.SAFE_MARKDOWN_PIPELINE, Markdown.CONTENT_MARKDOWN_PIPELINE })
+        foreach (var pipeline in new[] { Markdown.CHAT_MARKDOWN_PIPELINE, Markdown.SAFE_MARKDOWN_PIPELINE, Markdown.CONTENT_MARKDOWN_PIPELINE, Markdown.MAIL_MARKDOWN_PIPELINE })
         {
             var html = await this.RenderAsync(markdown, pipeline);
 
@@ -229,7 +229,7 @@ public sealed partial class MarkdownRenderingTests
     [TestCase("He said \"\"well\"\" twice", TestName = "{m}(a citation)")]
     public async Task ARareNotationStaysAsItsAuthorWroteIt(string markdown)
     {
-        foreach (var pipeline in new[] { Markdown.CHAT_MARKDOWN_PIPELINE, Markdown.SAFE_MARKDOWN_PIPELINE, Markdown.CONTENT_MARKDOWN_PIPELINE })
+        foreach (var pipeline in new[] { Markdown.CHAT_MARKDOWN_PIPELINE, Markdown.SAFE_MARKDOWN_PIPELINE, Markdown.CONTENT_MARKDOWN_PIPELINE, Markdown.MAIL_MARKDOWN_PIPELINE })
         {
             var html = await this.RenderAsync(markdown, pipeline);
 
@@ -248,6 +248,23 @@ public sealed partial class MarkdownRenderingTests
     public async Task ARareNotationStaysNextToAKnownOne(string markdown, string expected)
     {
         Assert.That(TextOf(await this.RenderAsync(markdown)), Is.EqualTo(expected));
+    }
+
+    /// <remarks>
+    /// An address in the page would let a click with a modifier key, or a script, open the link without the question.
+    /// </remarks>
+    [Test]
+    public async Task ALinkOfAMailShowsItsContentButHasNoAddress()
+    {
+        var html = await this.RenderAsync($"See [the **offer** 日本](https://example.org/größe), [![Logo]({PIXEL})](https://example.org), ![Plan](https://example.org/plan.png), <info@example.org> and [more](javascript:alert(1)).", Markdown.MAIL_MARKDOWN_PIPELINE);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(WhiteSpace().Replace(TextOf(html), " "), Is.EqualTo("See the offer 日本, , Plan (example.org), info@example.org and more."));
+            Assert.That(Sources().Matches(html).Select(match => WebUtility.HtmlDecode(match.Groups[1].Value)), Is.EqualTo(new[] { PIXEL }), "The logo in the link stays.");
+            Assert.That(html, Does.Not.Contain("href"));
+            Assert.That(Regex.Count(html, "mud-link"), Is.GreaterThanOrEqualTo(4));
+        }
     }
 
     [Test]
