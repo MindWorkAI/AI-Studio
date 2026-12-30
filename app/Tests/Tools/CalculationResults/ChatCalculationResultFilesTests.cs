@@ -246,7 +246,7 @@ public sealed class ChatCalculationResultFilesTests
 
     private static async Task<StoredCalculationResult> StoreResultAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(
         new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 1, 1, null, null, SymbolicVerification.PROVED, [new() { Exact = ["1/3"] }]),
-        CancellationToken.None))!;
+        CancellationToken.None)).Result!;
 
     private static async Task<bool> CanBeReadAsync(ChatThread chat, string id)
     {

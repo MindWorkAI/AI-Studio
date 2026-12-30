@@ -576,7 +576,7 @@ public sealed class LinearAlgebraToolTests
             Assert.That(json.ContainsKey("stored_result"), Is.False);
             Assert.That(Texts(json, "decimals"), Is.All.EqualTo("0.333333333333333"));
             Assert.That(json["digits"]!.GetValue<int>(), Is.EqualTo(15));
-            Assert.That(Texts(json, "issues"), Is.EqualTo(new[] { "The result could not be stored, so no ID names it." }));
+            Assert.That(Texts(json, "issues"), Is.EqualTo(new[] { "The result was not stored, so no ID names it. Its file could not be written." }));
         }
     }
 }

@@ -10,7 +10,9 @@ namespace AIStudio.Tools.CalculationResults;
 /// </remarks>
 /// <param name="place">Where the results lie.</param>
 /// <param name="logger">Hears about results which cannot be stored.</param>
-public sealed class CalculationResultStore(ICalculationResultPlace place, ILogger logger)
+/// <param name="maxFileBytes">The largest file of a single result. Only a test chooses another limit.</param>
+/// <param name="maxBytesPerPlace">How much all results of the place may take up together. Only a test chooses another limit.</param>
+public sealed class CalculationResultStore(ICalculationResultPlace place, ILogger logger, long maxFileBytes = CalculationResultLimits.MAX_FILE_BYTES, long maxBytesPerPlace = CalculationResultLimits.MAX_BYTES_PER_PLACE)
 {
     /// <summary>
     /// The results which tools may compute with.
@@ -23,13 +25,14 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
     /// </summary>
     /// <remarks>
     /// A result which cannot be stored is no reason to lose the calculation: its tool tells the model the values, as it
-    /// does wherever there is no store.
+    /// does wherever there is no store, and why the result was not stored. The store never deletes a result to make room,
+    /// since an answer may still name it.
     /// </remarks>
     /// <param name="result">The result.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>The reference, or null when the result is too large or the disk refused the file.</returns>
+    /// <returns>The reference, or why the result was not stored.</returns>
     /// <exception cref="InvalidOperationException">The result failed its check, which is a mistake of the caller: nobody should compute with it.</exception>
-    public async Task<StoredCalculationResult?> StoreAsync(NewCalculationResult result, CancellationToken token)
+    public async Task<CalculationResultReceipt> StoreAsync(NewCalculationResult result, CancellationToken token)
     {
         if (result.Verification is SymbolicVerification.FAILED)
             throw new InvalidOperationException($"A calculation result of the tool '{result.ToolId}' failed its check and must not be stored.");
@@ -40,7 +43,7 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
             if (highestNumber is ulong.MaxValue)
             {
                 logger.LogWarning("A calculation result cannot be stored, since there is no number left for it.");
-                return null;
+                return CalculationResultReceipt.NotStored(NotStoredReason.NOT_WRITABLE);
             }
 
             // The number counts as used from now on, also when the file cannot be written:
@@ -63,13 +66,15 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
                 Verification = result.Verification,
             };
 
-            if (!await CalculationResultFile.WriteAsync(Path.Join(place.DirectoryForNewResults, CalculationResultFile.NameOf(number)), header, result.Rows, logger, token))
+            var remainingBytes = maxBytesPerPlace - this.CountUsedBytes();
+            if (!await CalculationResultFile.WriteAsync(Path.Join(place.DirectoryForNewResults, CalculationResultFile.NameOf(number)), header, result.Rows, Math.Min(maxFileBytes, remainingBytes), logger, token))
             {
-                logger.LogWarning("A calculation result of the tool '{ToolId}' with {RowCount} rows and {ColumnCount} columns is too large to be stored.", result.ToolId, result.RowCount, result.ColumnCount);
-                return null;
+                var reason = remainingBytes < maxFileBytes ? NotStoredReason.NO_ROOM_LEFT : NotStoredReason.TOO_LARGE;
+                logger.LogWarning("A calculation result of the tool '{ToolId}' with {RowCount} rows and {ColumnCount} columns is not stored: {Reason}.", result.ToolId, result.RowCount, result.ColumnCount, reason);
+                return CalculationResultReceipt.NotStored(reason);
             }
 
-            return new()
+            return new(new()
             {
                 Id = header.Id,
                 ToolCallId = result.ToolCallId,
@@ -79,12 +84,12 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
                 Kind = result.Kind,
                 RowCount = result.RowCount,
                 ColumnCount = result.ColumnCount,
-            };
+            });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             logger.LogWarning(exception, "A calculation result of the tool '{ToolId}' cannot be stored.", result.ToolId);
-            return null;
+            return CalculationResultReceipt.NotStored(NotStoredReason.NOT_WRITABLE);
         }
     }
 
@@ -124,6 +129,15 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
 
         throw new CalculationResultException(CalculationResultIssue.MISSING, "The file of a calculation result is missing.");
     }
+
+    /// <summary>
+    /// Counts what the files of all results take up, whether an answer still names them or not.
+    /// </summary>
+    private long CountUsedBytes() => place.Directories
+        .Where(Directory.Exists)
+        .SelectMany(directory => new DirectoryInfo(directory).EnumerateFiles())
+        .Where(file => CalculationResultFile.TryGetNumber(file.Name, out _))
+        .Sum(file => file.Length);
 
     /// <summary>
     /// Finds the highest number a result ever had.

@@ -184,10 +184,10 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         if (answer.Verification is SymbolicVerification.FAILED)
             return new() { JsonContent = answer.ToJson([], "The result was not stored, since it failed its check, so no ID names it.") };
 
-        var stored = new List<StoredCalculationResult?>();
+        var receipts = new List<CalculationResultReceipt>();
         foreach (var part in answer.ToNewResults(context.ToolCallId))
-            stored.Add(await store.StoreAsync(part, token));
+            receipts.Add(await store.StoreAsync(part, token));
 
-        return new() { JsonContent = answer.ToJson(stored), StoredResults = [..stored.OfType<StoredCalculationResult>()] };
+        return new() { JsonContent = answer.ToJson(receipts), StoredResults = [..receipts.Select(receipt => receipt.Result).OfType<StoredCalculationResult>()] };
     }
 }

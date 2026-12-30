@@ -374,7 +374,7 @@ public sealed class BackupChatImportTests
 
     private static async Task<StoredCalculationResult> StoreResultAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(
         new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 1, 1, null, null, SymbolicVerification.PROVED, [new() { Exact = ["1/3"] }]),
-        CancellationToken.None))!;
+        CancellationToken.None)).Result!;
 
     /// <summary>
     /// Makes the given folder the data folder, as another computer would have it.

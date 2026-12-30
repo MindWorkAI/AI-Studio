@@ -27,5 +27,8 @@ internal sealed record ResultEntry(CalculationResultRow Values, int Position, in
     /// <summary>
     /// The entry as a number to compare it; null when it has no real, finite decimal, such as a complex number.
     /// </summary>
-    public EDecimal? Number { get; } = MathFormatting.TryReadDecimal(Values.Decimals?[Column - 1], out var number) ? number : null;
+    /// <remarks>
+    /// Read only for a comparison: a stored matrix can have millions of entries, and most calls ask for a few of them.
+    /// </remarks>
+    public EDecimal? Number => field ??= MathFormatting.TryReadDecimal(this.Decimal, out var number) ? number : null;
 }

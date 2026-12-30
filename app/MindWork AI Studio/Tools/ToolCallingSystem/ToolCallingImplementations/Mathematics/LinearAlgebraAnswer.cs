@@ -47,7 +47,7 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
     /// What is too long to be copied into the next call, so that it belongs into files; empty for a short result.
     /// </summary>
     public IReadOnlyList<StorablePart> Parts => this.parts ??= this.storedEntries.Length > 0
-        ? [new(RESULT_NAME, "The result could not be stored, so no ID names it.", result.Shape is LinearAlgebraShape.MATRIX ? CalculationResultKind.MATRIX : CalculationResultKind.VECTOR, this.storedEntries, result.ColumnCount, result.Decimals, result.Digits, this.condition)]
+        ? [new(RESULT_NAME, "The result was not stored, so no ID names it.", result.Shape is LinearAlgebraShape.MATRIX ? CalculationResultKind.MATRIX : CalculationResultKind.VECTOR, this.storedEntries, result.ColumnCount, result.Decimals, result.Digits, this.condition)]
         : this.eigenvalues?.CreateParts(this.condition) ?? [];
 
     /// <summary>
@@ -66,14 +66,14 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
     /// <summary>
     /// The answer for the model.
     /// </summary>
-    /// <param name="stored">The reference of each of the Parts, null for one which could not be stored; empty when nobody stored any. The model then needs all digits.</param>
+    /// <param name="receipts">What came of storing each of the Parts; empty when nobody stored any. The model then needs all digits.</param>
     /// <param name="furtherIssues">What the model has to know in addition.</param>
     /// <returns>The answer as JSON.</returns>
     /// <exception cref="MathComputationException">Nobody stored the result, and it is too long to be returned.</exception>
-    public JsonObject ToJson(IReadOnlyList<StoredCalculationResult?> stored, params ReadOnlySpan<string> furtherIssues)
+    public JsonObject ToJson(IReadOnlyList<CalculationResultReceipt> receipts, params ReadOnlySpan<string> furtherIssues)
     {
         var hasDecimals = result.Decimals.Count > 0;
-        var storedResult = this.storedEntries.Length > 0 ? stored.FirstOrDefault() : null;
+        var storedResult = this.storedEntries.Length > 0 ? receipts.FirstOrDefault()?.Result : null;
         if (this.storedEntries.Length > 0 && storedResult is null && result.Text is null && !hasDecimals)
             throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result has more than {MathLimits.MAX_RESULT_LENGTH:N0} characters. The tool returns such a result only as a stored one, and this one was not stored."));
 
@@ -87,7 +87,7 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
         if (storedResult is not null)
             json["stored_result"] = storedResult.Id;
 
-        List<string> allIssues = [..issues, ..this.DescribeWeakOrigins(), ..furtherIssues, ..this.Parts.Zip(stored).Where(pair => pair.Second is null).Select(pair => pair.First.NotStoredIssue)];
+        List<string> allIssues = [..issues, ..this.DescribeWeakOrigins(), ..furtherIssues, ..this.Parts.Zip(receipts).Where(pair => pair.Second.Result is null).Select(pair => $"{pair.First.NotStoredIssue} {pair.Second.Reason.DescriptionForModel}")];
         var isRounded = storedResult is not null && IsLong(result) && hasDecimals && !this.isBestShownExactly;
         if (!isRounded && result.Shape is not LinearAlgebraShape.NONE)
         {
@@ -95,11 +95,11 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
             AddOrName(json, LATEX_NAME, result.Latex, allIssues);
         }
 
-        allIssues.AddRange(this.Parts.Zip(stored)
-            .Where(pair => pair.Second is not null && pair.First.Entries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
-            .Select(pair => string.Create(CultureInfo.InvariantCulture, $"The stored result {pair.Second!.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no tool can compute with it.")));
+        allIssues.AddRange(this.Parts.Zip(receipts)
+            .Where(pair => pair.Second.Result is not null && pair.First.Entries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
+            .Select(pair => string.Create(CultureInfo.InvariantCulture, $"The stored result {pair.Second.Result!.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no tool can compute with it.")));
 
-        var hasDecimalsOfEigenvalues = this.eigenvalues?.AddTo(json, stored, allIssues) is true;
+        var hasDecimalsOfEigenvalues = this.eigenvalues?.AddTo(json, receipts, allIssues) is true;
         if (result.PolynomialVariable is not null)
             json["polynomial_variable"] = result.PolynomialVariable;
 

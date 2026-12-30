@@ -1035,7 +1035,9 @@ public static partial class WorkspaceBehaviour
         {
             reshape?.Invoke(copiedChat);
             CopyManagedAttachments(copiedChat, targetDirectory);
-            ChatCalculationResults.CopyFiles(sourceChat, copiedChat, targetDirectory);
+
+            // The results of a chat may take up a gigabyte, which would hold up whoever copies the chat:
+            await Task.Run(() => ChatCalculationResults.CopyFiles(sourceChat, copiedChat, targetDirectory));
 
             //
             // Storing is skipped instead of failing when the chat lock cannot be taken. For a copy

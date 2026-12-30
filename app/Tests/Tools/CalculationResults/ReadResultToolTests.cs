@@ -170,6 +170,26 @@ public sealed class ReadResultToolTests
         }
     }
 
+    /// <summary>
+    /// The file of a large matrix has a hundred megabytes, which nobody should read for its first entries.
+    /// </summary>
+    [Test]
+    public async Task NothingIsReadBehindTheRowOfAFullPage()
+    {
+        await this.place.AddAsync(NewVector(15, [..Enumerable.Range(1, 90).Select(_ => Row(new('1', 900), "1"))]));
+        var lines = await File.ReadAllLinesAsync(this.place.PathOf("r1"));
+        lines[^3] = "    no JSON";
+        await File.WriteAllLinesAsync(this.place.PathOf("r1"), lines);
+
+        var answer = await this.ReadAsync("r1", "all");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer["next"]!["from"]!.GetValue<int>(), Is.EqualTo(Positions(answer).Last() + 1));
+            Assert.That(() => this.ReadAsync("r1", "largest"), Throws.ArgumentException.With.Message.Contains("damaged"), "The largest entry may be the last one.");
+        }
+    }
+
     [Test]
     public async Task ASingleLongEntryIsStillReturned()
     {

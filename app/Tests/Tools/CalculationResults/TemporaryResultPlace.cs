@@ -48,7 +48,7 @@ internal sealed class TemporaryResultPlace : ICalculationResultPlace, IDisposabl
     /// <returns>Its reference.</returns>
     public async Task<StoredCalculationResult> AddAsync(NewCalculationResult result)
     {
-        var stored = await this.Store.StoreAsync(result, CancellationToken.None);
+        var stored = (await this.Store.StoreAsync(result, CancellationToken.None)).Result;
         Assert.That(stored, Is.Not.Null, "The result has to be stored before a test can work with it.");
         this.Results.Add(stored!);
         return stored!;

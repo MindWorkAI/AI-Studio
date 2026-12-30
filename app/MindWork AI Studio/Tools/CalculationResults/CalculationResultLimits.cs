@@ -8,13 +8,32 @@ namespace AIStudio.Tools.CalculationResults;
 public static class CalculationResultLimits
 {
     /// <summary>
-    /// The largest file of a single result, in bytes.
+    /// The largest file of a single result, in megabytes.
     /// </summary>
     /// <remarks>
-    /// A vector with 100 entries takes a few kilobytes, and a matrix of 20 by 20 whose entries are long fractions about
-    /// 100. Larger results come with tools which compute numerically; whoever adds one measures them and raises the limit.
+    /// A matrix of 1,000 by 1,000 with 15 digits for each entry takes about 20 MB, and one of 1,500 by 1,500 with complex
+    /// entries almost 100 MB. A version of AI Studio with a lower limit would call such a file damaged, so consider before
+    /// you raise it that organizations update late.
     /// </remarks>
-    public const int MAX_FILE_BYTES = 1_048_576;
+    public const int MAX_FILE_MEGABYTES = 100;
+
+    /// <summary>
+    /// The largest file of a single result, in bytes.
+    /// </summary>
+    public const long MAX_FILE_BYTES = MAX_FILE_MEGABYTES * 1_048_576L;
+
+    /// <summary>
+    /// How much the results of a conversation may take up together, in gigabytes.
+    /// </summary>
+    /// <remarks>
+    /// A backup takes the results along with the chats, and so does a copy of a chat.
+    /// </remarks>
+    public const int MAX_GIGABYTES_PER_PLACE = 1;
+
+    /// <summary>
+    /// How much the results of a conversation may take up together, in bytes.
+    /// </summary>
+    public const long MAX_BYTES_PER_PLACE = MAX_GIGABYTES_PER_PLACE * 1_073_741_824L;
 
     /// <summary>
     /// The longest text within a result, such as an exact entry or its condition, in characters.

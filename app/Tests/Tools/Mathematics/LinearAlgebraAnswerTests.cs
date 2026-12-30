@@ -33,7 +33,7 @@ public sealed class LinearAlgebraAnswerTests
 
     private static Task<LinearAlgebraAnswer> AnswerAsync(Func<LinearAlgebraResult> result, params string[] issues) => SERVICE.ComputeAsync(_ => new LinearAlgebraAnswer("inverse", new() { ["operation"] = "inverse" }, result(), [], issues));
 
-    private static async Task<string> JsonAsync(Func<LinearAlgebraResult> result, StoredCalculationResult? stored = null) => (await AnswerAsync(result)).ToJson(stored is null ? [] : [stored]).ToJsonString();
+    private static async Task<string> JsonAsync(Func<LinearAlgebraResult> result, StoredCalculationResult? stored = null) => (await AnswerAsync(result)).ToJson(stored is null ? [] : [new(stored)]).ToJsonString();
 
     [Test]
     public async Task AShortMatrixComesWithItsDecimalsRowByRow()
@@ -53,8 +53,8 @@ public sealed class LinearAlgebraAnswerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(answer.Parts, Has.Count.EqualTo(rowCount > 25 ? 1 : 0));
-            Assert.That(answer.ToJson([..answer.Parts.Select(_ => STORED)]).ContainsKey("decimals"), Is.False);
-            Assert.That(answer.ToJson([..answer.Parts.Select(_ => STORED)])["result"]!.GetValue<string>(), Is.EqualTo("the matrix"));
+            Assert.That(answer.ToJson([..answer.Parts.Select(_ => new CalculationResultReceipt(STORED))]).ContainsKey("decimals"), Is.False);
+            Assert.That(answer.ToJson([..answer.Parts.Select(_ => new CalculationResultReceipt(STORED))])["result"]!.GetValue<string>(), Is.EqualTo("the matrix"));
         }
     }
 
@@ -65,7 +65,7 @@ public sealed class LinearAlgebraAnswerTests
         string[] decimals = [..Enumerable.Repeat("0.333333333333333", 30)];
         var answer = await AnswerAsync(() => Matrix(5, "the matrix", "its LaTeX", entries, decimals));
 
-        var stored = answer.ToJson([STORED]);
+        var stored = answer.ToJson([new(STORED)]);
         var notStored = answer.ToJson([]);
         var newResult = answer.ToNewResults("call-1").Single();
         using (Assert.EnterMultipleScope())
@@ -93,7 +93,7 @@ public sealed class LinearAlgebraAnswerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(answer.Parts, Has.Count.EqualTo(1));
-            Assert.That(answer.ToJson([STORED]).ToJsonString(), Is.EqualTo("""{"operation":"inverse","stored_result":"r1","decimals":[["1.4142135623731","1.73205080756888"]],"digits":15,"verification":"proved","issues":["\u0027result\u0027 is left out, since it has more than 20,000 characters.","\u0027result_latex\u0027 is left out, since it has more than 20,000 characters."]}"""));
+            Assert.That(answer.ToJson([new(STORED)]).ToJsonString(), Is.EqualTo("""{"operation":"inverse","stored_result":"r1","decimals":[["1.4142135623731","1.73205080756888"]],"digits":15,"verification":"proved","issues":["\u0027result\u0027 is left out, since it has more than 20,000 characters.","\u0027result_latex\u0027 is left out, since it has more than 20,000 characters."]}"""));
             Assert.That(answer.ToJson([])["decimals"]![0]![1]!.GetValue<string>(), Is.EqualTo("1.73205080756888"), "Without a store, the decimals are all there is.");
         }
     }
@@ -117,7 +117,7 @@ public sealed class LinearAlgebraAnswerTests
         // The tool writes a sum with spaces, which makes this entry longer than one it reads:
         var answer = await AnswerAsync(() => Matrix(2, null, null, ["x", $"x+{new string('1', MathLimits.MAX_EXPRESSION_LENGTH - 2)}"], []));
 
-        var json = answer.ToJson([STORED]);
+        var json = answer.ToJson([new(STORED)]);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(json.Select(property => property.Key), Is.EqualTo(new[] { "operation", "stored_result", "verification", "issues" }));
@@ -169,9 +169,9 @@ public sealed class LinearAlgebraAnswerTests
     {
         var answer = await AnswerAsync(() => Eigen(null, Value("1", Vector(10, "2", "2")), Value("1/3", Vector(10, "1/3", "0.333333333333333")), RootOf("x ^ 5 - x - 1", Vector(10, "x ^ 2"))));
 
-        var stored = answer.ToJson([STORED, new() { Id = "r2" }]);
+        var stored = answer.ToJson([new(STORED), new(new() { Id = "r2" })]);
         var notStored = answer.ToJson([]);
-        var halfStored = answer.ToJson([null, new() { Id = "r2" }]);
+        var halfStored = answer.ToJson([CalculationResultReceipt.NotStored(NotStoredReason.NO_ROOM_LEFT), new(new() { Id = "r2" })]);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(stored["stored_result"]!.GetValue<string>(), Is.EqualTo("r1"));
@@ -193,7 +193,7 @@ public sealed class LinearAlgebraAnswerTests
             Assert.That(halfStored.ContainsKey("stored_result"), Is.False);
             Assert.That(halfStored["digits"]!.GetValue<int>(), Is.EqualTo(15));
             Assert.That(halfStored["eigenvalues"]![2]!["stored_result"]!.GetValue<string>(), Is.EqualTo("r2"));
-            Assert.That(halfStored["issues"]!.ToJsonString(), Is.EqualTo("""["The eigenvectors with a value could not be stored, so no ID names them."]"""));
+            Assert.That(halfStored["issues"]!.ToJsonString(), Is.EqualTo("""["The eigenvectors with a value were not stored, so no ID names them. The stored results of a chat take up at most 1 GB together, and this one takes up more than what is left. There is room again in a new chat, or once the user deleted answers which stored results."]"""));
         }
 
         static IEnumerable<string> KeysOf(JsonObject json, int position) => json["eigenvalues"]![position]!.AsObject().Select(property => property.Key);
@@ -207,7 +207,7 @@ public sealed class LinearAlgebraAnswerTests
     {
         var answer = await AnswerAsync(() => Eigen(null, RootOf("x ^ 5 - x - 1", Vector(5, new('1', 4_000))), Value("7", Vector(5, "a"))));
 
-        var stored = answer.ToJson([STORED, new() { Id = "r2" }]);
+        var stored = answer.ToJson([new(STORED), new(new() { Id = "r2" })]);
         var notStored = answer.ToJson([]);
         using (Assert.EnterMultipleScope())
         {

@@ -54,6 +54,11 @@ internal sealed class ResultPage(ReadResultRequest request)
     /// </summary>
     public bool IsShortened { get; private set; }
 
+    /// <summary>
+    /// Whether no further entry of the result makes a difference, so that the rest of the file need not be read. Only a call for all entries gets there, since any other one counts those which match.
+    /// </summary>
+    public bool IsDecided => request.Selection is ResultEntrySelection.ALL && this.NextPosition is not null;
+
     private bool TakesOutermostEntries => request.Selection is ResultEntrySelection.LARGEST or ResultEntrySelection.SMALLEST;
 
     private bool ComparesNumbers => request.Selection is not (ResultEntrySelection.ALL or ResultEntrySelection.TEXT);

@@ -256,7 +256,8 @@ public sealed class CalculationResultFileTests
     [Test]
     public async Task ATooLargeFileIsRefusedBeforeItIsRead()
     {
-        await File.WriteAllBytesAsync(this.FilePath, new byte[CalculationResultLimits.MAX_FILE_BYTES + 1]);
+        await using (var file = File.Create(this.FilePath))
+            file.SetLength(CalculationResultLimits.MAX_FILE_BYTES + 1);
 
         await this.AssertRefusedAsync(CalculationResultIssue.UNREADABLE);
     }
@@ -264,13 +265,16 @@ public sealed class CalculationResultFileTests
     [Test]
     public async Task AResultWhichIsTooLargeLeavesNoFileBehind()
     {
-        var row = new CalculationResultRow { Exact = [new string('1', 2_000)] };
-        var isWritten = await this.WriteAsync(VECTOR with { RowCount = 600 }, Enumerable.Repeat(row, 600));
+        await this.WriteAsync(VECTOR, VECTOR_ROWS);
+        var size = new FileInfo(this.FilePath).Length;
+        File.Delete(this.FilePath);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(isWritten, Is.False);
+            Assert.That(await this.WriteAsync(VECTOR, VECTOR_ROWS, size - 1), Is.False);
+            Assert.That(await this.WriteAsync(VECTOR, VECTOR_ROWS, 10), Is.False);
             Assert.That(Directory.GetFiles(this.folder), Is.Empty);
+            Assert.That(await this.WriteAsync(VECTOR, VECTOR_ROWS, size), Is.True);
         }
     }
 
@@ -278,7 +282,7 @@ public sealed class CalculationResultFileTests
     [TestCase(3)]
     public Task RowsWhichDoNotFitTheHeaderAreAMistakeOfTheCaller(int rowCount) => Assert.ThatAsync(() => this.WriteAsync(VECTOR with { RowCount = rowCount }, VECTOR_ROWS), Throws.InvalidOperationException);
 
-    private Task<bool> WriteAsync(CalculationResultHeader header, IEnumerable<CalculationResultRow> rows) => CalculationResultFile.WriteAsync(this.FilePath, header, rows, NullLogger.Instance, CancellationToken.None);
+    private Task<bool> WriteAsync(CalculationResultHeader header, IEnumerable<CalculationResultRow> rows, long maxBytes = CalculationResultLimits.MAX_FILE_BYTES) => CalculationResultFile.WriteAsync(this.FilePath, header, rows, maxBytes, NullLogger.Instance, CancellationToken.None);
 
     private Task WriteTextAsync(string text) => File.WriteAllTextAsync(this.FilePath, text);
 

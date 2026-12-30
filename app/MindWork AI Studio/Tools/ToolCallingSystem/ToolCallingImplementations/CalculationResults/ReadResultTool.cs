@@ -179,6 +179,9 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
                 rowNumber++;
                 for (var column = 1; column <= header.ColumnCount; column++)
                     page.Add(new(row, ++position, rowNumber, column));
+
+                if (page.IsDecided)
+                    break;
             }
 
             page.Complete();
