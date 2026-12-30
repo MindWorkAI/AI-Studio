@@ -1,7 +1,6 @@
 using AIStudio.Assistants.BeyondFactsLab;
 using AIStudio.Provider;
 using AIStudio.Settings;
-using AIStudio.Tools.Rust;
 
 using Microsoft.AspNetCore.Components;
 
@@ -55,25 +54,19 @@ public partial class SettingsDialogBeyondFactsLab : SettingsDialogBase
     /// </summary>
     private async Task OpenTestFolderAsync()
     {
-        OpenPathResponse response;
+        var directory = this.Store.PromptOverridesDirectory;
         try
         {
-            var directory = this.Store.PromptOverridesDirectory;
             Directory.CreateDirectory(directory);
-            response = await this.RustService.TryOpenPathInRuntimeFileManager(directory);
         }
         catch (Exception exception)
         {
-            this.Logger.LogWarning(exception, "Could not open the test folder of the BeyondFacts Lab.");
+            this.Logger.LogWarning(exception, "Could not create the test folder of the BeyondFacts Lab.");
             await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, T("Could not open the test folder.")));
             return;
         }
 
-        if (response.Success)
-            return;
-
-        var issue = string.IsNullOrWhiteSpace(response.Issue) ? T("Unknown error") : response.Issue;
-        await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, string.Format(T("Could not open the test folder: {0}"), issue)));
+        await this.RustService.ShowInFileManagerAsync(directory);
     }
 
     /// <summary>

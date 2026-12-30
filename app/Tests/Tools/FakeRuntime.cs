@@ -43,6 +43,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private readonly ConcurrentQueue<NameValueCollection> requestedSearches = new();
     private readonly ConcurrentQueue<PreparedAnswer> searchAnswers = new();
     private readonly ConcurrentQueue<string> computedTables = new();
+    private readonly ConcurrentQueue<string> shownPaths = new();
 
     /// <summary>
     /// The keys of the secrets the app asked the keyring for, in order, such as "tool::web_search::tavily.apiKey".
@@ -162,6 +163,22 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     /// </summary>
     public IReadOnlyList<string> ComputedTables => [..this.computedTables];
 
+    /// <summary>
+    /// The paths the app asked to show in the file manager, in order.
+    /// </summary>
+    public IReadOnlyList<string> ShownPaths => [..this.shownPaths];
+
+    /// <summary>
+    /// What the runtime answers when the app asks it to show a path in the file manager, in its wire format. The test
+    /// runtime opens nothing.
+    /// </summary>
+    public string FileManagerAnswer { get; set; } = """{"success":true,"issue":""}""";
+
+    /// <summary>
+    /// The status of the answer when the app asks to show a path in the file manager.
+    /// </summary>
+    public HttpStatusCode FileManagerStatus { get; set; } = HttpStatusCode.OK;
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var uri = request.RequestUri!;
@@ -210,6 +227,13 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
             case "/spreadsheet/formulas/compute":
                 this.computedTables.Enqueue(await request.Content!.ReadAsStringAsync(cancellationToken));
                 return this.ComputedFormulas is { } computedFormulas ? Answer(computedFormulas, "application/json") : new HttpResponseMessage(HttpStatusCode.NotFound);
+
+            case "/open/path":
+                using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))
+                {
+                    this.shownPaths.Enqueue(body.RootElement.GetProperty("path").GetString() ?? string.Empty);
+                    return new HttpResponseMessage(this.FileManagerStatus) { Content = new StringContent(this.FileManagerAnswer, Encoding.UTF8, "application/json") };
+                }
 
             case "/security/prompt-injection/sanitize":
                 using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))

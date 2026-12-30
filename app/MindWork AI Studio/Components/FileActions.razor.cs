@@ -169,7 +169,7 @@ public partial class FileActions : MSGComponentBase
 
     private async Task CopyPath() => await this.RustService.CopyText2Clipboard(this.Path);
 
-    private async Task ShowInFileManager() => await new SourceDocumentLocation(this.Path, null).ShowInFileManagerAsync(this.RustService);
+    private async Task ShowInFileManager() => await this.RustService.ShowInFileManagerAsync(this.Path);
 
     private async Task Open() => await new SourceDocumentLocation(this.Path, this.PageNumber).OpenAsync(this.RustService);
 }

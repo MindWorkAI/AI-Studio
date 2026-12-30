@@ -4,7 +4,6 @@ using AIStudio.Chat;
 using AIStudio.Dialogs;
 using AIStudio.Provider;
 using AIStudio.Tools.Imports;
-using AIStudio.Tools.Rust;
 
 using DialogOptions = AIStudio.Dialogs.DialogOptions;
 using ComponentKind = AIStudio.Tools.Components;
@@ -170,26 +169,7 @@ public partial class VisualBriefingAssistant
             return;
         }
 
-        OpenPathResponse response;
-        try
-        {
-            response = await this.RustService.TryOpenPathInRuntimeFileManager(path);
-        }
-        catch (Exception exception)
-        {
-            this.Logger.LogWarning(exception, "Could not open the visual briefing project folder. BriefingId={BriefingId}", this.selectedProject.BriefingId);
-            await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, T("Could not open the visual briefing project folder.")));
-            return;
-        }
-
-        if (response.Success)
-        {
-            await this.MessageBus.SendSuccess(new(AppIcons.FOLDER_OPEN, T("Opened the visual briefing project folder.")));
-            return;
-        }
-
-        var issue = string.IsNullOrWhiteSpace(response.Issue) ? T("Unknown error") : response.Issue;
-        await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, string.Format(T("Could not open the visual briefing project folder: {0}"), issue)));
+        await this.RustService.ShowInFileManagerAsync(path);
     }
 
     /// <summary>

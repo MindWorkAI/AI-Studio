@@ -128,6 +128,23 @@ public sealed partial class RustService
             new FileSaveResponse(true, string.Empty));
     }
 
+    /// <summary>
+    /// Opens the file manager of the system: at a file, which it selects there, or at a folder.
+    /// </summary>
+    /// <remarks>
+    /// The one way to the file manager for every place which names a file or a folder. When it does
+    /// not open, the user hears why through the message bus, the same way everywhere. When it does,
+    /// nothing is reported, since the user sees it. For a path which is gone, the runtime opens the
+    /// folder it was in, as long as that one is there.
+    /// </remarks>
+    /// <param name="path">The full path of the file or the folder.</param>
+    public async Task ShowInFileManagerAsync(string path)
+    {
+        var response = await this.TryOpenPathInRuntimeFileManager(path);
+        if (!response.Success)
+            await MessageBus.INSTANCE.SendError(new(AppIcons.FOLDER_OPEN, string.Format(TB("Could not open the file manager: {0}"), response.Issue)));
+    }
+
     public async Task<OpenPathResponse> TryOpenPathInRuntimeFileManager(string path)
     {
         HttpResponseMessage result;
@@ -135,14 +152,9 @@ public sealed partial class RustService
         {
             result = await this.http.PostAsJsonAsync("/open/path", new OpenPathRequest(path), JSON_OPTIONS);
         }
-        catch (HttpRequestException e)
+        catch (Exception e)
         {
             this.logger!.LogWarning(e, "Failed to reach the Rust runtime file manager endpoint.");
-            return new OpenPathResponse(false, TB("The runtime file manager endpoint is not available."));
-        }
-        catch (TaskCanceledException e)
-        {
-            this.logger!.LogWarning(e, "Timed out while reaching the Rust runtime file manager endpoint.");
             return new OpenPathResponse(false, TB("The runtime file manager endpoint is not available."));
         }
 
