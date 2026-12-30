@@ -47,6 +47,21 @@ public static class MathSolutions
         .Select(group => group.First().Indices.Reverse().Aggregate<SolutionIndex, Entity>(new Entity.Set.FiniteSet(group.Select(member => member.Value)), (body, index) => new Entity.Set.IndexedUnionf(index.Variable, index.Over, body)))
         .Aggregate((Entity?)null, (all, part) => all is null ? part : new Entity.Set.Unionf(all, part)) ?? Entity.Set.Empty;
 
+    /// <summary>
+    /// Adds all roots of a polynomial to a set of solutions.
+    /// </summary>
+    /// <param name="solutions">The set of the other solutions.</param>
+    /// <param name="variable">The variable of the polynomial.</param>
+    /// <param name="polynomial">The polynomial.</param>
+    /// <param name="condition">Where the roots are solutions, or null when they always are.</param>
+    /// <returns>The set, whose new part names the polynomial, e.g., { x : x ^ 5 - x - 1 = 0 }.</returns>
+    public static Entity WithRoots(Entity solutions, Entity.Variable variable, Entity polynomial, Entity? condition)
+    {
+        var statement = new Entity.Equalsf(polynomial, 0);
+        var roots = new Entity.Set.ConditionalSet(variable, condition is null ? statement : new Entity.Andf(statement, condition));
+        return solutions.Equals(Entity.Set.Empty) ? roots : new Entity.Set.Unionf(solutions, roots);
+    }
+
     private static bool Collect(Entity part, IReadOnlyList<SolutionIndex> indices, List<SolutionMember> members)
     {
         switch (part)

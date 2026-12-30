@@ -78,12 +78,7 @@ internal sealed class EquationSystemAnswer(EquationSystem system, SystemSolution
         var json = new JsonObject { ["values"] = this.WriteValues(solution.Values) };
         if (solution.Roots is { } roots)
         {
-            json["values"]![roots.Unknown.Name] = new JsonObject
-            {
-                ["root_of"] = MathFormatting.ToText(roots.Polynomial, "A polynomial of the solutions"),
-                ["root_of_latex"] = MathFormatting.ToLatex(roots.Polynomial, "The LaTeX of a polynomial of the solutions"),
-            };
-
+            json["values"]![roots.Unknown.Name] = SolutionWriter.WriteRootOf(roots.Polynomial);
             if (roots.Numbers.Count > 0 && this.WriteDecimals(roots, number) is { } decimals)
                 json["decimals"] = decimals;
         }

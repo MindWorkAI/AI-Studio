@@ -377,9 +377,89 @@ public sealed class ComputeSymbolicallyToolTests
         {
             Assert.That(mixedBases["complete"]!.GetValue<bool>(), Is.True);
             Assert.That(Text(mixedBases, "verification"), Is.EqualTo("passed"));
-            Assert.That(quintic["complete"]!.GetValue<bool>(), Is.False);
+            Assert.That(quintic["complete"]!.GetValue<bool>(), Is.True);
+            Assert.That(RealDecimals(Member(quintic, 0)), Is.EqualTo(["0.881616566589866"]));
         }
     }
+
+    [Test]
+    public async Task GivesDecimalsForRootsWithoutAFormula()
+    {
+        var json = await Compute(SymbolicOperation.SOLVE, "x^5 + 3*x + 1 = 0");
+        var roots = json["solutions"]!.AsArray().Single()!.AsObject();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(json, "result"), Is.EqualTo("{ x : x ^ 5 + 3 * x + 1 = 0 }"));
+            Assert.That(json["complete"]!.GetValue<bool>(), Is.True);
+            Assert.That(Text(json, "verification"), Is.EqualTo("proved"));
+            Assert.That(Issues(json), Is.Empty);
+            Assert.That(roots.Select(property => property.Key), Is.EqualTo(["root_of", "root_of_latex", "decimals"]));
+            Assert.That(Text(roots, "root_of"), Is.EqualTo("x ^ 5 + 3 * x + 1"));
+            Assert.That(Text(roots, "root_of_latex"), Is.EqualTo("{x}^{5}+3 x+1"));
+            Assert.That(roots["decimals"]!.AsArray().Select(root => root!.GetValue<string>()), Is.EqualTo([
+                "-0.839072433066608 - 0.943851550132862i",
+                "-0.839072433066608 + 0.943851550132862i",
+                "-0.331989029584509",
+                "1.00506694785886 - 0.937259156692892i",
+                "1.00506694785886 + 0.937259156692892i",
+            ]));
+        }
+    }
+
+    /// <summary>
+    /// The solutions with a value come first, each with an entry of its own.
+    /// </summary>
+    [TestCase("x*(x^5 + 3*x + 1) = 0", "{ 0 } \\/ { x : x ^ 5 + 3 * x + 1 = 0 }", "0")]
+    [TestCase("(x - a)*(x^5 + 3*x + 1) = 0", "{ a } \\/ { x : x ^ 5 + 3 * x + 1 = 0 }", "a")]
+    [TestCase("(x^2 - 2)*(x^5 + 3*x + 1)^2 = 0", "{ -sqrt(2), sqrt(2) } \\/ { x : x ^ 5 + 3 * x + 1 = 0 }", "-sqrt(2)", "sqrt(2)")]
+    [TestCase("(x^5 + 3*x + 1)/(x - 1) = 0", "{ x : x ^ 5 + 3 * x + 1 = 0 }")]
+    [TestCase("(x^5 + 3*x + 1)*(x - 1)/(x - 1) = 0", "{ x : x ^ 5 + 3 * x + 1 = 0 }")]
+    public async Task SeparatesRootsWithoutAFormulaFromTheOthers(string equation, string result, params string[] values)
+    {
+        var json = await Compute(SymbolicOperation.SOLVE, equation, "x");
+        var solutions = json["solutions"]!.AsArray();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(json, "result"), Is.EqualTo(result));
+            Assert.That(json["complete"]!.GetValue<bool>(), Is.True);
+            Assert.That(solutions.SkipLast(1).Select(solution => solution!["value"]!.GetValue<string>()), Is.EqualTo(values));
+            Assert.That(RealDecimals(solutions[^1]!), Is.EqualTo(["-0.331989029584509"]));
+        }
+    }
+
+    [Test]
+    public async Task SaysWhereRootsWithoutAFormulaAreTheSolutions()
+    {
+        var json = await Compute(SymbolicOperation.SOLVE, "a*(x^5 + 3*x + 1) = 0", "x");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(json, "condition"), Is.EqualTo("not a = 0"));
+            Assert.That(RealDecimals(Member(json, 0)), Is.EqualTo(["-0.331989029584509"]));
+            Assert.That(Issues(json), Is.EqualTo(["For values which violate the condition, there can be no solution, or further ones."]));
+        }
+    }
+
+    /// <summary>
+    /// The answer to an equation whose solutions have formulas is the same as ever.
+    /// </summary>
+    [TestCase("x^2 = 2", "{ sqrt(2), -sqrt(2) }", 2)]
+    [TestCase("x^4 - 5*x^2 + 6 = 0", null, 4)]
+    [TestCase("x^12 - 3*x^6 + 1 = 0", null, 12)]
+    public async Task PrefersFormulas(string equation, string? result, int solutions)
+    {
+        var json = await Compute(SymbolicOperation.SOLVE, equation);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json["solutions"]!.AsArray().Count(solution => solution!["value"] is not null), Is.EqualTo(solutions));
+            if (result is not null)
+                Assert.That(Text(json, "result"), Is.EqualTo(result));
+        }
+    }
+
+    /// <summary>
+    /// The decimals of the real roots of a polynomial without a formula.
+    /// </summary>
+    private static IEnumerable<string> RealDecimals(JsonNode solution) => solution["decimals"]!.AsArray().Select(root => root!.GetValue<string>()).Where(root => !root.EndsWith('i'));
 
     [Test]
     public async Task TakesFamiliesOfSolutionsApart()
@@ -517,13 +597,21 @@ public sealed class ComputeSymbolicallyToolTests
     [Test]
     public async Task SaysWhenThereIsNoSolutionInClosedForm()
     {
-        var quintic = await Compute(SymbolicOperation.SOLVE, "x^5 + 3*x + 1 = 0");
+        var withVariable = await Compute(SymbolicOperation.SOLVE, "x^5 + a*x + 1 = 0", "x");
+        var tooLarge = await Compute(SymbolicOperation.SOLVE, "x^101 - x - 1 = 0");
+        var withFunction = await Compute(SymbolicOperation.SOLVE, "e^x = 3*x");
         var none = await Compute(SymbolicOperation.SOLVE, "x + 1 = x");
         var inequality = await Compute(SymbolicOperation.SOLVE, "x^2 < 4");
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(quintic["complete"]!.GetValue<bool>(), Is.False, "Without Newton's method, there are no approximate roots.");
-            Assert.That(Text(quintic, "verification"), Is.EqualTo("not_possible"));
+            foreach (var json in new[] { withVariable, tooLarge, withFunction })
+            {
+                Assert.That(json["complete"]!.GetValue<bool>(), Is.False, Text(json, "expression"));
+                Assert.That(json.ContainsKey("solutions"), Is.False, Text(json, "expression"));
+                Assert.That(Text(json, "verification"), Is.EqualTo("not_possible"), Text(json, "expression"));
+                Assert.That(Issues(json), Is.EqualTo(["The tool found no solution in closed form; the result restates the equation as a set."]), Text(json, "expression"));
+            }
+
             Assert.That(none["solutions"]!.AsArray(), Is.Empty);
             Assert.That(Issues(none), Has.Member("There is no solution."));
             Assert.That(Text(inequality, "result"), Is.EqualTo("(-2; 2)"));
