@@ -31,7 +31,7 @@ internal static class WebPageFormulas
                 Replace(node, formula);
 
         foreach (var math in root.Descendants("math").ToList())
-            if (MathElementReader.Read(math) is { } formula)
+            if ((MathElementReader.Read(math) ?? MathMlConverter.Convert(math)) is { } formula)
                 Replace(math, formula);
     }
 

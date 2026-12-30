@@ -64,7 +64,41 @@ public sealed class WebPageFormulasTests
         Assert.That(ExtractMarkdown($"""<p>One <span style="display: none">{MathWith("x_1")}</span>two</p>"""), Is.EqualTo("One two"));
 
     /// <summary>
-    /// Whatever stands where the LaTeX should be, the page still arrives.
+    /// Some pages, such as those of Wikibooks and Wikiversity, send nothing but MathML.
+    /// </summary>
+    [TestCase("""<mrow data-mjx-texclass="ORD"><mstyle displaystyle="true" scriptlevel="0"><mi>a</mi><msup><mi>x</mi><mrow data-mjx-texclass="ORD"><mn>2</mn></mrow></msup><mo stretchy="false">+</mo><mi>c</mi><mo stretchy="false">=</mo><mn>0</mn></mstyle></mrow>""", "ax^2+c=0", TestName = "{m}(Wikiversity)")]
+    [TestCase("<mfrac><mrow><mo>−</mo><mi>b</mi><mo>±</mo><msqrt><mn>5</mn></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac>", @"\frac{-b\pm\sqrt{5}}{2a}", TestName = "{m}(a fraction)")]
+    [TestCase("""<mo>(</mo><mfrac linethickness="0px"><mi>n</mi><mi>k</mi></mfrac><mo>)</mo>""", @"(\begin{matrix}n \\ k\end{matrix})", TestName = "{m}(a binomial coefficient)")]
+    [TestCase("<mtext>5% von $3 für 日本</mtext><mo>%</mo>", @"\text{5\% von \$3 für 日本}\%", TestName = "{m}(signs within a text)")]
+    [TestCase("""<semantics><mi>x</mi><annotation>one</annotation><annotation-xml encoding="MathML-Content"><ci>two</ci></annotation-xml></semantics>""", "x", TestName = "{m}(annotations)")]
+    [TestCase("""<mi data-formula="y">x</mi>""", "x", TestName = "{m}(an attribute)")]
+    public void MathMlBecomesLatex(string content, string expected)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ExtractMarkdown($"<p>One <math>{content}</math> two</p>"), Is.EqualTo($"One ${expected}$ two"));
+            Assert.That(ExtractMarkdown($"""<p>One</p><math display="block">{content}</math>"""), Is.EqualTo($"One\n\n$${expected}$$"));
+        }
+    }
+
+    /// <summary>
+    /// The text of an element which cannot be converted arrives all the same, without what a reader does not see.
+    /// </summary>
+    [Test]
+    public void WhatIsNoFormulaKeepsItsText()
+    {
+        const int LEVELS = 201;
+        var nested = $"{string.Concat(Enumerable.Repeat("<msqrt>", LEVELS))}<mi>日本</mi>{string.Concat(Enumerable.Repeat("</msqrt>", LEVELS))}";
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ExtractMarkdown("<p>One</p><div><math><semantics><p>Größe</p><mi>x</mi><annotation>secret</annotation></semantics></math></div>"), Does.Contain("Größe").And.Contain("x").And.Not.Contain("secret"));
+            Assert.That(ExtractMarkdown($"<p>One <math>{nested}</math> two</p>"), Is.EqualTo("One 日本 two"));
+            Assert.That(ExtractMarkdown("<p>One <math></math>two</p>"), Is.EqualTo("One two"));
+        }
+    }
+
+    /// <summary>
+    /// Whatever stands where the LaTeX should be, the MathML still arrives.
     /// </summary>
     [TestCase("not JSON", TestName = "{m}(no JSON)")]
     [TestCase("[1]", TestName = "{m}(an array)")]
@@ -72,15 +106,15 @@ public sealed class WebPageFormulasTests
     [TestCase("""{"body": {"extsrc": " "}}""", TestName = "{m}(an empty source)")]
     [TestCase("""{"body": {"extsrc": "\ud800"}}""", TestName = "{m}(half of a character)")]
     [TestCase("""{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":{"a":1}}}}}}}},"body":{"extsrc":"x_1"}}""", TestName = "{m}(too deep)")]
-    public void BrokenDataOfMediaWikiMakesNoFormula(string data) =>
-        Assert.That(ExtractMarkdown($"<p>One <math data-mw='{data}'><mi>y</mi></math> two</p>"), Is.EqualTo("One y two"));
+    public void BrokenDataOfMediaWikiIsPassedOver(string data) =>
+        Assert.That(ExtractMarkdown($"<p>One <math data-mw='{data}'><mi>y</mi></math> two</p>"), Is.EqualTo("One $y$ two"));
 
     /// <summary>
     /// Some publishers describe a formula in words where LaTeXML writes LaTeX.
     /// </summary>
     [Test]
-    public void ASentenceAboutAFormulaIsNone() =>
-        Assert.That(ExtractMarkdown("""<p>One <math alttext="the square of c"><mi>c</mi></math> two</p>"""), Is.EqualTo("One c two"));
+    public void ASentenceAboutAFormulaIsPassedOver() =>
+        Assert.That(ExtractMarkdown("""<p>One <math alttext="the square of c"><mi>c</mi></math> two</p>"""), Is.EqualTo("One $c$ two"));
 
     /// <summary>
     /// The LaTeX has to stay one formula, whatever it holds.
