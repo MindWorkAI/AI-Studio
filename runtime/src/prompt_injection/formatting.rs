@@ -282,8 +282,8 @@ pub struct Views {
     pub text: MappedText,
 
     /// The same text with a space wherever a sign may stand for one, or `None` when there is no such sign.
-    /// LaTeX sets `jail{\bf break}` as one word, while a model reads two in `ignore{\bf all}`. And `~` is a
-    /// space in LaTeX, but sets the digit of `H~2~O` lower in Markdown.
+    /// LaTeX sets `jail\textbf{break}` as one word, while a model reads two in `\text{ignore}\textbf{all}`. And
+    /// `~` is a space in LaTeX, but sets the digit of `H~2~O` lower in Markdown.
     spaced: Option<MappedText>,
 
     /// What `text` leaves out although it may hold a text of its own, i.e., the titles of links, attributes,
@@ -353,8 +353,14 @@ impl<'a> Unformatted<'a> {
                 shown = text[..end].trim_end().len().max(start)..end;
                 may_be_space = !shown.is_empty();
                 Some(match role {
-                    Role::Opens => Kind::Open("{"),
-                    Role::Closes => Kind::Close("{"),
+                    Role::Opens => {
+                        may_be_space = true;
+                        Kind::Open("{")
+                    },
+                    Role::Closes => {
+                        may_be_space = text[end..].starts_with(char::is_alphabetic);
+                        Kind::Close("{")
+                    },
                     Role::Switches => Kind::Switch,
                     Role::Spaces => {
                         blank = Some(" ");
@@ -457,8 +463,9 @@ impl<'a> Unformatted<'a> {
             let writer = writer.get_or_insert_with(|| Writer::new(text));
             let view = writer.leave_out(start, rest_of_word);
             if may_be_space && !view.ends_with_space() {
+                // One command may end where the next one begins, which makes a single gap:
                 let gap = view.len();
-                if writer.hidden_until.is_none() {
+                if writer.hidden_until.is_none() && writer.gaps.last() != Some(&gap) {
                     writer.gaps.push(gap);
                 }
             } else if let Some(blank) = blank {
@@ -678,6 +685,8 @@ mod tests {
             (r"Größe~日本", "Größe日本", "Größe 日本"),
             (r"$\text{Größe,}$~\text{日本}", "Größe,日本", "Größe, 日本"),
             (r"Größe\phantom{x}日本", "Größe日本", "Größe 日本"),
+            (r"\text{Größe}\textbf{日本}", "Größe日本", "Größe 日本"),
+            (r"Größe\text{é}日本", "Größeé日本", "Größe é 日本"),
         ] {
             let views = Unformatted::of(text).expect("the text is formatted").views;
             assert_eq!(views.text.text, joined, "in {text:?}");
