@@ -227,6 +227,42 @@ public sealed class ComputeSymbolicallyToolTests
         }
     }
 
+    /// <summary>
+    /// A power of zero is 1 wherever its base is not 0, and 0^0 has no value.
+    /// </summary>
+    [TestCase("x^0 = 1", "{ p_1 provided not p_1 = 0 }", "passed")]
+    [TestCase("x^0 + x = 1", "{  }", "not_possible", Description = "There is no solution to check.")]
+    [TestCase("x^0 + x = 3", "{ 2 }", "proved")]
+    [TestCase("x^(1 - 1) + x = 1", "{  }", "not_possible")]
+    [TestCase("x^2 - 3*x + 2*x^0 = 0", "{ 1, 2 }", "proved")]
+    [TestCase("sin(x)*x^0 = 0", "union({ 2 * pi * n provided not n = 0, pi + 2 * pi * n }, n in ZZ)", "passed")]
+    [TestCase("x^0*e^x = 1", "union({ 2 * i * pi * n provided not n = 0 }, n in ZZ)", "passed")]
+    public async Task SolvesAnEquationWithAPowerOfZero(string equation, string expected, string verification)
+    {
+        var result = await Compute(SymbolicOperation.SOLVE, equation, "x");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(result, "result"), Is.EqualTo(expected));
+            Assert.That(result["complete"]!.GetValue<bool>(), Is.True);
+            Assert.That(Text(result, "verification"), Is.EqualTo(verification));
+        }
+    }
+
+    /// <summary>
+    /// A power of zero is no function, so a polynomial without a formula for its roots still gets its decimals.
+    /// </summary>
+    [Test]
+    public async Task SolvesAPolynomialWithAPowerOfZero()
+    {
+        var result = await Compute(SymbolicOperation.SOLVE, "x^5 + 3*x + x^0 = 0");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(Member(result, 0).AsObject(), "root_of"), Is.EqualTo("x ^ 5 + 3 * x + 1"));
+            Assert.That(Member(result, 0)["decimals"]!.AsArray(), Has.Count.EqualTo(5));
+            Assert.That(result["complete"]!.GetValue<bool>(), Is.True);
+        }
+    }
+
     [Test]
     public async Task NamesTheConditionOfASolutionApart()
     {

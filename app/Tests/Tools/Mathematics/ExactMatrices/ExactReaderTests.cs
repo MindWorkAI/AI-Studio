@@ -127,6 +127,7 @@ public sealed class ExactReaderTests
     [TestCase("1/(sqrt(2)*sqrt(3) - sqrt(6) + t - t)", "divides by 0")]
     [TestCase("1/(sin(t)^2 + cos(t)^2 - 1)", "divides by 0")]
     [TestCase("(t - t)^(-1)", "divides by 0")]
+    [TestCase("(t - t)^0", "'(t - t) ^ 0' has no value, since 0^0 has none.")]
     [TestCase("t^10001", "too large an exponent")]
     [TestCase("(1234567890123*t)^9000", "digits as an exact number")]
     public void RefusesWhatHasNoValueOrIsTooLarge(string expression, string message) => Assert.That(async () => await this.ReadAndWrite(expression), Throws.TypeOf<MathComputationException>().With.Message.Contains(message));
@@ -134,10 +135,10 @@ public sealed class ExactReaderTests
     [Test]
     public async Task RemembersTheDivisorsWithVariables()
     {
-        foreach (var expression in new[] { "1/(t - 1)", "3/(2 - 2*t)", "1/sqrt(2)", "t^(-2)", "1/(1 + pi)", "1/sin(t)" })
+        foreach (var expression in new[] { "1/(t - 1)", "3/(2 - 2*t)", "1/sqrt(2)", "t^(-2)", "1/(1 + pi)", "1/sin(t)", "(t + 2)^0" })
             await this.ReadAndWrite(expression);
 
-        Assert.That(this.reader.Divisors.Select(divisor => this.writer.Write(divisor).ToString()), Is.EqualTo(new[] { "t - 1", "t", "sin(t)" }));
+        Assert.That(this.reader.Divisors.Select(divisor => this.writer.Write(divisor).ToString()), Is.EqualTo(new[] { "t - 1", "t", "sin(t)", "t + 2" }));
     }
 
     [TestCase("sqrt(2)*sqrt(3) - sqrt(6)", true)]

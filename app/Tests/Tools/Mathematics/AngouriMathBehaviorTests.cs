@@ -479,6 +479,20 @@ public sealed class AngouriMathBehaviorTests
         }
     }
 
+    /// <summary>
+    /// SingleEquationSolver therefore comes first only for equations with functions.
+    /// </summary>
+    [Test]
+    public void SolveKnowsThatZeroToThePowerOfZeroHasNoValue()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Parse("x^0 = 1").Solve(X).ToString(), Is.EqualTo("{ x : not x = 0 and x in CC }"));
+            Assert.That(Parse("x^0 + x = 1").Solve(X).ToString(), Is.EqualTo("{  }"), "Only 0 would solve x = 0.");
+            Assert.That(Parse("x^2 = x*x^0").Solve(X).ToString(), Is.EqualTo("{ 1 }"));
+        }
+    }
+
     [Test]
     public void WithoutNewtonSolveAnswersOnlyInClosedForm()
     {

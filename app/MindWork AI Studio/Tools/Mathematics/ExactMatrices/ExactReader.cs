@@ -123,7 +123,11 @@ public sealed class ExactReader(ExactRing ring, ExactFractions fractions, ExactW
             throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"'{Show(power)}' has too large an exponent: in an entry of a matrix, it is a fraction of integers up to {MathLimits.MAX_MATRIX_ENTRY_EXPONENT:N0}."));
 
         var value = denominator.IsOne ? this.Read(powerBase) : this.RootOf(this.Read(powerBase), (int)denominator);
-        if (numerator.Sign < 0)
+        if (numerator.IsZero && zeroTest.IsZero(value.Numerator))
+            throw new MathComputationException($"'{Show(power)}' has no value, since 0^0 has none.");
+
+        // A power whose exponent is 0 is 1, but it needs a base other than 0 as well:
+        if (numerator.Sign <= 0)
             this.AsDivisor(value, power);
 
         // Each coefficient of the power stays below the power of the sum of all coefficients:

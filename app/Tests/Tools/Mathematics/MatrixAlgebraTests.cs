@@ -274,6 +274,20 @@ public sealed class MatrixAlgebraTests
         }
     }
 
+    /// <summary>
+    /// A power of zero is 1, but 0^0 has no value.
+    /// </summary>
+    [Test]
+    public async Task NamesTheBaseOfAPowerOfZeroAsCondition()
+    {
+        var result = await this.Compute((algebra, matrices) => algebra.Transpose(matrices[0]), "t^0;2|3;4");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Text, Is.EqualTo("[[1, 3], [2, 4]]"));
+            Assert.That(result.Condition?.Stringize(), Is.EqualTo("not t = 0"));
+        }
+    }
+
     [Test]
     public async Task RefusesMatricesBeyondTheLimitOfTheirEntries()
     {

@@ -64,6 +64,29 @@ public sealed class SolveSystemWithFunctionsTests
         }
     }
 
+    /// <summary>
+    /// A power of zero is 1 wherever its base is not 0, and 0^0 has no value.
+    /// </summary>
+    [TestCase("x^0 = 1", "x", "x = p_1, not p_1 = 0")]
+    [TestCase("sin(x)^0 = 1", "x", "x = p_1, not sin(p_1) = 0")]
+    [TestCase("x^0 = 2", "x")]
+    [TestCase("x^0 + x = 3", "x", "x = 2")]
+    [TestCase("x^0 + x = 1", "x", Description = "Only 0 would solve x = 0, and has no value here.")]
+    [TestCase("x^2 = x*x^0", "x", "x = 1")]
+    [TestCase("(x - 1)^0 * (x^2 - 1) = 0", "x", "x = -1")]
+    [TestCase("x^0 + y = 3 and x*y = 4", "x y", "x = 2, y = 2")]
+    [TestCase("(x - y)^0 = 1 and x + y = 2", "x y", "x = p_1, y = 2 - p_1, not p_1 - 1 = 0")]
+    [TestCase("sin(x)^0 + y = 2 and y = x", "x y", "x = 1, y = 1")]
+    public async Task TakesAPowerOfZeroForOne(string equations, string variables, params string[] expected)
+    {
+        var result = await Solve(equations, variables.Split(' '));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Solutions(result), Is.EqualTo(expected));
+            Assert.That(IsComplete(result), Is.True);
+        }
+    }
+
     [TestCase("sin(x)^2 + cos(x)^2 = 1", "x", "x = p_1", "proved")]
     [TestCase("tan(x) = tan(x)", "x", "x = p_1, not cos(p_1) = 0", "proved")]
     [TestCase("tan(x)*cos(x) = sin(x)", "x", "x = p_1, not cos(p_1) = 0", "passed")]
