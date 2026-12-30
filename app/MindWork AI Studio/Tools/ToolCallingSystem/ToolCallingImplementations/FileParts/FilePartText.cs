@@ -3,10 +3,10 @@ using System.Text;
 
 using AIStudio.Tools.FileReading;
 
-namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 /// <summary>
-/// Writes the content of a part of a file as the model reads it in a result of Read File, and keeps a part within a
+/// Writes the content of a part of a file as the model reads it in the result of a tool, and keeps a part within a
 /// number of characters.
 /// </summary>
 /// <remarks>
@@ -102,7 +102,7 @@ internal static class FilePartText
     /// <param name="facts">The facts about the file, with the unit of the part.</param>
     /// <param name="segments">The segments of the part, in order.</param>
     /// <param name="request">The part as it was asked for.</param>
-    /// <param name="maxCharacters">How many characters the content and the formulas may take together, as Write and FileFormulasDescription put them.</param>
+    /// <param name="maxCharacters">How many characters the content and the formulas may take together, as Write and FilePartFormulas put them.</param>
     /// <param name="formulas">The formulas behind the rows of the part, or null when it has none.</param>
     /// <returns>What was kept, and the request for the rest.</returns>
     public static KeptFilePart KeepWithin(FileFacts facts, IReadOnlyList<FilePartSegment> segments, FilePartRequest request, int maxCharacters, FileFormulas? formulas = null)
@@ -160,7 +160,7 @@ internal static class FilePartText
 
         return new KeptFilePart(kept, RestFrom(facts, segments, firstLineCount, keptCharacters, request), false, keptFormulas);
 
-        int LengthOf(IReadOnlyList<FilePartSegment> measured, FileFormulas? measuredFormulas) => Write(facts, measured, request).Length + FileFormulasDescription.Write(measuredFormulas).Length;
+        int LengthOf(IReadOnlyList<FilePartSegment> measured, FileFormulas? measuredFormulas) => Write(facts, measured, request).Length + FilePartFormulas.Write(measuredFormulas).Length;
 
         // Only the segments of a workbook, which all have a row, come with formulas:
         FileFormulas? FormulasInFrontOf(int index) => segments[index].Unit is { } unit ? formulas?.InFrontOf(facts.SheetNames, segments[index].SheetName, unit) : formulas;

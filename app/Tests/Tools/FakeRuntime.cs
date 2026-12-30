@@ -102,6 +102,12 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public string? FormulasOfPart { get; set; }
 
     /// <summary>
+    /// The errors which the runtime reports with each part of a text file or of pages, in its wire format, see
+    /// ContentStreamErrorDetails: a page it could not read, a notice about the file, or why it read nothing.
+    /// </summary>
+    public IReadOnlyList<string> ErrorsOfPart { get; set; } = [];
+
+    /// <summary>
     /// How many formulas each sheet of every workbook holds, null for a sheet which the runtime cannot look through, or
     /// null when no file is a workbook. The test runtime sends them when the app asks to count formulas.
     /// </summary>
@@ -372,6 +378,9 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
         int? resumeUnit = null;
 
         AppendEvent(string.Empty, new { Facts = new { format = this.PageBreak is null ? "text" : "onenote", unit = this.PageBreak is null ? "line" : "page", unit_count = this.PageBreak is null ? (int?)null : units.Length, sheet_names = (string[]?)null } });
+        foreach (var error in this.ErrorsOfPart)
+            AppendEvent(string.Empty, new { Error = JsonNode.Parse(error) });
+
         if (from > units.Length)
         {
             AppendEvent(string.Empty, new { Error = new { code = "RANGE_OUT_OF_BOUNDS", message = "The part starts behind the end of the file.", page_number = (int?)null, detected_format = (string?)null } });

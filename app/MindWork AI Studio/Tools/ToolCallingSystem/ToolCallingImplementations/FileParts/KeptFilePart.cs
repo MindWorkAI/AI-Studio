@@ -1,6 +1,6 @@
 using AIStudio.Tools.FileReading;
 
-namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 /// <summary>
 /// What of a part of a file fits into the room for it, see FilePartText.KeepWithin.

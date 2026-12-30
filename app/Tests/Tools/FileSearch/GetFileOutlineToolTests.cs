@@ -12,6 +12,7 @@ using AIStudio.Tools.FileReading;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -270,17 +271,29 @@ public sealed class GetFileOutlineToolTests
     }
 
     [Test]
+    public void AWholeResultHoldsItsFieldsInOrder()
+    {
+        var outline = Outline("csv", "line", 56_800, [new FileOutlineEntry { Title = "Kapitel ä 日本", Level = 2, FirstUnit = 3, LastUnit = 9 }, new FileOutlineEntry { Title = string.Empty, Level = 1 }]);
+        outline.FirstLine = "name;city";
+        outline.HasMore = true;
+
+        var json = GetFileOutlineTool.DescribeResult("~/Daten.txt", outline, 2, true);
+
+        Assert.That(json.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS), Is.EqualTo("""{"path":"~/Daten.txt","format":"csv","unit":"line","line_count":56800,"first_line":"name;city","entries":[{"title":"Kapitel ä 日本","level":2,"from":3,"to":9},{"level":1}],"page":2,"has_more":true,"issues":["The content of the file does not match its extension. It was read as csv."]}"""));
+    }
+
+    [Test]
     public void ALongTitleIsShortenedWithoutSplittingACharacter()
     {
-        var plain = new string('a', GetFileOutlineTool.MAX_TITLE_CHARACTERS + 50);
-        var withEmoji = new string('b', GetFileOutlineTool.MAX_TITLE_CHARACTERS - 2) + "😀" + new string('c', 20);
-        var fitting = new string('d', GetFileOutlineTool.MAX_TITLE_CHARACTERS);
+        var plain = new string('a', FileOutlineJson.MAX_TITLE_CHARACTERS + 50);
+        var withEmoji = new string('b', FileOutlineJson.MAX_TITLE_CHARACTERS - 2) + "😀" + new string('c', 20);
+        var fitting = new string('d', FileOutlineJson.MAX_TITLE_CHARACTERS);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(GetFileOutlineTool.Shortened(plain), Is.EqualTo(new string('a', GetFileOutlineTool.MAX_TITLE_CHARACTERS - 1) + "…"));
-            Assert.That(GetFileOutlineTool.Shortened(withEmoji), Is.EqualTo(new string('b', GetFileOutlineTool.MAX_TITLE_CHARACTERS - 2) + "…"), "The emoji would lose half of itself.");
-            Assert.That(GetFileOutlineTool.Shortened(fitting), Is.EqualTo(fitting));
+            Assert.That(FileOutlineJson.Shortened(plain), Is.EqualTo(new string('a', FileOutlineJson.MAX_TITLE_CHARACTERS - 1) + "…"));
+            Assert.That(FileOutlineJson.Shortened(withEmoji), Is.EqualTo(new string('b', FileOutlineJson.MAX_TITLE_CHARACTERS - 2) + "…"), "The emoji would lose half of itself.");
+            Assert.That(FileOutlineJson.Shortened(fitting), Is.EqualTo(fitting));
         }
     }
 

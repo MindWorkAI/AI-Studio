@@ -12,7 +12,7 @@ using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Tools.ToolCallingSystem;

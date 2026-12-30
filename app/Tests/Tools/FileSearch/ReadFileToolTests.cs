@@ -9,12 +9,14 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
+using AIStudio.Tools.FileReading;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 
@@ -410,6 +412,109 @@ public sealed class ReadFileToolTests
         var exception = await Assert.ThrowsAsync<ArgumentException>(async () => await this.ReadAsync($$"""{"path":"{{FOLDER}}/Kurz.txt","from":10}"""));
 
         Assert.That(exception!.Message, Is.EqualTo("Argument 'from' lies behind the end of the file, whose last line is 3."));
+    }
+
+    [Test]
+    public async Task AWholeResultForAWorkbookHoldsItsFieldsInOrder()
+    {
+        this.runtime.SheetHeading = "### ";
+        this.runtime.FormulasOfPart = """{"sheets":[{"sheet_name":"Q1 ä","first_column":"A","formulas":[{"column":"B","first_row":2,"last_row":2,"formula":"=A2*Zins"}],"has_hidden":true,"incomplete_row":null}],"names":[{"name":"Zins","target":"Inputs!$B$2"}]}""";
+        await this.WriteFileAsync("Mappe.xlsx", "### Q1 ä\nname;sum\nAda;1\n### Q2 日本\nname;sum\nBob;2");
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","sheet":"Q1 ä"}""");
+
+        Assert.That(result.ToModelContent().Normalize(), Is.EqualTo("""{"path":"Projekte ä ß 日本/Mappe.xlsx","format":"xlsx","unit":"row","sheets":["Q1 ä","Q2 日本"],"read":[{"sheet":"Q1 ä","from":1,"to":2}],"content":"## Sheet 'Q1 ä'\n\n```csv\n1: name;sum\n2: Ada;1\n```","formulas":{"sheets":[{"sheet":"Q1 ä","first_column":"A","formulas":[{"cells":"B2","formula":"=A2*Zins"}]}],"names":[{"name":"Zins","refers_to":"Inputs!$B$2"}]},"has_more":true,"next":{"path":"Projekte ä ß 日本/Mappe.xlsx","sheet":"Q2 日本"},"issues":["These rows hold formulas which this tool cannot show, in the sheet 'Q1 ä'. The content holds only their results."]}"""));
+    }
+
+    [Test]
+    public async Task PagesWhichCannotBeReadAndAnotherFormatAreNoted()
+    {
+        this.runtime.PageBreak = "\f";
+        this.runtime.ErrorsOfPart =
+        [
+            """{"code":"EXTENSION_MISMATCH","message":"The content is a OneNote section.","page_number":null,"detected_format":"onenote"}""",
+            """{"code":"PAGE_EXTRACTION_FAILED","message":"The page is damaged.","page_number":2,"detected_format":null}""",
+            """{"code":"PAGE_EXTRACTION_FAILED","message":"The page is damaged.","page_number":3,"detected_format":null}"""
+        ];
+        await this.WriteFileAsync("Notizbuch.pdf", "Seite eins\f\f\fSeite vier\fSeite fünf");
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Notizbuch.pdf","from":1,"to":4}""");
+
+        Assert.That(result.ToModelContent().Normalize(), Is.EqualTo("""{"path":"Projekte ä ß 日本/Notizbuch.pdf","format":"onenote","unit":"page","page_count":5,"read":[{"from":1,"to":4}],"content":"## Page 1\n\nSeite eins\n\n## Page 4\n\nSeite vier","has_more":true,"next":{"path":"Projekte ä ß 日本/Notizbuch.pdf","from":5},"issues":["The pages 2, 3 could not be read and are missing in the content.","The content of the file does not match its extension. It was read as onenote."]}"""));
+    }
+
+    [Test]
+    public async Task AFirstLineWhichFillsThePartIsLeftOut()
+    {
+        await this.WriteFileAsync("Breit.csv", $"{new string('n', 1_200)}\nAda;Köln\nBob;Bonn\nCem;Kiel");
+
+        var result = await this.ReadAsync($$"""{"path":"{{FOLDER}}/Breit.csv","from":3,"to":3}""", new Dictionary<string, string>(CHAT_FOLDERS_ONLY) { ["maxCharactersPerRead"] = "1000" });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.runtime.RequestedParts.Select(query => query["with_first_line"]), Is.EqualTo(new[] { "true", null }), "The part is read again without the line which left no room for it.");
+            Assert.That(result.ToModelContent().Normalize(), Is.EqualTo("""{"path":"Projekte ä ß 日本/Breit.csv","format":"text","unit":"line","read":[{"from":3,"to":3}],"content":"```\n3: Bob;Bonn\n```","has_more":true,"next":{"path":"Projekte ä ß 日本/Breit.csv","from":4},"issues":["The first line of the file, which usually names the columns, did not fit into this part and was left out."]}"""));
+            Assert.That(result.KnownFileContents.Single().Parts.Single(), Is.EqualTo(new KnownFilePart(new FilePosition(0, 3, 0), new FilePosition(0, 4, 0))));
+        }
+    }
+
+    [Test]
+    public async Task AFileWhichCannotBeReadTellsTheModelWhy()
+    {
+        this.runtime.PageBreak = "\f";
+        this.runtime.ErrorsOfPart = ["""{"code":"PDF_ENCRYPTED","message":"/home/user/Vertrag.pdf needs a password.","page_number":null,"detected_format":null}"""];
+        await this.WriteFileAsync("Vertrag.pdf", "Seite eins");
+
+        var exception = await Assert.ThrowsAsync<FileUnreadableException>(async () => await this.ReadAsync($$"""{"path":"{{FOLDER}}/Vertrag.pdf"}"""));
+
+        Assert.That(exception!.Message, Is.EqualTo("The file is protected by a password, so it cannot be read."), "The text of the runtime names the full path.");
+    }
+
+    private static IEnumerable<TestCaseData> FailuresOfAFile()
+    {
+        yield return Unreadable("The file is protected by a password, so it cannot be read.", FileExtractionErrorCode.PDF_ENCRYPTED);
+        yield return Unreadable("The file is damaged, or its content does not match its type, so it cannot be read.", FileExtractionErrorCode.NOT_A_VALID_PDF, FileExtractionErrorCode.NOT_A_VALID_SPREADSHEET, FileExtractionErrorCode.NOT_A_VALID_DOCUMENT, FileExtractionErrorCode.FORMAT_DETECTION_FAILED, FileExtractionErrorCode.EXTENSION_MISMATCH);
+        yield return Unreadable("The file is a program, which the tool does not read.", FileExtractionErrorCode.EXECUTABLE_REJECTED);
+        yield return Unreadable("The tool cannot read files of this kind as text.", FileExtractionErrorCode.UNSUPPORTED, FileExtractionErrorCode.NOT_TEXT_CONTENT);
+        yield return Unreadable("The file is too large to be read.", FileExtractionErrorCode.FILE_TOO_LARGE, FileExtractionErrorCode.PACKAGE_TOO_LARGE);
+        yield return Unreadable("Another program locks the file, so it cannot be read right now.", FileExtractionErrorCode.FILE_LOCKED);
+        yield return Unreadable("The file was gone by the time it was to be read.", FileExtractionErrorCode.FILE_NOT_FOUND);
+        yield return Unreadable("The file cannot be read, e.g., for lack of permission.", FileExtractionErrorCode.FILE_NOT_READABLE);
+        yield return Unreadable("The file holds no text which the tool can read, e.g., because its pages are scanned images.", FileExtractionErrorCode.NO_TEXT_EXTRACTED, FileExtractionErrorCode.NO_CONTENT, FileExtractionErrorCode.PAGE_EXTRACTION_FAILED);
+        yield return Unreadable("A component which reading files of this kind needs is missing on this computer.", FileExtractionErrorCode.PDFIUM_UNAVAILABLE, FileExtractionErrorCode.PANDOC_UNAVAILABLE);
+        yield return Unreadable("Reading the file took too long.", FileExtractionErrorCode.TIMEOUT);
+        yield return Unreadable("The file could not be read.", FileExtractionErrorCode.NONE, FileExtractionErrorCode.UNKNOWN, FileExtractionErrorCode.CONTENT_SHORTENED, FileExtractionErrorCode.INTERNAL, FileExtractionErrorCode.REQUEST_FAILED, FileExtractionErrorCode.INVALID_RESPONSE, FileExtractionErrorCode.MEDIA_PROCESSING_FAILED);
+
+        static TestCaseData Unreadable(string expectedMessage, params FileExtractionErrorCode[] codes) => new(codes, expectedMessage);
+    }
+
+    [TestCaseSource(nameof(FailuresOfAFile))]
+    public void AFailureOfTheFileNeverRepeatsTheTextOfTheRuntime(FileExtractionErrorCode[] codes, string expectedMessage)
+    {
+        var failures = codes.Select(code => FilePartFailures.FailureOf(code, "/home/user/Datei.pdf is broken.")).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failures, Is.All.TypeOf<FileUnreadableException>());
+            Assert.That(failures.Select(failure => failure.Message), Is.All.EqualTo(expectedMessage));
+        }
+    }
+
+    [Test]
+    public void AFailureOfTheArgumentsRepeatsTheTextOfTheRuntime()
+    {
+        FileExtractionErrorCode[] codes = [FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, FileExtractionErrorCode.RANGE_NOT_SUPPORTED, FileExtractionErrorCode.SHEET_NOT_FOUND, FileExtractionErrorCode.INVALID_REQUEST];
+
+        var withText = codes.Select(code => FilePartFailures.FailureOf(code, "The workbook has no sheet 'Q3'.")).ToList();
+        var withoutText = codes.Select(code => FilePartFailures.FailureOf(code, null)).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(withText.Concat(withoutText), Is.All.TypeOf<ArgumentException>());
+            Assert.That(withText.Select(failure => failure.Message), Is.All.EqualTo("The workbook has no sheet 'Q3'."));
+            Assert.That(withoutText.Select(failure => failure.Message), Is.All.EqualTo("The arguments do not fit this file."));
+            Assert.That(FilePartFailures.FailureOf(FileExtractionErrorCode.CANCELLED, "The caller cancelled reading."), Is.TypeOf<OperationCanceledException>(), "Whoever stops the answer reads no failure.");
+        }
     }
 
     [TestCase("""{"path":"Elsewhere/Notizen.txt"}""", "must begin with the label of one of the listed folders")]

@@ -8,6 +8,7 @@ using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
@@ -40,12 +41,6 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
     /// an outline of thousands of entries tells less than reading the parts it points to.
     /// </summary>
     internal const int MAX_PAGES = 25;
-
-    /// <summary>
-    /// How long a title may be. A heading of a Word file may be a whole paragraph, and the outline is to show where things
-    /// stand, not what they say.
-    /// </summary>
-    internal const int MAX_TITLE_CHARACTERS = 300;
 
     /// <summary>
     /// The room below which no outline is read at all.
@@ -184,7 +179,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
         }
 
         if (!outline.IsSuccess || outline.Outline is not { } response)
-            throw FilesToolReading.FailureOf(outline.FailureCode, outline.FailureMessage);
+            throw FilePartFailures.FailureOf(outline.FailureCode, outline.FailureMessage);
 
         response.Format = readable.FormatOf(response.Format);
         if (request.Page > 1 && response.Entries.Count == 0)
@@ -226,8 +221,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
     /// Writes the result for the model.
     /// </summary>
     /// <remarks>
-    /// The entries of a workbook are its sheets, named as Read File takes them; all other entries have a title and a
-    /// level. Their units are named as the arguments of Read File, so the model passes them on as they are.
+    /// The entries name their sheets and units as the arguments of Read File, see FileOutlineJson.
     /// </remarks>
     /// <param name="shownPath">The path of the file as the model may read it, after the prompt injection filter.</param>
     /// <param name="outline">The outline the runtime made.</param>
@@ -240,7 +234,7 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
         {
             [PATH_ARGUMENT] = shownPath,
             ["format"] = outline.Format,
-            ["unit"] = FilesToolReading.UnitIdOf(unit)
+            ["unit"] = FileUnitNames.UnitIdOf(unit)
         };
 
         // Only what the reader of the file knows exactly is told, so the estimated pages of a Word file are not:
@@ -256,11 +250,11 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
             description[countName] = unitCount;
 
         if (outline.FirstLine is { } firstLine)
-            description["first_line"] = Shortened(firstLine);
+            description["first_line"] = FileOutlineJson.Shortened(firstLine);
 
         var entries = new JsonArray();
         foreach (var entry in outline.Entries)
-            entries.Add(DescribeEntry(entry, unit));
+            entries.Add(FileOutlineJson.DescribeEntry(entry, unit));
 
         description["entries"] = entries;
         description[PAGE_ARGUMENT] = page;
@@ -280,45 +274,5 @@ public sealed class GetFileOutlineTool(ToolSettingsService toolSettingsService, 
             description["issues"] = new JsonArray([..issues.Select(issue => JsonValue.Create(issue))]);
 
         return description;
-    }
-
-    /// <summary>
-    /// Writes an entry of the outline for the model.
-    /// </summary>
-    private static JsonObject DescribeEntry(FileOutlineEntry entry, FileReadUnit unit)
-    {
-        var description = new JsonObject();
-        if (unit is FileReadUnit.ROW)
-            description["sheet"] = entry.Title;
-        else
-        {
-            if (entry.Title.Length > 0)
-                description["title"] = Shortened(entry.Title);
-
-            description["level"] = entry.Level;
-        }
-
-        if (entry.FirstUnit is { } first)
-            description["from"] = first;
-
-        if (entry.LastUnit is { } last)
-            description["to"] = last;
-
-        return description;
-    }
-
-    /// <summary>
-    /// A title of at most MAX_TITLE_CHARACTERS characters, marked by an ellipsis where it was cut.
-    /// </summary>
-    /// <remarks>
-    /// The title passed the prompt injection filter as a whole, so a part of it holds nothing the filter would remove.
-    /// </remarks>
-    internal static string Shortened(string title)
-    {
-        if (title.Length <= MAX_TITLE_CHARACTERS)
-            return title;
-
-        var length = char.IsLowSurrogate(title[MAX_TITLE_CHARACTERS - 1]) ? MAX_TITLE_CHARACTERS - 2 : MAX_TITLE_CHARACTERS - 1;
-        return $"{title[..length].TrimEnd()}…";
     }
 }

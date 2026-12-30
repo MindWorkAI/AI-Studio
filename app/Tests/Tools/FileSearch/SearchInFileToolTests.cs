@@ -16,6 +16,7 @@ using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -157,7 +158,7 @@ public sealed class SearchInFileToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(LinesOf(first), Is.EqualTo(Enumerable.Range(1, SearchInFileTool.MAX_HITS)), "The 21st hit only tells where the next call goes on.");
+            Assert.That(LinesOf(first), Is.EqualTo(Enumerable.Range(1, FilePhraseSearcher.MAX_HITS)), "The 21st hit only tells where the next call goes on.");
             Assert.That(first.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo("""[{"from":1,"to":20}]"""), "Line 21 is where the next call starts.");
             Assert.That(first.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
             Assert.That(NextOf(first), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Liste.txt", ["phrases"] = """["treffer"]""", ["from"] = "21" }));
@@ -181,7 +182,7 @@ public sealed class SearchInFileToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ExcerptsOf(first), Has.Count.EqualTo(SearchInFileTool.MAX_HITS));
+            Assert.That(ExcerptsOf(first), Has.Count.EqualTo(FilePhraseSearcher.MAX_HITS));
             Assert.That(ExcerptsOf(first)[^1], Does.Contain("Treffer20"));
             Assert.That(first.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo("""[{"from":1,"to":1}]"""), "The next call goes on inside line 1, which this one searched in part.");
             Assert.That(NextOf(first), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Eine Zeile.txt", ["phrases"] = """["Treffer"]""", ["from"] = "1", ["skip_characters"] = "8220" }), "The next call starts in front of the 21st hit.");
@@ -198,8 +199,8 @@ public sealed class SearchInFileToolTests
     public void AHitFarInsideALongLineNamesTheCharactersInFrontOfIt()
     {
         var facts = new FileFacts("text", FileReadUnit.LINE, null, []);
-        const int NEAR = SearchInFileTool.FAR_INSIDE_UNIT_CHARACTERS;
-        var hits = new[] { new SearchInFileHit(1, null, NEAR, NEAR + 9, "…nahe…", [0], NEAR), new SearchInFileHit(1, null, 48_213, 48_222, "…weit…", [0], 48_213) };
+        const int NEAR = FilePartJson.FAR_INSIDE_UNIT_CHARACTERS;
+        var hits = new[] { new FilePhraseHit(1, null, NEAR, NEAR + 9, "…nahe…", [0], NEAR), new FilePhraseHit(1, null, 48_213, 48_222, "…weit…", [0], 48_213) };
 
         var json = SearchInFileTool.DescribeResult("~/Interview ä 日本.txt", facts, ["Kündigung"], [new FilePartRange(null, 1, 1)], hits, null, []);
 
@@ -277,6 +278,28 @@ public sealed class SearchInFileToolTests
             Assert.That(whole.Passages.Select(passage => passage.ChunkNumber), Is.EqualTo(new int?[] { 1, 2 }), "The sheets follow the order of the workbook.");
             Assert.That(whole.Passages.Select(passage => passage.StartRow), Is.EqualTo(new int?[] { 2, 2 }));
         }
+    }
+
+    [Test]
+    public async Task AWholeResultForAWorkbookHoldsItsFieldsInOrder()
+    {
+        await this.WriteFileAsync("Mappe.xlsx", "XLSX");
+        this.runtime.AnswerNextSearch(Found("xlsx", "row", new JsonArray(Hit(2, 1_250, 1_263, "…Ada;Kündigung…", [1, 0], sheet: "Q1 ä")), new JsonArray(Searched(2, 4, "Q1 ä")), sheetNames: ["Q1 ä", "Q2 日本"], moreFollows: true));
+
+        var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","phrases":["Kündigung","Ada"],"sheet":"Q1 ä","from":2,"to":4}""");
+
+        Assert.That(result.ToModelContent().Normalize(), Is.EqualTo("""{"path":"Projekte ä ß 日本/Mappe.xlsx","format":"xlsx","unit":"row","sheets":["Q1 ä","Q2 日本"],"searched":[{"sheet":"Q1 ä","from":2,"to":4}],"hits":[{"sheet":"Q1 ä","row":2,"skip_characters":1250,"excerpt":"…Ada;Kündigung…","phrases":["Ada","Kündigung"]}],"has_more":true,"next":{"path":"Projekte ä ß 日本/Mappe.xlsx","phrases":["Kündigung","Ada"],"sheet":"Q1 ä","from":5}}"""));
+    }
+
+    [Test]
+    public async Task PagesWhichCannotBeReadAndAnotherFormatAreNoted()
+    {
+        await this.WriteFileAsync("Bericht.pdf", "PDF");
+        this.runtime.AnswerNextSearch("""{"format":"pptx","unit":"slide","unit_count":9,"hits":[],"searched":[{"from":1,"to":5}],"resume":{"from":6,"sheet":null,"skip_characters":0},"ran_out_of_time":true,"more_follows":true,"failed_pages":[2,3],"detected_format":"pptx","findings":[],"redacted_count":0}""");
+
+        var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Bericht.pdf","phrases":["Kündigung"],"to":8}""");
+
+        Assert.That(result.ToModelContent().Normalize(), Is.EqualTo("""{"path":"Projekte ä ß 日本/Bericht.pdf","format":"pptx","unit":"slide","slide_count":9,"searched":[{"from":1,"to":5}],"hits":[],"has_more":true,"next":{"path":"Projekte ä ß 日本/Bericht.pdf","phrases":["Kündigung"],"from":6,"to":8},"issues":["The search stopped before the end of the file to answer in time. next searches on where it stopped.","The pages 2, 3 could not be read, so they were not searched.","The content of the file does not match its extension. It was read as pptx."]}"""));
     }
 
     [TestCase("""{"path":"Projekte ä ß 日本/Fehlt.txt","phrases":["a"]}""", "No file exists at")]
@@ -371,7 +394,7 @@ public sealed class SearchInFileToolTests
     {
         var context = this.Context(KnownWindow(4_000));
         var room = (await this.contextWindowRoom.MeasureAsync(context, CancellationToken.None)).Tokens!.Value;
-        var lineLength = Math.Clamp(room * FakeRuntime.CHARACTERS_PER_TOKEN * 2 / SearchInFileTool.MAX_HITS, 50, 900);
+        var lineLength = Math.Clamp(room * FakeRuntime.CHARACTERS_PER_TOKEN * 2 / FilePhraseSearcher.MAX_HITS, 50, 900);
         await this.WriteFileAsync("Groß.txt", "Treffer");
         var hits = new JsonArray([..Enumerable.Range(1, 21).Select(line => (JsonNode)Hit(line, 0, 10, $"{line:D2} Treffer {new string('x', lineLength)}", [0]))]);
         this.runtime.AnswerNextSearch(Found("text", "line", hits, new JsonArray(Searched(1, 21))));
@@ -382,7 +405,7 @@ public sealed class SearchInFileToolTests
         var lines = LinesOf(result);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(lines, Has.Count.InRange(1, SearchInFileTool.MAX_HITS - 1));
+            Assert.That(lines, Has.Count.InRange(1, FilePhraseSearcher.MAX_HITS - 1));
             Assert.That(FakeRuntime.CountTokens(result.JsonContent!.ToJsonString()), Is.LessThanOrEqualTo(room), "The result fits into the room.");
             Assert.That(NextOf(result)["from"], Is.EqualTo((lines[^1] + 1).ToString(CultureInfo.InvariantCulture)), "The next call starts at the first hit left out.");
             Assert.That(result.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo(new JsonArray(Searched(1, lines[^1])).ToJsonString()), "The lines behind the last hit returned count as not searched.");
@@ -411,12 +434,12 @@ public sealed class SearchInFileToolTests
     public void AHitInAFileWithoutUnitsNamesTheCharactersInFrontOfIt()
     {
         var facts = new FileFacts("html", FileReadUnit.CHARACTER, null, []);
-        var hits = new[] { new SearchInFileHit(null, null, 1_200, 1_215, "…die Kündigung gilt…", [0], 1_200) };
+        var hits = new[] { new FilePhraseHit(null, null, 1_200, 1_215, "…die Kündigung gilt…", [0], 1_200) };
 
         var json = SearchInFileTool.DescribeResult("~/Seite.html", facts, ["Kündigung"], [], hits, new FilePartRequest(SkipCharacters: 1_500), []);
         var sources = SearchInFileTool.SourcesOf("~/Seite.html", "/home/user/Seite.html", facts, hits);
         var passages = SearchInFileTool.PassagesOf("~/Seite.html", "/home/user/Seite.html", facts, hits);
-        var next = SearchInFileTool.NextOf(new FileTextSearchResponse { Resume = new FileTextSearchResume { SkipCharacters = 5_000 } }, facts, new FilePartRequest());
+        var next = FilePhraseSearcher.NextOf(new FileTextSearchResponse { Resume = new FileTextSearchResume { SkipCharacters = 5_000 } }, facts, new FilePartRequest());
 
         using (Assert.EnterMultipleScope())
         {
@@ -443,7 +466,7 @@ public sealed class SearchInFileToolTests
         var answer = new ContentText();
         foreach (var pages in new[] { new[] { 11, 12 }, [13, 33] })
         {
-            IReadOnlyList<SearchInFileHit> hits = [..pages.Select(page => new SearchInFileHit(page, null, 0, 3, $"USA auf Seite {page}", [0], 0))];
+            IReadOnlyList<FilePhraseHit> hits = [..pages.Select(page => new FilePhraseHit(page, null, 0, 3, $"USA auf Seite {page}", [0], 0))];
             answer.AddSources(SearchInFileTool.SourcesOf("~/Geschäftsbericht ä 日本.pdf", FULL_PATH, facts, hits), SearchInFileTool.PassagesOf("~/Geschäftsbericht ä 日本.pdf", FULL_PATH, facts, hits));
         }
 

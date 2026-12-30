@@ -13,6 +13,7 @@ using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -124,6 +125,17 @@ public sealed class RecordingReadingTests
             Assert.That(result.Passages.GetPassagesOf(result.Sources[0]), Has.Count.EqualTo(1));
             Assert.That(result.KnownFileContents, Is.Empty, "Whoever read what was said does not know the recording.");
         }
+    }
+
+    [Test]
+    public async Task AWholeResultForARecordingHoldsItsFieldsInOrder()
+    {
+        var recording = await this.WriteRecordingAsync("Interview.mp3");
+        await WriteTranscriptAsync(recording, "Guten Tag.\nWir beginnen.\nAuf Wiedersehen.");
+
+        var result = await this.CallAsync(this.readFile, $$"""{"path":"{{FOLDER}}/Interview.mp3","from":2,"to":2}""");
+
+        Assert.That(result.ToModelContent().Normalize(), Is.EqualTo("""{"path":"Aufnahmen ä ß 日本/Interview.mp3","format":"transcript","unit":"line","read":[{"from":2,"to":2}],"content":"```\n2: Wir beginnen.\n```","has_more":true,"next":{"path":"Aufnahmen ä ß 日本/Interview.mp3","from":3}}"""));
     }
 
     [Test]

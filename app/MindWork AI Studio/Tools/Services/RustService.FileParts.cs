@@ -374,7 +374,7 @@ public sealed partial class RustService
     /// the runtime never answers, e.g., because a reader hangs before the first text of the file.
     /// </remarks>
     /// <param name="path">The full path of the file.</param>
-    /// <param name="phrases">The phrases to find, see SearchInFileTool.ReadRequest.</param>
+    /// <param name="phrases">The phrases to find, see SearchPhrases.Read.</param>
     /// <param name="part">The part of the file to search. The first line never comes along: a search shows no content.</param>
     /// <param name="maxHits">How many hits the caller keeps at most.</param>
     /// <param name="searchTime">How long the runtime searches before it answers with the hits it found so far.</param>

@@ -8,6 +8,7 @@ using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
@@ -32,19 +33,13 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, Defaul
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(ReadFileTool).Namespace, nameof(ReadFileTool));
 
-    private readonly FilePartReading reading = new(rustService, contextWindowRoom, guardService, logger);
+    private readonly FilesToolPartReading reading = new(rustService, contextWindowRoom, guardService, logger);
 
     private const string PATH_ARGUMENT = FilesToolReading.PATH_ARGUMENT;
-    internal const string SHEET_ARGUMENT = "sheet";
-    internal const string FROM_ARGUMENT = "from";
-    internal const string TO_ARGUMENT = "to";
-    internal const string SKIP_CHARACTERS_ARGUMENT = "skip_characters";
-
-    /// <summary>
-    /// How long the name of a sheet may be. A spreadsheet program allows far less, but the facts name a sheet as the
-    /// prompt injection filter left it, which may be longer.
-    /// </summary>
-    private const int MAX_SHEET_CHARACTERS = 500;
+    private const string SHEET_ARGUMENT = FilePartArguments.SHEET_ARGUMENT;
+    private const string FROM_ARGUMENT = FilePartArguments.FROM_ARGUMENT;
+    private const string TO_ARGUMENT = FilePartArguments.TO_ARGUMENT;
+    private const string SKIP_CHARACTERS_ARGUMENT = FilePartArguments.SKIP_CHARACTERS_ARGUMENT;
 
     /// <summary>
     /// What the tool does, before the folders it reaches in a request are listed.
@@ -232,7 +227,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, Defaul
     internal static ReadFileRequest ReadRequest(JsonElement arguments, IReadOnlyList<FileSearchRoot> roots, IReadOnlyList<string> exclusions)
     {
         var file = FilesToolReading.ReadFile(arguments, roots, exclusions);
-        var sheet = ToolArgumentReader.ReadOptionalLine(arguments, SHEET_ARGUMENT, MAX_SHEET_CHARACTERS, "to read every sheet from the first on");
+        var sheet = ToolArgumentReader.ReadOptionalLine(arguments, SHEET_ARGUMENT, FilePartArguments.MAX_SHEET_CHARACTERS, "to read every sheet from the first on");
         var from = ToolArgumentReader.ReadOptionalPositiveInt(arguments, FROM_ARGUMENT, "to start at the beginning");
         var to = ToolArgumentReader.ReadOptionalPositiveInt(arguments, TO_ARGUMENT, "to read on as far as one part reaches");
         if (from is { } first && to is { } last && first > last)

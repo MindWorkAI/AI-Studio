@@ -1,11 +1,11 @@
-namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 /// <summary>
-/// A file of the user whose content the Files tools cannot read: one in a format the runtime does not read, a protected
-/// or damaged one, one without a text layer, or one above a size limit.
+/// A file whose content a tool cannot read, such as one of the user: one in a format the runtime does not read, a
+/// protected or damaged one, one without a text layer, or one above a size limit.
 /// </summary>
 /// <remarks>
-/// An expected outcome of reading the files of the user rather than something going wrong, so ToolExecutor logs it as a
+/// An expected outcome of reading files which others made rather than something going wrong, so ToolExecutor logs it as a
 /// warning, without a stack trace. Derived from InvalidOperationException, as WebDocumentUnreadableException is. The
 /// message states only what kept the tool from reading the file and names no path, since it reaches the model.
 /// </remarks>

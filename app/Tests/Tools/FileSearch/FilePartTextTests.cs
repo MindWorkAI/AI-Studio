@@ -1,5 +1,5 @@
 using AIStudio.Tools.FileReading;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tests.Tools.FileSearch;
 
@@ -245,8 +245,8 @@ public sealed class FilePartTextTests
         {
             Assert.That(first.Segments, Is.EqualTo(new[] { segments[0] }));
             Assert.That(first.Rest, Is.EqualTo(new FilePartRequest(From: 2, Sheet: "Q1 ä")), "Reading on with the same row would never get past it.");
-            Assert.That(FileFormulasDescription.Describe(first.Formulas), Is.Null);
-            Assert.That(FileFormulasDescription.DescribeIssues(first.Formulas), Is.EqualTo(new[] { "The formulas of row 1 in the sheet 'Q1 ä' did not all fit into this part, and the others are missing." }));
+            Assert.That(FilePartFormulas.Describe(first.Formulas), Is.Null);
+            Assert.That(FilePartFormulas.DescribeIssues(first.Formulas), Is.EqualTo(new[] { "The formulas of row 1 in the sheet 'Q1 ä' did not all fit into this part, and the others are missing." }));
             Assert.That(last.Rest, Is.Null, "Nothing follows.");
             Assert.That(last.Formulas?.Sheets.Single().IncompleteRow, Is.EqualTo(1));
         }
@@ -262,8 +262,8 @@ public sealed class FilePartTextTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(kept.Rest?.SkipCharacters, Is.GreaterThan(0));
-            Assert.That(FileFormulasDescription.Describe(kept.Formulas), Is.Null, "The model reads on in the same row and gets them there.");
-            Assert.That(FileFormulasDescription.DescribeIssues(kept.Formulas), Is.Empty);
+            Assert.That(FilePartFormulas.Describe(kept.Formulas), Is.Null, "The model reads on in the same row and gets them there.");
+            Assert.That(FilePartFormulas.DescribeIssues(kept.Formulas), Is.Empty);
         }
     }
 
@@ -307,7 +307,7 @@ public sealed class FilePartTextTests
         }
     }
 
-    private static int LengthOf(IReadOnlyList<FilePartSegment> segments, FileFormulas formulas) => FilePartText.Write(WORKBOOK, segments, new FilePartRequest()).Length + FileFormulasDescription.Write(formulas).Length;
+    private static int LengthOf(IReadOnlyList<FilePartSegment> segments, FileFormulas formulas) => FilePartText.Write(WORKBOOK, segments, new FilePartRequest()).Length + FilePartFormulas.Write(formulas).Length;
 
     private static FileFormulas FormulasOf(params FileFormula[] formulas) => new() { Sheets = [new() { SheetName = "Q1 ä", FirstColumn = "A", Formulas = [..formulas] }], Names = [new() { Name = "Zins", Target = "Inputs!$B$2" }] };
 
