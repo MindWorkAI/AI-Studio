@@ -50,7 +50,7 @@ public sealed class ToolSearchIndexTests
     private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
     {
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen, Gleichungen und Gleichungssysteme zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, geprüft, direkt auf Ihrem Rechner.",
-        ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner.",
+        ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner. Bei Messwerten und großen Matrizen erhält die KI Näherungswerte, etwa für eine Ausgleichsgerade oder für Singulärwerte, und erfährt, wie genau diese sind.",
         ["render_chart"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt.",
     };
 
@@ -97,6 +97,11 @@ public sealed class ToolSearchIndexTests
     [TestCase("eigenvalues", "linear_algebra")]
     [TestCase("find the eigenvectors of a matrix", "linear_algebra")]
     [TestCase("characteristic polynomial", "linear_algebra")]
+    [TestCase("singular value decomposition", "linear_algebra")]
+    [TestCase("SVD", "linear_algebra")]
+    [TestCase("condition number of a matrix", "linear_algebra")]
+    [TestCase("least squares", "linear_algebra")]
+    [TestCase("linear regression", "linear_algebra")]
     [TestCase("solve a system of linear equations", "linear_algebra")]
     [TestCase("transcribe an interview", "transcribe_media")]
     [TestCase("find files by name", "find_files")]
@@ -122,6 +127,7 @@ public sealed class ToolSearchIndexTests
     [TestCase("integrate a function", "compute_symbolically")]
     [TestCase("system of equations", "compute_symbolically")]
     [TestCase("system of equations", "linear_algebra")]
+    [TestCase("fit a line to data", "linear_algebra")]
     [TestCase("Gleichungssysteme lösen", "compute_symbolically")]
     [TestCase("Gleichungssysteme lösen", "linear_algebra")]
     [TestCase("audio recording of a meeting", "transcribe_media")]
@@ -156,6 +162,9 @@ public sealed class ToolSearchIndexTests
     [TestCase("ein lineares Gleichungssystem lösen", "linear_algebra")]
     [TestCase("Eigenwerte", "linear_algebra")]
     [TestCase("Eigenvektoren einer Matrix", "linear_algebra")]
+    [TestCase("Singulärwerte", "linear_algebra")]
+    [TestCase("Ausgleichsgerade", "linear_algebra")]
+    [TestCase("Ausgleichsgerade durch Messwerte", "linear_algebra")]
     [TestCase("nichtlineares Gleichungssystem", "compute_symbolically")]
     public void TheBestToolForAGermanQueryComesFirst(string query, string expectedToolId)
     {

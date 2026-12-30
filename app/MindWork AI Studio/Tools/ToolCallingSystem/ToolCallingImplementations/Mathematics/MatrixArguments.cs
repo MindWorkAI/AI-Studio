@@ -59,13 +59,27 @@ internal static class MatrixArguments
     /// <exception cref="ArgumentException">The matrix is too large.</exception>
     public static void CheckSize(MatrixArgument? matrix, string name, LinearAlgebraOperation operation)
     {
-        var limit = operation.HasNumericalForm ? MathLimits.MAX_NUMERICAL_MATRIX_SIZE : MathLimits.MAX_NUMBER_MATRIX_SIZE;
-        if (matrix is null || Math.Max(matrix.RowCount, matrix.ColumnCount) <= limit)
+        if (matrix is null)
             return;
 
-        var expectation = operation.HasNumericalForm
-            ? string.Create(CultureInfo.InvariantCulture, $"the tool takes at most {limit:N0} of each.")
-            : $"the tool computes exactly with at most {limit} of each. Only {string.Join(" and ", LinearAlgebraArguments.NUMERICAL_OPERATION_NAMES)} take a larger one, and compute numerically with it.";
+        string expectation;
+        if (operation.IsNumerical)
+        {
+            if ((long)matrix.RowCount * matrix.ColumnCount <= MathLimits.MAX_NUMERICAL_MATRIX_ENTRIES)
+                return;
+
+            expectation = string.Create(CultureInfo.InvariantCulture, $"the tool takes at most {MathLimits.MAX_NUMERICAL_MATRIX_ENTRIES:N0} entries.");
+        }
+        else
+        {
+            var limit = operation.HasNumericalForm ? MathLimits.MAX_NUMERICAL_MATRIX_SIZE : MathLimits.MAX_NUMBER_MATRIX_SIZE;
+            if (Math.Max(matrix.RowCount, matrix.ColumnCount) <= limit)
+                return;
+
+            expectation = operation.HasNumericalForm
+                ? string.Create(CultureInfo.InvariantCulture, $"the tool takes at most {limit:N0} of each.")
+                : $"the tool computes exactly with at most {limit} of each. Only {string.Join(", ", LinearAlgebraArguments.NUMERICAL_OPERATION_NAMES[..^1])}, and {LinearAlgebraArguments.NUMERICAL_OPERATION_NAMES[^1]} take a larger one, and compute numerically with it.";
+        }
 
         throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"{name} has {matrix.RowCount:N0} rows and {matrix.ColumnCount:N0} columns, but {expectation}"));
     }

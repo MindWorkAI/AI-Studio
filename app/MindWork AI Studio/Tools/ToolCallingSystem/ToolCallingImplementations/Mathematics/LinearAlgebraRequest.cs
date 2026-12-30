@@ -33,6 +33,11 @@ public sealed record LinearAlgebraRequest(LinearAlgebraOperation Operation, IRea
     public bool IsTooLargeForExactness => this.Matrix is { } matrix && Math.Max(matrix.RowCount, matrix.ColumnCount) > MathLimits.MAX_NUMBER_MATRIX_SIZE;
 
     /// <summary>
+    /// Whether the tool computes with floating-point numbers, whatever the entries are. With a smaller matrix, they may decide, see NumericalLinearAlgebra.
+    /// </summary>
+    public bool IsAlwaysNumerical => this.Operation.IsNumerical || this.IsTooLargeForExactness;
+
+    /// <summary>
     /// The matrices in their order: none, one, or two.
     /// </summary>
     public IEnumerable<MatrixArgument> Matrices => new[] { this.Matrix, this.SecondMatrix }.OfType<MatrixArgument>();

@@ -76,12 +76,23 @@ public sealed class NumericalEntriesTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => Entries("1", "1e309"), Throws.TypeOf<MathComputationException>().With.Message.EqualTo("Argument 'matrix, row 1, column 2' is '1e309', but the tool computes numerically with this matrix, which takes numbers up to about 1.8e308."));
-            Assert.That(await RefusalAsync("1", "10^400"), Is.EqualTo("Argument 'matrix, row 1, column 2' is '10^400', but the tool computes numerically with this matrix, which takes numbers up to about 1.8e308."));
+            Assert.That(() => Entries("1", "1e309"), Throws.TypeOf<MathComputationException>().With.Message.EqualTo("Argument 'matrix, row 1, column 2' is '1e309', but the tool computes with floating-point numbers here, which go up to about 1.8e308."));
+            Assert.That(await RefusalAsync("1", "10^400"), Is.EqualTo("Argument 'matrix, row 1, column 2' is '10^400', but the tool computes with floating-point numbers here, which go up to about 1.8e308."));
             Assert.That(await RefusalAsync("1", "x + 1"), Is.EqualTo("Argument 'matrix, row 1, column 2' is 'x + 1', but the tool computes numerically with this matrix, which takes numbers only. With variables, it computes exactly, with at most 10 rows and columns."));
             Assert.That(await RefusalAsync("1/0"), Does.StartWith("Argument 'matrix, row 1, column 1' is '1 / 0', which has no finite value"));
             Assert.That(await RefusalAsync("2x"), Does.StartWith("Argument 'matrix, row 1, column 1' has no operator between"));
         }
+    }
+
+    [TestCase("x + 1", "Argument 'vectors, entry 1 of vector 1' is 'x + 1', but the operation 'least_squares' takes numbers only.")]
+    [TestCase("2 - i", "Argument 'vectors, entry 1 of vector 1' is '2 - i', but the operation 'least_squares' takes real numbers only.")]
+    [TestCase("sqrt(-2)", "Argument 'vectors, entry 1 of vector 1' is 'sqrt(-2)', but the operation 'least_squares' takes real numbers only.")]
+    public async Task AnOperationForRealNumbersRefusesOthers(string text, string expected)
+    {
+        var entries = new NumericalEntries(1, 1, position => $"vectors, entry {position + 1} of vector 1", "least_squares");
+        entries.Add(text);
+
+        Assert.That((await Assert.ThrowsAsync<MathComputationException>(() => SERVICE.ComputeAsync(entries.ToMatrix)))!.Message, Is.EqualTo(expected));
     }
 
     [Test]

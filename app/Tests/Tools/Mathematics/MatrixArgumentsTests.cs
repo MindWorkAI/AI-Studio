@@ -12,7 +12,7 @@ namespace AIStudio.Tests.Tools.Mathematics;
 [TestFixture]
 public sealed class MatrixArgumentsTests
 {
-    private const string EXACT_LIMIT = "but the tool computes exactly with at most 20 of each. Only eigenvalues and eigenvectors take a larger one, and compute numerically with it.";
+    private const string EXACT_LIMIT = "but the tool computes exactly with at most 20 of each. Only eigenvalues, eigenvectors, svd, condition_number, and least_squares take a larger one, and compute numerically with it.";
 
     private TemporaryResultPlace place = null!;
 
@@ -72,6 +72,8 @@ public sealed class MatrixArgumentsTests
             Assert.That(() => this.CheckSize(Rows(1, 21), LinearAlgebraOperation.RANK), Throws.ArgumentException.With.Message.EqualTo($"The matrix has 1 rows and 21 columns, {EXACT_LIMIT}"));
             Assert.That(() => this.CheckSize(Rows(21, 21), LinearAlgebraOperation.EIGENVALUES), Throws.Nothing);
             Assert.That(() => this.CheckSize(Rows(1_501, 1), LinearAlgebraOperation.EIGENVECTORS), Throws.ArgumentException.With.Message.EqualTo("The matrix has 1,501 rows and 1 columns, but the tool takes at most 1,500 of each."));
+            Assert.That(() => this.CheckSize(Rows(1_501, 2), LinearAlgebraOperation.LEAST_SQUARES), Throws.Nothing, "Measured values have many rows, but few columns.");
+            Assert.That(() => MatrixArguments.CheckSize(new([], new() { Kind = CalculationResultKind.MATRIX, RowCount = 1_501, ColumnCount = 1_500 }), "The matrix", LinearAlgebraOperation.SINGULAR_VALUE_DECOMPOSITION), Throws.ArgumentException.With.Message.EqualTo("The matrix has 1,501 rows and 1,500 columns, but the tool takes at most 2,250,000 entries."));
         }
     }
 

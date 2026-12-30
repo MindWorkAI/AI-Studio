@@ -97,6 +97,9 @@ public sealed class MathematicsCallDescriptionTests
     [TestCase("""{"operation":"characteristic_polynomial","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the characteristic polynomial of the matrix '[[[1]]]'.")]
     [TestCase("""{"operation":"eigenvalues","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the eigenvalues of the matrix '[[[1]]]'.")]
     [TestCase("""{"operation":"eigenvectors","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the eigenvectors of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"svd","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the singular value decomposition of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"condition_number","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the condition number of the matrix '[[[1]]]', i.e., how strongly errors in its entries can grow.")]
+    [TestCase("""{"operation":"least_squares","vectors":[["3"]],"matrix":[["1"]]}""", "The AI wants to solve the system of linear equations with the coefficients '[[[1]]]' and the right side '[(3)]' as closely as possible, using the method of least squares.")]
     public async Task EveryComputationWithMatricesNamesThemInTheirRoles(string argumentsJson, string expected)
     {
         var description = await LINEAR_ALGEBRA.DescribeCallAsync(Arguments(argumentsJson), Context());

@@ -1,17 +1,11 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 
-using AIStudio.Chat;
-using AIStudio.Provider;
 using AIStudio.Settings;
-using AIStudio.Tests.Tools.CalculationResults;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
-using AIStudio.Tools.Services;
-using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -20,40 +14,9 @@ namespace AIStudio.Tests.Tools.Mathematics;
 /// <summary>
 /// Checks when linear_algebra lets the runtime compute with floating-point numbers, and what the model reads about it.
 /// </summary>
-/// <remarks>
-/// The test runtime answers with prepared numbers. The runtime itself tests the computation, see runtime/linear-algebra.
-/// </remarks>
 [TestFixture]
-public sealed class NumericalLinearAlgebraToolTests
+public sealed class NumericalLinearAlgebraToolTests : NumericalToolTestBase
 {
-    private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
-
-    private FakeRuntime runtime = null!;
-
-    private RustService rustService = null!;
-
-    private TemporaryResultPlace place = null!;
-
-    private LinearAlgebraTool tool = null!;
-
-    [SetUp]
-    public void Prepare()
-    {
-        this.runtime = new(string.Empty);
-        this.rustService = new(this.runtime);
-        this.rustService.SetLogger(NullLogger<RustService>.Instance);
-        this.place = new();
-        this.tool = new(SERVICE, this.rustService, null!, NullLogger<LinearAlgebraTool>.Instance);
-    }
-
-    [TearDown]
-    public void CleanUp()
-    {
-        this.place.Dispose();
-        this.rustService.Dispose();
-        this.runtime.Dispose();
-    }
-
     [TestCase(20, "1/3")]
     [TestCase(10, "sqrt(2)")]
     [TestCase(15, "sqrt(4)")]
@@ -63,7 +26,7 @@ public sealed class NumericalLinearAlgebraToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.runtime.ComputedMatrices, Is.Empty);
+            Assert.That(this.Runtime.ComputedMatrices, Is.Empty);
             Assert.That(result.ContainsKey("approximate"), Is.False);
             Assert.That(result["eigenvalues"]!.AsArray(), Has.Count.EqualTo(1));
             Assert.That(result["eigenvalues"]![0]!["multiplicity"]!.GetValue<int>(), Is.EqualTo(size));
@@ -78,14 +41,14 @@ public sealed class NumericalLinearAlgebraToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.runtime.ComputedMatrices.Single(), Does.StartWith("""{"operation":"Eigenvalues","matrix":{"rows":21,"columns":21,"real":[0.5,0,0,""").And.EndsWith(""""with_vectors":false}""""));
+            Assert.That(this.Runtime.ComputedMatrices.Single(), Does.StartWith("""{"operation":"Eigenvalues","matrix":{"rows":21,"columns":21,"real":[0.5,0,0,""").And.EndsWith(""""with_vectors":false}""""));
             Assert.That(result.Select(property => property.Key), Is.EqualTo(new[] { "operation", "row_count", "column_count", "approximate", "eigenvalues", "verification" }));
             Assert.That(result["eigenvalues"]!["decimals"]!.AsArray(), Has.Count.EqualTo(21));
             Assert.That(result["eigenvalues"]!["decimals"]![0]!.GetValue<string>(), Is.EqualTo("0.14285714285714"), "The 15th digit is not certain.");
             Assert.That(result["eigenvalues"]!["digits"]!.GetValue<int>(), Is.EqualTo(15));
             Assert.That(result["eigenvalues"]!["error"]!.GetValue<string>(), Is.EqualTo("6e-15"));
             Assert.That(result["verification"]!.GetValue<string>(), Is.EqualTo("passed"));
-            Assert.That(this.place.Store.FindResults(), Is.Empty, "The model can copy 21 numbers.");
+            Assert.That(this.Place.Store.FindResults(), Is.Empty, "The model can copy 21 numbers.");
         }
     }
 
@@ -100,7 +63,7 @@ public sealed class NumericalLinearAlgebraToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(this.runtime.ComputedMatrices.Single(), Does.Contain("\"real\":[1.4142135623730951,0,"));
+            Assert.That(this.Runtime.ComputedMatrices.Single(), Does.Contain("\"real\":[1.4142135623730951,0,"));
             Assert.That(result["approximate"]!.GetValue<bool>(), Is.True);
         }
     }
@@ -110,7 +73,7 @@ public sealed class NumericalLinearAlgebraToolTests
     public async Task VariablesHaveNoNumericalResult(int size, string expected)
     {
         Assert.That(await this.RefusalAsync("eigenvalues", Diagonal(size, "x")), Is.EqualTo(expected));
-        Assert.That(this.runtime.ComputedMatrices, Is.Empty);
+        Assert.That(this.Runtime.ComputedMatrices, Is.Empty);
     }
 
     [TestCase(null, "The tool could not carry out the numerical computation because of an internal error.")]
@@ -119,7 +82,7 @@ public sealed class NumericalLinearAlgebraToolTests
     [TestCase("""{"success":true,"message":"","failure":"NONE"}""", "The numerical result did not pass its check, so there is none which is right for certain.")]
     public async Task WithoutAResultTheModelLearnsWhy(string? answer, string expected)
     {
-        this.runtime.ComputedMatrix = answer;
+        this.Runtime.ComputedMatrix = answer;
         Assert.That(await this.RefusalAsync("eigenvectors", Diagonal(21, "2")), Is.EqualTo(expected));
     }
 
@@ -128,7 +91,7 @@ public sealed class NumericalLinearAlgebraToolTests
     {
         this.Answer([..Enumerable.Range(1, 30).Select(number => (double)number)], [..Enumerable.Repeat(2e-13, 30)], withVectors: true);
         var result = await this.RunAsync("eigenvectors", Diagonal(30, "2"));
-        var stored = this.place.Store.FindResults();
+        var stored = this.Place.Store.FindResults();
 
         using (Assert.EnterMultipleScope())
         {
@@ -139,7 +102,7 @@ public sealed class NumericalLinearAlgebraToolTests
             Assert.That(stored.Select(entry => (entry.Id, entry.Name, entry.Kind, entry.RowCount, entry.ColumnCount)), Is.EqualTo(new[] { ("r1", "eigenvalues", CalculationResultKind.VECTOR, 30, 1), ("r2", "eigenvectors", CalculationResultKind.MATRIX, 30, 30) }));
         }
 
-        await using var reader = await this.place.Store.OpenAsync(stored[1], CancellationToken.None);
+        await using var reader = await this.Place.Store.OpenAsync(stored[1], CancellationToken.None);
         var rows = await reader.ReadRowsAsync().ToListAsync();
         using (Assert.EnterMultipleScope())
         {
@@ -156,7 +119,7 @@ public sealed class NumericalLinearAlgebraToolTests
         this.Answer([..Enumerable.Range(1, 30).Select(number => number / 3.0)], [..Enumerable.Repeat(1e-9, 30)]);
         await this.RunAsync("eigenvalues", Diagonal(30, "2"));
 
-        var readResult = new ReadResultTool(new(this.rustService, new(NullLogger<SettingsManager>.Instance, this.rustService), NullLogger<AIStudio.Tools.Security.PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance));
+        var readResult = new ReadResultTool(new(this.RustService, new(NullLogger<SettingsManager>.Instance, this.RustService), NullLogger<AIStudio.Tools.Security.PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance));
         var answer = (JsonObject)(await readResult.ExecuteAsync(DescribedToolCall.Arguments("""{"id":"r1","find":"largest","value":"","from":1}"""), this.Context(readResult))).JsonContent!;
         using (Assert.EnterMultipleScope())
         {
@@ -215,7 +178,7 @@ public sealed class NumericalLinearAlgebraToolTests
                 "Not even the first digit of eigenvalues 1, 2 is certain, so they stand as 0. The true value may be 0, or as small as the error.",
                 "Some eigenvalues differ by no more than their errors, so each of these groups may be a single eigenvalue which occurs several times: 3, 4; 5, 6, 7.",
                 "The eigenvectors of such a group are not certain one by one. Only the space which they span together is, and some of them can be nearly the same when there are fewer independent eigenvectors than eigenvalues.",
-                "No digit is certain in the eigenvector of eigenvalue 2: changing the entries of the matrix as little as rounding does leads to others.",
+                "No digit is certain in the eigenvectors of eigenvalue 2: changing the entries of the matrix as little as rounding does leads to others.",
             }));
         }
     }
@@ -239,25 +202,17 @@ public sealed class NumericalLinearAlgebraToolTests
         {
             Assert.That((await this.RunAsync("eigenvalues", Dense(100, "0.12345678"))).ContainsKey("eigenvalues"), Is.True, "100,000 characters of decimals are fine.");
             Assert.That(() => this.RunAsync("eigenvalues", Dense(150, "0.12345678")), Throws.ArgumentException.With.Message.EqualTo("All entries and coefficients together have 225,000 characters, but at most 200,000 are read."));
-            Assert.That(() => this.RunAsync("eigenvalues", $"[{formulas}]"), Throws.ArgumentException.With.Message.Matches("^The entries of the matrix which are neither decimals nor fractions of integers have 22,[0-9]{3} characters together, equal ones counted once, but at most 20,000 are read.$"));
+            Assert.That(() => this.RunAsync("eigenvalues", $"[{formulas}]"), Throws.ArgumentException.With.Message.Matches("^The entries which are neither decimals nor fractions of integers have 22,[0-9]{3} characters together, equal ones counted once, but at most 20,000 are read.$"));
         }
     }
 
     [Test]
     public async Task TheConfirmationShowsTheSizeOfALargeMatrix()
     {
-        var description = await this.tool.DescribeCallAsync(DescribedToolCall.Arguments(Json("eigenvectors", Diagonal(30, "0.25"))), DescribedToolCall.Context(calculationResults: this.place.Store));
+        var description = await this.Tool.DescribeCallAsync(DescribedToolCall.Arguments(Json("eigenvectors", Diagonal(30, "0.25"))), DescribedToolCall.Context(calculationResults: this.Place.Store));
 
         Assert.That(DescribedToolCall.Show(description), Is.EqualTo($"The AI wants to calculate the eigenvectors of a matrix with [30] rows and [30] columns, whose first row is '[0.25{string.Concat(Enumerable.Repeat(", 0", 29))}]'."));
     }
-
-    private static string Json(string operation, string matrix) => $$"""{"operation":"{{operation}}","vectors":[],"matrix":{{matrix}}}""";
-
-    private static string Diagonal(int size, string entry) => $"[{string.Join(',', Enumerable.Range(0, size).Select(row => $"[{string.Join(',', Enumerable.Range(0, size).Select(column => row == column ? $"\"{entry}\"" : "\"0\""))}]"))}]";
-
-    private static string Dense(int size, string entry) => $"[{string.Join(',', Enumerable.Repeat($"[{string.Join(',', Enumerable.Repeat($"\"{entry}\"", size))}]", size))}]";
-
-    private static string[] Issues(JsonObject result) => [..result["issues"]?.AsArray().Select(issue => issue!.GetValue<string>()) ?? []];
 
     /// <summary>
     /// Prepares the answer of the runtime. The eigenvectors are those of a diagonal matrix, unless every entry gets the same value.
@@ -266,7 +221,7 @@ public sealed class NumericalLinearAlgebraToolTests
     {
         var size = values.Length;
         var vectors = Enumerable.Range(0, size * size).Select(position => entry ?? (position % (size + 1) == 0 ? 1.0 : 0.0));
-        this.runtime.ComputedMatrix = $$"""
+        this.Runtime.ComputedMatrix = $$"""
                                         {"success":true,"message":"","failure":"NONE","eigenvalues":{"real":[{{List(values)}}],"imaginary":[{{List(Enumerable.Repeat(0.0, size))}}],"errors":[{{ListOrNull(errors)}}],"groups":{{groups}},
                                         "vectors":{{(withVectors ? $$"""{"rows":{{size}},"columns":{{size}},"real":[{{List(vectors)}}],"imaginary":[{{List(Enumerable.Repeat(0.0, size * size))}}]}""" : "null")}},"vector_errors":[{{ListOrNull(vectorErrors ?? errors)}}]} }
                                         """;
@@ -275,24 +230,4 @@ public sealed class NumericalLinearAlgebraToolTests
 
         static string ListOrNull(IEnumerable<double?> numbers) => string.Join(',', numbers.Select(number => number?.ToString("R", CultureInfo.InvariantCulture) ?? "null"));
     }
-
-    private ToolExecutionContext Context(IToolImplementation implementation, bool isStored = true) => new()
-    {
-        Definition = implementation.GetDefinition(),
-        ChatThread = new ChatThread(),
-        Provider = new NoProvider(),
-        SettingsManager = new(NullLogger<SettingsManager>.Instance, this.rustService),
-        SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
-        ToolCallId = "call-1",
-        CalculationResults = isStored ? this.place.Store : null,
-    };
-
-    private async Task<JsonObject> RunAsync(string operation, string matrix, bool isStored = true)
-    {
-        var result = await this.tool.ExecuteAsync(DescribedToolCall.Arguments(Json(operation, matrix)), this.Context(this.tool, isStored));
-        this.place.Results.AddRange(result.StoredResults);
-        return (JsonObject)result.JsonContent!;
-    }
-
-    private async Task<string> RefusalAsync(string operation, string matrix) => (await Assert.ThrowsAsync<MathComputationException>(() => this.RunAsync(operation, matrix)))!.Message;
 }

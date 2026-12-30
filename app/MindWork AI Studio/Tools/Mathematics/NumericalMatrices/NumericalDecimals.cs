@@ -12,6 +12,11 @@ public static class NumericalDecimals
     /// </summary>
     public const int DIGITS = 15;
 
+    /// <summary>
+    /// From this number on, two digits of a number stand in scientific notation.
+    /// </summary>
+    private const double MAX_WRITTEN_OUT = 1e5;
+
     private const double LOG_OF_2 = 0.301029995663981195;
 
     /// <summary>
@@ -72,9 +77,24 @@ public static class NumericalDecimals
     /// <param name="error">The error.</param>
     public static string FormatError(double error)
     {
-        var text = MathFormatting.FormatDecimal(error, 2);
-        return double.Parse(text, CultureInfo.InvariantCulture) >= error ? text : MathFormatting.FormatDecimal(error * 1.05, 2);
+        var text = FormatRoughly(error);
+        return double.Parse(text, CultureInfo.InvariantCulture) >= error ? text : FormatRoughly(error * 1.05);
     }
+
+    /// <summary>
+    /// Writes the least a number can be, with two digits and never more than it is.
+    /// </summary>
+    /// <param name="bound">The least the number can be, which is positive.</param>
+    public static string FormatLowerBound(double bound)
+    {
+        var text = FormatRoughly(bound);
+        return double.Parse(text, CultureInfo.InvariantCulture) <= bound ? text : FormatRoughly(bound * 0.95);
+    }
+
+    /// <summary>
+    /// Writes a positive number with two digits, in scientific notation when many zeros would look like digits of it.
+    /// </summary>
+    private static string FormatRoughly(double value) => value < MAX_WRITTEN_OUT ? MathFormatting.FormatDecimal(value, 2) : MathFormatting.FormatCertainDigits(value, 2);
 
     /// <summary>
     /// The exponent of a number in scientific notation, e.g., 2 for 123.

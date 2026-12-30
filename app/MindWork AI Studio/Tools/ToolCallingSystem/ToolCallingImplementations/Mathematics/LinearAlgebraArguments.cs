@@ -71,6 +71,9 @@ internal static class LinearAlgebraArguments
         ["characteristic_polynomial"] = LinearAlgebraOperation.CHARACTERISTIC_POLYNOMIAL,
         ["eigenvalues"] = LinearAlgebraOperation.EIGENVALUES,
         ["eigenvectors"] = LinearAlgebraOperation.EIGENVECTORS,
+        ["svd"] = LinearAlgebraOperation.SINGULAR_VALUE_DECOMPOSITION,
+        ["condition_number"] = LinearAlgebraOperation.CONDITION_NUMBER,
+        ["least_squares"] = LinearAlgebraOperation.LEAST_SQUARES,
     };
 
     private static readonly Dictionary<string, VectorNorm> NORM_TYPES = new(StringComparer.Ordinal)
@@ -226,7 +229,8 @@ internal static class LinearAlgebraArguments
             if (length == 0)
                 throw new ArgumentException($"Vector {index + 1} has no entries.");
 
-            if (length > MathLimits.MAX_VECTOR_LENGTH)
+            // The right side of least_squares has an entry for each row of the matrix, whose size has a limit of its own:
+            if (length > MathLimits.MAX_VECTOR_LENGTH && operation is not LinearAlgebraOperation.LEAST_SQUARES)
                 throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Vector {index + 1} has {length:N0} entries, but a vector has at most {MathLimits.MAX_VECTOR_LENGTH}."));
 
             if (length != vectors[0].Length)
@@ -285,7 +289,7 @@ internal static class LinearAlgebraArguments
         var limit = request switch
         {
             { Matrix: null } => MathLimits.MAX_VECTOR_INPUT_LENGTH,
-            { IsTooLargeForExactness: true } => MathLimits.MAX_NUMERICAL_INPUT_LENGTH,
+            { IsAlwaysNumerical: true } => MathLimits.MAX_NUMERICAL_INPUT_LENGTH,
             _ => MathLimits.MAX_MATRIX_INPUT_LENGTH,
         };
 
@@ -293,11 +297,11 @@ internal static class LinearAlgebraArguments
             throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"All entries and coefficients together have {written:N0} characters, but at most {limit:N0} are read."));
 
         // Reading a decimal takes no time, but computing a formula does:
-        if (request.IsTooLargeForExactness)
+        if (request.IsAlwaysNumerical)
         {
-            var formulas = request.Matrix!.Rows.SelectMany(row => row).Where(entry => !NumericalEntries.IsPlainNumber(entry)).Distinct(StringComparer.Ordinal).Sum(entry => (long)entry.Length);
+            var formulas = request.Matrix!.Rows.Concat(request.Vectors.Select(vector => vector.Entries)).SelectMany(row => row).Where(entry => !NumericalEntries.IsPlainNumber(entry)).Distinct(StringComparer.Ordinal).Sum(entry => (long)entry.Length);
             if (formulas > MathLimits.MAX_MATRIX_INPUT_LENGTH)
-                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The entries of the matrix which are neither decimals nor fractions of integers have {formulas:N0} characters together, equal ones counted once, but at most {MathLimits.MAX_MATRIX_INPUT_LENGTH:N0} are read."));
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The entries which are neither decimals nor fractions of integers have {formulas:N0} characters together, equal ones counted once, but at most {MathLimits.MAX_MATRIX_INPUT_LENGTH:N0} are read."));
         }
 
         if (stored > MathLimits.MAX_STORED_INPUT_LENGTH)

@@ -281,6 +281,15 @@ public static class MathLimits
     public const int MAX_NUMERICAL_MATRIX_SIZE = 1_500;
 
     /// <summary>
+    /// The most entries of a matrix with any number of rows and columns which is computed with floating-point numbers, such as measured values with a row for each point in time.
+    /// </summary>
+    /// <remarks>
+    /// The runtime knows this limit as well, see MAX_ENTRIES in runtime/src/mathematics/linear_algebra.rs. A square matrix takes the
+    /// longest, so this limit bounds the time, too.
+    /// </remarks>
+    public const int MAX_NUMERICAL_MATRIX_ENTRIES = MAX_NUMERICAL_MATRIX_SIZE * MAX_NUMERICAL_MATRIX_SIZE;
+
+    /// <summary>
     /// The largest exponent of a power of a matrix, and with a minus sign the smallest one. What the power may cost is limited by its digits, see MAX_MATRIX_DIGITS.
     /// </summary>
     public const int MAX_MATRIX_EXPONENT = 1_000;
@@ -291,7 +300,7 @@ public static class MathLimits
     public const int MAX_MATRIX_INPUT_LENGTH = 20_000;
 
     /// <summary>
-    /// The longest matrix with more than MAX_NUMBER_MATRIX_SIZE rows or columns which the model writes out, in characters over all of its entries.
+    /// The longest matrix and vector which the model writes out for a computation with floating-point numbers, in characters over all of their entries.
     /// </summary>
     /// <remarks>
     /// This takes 100 rows and columns with entries of 20 characters. Those of them which are formulas have the limit of a smaller

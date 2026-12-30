@@ -214,7 +214,7 @@ public sealed class LinearAlgebraToolTests
         Assert.That(await Refusal(arguments), Does.StartWith(expected));
     }
 
-    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, add_matrices, subtract_matrices, scale_matrix, multiply_matrices, multiply_matrix_by_vector, transpose, trace, power, determinant, inverse, rref, rank, null_space, solve_linear_system, characteristic_polynomial, eigenvalues, eigenvectors, but was \"add\".")]
+    [TestCase("""{"operation": "add", "vectors": [["1"]]}""", "Argument 'operation' must be one of add_vectors, subtract_vectors, scale_vector, linear_combination, dot, cross, norm, normalize, distance, angle, project, add_matrices, subtract_matrices, scale_matrix, multiply_matrices, multiply_matrix_by_vector, transpose, trace, power, determinant, inverse, rref, rank, null_space, solve_linear_system, characteristic_polynomial, eigenvalues, eigenvectors, svd, condition_number, least_squares, but was \"add\".")]
     [TestCase("""{"operation": "norm"}""", "Missing required argument 'vectors'.")]
     [TestCase("""{"operation": "norm", "vectors": []}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 0.")]
     [TestCase("""{"operation": "norm", "vectors": [["1"], ["2"]]}""", "The operation 'norm' takes exactly one vector, but argument 'vectors' has 2.")]
@@ -425,7 +425,7 @@ public sealed class LinearAlgebraToolTests
         var longEntry = new string('1', (MathLimits.MAX_MATRIX_INPUT_LENGTH / 400) + 1);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(RequestRefusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{Entries(21)}}]}"""), Is.EqualTo("The matrix has 1 rows and 21 columns, but the tool computes exactly with at most 20 of each. Only eigenvalues and eigenvectors take a larger one, and compute numerically with it."));
+            Assert.That(RequestRefusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{Entries(21)}}]}"""), Is.EqualTo("The matrix has 1 rows and 21 columns, but the tool computes exactly with at most 20 of each. Only eigenvalues, eigenvectors, svd, condition_number, and least_squares take a larger one, and compute numerically with it."));
             Assert.That(RequestRefusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{string.Join(',', Enumerable.Repeat(Entries(20, $"\"{longEntry}\""), 20))}}]}"""), Is.EqualTo("All entries and coefficients together have 20,400 characters, but at most 20,000 are read."));
             Assert.That(await Refusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{Entries(11, "\"sqrt(2)\"")}}]}"""), Does.Contain("at most 10"));
             Assert.That(RequestRefusal($$"""{"operation": "eigenvalues", "vectors": [], "matrix": [{{string.Join(',', Enumerable.Repeat(Entries(1_501), 1_501))}}]}"""), Is.EqualTo("The matrix has 1,501 rows and 1,501 columns, but the tool takes at most 1,500 of each."));

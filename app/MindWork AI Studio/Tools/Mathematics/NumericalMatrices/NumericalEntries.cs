@@ -17,7 +17,8 @@ namespace AIStudio.Tools.Mathematics.NumericalMatrices;
 /// <param name="rowCount">The number of rows.</param>
 /// <param name="columnCount">The number of columns.</param>
 /// <param name="nameOf">Where the entry at a position stands, counted from 0 row by row, named in every message, e.g., matrix, row 1, column 2.</param>
-public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, string> nameOf)
+/// <param name="realOperation">The operation, as the model names it, when it takes real numbers only and is never computed exactly; null for one which takes complex numbers as well, and variables as long as the matrix is small.</param>
+public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, string> nameOf, string? realOperation = null)
 {
     /// <summary>
     /// How many significant digits of a formula are computed, which is as many as a floating-point number holds.
@@ -87,7 +88,7 @@ public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, st
     /// </remarks>
     /// <param name="token">The cancellation token of the computation.</param>
     /// <returns>The matrix.</returns>
-    /// <exception cref="MathComputationException">An entry cannot be read, has a variable, or is too large for a floating-point number.</exception>
+    /// <exception cref="MathComputationException">An entry cannot be read, has a variable, is too large for a floating-point number, or is not real although it has to be.</exception>
     public NumericalMatrix ToMatrix(CancellationToken token)
     {
         var doubtfulValues = new DoubtfulValues();
@@ -96,7 +97,9 @@ public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, st
             token.ThrowIfCancellationRequested();
             var entry = EntryReader.Read(text, nameOf(positions[0]));
             if (MathVariables.HasAny(entry))
-                throw new MathComputationException($"Argument '{nameOf(positions[0])}' is '{text.Shorten(MAX_SHOWN_LENGTH)}', but the tool computes numerically with this matrix, which takes numbers only. With variables, it computes exactly, with at most {MathLimits.MAX_VARIABLE_MATRIX_SIZE} rows and columns.");
+                throw this.Refuse(text, positions[0], realOperation is null
+                    ? $"the tool computes numerically with this matrix, which takes numbers only. With variables, it computes exactly, with at most {MathLimits.MAX_VARIABLE_MATRIX_SIZE} rows and columns."
+                    : $"the operation '{realOperation}' takes numbers only.");
 
             var value = NumericEvaluator.Evaluate(entry, DIGITS, doubtfulValues, token).Value;
             var realPart = this.Check(value.RealPart.EDecimal.ToDouble(), text, positions[0]);
@@ -107,6 +110,9 @@ public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, st
 
             if (imaginaryPart is 0)
                 continue;
+
+            if (realOperation is not null)
+                throw this.Refuse(text, positions[0], $"the operation '{realOperation}' takes real numbers only.");
 
             this.imaginary ??= new double[this.real.Length];
             foreach (var position in positions)
@@ -142,5 +148,7 @@ public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, st
 
     private double Check(double value, string text, int position) => double.IsFinite(value)
         ? value
-        : throw new MathComputationException($"Argument '{nameOf(position)}' is '{text.Shorten(MAX_SHOWN_LENGTH)}', but the tool computes numerically with this matrix, which takes numbers up to about 1.8e308.");
+        : throw this.Refuse(text, position, "the tool computes with floating-point numbers here, which go up to about 1.8e308.");
+
+    private MathComputationException Refuse(string text, int position, string expectation) => new($"Argument '{nameOf(position)}' is '{text.Shorten(MAX_SHOWN_LENGTH)}', but {expectation}");
 }

@@ -41,7 +41,14 @@ public sealed class NumericalDecimalsTests
     [TestCase(2.31e-14, "2.4e-14")]
     [TestCase(2.3e-14, "2.3e-14")]
     [TestCase(0.0999, "0.1")]
+    [TestCase(1_234.0, "1300")]
+    [TestCase(123_456.0, "1.3e+5")]
     public void NeverSaysThatAnErrorIsSmallerThanItIs(double error, string expected) => Assert.That(NumericalDecimals.FormatError(error), Is.EqualTo(expected));
+
+    [TestCase(1.26e15, "1.2e+15")]
+    [TestCase(9.96, "9.5")]
+    [TestCase(2.0, "2")]
+    public void NeverSaysThatALowerBoundIsHigherThanItIs(double bound, string expected) => Assert.That(NumericalDecimals.FormatLowerBound(bound), Is.EqualTo(expected));
 
     /// <summary>
     /// Somebody who computes with a stored decimal has to know how far it is from the true number, not from the one before it was written.
