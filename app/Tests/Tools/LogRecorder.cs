@@ -8,7 +8,7 @@ namespace AIStudio.Tests.Tools;
 /// <remarks>
 /// The code under test may write from another thread while a test reads.
 /// </remarks>
-internal sealed class LogRecorder : ILogger
+internal class LogRecorder : ILogger
 {
     private readonly Lock stateLock = new();
     private readonly List<LogEntry> entries = [];

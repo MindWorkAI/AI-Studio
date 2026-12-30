@@ -25,6 +25,7 @@ using AIStudio.Tools.AssistantSessions;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.ImageDescriptions;
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.PluginSystem.Assistants;
@@ -303,6 +304,7 @@ internal sealed class Program
         builder.Services.AddSingleton<LocalIndexSearchService>();
         builder.Services.AddSingleton<DataSourceLocalRetrievalService>();
         builder.Services.AddSingleton<MailboxRetrievalService>();
+        builder.Services.AddSingleton<MailWebImages>();
         builder.Services.AddSingleton<DirectChatService>();
         builder.Services.AddScoped<AssistantLaunchService>();
         builder.Services.AddScoped<PandocAvailabilityService>();

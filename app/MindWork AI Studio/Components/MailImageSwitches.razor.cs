@@ -32,6 +32,9 @@ public partial class MailImageSwitches : MSGComponentBase
     public EventCallback<IReadOnlyDictionary<string, string>> OnImagesChosen { get; set; }
 
     [Inject]
+    private MailWebImages WebImages { get; init; } = null!;
+
+    [Inject]
     private ILogger<MailImageSwitches> Logger { get; init; } = null!;
 
     /// <summary>
@@ -55,9 +58,9 @@ public partial class MailImageSwitches : MSGComponentBase
     private string progress = string.Empty;
 
     /// <summary>
-    /// Why the last attempt could not load every image, empty when it could.
+    /// Why the last attempt could not load the images from a place, empty when nothing went wrong.
     /// </summary>
-    private string failure = string.Empty;
+    private readonly Dictionary<MailImageKind, string> failures = [];
 
     private bool canTryAgain;
 
@@ -93,49 +96,64 @@ public partial class MailImageSwitches : MSGComponentBase
         }
 
         this.shownKinds.Add(kind);
-        await this.LoadMissingAsync();
+        await this.LoadMissingAsync([kind]);
     }
 
-    private async Task LoadMissingAsync()
+    private Task TryAgainAsync() => this.LoadMissingAsync([..this.shownKinds.Order()]);
+
+    private async Task LoadMissingAsync(IReadOnlyList<MailImageKind> kinds)
     {
         this.isLoading = true;
-        this.failure = string.Empty;
-        this.canTryAgain = false;
-
-        try
+        foreach (var kind in kinds.Where(kind => this.images.GetMissing(kind).Count > 0))
         {
-            if (this.shownKinds.Contains(MailImageKind.EMBEDDED) && this.images.GetMissing(MailImageKind.EMBEDDED).Count > 0)
-                await this.LoadEmbeddedAsync();
-        }
-        catch (OperationCanceledException) when (this.closingToken.IsCancellationRequested)
-        {
-            // The user closed the viewer.
-            return;
-        }
-        catch (Exception exception)
-        {
-            this.Logger.LogError(exception, "Failed to load the images of a mail for the viewer.");
-            this.failure = T("AI Studio could not load the images because of an unexpected error. The log file has the details.");
-            this.canTryAgain = true;
+            try
+            {
+                this.failures[kind] = await (kind is MailImageKind.EMBEDDED ? this.LoadEmbeddedAsync() : this.LoadFromWebAsync());
+            }
+            catch (Exception) when (this.closingToken.IsCancellationRequested)
+            {
+                // The user closed the viewer.
+                return;
+            }
+            catch (Exception exception)
+            {
+                this.Logger.LogError(exception, "Failed to load the images of a mail for the viewer.");
+                this.failures[kind] = T("AI Studio could not load the images because of an unexpected error. The log file has the details.");
+            }
         }
 
         await this.ShowAsync();
         this.isLoading = false;
     }
 
-    private async Task LoadEmbeddedAsync()
+    /// <summary>
+    /// Loads the missing images which came with the mail.
+    /// </summary>
+    /// <returns>Why this failed, empty when it did not.</returns>
+    private async Task<string> LoadEmbeddedAsync()
     {
-        this.progress = T("AI Studio is getting the images from the mail server.");
-        var result = await Task.Run(() => this.Loader.LoadEmbeddedImagesAsync(this.images, this.ReportSearchAsync, this.closingToken), this.closingToken);
-        this.failure = result.Explanation;
-        this.canTryAgain = result.Outcome is MailSearchOutcome.FOUND || result.MayWorkLater;
+        this.ShowProgress(T("AI Studio is getting the images from the mail server."));
+        return (await Task.Run(() => this.Loader.LoadEmbeddedImagesAsync(this.images, this.ReportSearchAsync, this.closingToken), this.closingToken)).Explanation;
     }
 
-    private Task ReportSearchAsync() => this.InvokeAsync(() =>
+    /// <summary>
+    /// Loads the missing images from the web.
+    /// </summary>
+    /// <returns>Always empty: what keeps one image away says nothing about the others.</returns>
+    private async Task<string> LoadFromWebAsync()
     {
-        this.progress = TA("The mail is no longer where AI Studio found it before. AI Studio is syncing the mailbox to look for it, which may take a few minutes. You can close this dialog at any time.");
+        this.ShowProgress(T("AI Studio is getting the images from the web."));
+        await Task.Run(() => this.WebImages.LoadAsync(this.images, this.closingToken), this.closingToken);
+        return string.Empty;
+    }
+
+    private void ShowProgress(string text)
+    {
+        this.progress = text;
         this.StateHasChanged();
-    });
+    }
+
+    private Task ReportSearchAsync() => this.InvokeAsync(() => this.ShowProgress(TA("The mail is no longer where AI Studio found it before. AI Studio is syncing the mailbox to look for it, which may take a few minutes. You can close this dialog at any time.")));
 
     /// <summary>
     /// Hands over the images to show, and says what keeps the others away.
@@ -149,11 +167,18 @@ public partial class MailImageSwitches : MSGComponentBase
                 this.notices.Add(issue.Describe(count));
         }
 
-        var missingCount = this.shownKinds.Sum(kind => this.images.GetMissing(kind).Count);
-        if (missingCount > 0)
-            this.notices.Add($"{string.Format(T("Not loaded: {0}"), missingCount.CompactCount())} {this.failure}".TrimEnd());
+        this.canTryAgain = false;
+        foreach (var kind in this.shownKinds.Order())
+        {
+            if (this.images.GetMissing(kind).Count is not (> 0 and var missingCount))
+                continue;
 
-        this.canTryAgain &= missingCount > 0;
+            this.canTryAgain = true;
+            this.notices.Add(string.Format(kind is MailImageKind.EMBEDDED ? T("Not loaded from the mail server: {0}") : T("Not loaded from the web, e.g., since a server did not answer or no longer has the image: {0}"), missingCount.CompactCount()));
+            if (this.failures.GetValueOrDefault(kind) is { Length: > 0 } failure)
+                this.notices.Add(failure);
+        }
+
         await this.OnImagesChosen.InvokeAsync(this.images.GetLoaded(this.shownKinds));
     }
 }

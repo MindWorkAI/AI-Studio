@@ -33,7 +33,7 @@
         <MailDetails Mail="@this.mail"/>
 
         @* Only the mail from its server names its images, and once it is there, no other one follows. *@
-        @if (this.mail.Images.Any(image => image.Kind is MailImageKind.EMBEDDED))
+        @if (this.mail.Images.Count > 0)
         {
             <MailImageSwitches Loader="@this.Loader" References="@this.mail.Images" OnImagesChosen="@this.ShowImagesAsync"/>
         }

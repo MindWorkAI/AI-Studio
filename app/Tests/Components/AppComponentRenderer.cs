@@ -6,6 +6,7 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools;
 using AIStudio.Tools;
 using AIStudio.Tools.Databases;
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
@@ -31,7 +32,8 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     private readonly ServiceProvider services;
     private readonly HtmlRenderer renderer;
 
-    public AppComponentRenderer()
+    /// <param name="webImages">Loads the images of mails from the web, or null for the one of the app, which refuses the server of a test.</param>
+    public AppComponentRenderer(MailWebImages? webImages = null)
     {
         this.rustService = new RustService(this.runtime);
         this.Settings = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
@@ -46,6 +48,7 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<CircuitStateService>()
             .AddSingleton<AIGeneratedContentDisclosureService>()
             .AddSingleton<DatabaseClientProvider>()
+            .AddSingleton(webImages ?? new MailWebImages(new HTMLParser(), NullLogger<MailWebImages>.Instance))
             .AddSingleton<IJSRuntime, NoBrowser>()
             .AddSingleton<NavigationManager, NoNavigation>()
             .AddSingleton<IComponentActivator>(this.recorder)

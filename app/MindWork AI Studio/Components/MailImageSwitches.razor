@@ -9,6 +9,23 @@
         </MudSwitch>
     }
 
+    @if (this.images.Count(MailImageKind.WEB) is > 0 and var webCount)
+    {
+        <MudSwitch T="bool" Value="@this.shownKinds.Contains(MailImageKind.WEB)" ValueChanged="@(isOn => this.SwitchAsync(MailImageKind.WEB, isOn))" Disabled="@this.isLoading" Color="Color.Primary">
+            @string.Format(T("Show the images from the web ({0})"), webCount.CompactCount())
+        </MudSwitch>
+
+        @* Whoever switches the images on should know before what it tells the sender. *@
+        @if (!this.shownKinds.Contains(MailImageKind.WEB))
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="@true" Class="mt-1">
+                <MudJustifiedText Typo="Typo.body2">
+                    @TA("The servers of these images learn that and when you opened this mail, and they see your IP address. Senders of spam and of fraudulent mails find out this way who reads them. So switch these images on only when you trust the sender.")
+                </MudJustifiedText>
+            </MudAlert>
+        }
+    }
+
     @if (this.isLoading)
     {
         <MudText Typo="Typo.body2" Class="mt-2 mb-1">
@@ -32,7 +49,7 @@
 
             @if (this.canTryAgain)
             {
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.REFRESH" Class="mt-2" OnClick="@this.LoadMissingAsync">
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.REFRESH" Class="mt-2" OnClick="@this.TryAgainAsync">
                     @T("Try again")
                 </MudButton>
             }

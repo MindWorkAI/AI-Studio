@@ -19,4 +19,9 @@ public enum MailImageIssue
     /// The text of the mail names an image which did not come with the mail.
     /// </summary>
     NOT_IN_MAIL,
+
+    /// <summary>
+    /// Its address leads to a server which is not on the public internet, cf. MailWebImages.
+    /// </summary>
+    INTERNAL_SERVER,
 }

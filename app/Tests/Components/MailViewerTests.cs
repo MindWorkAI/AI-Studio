@@ -128,7 +128,7 @@ public sealed partial class MailViewerTests
         await using var sync = await CreateSyncedAsync(MailFixtures.Load("images-and-attachments.eml"));
         var loader = new MailViewLoader(new SyncedMailboxAccess(sync), sync.Store.Client, MailboxSync.MAILBOX_ID, (await sync.GetStoredMailAsync("Ja\u0308hrlicher Bericht – grüße 한")).MailId) { ImageTimeLimit = TimeSpan.Zero };
         var text = TextOf(await this.RenderAsync(loader, () => this.SwitchAsync(isOn: true)));
-        Assert.That(text, Does.Contain("Not loaded: 3").And.Contain("Try again"));
+        Assert.That(text, Does.Contain("Not loaded from the mail server: 3").And.Contain("Try again"));
     }
 
     [Test]
@@ -235,7 +235,10 @@ public sealed partial class MailViewerTests
     private static MimeMessage CreateMessage(string subject, string text) =>
         CreateMessage(subject, new TextPart("plain") { Text = text });
 
-    private static MimeMessage CreateHtmlMessage(string html, string? plainText = null)
+    /// <summary>
+    /// Writes a mail with the subject "Rundbrief".
+    /// </summary>
+    internal static MimeMessage CreateHtmlMessage(string html, string? plainText = null)
     {
         var htmlPart = new TextPart("html") { Text = html };
         return CreateMessage("Rundbrief", plainText is null ? htmlPart : new MultipartAlternative { new TextPart("plain") { Text = plainText }, htmlPart });
@@ -244,7 +247,10 @@ public sealed partial class MailViewerTests
     private static MimeMessage CreateMessage(string subject, MimeEntity body) =>
         new([new MailboxAddress("Erika Musterfrau", "erika.musterfrau@example.org")], [new MailboxAddress("Max Mustermann", "max.mustermann@example.org")], subject, body);
 
-    private static async Task<MailboxSync> CreateSyncedAsync(MimeMessage? message = null)
+    /// <summary>
+    /// Syncs a mailbox which holds the given mail next to the usual ones.
+    /// </summary>
+    internal static async Task<MailboxSync> CreateSyncedAsync(MimeMessage? message = null)
     {
         var sync = await MailboxSync.CreateAsync();
         if (message is not null)
@@ -265,9 +271,12 @@ public sealed partial class MailViewerTests
     /// <summary>
     /// Does what the user does with the switch for the images which came with the mail.
     /// </summary>
-    private Task SwitchAsync(bool isOn) => this.renderer.Find<MudSwitch<bool>>().Single().ValueChanged.InvokeAsync(isOn);
+    private Task SwitchAsync(bool isOn) => this.renderer.Find<MudSwitch<bool>>()[0].ValueChanged.InvokeAsync(isOn);
 
-    private static List<string> ImageAddresses(string html) => ImageAddress().Matches(html).Select(match => WebUtility.HtmlDecode(match.Groups["address"].Value)).ToList();
+    /// <summary>
+    /// The addresses of the images which an HTML text shows.
+    /// </summary>
+    internal static List<string> ImageAddresses(string html) => ImageAddress().Matches(html).Select(match => WebUtility.HtmlDecode(match.Groups["address"].Value)).ToList();
 
     [GeneratedRegex("""<img[^>]* src="(?<address>[^"]*)""")]
     private static partial Regex ImageAddress();
