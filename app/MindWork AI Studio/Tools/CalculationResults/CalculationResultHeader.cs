@@ -73,7 +73,7 @@ public sealed record CalculationResultHeader
     public int ColumnCount { get; set; }
 
     /// <summary>
-    /// How many significant digits every decimal has for certain; null for a result without decimals.
+    /// How many significant digits every decimal has for certain; null for a result without decimals, and for one of which nobody knows it.
     /// </summary>
     /// <remarks>
     /// In a result with an Error, a decimal has fewer digits when no further ones are certain, and 0 stands for a number which has none.
@@ -81,7 +81,7 @@ public sealed record CalculationResultHeader
     public int? Digits { get; set; }
 
     /// <summary>
-    /// By how much each decimal may be off at most, for a result which was only computed numerically; null for any other, or when nobody knows.
+    /// By how much each decimal may be off at most, for a result which was only computed numerically; null for any other, or when nobody knows it for some of them.
     /// </summary>
     public double? Error { get; set; }
 

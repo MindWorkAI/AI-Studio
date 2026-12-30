@@ -125,8 +125,8 @@ public sealed class CalculationResultReader : IAsyncDisposable
         if (header.Kind is CalculationResultKind.NONE || header.RowCount < 1 || header.ColumnCount < 1 || header is { Kind: CalculationResultKind.VECTOR, ColumnCount: not 1 })
             throw Unreadable($"The file of a calculation result says that it is of the kind {header.Kind} with {header.RowCount} rows and {header.ColumnCount} columns.");
 
-        if (header.Error is < 0)
-            throw Unreadable("The file of a calculation result says that its decimals are off by less than nothing.");
+        if (header.Error is { } error && (error < 0 || !double.IsFinite(error)))
+            throw Unreadable("The file of a calculation result says that its decimals are off by less than nothing, or by any number.");
 
         if (!CalculationResultFile.HasPossibleTexts(header))
             throw Unreadable("The header in the file of a calculation result has a text which is longer than AI Studio writes one.");

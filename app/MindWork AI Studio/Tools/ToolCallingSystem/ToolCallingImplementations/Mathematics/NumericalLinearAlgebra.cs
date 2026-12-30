@@ -22,11 +22,6 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 internal sealed class NumericalLinearAlgebra(LinearAlgebraRequest request, MathComputationService computationService, RustService rustService, ILogger logger)
 {
     /// <summary>
-    /// The operation when it takes real numbers only and has no exact form, as NumericalEntries wants to know it.
-    /// </summary>
-    private readonly string? realOperation = request.Operation.IsNumerical ? LinearAlgebraArguments.NameOf(request.Operation) : null;
-
-    /// <summary>
     /// Carries out the operation, unless it is one for an exact computation.
     /// </summary>
     /// <param name="token">The cancellation token of the request.</param>
@@ -40,11 +35,11 @@ internal sealed class NumericalLinearAlgebra(LinearAlgebraRequest request, MathC
         if (!request.IsAlwaysNumerical && Math.Max(matrix.RowCount, matrix.ColumnCount) <= MathLimits.MAX_ROOT_MATRIX_SIZE)
             return null;
 
-        var entries = this.Read(matrix);
+        var entries = NumericalArguments.EntriesOf(matrix, request.Operation);
         if (!request.IsAlwaysNumerical && (!entries.HasFormulas || !await computationService.ComputeAsync(this.HasRootsOnly, token)))
             return null;
 
-        var rightSide = request.Operation is LinearAlgebraOperation.LEAST_SQUARES ? this.Read(request.Vectors[0]) : null;
+        var rightSide = request.Operation is LinearAlgebraOperation.LEAST_SQUARES ? NumericalArguments.EntriesOf(request.Vectors[0], request.Operation) : null;
         var numbers = entries.HasFormulas || rightSide is { HasFormulas: true }
             ? await computationService.ComputeAsync(computationToken => this.RequestOf(entries, rightSide, computationToken), token)
             : this.RequestOf(entries, rightSide, token);
@@ -57,24 +52,6 @@ internal sealed class NumericalLinearAlgebra(LinearAlgebraRequest request, MathC
             NumericalLinearAlgebraOperation.LEAST_SQUARES => writer.Write(ResultOf(response, response.LeastSquares)),
             _ => writer.Write(ResultOf(response, response.SingularValues)),
         };
-    }
-
-    private NumericalEntries Read(MatrixArgument matrix)
-    {
-        var entries = new NumericalEntries(matrix.RowCount, matrix.ColumnCount, position => $"{LinearAlgebraArguments.MATRIX}, row {position / matrix.ColumnCount + 1}, column {position % matrix.ColumnCount + 1}", this.realOperation);
-        foreach (var entry in matrix.Rows.SelectMany(row => row))
-            entries.Add(entry);
-
-        return entries;
-    }
-
-    private NumericalEntries Read(VectorArgument vector)
-    {
-        var entries = new NumericalEntries(vector.Length, 1, position => $"{LinearAlgebraArguments.VECTORS}, entry {position + 1} of vector 1", this.realOperation);
-        foreach (var entry in vector.Entries)
-            entries.Add(entry);
-
-        return entries;
     }
 
     private NumericalLinearAlgebraRequest RequestOf(NumericalEntries matrix, NumericalEntries? rightSide, CancellationToken token) => request.Operation switch

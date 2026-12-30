@@ -82,4 +82,30 @@ public sealed class NumericalDecimalsTests
     [TestCase(5e-324, 1, "5e-324")]
     [TestCase(0.1, 17, "0.10000000000000001")]
     public void ADecimalHasAsManyDigitsAsAreCertain(double value, int digits, string expected) => Assert.That(MathFormatting.FormatCertainDigits(value, digits), Is.EqualTo(expected));
+
+    [TestCase(1.5, 0)]
+    [TestCase(-2.25e-30, 0)]
+    [TestCase(0, 0)]
+    [TestCase(0, 1)]
+    [TestCase(0, -3.5e+25)]
+    [TestCase(-1.25e-9, 2.5e+40)]
+    [TestCase(1e+300, -1e-300)]
+    public void ADecimalIsReadBack(double real, double imaginary)
+    {
+        var isRead = NumericalDecimals.TryRead(NumericalDecimals.Format(real, imaginary, 0, NumericalDecimals.DIGITS), out var readReal, out var readImaginary);
+        Assert.That((isRead, readReal, readImaginary), Is.EqualTo((true, real, imaginary)));
+    }
+
+    [TestCase("")]
+    [TestCase("i")]
+    [TestCase("1 +")]
+    [TestCase("1 + i")]
+    [TestCase("1 * 2i")]
+    [TestCase("1 + 2")]
+    [TestCase("1+2i")]
+    [TestCase("x + 2i")]
+    [TestCase("1/3")]
+    [TestCase("NaN")]
+    [TestCase("+oo")]
+    public void WhatIsNoDecimalIsNotReadAsOne(string text) => Assert.That(NumericalDecimals.TryRead(text, out _, out _), Is.False);
 }

@@ -88,7 +88,7 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
 
         allIssues.AddRange(this.Parts.Zip(receipts)
             .Where(pair => pair.Second.Result is not null && pair.First.Entries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
-            .Select(pair => string.Create(CultureInfo.InvariantCulture, $"The stored result {pair.Second.Result!.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no tool can compute with it.")));
+            .Select(pair => string.Create(CultureInfo.InvariantCulture, $"The stored result {pair.Second.Result!.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no exact computation takes it.")));
 
         var hasDecimalsOfEigenvalues = this.eigenvalues?.AddTo(json, receipts, allIssues) is true;
         if (result.PolynomialVariable is not null)

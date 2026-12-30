@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics.NumericalMatrices;
 using AIStudio.Tools.Rust;
 
@@ -100,7 +101,12 @@ internal sealed class NumericalAnswerWriter(LinearAlgebraRequest request)
         ["error"] = NumericalDecimals.FormatError(NumericalDecimals.ErrorOfDecimal(value, error)),
     };
 
-    private NumericalAnswer AnswerOf(JsonObject figures, IReadOnlyList<NumericalPart> parts, IEnumerable<string> issues) => new(LinearAlgebraArguments.NameOf(request.Operation), this.DescribeQuestion(), figures, parts, [..request.Origins], [..issues]);
+    private NumericalAnswer AnswerOf(JsonObject figures, IReadOnlyList<NumericalPart> parts, IEnumerable<string> issues)
+    {
+        StoredResultOrigin[] origins = [..request.Origins];
+        var unknownErrors = origins.Where(origin => origin.HasUnknownError).Select(origin => $"It is not known how far the decimals of the stored result {origin.ResultId} may be off, so each error here counts only how they were rounded.");
+        return new(LinearAlgebraArguments.NameOf(request.Operation), this.DescribeQuestion(), figures, parts, origins, [..issues, ..unknownErrors]);
+    }
 
     /// <summary>
     /// Says what was computed. The entries are not repeated, but the size shows the model whether every row arrived.

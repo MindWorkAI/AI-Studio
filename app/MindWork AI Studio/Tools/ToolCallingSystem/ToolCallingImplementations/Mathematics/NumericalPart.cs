@@ -81,11 +81,15 @@ internal sealed class NumericalPart
     /// <param name="operationName">The operation, as the model names it.</param>
     /// <param name="condition">Where the result holds; null when it holds everywhere, or when nothing is known about it.</param>
     /// <param name="verification">How far it was checked.</param>
-    public NewCalculationResult ToNewResult(string toolCallId, string operationName, string? condition, SymbolicVerification verification) =>
-        new(toolCallId, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, operationName, this.Name, this.Kind, this.values.Rows, this.values.Columns, NumericalDecimals.DIGITS, condition, verification, this.Rows(NumericalDecimals.DIGITS).Select(row => new CalculationResultRow { Decimals = [..row] }))
+    public NewCalculationResult ToNewResult(string toolCallId, string operationName, string? condition, SymbolicVerification verification)
+    {
+        // The answer tells the model which columns are uncertain, but the file would promise the error for all of them:
+        var isErrorKnown = this.Kind is CalculationResultKind.VECTOR || this.errors.All(error => error is not null);
+        return new(toolCallId, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, operationName, this.Name, this.Kind, this.values.Rows, this.values.Columns, isErrorKnown ? NumericalDecimals.DIGITS : null, condition, verification, this.Rows(NumericalDecimals.DIGITS).Select(row => new CalculationResultRow { Decimals = [..row] }))
         {
-            Error = this.Error,
+            Error = isErrorKnown ? this.Error : null,
         };
+    }
 
     /// <summary>
     /// What the model reads about the part.

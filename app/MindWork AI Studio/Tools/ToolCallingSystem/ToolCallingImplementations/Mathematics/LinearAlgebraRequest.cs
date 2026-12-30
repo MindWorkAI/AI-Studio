@@ -35,7 +35,10 @@ public sealed record LinearAlgebraRequest(LinearAlgebraOperation Operation, IRea
     /// <summary>
     /// Whether the tool computes with floating-point numbers, whatever the entries are. With a smaller matrix, they may decide, see NumericalLinearAlgebra.
     /// </summary>
-    public bool IsAlwaysNumerical => this.Operation.IsNumerical || this.IsTooLargeForExactness;
+    /// <remarks>
+    /// The entries of a stored matrix are numbers already when they are decimals only, see NumericalArguments.
+    /// </remarks>
+    public bool IsAlwaysNumerical => this.Operation.IsNumerical || this.IsTooLargeForExactness || this.Matrix is { Numbers: not null };
 
     /// <summary>
     /// The matrices in their order: none, one, or two.

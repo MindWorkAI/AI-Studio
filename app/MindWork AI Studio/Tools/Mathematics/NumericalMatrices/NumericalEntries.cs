@@ -11,7 +11,8 @@ namespace AIStudio.Tools.Mathematics.NumericalMatrices;
 /// <remarks>
 /// A large matrix consists of decimals most of the time, so decimals and fractions of integers become numbers right away,
 /// as close to what they say as a floating-point number gets. Everything else, such as sqrt(2), takes a computation of
-/// MathComputationService, see ToMatrix.<br/><br/>
+/// MathComputationService, see ToMatrix. A stored result may have decimals only, which are off by more than their rounding,
+/// see AddDecimal and AllowFor.<br/><br/>
 /// Make one for each matrix, and add its entries row by row.
 /// </remarks>
 /// <param name="rowCount">The number of rows.</param>
@@ -48,10 +49,19 @@ public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, st
     /// </summary>
     private bool hasTinyEntry;
 
+    private double relativeError;
+
+    private double absoluteError;
+
     /// <summary>
     /// Whether an entry is more than a decimal or a fraction of integers, so that ToMatrix has to compute.
     /// </summary>
     public bool HasFormulas => this.formulas.Count > 0;
+
+    /// <summary>
+    /// How many characters the formulas have together, equal ones counted once.
+    /// </summary>
+    public int FormulaLength { get; private set; }
 
     /// <summary>
     /// Whether an entry is a decimal or a fraction of integers, which takes no computation to read.
@@ -70,7 +80,10 @@ public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, st
         if (!TryRead(text, out var value))
         {
             if (!this.formulas.TryGetValue(text, out var positions))
+            {
                 this.formulas.Add(text, positions = []);
+                this.FormulaLength += text.Length;
+            }
 
             positions.Add(position);
             return;
@@ -78,6 +91,37 @@ public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, st
 
         this.hasTinyEntry |= double.IsSubnormal(value) || value is 0 && !IsWrittenAsZero(text);
         this.real[position] = this.Check(value, text, position);
+    }
+
+    /// <summary>
+    /// Adds the next entry, which a tool wrote as a decimal, also a complex one such as 1.50 - 2.25i.
+    /// </summary>
+    /// <param name="text">The decimal.</param>
+    /// <returns>False when the text is no decimal. The entry is missing then.</returns>
+    /// <exception cref="MathComputationException">The entry is too large for a floating-point number, or is not real although it has to be.</exception>
+    public bool TryAddDecimal(string text)
+    {
+        if (!NumericalDecimals.TryRead(text, out var realPart, out var imaginaryPart))
+            return false;
+
+        var position = this.count++;
+        this.hasTinyEntry |= double.IsSubnormal(realPart) || double.IsSubnormal(imaginaryPart) || realPart is 0 && imaginaryPart is 0 && !IsWrittenAsZero(text);
+        this.real[position] = this.Check(realPart, text, position);
+        if (imaginaryPart is not 0)
+            this.AddImaginaryPart(this.Check(imaginaryPart, text, position), text, position);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Allows for entries which are off by more than their rounding to a floating-point number. The largest errors count.
+    /// </summary>
+    /// <param name="relative">The share of itself by which each entry may be off.</param>
+    /// <param name="absolute">By how much each entry may be off as well.</param>
+    public void AllowFor(double relative, double absolute)
+    {
+        this.relativeError = Math.Max(this.relativeError, relative);
+        this.absoluteError = Math.Max(this.absoluteError, absolute);
     }
 
     /// <summary>
@@ -106,20 +150,23 @@ public sealed class NumericalEntries(int rowCount, int columnCount, Func<int, st
             var imaginaryPart = this.Check(value.ImaginaryPart.EDecimal.ToDouble(), text, positions[0]);
             this.hasTinyEntry |= IsTiny(realPart, value.RealPart.EDecimal.IsZero) || IsTiny(imaginaryPart, value.ImaginaryPart.EDecimal.IsZero);
             foreach (var position in positions)
+            {
                 this.real[position] = realPart;
-
-            if (imaginaryPart is 0)
-                continue;
-
-            if (realOperation is not null)
-                throw this.Refuse(text, positions[0], $"the operation '{realOperation}' takes real numbers only.");
-
-            this.imaginary ??= new double[this.real.Length];
-            foreach (var position in positions)
-                this.imaginary[position] = imaginaryPart;
+                if (imaginaryPart is not 0)
+                    this.AddImaginaryPart(imaginaryPart, text, position);
+            }
         }
 
-        return new(rowCount, columnCount, this.real, this.imaginary, AbsoluteError: this.hasTinyEntry ? double.Epsilon : 0);
+        return new(rowCount, columnCount, this.real, this.imaginary, this.relativeError, Math.Max(this.absoluteError, this.hasTinyEntry ? double.Epsilon : 0));
+    }
+
+    private void AddImaginaryPart(double value, string text, int position)
+    {
+        if (realOperation is not null)
+            throw this.Refuse(text, position, $"the operation '{realOperation}' takes real numbers only.");
+
+        this.imaginary ??= new double[this.real.Length];
+        this.imaginary[position] = value;
     }
 
     private static bool TryRead(string text, out double value)

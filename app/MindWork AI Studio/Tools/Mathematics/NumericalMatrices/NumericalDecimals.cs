@@ -19,6 +19,10 @@ public static class NumericalDecimals
 
     private const double LOG_OF_2 = 0.301029995663981195;
 
+    private const string PLUS = " + ";
+
+    private const string MINUS = " - ";
+
     /// <summary>
     /// How many significant digits of a number are certain.
     /// </summary>
@@ -56,7 +60,36 @@ public static class NumericalDecimals
         if (realDigits is 0)
             return imaginary < 0 ? $"-{imaginaryText}" : imaginaryText;
 
-        return $"{MathFormatting.FormatCertainDigits(real, realDigits)} {(imaginary < 0 ? '-' : '+')} {imaginaryText}";
+        return $"{MathFormatting.FormatCertainDigits(real, realDigits)}{(imaginary < 0 ? MINUS : PLUS)}{imaginaryText}";
+    }
+
+    /// <summary>
+    /// Reads a real or complex decimal back, as Format and MathFormatting.FormatNumber write it.
+    /// </summary>
+    /// <param name="text">The decimal, e.g., 1.50 - 2.25i.</param>
+    /// <param name="real">The real part; infinite when it is too large for a floating-point number.</param>
+    /// <param name="imaginary">The imaginary part, which may be infinite as well; 0 for a real number.</param>
+    /// <returns>False when the text is no such decimal.</returns>
+    public static bool TryRead(string text, out double real, out double imaginary)
+    {
+        real = imaginary = 0;
+        if (!text.EndsWith('i'))
+            return MathFormatting.TryReadDouble(text, out real);
+
+        // Only the sign between both parts stands between spaces:
+        var space = text.IndexOf(' ');
+        if (space < 0)
+            return MathFormatting.TryReadDouble(text[..^1], out imaginary);
+
+        var isNegative = text.AsSpan(space).StartsWith(MINUS);
+        if (!isNegative && !text.AsSpan(space).StartsWith(PLUS))
+            return false;
+
+        if (!MathFormatting.TryReadDouble(text[..space], out real) || !MathFormatting.TryReadDouble(text[(space + PLUS.Length)..^1], out imaginary))
+            return false;
+
+        imaginary = isNegative ? -imaginary : imaginary;
+        return true;
     }
 
     /// <summary>

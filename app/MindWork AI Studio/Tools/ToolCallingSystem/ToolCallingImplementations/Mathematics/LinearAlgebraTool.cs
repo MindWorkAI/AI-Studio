@@ -40,6 +40,11 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     private const string USAGE_RULE = "Use `linear_algebra` for every computation with vectors or matrices, such as a dot product, an angle, a determinant, an inverse, a rank, or eigenvalues, and for a system of linear equations with its coefficients in a matrix. It also fits a line, a polynomial, or another linear model to data. Never compute the entries yourself.";
 
     /// <summary>
+    /// The operations which compute with decimals, for the instructions.
+    /// </summary>
+    private static readonly string NUMERICAL_OPERATIONS = string.Join(", ", LinearAlgebraArguments.NUMERICAL_OPERATION_NAMES[..^1].Select(name => $"`{name}`")) + $", and `{LinearAlgebraArguments.NUMERICAL_OPERATION_NAMES[^1]}`";
+
+    /// <summary>
     /// How much of the first row of a large matrix the user reads who confirms the call.
     /// </summary>
     private const int MAX_SHOWN_ROW_LENGTH = 200;
@@ -62,7 +67,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
                                    - A `condition` says for which values of the variables the result holds, e.g., `not (a = 0 and b = 0)`; mention it. To learn what holds for the other values, put each of them into the entries and call the tool again.
                                    - `decimal`, or `decimals` with one for each entry, comes with a result without variables. Give it with the `digits` returned, never more. A matrix of whole numbers has none, since `result` says it all.
                                    - A result with more than {{MathLimits.MAX_ENTRIES_SHOWN_IN_FULL}} entries, or with very long ones, is stored with the chat, and `stored_result` names it by an ID, such as `r1`. The stored result keeps all exact entries and digits. With more than {{MathLimits.MAX_ENTRIES_SHOWN_IN_FULL}} entries, unless they are whole numbers or have variables, you get no `result`, only `decimals` rounded to {{MathLimits.ROUNDED_DIGITS}} digits.
-                                   - To compute with a stored vector or matrix, pass its ID as the only entry, e.g., `[["r1"]]` as `vectors`, `matrix`, or `second_matrix`. The tool then takes the exact entries, so never copy the rounded ones. The result shows the ID where the entries would stand.
+                                   - To compute with a stored vector or matrix, pass its ID as the only entry, e.g., `[["r1"]]` as `vectors`, `matrix`, or `second_matrix`. The tool then takes the exact entries, so never copy the rounded ones. An `approximate` result has none: only {{NUMERICAL_OPERATIONS}} take its ID, and allow for its `error`. The result shows the ID where the entries would stand.
                                    - `characteristic_polynomial` gives det(x*I - A) for the matrix A. `polynomial_variable` names its variable, which is another one than `x` when an entry already uses that.
                                    - `eigenvalues` lists each different eigenvalue with its `multiplicity`, i.e., how often it is a root of the characteristic polynomial. A `value` is exact. `root_of` stands for all roots of a polynomial at once, each with this `multiplicity`, and `decimals` lists them. When `complete` is `false`, there are neither values nor decimals for some of them, and `issues` says why. Tell the user so, and never estimate them yourself.
                                    - `eigenvectors` gives the same list with as many independent `eigenvectors` for each eigenvalue as there are. Any multiple of one is an eigenvector as well. Next to `root_of`, the variable in their entries stands for the root, and each eigenvector has a list of `eigenvector_decimals` for each root, in the order of `decimals`. `diagonalizable` says whether there are as many independent eigenvectors as rows, over the complex numbers.
@@ -206,6 +211,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
             LinearAlgebraOperation.EIGENVECTORS => new(TB("The AI wants to calculate the eigenvectors of a matrix with {0} rows and {1} columns, whose first row is '{2}'."), values),
             LinearAlgebraOperation.SINGULAR_VALUE_DECOMPOSITION => new(TB("The AI wants to calculate the singular value decomposition of a matrix with {0} rows and {1} columns, whose first row is '{2}'."), values),
             LinearAlgebraOperation.CONDITION_NUMBER => new(TB("The AI wants to calculate the condition number of a matrix with {0} rows and {1} columns, whose first row is '{2}', i.e., how strongly errors in its entries can grow."), values),
+            LinearAlgebraOperation.LEAST_SQUARES when request.Vectors[0].Stored is { } rightSide => new(TB("The AI wants to solve {0} linear equations with {1} unknowns as closely as possible, using the method of least squares. The first equation has the coefficients '{2}', and the right sides are the stored result '{3}'."), [..values, ToolCallValue.Of(rightSide.Id)]),
             _ => new ToolCallSentence(TB("The AI wants to solve {0} linear equations with {1} unknowns as closely as possible, using the method of least squares. The first equation has the coefficients '{2}' and the right side '{3}'."), [..values, ToolCallValue.Of(request.Vectors[0].Entries[0].Shorten(MAX_SHOWN_ROW_LENGTH))]),
         };
     }

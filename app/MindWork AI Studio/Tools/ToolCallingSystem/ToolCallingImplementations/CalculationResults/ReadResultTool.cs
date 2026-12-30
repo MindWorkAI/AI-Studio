@@ -325,6 +325,9 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         if (page.IncomparableCount > 0)
             issues.Add(page.IncomparableCount == 1 ? "1 entry has no real decimal, e.g., because of a variable, and was not compared." : string.Create(CultureInfo.InvariantCulture, $"{page.IncomparableCount} entries have no real decimal, e.g., because of a variable, and were not compared."));
 
+        if (header is { Digits: null, Error: null } && page.Entries.Any(entry => entry.Decimal is not null))
+            issues.Add("It is not known how far these decimals may be off.");
+
         if (page.IsShortened)
             issues.Add(string.Create(CultureInfo.InvariantCulture, $"The answer holds {page.Entries.Count} of these entries only, since they are very long."));
 

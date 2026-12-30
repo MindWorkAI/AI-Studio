@@ -123,16 +123,16 @@ internal static class LinearAlgebraArguments
     public static async Task<LinearAlgebraRequest> ReadAsync(JsonElement arguments, CalculationResultStore? store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
         var request = Read(arguments, store);
-        if (store is null)
+        if (store is null || !request.StoredResults.Any())
             return request;
+
+        if (await NumericalArguments.ReadStoredAsync(request, store, guardService, reportingScope, token) is { } numericalRequest)
+            return numericalRequest;
 
         // The same result may stand for several arguments, but its file is read once:
         var results = new Dictionary<string, StoredResultEntries>(StringComparer.Ordinal);
         foreach (var stored in request.StoredResults.DistinctBy(stored => stored.Id))
-            results.Add(stored.Id, await StoredResultArguments.ReadEntriesAsync(stored, store, guardService, reportingScope, token));
-
-        if (results.Count == 0)
-            return request;
+            results.Add(stored.Id, await StoredResultArguments.ReadEntriesAsync(stored, $"Only {string.Join(", ", NUMERICAL_OPERATION_NAMES[..^1])}, and {NUMERICAL_OPERATION_NAMES[^1]} compute with decimals.", store, guardService, reportingScope, token));
 
         var complete = request with
         {
@@ -267,7 +267,7 @@ internal static class LinearAlgebraArguments
     }
 
     /// <summary>
-    /// Refuses entries which are too long together. Those of a stored result count once its file was read.
+    /// Refuses entries which are too long together. Those of a stored result count once its file was read, but not for a numerical computation, which reads them as numbers.
     /// </summary>
     private static void CheckInputLength(LinearAlgebraRequest request)
     {

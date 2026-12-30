@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Mathematics.NumericalMatrices;
 using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.CalculationResults;
@@ -22,6 +24,11 @@ public static class StoredResultArguments
     /// How many results a refusal names, so that a long chat does not fill the context of the model with them.
     /// </summary>
     private const int MAX_NAMED_RESULTS = 20;
+
+    /// <summary>
+    /// How many digits a decimal is taken to have when nobody knows how many of them are certain.
+    /// </summary>
+    private const int WRITTEN_DIGITS = NumericalDecimals.DIGITS;
 
     /// <summary>
     /// Finds the stored vector which a list of entries stands for.
@@ -142,13 +149,14 @@ public static class StoredResultArguments
     /// Reads the exact entries of a stored vector or matrix.
     /// </summary>
     /// <param name="result">The reference, as FindVector or FindMatrix returned it.</param>
+    /// <param name="wayOut">What the model can do with a result which holds decimals only, as a sentence.</param>
     /// <param name="store">The results of the conversation.</param>
     /// <param name="guardService">Filters what the file says besides numbers.</param>
     /// <param name="reportingScope">The action the result is read for.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The entries, their condition, and how far they were checked.</returns>
     /// <exception cref="ArgumentException">The file cannot be used, holds no exact entries, or holds text which the filter removed.</exception>
-    public static async Task<StoredResultEntries> ReadEntriesAsync(StoredCalculationResult result, CalculationResultStore store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
+    public static async Task<StoredResultEntries> ReadEntriesAsync(StoredCalculationResult result, string wayOut, CalculationResultStore store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
         List<string[]> rows = [];
         await using var reader = await OpenAsync(result, store, token);
@@ -158,9 +166,9 @@ public static class StoredResultArguments
             await foreach (var row in reader.ReadRowsAsync(token))
             {
                 if (row.Exact is not { } exact)
-                    throw new ArgumentException($"The stored result {result.DescriptionForModel} holds decimals only and no exact entries.");
+                    throw new ArgumentException($"The stored result {result.DescriptionForModel} holds decimals only and no exact entries. {wayOut}");
 
-                rows.Add([..exact.Select((entry, column) => entry ?? throw new ArgumentException($"{NameOfEntry(result, rows.Count, column)} of the stored result {result.DescriptionForModel} is a missing value."))]);
+                rows.Add([..exact.Select((entry, column) => entry ?? throw IsMissing(result, rows.Count, column))]);
             }
         }
         catch (CalculationResultException exception)
@@ -168,13 +176,117 @@ public static class StoredResultArguments
             throw Refuse(result, store, exception);
         }
 
-        // Without the removed part, an entry would be another one, or none at all:
-        var entries = rows.SelectMany(row => row);
+        await CheckTextsAsync([..rows.SelectMany(row => row)], condition, result, guardService, reportingScope);
+        return new(rows, new(result.Id, condition, reader.Header.Verification));
+    }
+
+    /// <summary>
+    /// Whether a stored result has exact entries, and not only decimals from a numerical computation.
+    /// </summary>
+    /// <param name="result">The reference, as FindVector or FindMatrix returned it.</param>
+    /// <param name="store">The results of the conversation.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <exception cref="ArgumentException">The file cannot be used.</exception>
+    public static async Task<bool> HasExactEntriesAsync(StoredCalculationResult result, CalculationResultStore store, CancellationToken token)
+    {
+        await using var reader = await OpenAsync(result, store, token);
+        try
+        {
+            await foreach (var row in reader.ReadRowsAsync(token))
+                return row.Exact is not null;
+        }
+        catch (CalculationResultException exception)
+        {
+            throw Refuse(result, store, exception);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Reads the entries of a stored vector or matrix as numbers, for a numerical computation.
+    /// </summary>
+    /// <remarks>
+    /// Unlike ReadEntriesAsync, it keeps no text but the formulas, since such a result may have millions of entries. Their
+    /// decimals stand in for formulas which would take too long to compute.
+    /// </remarks>
+    /// <param name="result">The reference, as FindVector or FindMatrix returned it.</param>
+    /// <param name="entries">Takes the numbers, and learns how far they may be off. It has room for as many as the reference says.</param>
+    /// <param name="store">The results of the conversation.</param>
+    /// <param name="guardService">Filters what the file says besides numbers.</param>
+    /// <param name="reportingScope">The action the result is read for.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The condition of the result, and how far it was checked.</returns>
+    /// <exception cref="ArgumentException">The file cannot be used, misses a value, holds text which the filter removed, or holds an entry which the computation cannot take.</exception>
+    public static async Task<StoredResultOrigin> ReadNumbersAsync(StoredCalculationResult result, NumericalEntries entries, CalculationResultStore store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
+    {
+        var formulas = new HashSet<string>(StringComparer.Ordinal);
+        var hasDecimals = false;
+        await using var reader = await OpenAsync(result, store, token);
+        var header = reader.Header;
+        try
+        {
+            var rowNumber = 0;
+            await foreach (var row in reader.ReadRowsAsync(token))
+            {
+                for (var column = 0; column < header.ColumnCount; column++)
+                {
+                    var exact = row.Exact?[column];
+                    if (exact is null && row.Exact is not null)
+                        throw IsMissing(result, rowNumber, column);
+
+                    if (exact is not null && (NumericalEntries.IsPlainNumber(exact) || IsShortEnough(exact)))
+                    {
+                        entries.Add(exact);
+                        continue;
+                    }
+
+                    if (row.Decimals is null)
+                        throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The stored result {result.DescriptionForModel} holds formulas with more than {MathLimits.MAX_MATRIX_INPUT_LENGTH:N0} characters together, or one with more than {MathLimits.MAX_EXPRESSION_LENGTH:N0}, and no decimals for them. This is too long for a numerical computation."));
+
+                    if (!entries.TryAddDecimal(row.Decimals[column] ?? throw IsMissing(result, rowNumber, column)))
+                        throw Refuse(result, store, new(CalculationResultIssue.UNREADABLE, "A decimal in the file of a calculation result is none."));
+
+                    hasDecimals = true;
+                }
+
+                rowNumber++;
+            }
+        }
+        catch (CalculationResultException exception)
+        {
+            throw Refuse(result, store, exception);
+        }
+        catch (MathComputationException exception)
+        {
+            // The user need not confirm a call which cannot work:
+            throw new ArgumentException(exception.Message, exception);
+        }
+
+        await CheckTextsAsync([..formulas], header.Condition, result, guardService, reportingScope);
+        if (hasDecimals)
+            entries.AllowFor(header.Error is null ? 0.5 * Math.Pow(10, 1 - Math.Clamp(header.Digits ?? WRITTEN_DIGITS, 1, WRITTEN_DIGITS)) : 0, header.Error ?? 0);
+
+        return new(result.Id, header.Condition, header.Verification, HasUnknownError: hasDecimals && header is { Error: null, Digits: null });
+
+        bool IsShortEnough(string formula)
+        {
+            if (formula.Length > MathLimits.MAX_EXPRESSION_LENGTH || !formulas.Contains(formula) && entries.FormulaLength + formula.Length > MathLimits.MAX_MATRIX_INPUT_LENGTH)
+                return false;
+
+            formulas.Add(formula);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Refuses a result with text which the filter removes. Without the removed part, an entry would be another one, or none at all.
+    /// </summary>
+    private static async Task CheckTextsAsync(IReadOnlyList<string> entries, string? condition, StoredCalculationResult result, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope)
+    {
         string[] texts = condition is null ? [..entries] : [..entries, condition];
         if (!texts.SequenceEqual(await StoredResultTexts.SanitizeAsync(texts, result, guardService, reportingScope), StringComparer.Ordinal))
             throw new ArgumentException($"The stored result {result.DescriptionForModel} holds text which was removed as a possible prompt injection, so nothing can be computed with it.");
-
-        return new(rows, new(result.Id, condition, reader.Header.Verification));
     }
 
     /// <summary>
@@ -205,7 +317,9 @@ public static class StoredResultArguments
         return -1;
     }
 
-    private static string NameOfEntry(StoredCalculationResult result, int row, int column) => result.ColumnCount == 1
-        ? $"Entry {row + 1}"
-        : $"The entry in row {row + 1}, column {column + 1}";
+    private static ArgumentException IsMissing(StoredCalculationResult result, int row, int column)
+    {
+        var entry = result.ColumnCount == 1 ? $"Entry {row + 1}" : $"The entry in row {row + 1}, column {column + 1}";
+        return new($"{entry} of the stored result {result.DescriptionForModel} is a missing value.");
+    }
 }

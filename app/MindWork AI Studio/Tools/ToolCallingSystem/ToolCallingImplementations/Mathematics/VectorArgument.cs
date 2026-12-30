@@ -1,4 +1,5 @@
 using AIStudio.Tools.CalculationResults;
+using AIStudio.Tools.Mathematics.NumericalMatrices;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
@@ -10,6 +11,11 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <param name="Origin">What the stored result passes on to everything computed from it; null for a vector which the model wrote out, and until the file was read.</param>
 public sealed record VectorArgument(IReadOnlyList<string> Entries, StoredCalculationResult? Stored = null, StoredResultOrigin? Origin = null)
 {
+    /// <summary>
+    /// The entries of a stored result as numbers, once a numerical computation read them from the file; null for everything else.
+    /// </summary>
+    public NumericalEntries? Numbers { get; init; }
+
     /// <summary>
     /// How many entries the vector has, also before those of a stored result were read.
     /// </summary>

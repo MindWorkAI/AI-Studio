@@ -121,7 +121,7 @@ public sealed class LinearAlgebraAnswerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(json.Select(property => property.Key), Is.EqualTo(new[] { "operation", "stored_result", "verification", "issues" }));
-            Assert.That(json["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Does.Contain("The stored result r1 has entries of more than 2,000 characters, so it can be read, but no tool can compute with it."));
+            Assert.That(json["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Does.Contain("The stored result r1 has entries of more than 2,000 characters, so it can be read, but no exact computation takes it."));
             Assert.That(answer.ToNewResults("call-1").Single().Rows.Single().Decimals, Is.Null);
             Assert.That(() => answer.ToJson([]), Throws.TypeOf<MathComputationException>().With.Message.EqualTo("The exact result has more than 20,000 characters. The tool returns such a result only as a stored one, and this one was not stored."));
         }
@@ -214,7 +214,7 @@ public sealed class LinearAlgebraAnswerTests
             Assert.That(answer.Parts, Has.Count.EqualTo(2), "The length alone is a reason to store them.");
             Assert.That(stored["eigenvalues"]![0]!.AsObject().ContainsKey("eigenvectors"), Is.False);
             Assert.That(stored["eigenvalues"]![1]!["eigenvectors"]!.ToJsonString(), Is.EqualTo("""[["a","a","a","a","a"]]"""));
-            Assert.That(stored["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Is.EqualTo(new[] { "The stored result r2 has entries of more than 2,000 characters, so it can be read, but no tool can compute with it.", "'eigenvectors' is left out for eigenvalue 1, since the exact eigenvectors have more than 20,000 characters together." }));
+            Assert.That(stored["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Is.EqualTo(new[] { "The stored result r2 has entries of more than 2,000 characters, so it can be read, but no exact computation takes it.", "'eigenvectors' is left out for eigenvalue 1, since the exact eigenvectors have more than 20,000 characters together." }));
             Assert.That(notStored["issues"]!.AsArray(), Has.Count.EqualTo(1));
         }
     }

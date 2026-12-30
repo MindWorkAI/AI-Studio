@@ -1,13 +1,10 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 
-using AIStudio.Settings;
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
-
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.Mathematics;
 
@@ -119,7 +116,7 @@ public sealed class NumericalLinearAlgebraToolTests : NumericalToolTestBase
         this.Answer([..Enumerable.Range(1, 30).Select(number => number / 3.0)], [..Enumerable.Repeat(1e-9, 30)]);
         await this.RunAsync("eigenvalues", Diagonal(30, "2"));
 
-        var readResult = new ReadResultTool(new(this.RustService, new(NullLogger<SettingsManager>.Instance, this.RustService), NullLogger<AIStudio.Tools.Security.PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance));
+        var readResult = new ReadResultTool(this.Guard);
         var answer = (JsonObject)(await readResult.ExecuteAsync(DescribedToolCall.Arguments("""{"id":"r1","find":"largest","value":"","from":1}"""), this.Context(readResult))).JsonContent!;
         using (Assert.EnterMultipleScope())
         {
