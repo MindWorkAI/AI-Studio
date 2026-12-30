@@ -1,0 +1,14 @@
+[package]
+name = "linear-algebra"
+version = "0.0.0"
+edition = "2024"
+rust-version.workspace = true
+description = "Computes eigenvalues with decimals for the runtime of MindWork AI Studio"
+publish = false
+
+[dependencies]
+# Decomposes the matrices. Its license is MIT, but it contains algorithms ported from LAPACK (BSD) and Eigen (MPL-2.0),
+# which is why their notices ship with the app, cf. ../resources/notices/THIRD_PARTY_MATHEMATICS_NOTICES.md. Update them
+# together with the version. We leave out its feature `rayon`: several threads made no matrix up to 1,000 × 1,000 faster.
+# It is below 1.0, and its results are not right for every matrix, so read the changes of every update and run all tests.
+faer = { version = "0.24.4", default-features = false, features = ["std", "linalg"] }

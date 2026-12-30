@@ -9,7 +9,7 @@ authors = ["Thorsten Sommer"]
 # The packages of our own next to the runtime, see their `lib.rs` for the reason. Cargo tests and Clippy checks all
 # of them with `--workspace`, and they share what stands here.
 [workspace]
-members = ["image-scaling"]
+members = ["image-scaling", "linear-algebra"]
 
 [workspace.package]
 # The minor version of our toolchain, which line 6 of metadata.txt names. Every build of AI Studio uses that
@@ -269,6 +269,28 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.encoding_rs]
+opt-level = 3
+
+# The eigenvalues of a matrix with 300 rows take 0.05 seconds in a release build, 0.1 seconds in a development build with
+# all of these, and 3 seconds when only `linear-algebra` is optimized. The others multiply matrices for `faer`,
+# `private-gemm-x86` on Intel and AMD processors. `faer` itself needs no entry: its code is generic, so the
+# compiler builds it together with `linear-algebra`.
+[profile.dev.package.linear-algebra]
+opt-level = 3
+
+[profile.dev.package.gemm-f64]
+opt-level = 3
+
+[profile.dev.package.gemm-c64]
+opt-level = 3
+
+[profile.dev.package.nano-gemm-f64]
+opt-level = 3
+
+[profile.dev.package.nano-gemm-c64]
+opt-level = 3
+
+[profile.dev.package.private-gemm-x86]
 opt-level = 3
 
 # Computing the formulas of a table is CPU-heavy, and nothing can interrupt it. The limit for the work of a table,
