@@ -79,6 +79,8 @@ it cannot show the app, since it lacks the session cookie. Therefore:
   from the page. On a link of the app, the click does nothing; on any other link, it goes on to the
   webview, whose request for a new window or a navigation reaches the runtime. Therefore, give a link
   with a target no click handler of its own: no script of the page sees its click.
+- The log names only the scheme and the server of an address, never the rest, see `describe_for_log`:
+  a `mailto:` link names a person, and the links of a newsletter carry a mark for each reader.
 - No script of the page may open or start anything, so `capabilities/default.json` grants the opener
   and shell plugins nothing. The runtime calls both from Rust, which needs no permission, e.g., to
   start the .NET server in `dotnet.rs`.
