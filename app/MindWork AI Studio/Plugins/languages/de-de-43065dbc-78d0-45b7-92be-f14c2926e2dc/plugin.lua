@@ -10681,7 +10681,7 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEACTIONS::T2003072006"] = "Diesen Ordn
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEACTIONS::T2003072006::INFORMAL"] = "Diesen Ordner im Dateimanager deines Systems anzeigen"
 
 -- AI Studio cannot find {0} on this computer. It may have been moved, renamed, or deleted, its drive may not be connected, or it is on another computer, such as the server of a data source.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEACTIONS::T2436030065"] = "AI Studio kann {0} auf diesem Computer nicht finden. Möglicherweise wurde es verschoben, umbenannt oder gelöscht, das Laufwerk ist nicht verbunden oder es befindet sich auf einem anderen Computer, zum Beispiel auf dem Server einer Datenquelle."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEACTIONS::T2436030065"] = "AI Studio kann {0} auf diesem Rechner nicht finden. Möglicherweise wurde die Datei oder der Ordner verschoben, umbenannt oder gelöscht, das Laufwerk ist nicht verbunden, oder der Pfad gehört zu einem anderen Rechner, zum Beispiel zum Server einer Datenquelle."
 
 -- Open the file at page {0}
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::FILEACTIONS::T3524349202"] = "Datei auf Seite {0} öffnen"
