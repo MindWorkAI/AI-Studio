@@ -32,14 +32,17 @@ internal static partial class MathMlConverter
     /// Converts a math element.
     /// </summary>
     /// <remarks>
-    /// Whether or not it succeeds, the element loses the annotations and the alternative text, which a reader does not see.
-    /// They hold no LaTeX, see MathElementReader, and would take the place of the formula or stand next to it.
+    /// Whether or not it succeeds, the element loses the annotations and every attribute but display, which a reader does
+    /// not see. MathElementReader found no LaTeX there, and the library would take, e.g., the alternative text or the
+    /// attribute data-tex for the formula, whatever it says.
     /// </remarks>
     /// <param name="math">The element, which is changed.</param>
     /// <returns>The formula, or null when the element holds something else than MathML.</returns>
     public static WebPageFormula? Convert(HtmlNode math)
     {
-        math.Attributes.Remove("alttext");
+        foreach (var attribute in math.Attributes.Where(attribute => attribute.Name is not "display").ToList())
+            attribute.Remove();
+
         foreach (var annotation in math.Descendants().Where(node => node.Name is "annotation" or "annotation-xml").ToList())
             annotation.Remove();
 

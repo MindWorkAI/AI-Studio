@@ -88,6 +88,13 @@ public sealed class WebPageFormulasTests
     }
 
     /// <summary>
+    /// What a reader does not see never takes the place of the formula.
+    /// </summary>
+    [Test]
+    public void AttributesDoNotReplaceTheFormula([Values("data-formula", "data-math", "data-latex", "data-tex", "alttext")] string attribute) =>
+        Assert.That(ExtractMarkdown($"""<p>One <math {attribute}="something else"><mi>x</mi></math> two</p>"""), Is.EqualTo("One $x$ two"));
+
+    /// <summary>
     /// The text of an element which cannot be converted arrives all the same, without what a reader does not see.
     /// </summary>
     [Test]
