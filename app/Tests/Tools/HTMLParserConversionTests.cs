@@ -85,4 +85,32 @@ public sealed class HTMLParserConversionTests
 
         Assert.That(HTMLParser.ParseToMarkdown(HTML).ReplaceLineEndings("\n"), Is.EqualTo(EXPECTED.ReplaceLineEndings("\n")));
     }
+
+    /// <summary>
+    /// A formula stands between dollar signs, which a chat typesets, and keeps every sign Markdown knows as well. Only a
+    /// vertical line would end the cell of a table, see MarkdownFormulas.
+    /// </summary>
+    [Test]
+    public void FormulasStandBetweenDollarSigns()
+    {
+        const string HTML =
+            """
+            <p>The size <span class="math inline">x_1 * x_2 &lt; |a|</span> of 日本.</p>
+            <p><span class="math display">E = \frac{m c^2}{1}</span></p>
+            <table><tr><th>Name</th><th>Value</th></tr><tr><td>Größe</td><td><span class="math inline">|a|</span></td></tr></table>
+            """;
+
+        const string EXPECTED =
+            """
+            The size $x_1 * x_2 < |a|$ of 日本.
+
+            $$E = \frac{m c^2}{1}$$
+
+            | Name | Value |
+            | --- | --- |
+            | Größe | $\vert a\vert$ |
+            """;
+
+        Assert.That(HTMLParser.ParseToMarkdown(HTML).ReplaceLineEndings("\n"), Is.EqualTo(EXPECTED.ReplaceLineEndings("\n")));
+    }
 }

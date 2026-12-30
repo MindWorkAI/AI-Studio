@@ -288,7 +288,16 @@ public sealed class HTMLParser
     /// <summary>
     /// Converts HTML content to the Markdown format.
     /// </summary>
+    /// <remarks>
+    /// A formula is LaTeX in a span with the class math, see WebPageFormulas. It stands between dollar signs in the
+    /// Markdown.
+    /// </remarks>
     /// <param name="html">The HTML content to parse.</param>
     /// <returns>The converted Markdown content.</returns>
-    public static string ParseToMarkdown(string html) => CONVERTER.Convert(html);
+    public static string ParseToMarkdown(string html)
+    {
+        var document = CONVERTER.Parse(html);
+        MarkdownFormulas.WriteBetweenDollarSigns(document);
+        return CONVERTER.Render(document);
+    }
 }

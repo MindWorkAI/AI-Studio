@@ -62,6 +62,24 @@ public static class MarkdownChecks
         | A &lt; B | 1 |
         """;
 
+    private const string FORMULA_HTML =
+        """
+        <p>The size <span class="math inline">x_1 * x_2 &lt; |a|</span> of 日本.</p>
+        <p><span class="math display">E = \frac{m c^2}{1}</span></p>
+        <table><tr><th>Name</th><th>Value</th></tr><tr><td>Größe</td><td><span class="math inline">|a|</span></td></tr></table>
+        """;
+
+    private const string FORMULA_MARKDOWN =
+        """
+        The size $x_1 * x_2 < |a|$ of 日本.
+
+        $$E = \frac{m c^2}{1}$$
+
+        | Name | Value |
+        | --- | --- |
+        | Größe | $\vert a\vert$ |
+        """;
+
     /// <summary>
     /// Returns a description of every conversion which fails or gives other Markdown than untrimmed.
     /// </summary>
@@ -71,6 +89,7 @@ public static class MarkdownChecks
         var failures = new List<string>();
         Expect(failures, "a teaser wrapped in a link", TEASER_HTML, TEASER_MARKDOWN);
         Expect(failures, "headings, lists, a table, and links", CONFIGURATION_HTML, CONFIGURATION_MARKDOWN);
+        Expect(failures, "formulas", FORMULA_HTML, FORMULA_MARKDOWN);
         return failures;
     }
 
