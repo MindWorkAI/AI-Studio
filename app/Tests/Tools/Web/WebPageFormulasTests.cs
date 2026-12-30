@@ -31,6 +31,12 @@ public sealed class WebPageFormulasTests
     private static string MathWith(string encodedLatex, string display = "inline") =>
         $"""<math display="{display}"><semantics><mi>x</mi><annotation encoding="application/x-tex">{encodedLatex}</annotation></semantics></math>""";
 
+    /// <summary>
+    /// Returns a table as LaTeXML writes it around a formula.
+    /// </summary>
+    private static string EquationTable(params string[] rows) =>
+        $"""<table class="ltx_equation ltx_eqn_table"><tbody>{string.Concat(rows.Select(row => $"<tr>{row}</tr>"))}</tbody></table>""";
+
     [TestCase("""<p>Let <span class="math-container">$x_1*x_2*x_3$</span> be a product.</p>""", "Let $x_1*x_2*x_3$ be a product.", TestName = "{m}(Stack Exchange, within a sentence)")]
     [TestCase("""<p><span class="math-container">$$\sum_{i=1}^n x_i &lt; 5$$</span></p>""", @"$$\sum_{i=1}^n x_i < 5$$", TestName = "{m}(Stack Exchange, on a line of its own)")]
     [TestCase("""<p>The value <span class="mathjax-tex">\(\alpha _i*\beta _i\)</span> grows.</p>""", @"The value $\alpha _i*\beta _i$ grows.", TestName = "{m}(Springer)")]
@@ -133,9 +139,10 @@ public sealed class WebPageFormulasTests
     public void AFormulaStaysInOnePiece(string latex, string expected) =>
         Assert.That(ExtractMarkdown($"<p>One {MathWith(latex)} two</p>"), Is.EqualTo(expected.Length is 0 ? "One two" : $"One {expected} two"));
 
-    [Test]
-    public void AFormulaOnALineOfItsOwnKeepsItsLines() =>
-        Assert.That(ExtractMarkdown($"<p>{MathWith("\n\\begin{aligned}\na &amp;= b \\\\\n\nc &amp;= d\n\\end{aligned}\n", "block")}</p>"), Is.EqualTo("$$\\begin{aligned}\na &= b \\\\\nc &= d\n\\end{aligned}$$"));
+    [TestCase("<p>", "</p>", TestName = "{m}(a paragraph)")]
+    [TestCase("""<section id="S1"><section id="S1.SS1"><div>""", "</div></section></section>", TestName = "{m}(the sections of a paper)")]
+    public void AFormulaOnALineOfItsOwnKeepsItsLines(string open, string close) =>
+        Assert.That(ExtractMarkdown($"{open}{MathWith("\n\\begin{aligned}\na &amp;= b \\\\\n\nc &amp;= d\n\\end{aligned}\n", "block")}{close}"), Is.EqualTo("$$\\begin{aligned}\na &= b \\\\\nc &= d\n\\end{aligned}$$"));
 
     /// <summary>
     /// A line break or a vertical line within a formula would break the block around it apart.
@@ -152,6 +159,45 @@ public sealed class WebPageFormulasTests
                 Is.EqualTo("| One | Two |\n| --- | --- |\n| $$\\vert x\\vert  - \\Vert y\\Vert$$ | ß |"));
         }
     }
+
+    /// <summary>
+    /// LaTeXML places a formula and its number in a table, which is none for a reader.
+    /// </summary>
+    [Test]
+    public void ANumberedFormulaIsNoTable()
+    {
+        var margin = """<td class="ltx_eqn_cell ltx_eqn_center_padleft"></td>""";
+        var number = """<td rowspan="1" class="ltx_eqn_cell ltx_eqn_eqno ltx_align_right"><span class="ltx_tag">(1)</span></td>""";
+        var formula = $"""<td class="ltx_eqn_cell ltx_align_center">{MathWith("|x_1|", "block")}</td>""";
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ExtractMarkdown($"""<p>One</p>{EquationTable($"{margin} {formula} {margin} {number}")}<p>two</p>"""), Is.EqualTo("One\n\n$$|x_1|$$ (1)\n\ntwo"), "arXiv");
+            Assert.That(ExtractMarkdown($"""<p>One</p>{EquationTable($"{number} {margin} {formula}", $"""<td colspan="3"><span>{MathWith("x_1")},</span></td>""")}"""), Is.EqualTo("One\n\n(1) $$|x_1|$$\n\n$x_1$,"), "DLMF");
+        }
+    }
+
+    /// <summary>
+    /// LaTeX aligns the sides of an equation in cells of their own, and several equations side by side in further ones.
+    /// </summary>
+    [Test]
+    public void AlignedPartsBecomeOneFormula()
+    {
+        var left = $"""<td class="ltx_align_right ltx_eqn_cell">{MathWith("a%")}</td>""";
+        var right = $"""<td class="ltx_align_left ltx_eqn_cell">{MathWith("=b_日")}</td>""";
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ExtractMarkdown(EquationTable($"{left}{right}", $"{left}{right}<td>(2)</td>")), Is.EqualTo("$$a=b_日$$\n\n$$a=b_日$$ (2)"), "two rows");
+            Assert.That(ExtractMarkdown(EquationTable($"{left}{right}{left}{right}")), Is.EqualTo("$$a=b_日\n\\qquad a=b_日$$"), "two equations in a row");
+        }
+    }
+
+    /// <summary>
+    /// A table of values stays one, also with formulas in it.
+    /// </summary>
+    [Test]
+    public void ATableWithFormulasStaysATable() =>
+        Assert.That(ExtractMarkdown($"""<table class="ltx_tabular"><tr><th>One</th><th>Two</th></tr><tr><td>{MathWith("x_1")}</td><td>5</td></tr></table>"""),
+            Is.EqualTo("| One | Two |\n| --- | --- |\n| $x_1$ | 5 |"));
 
     /// <summary>
     /// The caption of a figure stands between the brackets of its image, as in every paper on arXiv.

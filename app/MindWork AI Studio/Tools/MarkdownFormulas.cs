@@ -24,8 +24,8 @@ internal static class MarkdownFormulas
 
         foreach (var formula in document.Descendants().OfType<MdMath>().ToList())
         {
-            // Within a list or a heading, a further line would end it:
-            var mayHaveLines = formula.Display && formula.Ancestors().All(node => node is MdParagraph or MarkdownDocument);
+            // Within a list or a heading, a further line would end it. A section of the page with an ID is a fenced div:
+            var mayHaveLines = formula.Display && formula.Ancestors().All(node => node is MdParagraph or MdFencedDiv or MarkdownDocument);
             formula.ReplaceWith(Write(formula, mayHaveLines, IsWithinTable(formula)));
         }
     }
