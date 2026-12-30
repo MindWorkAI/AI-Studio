@@ -167,9 +167,12 @@ public sealed class CalculationResultStoreTests
         await StoreAsync(chat);
 
         var files = Directory.GetFiles(this.dataDirectory, "r?.json", SearchOption.AllDirectories);
+
+        // The files differ by a few characters, since the time of creation loses the zeros at its end:
+        const int TOLERANCE = 20;
         var size = files.Sum(path => new FileInfo(path).Length);
-        var refused = await StoreOf(chat, maxBytesPerPlace: size * 3 / 2 - 1).StoreAsync(NewResult(), CancellationToken.None);
-        var taken = await StoreOf(chat, maxBytesPerPlace: size * 3 / 2).StoreAsync(NewResult(), CancellationToken.None);
+        var refused = await StoreOf(chat, maxBytesPerPlace: size * 3 / 2 - TOLERANCE).StoreAsync(NewResult(), CancellationToken.None);
+        var taken = await StoreOf(chat, maxBytesPerPlace: size * 3 / 2 + TOLERANCE).StoreAsync(NewResult(), CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
