@@ -17,8 +17,11 @@ pub enum Role {
     /// The brace behind the formatted text.
     Closes,
 
-    /// Changes how the text behind it looks, or takes up space, and has no text of its own.
+    /// Changes how the text behind it looks, or where it stands, and has no text of its own.
     Switches,
+
+    /// Shows an empty space.
+    Spaces,
 
     /// Stands in front of a text nobody sees, which ends in front of the brace at `until`.
     Hides { until: usize },
@@ -40,8 +43,11 @@ enum Command {
     /// Shows an empty space as large as the text in them.
     Hides,
 
-    /// Has no text, only as many arguments, such as the width of `\hspace`.
+    /// Has no text, only as many arguments, such as the name of `\label`.
     Switches(usize),
+
+    /// Shows an empty space, behind as many arguments, such as the width of `\hspace`.
+    Spaces(usize),
 
     /// Formats the text in the braces behind the color, or everything up to the end of the group when there
     /// are none.
@@ -98,14 +104,17 @@ fn command_named(name: &str) -> Option<Command> {
         | "big" | "Big" | "bigg" | "Bigg" | "biggl" | "Biggl" | "biggm" | "Biggm" | "biggr" | "Biggr" | "bigl" | "Bigl" | "bigm" | "Bigm"
         | "bigr" | "Bigr" | "left" | "middle" | "right"
         // Where something stands:
-        | "allowbreak" | "centering" | "displaylimits" | "hfil" | "hfill" | "hss" | "indent" | "leavevmode" | "limits" | "mathstrut" | "nobreak"
-        | "noindent" | "nolimits" | "nonumber" | "notag" | "null" | "phantomsection" | "protect" | "raggedleft" | "raggedright" | "relax"
-        | "strut" => Command::Switches(0),
+        | "allowbreak" | "centering" | "displaylimits" | "indent" | "leavevmode" | "limits" | "mathstrut" | "nobreak" | "noindent" | "nolimits"
+        | "nonumber" | "notag" | "null" | "phantomsection" | "protect" | "raggedleft" | "raggedright" | "relax" | "strut" => Command::Switches(0),
 
-        "fontencoding" | "fontfamily" | "fontseries" | "fontshape" | "hspace" | "index" | "label" | "mspace" | "pagecolor" | "selectlanguage"
-        | "vspace" => Command::Switches(1),
+        "fontencoding" | "fontfamily" | "fontseries" | "fontshape" | "index" | "label" | "pagecolor" | "selectlanguage" => Command::Switches(1),
 
         "fontsize" => Command::Switches(2),
+
+        "enskip" | "enspace" | "hfil" | "hfill" | "hss" | "linebreak" | "medspace" | "newline" | "nobreakspace" | "qquad" | "quad" | "space"
+        | "thickspace" | "thinspace" => Command::Spaces(0),
+
+        "hspace" | "mspace" | "vspace" => Command::Spaces(1),
 
         _ => return None,
     })
@@ -171,6 +180,7 @@ pub fn parts(text: &str) -> Vec<Part> {
                 position = end;
                 let role = match command {
                     Command::Switches(_) => Role::Switches,
+                    Command::Spaces(_) => Role::Spaces,
                     Command::Formats(_) | Command::Colors => {
                         braces.push(Brace::Formatted);
                         Role::Opens
@@ -210,7 +220,7 @@ fn read_command(text: &str, name_start: usize) -> Option<(Command, usize)> {
     match command {
         Command::Formats(arguments) => Some((command, start_of_text(text, behind, arguments)?)),
         Command::Hides => Some((command, start_of_text(text, behind, 0)?)),
-        Command::Switches(arguments) => Some((command, end_of_switch(text, behind, arguments)?)),
+        Command::Switches(arguments) | Command::Spaces(arguments) => Some((command, end_of_switch(text, behind, arguments)?)),
         Command::Colors => match start_of_text(text, behind, 1) {
             Some(end) => Some((command, end)),
             None => Some((Command::Switches(1), end_of_switch(text, behind, 1)?)),
@@ -325,15 +335,16 @@ mod tests {
 
     #[test]
     fn a_command_without_a_text_ends_behind_its_spaces() {
-        for (text, expected) in [
-            (r"Größe \displaystyle  日本", r"\displaystyle  "),
-            (r"Größe \hspace{1em}日本", r"\hspace{1em}"),
-            (r"Größe \hspace*{1em} 日本", r"\hspace*{1em} "),
-            (r"Größe \fontsize{12}{14}日本", r"\fontsize{12}{14}"),
-            (r"Größe \color{red} 日本", r"\color{red} "),
-            (r"\left(日本)", r"\left"),
+        for (text, expected, role) in [
+            (r"Größe \displaystyle  日本", r"\displaystyle  ", Role::Switches),
+            (r"Größe \fontsize{12}{14}日本", r"\fontsize{12}{14}", Role::Switches),
+            (r"Größe \color{red} 日本", r"\color{red} ", Role::Switches),
+            (r"\left(日本)", r"\left", Role::Switches),
+            (r"Größe\quad 日本", r"\quad ", Role::Spaces),
+            (r"Größe \hspace{1em}日本", r"\hspace{1em}", Role::Spaces),
+            (r"Größe \hspace*{1em} 日本", r"\hspace*{1em} ", Role::Spaces),
         ] {
-            assert_eq!(parts_of(text), [(expected, Role::Switches)], "in {text:?}");
+            assert_eq!(parts_of(text), [(expected, role)], "in {text:?}");
         }
     }
 
@@ -367,7 +378,7 @@ mod tests {
             r#"{"a": "\tText\n\"ß\"", "b": {"c": "\u00fc"}}"#,
             r"{\rtf1\ansi\pard Größe\par}",
             r"\section{Größe} \title{日本} \frac{a}{b} \footnote{ß} \begin{align} \unknown{é}",
-            r"\text \textbf \textcolor{red} \hspace \emphasis{é} \textcolor{red}",
+            r"\text \textbf \textcolor{red} \hspace \emphasis{é} \quadratic \textcolor{red}",
             r"\\\\text \{ß\}",
             "{Größe} } { 日本",
             r"Größe\",

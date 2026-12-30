@@ -144,9 +144,9 @@ impl Builder {
         self.text.len()
     }
 
-    /// Whether the text so far ends with a letter, so that a word may go on behind it.
-    pub fn ends_with_letter(&self) -> bool {
-        self.text.ends_with(char::is_alphabetic)
+    /// Whether nothing stands in front of what follows, neither in its line nor in the text.
+    pub fn ends_with_space(&self) -> bool {
+        self.text.chars().next_back().is_none_or(char::is_whitespace)
     }
 
     /// Appends a character in lowercase. Lowercasing can change the byte length, which is
