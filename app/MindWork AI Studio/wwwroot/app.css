@@ -833,10 +833,13 @@ tr:has(> .provider-group-header) .mud-icon-button {
     font-size: 1rem;
 }
 
-/* The warning of a file which is gone, sized and spaced like the compact buttons it stands in for. */
+/*
+ * The warning of a file which is gone, sized and spaced like the compact buttons it stands next to. The margin
+ * is the padding of a small button of MudBlazor: with any other value, the warning sits higher or lower than them.
+ */
 .mud-icon-root.file-action-warning {
     font-size: 1rem;
-    margin: 5px;
+    margin: 3px;
     vertical-align: middle;
 }
 
