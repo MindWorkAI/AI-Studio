@@ -25,7 +25,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 /// of the recording, so no provider hears the same recording twice, whoever asks for it, see FileTranscriptService.
 /// <br/><br/>
 /// The result is the beginning of the transcript, read through the filter of the runtime as every other file, and the
-/// arguments with which Read File reads on, see FilePartReading.
+/// arguments with which Read File reads on, see FilesToolPartReading.
 /// </remarks>
 public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, RustService rustService, FileTranscriptService transcripts, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<TranscribeMediaTool> logger) : IToolImplementation
 {
@@ -33,7 +33,7 @@ public sealed class TranscribeMediaTool(ToolSettingsService toolSettingsService,
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(TranscribeMediaTool).Namespace, nameof(TranscribeMediaTool));
 
-    private readonly FilePartReading reading = new(rustService, contextWindowRoom, guardService, logger);
+    private readonly FilesToolPartReading reading = new(rustService, contextWindowRoom, guardService, logger);
 
     private const string PATH_ARGUMENT = FilesToolReading.PATH_ARGUMENT;
 

@@ -1,5 +1,7 @@
-using AIStudio.Tools.FileReading;
+using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.RAG;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
@@ -23,8 +25,8 @@ internal sealed record ReadableFile(string TextPath, bool IsTranscript, DataSour
     public string FormatOf(string format) => this.IsTranscript ? TRANSCRIPT_FORMAT : format;
 
     /// <summary>
-    /// The facts about the file to go on with, under the format to name to the model.
+    /// What to read, reported to the user under the file they know, also when it is the transcript of that file.
     /// </summary>
-    /// <param name="facts">The facts of the runtime about the text it read.</param>
-    public FileFacts FactsOf(FileFacts facts) => facts with { Format = this.FormatOf(facts.Format) };
+    /// <param name="file">The file the model named.</param>
+    public FileToRead ToRead(FileSearchFile file) => new(this.TextPath, PromptInjectionSource.FileContent(file.FullPath), this.IsTranscript ? TRANSCRIPT_FORMAT : null);
 }

@@ -33,7 +33,7 @@ public sealed class ReadFileTool(ToolSettingsService toolSettingsService, Defaul
 
     private static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(ReadFileTool).Namespace, nameof(ReadFileTool));
 
-    private readonly FilePartReading reading = new(rustService, contextWindowRoom, guardService, logger);
+    private readonly FilesToolPartReading reading = new(rustService, contextWindowRoom, guardService, logger);
 
     private const string PATH_ARGUMENT = FilesToolReading.PATH_ARGUMENT;
     private const string SHEET_ARGUMENT = FilePartArguments.SHEET_ARGUMENT;

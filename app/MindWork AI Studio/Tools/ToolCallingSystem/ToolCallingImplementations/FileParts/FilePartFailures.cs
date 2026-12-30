@@ -1,3 +1,5 @@
+using AIStudio.Tools.FileReading;
+
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 /// <summary>
@@ -5,6 +7,17 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 /// </summary>
 internal static class FilePartFailures
 {
+    /// <summary>
+    /// Why a part could not be read, for the model.
+    /// </summary>
+    /// <remarks>
+    /// A range behind the end of the file names the last unit there is, where the runtime knows it.
+    /// </remarks>
+    /// <param name="part">The part which failed.</param>
+    public static Exception FailureOf(FilePart part) => part is { FailureCode: FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, End.LastUnit: { } lastUnit }
+        ? new ArgumentException($"Argument '{FilePartArguments.FROM_ARGUMENT}' lies behind the end of the file, whose last {FileUnitNames.UnitNameOf(part.Facts?.Unit)} is {lastUnit}.")
+        : FailureOf(part.FailureCode, part.FailureMessage);
+
     /// <summary>
     /// Why a file could not be read, for the model.
     /// </summary>

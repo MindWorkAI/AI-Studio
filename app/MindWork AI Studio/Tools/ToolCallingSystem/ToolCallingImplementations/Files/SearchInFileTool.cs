@@ -359,7 +359,7 @@ public sealed class SearchInFileTool(ToolSettingsService toolSettingsService, De
         if (found.Resume is { } resume)
             return new FilePartRequest(resume.From, asked.To, asked.Sheet ?? resume.Sheet, resume.SkipCharacters);
 
-        return asked.To is null && asked.Sheet is null ? null : FilePartReading.FollowingPart(facts, found.MoreFollows, asked);
+        return asked.To is null && asked.Sheet is null ? null : FilePartReader.FollowingPart(facts, found.MoreFollows, asked);
     }
 
     /// <summary>
