@@ -12,6 +12,7 @@ using AIStudio.Tools.FileReading;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -284,15 +285,15 @@ public sealed class GetFileOutlineToolTests
     [Test]
     public void ALongTitleIsShortenedWithoutSplittingACharacter()
     {
-        var plain = new string('a', GetFileOutlineTool.MAX_TITLE_CHARACTERS + 50);
-        var withEmoji = new string('b', GetFileOutlineTool.MAX_TITLE_CHARACTERS - 2) + "😀" + new string('c', 20);
-        var fitting = new string('d', GetFileOutlineTool.MAX_TITLE_CHARACTERS);
+        var plain = new string('a', FileOutlineJson.MAX_TITLE_CHARACTERS + 50);
+        var withEmoji = new string('b', FileOutlineJson.MAX_TITLE_CHARACTERS - 2) + "😀" + new string('c', 20);
+        var fitting = new string('d', FileOutlineJson.MAX_TITLE_CHARACTERS);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(GetFileOutlineTool.Shortened(plain), Is.EqualTo(new string('a', GetFileOutlineTool.MAX_TITLE_CHARACTERS - 1) + "…"));
-            Assert.That(GetFileOutlineTool.Shortened(withEmoji), Is.EqualTo(new string('b', GetFileOutlineTool.MAX_TITLE_CHARACTERS - 2) + "…"), "The emoji would lose half of itself.");
-            Assert.That(GetFileOutlineTool.Shortened(fitting), Is.EqualTo(fitting));
+            Assert.That(FileOutlineJson.Shortened(plain), Is.EqualTo(new string('a', FileOutlineJson.MAX_TITLE_CHARACTERS - 1) + "…"));
+            Assert.That(FileOutlineJson.Shortened(withEmoji), Is.EqualTo(new string('b', FileOutlineJson.MAX_TITLE_CHARACTERS - 2) + "…"), "The emoji would lose half of itself.");
+            Assert.That(FileOutlineJson.Shortened(fitting), Is.EqualTo(fitting));
         }
     }
 
