@@ -279,6 +279,28 @@ public sealed class SearchInFileToolTests
         }
     }
 
+    [Test]
+    public async Task AWholeResultForAWorkbookHoldsItsFieldsInOrder()
+    {
+        await this.WriteFileAsync("Mappe.xlsx", "XLSX");
+        this.runtime.AnswerNextSearch(Found("xlsx", "row", new JsonArray(Hit(2, 1_250, 1_263, "…Ada;Kündigung…", [1, 0], sheet: "Q1 ä")), new JsonArray(Searched(2, 4, "Q1 ä")), sheetNames: ["Q1 ä", "Q2 日本"], moreFollows: true));
+
+        var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Mappe.xlsx","phrases":["Kündigung","Ada"],"sheet":"Q1 ä","from":2,"to":4}""");
+
+        Assert.That(result.ToModelContent().Normalize(), Is.EqualTo("""{"path":"Projekte ä ß 日本/Mappe.xlsx","format":"xlsx","unit":"row","sheets":["Q1 ä","Q2 日本"],"searched":[{"sheet":"Q1 ä","from":2,"to":4}],"hits":[{"sheet":"Q1 ä","row":2,"skip_characters":1250,"excerpt":"…Ada;Kündigung…","phrases":["Ada","Kündigung"]}],"has_more":true,"next":{"path":"Projekte ä ß 日本/Mappe.xlsx","phrases":["Kündigung","Ada"],"sheet":"Q1 ä","from":5}}"""));
+    }
+
+    [Test]
+    public async Task PagesWhichCannotBeReadAndAnotherFormatAreNoted()
+    {
+        await this.WriteFileAsync("Bericht.pdf", "PDF");
+        this.runtime.AnswerNextSearch("""{"format":"pptx","unit":"slide","unit_count":9,"hits":[],"searched":[{"from":1,"to":5}],"resume":{"from":6,"sheet":null,"skip_characters":0},"ran_out_of_time":true,"more_follows":true,"failed_pages":[2,3],"detected_format":"pptx","findings":[],"redacted_count":0}""");
+
+        var result = await this.SearchAsync($$"""{"path":"{{FOLDER}}/Bericht.pdf","phrases":["Kündigung"],"to":8}""");
+
+        Assert.That(result.ToModelContent().Normalize(), Is.EqualTo("""{"path":"Projekte ä ß 日本/Bericht.pdf","format":"pptx","unit":"slide","slide_count":9,"searched":[{"from":1,"to":5}],"hits":[],"has_more":true,"next":{"path":"Projekte ä ß 日本/Bericht.pdf","phrases":["Kündigung"],"from":6,"to":8},"issues":["The search stopped before the end of the file to answer in time. next searches on where it stopped.","The pages 2, 3 could not be read, so they were not searched.","The content of the file does not match its extension. It was read as pptx."]}"""));
+    }
+
     [TestCase("""{"path":"Projekte ä ß 日本/Fehlt.txt","phrases":["a"]}""", "No file exists at")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt"}""", "Missing required argument 'phrases'")]
     [TestCase("""{"path":"Projekte ä ß 日本/Vertrag.txt","phrases":[]}""", "must be a list of 1 to 5 strings")]

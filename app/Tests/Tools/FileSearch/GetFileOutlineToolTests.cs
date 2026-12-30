@@ -270,6 +270,18 @@ public sealed class GetFileOutlineToolTests
     }
 
     [Test]
+    public void AWholeResultHoldsItsFieldsInOrder()
+    {
+        var outline = Outline("csv", "line", 56_800, [new FileOutlineEntry { Title = "Kapitel ä 日本", Level = 2, FirstUnit = 3, LastUnit = 9 }, new FileOutlineEntry { Title = string.Empty, Level = 1 }]);
+        outline.FirstLine = "name;city";
+        outline.HasMore = true;
+
+        var json = GetFileOutlineTool.DescribeResult("~/Daten.txt", outline, 2, true);
+
+        Assert.That(json.ToJsonString(ToolExecutionResult.MODEL_CONTENT_OPTIONS), Is.EqualTo("""{"path":"~/Daten.txt","format":"csv","unit":"line","line_count":56800,"first_line":"name;city","entries":[{"title":"Kapitel ä 日本","level":2,"from":3,"to":9},{"level":1}],"page":2,"has_more":true,"issues":["The content of the file does not match its extension. It was read as csv."]}"""));
+    }
+
+    [Test]
     public void ALongTitleIsShortenedWithoutSplittingACharacter()
     {
         var plain = new string('a', GetFileOutlineTool.MAX_TITLE_CHARACTERS + 50);
