@@ -1,0 +1,18 @@
+@using AIStudio.Tools.CalculationResults
+@inherits MSGComponentBase
+
+<MudDialog ContentClass="dialog-content-fit">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @this.Result.Description
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <StoredResultViewer Result="@this.Result" Store="@this.Store"/>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@this.Close" Variant="Variant.Filled" Color="Color.Primary">
+            @T("Close")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

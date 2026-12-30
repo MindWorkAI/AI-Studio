@@ -1,0 +1,75 @@
+@using AIStudio.Tools.CalculationResults
+@inherits MSGComponentBase
+
+@* One element around everything, which gives way in a small window, so that only the table scrolls. *@
+<div class="dialog-fit">
+    @if (this.issue is { } currentIssue)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+            <MudJustifiedText Typo="Typo.body2">
+                @currentIssue.Message
+            </MudJustifiedText>
+        </MudAlert>
+    }
+    else if (this.pages is null || this.page is null)
+    {
+        <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small"/>
+    }
+    else
+    {
+        var header = this.pages.Header;
+        <MudJustifiedText Typo="Typo.body2" Class="mb-3">
+            @T("The AI received a summary of this result and can look up its values.") @StoredResultTextsForUser.Describe(header, this.page.Rows[0])
+        </MudJustifiedText>
+
+        @if (this.HasBothForms || header.RowCount > StoredResultPages.ROWS_PER_PAGE || header.ColumnCount > COLUMNS_PER_PAGE)
+        {
+            <div class="d-flex flex-wrap align-center gap-4 mb-3">
+                @if (header.RowCount > StoredResultPages.ROWS_PER_PAGE)
+                {
+                    <StoredResultRange Count="@header.RowCount" PageSize="@StoredResultPages.ROWS_PER_PAGE" First="@this.wantedRow" FirstChanged="@this.ShowRowsAsync"/>
+                }
+
+                @if (header.ColumnCount > COLUMNS_PER_PAGE)
+                {
+                    <StoredResultRange ShowsColumns="@true" Count="@header.ColumnCount" PageSize="@COLUMNS_PER_PAGE" @bind-First="@this.firstColumn"/>
+                }
+
+                @if (this.HasBothForms)
+                {
+                    <MudToggleGroup T="bool" @bind-Value="@this.showsExactValues" SelectionMode="SelectionMode.SingleSelection" Size="Size.Small" Color="Color.Primary">
+                        <MudToggleItem Value="@false" Text="@T("Decimal numbers")" Class="px-3"/>
+                        <MudToggleItem Value="@true" Text="@T("Exact values")" Class="px-3"/>
+                    </MudToggleGroup>
+                }
+            </div>
+        }
+
+        <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small" Class="@(this.isLoading ? "flex-none" : "flex-none invisible")"/>
+        <MudSimpleTable Dense="@true" Hover="@true" FixedHeader="@true" Elevation="0" Class="stored-result-table dialog-fit">
+            <thead>
+                <tr>
+                    <th class="stored-result-number" aria-label="@T("Row")"></th>
+                    @foreach (var column in this.ShownColumns)
+                    {
+                        <th @key="@column.Number" class="@column.CssClass">@column.Name</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @for (var index = 0; index < this.page.Rows.Count; index++)
+                {
+                    var row = this.page.Rows[index];
+                    var number = this.page.FirstRow + index;
+                    <tr @key="@number">
+                        <th scope="row" class="stored-result-number">@StoredResultTextsForUser.Count(number)</th>
+                        @foreach (var column in this.ShownColumns)
+                        {
+                            <td @key="@column.Number" class="@column.CssClass">@this.TextOf(row, column)</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+</div>

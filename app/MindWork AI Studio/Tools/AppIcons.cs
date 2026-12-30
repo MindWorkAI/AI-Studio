@@ -1181,6 +1181,9 @@ public static class AppIcons
     /// <summary>Shows the sidebar, such as the workspaces.</summary>
     public const string SHOW_SIDEBAR = LucideIcons.PANEL_LEFT_OPEN;
 
+    /// <summary>Shows the values of a result which a tool stored with the chat.</summary>
+    public const string SHOW_STORED_RESULT = LucideIcons.TABLE_2;
+
     /// <summary>Skips something optional and closes it, such as the window "Another reality" of the BeyondFacts Lab.</summary>
     public const string SKIP = LucideIcons.CHEVRONS_RIGHT;
 

@@ -2,6 +2,7 @@ using AIStudio.Chat.Charts;
 using AIStudio.Components;
 using AIStudio.Dialogs;
 using AIStudio.Settings;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -165,6 +166,16 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// </remarks>
     [Parameter]
     public Func<DocumentExportSource>? ExportSourceFunc { get; set; }
+
+    /// <summary>
+    /// Shows a stored result which a tool computed for this answer.
+    /// </summary>
+    /// <remarks>
+    /// Null hides the button for it: only a chat has a folder with the files of such results, while the thread of an
+    /// assistant keeps none.
+    /// </remarks>
+    [Parameter]
+    public Func<StoredCalculationResult, Task>? ShowStoredResultFunc { get; set; }
 
     [Inject]
     private IDialogService DialogService { get; init; } = null!;

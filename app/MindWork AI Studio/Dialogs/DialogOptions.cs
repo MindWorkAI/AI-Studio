@@ -8,6 +8,15 @@ public static class DialogOptions
         FullWidth = true, MaxWidth = MaxWidth.Medium,
     };
 
+    /// <summary>
+    /// For a dialog which shows a table with many columns.
+    /// </summary>
+    public static readonly MudBlazor.DialogOptions FULLSCREEN_WIDE = new()
+    {
+        CloseOnEscapeKey = true,
+        FullWidth = true, MaxWidth = MaxWidth.Large,
+    };
+
     public static readonly MudBlazor.DialogOptions FULLSCREEN_MANUAL_ESCAPE = new()
     {
         CloseOnEscapeKey = false,

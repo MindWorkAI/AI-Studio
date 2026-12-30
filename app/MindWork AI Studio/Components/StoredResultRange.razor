@@ -1,0 +1,15 @@
+@using AIStudio.Tools.PluginSystem
+@inherits MSGComponentBase
+
+<div class="d-flex align-center gap-1">
+    <MudTooltip Text="@this.PreviousText" Placement="Placement.Top">
+        <MudIconButton Icon="@AppIcons.PREVIOUS" Size="Size.Small" Disabled="@(this.First == 1)" OnClick="@(() => this.GoToAsync(this.First - this.PageSize))" aria-label="@this.PreviousText"/>
+    </MudTooltip>
+    <MudText Typo="Typo.body2" Style="white-space: nowrap;">
+        @this.RangeText
+    </MudText>
+    <MudTooltip Text="@this.NextText" Placement="Placement.Top">
+        <MudIconButton Icon="@AppIcons.NEXT" Size="Size.Small" Disabled="@(this.Last == this.Count)" OnClick="@(() => this.GoToAsync(this.First + this.PageSize))" aria-label="@this.NextText"/>
+    </MudTooltip>
+    <MudNumericField T="int?" Value="@this.target" ValueChanged="@this.GoToTargetAsync" Min="1" Max="@this.Count" Label="@this.GoToText" HideSpinButtons="@true" Culture="@I18N.I.Culture" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-0 ml-2" Style="width: 10em;"/>
+</div>

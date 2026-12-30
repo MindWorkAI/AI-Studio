@@ -8,6 +8,7 @@ using AIStudio.Dialogs;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.FileSearch;
@@ -2948,6 +2949,16 @@ public partial class ChatComponent : MSGComponentBase
     /// confidence, and the provider selected in it right now.
     /// </summary>
     private DocumentExportSource ExportSourceOfChat() => DocumentExportSource.OfChat(this.ChatThread, this.Provider, this.SettingsManager.GetMinimumConfidenceLevel(Tools.Components.CHAT));
+
+    /// <summary>
+    /// Shows a result which a tool stored in the folder of this chat.
+    /// </summary>
+    private async Task ShowStoredResultAsync(StoredCalculationResult result)
+    {
+        // Not ChatCalculationResults.For: a chat which was only opened does not know its component until something is sent.
+        if (this.ChatThread is { } chat)
+            await StoredResultDialog.OpenDialogAsync(this.DialogService, result, new(new ChatCalculationResults(chat), this.Logger));
+    }
 
     /// <summary>
     /// Sends the text of a message of this chat to an assistant, or into a new chat.
