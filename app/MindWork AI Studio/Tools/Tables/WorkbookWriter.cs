@@ -9,11 +9,11 @@ using AIStudio.Tools.Rust;
 namespace AIStudio.Tools.Tables;
 
 /// <summary>
-/// Writes a table into a new Excel file, and the input values its formulas use onto a second sheet.
+/// Writes tables into a new Excel file, each onto a sheet of its own, and the input values their formulas use onto another one.
 /// </summary>
 /// <remarks>
 /// The parts of the file are written one after the other straight into the ZIP archive, and the cells of a row are
-/// forgotten once they stand there. The Open XML SDK would create such a file in the update mode of ZipArchive, which
+/// forgotten once they stand there, see ITableRows. The Open XML SDK would create such a file in the update mode of ZipArchive, which
 /// keeps every part in memory until the end.<br/><br/>
 ///
 /// The texts stand in their cells rather than in a list of their own, which Excel does itself once it saves the file.
@@ -92,7 +92,13 @@ internal static partial class WorkbookWriter
     private const int NUMBER_RESERVE = 4;
 
     /// <summary>
-    /// Writes the file.
+    /// How many columns an entry names at most which keeps Excel from marking mistakes. A file may hold any number of such
+    /// entries, but the programs which read it limit how much a single one may say.
+    /// </summary>
+    private const int MAX_COLUMNS_WITH_IGNORED_ERRORS = 1_000;
+
+    /// <summary>
+    /// Writes a file with a table, and with a second sheet for its input values when it has some.
     /// </summary>
     /// <param name="stream">Where it goes.</param>
     /// <param name="computed">The table, which has to fit into an Excel file, see WorkbookCells.</param>
@@ -102,11 +108,31 @@ internal static partial class WorkbookWriter
     /// <param name="token">The cancellation token.</param>
     public static void Write(Stream stream, ComputedTable computed, string sheetName, string description, DateTime createdUtc, CancellationToken token)
     {
-        var sheets = new List<WorkbookSheet> { WorkbookSheet.OfTable(sheetName, computed) };
+        var sheets = new List<WorkbookSheet> { new(sheetName, computed) };
         if (computed.Table.Inputs.Count > 0)
-            sheets.Add(WorkbookSheet.OfInputs(WorkbookInputSheet.NextTo(sheetName), computed));
+        {
+            var texts = WorkbookInputSheet.NextTo(sheetName);
+            sheets.Add(new(texts.Name, new WorkbookInputRows(texts, computed)));
+        }
 
-        List<TableNumberFormat> formats = [..computed.Table.Columns.Select(column => column.Format).Concat(computed.Table.Inputs.Select(input => input.Format)).OfType<TableNumberFormat>().Distinct()];
+        Write(stream, sheets, computed, description, createdUtc, token);
+    }
+
+    /// <summary>
+    /// Writes a file with tables which hold no formulas.
+    /// </summary>
+    /// <param name="stream">Where it goes.</param>
+    /// <param name="sheets">The sheets, at least one, each with a name of its own. All of them have to fit into an Excel file, see WorkbookCells.</param>
+    /// <param name="description">What the properties of the file say about it; empty for nothing.</param>
+    /// <param name="createdUtc">When the file was created.</param>
+    /// <param name="token">The cancellation token.</param>
+    public static void Write(Stream stream, IReadOnlyList<WorkbookSheet> sheets, string description, DateTime createdUtc, CancellationToken token) => Write(stream, sheets, computed: null, description, createdUtc, token);
+
+    private static void Write(Stream stream, IReadOnlyList<WorkbookSheet> sheets, ComputedTable? computed, string description, DateTime createdUtc, CancellationToken token)
+    {
+        var formatsOfColumns = sheets.SelectMany(sheet => sheet.Rows.Columns).Select(column => column.Format);
+        var formatsOfInputs = (computed?.Table.Inputs ?? []).Select(input => input.Format);
+        List<TableNumberFormat> formats = [..formatsOfColumns.Concat(formatsOfInputs).OfType<TableNumberFormat>().Distinct()];
         var stylesOfFormats = formats.Index().ToDictionary(format => format.Item, format => (FIXED_STYLE_COUNT + format.Index).ToString(CultureInfo.InvariantCulture));
 
         using var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true);
@@ -212,7 +238,7 @@ internal static partial class WorkbookWriter
         writer.WriteEndElement();
     }
 
-    private static void WriteWorkbook(XmlWriter writer, List<WorkbookSheet> sheets, ComputedTable computed)
+    private static void WriteWorkbook(XmlWriter writer, IReadOnlyList<WorkbookSheet> sheets, ComputedTable? computed)
     {
         writer.WriteStartElement("workbook", MAIN_NAMESPACE);
         writer.WriteStartElement("sheets", MAIN_NAMESPACE);
@@ -226,10 +252,10 @@ internal static partial class WorkbookWriter
         }
 
         writer.WriteEndElement();
-        if (computed.InputNames.Count > 0)
-            WriteInputNames(writer, sheets[^1].Name, computed.InputNames);
+        if (computed?.InputNames is { Count: > 0 } inputNames)
+            WriteInputNames(writer, sheets[^1].Name, inputNames);
 
-        if (computed.Results.Any())
+        if (computed?.Results.Any() is true)
         {
             writer.WriteStartElement("calcPr", MAIN_NAMESPACE);
             writer.WriteAttributeString("fullCalcOnLoad", "1");
@@ -287,26 +313,27 @@ internal static partial class WorkbookWriter
 
     private static void WriteSheet(XmlWriter writer, WorkbookSheet sheet, bool isOpen, Dictionary<TableNumberFormat, string> stylesOfFormats, CancellationToken token)
     {
-        var columnNames = Enumerable.Range(0, sheet.Headers.Count).Select(WorkbookCells.ColumnNameOf).ToArray();
+        var columns = sheet.Rows.Columns;
+        var columnNames = Enumerable.Range(0, columns.Count).Select(WorkbookCells.ColumnNameOf).ToArray();
         writer.WriteStartElement("worksheet", MAIN_NAMESPACE);
         writer.WriteStartElement("dimension", MAIN_NAMESPACE);
-        writer.WriteAttributeString("ref", $"A1:{columnNames[^1]}{sheet.RowCount + 1}");
+        writer.WriteAttributeString("ref", $"A1:{columnNames[^1]}{sheet.Rows.RowCount + 1}");
         writer.WriteEndElement();
         WriteView(writer, isOpen);
-        WriteColumns(writer, sheet);
+        WriteColumns(writer, sheet, token);
 
         writer.WriteStartElement("sheetData", MAIN_NAMESPACE);
-        WriteRow(writer, 1, columnNames, index => WriteText(writer, $"{columnNames[index]}1", sheet.Headers[index], HEADER_STYLE));
-        for (var row = 0; row < sheet.RowCount; row++)
+        WriteRow(writer, 1, columnNames, index => WriteText(writer, $"{columnNames[index]}1", columns[index].Name, HEADER_STYLE));
+        var rowNumber = 1;
+        foreach (var cells in sheet.Rows.ReadRows(token))
         {
-            token.ThrowIfCancellationRequested();
-            var rowIndex = row;
-            var rowNumber = row + 2;
-            WriteRow(writer, rowNumber, columnNames, index => WriteCell(writer, $"{columnNames[index]}{rowNumber}", sheet.CellAt(rowIndex, index), stylesOfFormats));
+            rowNumber++;
+            var cellRow = rowNumber;
+            WriteRow(writer, cellRow, columnNames, index => WriteCell(writer, $"{columnNames[index]}{cellRow}", cells[index], stylesOfFormats));
         }
 
         writer.WriteEndElement();
-        WriteIgnoredErrors(writer, sheet, columnNames);
+        WriteIgnoredErrors(writer, sheet.Rows, columnNames);
         writer.WriteEndElement();
     }
 
@@ -336,18 +363,23 @@ internal static partial class WorkbookWriter
         writer.WriteEndElement();
     }
 
-    private static void WriteColumns(XmlWriter writer, WorkbookSheet sheet)
+    private static void WriteColumns(XmlWriter writer, WorkbookSheet sheet, CancellationToken token)
     {
-        writer.WriteStartElement("cols", MAIN_NAMESPACE);
-        for (var index = 0; index < sheet.Headers.Count; index++)
+        var widths = sheet.Rows.Columns.Select(column => WidthOf(column.Name)).ToArray();
+        foreach (var cells in sheet.Rows.ReadRows(token).Take(sheet.MeasuredRowCount))
         {
-            var columnIndex = index;
-            var width = Enumerable.Range(0, sheet.RowCount).Select(rowIndex => WidthOf(sheet.CellAt(rowIndex, columnIndex))).Append(WidthOf(sheet.Headers[index])).Max();
+            for (var index = 0; index < widths.Length; index++)
+                widths[index] = Math.Max(widths[index], WidthOf(cells[index]));
+        }
+
+        writer.WriteStartElement("cols", MAIN_NAMESPACE);
+        for (var index = 0; index < widths.Length; index++)
+        {
             var number = (index + 1).ToString(CultureInfo.InvariantCulture);
             writer.WriteStartElement("col", MAIN_NAMESPACE);
             writer.WriteAttributeString("min", number);
             writer.WriteAttributeString("max", number);
-            writer.WriteAttributeString("width", (Math.Clamp(width, MIN_COLUMN_WIDTH, MAX_COLUMN_WIDTH) + COLUMN_PADDING).ToString(CultureInfo.InvariantCulture));
+            writer.WriteAttributeString("width", (Math.Clamp(widths[index], MIN_COLUMN_WIDTH, MAX_COLUMN_WIDTH) + COLUMN_PADDING).ToString(CultureInfo.InvariantCulture));
             writer.WriteAttributeString("customWidth", "1");
             writer.WriteEndElement();
         }
@@ -471,16 +503,21 @@ internal static partial class WorkbookWriter
     /// <summary>
     /// Keeps Excel from marking an ID such as 007 as a mistake, because it is a number stored as a text.
     /// </summary>
-    private static void WriteIgnoredErrors(XmlWriter writer, WorkbookSheet sheet, string[] columnNames)
+    private static void WriteIgnoredErrors(XmlWriter writer, ITableRows rows, string[] columnNames)
     {
-        if (sheet.TextColumns.Count == 0 || sheet.RowCount == 0)
+        var textColumns = columnNames.Where((_, index) => rows.Columns[index].Type is TableColumnType.TEXT).ToArray();
+        if (textColumns.Length == 0 || rows.RowCount == 0)
             return;
 
         writer.WriteStartElement("ignoredErrors", MAIN_NAMESPACE);
-        writer.WriteStartElement("ignoredError", MAIN_NAMESPACE);
-        writer.WriteAttributeString("sqref", string.Join(' ', sheet.TextColumns.Select(index => $"{columnNames[index]}2:{columnNames[index]}{sheet.RowCount + 1}")));
-        writer.WriteAttributeString("numberStoredAsText", "1");
-        writer.WriteEndElement();
+        foreach (var names in textColumns.Chunk(MAX_COLUMNS_WITH_IGNORED_ERRORS))
+        {
+            writer.WriteStartElement("ignoredError", MAIN_NAMESPACE);
+            writer.WriteAttributeString("sqref", string.Join(' ', names.Select(name => $"{name}2:{name}{rows.RowCount + 1}")));
+            writer.WriteAttributeString("numberStoredAsText", "1");
+            writer.WriteEndElement();
+        }
+
         writer.WriteEndElement();
     }
 

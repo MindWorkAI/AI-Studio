@@ -1,5 +1,7 @@
 using System.Text;
 
+using AIStudio.Tools.FileWriting;
+
 namespace AIStudio.Tools.Tables;
 
 /// <summary>
@@ -48,23 +50,57 @@ internal sealed record TableTextFormat(char Separator, char DecimalMark, string 
     /// The file cannot tell how to show a number either, so a computed one has the decimals of its format, but neither
     /// separators between its thousands nor a currency.
     /// </remarks>
-    /// <param name="computed">The table.</param>
+    /// <param name="table">The table.</param>
     /// <param name="withHeader">Whether the names of the columns come first; not for rows which are added to a file.</param>
-    public TableText Write(ComputedTable computed, bool withHeader)
+    public TableText Write(ITableRows table, bool withHeader) => this.WriteBlocks(table, withHeader, int.MaxValue, CancellationToken.None).Single();
+
+    /// <summary>
+    /// Writes a table into a new file, which then holds what TableText.Guarded has for the whole table.
+    /// </summary>
+    /// <remarks>
+    /// Only a part of the text is in memory at any time.
+    /// </remarks>
+    /// <param name="writer">Where the text goes.</param>
+    /// <param name="table">The table.</param>
+    /// <param name="blockCharacters">How many characters come together, before they go into the file with the end of the row.</param>
+    /// <param name="token">The cancellation token.</param>
+    public void WriteFile(TextWriter writer, ITableRows table, int blockCharacters, CancellationToken token)
     {
-        var table = computed.Table;
+        var end = new CsvTextEnd();
+        foreach (var block in this.WriteBlocks(table, withHeader: true, blockCharacters, token))
+        {
+            writer.Write(end.Continue(block, this.RowEnd));
+
+            // CsvWriter.GuardFormulas looks for the fields of a whole text before it adds any guard, so the text counts
+            // without them here as well:
+            end.Read(block.Rows);
+        }
+    }
+
+    /// <summary>
+    /// Writes a table in blocks of whole rows, at least one.
+    /// </summary>
+    private IEnumerable<TableText> WriteBlocks(ITableRows table, bool withHeader, int blockCharacters, CancellationToken token)
+    {
         var text = new StringBuilder();
         var checkedRowStarts = new HashSet<int>();
         if (withHeader)
             this.AppendRow(text, checkedRowStarts, [..table.Columns.Select(column => column.Name)], startsWithNumber: false);
 
-        for (var rowIndex = 0; rowIndex < table.Rows.Count; rowIndex++)
+        foreach (var cells in table.ReadRows(token))
         {
-            var types = new TableColumnType[table.Columns.Count];
-            var fields = new string[table.Columns.Count];
+            if (text.Length >= blockCharacters)
+            {
+                yield return new(text.ToString(), checkedRowStarts);
+                text.Clear();
+                checkedRowStarts = [];
+            }
+
+            var types = new TableColumnType[cells.Count];
+            var fields = new string[cells.Count];
             for (var index = 0; index < fields.Length; index++)
             {
-                var cell = computed.CellAt(rowIndex, index);
+                var cell = cells[index];
                 types[index] = cell.Type;
                 fields[index] = cell.Type is TableColumnType.NUMBER ? cell.RoundedText.Replace('.', this.DecimalMark) : cell.Text;
             }
@@ -77,7 +113,7 @@ internal sealed record TableTextFormat(char Separator, char DecimalMark, string 
             this.AppendRow(text, checkedRowStarts, fields, startsWithNumber);
         }
 
-        return new(text.ToString(), checkedRowStarts);
+        yield return new(text.ToString(), checkedRowStarts);
     }
 
     /// <summary>

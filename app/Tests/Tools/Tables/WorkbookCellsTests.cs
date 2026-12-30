@@ -8,6 +8,11 @@ namespace AIStudio.Tests.Tools.Tables;
 [TestFixture]
 public sealed class WorkbookCellsTests
 {
+    [TestCase(1_048_575, 16_384, true)]
+    [TestCase(1_048_576, 1, false, Description = "The header needs a row as well.")]
+    [TestCase(1, 16_385, false)]
+    public void ASheetHasRoomForSoManyRowsAndColumns(int rowCount, int columnCount, bool expected) => Assert.That(WorkbookCells.HasRoomFor(rowCount, columnCount), Is.EqualTo(expected));
+
     [TestCase("0")]
     [TestCase("0.000")]
     [TestCase("-12.5")]

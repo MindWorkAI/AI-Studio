@@ -26,10 +26,10 @@ internal static class Workbooks
     /// <exception cref="ArgumentException">It cannot.</exception>
     public static void Check(TableData table)
     {
-        if (table.Columns.Count > WorkbookCells.MAX_COLUMNS || table.Rows.Count >= WorkbookCells.MAX_ROWS)
+        if (!WorkbookCells.HasRoomFor(table.Rows.Count, table.Columns.Count))
             throw new ArgumentException($"The table has {table.Rows.Count} rows and {table.Columns.Count} columns, but an Excel file holds at most {WorkbookCells.MAX_ROWS - 1} rows below the header and {WorkbookCells.MAX_COLUMNS} columns.");
 
-        var longName = table.Columns.FirstOrDefault(column => column.Name.Length > WorkbookCells.MAX_CHARACTERS);
+        var longName = table.Columns.FirstOrDefault(column => !WorkbookCells.HoldsName(column.Name));
         if (longName is not null)
             throw new ArgumentException($"The name of a column has at most {WorkbookCells.MAX_CHARACTERS} characters in an Excel file, but '{TableCellReport.Echo(longName.Name)}' has {longName.Name.Length}.");
 

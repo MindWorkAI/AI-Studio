@@ -142,6 +142,36 @@ public sealed class TableTextFormatTests
         Assert.That(TableTextFormat.Of(',', "\n", "en-US").Write(computed, withHeader: false).Guarded, Is.EqualTo("-12,'5+A1\n"));
     }
 
+    /// <summary>
+    /// Read at another separator, a field may begin in one block and end in a later one.
+    /// </summary>
+    [Test, Combinatorial]
+    public void AFileWrittenInBlocksIsTheSameAsOneWrittenAtOnce([Values(',', ';', '\t')] char separator, [Values(1, 40, 1_000_000)] int blockCharacters)
+    {
+        string[] texts = ["", "a", "=1+1", "x,", "x;", "x\t", "a \"b\" c", "\"", "x;\"y", "two\nlines", "- b\r\n- c", "+A1", "@SUM(A1)", "\t=2", "5+A1", "'=3", "日本"];
+        string[] numbers = ["", "-12.5", "3", "-1E-10"];
+        var rows = texts.SelectMany(_ => texts, (first, second) => (first, second)).Select(IReadOnlyList<string> (pair, index) => [pair.first, numbers[index % numbers.Length], pair.second]).ToArray();
+        var table = Table([new("Text, \"eins\";", TableColumnType.TEXT), new("Wert", TableColumnType.NUMBER), new("=Text", TableColumnType.TEXT)], rows);
+        var numbersFirst = Table([new("-1", TableColumnType.NUMBER), new("Text", TableColumnType.TEXT)], [..texts.SelectMany(_ => numbers, IReadOnlyList<string> (text, number) => [number, text])]);
+        var format = TableTextFormat.Of(separator, "\r\n", "de-DE");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(WriteFile(format, table, blockCharacters), Is.EqualTo(format.Write(table, withHeader: true).Guarded));
+            Assert.That(WriteFile(format, numbersFirst, blockCharacters), Is.EqualTo(format.Write(numbersFirst, withHeader: true).Guarded));
+        }
+    }
+
+    [Test]
+    public void AFileOfATableWithoutRowsHoldsItsHeader() => Assert.That(WriteFile(TableTextFormat.Of(';', "\n", "de-DE"), Table([new("a", TableColumnType.TEXT), new("b", TableColumnType.NUMBER)]), blockCharacters: 1), Is.EqualTo("a;b\n"));
+
+    private static string WriteFile(TableTextFormat format, ITableRows table, int blockCharacters)
+    {
+        using var writer = new StringWriter();
+        format.WriteFile(writer, table, blockCharacters, CancellationToken.None);
+        return writer.ToString();
+    }
+
     private static TableNumberFormat FormatOf(string text) => TableNumberFormat.TryRead(text, out var format) ? format : throw new AssertionException($"The format '{text}' is unknown.");
 
     private static ComputedTable Table(IReadOnlyList<TableColumn> columns, params IReadOnlyList<string>[] rows) => ComputedTable.WithoutFormulas(new(columns, rows));
