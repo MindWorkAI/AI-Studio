@@ -84,7 +84,7 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
             issues.Add("For values which violate the condition, an eigenvector can be 0, or there can be further ones.");
 
         var roots = this.RootsOf(spectrum);
-        var writer = new EigenvectorWriter(this.workspace, spectrum.Unknown, token);
+        var writer = new EigenvectorWriter(this.workspace, issues, token);
         var vectors = writer.Write(spaces, roots);
         var result = this.Describe(spectrum, roots, spaces.SelectMany(space => space.NonZeroValues));
         return result with
@@ -125,7 +125,7 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
     private IReadOnlyList<ExactEigenvalue> EigenvaluesOf(IReadOnlyList<PolynomialFactor> factors, int unknown)
     {
         var writer = this.workspace.Writer;
-        var roots = this.RootsFor(unknown);
+        var roots = new PolynomialRoots(this.workspace.Arithmetic, unknown);
         var values = new List<ExactEigenvalue>();
         var polynomials = new List<ExactEigenvalue>();
         foreach (var factor in factors)
@@ -146,7 +146,7 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
     /// <param name="spectrum">The eigenvalues.</param>
     /// <param name="roots">The numbers of each eigenvalue which only a polynomial describes, see RootsOf.</param>
     /// <param name="nonZeroValues">What must not be 0 for the result to hold, besides the divisors of the matrix.</param>
-    private LinearAlgebraResult Describe(MatrixSpectrum spectrum, IReadOnlyList<IReadOnlyList<Entity.Number.Complex>> roots, IEnumerable<ExactPolynomial> nonZeroValues)
+    private LinearAlgebraResult Describe(MatrixSpectrum spectrum, IReadOnlyList<CertainRoots?> roots, IEnumerable<ExactPolynomial> nonZeroValues)
     {
         var eigenvalues = spectrum.Eigenvalues;
         int[] irrational = [..Enumerable.Range(0, eigenvalues.Count).Where(index => eigenvalues[index].Value is not null && !MathVariables.HasAny(eigenvalues[index].Expression) && ResultDecimals.TellsMoreThan(eigenvalues[index].Expression))];
@@ -159,7 +159,7 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
             var position = Array.IndexOf(irrational, index);
             described.Add(new(MathFormatting.ToText(eigenvalue.Expression, NameOf(index)), MathFormatting.ToLatex(eigenvalue.Expression, NameOf(index)), eigenvalue.Value is null, eigenvalue.Factor.Multiplicity)
             {
-                Decimals = eigenvalue.Value is null ? [..roots[index].Select(number => MathFormatting.FormatNumber(number, ResultDecimals.DIGITS))] : position >= 0 && position < decimals.Texts.Count ? [decimals.Texts[position]] : [],
+                Decimals = roots[index] is { } numbers ? [..numbers.Numbers.Select(number => MathFormatting.FormatNumber(number, ResultDecimals.DIGITS))] : position >= 0 && position < decimals.Texts.Count ? [decimals.Texts[position]] : [],
             });
         }
 
@@ -175,26 +175,28 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
     private static string NameOf(int index) => $"Eigenvalue {index + 1}";
 
     /// <summary>
-    /// The numbers of each eigenvalue which only a polynomial describes; none for any other, and none when the issues say why.
+    /// The numbers of each eigenvalue which only a polynomial describes; null for any other, and when the issues say why there are none.
     /// </summary>
-    private IReadOnlyList<IReadOnlyList<Entity.Number.Complex>> RootsOf(MatrixSpectrum spectrum) => [..spectrum.Eigenvalues.Select((eigenvalue, index) => eigenvalue.Value is null ? this.RootsOf(eigenvalue, spectrum, NameOf(index)) : [])];
+    private IReadOnlyList<CertainRoots?> RootsOf(MatrixSpectrum spectrum)
+    {
+        var finder = new PolynomialRootFinder(this.workspace.Arithmetic, token);
+        return [..spectrum.Eigenvalues.Select((eigenvalue, index) => eigenvalue.Value is null ? this.RootsOf(eigenvalue, spectrum, finder, NameOf(index)) : null)];
+    }
 
-    private IReadOnlyList<Entity.Number.Complex> RootsOf(ExactEigenvalue eigenvalue, MatrixSpectrum spectrum, string name)
+    private CertainRoots? RootsOf(ExactEigenvalue eigenvalue, MatrixSpectrum spectrum, PolynomialRootFinder finder, string name)
     {
         if (HasVariables(eigenvalue, spectrum))
         {
             issues.Add($"{name}: the polynomial has variables, so there are neither values nor decimals for its roots.");
-            return [];
+            return null;
         }
 
-        if (this.RootsFor(spectrum.Unknown).NumbersFor(eigenvalue.Factor.Polynomial, eigenvalue.Expression, spectrum.Variable) is { } numbers)
-            return numbers;
+        var roots = finder.Find(eigenvalue.Factor.Polynomial, spectrum.Unknown);
+        if (roots is null)
+            issues.Add($"{name}: {finder.DescribeMissingRoots(eigenvalue.Factor.Polynomial, spectrum.Unknown)}");
 
-        issues.Add($"{name}: the tool knows no formula for the roots of the polynomial, so there are neither values nor decimals for them.");
-        return [];
+        return roots;
     }
-
-    private PolynomialRoots RootsFor(int unknown) => new(this.workspace.Arithmetic, unknown, logger, token);
 
     /// <summary>
     /// Makes the variable the first unknown of the ring, whose powers come first when a value is written.

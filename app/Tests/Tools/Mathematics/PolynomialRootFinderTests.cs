@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AIStudio.Tests.Tools.Mathematics;
 
 /// <summary>
-/// Checks the decimals of the roots of polynomials of x without a formula: every root is there, once, with digits which are certain, or there are none at all.
+/// Checks the decimals of the roots of polynomials of x: every root is there, once, with digits which are certain, or there are none at all.
 /// </summary>
 [TestFixture]
 public sealed class PolynomialRootFinderTests
@@ -39,6 +39,13 @@ public sealed class PolynomialRootFinderTests
 
     private static double DistanceBetween(Entity first, Entity second) => NumericCheck.DistanceBetween(NumericEvaluator.EvaluateAt(first, PRECISION), NumericEvaluator.EvaluateAt(second, PRECISION), PrecisionContexts.Of(PRECISION)).ToDouble();
 
+    [TestCase("x^3 - 16*x^2 - 12*x + 3", "-0.905740179521758 | 0.19824686339701 | 16.7074933161247")]
+    [TestCase("x^3 - 2", "-0.629960524947437 - 1.09112363597172i | -0.629960524947437 + 1.09112363597172i | 1.25992104989487")]
+    [TestCase("x^4 + 3*x^2 + 1", "-1.61803398874989i | -0.618033988749895i | 0.618033988749895i | 1.61803398874989i")]
+    [TestCase("x^6 - 3*x^3 + 1", "-0.689120386244605 - 1.19359152150714i | -0.689120386244605 + 1.19359152150714i | -0.362781315123163 - 0.628355669829974i | -0.362781315123163 + 0.628355669829974i | 0.725562630246326 | 1.37824077248921")]
+    [TestCase("x^4 + 3*x^3 - 61*x^2 + 94*x + 3426", "-7.46700206755087 - 2.42917289648807i | -7.46700206755087 + 2.42917289648807i | 5.96700206755087 - 4.46770104079638i | 5.96700206755087 + 4.46770104079638i")]
+    [TestCase("10^12*(x - 1)^3 - 2", "0.999937003947505 - 0.000109112363597172i | 0.999937003947505 + 0.000109112363597172i | 1.00012599210499")]
+    [TestCase("x^3 - sqrt(2)*x + 1", null)]
     [TestCase("x^5 - x - 1", "-0.764884433600585 - 0.352471546031726i | -0.764884433600585 + 0.352471546031726i | 0.181232444469875 - 1.08395410131771i | 0.181232444469875 + 1.08395410131771i | 1.16730397826142")]
     [TestCase("x^5 + 3*x + 1", null)]
     [TestCase("x^6 + x^5 + 1", null)]

@@ -22,9 +22,8 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// <param name="workspace">What the call computes with.</param>
 /// <param name="functions">The system with its functions.</param>
 /// <param name="parameters">The free parameters of the call.</param>
-/// <param name="logger">Hears about formulas whose values are no roots.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-public sealed class FunctionSystemSolver(MatrixWorkspace workspace, SystemFunctions functions, SystemParameters parameters, ILogger logger, CancellationToken token)
+public sealed class FunctionSystemSolver(MatrixWorkspace workspace, SystemFunctions functions, SystemParameters parameters, CancellationToken token)
 {
     /// <summary>
     /// The names of the indices, in the order in which they are taken.
@@ -250,7 +249,7 @@ public sealed class FunctionSystemSolver(MatrixWorkspace workspace, SystemFuncti
             .ThenByDescending(isolation => isolation.Position)
             .FirstOrDefault();
 
-        if (isolation is null || new PolynomialRoots(this.arithmetic, isolation.Position, logger, token).ValuesOf(isolation.Equation.Polynomial) is not { } values)
+        if (isolation is null || new PolynomialRoots(this.arithmetic, isolation.Position).ValuesOf(isolation.Equation.Polynomial) is not { } values)
             return null;
 
         var rest = this.RequireNonZero(current, isolation.Coefficients).Without(isolation.Equation.Source);

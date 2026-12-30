@@ -10,7 +10,7 @@ namespace AIStudio.Tools.Mathematics;
 public sealed record Eigenvalue(string Text, string Latex, bool IsRootOf, int Multiplicity)
 {
     /// <summary>
-    /// The decimals, one for each root of a polynomial; empty for a whole number, with variables, and for a polynomial without formulas for its roots.
+    /// The decimals, one for each root of a polynomial; empty for a whole number, with variables, and when their digits stay uncertain.
     /// </summary>
     public IReadOnlyList<string> Decimals { get; init; } = [];
 

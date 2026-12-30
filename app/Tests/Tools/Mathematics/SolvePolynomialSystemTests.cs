@@ -89,16 +89,17 @@ public sealed class SolvePolynomialSystemTests
     }
 
     [Test]
-    public async Task SaysThatThereAreNoValuesWithoutAFormula()
+    public async Task GivesDecimalsForPolynomialsWithoutAFormula()
     {
         var result = await Solve("x^3 + y = 2 and y^3 + x = 3", "x", "y");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Solutions(result), Is.EqualTo(new[] { "x = root of x ^ 9 - 6 * x ^ 6 + 12 * x ^ 3 - x - 5, y = 2 - x ^ 3" }));
-            Assert.That(result["solutions"]![0]!.AsObject().ContainsKey("decimals"), Is.False);
-            Assert.That(IsComplete(result), Is.False);
+            Assert.That(result["solutions"]![0]!["decimals"]!.AsArray(), Has.Count.EqualTo(9));
+            Assert.That(result["solutions"]![0]!["decimals"]!.AsArray().Select(root => $"{Text(root!, "x")} | {Text(root!, "y")}"), Has.One.EqualTo("0.895675742294357 | 1.28145753923219"));
+            Assert.That(IsComplete(result), Is.True);
             Assert.That(Text(result, "verification"), Is.EqualTo("proved"));
-            Assert.That(Issues(result), Is.EqualTo(new[] { "Solution 1: the tool knows no formula for the roots of the polynomial, so there are neither values nor decimals for them." }));
+            Assert.That(Issues(result), Is.Empty);
         }
     }
 

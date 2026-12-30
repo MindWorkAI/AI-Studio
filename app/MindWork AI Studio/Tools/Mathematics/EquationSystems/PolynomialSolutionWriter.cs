@@ -16,9 +16,8 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// <param name="system">The system.</param>
 /// <param name="parameters">The free parameters of the call.</param>
 /// <param name="issues">The issues of the result.</param>
-/// <param name="logger">Hears about formulas whose values are no roots.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, EquationSystem system, SystemParameters parameters, List<string> issues, ILogger logger, CancellationToken token)
+public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, EquationSystem system, SystemParameters parameters, List<string> issues, CancellationToken token)
 {
     /// <summary>
     /// The precision at which solutions are put into their order.
@@ -27,10 +26,12 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
 
     private readonly ExactArithmetic arithmetic = workspace.Arithmetic;
 
+    private readonly PolynomialRootFinder finder = new(workspace.Arithmetic, token);
+
     /// <summary>
     /// The roots which were computed already, since several solutions may share a polynomial.
     /// </summary>
-    private readonly Dictionary<UnknownRoot, IReadOnlyList<Entity.Number.Complex>?> knownRoots = [];
+    private readonly Dictionary<UnknownRoot, CertainRoots?> knownRoots = [];
 
     /// <summary>
     /// Writes the solutions: the numbers by their size, and what holds for the roots of a polynomial at the end.
@@ -128,23 +129,21 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
         }
 
         if (!this.knownRoots.TryGetValue(root, out var roots))
-            this.knownRoots[root] = roots = new PolynomialRoots(this.arithmetic, root.Unknown, logger, token).NumbersFor(root.Polynomial, polynomial, unknown);
+            this.knownRoots[root] = roots = this.finder.Find(root.Polynomial, root.Unknown);
 
         if (roots is null)
         {
-            issues.Add($"Solution {number}: the tool knows no formula for the roots of the polynomial, so there are neither values nor decimals for them.");
+            issues.Add($"Solution {number}: {this.finder.DescribeMissingRoots(root.Polynomial, root.Unknown)}");
             return [];
         }
 
-        IReadOnlyList<Entity.Number.Complex>?[] coefficients = [..solution.Values.Select((value, position) => position == root.Unknown || value.IsZero ? null : this.CoefficientsOf(value, root.Unknown))];
-        return [..roots.Select(value => (IReadOnlyList<Entity.Number.Complex>)[..coefficients.Select((powers, position) => position == root.Unknown ? value : powers is null ? Entity.Number.Integer.Zero : RootRefinement.ValueAt(powers, value))])];
-    }
+        IReadOnlyList<Entity.Number.Complex>?[] values = [..solution.Values.Select((value, position) => position == root.Unknown ? roots.Numbers : roots.ValuesOf(value))];
+        if (values.All(atRoots => atRoots is not null))
+            return [..Enumerable.Range(0, roots.Numbers.Count).Select(index => (IReadOnlyList<Entity.Number.Complex>)[..values.Select(atRoots => atRoots![index])])];
 
-    /// <summary>
-    /// The numbers a value consists of, which is a polynomial of a root.
-    /// </summary>
-    private IReadOnlyList<Entity.Number.Complex> CoefficientsOf(ExactFraction value, int unknown) =>
-        RootRefinement.NumbersOf([..value.Numerator.CoefficientsOf(unknown).Select(coefficient => this.arithmetic.Writer.Write(this.arithmetic.Fractions.Of(coefficient, value.Denominator)))], token) ?? throw new MathComputationException("The digits of the decimals stay uncertain, since the terms of a solution nearly cancel.");
+        issues.Add($"Solution {number}: the terms of a value nearly cancel at a root of the polynomial, so its digits stay uncertain, and there are no decimals.");
+        return [];
+    }
 
     /// <summary>
     /// Puts solutions into their order: by the first unknown, then by the second one, and so on.

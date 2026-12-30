@@ -88,14 +88,14 @@ public sealed class EquationSystemSolver(EquationSystem system, List<string> iss
     private SystemSolutions SolveNonlinear(MatrixWorkspace workspace, SystemFunctions functions, PolynomialSystem polynomials, EquationSystemCheck check)
     {
         var parameters = new SystemParameters(workspace.Arithmetic, functions);
-        var found = new PolynomialSystemSolver(workspace, polynomials, parameters, logger, token).Solve();
+        var found = new PolynomialSystemSolver(workspace, polynomials, parameters, token).Solve();
         if (functions.All.Count > 0)
-            found = new FunctionSystemSolver(workspace, functions, parameters, logger, token).Solve(found);
+            found = new FunctionSystemSolver(workspace, functions, parameters, token).Solve(found);
 
         if (found is { Solutions.Count: 0, IsComplete: false })
             return SystemSolutions.UNDECIDED;
 
-        var solutions = new PolynomialSolutionWriter(workspace, system, parameters, issues, logger, token).Write(found.Solutions);
+        var solutions = new PolynomialSolutionWriter(workspace, system, parameters, issues, token).Write(found.Solutions);
         var condition = workspace.Writer.ConditionOf(found.NonZeroValues);
         if (condition is not null)
             issues.Add(solutions.Count == 0 ? "For values which violate the condition, there can be solutions." : "For values which violate the condition, there can be no solution, or further ones.");
