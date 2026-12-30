@@ -46,6 +46,7 @@ public sealed class ImapMailboxConnectorTests
         yield return Case(new IOException("The connection was reset.", new SocketException((int)SocketError.ConnectionReset)), MailboxConnectionFailure.NETWORK_UNAVAILABLE);
         yield return Case(new TimeoutException(), MailboxConnectionFailure.NETWORK_UNAVAILABLE);
         yield return Case(new OperationCanceledException(), MailboxConnectionFailure.NETWORK_UNAVAILABLE);
+        yield return Case(new ServiceNotConnectedException(), MailboxConnectionFailure.NETWORK_UNAVAILABLE);
         yield return Case(new ImapProtocolException("The server sent garbage."), MailboxConnectionFailure.SERVER_ERROR);
         yield return Case(new FolderNotFoundException("Archive"), MailboxConnectionFailure.SERVER_ERROR);
         yield break;

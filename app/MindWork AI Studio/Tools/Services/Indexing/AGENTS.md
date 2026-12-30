@@ -188,6 +188,28 @@ Rules which are easy to break:
   opened, never what it told while opening it: a mail which arrives in between would stay unseen until the next
   full pass. Only a run which got through everything, without a failed mail, leaves a baseline. A setting which
   decides which mails belong into the index goes into `MailboxBaselineScope`, so that changing it brings a full pass.
+- **Only a run signs in to a mail server.** Every refused attempt brings an account closer to being locked, so
+  besides the connection test of the dialog, one place alone signs in, `MailboxIndexer.RunAsync`, with a single
+  attempt. A run does not close its connection but hands it to the `MailboxWatch` of the mailbox, which waits with it
+  for changes (`IDLE`, or asking every minute) and asks for the next run; that run takes the connection over. So a
+  mailbox has one connection, and whoever took it out of the watch owns it and closes it. A run which the user
+  asks for signs in anew all the same, so that it really checks a changed password, and so does a run whose
+  connection does not answer; a run which failed hands none back. A connection which breaks ends the watch, and a run
+  follows after a growing delay. After three connections in a row which lasted less than one interval, the watch gives
+  up until a restart, a refresh by the user, or saved settings, so no network can make AI Studio sign in more often
+  than without a watch.
+- **The comparison decides whether a mailbox changed, never the announcement.** Servers announce late, forget to, or
+  announce what is none, and they announce only the changes of the one open folder. So the watch closes the folder
+  after every wait and compares how the folders stand with `MailboxBaseline`: all of them when the server tells
+  about them in one answer, otherwise the watched one each time and all of them at least once per interval. A run at
+  the interval is left out only when that comparison is recent and no full pass is due (`MailboxWatch.IsUpToDate`),
+  by the clock of the system, so that a computer which slept syncs again. A comparison which found nothing new moves
+  `LastSyncUtc` of the status forward, but stores nothing.
+- **Never wait for an answer of a mail server without a limit.** Gmail ignores the end of a wait which took five
+  minutes, and `ImapIdleSession` of MailKit then waits forever, whatever token it got. A wait therefore ends after
+  four minutes (`ImapMailboxConnector.LONGEST_WAIT`), and a server which does not answer within seconds loses the
+  connection. Never wait for the watch while tracking starts or stops either: it calls back into the service, which
+  refreshes the tracking.
 - **A mail server is asked what it can do, never who runs it.** Whatever depends on the server follows from the
   capabilities it names after the sign-in, not from its provider, and works without each of them.
   `MailServerCapabilitiesLog` writes them on the level Info, so that users can send the line to the support: first
@@ -198,7 +220,9 @@ Rules which are easy to break:
   into the log; otherwise, a line names the mailbox by its id, and a folder by its number in the run.
 - **Test a sync with `ScriptedMailbox`, never with an account.** It is a mailbox with folders and mails on a
   `ScriptedImapServer`, which speaks IMAP with the real client in memory. `MailboxSyncTests` syncs one several
-  times, changes it in between, and checks what each run asked the server.
+  times, changes it in between, and checks what each run asked the server; `MailboxWatchTests` lets the server
+  announce changes, and `MailFolderWaitTests` lets it misbehave while the client waits. The watch works in the
+  background in the tests as well: wait for what it does with `ScriptedImapServer.WaitUntilAsync`, never for a fixed time.
 - **Every run passes the pause.** A backup pauses the indexing with `PauseIndexingAsync` while it copies the
   stores. Runs wait for the end of a pause in `ProcessDataSourceRunAsync`, in front of the run gate, so start
   every run there. A run which starts any other way writes to the stores while they are copied, and the backup

@@ -45,7 +45,7 @@ public sealed class MailServerCapabilitiesTests
             Assert.That(log.Entries, Has.Count.EqualTo(1));
             Assert.That(log.Entries[0].Level, Is.EqualTo(LogLevel.Information), "A release writes nothing below Info, and the support needs the line from users.");
             Assert.That(log.Entries[0].Message, Is.EqualTo(
-                $"The mail server of mailbox '{MAILBOX_ID}' can: tell in a single answer which folders changed (LIST-STATUS); announce new mails in one folder right away (IDLE), which AI Studio does not use yet. "
+                $"The mail server of mailbox '{MAILBOX_ID}' can: tell in a single answer which folders changed (LIST-STATUS); announce changes in one folder right away (IDLE), so new and deleted mails in the inbox usually arrive in AI Studio within seconds. "
                 + "It cannot: tell which mails got or lost a star since the last sync (CONDSTORE), so such a change may take about an hour to arrive in AI Studio; announce changes in all folders right away (NOTIFY). "
                 + "All its capabilities after the sign-in: AUTH=PLAIN, IDLE, IMAP4rev1, LIST-EXTENDED, LIST-STATUS, NAMESPACE, SASL-IR, UNSELECT, X-SOMETHING-NEW."));
         }

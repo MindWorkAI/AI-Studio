@@ -263,7 +263,7 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
     {
         try
         {
-            var coverage = await retrievalService.GetCoverageAsync(providerConfidence, mailbox.Id, token);
+            var coverage = (await retrievalService.GetCoverageAsync(providerConfidence, mailbox.Id, token))?.WithLastSync(embeddingService.GetLastSyncUtc(mailbox.Id));
             var filter = request.Conditions.ForMailbox(coverage?.Folders ?? []);
             var draftSync = coverage is null ? MailDraftSyncDecision.NOT_NEEDED : await MailDraftSync.RequestIfNeededAsync(embeddingService, settingsManager, mailbox, request.Conditions, filter, coverage);
             if (coverage is not null && request.Conditions.NamesFolder && filter.FolderPaths is { Count: 0 })

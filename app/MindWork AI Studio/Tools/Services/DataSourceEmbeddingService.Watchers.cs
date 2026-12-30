@@ -4,8 +4,8 @@ namespace AIStudio.Tools.Services;
 
 /// <remarks>
 /// A watcher here is whatever an indexer uses to notice that one of its data sources changed, a file
-/// system watcher for local files, an interval for mailboxes. The indexers own them; this service
-/// only decides when they run.
+/// system watcher for local files, an open connection and an interval for mailboxes. The indexers own
+/// them; this service only decides when they run.
 /// </remarks>
 public sealed partial class DataSourceEmbeddingService
 {
@@ -47,7 +47,7 @@ public sealed partial class DataSourceEmbeddingService
 
         var trackedSources = this.GetConfiguredIndexedSources().Where(dataSource => !dataSource.AreUpdatesPaused).ToList();
         foreach (var indexer in this.indexers)
-            indexer.TrackChanges(trackedSources.Where(indexer.Supports).ToList(), this.RequestRunAsync);
+            indexer.TrackChanges(trackedSources.Where(indexer.Supports).ToList(), this.RequestRunAsync, this.RecordUpToDate);
 
         this.PublishWhenRefusedWatchersChanged();
     }
@@ -137,6 +137,48 @@ public sealed partial class DataSourceEmbeddingService
 
         await this.QueueDataSourceAsync(dataSource, true, refreshMode);
     }
+
+    /// <summary>
+    /// When the index of a mailbox last held everything the server had, as the row of the mailbox shows it.
+    /// </summary>
+    /// <remarks>
+    /// Either a sync ended then, or its indexer compared the folders and found nothing new. The index
+    /// store knows only of the syncs, cf. MailboxSyncState, and the last one may be an hour ago in a
+    /// mailbox where nothing happens.
+    /// </remarks>
+    /// <param name="mailboxId">The id of the mailbox.</param>
+    /// <returns>The time, or null when the mailbox has no status yet, or was never synced completely.</returns>
+    public DateTimeOffset? GetLastSyncUtc(string mailboxId) => this.statuses.GetValueOrDefault(mailboxId)?.LastSyncUtc;
+
+    /// <summary>
+    /// Shows that the index of a data source held everything at the given time, although no run looked.
+    /// </summary>
+    /// <param name="dataSourceId">The id of the data source.</param>
+    /// <param name="upToDateUtc">When its indexer looked.</param>
+    private void RecordUpToDate(string dataSourceId, DateTimeOffset upToDateUtc)
+    {
+        if (!this.statuses.TryGetValue(dataSourceId, out var status) || AsUpToDate(status, upToDateUtc) is not { } upToDateStatus)
+            return;
+
+        // Whatever changed the status in this very moment is newer, and the next look comes soon:
+        if (this.statuses.TryUpdate(dataSourceId, upToDateStatus, status))
+            PublishStatusChanged();
+    }
+
+    /// <summary>
+    /// Moves the last sync of a status forward.
+    /// </summary>
+    /// <remarks>
+    /// Only of a data source which is done. One which waits for a run or is in the middle of one is
+    /// about to get a new status anyway, and a failed one shall not look as if all was well.
+    /// </remarks>
+    /// <param name="status">The current status of the data source.</param>
+    /// <param name="upToDateUtc">When the index was found to hold everything.</param>
+    /// <returns>The new status, or null when the current one stays.</returns>
+    internal static DataSourceEmbeddingStatus? AsUpToDate(DataSourceEmbeddingStatus status, DateTimeOffset upToDateUtc) =>
+        status is { State: DataSourceEmbeddingState.COMPLETED, LastSyncUtc: { } lastSyncUtc } && lastSyncUtc < upToDateUtc
+            ? status with { LastSyncUtc = upToDateUtc }
+            : null;
 
     /// <summary>
     /// Whether a data source waits for the user since its sign-in failed.

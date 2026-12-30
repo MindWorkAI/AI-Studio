@@ -13,10 +13,12 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 /// </summary>
 /// <remarks>
 /// A user who saved a draft a moment ago and asks the AI to improve it expects the AI to find it,
-/// but the next sync at the interval may be a quarter of an hour away. A tool which asks for drafts
-/// therefore starts a sync, unless the last one is just as recent, and its result says that drafts
-/// may be missing or outdated until then. Received mails keep to the interval: nobody waits for a
-/// mail they are writing themselves there.
+/// but AI Studio hears only about changes in the inbox right away, cf. MailboxWatch, and about those
+/// in the other folders a few minutes later, or about a quarter of an hour with some mail servers. A
+/// tool which asks for drafts therefore starts a sync, unless the last one is just as recent, and
+/// its result says that drafts may be missing or outdated until then. Received mails need none of
+/// this: most of them arrive in the inbox, and nobody waits for a mail they are writing themselves
+/// there.
 /// </remarks>
 internal static class MailDraftSync
 {

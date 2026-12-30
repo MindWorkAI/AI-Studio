@@ -25,12 +25,17 @@ namespace AIStudio.Tools.Services.Indexing;
 /// mails belong into the index and settles all which needs no text: the flags, and what is gone.
 /// The second pass fetches the new mails, the newest first, links those the index holds already,
 /// and reads and embeds the others. What is gone is removed only at the very end, after every folder
-/// had its chance to link a mail which merely moved there. Even then, a mail is only orphaned, and
-/// deleted one run later, should it not turn up again by then.
+/// had its chance to link a mail which merely moved there. Even then, a mail is only orphaned, which
+/// hides it from every search. It is deleted by a later run, should it not turn up again by then,
+/// cf. MovedMailPeriod.
 ///
 /// Most runs find nothing new in most folders. So a run asks first how each folder stands, and opens
 /// only those which changed since the last one, cf. MailboxBaseline. About once an hour, and whenever
 /// the user asks for a refresh, a run is a full pass and opens every folder.
+///
+/// A run does not close its connection but leaves it to a watch, which waits with it for changes
+/// and asks for the next run, cf. MailboxWatch. That run goes on with the connection. So there is one
+/// connection per mailbox, and only a run ever signs in, cf. RunAsync.
 ///
 /// A run reads a limited number of mails, for a limited time, cf. Share, and leaves the rest to the
 /// next run. The first sync of a large mailbox takes hours, and the other data sources wait in the
@@ -64,9 +69,13 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     private const int SUMMARY_BATCH_SIZE = 100;
 
     /// <summary>
-    /// How often every mailbox is synced while AI Studio runs. It goes by the clock, so a computer
-    /// which slept longer than this syncs right after waking up.
+    /// How often a mailbox is synced while AI Studio runs, whatever its server announces. It goes by
+    /// the clock, so a computer which slept longer than this syncs right after waking up.
     /// </summary>
+    /// <remarks>
+    /// Within this time, the watch of a mailbox compares all folders at least once, so most of these
+    /// syncs are left out, cf. RequestSyncIfNeededAsync.
+    /// </remarks>
     private static readonly TimeSpan SYNC_INTERVAL = TimeSpan.FromMinutes(16);
 
     /// <summary>
@@ -78,6 +87,18 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     private readonly IntervalRunRequester syncRequester = new(SYNC_INTERVAL, FIRST_SYNC_DELAY, DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, logger);
 
     private readonly MailServerCapabilitiesLog capabilitiesLog = new(logger);
+
+    private readonly MailboxWatches watches = new(new MailboxWatchTimings(SYNC_INTERVAL), logger);
+
+    /// <summary>
+    /// How long a mail without any location stays in the index, hidden from every search, before a run deletes it.
+    /// </summary>
+    /// <remarks>
+    /// A mail on its way into another folder is gone from the one before it shows up in the other.
+    /// The next run may follow within a minute, cf. MailboxWatch, and deleting the mail that soon
+    /// would mean embedding it again. Only tests set another time.
+    /// </remarks>
+    internal TimeSpan MovedMailPeriod { get; init; } = SYNC_INTERVAL;
 
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(MailboxIndexer).Namespace, nameof(MailboxIndexer));
 
@@ -104,6 +125,13 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     /// <param name="IndexedCount">How many locations the index held before the run.</param>
     private sealed record PlannedRemovals(IReadOnlyList<string> GoneFolderPaths, int Count, int IndexedCount);
 
+    /// <summary>
+    /// How a sync ended, and what it leaves to the watch.
+    /// </summary>
+    /// <param name="Outcome">How the run ended.</param>
+    /// <param name="Watched">What the watch needs to go on with the connection, or null when nobody shall use the connection anymore.</param>
+    private sealed record MailboxSyncResult(IndexedRunOutcome Outcome, WatchedMailbox? Watched);
+
     /// <inheritdoc />
     public bool Supports(IDataSourceBase dataSource) => dataSource is DataSourceMailbox;
 
@@ -129,6 +157,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         if (!policy.IsAllowed(mailbox.Host))
         {
             logger.LogInformation("Not connecting to mailbox '{MailboxId}' because the organization allows only its own mail servers, and this one is none of them.", mailbox.Id);
+            await this.watches.EndAsync(mailbox.Id);
             (await this.CreateStoredStateProgressAsync(context, token)).PublishRunFailure(MailboxConnectionFailure.SERVER_NOT_ALLOWED.Description, DataSourceAttention.SERVER_NOT_ALLOWED);
             return IndexedRunOutcome.DONE;
         }
@@ -152,26 +181,105 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             return IndexedRunOutcome.DONE;
         }
 
+        return await this.RunAsync(context, mailbox, refreshMode, () => this.SignInAsync(context, mailbox, policy, authFailure, token), token);
+    }
+
+    /// <summary>
+    /// Syncs a mailbox over the connection the last run left, or over a new one, and leaves it to the watch afterward.
+    /// </summary>
+    /// <remarks>
+    /// Nobody but the given function signs in, and it is asked once per run at most.
+    /// </remarks>
+    /// <param name="context">The run.</param>
+    /// <param name="mailbox">The mailbox.</param>
+    /// <param name="refreshMode">Why the run was asked for.</param>
+    /// <param name="signInAsync">Makes a new connection. Null when that failed, which the user already hears about then.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>How the run ended.</returns>
+    internal async Task<IndexedRunOutcome> RunAsync(IndexedRunContext context, DataSourceMailbox mailbox, DataSourceEmbeddingRefreshMode refreshMode, Func<Task<ImapMailboxConnector?>> signInAsync, CancellationToken token)
+    {
+        ImapMailboxConnector? connector = null;
+        if (refreshMode is DataSourceEmbeddingRefreshMode.HASH_CHECK or DataSourceEmbeddingRefreshMode.MANUAL_RETRY)
+        {
+            //
+            // The user asked for this run, perhaps after saving a new password, which only a new
+            // sign-in checks, or since the support wants to see the log:
+            //
+            await this.watches.EndAsync(mailbox.Id);
+            this.watches.ForgetBreaks(mailbox.Id);
+            this.capabilitiesLog.Repeat(mailbox.Id);
+        }
+        else
+            connector = await this.watches.TakeAsync(mailbox, token);
+
+        connector ??= await signInAsync();
+        if (connector is null)
+            return IndexedRunOutcome.DONE;
+
+        WatchedMailbox? watched = null;
+        try
+        {
+            (var outcome, watched) = await this.SyncAsync(context, mailbox, connector, refreshMode, token);
+            return outcome;
+        }
+        finally
+        {
+            //
+            // After a failure, nobody knows in which state the connection is. The next run makes a
+            // new one:
+            //
+            if (watched is null)
+                await connector.DisposeAsync();
+            else
+                await this.watches.KeepAsync(connector, watched);
+        }
+    }
+
+    /// <summary>
+    /// Signs in to a mailbox, in a single attempt.
+    /// </summary>
+    /// <param name="context">The run.</param>
+    /// <param name="mailbox">The mailbox.</param>
+    /// <param name="policy">Which mail servers the organization allows.</param>
+    /// <param name="authFailure">The refused sign-in on record, or null when there is none.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The connection, or null when it failed. Then the status of the run says why.</returns>
+    private async Task<ImapMailboxConnector?> SignInAsync(IndexedRunContext context, DataSourceMailbox mailbox, MailServerPolicy policy, MailboxAuthFailure? authFailure, CancellationToken token)
+    {
         var password = await this.ReadPasswordAsync(mailbox);
         if (password is null)
         {
             (await this.CreateStoredStateProgressAsync(context, token)).PublishRunFailure(TA("The password of the mailbox could not be read from the operating system. Please enter it again in the settings of the mailbox."));
-            return IndexedRunOutcome.DONE;
+            return null;
         }
 
-        // These runs the user asked for, perhaps since the support wants to see the log:
-        if (refreshMode is DataSourceEmbeddingRefreshMode.HASH_CHECK or DataSourceEmbeddingRefreshMode.MANUAL_RETRY)
-            this.capabilitiesLog.Repeat(mailbox.Id);
-
-        await using var connector = new ImapMailboxConnector(this.capabilitiesLog);
+        var connector = new ImapMailboxConnector(this.capabilitiesLog);
+        var isReady = false;
         try
         {
             await connector.ConnectAsync(mailbox, password, policy, token);
+            this.syncRequester.RecordServerReached(mailbox.Id);
+            if (authFailure is not null)
+            {
+                logger.LogInformation("Signing in to mailbox '{MailboxId}' worked again, so the refused sign-in on record is cleared.", mailbox.Id);
+                await context.IndexStore.ClearMailboxAuthFailureAsync(mailbox.Id, token);
+            }
+
+            isReady = true;
+            return connector;
         }
         catch (MailboxConnectionException e)
         {
             logger.LogWarning("Signing in to mailbox '{MailboxId}' failed: {Failure} ({ExceptionType}).", mailbox.Id, e.Failure, e.InnerException?.GetType().Name ?? "no inner exception");
             this.RecordConnectionFailure(mailbox.Id, e.Failure);
+
+            //
+            // The connections before broke since the network was down, and not since the server or a
+            // router ends every connection after a while:
+            //
+            if (e.Failure is MailboxConnectionFailure.NETWORK_UNAVAILABLE)
+                this.watches.ForgetBreaks(mailbox.Id);
+
             var progress = await this.CreateStoredStateProgressAsync(context, token);
 
             //
@@ -187,48 +295,78 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             else
                 progress.PublishRunFailure(e.Failure.Description, e.Failure is MailboxConnectionFailure.SERVER_NOT_ALLOWED ? DataSourceAttention.SERVER_NOT_ALLOWED : DataSourceAttention.NONE);
 
-            return IndexedRunOutcome.DONE;
+            return null;
         }
-
-        this.syncRequester.RecordServerReached(mailbox.Id);
-        if (authFailure is not null)
+        finally
         {
-            logger.LogInformation("Signing in to mailbox '{MailboxId}' worked again, so the refused sign-in on record is cleared.", mailbox.Id);
-            await context.IndexStore.ClearMailboxAuthFailureAsync(mailbox.Id, token);
+            if (!isReady)
+                await connector.DisposeAsync();
         }
-
-        return await this.SyncAsync(context, mailbox, connector, refreshMode, token);
     }
 
     #region Implementation of IIndexedSourceIndexer's tracking
 
     /// <inheritdoc />
     /// <remarks>
-    /// A server reports no changes to a mailbox, so every mailbox is synced at an interval,
-    /// cf. SYNC_INTERVAL, and a mailbox whose server was out of reach is tried again soon. A mailbox
-    /// whose sign-in failed is left out by the embedding service, and it would not sign in anyway.
+    /// After its first sync, a watch notices what changes in a mailbox, as far as its server tells, cf.
+    /// MailboxWatch. Every mailbox is also synced at an interval, cf. SYNC_INTERVAL, unless its watch
+    /// knows that there is nothing to find, and one whose server was out of reach is tried again soon.
+    /// A mailbox whose sign-in failed is left out by the embedding service, and it would not sign in
+    /// anyway.
     /// </remarks>
-    public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun) => this.syncRequester.Track(dataSources, requestRun);
+    public void TrackChanges(IReadOnlyCollection<IIndexedDataSource> dataSources, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun, Action<string, DateTimeOffset> reportUpToDate)
+    {
+        this.syncRequester.Track(dataSources, (mailboxId, refreshMode) => this.RequestSyncIfNeededAsync(mailboxId, refreshMode, requestRun));
+        this.watches.Track(dataSources.Select(dataSource => dataSource.Id), new MailboxWatchCallbacks(
+            host => MailServerPolicy.Read(settingsManager).IsAllowed(host),
+            requestRun,
+            (mailboxId, upToDateUtc) =>
+            {
+                this.upToDateTimes[mailboxId] = upToDateUtc;
+                reportUpToDate(mailboxId, upToDateUtc);
+            },
+            this.syncRequester.RecordServerOutOfReach));
+    }
+
+    /// <summary>
+    /// Asks for a sync at the interval, unless the watch of the mailbox knows that it would find nothing.
+    /// </summary>
+    internal Task RequestSyncIfNeededAsync(string mailboxId, DataSourceEmbeddingRefreshMode refreshMode, Func<string, DataSourceEmbeddingRefreshMode, Task> requestRun)
+    {
+        if (!this.watches.IsUpToDate(mailboxId, DateTimeOffset.UtcNow))
+            return requestRun(mailboxId, refreshMode);
+
+        logger.LogDebug("Leaving out the regular sync of mailbox '{MailboxId}', since nothing changed on its server.", mailboxId);
+        return Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public void StopTracking(string dataSourceId)
     {
         this.syncRequester.Stop(dataSourceId);
+        this.watches.Stop(dataSourceId);
         this.baselines.TryRemove(dataSourceId, out _);
+        this.upToDateTimes.TryRemove(dataSourceId, out _);
     }
 
     /// <inheritdoc />
     public void StopTrackingAll()
     {
         this.syncRequester.StopAll();
+        this.watches.StopAll();
         this.baselines.Clear();
+        this.upToDateTimes.Clear();
     }
 
     /// <inheritdoc />
     public bool CannotWatch(string dataSourceId) => false;
 
     /// <inheritdoc />
-    public void Dispose() => this.syncRequester.Dispose();
+    public void Dispose()
+    {
+        this.syncRequester.Dispose();
+        this.watches.StopAll();
+    }
 
     #endregion
 
@@ -240,8 +378,8 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     /// <param name="connector">The connection to its server.</param>
     /// <param name="refreshMode">Why the run was asked for.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>How the run ended.</returns>
-    internal async Task<IndexedRunOutcome> SyncAsync(IndexedRunContext context, DataSourceMailbox mailbox, ImapMailboxConnector connector, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token)
+    /// <returns>How the run ended, and what it leaves to the watch.</returns>
+    private async Task<MailboxSyncResult> SyncAsync(IndexedRunContext context, DataSourceMailbox mailbox, ImapMailboxConnector connector, DataSourceEmbeddingRefreshMode refreshMode, CancellationToken token)
     {
         var runStartedUtc = DateTimeOffset.UtcNow;
         var baselineScope = MailboxBaselineScope.Of(mailbox, context.Pass.RunSignature.EmbeddingSignature);
@@ -259,7 +397,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
                 //
                 logger.LogWarning("The server no longer lists the root folder of mailbox '{MailboxId}'. The sync stops, and nothing is removed from the index.", mailbox.Id);
                 (await this.CreateStoredStateProgressAsync(context, token)).PublishRunFailure(string.Format(TA("The server no longer lists the folder '{0}' to which this mailbox is limited. Perhaps it was renamed or deleted. Nothing was removed from the index. Rename the folder back on the server, or add the mailbox anew."), mailbox.RootFolder));
-                return IndexedRunOutcome.DONE;
+                return new(IndexedRunOutcome.DONE, null);
             }
 
             var syncState = await context.IndexStore.GetMailboxSyncStateAsync(mailbox.Id, token);
@@ -273,7 +411,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             //
             progress = new DocumentRunProgress(context, plannedFolders.Sum(folder => folder.IndexedUidCount), 0, string.Empty, [], logger)
             {
-                LastSyncUtc = syncState.LastSyncCompletedUtc,
+                LastSyncUtc = this.GetLastSyncUtc(mailbox.Id, syncState),
             };
 
             progress.RecordUnchanged(plannedFolders.Sum(folder => folder.Plan.KeptUids.Count));
@@ -300,7 +438,10 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
 
             var sourceHash = BuildSourceHash(plannedFolders);
             if (!workedThrough)
-                return await this.PauseAsync(mailbox, progress, sourceHash, refreshMode, token);
+            {
+                var outcome = await this.PauseAsync(mailbox, progress, sourceHash, refreshMode, token);
+                return new(outcome, CreateWatched(null, outcome is IndexedRunOutcome.MORE_TO_DO));
+            }
 
             //
             // Every folder is through, so what is gone can be told now: a mail missing from one
@@ -314,7 +455,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
                 await context.IndexStore.HoldBackMailRemovalAsync(mailbox.Id, removals.Count, token);
                 await progress.StoreSourceHashAsync(sourceHash, "mailbox sync waits for a removal to be approved", token);
                 progress.PublishRunFailure(GetRemovalMessage(removals.Count), DataSourceAttention.MASS_REMOVAL_PENDING, removals.Count);
-                return IndexedRunOutcome.DONE;
+                return new(IndexedRunOutcome.DONE, CreateWatched(null, false));
             }
 
             var deletedMails = await this.ApplyRemovalsAsync(context, mailbox, plannedFolders, removals, runStartedUtc, token);
@@ -334,7 +475,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             progress.LastSyncUtc = completedUtc;
 
             await progress.CompleteRunAsync(sourceHash, "mailbox sync finished", token);
-            this.KeepBaseline(mailbox.Id, baselineScope, baseline?.LastFullPassUtc ?? runStartedUtc, plannedFolders, progress);
+            var nextBaseline = this.KeepBaseline(mailbox.Id, baselineScope, baseline?.LastFullPassUtc ?? runStartedUtc, plannedFolders, progress);
             logger.LogInformation(
                 "Finished syncing mailbox '{MailboxId}'. RefreshMode={RefreshMode}, FullPass={IsFullPass}, Folders={FolderCount}, OpenedFolders={OpenedFolderCount}, Embedded={EmbeddedMails}, LinkedOrUnchanged={UnchangedMails}, PermanentlySkipped={PermanentlySkippedMails}, Failed={FailedMails}, RemovedLocations={RemovedLocations}, Deleted={DeletedMails}, SourceHashPrefix={SourceHashPrefix}.",
                 mailbox.Id,
@@ -350,7 +491,12 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
                 deletedMails,
                 ShortHash(sourceHash));
 
-            return IndexedRunOutcome.DONE;
+            return new(IndexedRunOutcome.DONE, CreateWatched(nextBaseline, false));
+
+            // Without a folder, there is nothing to watch:
+            WatchedMailbox? CreateWatched(MailboxBaseline? leftBaseline, bool hasMoreToDo) => selection.FindFolderToWatch(mailbox.RootFolder) is { } folderToWatch
+                ? new(mailbox, folderToWatch.FullName, leftBaseline, runStartedUtc, hasMoreToDo)
+                : null;
         }
         catch (MailboxConnectionException e)
         {
@@ -363,7 +509,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             await context.OptimizeCollectionIfNeededAsync("mailbox sync stopped", token);
             progress ??= await this.CreateStoredStateProgressAsync(context, token);
             progress.PublishRunFailure(e.Failure.Description);
-            return IndexedRunOutcome.DONE;
+            return new(IndexedRunOutcome.DONE, null);
         }
     }
 
@@ -552,7 +698,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     /// <summary>
     /// Forgets what is gone from the server, now that every folder had its chance to link a mail which only moved.
     /// </summary>
-    /// <returns>How many mails were deleted from the index, which lost their last location before this run.</returns>
+    /// <returns>How many mails were deleted from the index, which lost their last location before this run, cf. MovedMailPeriod.</returns>
     private async Task<int> ApplyRemovalsAsync(IndexedRunContext context, DataSourceMailbox mailbox, IReadOnlyList<PlannedFolder> plannedFolders, PlannedRemovals removals, DateTimeOffset runStartedUtc, CancellationToken token)
     {
         foreach (var folder in plannedFolders.Where(folder => folder.Plan.GoneUids.Count > 0))
@@ -562,10 +708,10 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             await context.IndexStore.DeleteMailFolderAsync(mailbox.Id, folderPath, token);
 
         //
-        // A mail which lost its last location during this run gets one more run to turn up again,
-        // e.g. when it was moved into a folder this run had already been through:
+        // A mail which lost its last location a moment ago may turn up again, e.g. when it was moved
+        // into a folder this run had already been through:
         //
-        var orphanedKeys = await context.IndexStore.GetOrphanedMailsAsync(mailbox.Id, runStartedUtc, token);
+        var orphanedKeys = await context.IndexStore.GetOrphanedMailsAsync(mailbox.Id, runStartedUtc - this.MovedMailPeriod, token);
         foreach (var key in orphanedKeys)
         {
             token.ThrowIfCancellationRequested();
@@ -672,7 +818,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         var dataSourceId = context.DataSource.Id;
         var locationCount = await this.CountStoredDocumentsAsync(context.IndexStore, dataSourceId, context.Manifest, token);
         var progress = DocumentRunProgress.FromStoredState(context, locationCount, logger);
-        progress.LastSyncUtc = (await context.IndexStore.GetMailboxSyncStateAsync(dataSourceId, token)).LastSyncCompletedUtc;
+        progress.LastSyncUtc = this.GetLastSyncUtc(dataSourceId, await context.IndexStore.GetMailboxSyncStateAsync(dataSourceId, token));
         return progress;
     }
 

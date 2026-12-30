@@ -69,7 +69,8 @@ internal sealed record MailServerCapabilities(bool AcceptsPassword, bool Support
     /// It goes on after the name of the server, e.g., "can …. It cannot …", without a period at the
     /// end. Ask for it only after the sign-in, since many servers do not say all of this before. Keep
     /// it true: whoever makes AI Studio use an ability, or changes how long something takes, such as
-    /// MailboxBaseline.FULL_PASS_INTERVAL, changes the words here as well.
+    /// MailboxBaseline.FULL_PASS_INTERVAL or the times of MailboxWatchTimings, changes the words here
+    /// as well.
     /// </remarks>
     public string Explanation
     {
@@ -81,7 +82,7 @@ internal sealed record MailServerCapabilities(bool AcceptsPassword, bool Support
             if (this.SupportsListStatus)
                 abilities.Add("tell in a single answer which folders changed (LIST-STATUS)");
             else
-                limits.Add("tell in a single answer which folders changed (LIST-STATUS), so AI Studio asks about each folder in turn");
+                limits.Add("tell in a single answer which folders changed (LIST-STATUS), so AI Studio asks about each folder in turn, and changes outside the inbox may take about a quarter of an hour to arrive");
 
             if (this.SupportsChangeTracking)
                 abilities.Add("tell which mails got or lost a star since the last sync (CONDSTORE)");
@@ -89,9 +90,9 @@ internal sealed record MailServerCapabilities(bool AcceptsPassword, bool Support
                 limits.Add("tell which mails got or lost a star since the last sync (CONDSTORE), so such a change may take about an hour to arrive in AI Studio");
 
             if (this.SupportsIdle)
-                abilities.Add("announce new mails in one folder right away (IDLE), which AI Studio does not use yet");
+                abilities.Add("announce changes in one folder right away (IDLE), so new and deleted mails in the inbox usually arrive in AI Studio within seconds");
             else
-                limits.Add("announce new mails in one folder right away (IDLE)");
+                limits.Add("announce changes in one folder right away (IDLE), so AI Studio asks about the inbox every minute");
 
             if (this.SupportsNotify)
                 abilities.Add("announce changes in all folders right away (NOTIFY), which AI Studio does not use yet");

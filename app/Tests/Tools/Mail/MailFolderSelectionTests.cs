@@ -131,6 +131,20 @@ public sealed class MailFolderSelectionTests
         Assert.That(MailFolderSelection.Select(flatFolders, "Projects", true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "Projects" }));
     }
 
+    /// <remarks>
+    /// The sent mails come first during a sync, but new mails arrive in the folder the user chose.
+    /// </remarks>
+    [TestCase("", ExpectedResult = "INBOX")]
+    [TestCase("inbox", ExpectedResult = "INBOX")]
+    [TestCase("Projects", ExpectedResult = "Projects")]
+    [TestCase("[Gmail]", ExpectedResult = "Sent", Description = "The folder itself holds no mails, so the first one of the sync has to do.")]
+    [TestCase("Projects/Beta", ExpectedResult = "Sent")]
+    public string? TheFolderWhereNewMailsArriveIsWatched(string rootFolder) => MailFolderSelection.Select(SERVER_FOLDERS, rootFolder, true).FindFolderToWatch(rootFolder)?.FullName;
+
+    [Test]
+    public void WithoutAnyFolderThereIsNothingToWatch() =>
+        Assert.That(MailFolderSelection.Select([], string.Empty, true).FindFolderToWatch(string.Empty), Is.Null);
+
     [TestCase(MailFolderSpecialUse.DRAFTS, false)]
     [TestCase(MailFolderSpecialUse.SENT, true)]
     [TestCase(MailFolderSpecialUse.ALL, true)]

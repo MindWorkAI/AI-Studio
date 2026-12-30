@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
@@ -29,7 +31,7 @@ public sealed class MailboxSyncTests
 
     private const string EMBEDDING_ID = "3a5c7e9b-2d4f-4b6a-9c8e-0f1d3b5a7c9e";
 
-    private const string CAPABILITIES = "IMAP4rev1 SASL-IR AUTH=PLAIN NAMESPACE UNSELECT LIST-EXTENDED LIST-STATUS CONDSTORE";
+    private const string CAPABILITIES = "IMAP4rev1 SASL-IR AUTH=PLAIN NAMESPACE UNSELECT IDLE LIST-EXTENDED LIST-STATUS CONDSTORE";
 
     private const string BASIC_CAPABILITIES = "IMAP4rev1 SASL-IR AUTH=PLAIN NAMESPACE";
 
@@ -128,7 +130,7 @@ public sealed class MailboxSyncTests
     [Test]
     public async Task ADeletedFolderLeavesTheIndexWithTheNextSync()
     {
-        await using var sync = await MailboxSync.CreateAsync();
+        await using var sync = await MailboxSync.CreateAsync(movedMailPeriod: TimeSpan.Zero);
         await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
         sync.Mailbox.DeleteFolder(sync.Projects);
 
@@ -141,6 +143,29 @@ public sealed class MailboxSyncTests
             Assert.That(openedFolders, Is.Empty, "The list of the folders is complete in every run.");
             Assert.That((await sync.Store.Client.GetMailFoldersAsync(MAILBOX_ID, TOKEN)).Select(folder => folder.Path), Is.EqualTo(new[] { "INBOX" }));
             Assert.That((await sync.GetManifestAsync()).Files, Has.Count.EqualTo(2), "One run later, the mail is gone as well.");
+        }
+    }
+
+    /// <remarks>
+    /// A mail program may take a while to move a mail, and the next run may follow within a minute.
+    /// </remarks>
+    [Test]
+    public async Task AMailOnItsWayIntoAnotherFolderIsNotEmbeddedAgain()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        sync.Inbox.Remove("offer");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.SERVER_NOTIFICATION);
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.SERVER_NOTIFICATION);
+        var storedMails = (await sync.GetManifestAsync()).Files.Count;
+        sync.Projects.Add("offer");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.SERVER_NOTIFICATION);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(storedMails, Is.EqualTo(3), "Nobody finds the mail anymore, but the index keeps it for a while.");
+            Assert.That(sync.EmbeddedTexts, Is.Empty);
+            Assert.That(await sync.StoredMailCountAsync("Projekte"), Is.EqualTo(2));
         }
     }
 
@@ -252,6 +277,196 @@ public sealed class MailboxSyncTests
         }
     }
 
+    /// <remarks>
+    /// Every sign-in is one more chance to lock the account, and a server may count the connections.
+    /// </remarks>
+    [Test]
+    public async Task TheNextRunGoesOnWithTheConnection()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        await sync.WaitForIdleAsync();
+        sync.Projects.Add("invitation");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.TOOL_REQUEST);
+        await sync.WaitForIdleAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sync.SignIns, Is.EqualTo(1));
+            Assert.That(sync.EmbeddedTexts, Has.Count.EqualTo(1));
+            Assert.That(await sync.StoredMailCountAsync("Projekte"), Is.EqualTo(2));
+        }
+    }
+
+    [Test]
+    public async Task AnAnnouncedMailIsInTheIndexWithoutAnotherSignIn()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        await sync.WaitForIdleAsync();
+        sync.Inbox.Add("invitation");
+        sync.Inbox.Remove("offer");
+        sync.Server.Announce("* 3 EXISTS", "* 1 EXPUNGE");
+
+        await ScriptedImapServer.WaitUntilAsync(() => !sync.RequestedRuns.IsEmpty, "the watch asks for a run");
+        await sync.RunAsync(sync.RequestedRuns.Single());
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sync.RequestedRuns, Is.EqualTo(new[] { DataSourceEmbeddingRefreshMode.SERVER_NOTIFICATION }));
+            Assert.That(sync.EmbeddedTexts, Has.Exactly(1).Contains("The text of invitation."));
+            Assert.That(await sync.StoredMailCountAsync("INBOX"), Is.EqualTo(2), "The deleted mail is gone as soon as the new one is there.");
+            Assert.That(sync.SignIns, Is.EqualTo(1));
+        }
+    }
+
+    /// <remarks>
+    /// The user may have saved a new password, which the old connection says nothing about.
+    /// </remarks>
+    [Test]
+    public async Task WhoAsksForARefreshSignsInAnew([Values] bool isRetry)
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        var firstServer = sync.Server;
+        await sync.RunAsync(isRetry ? DataSourceEmbeddingRefreshMode.MANUAL_RETRY : DataSourceEmbeddingRefreshMode.HASH_CHECK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sync.SignIns, Is.EqualTo(2));
+            Assert.That(firstServer.IsClosed, Is.True, "There is one connection per mailbox.");
+            Assert.That(sync.Server.IsClosed, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ADeadConnectionCostsOneSignInAndNoSync()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        await sync.WaitForIdleAsync();
+        sync.Server.Answer("NOOP", "NO Not now");
+        sync.Inbox.Add("invitation");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sync.SignIns, Is.EqualTo(2));
+            Assert.That(sync.LastStatus.State, Is.EqualTo(DataSourceEmbeddingState.COMPLETED));
+            Assert.That(await sync.StoredMailCountAsync("INBOX"), Is.EqualTo(3));
+        }
+    }
+
+    [Test]
+    public async Task ARunWhichFailedLeavesNoConnection()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, sync.Inbox, () => throw new IOException("The connection broke."));
+        var firstServer = sync.Server;
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(firstServer.IsClosed, Is.True);
+            Assert.That(sync.SignIns, Is.EqualTo(2));
+        }
+    }
+
+    /// <remarks>
+    /// The next run opens every folder then, so nobody may ask for one after every wait.
+    /// </remarks>
+    [Test]
+    public async Task ARunWithAFailedMailLeavesTheConnectionToTheNextOne()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        sync.IsEmbeddingProviderDown = true;
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        await sync.WaitForIdleAsync();
+        sync.IsEmbeddingProviderDown = false;
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sync.SignIns, Is.EqualTo(1));
+            Assert.That(sync.LastStatus.FailedDocuments, Is.Zero);
+            Assert.That(sync.RequestedRuns, Is.Empty);
+            Assert.That(sync.Log.Entries.Count(entry => entry.Message.Contains("left something undone", StringComparison.Ordinal)), Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task WhoPausesTheUpdatesEndsTheConnection()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        var firstServer = sync.Server;
+        sync.Indexer.StopTracking(MAILBOX_ID);
+        await ScriptedImapServer.WaitUntilAsync(() => firstServer.IsClosed, "the connection closes");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+
+        Assert.That(sync.Server.IsClosed, Is.True, "A run which was still going on keeps none either.");
+    }
+
+    [Test]
+    public async Task ARoundLeavesOutAMailboxWhereNothingHappened()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.AskForARoundAsync();
+        var runsBeforeTheFirstSync = sync.RequestedRuns.Count;
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        await sync.AskForARoundAsync();
+        var runsWhileNothingHappened = sync.RequestedRuns.Count;
+        sync.Indexer.StopTracking(MAILBOX_ID);
+        await sync.AskForARoundAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(runsBeforeTheFirstSync, Is.EqualTo(1));
+            Assert.That(runsWhileNothingHappened, Is.EqualTo(1), "The watch would know about a change.");
+            Assert.That(sync.RequestedRuns, Has.Count.EqualTo(2), "Without a connection, only a sync finds out.");
+        }
+    }
+
+    /// <remarks>
+    /// Without a sync, the row of the mailbox would name a time up to an hour ago, as if the mails since
+    /// then were missing.
+    /// </remarks>
+    [Test]
+    public async Task ALookWhichFindsNothingNewCountsAsTheLastSync()
+    {
+        await using var sync = await MailboxSync.CreateAsync();
+        sync.Track();
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        var firstSyncUtc = sync.LastStatus.LastSyncUtc;
+        await sync.WaitForIdleAsync();
+
+        // A mail which another program moved on at once:
+        sync.Server.Announce("* 3 EXISTS", "* 3 EXPUNGE");
+        await ScriptedImapServer.WaitUntilAsync(() => !sync.UpToDateTimes.IsEmpty, "the watch looks at the folders");
+        var upToDateUtc = sync.UpToDateTimes.Single();
+
+        // The next sync fails, so its status names the last time all was well:
+        await sync.WaitForIdleAsync();
+        sync.Server.Answer("NOOP", "NO Not now");
+        sync.Inbox.Add("invitation");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, sync.Inbox, () => throw new IOException("The connection broke."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sync.RequestedRuns, Is.Empty, "There is nothing to sync.");
+            Assert.That(upToDateUtc > firstSyncUtc, Is.True);
+            Assert.That(sync.LastStatus.State, Is.EqualTo(DataSourceEmbeddingState.FAILED));
+            Assert.That(sync.LastStatus.LastSyncUtc, Is.EqualTo(upToDateUtc));
+        }
+    }
+
     [Test]
     public async Task TheLogSumsUpTheFoldersWithoutNamingOne()
     {
@@ -274,7 +489,8 @@ public sealed class MailboxSyncTests
 
     /// <summary>
     /// One mailbox with two folders and three mails, synced through MailboxIndexer into a real index
-    /// store and a vector store in memory. Every run connects anew, as in the app.
+    /// store and a vector store in memory. As in the app, every run connects anew unless the mailbox
+    /// is tracked, cf. Track.
     /// </summary>
     private sealed class MailboxSync : IAsyncDisposable
     {
@@ -296,12 +512,15 @@ public sealed class MailboxSyncTests
         private readonly RustService rustService;
         private readonly PromptInjectionGuardService guardService;
 
-        private MailboxSync(TemporaryIndexStore store, string capabilities)
+        private MailboxSync(TemporaryIndexStore store, string capabilities, TimeSpan? movedMailPeriod)
         {
             this.Store = store;
             this.rustService = new RustService(this.runtime);
             this.guardService = new PromptInjectionGuardService(this.rustService, this.settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
-            this.Indexer = new MailboxIndexer(this.settingsManager, this.rustService, this.guardService, new TextChunker(this.rustService, NullLogger.Instance), this.Log);
+            this.Indexer = new MailboxIndexer(this.settingsManager, this.rustService, this.guardService, new TextChunker(this.rustService, NullLogger.Instance), this.Log)
+            {
+                MovedMailPeriod = movedMailPeriod ?? TimeSpan.FromMinutes(16),
+            };
 
             this.Mailbox = new ScriptedMailbox(capabilities);
             this.Inbox = this.Mailbox.AddFolder("INBOX");
@@ -329,7 +548,27 @@ public sealed class MailboxSyncTests
         }
 
         /// <summary>
-        /// The commands the last run sent after its sign-in.
+        /// The server at the other end of the last connection.
+        /// </summary>
+        public ScriptedImapServer Server { get; private set; } = null!;
+
+        /// <summary>
+        /// How often a run signed in.
+        /// </summary>
+        public int SignIns { get; private set; }
+
+        /// <summary>
+        /// What the indexer asked for since the mailbox is tracked.
+        /// </summary>
+        public ConcurrentQueue<DataSourceEmbeddingRefreshMode> RequestedRuns { get; } = [];
+
+        /// <summary>
+        /// When the watch found nothing new since the last sync.
+        /// </summary>
+        public ConcurrentQueue<DateTimeOffset> UpToDateTimes { get; } = [];
+
+        /// <summary>
+        /// The commands the last run sent after its sign-in. In a tracked mailbox, the first ones of the watch may be among them.
         /// </summary>
         public IReadOnlyList<string> Commands { get; private set; } = [];
 
@@ -348,12 +587,33 @@ public sealed class MailboxSyncTests
         /// </summary>
         public DataSourceEmbeddingStatus LastStatus { get; private set; } = null!;
 
-        public static async Task<MailboxSync> CreateAsync(string capabilities = CAPABILITIES)
+        public static async Task<MailboxSync> CreateAsync(string capabilities = CAPABILITIES, TimeSpan? movedMailPeriod = null)
         {
             var store = await TemporaryIndexStore.CreateAsync();
             await store.Client.UpsertDataSourceAsync(MAILBOX_ID, "MAILBOX", EMBEDDING_ID, "signature", string.Empty, 0, TOKEN);
-            return new MailboxSync(store, capabilities);
+            return new MailboxSync(store, capabilities, movedMailPeriod);
         }
+
+        /// <summary>
+        /// Lets the indexer watch the mailbox between two runs. Nobody carries out the runs it asks for, cf. RequestedRuns.
+        /// </summary>
+        public void Track() => this.Indexer.TrackChanges([MAILBOX], this.RequestRunAsync, (_, upToDateUtc) => this.UpToDateTimes.Enqueue(upToDateUtc));
+
+        /// <summary>
+        /// Does what the timer does for every tracked mailbox at the interval.
+        /// </summary>
+        public Task AskForARoundAsync() => this.Indexer.RequestSyncIfNeededAsync(MAILBOX_ID, DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, this.RequestRunAsync);
+
+        private Task RequestRunAsync(string mailboxId, DataSourceEmbeddingRefreshMode refreshMode)
+        {
+            this.RequestedRuns.Enqueue(refreshMode);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Waits until the watch took over the connection of the last run.
+        /// </summary>
+        public Task WaitForIdleAsync() => ScriptedImapServer.WaitUntilAsync(() => this.Server.IsIdle, "the watch waits for announcements");
 
         /// <summary>
         /// Syncs the mailbox once.
@@ -364,33 +624,39 @@ public sealed class MailboxSyncTests
         public async Task RunAsync(DataSourceEmbeddingRefreshMode refreshMode, ScriptedMailFolder? folderToWaitFor = null, Action? beforeOpening = null)
         {
             this.embeddings.Texts.Clear();
-            var server = this.Mailbox.CreateServer(folderToWaitFor, beforeOpening);
-            await using (var connector = new ImapMailboxConnector(new MailServerCapabilitiesLog(this.Log), await server.ConnectAsync()))
-            {
-                await connector.ConnectAsync(MAILBOX, "correct horse battery staple", MailServerPolicy.ANY_SERVER, TOKEN);
-                server.ForgetCommands();
+            if (this.SignIns > 0)
+                this.Server.ForgetCommands();
 
-                var manifest = await this.GetManifestAsync();
-                await using var promptInjectionScope = this.guardService.BeginAction();
-                var context = new IndexedRunContext(
-                    MAILBOX,
-                    this.embeddingProvider,
-                    this.embeddings,
-                    this.vectors,
-                    this.Store.Client,
-                    manifest,
-                    this.Indexer.Share,
-                    new IndexingPass(new DataSourceRunSignature("SIGNATURE", string.Empty)),
-                    promptInjectionScope,
-                    this.settingsManager,
-                    status => this.LastStatus = status,
-                    this.Log);
+            var manifest = await this.GetManifestAsync();
+            await using var promptInjectionScope = this.guardService.BeginAction();
+            var context = new IndexedRunContext(
+                MAILBOX,
+                this.embeddingProvider,
+                this.embeddings,
+                this.vectors,
+                this.Store.Client,
+                manifest,
+                this.Indexer.Share,
+                new IndexingPass(new DataSourceRunSignature("SIGNATURE", string.Empty)),
+                promptInjectionScope,
+                this.settingsManager,
+                status => this.LastStatus = status,
+                this.Log);
 
-                await this.Indexer.SyncAsync(context, MAILBOX, connector, refreshMode, TOKEN);
-                this.Commands = server.Commands.ToList();
-            }
-
+            await this.Indexer.RunAsync(context, MAILBOX, refreshMode, SignInAsync, TOKEN);
+            this.Commands = this.Server.Commands;
             this.EmbeddedTexts = this.embeddings.Texts.ToList();
+            return;
+
+            async Task<ImapMailboxConnector?> SignInAsync()
+            {
+                this.SignIns++;
+                this.Server = this.Mailbox.CreateServer(folderToWaitFor, beforeOpening);
+                var connector = new ImapMailboxConnector(new MailServerCapabilitiesLog(this.Log), await this.Server.ConnectAsync());
+                await connector.ConnectAsync(MAILBOX, "correct horse battery staple", MailServerPolicy.ANY_SERVER, TOKEN);
+                this.Server.ForgetCommands();
+                return connector;
+            }
         }
 
         public Task<DataSourceEmbeddingManifest> GetManifestAsync() => this.Store.Client.GetManifestAsync(MAILBOX_ID, TOKEN);

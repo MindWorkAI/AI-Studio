@@ -416,6 +416,6 @@ public sealed class FileSourceIndexerWatcherFailureTests
             Path = this.GetFolder(folderName),
         };
 
-        indexer.TrackChanges([dataSource], requestRun ?? ((_, _) => Task.CompletedTask));
+        indexer.TrackChanges([dataSource], requestRun ?? ((_, _) => Task.CompletedTask), (_, _) => { });
     }
 }

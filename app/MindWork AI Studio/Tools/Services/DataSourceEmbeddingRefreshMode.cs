@@ -16,10 +16,15 @@ internal enum DataSourceEmbeddingRefreshMode
     CONTINUATION,
 
     /// <summary>
-    /// The interval came round at which a data source is looked at again, since nothing reports its
-    /// changes, e.g. a mailbox on a server.
+    /// The interval came round at which a data source is looked at again, since nobody reports all of
+    /// its changes, e.g. a mailbox on a server.
     /// </summary>
     INTERVAL_CHECK,
+
+    /// <summary>
+    /// Something changed on the server of a data source, e.g. a new mail arrived, cf. MailboxWatch.
+    /// </summary>
+    SERVER_NOTIFICATION,
 
     /// <summary>
     /// A tool is about to read what may have changed since the last run, e.g. the drafts of a
