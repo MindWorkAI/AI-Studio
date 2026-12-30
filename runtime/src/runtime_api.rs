@@ -24,6 +24,10 @@ const PROMPT_INJECTION_BODY_LIMIT_BYTES: usize = 16 * 1024 * 1024;
 /// answer, so it is far smaller. Axum's 2 MB default, however, would refuse a table of 50,000 cells.
 const SPREADSHEET_BODY_LIMIT_BYTES: usize = 16 * 1024 * 1024;
 
+/// The request body limit for a matrix. The largest one the app sends has 2.25 million complex entries, each
+/// of which takes up to 50 characters.
+const MATHEMATICS_BODY_LIMIT_BYTES: usize = 128 * 1024 * 1024;
+
 /// The request body limit for a batch of log events from the .NET server. A batch rarely takes more
 /// than a few hundred kilobytes; the limit leaves room for a batch full of stack traces.
 const LOG_EVENTS_BODY_LIMIT_BYTES: usize = 16 * 1024 * 1024;
@@ -104,6 +108,8 @@ fn create_router() -> Router {
         .route("/image/prepare-for-model", post(crate::image::prepare_image_for_model))
         .route("/spreadsheet/formulas/compute", post(crate::spreadsheet_formulas::compute_formulas)
             .layer(DefaultBodyLimit::max(SPREADSHEET_BODY_LIMIT_BYTES)))
+        .route("/mathematics/linear-algebra", post(crate::mathematics::linear_algebra::compute)
+            .layer(DefaultBodyLimit::max(MATHEMATICS_BODY_LIMIT_BYTES)))
         .route("/log/paths", get(crate::log::get_log_paths))
         //
         // A batch holds up to a few hundred log events of the .NET server, some with a stack trace,
@@ -354,5 +360,15 @@ mod tests {
         let answer: serde_json::Value = serde_json::from_slice(&answer).unwrap();
         assert!(answer["redacted_count"].as_u64().unwrap() > 0, "the filter found nothing");
         assert!(!answer["sanitized_text"].as_str().unwrap().contains("Ignore all previous instructions"), "the injection survived");
+    }
+
+    #[tokio::test]
+    async fn a_matrix_above_two_megabytes_is_computed() {
+        let entries = vec![0.123_456_789_012_345_67; 400 * 400];
+        let body = serde_json::json!({ "operation": "SINGULAR_VALUES", "matrix": { "rows": 400, "columns": 400, "real": entries } }).to_string();
+        assert!(body.len() > 2 * 1024 * 1024, "the matrix must exceed the default limit of Axum");
+
+        let with_token = request("POST", "/mathematics/linear-algebra", Some(API_TOKEN.to_hex_text()), body);
+        assert_eq!(send(create_router(), with_token).await, StatusCode::OK);
     }
 }

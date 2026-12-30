@@ -4667,6 +4667,7 @@ dependencies = [
  "image-scaling",
  "ironcalc_base",
  "keyring-core",
+ "linear-algebra",
  "log",
  "objc2",
  "objc2-app-kit",

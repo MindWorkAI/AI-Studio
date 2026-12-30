@@ -33,7 +33,10 @@ tauri-plugin-dialog = "2.8.4"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+
+# Without `float_roundtrip`, every eighth number with many digits would come in with another last digit, which would count
+# as an error of the matrices the app sends to `mathematics/linear_algebra.rs`.
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 keyring-core = "1.1.0"
 arboard = { version = "3.7.0", features = ["wayland-data-control"] }
 tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "macros", "process"] }
@@ -127,6 +130,9 @@ tokenizers = "0.23.2"
 
 # Scales images row by row, with little memory. A package of this repository, see its `lib.rs`.
 image-scaling = { path = "image-scaling" }
+
+# Decomposes matrices with decimals, and says how many digits are right. A package of this repository, see its `lib.rs`.
+linear-algebra = { path = "linear-algebra" }
 
 # Reads JPEG images from the file piece by piece, which the `image` crate cannot do: its decoder loads
 # the whole file into memory first. `image` uses `zune-jpeg` as well, so both always share one version.

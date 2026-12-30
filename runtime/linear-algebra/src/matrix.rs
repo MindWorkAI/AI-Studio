@@ -52,6 +52,11 @@ impl Matrix {
         self.imaginary.as_deref()
     }
 
+    /// The real and the imaginary parts of all entries, without copying them.
+    pub fn into_parts(self) -> (Vec<f64>, Option<Vec<f64>>) {
+        (self.real, self.imaginary)
+    }
+
     /// Whether the matrix equals its conjugate transpose, i.e., whether it is symmetric when its entries are real.
     pub(crate) fn is_hermitian(&self) -> bool {
         let size = self.rows;
