@@ -401,6 +401,11 @@ public sealed partial class PandocExportTests
     [TestCase(@"$\pu{1.2e-3 kJ//mol}$", @"\({\mathrm{1.2\cdot 10^{-3}\,kJ/mol}}\)")]
     [TestCase(@"$$a \tag{1}$$", @"\[a \tag{1}\]", Description = "LaTeX numbers equations itself.")]
     [TestCase(@"$a \\pu{b}$", @"\(a \\pu{b}\)", Description = "Behind a line break, the letters are no command.")]
+    [TestCase(@"$\hat{\bm{s}}_t = \bm\alpha$", @"\(\hat{\boldsymbol{s}}_t = \boldsymbol\alpha\)")]
+    [TestCase(@"$x \in \R \and y \in \Z$", @"\(x \in \mathbb{R} \land y \in \mathbb{Z}\)")]
+    [TestCase(@"$\mathds{1} + \mathbbm 1 + \mathbb{1} + \mathds{E}$", @"\(\mathbf{1} + \mathbf 1 + \mathbf{1} + \mathbb{E}\)", Description = "The font behind the command has no digits.")]
+    [TestCase(@"$a \\R \\bm{x}$", @"\(a \\R \\bm{x}\)", Description = "Behind a line break, the letters are no command.")]
+    [TestCase(@"$\newcommand{\R}{x} \R$", @"\(\newcommand{\R}{x} \R\)", Description = "The formula says itself what it means.")]
     public async Task ALatexDocumentGetsWhatLatexCanTypeset(string markdown, string expected) => Assert.That(await this.ReadLatexAsync(markdown), Does.Contain(expected));
 
     [TestCase("\\[\nE = mc^2\n\\]", @"\[E = mc^2\]")]
@@ -432,6 +437,9 @@ public sealed partial class PandocExportTests
     [TestCase(@"E = mc^2 \tag*{A–日本}", @"E = mc^2 \qquad\text{A–日本}")]
     [TestCase(@"\begin{align} a &= b \tag{1a} \\ c &= d \tag 2 \end{align}", @"\begin{align} a &= b \qquad\text{(1a)} \\ c &= d \qquad\text{(2)} \end{align}")]
     [TestCase(@"\begin{matrix} \ket{a} \\\ket{b} \end{matrix}", @"\begin{matrix} {\left|a\right\rangle} \\{\left|b\right\rangle} \end{matrix}")]
+    [TestCase(@"\hat{\bm{s}}_t + \bm\alpha", @"\hat{\boldsymbol{s}}_t + \boldsymbol\alpha")]
+    [TestCase(@"\sgn(x) \in \Complex \and \mathds{1}", @"\operatorname{sgn}(x) \in \mathbb{C} \land \mathbb{1}")]
+    [TestCase(@"{\footnotesize \Gamma\left(\NVar{z}\right)}", @"{ \Gamma\left({z}\right)}")]
     [TestCase(@"\frac{1}{2}", @"\frac{1}{2}", Description = "Pandoc understands it as it is.")]
     [TestCase(@"\ce{2H2 + O2 -> 2H2O}", @"{2\,\mathrm{H}_{2} + \mathrm{O}_{2} \longrightarrow 2\,\mathrm{H}_{2}\mathrm{O}}")]
     [TestCase(@"\ce{SO4^2- + Ba^{2+} -> BaSO4 v}", @"{\mathrm{SO}_{4}^{2-} + \mathrm{Ba}^{2+} \longrightarrow \mathrm{BaSO}_{4}\downarrow }")]

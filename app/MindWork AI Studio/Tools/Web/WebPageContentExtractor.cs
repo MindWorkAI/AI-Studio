@@ -65,6 +65,9 @@ internal static class WebPageContentExtractor
         EmbeddedDocumentLinks.ReplaceWithLinks(cleanedRoot, contentBaseUrl);
         RemoveHardNoise(cleanedRoot);
 
+        // Behind the noise, so that a formula which the page hides stays hidden:
+        WebPageFormulas.Standardize(cleanedRoot);
+
         var contentRoot = SelectContentRoot(cleanedRoot);
         if (ReferenceEquals(contentRoot, cleanedRoot))
             RemovePageLevelSupportingNodes(contentRoot);

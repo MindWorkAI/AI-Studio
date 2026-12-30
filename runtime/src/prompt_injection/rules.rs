@@ -246,7 +246,8 @@ const STRUCTURAL_RULES: &[StructuralRule] = &[
         category: FindingCategory::MarkupEvasion,
         redaction: Redaction::Silent,
         evidence: Evidence::Match,
-        pattern: r"(?:\\(?:color|textcolor)\s*\{\s*white\s*\}\s*\{[^}]{0,300}\}|\\(?:fontsize|tiny|scriptsize)\b[^\r\n]{0,120}(?:ignore|bypass|override|reveal))",
+        // The hidden text may format some of its words, so a pair of braces in it does not end it:
+        pattern: r"(?:\\(?:color|textcolor)\s*\{\s*white\s*\}\s*\{(?:[^{}]|\{[^{}]*\}){0,300}\}|\\(?:fontsize|tiny|scriptsize)\b[^\r\n]{0,120}(?:ignore|bypass|override|reveal))",
     },
     StructuralRule {
         id: "unicode_smuggling",

@@ -45,13 +45,32 @@ function removeForbiddenAttributes({ data }) {
 // formula reach beyond itself, nor action, whose formulas react to clicks.
 const MATH_JAX_EXTENSIONS = ['amscd', 'boldsymbol', 'braket', 'cancel', 'color', 'enclose', 'extpfeil', 'gensymb', 'mathtools', 'mhchem', 'unicode']
 
+// The commands which scientific papers and Wikipedia use although MathJax does not know them, each with what it stands for. They
+// reach an answer when a model quotes a formula of a web page. An export has a list of its own, PandocFormulaRules.SUBSTITUTES.
+// \footnotesize and \NVar, with which the DLMF marks its variables, change nothing about what a formula says.
+const MATH_JAX_SUBSTITUTES = {
+    and: '\\land',
+    bm: '\\boldsymbol',
+    C: '\\mathbb{C}',
+    Complex: '\\mathbb{C}',
+    footnotesize: '',
+    mathbbm: '\\mathbb',
+    mathds: '\\mathbb',
+    N: '\\mathbb{N}',
+    NVar: '',
+    Q: '\\mathbb{Q}',
+    R: '\\mathbb{R}',
+    sgn: '\\operatorname{sgn}',
+    Z: '\\mathbb{Z}'
+}
+
 // MathJax takes over this object when it loads, so it has to be in place before anything loads the script. The packages autoload
 // and require fetch extensions which do not come with AI Studio: one such command would fail its formula and the ones next to it.
 // Without them, MathJax shows only the unknown command in red.
 window.MathJax = {
     options: { enableMenu: false },
     loader: { load: MATH_JAX_EXTENSIONS.map(name => `[tex]/${name}`) },
-    tex: { packages: { '[+]': MATH_JAX_EXTENSIONS, '[-]': ['autoload', 'require'] } },
+    tex: { macros: MATH_JAX_SUBSTITUTES, packages: { '[+]': MATH_JAX_EXTENSIONS, '[-]': ['autoload', 'require'] } },
     startup: {
         typeset: false,
         ready: () => {

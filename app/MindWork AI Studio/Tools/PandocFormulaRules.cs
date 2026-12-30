@@ -97,6 +97,32 @@ internal static class PandocFormulaRules
     ];
 
     /// <summary>
+    /// The commands which scientific papers and Wikipedia use although neither MathJax nor Pandoc knows most of them, each with
+    /// what it stands for in every format.
+    /// </summary>
+    /// <remarks>
+    /// They reach an answer when a model quotes a formula of a web page, see WebPageFormulas. The chat has the same list in
+    /// chat-math.js. A substitute holds only commands which Pandoc and the packages it loads know, so no document needs a
+    /// package for it. LaTeX itself would stop at most of these commands, and it takes \and for the next author of a document.
+    /// </remarks>
+    internal static readonly IReadOnlyDictionary<string, string> SUBSTITUTES = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["and"] = @"\land",
+        ["bm"] = @"\boldsymbol",
+        ["C"] = @"\mathbb{C}",
+        ["Complex"] = @"\mathbb{C}",
+        ["footnotesize"] = string.Empty,
+        ["mathbbm"] = @"\mathbb",
+        ["mathds"] = @"\mathbb",
+        ["N"] = @"\mathbb{N}",
+        ["NVar"] = string.Empty,
+        ["Q"] = @"\mathbb{Q}",
+        ["R"] = @"\mathbb{R}",
+        ["sgn"] = @"\operatorname{sgn}",
+        ["Z"] = @"\mathbb{Z}",
+    };
+
+    /// <summary>
     /// The rules, which add themselves to the list "rules" of PandocExportFilter.
     /// </summary>
     public static readonly string LUA =
@@ -112,6 +138,21 @@ internal static class PandocFormulaRules
           }
 
         {{{PandocChemistryRules.LUA}}}
+
+          local SUBSTITUTES = {
+        {{{string.Join('\n', SUBSTITUTES.Select(ToLua))}}}
+          }
+
+          -- A formula which defines commands itself may mean something else by the same name, so it stays:
+          local function with_substitutes(formula)
+            for _, definition in ipairs { '\\%a*command%f[%A]', '\\DeclareMathOperator%f[%A]', '\\def%f[%A]', '\\let%f[%A]' } do
+              if formula:find(definition) then
+                return formula
+              end
+            end
+
+            return (formula:gsub('\\(%a+)', SUBSTITUTES))
+          end
 
           -- What mhchem reads in place of the characters which models like to write into a chemical formula.
           local CHEMICAL_CHARACTERS = {
@@ -209,7 +250,10 @@ internal static class PandocFormulaRules
             table.insert(rules, {
               Math = function(math)
                 -- A line break in a formula, \\, starts no command, so it steps aside for a character no formula holds:
-                local formula = math.text:gsub('\\\\', '\0')
+                local formula = with_substitutes(math.text:gsub('\\\\', '\0'))
+
+                -- The font of LaTeX behind \mathbb has no digits, it would show some other sign:
+                formula = formula:gsub('\\mathbb(%s*{?%s*%d)', '\\mathbf%1')
                 formula = with_known_colors(with_known_chemistry(with_units_and_characters(formula)))
                 for command in formula:gmatch('\\([A-Za-z]+)') do
                   used[command] = true
@@ -449,7 +493,7 @@ internal static class PandocFormulaRules
                   holds_enclosed_term = holds_enclosed_term or ENCLOSING_COMMANDS[command] == true
                 end
 
-                local formula = math.text:gsub('\\\\', '\0')
+                local formula = with_substitutes(math.text:gsub('\\\\', '\0'))
                 formula = with_equation_numbers(with_translated_chemistry(with_units_and_characters(formula)))
                 formula = with_plain_colors(with_bra_ket(with_arrows(with_bases(with_symbols(formula)))))
                 formula = IS_OPEN_DOCUMENT and with_safe_signs(formula) or formula
@@ -474,6 +518,8 @@ internal static class PandocFormulaRules
         """;
 
     private static string ToLua(WebColor color) => $"{color.Name.ToLowerInvariant()} = '{color.R:X2}{color.G:X2}{color.B:X2}'";
+
+    private static string ToLua(KeyValuePair<string, string> substitute) => $"    ['{substitute.Key}'] = [==[{substitute.Value}]==],";
 
     private static string ToLua(LatexFormulaSupport support) => $"    {{ names = [==[{support.Names}]==], preamble = [==[{support.Preamble}]==], class_option = '{support.ClassOption}' }},";
 }

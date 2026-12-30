@@ -114,7 +114,7 @@
       <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="10.0.16" />
       <PackageReference Include="MudBlazor" Version="9.17.0" />
       <PackageReference Include="MudBlazor.Markdown" Version="9.15.0" />
-      <PackageReference Include="ReverseMarkdown" Version="6.3.1" />
+      <PackageReference Include="ReverseMarkdown" Version="6.5.1" />
       <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
       <PackageReference Include="LuaCSharp" Version="0.5.8" />
     </ItemGroup>
