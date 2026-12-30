@@ -22,9 +22,8 @@ namespace AIStudio.Tools.Mathematics.EquationSystems;
 /// <param name="workspace">What the call computes with.</param>
 /// <param name="system">The system.</param>
 /// <param name="parameters">The free parameters of the call.</param>
-/// <param name="logger">Hears about formulas whose values are no roots.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, PolynomialSystem system, SystemParameters parameters, ILogger logger, CancellationToken token)
+public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, PolynomialSystem system, SystemParameters parameters, CancellationToken token)
 {
     private readonly ExactArithmetic arithmetic = workspace.Arithmetic;
 
@@ -151,7 +150,7 @@ public sealed class PolynomialSystemSolver(MatrixWorkspace workspace, Polynomial
             if (factors is not [{ Polynomial: var only }])
                 return [..factors.Select(found => others with { Equations = [found.Polynomial, ..others.Equations] })];
 
-            var values = new PolynomialRoots(this.arithmetic, unknown, logger, token).ValuesOf(only);
+            var values = new PolynomialRoots(this.arithmetic, unknown).ValuesOf(only);
             return values is null ? [others with { Equations = [only, ..others.Equations] }] : [..values.Select(value => this.Insert(others, unknown, value))];
         }
 

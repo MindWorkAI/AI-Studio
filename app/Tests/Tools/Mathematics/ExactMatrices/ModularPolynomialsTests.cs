@@ -36,7 +36,13 @@ public sealed class ModularPolynomialsTests
     [TestCase("x^2 - pi^2", "x + pi", true)]
     [TestCase("(x - a)*(x - e) - b*d", "x*b - a*b + d*e", false)]
     [TestCase("(x - a)*(x - e) - b*d", "x*b - a*b - d*e", false)]
-    [TestCase("x^2 + 1", "x - i", null)]
+    [TestCase("x^2 + 1", "x - i", true)]
+    [TestCase("x^2 + 1", "x + i", true)]
+    [TestCase("x^2 + 1", "x - 2*i", false)]
+    [TestCase("x^2 - 2*i", "x - 1 - i", true)]
+    [TestCase("x^2 + 2", "x - i*sqrt(2)", true)]
+    [TestCase("x^2 + 2", "x - i*sqrt(3)", false)]
+    [TestCase("x^2 + a^2", "x - i*a", true)]
     [TestCase("x^2 + sin(t)^2 - 1", "x - cos(t)", null)]
     public async Task FindsCommonRoots(string first, string second, bool? expected) => Assert.That(await Ask((polynomials, read) => polynomials.HaveCommonRoot(read(first), read(second))), Is.EqualTo(expected));
 
@@ -58,20 +64,26 @@ public sealed class ModularPolynomialsTests
     [TestCase("x^2 - sqrt(2)*sqrt(3)*x - sqrt(5)", true)]
     [TestCase("x^2 - (a + d)*x + a*d - b*c", true)]
     [TestCase("x^2 - (a + d)*x + a*d", false)]
-    [TestCase("x^2 + i", false)]
+    [TestCase("x^2 + i", true)]
+    [TestCase("x^2 - 2*i", false)]
+    [TestCase("x^2 - i*sqrt(2)", true)]
+    [TestCase("x^2 - i*sqrt(3)*x", false)]
+    [TestCase("x^5 + i*x + 1", true)]
     public async Task KnowsPolynomialsWithoutFactors(string polynomial, bool expected) => Assert.That(await Ask((polynomials, read) => polynomials.IsCertainlyIrreducible(read(polynomial))), Is.EqualTo(expected));
 
-    [Test]
-    public async Task NeverCallsAProductIrreducible()
+    [TestCase("")]
+    [TestCase(" + i")]
+    [TestCase(" + i*sqrt(2)")]
+    public async Task NeverCallsAProductIrreducible(string addend)
     {
         var random = new Random(7);
         for (var run = 0; run < 40; run++)
         {
-            var first = Polynomial(random, 1 + run % 6);
-            var second = Polynomial(random, 1 + run % 5);
+            var first = Polynomial(1 + run % 6);
+            var second = Polynomial(1 + run % 5);
             Assert.That(await Ask((polynomials, read) => polynomials.IsCertainlyIrreducible(read($"({first})*({second})"))), Is.False, $"({first})*({second})");
         }
 
-        static string Polynomial(Random random, int degree) => string.Join(" + ", Enumerable.Range(0, degree + 1).Select(exponent => $"({random.Next(1, 100)})*x^{exponent}"));
+        string Polynomial(int degree) => string.Join(" + ", Enumerable.Range(0, degree + 1).Select(exponent => $"({random.Next(1, 100)}{addend})*x^{exponent}"));
     }
 }

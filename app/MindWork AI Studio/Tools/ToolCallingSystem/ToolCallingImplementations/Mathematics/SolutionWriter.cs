@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Mathematics.EquationSystems;
 
 using AngouriMath;
 
@@ -63,6 +64,33 @@ internal static class SolutionWriter
         {
             // A solution without a value, such as NaN, keeps only its exact form.
         }
+
+        return json;
+    }
+
+    /// <summary>
+    /// Writes a polynomial whose roots are all solutions.
+    /// </summary>
+    /// <param name="polynomial">The polynomial.</param>
+    /// <returns>The polynomial as JSON.</returns>
+    public static JsonObject WriteRootOf(Entity polynomial) => new()
+    {
+        ["root_of"] = MathFormatting.ToText(polynomial, "A polynomial of the solutions"),
+        ["root_of_latex"] = MathFormatting.ToLatex(polynomial, "The LaTeX of a polynomial of the solutions"),
+    };
+
+    /// <summary>
+    /// Writes all roots of a polynomial which are the solutions of a single equation, with their decimals.
+    /// </summary>
+    /// <param name="roots">The roots, which have numbers.</param>
+    /// <param name="condition">Where the roots are solutions, or null when they always are.</param>
+    /// <returns>The roots as JSON.</returns>
+    public static JsonObject WriteRoots(SystemRoots roots, Entity? condition)
+    {
+        var json = WriteRootOf(roots.Polynomial);
+        json["decimals"] = new JsonArray([..roots.Numbers.Select(values => JsonValue.Create(MathFormatting.FormatNumber(values[0], DIGITS)))]);
+        if (condition is not null)
+            json["condition"] = MathFormatting.ToText(condition, "The condition of a solution");
 
         return json;
     }

@@ -44,7 +44,19 @@ public sealed class PolynomialFactorsTests
     [TestCase("x^2 - 2*cos(t)*x + 1 - sin(t)^2", "x - cos(t) : 2")]
     [TestCase("(x - i)^2*(x + i)", "x + i : 1 | x - i : 2")]
     [TestCase("(x^3 - sqrt(2))^2", "x ^ 3 - sqrt(2) : 2")]
+    [TestCase("(x^5 + pi*x + e)^2", "x ^ 5 + pi * x + e : 2")]
     public async Task FindsRepeatedFactorsWithRootsAndFormulas(string product, string expected) => Assert.That(await Factors(product), Is.EqualTo(expected));
+
+    /// <summary>
+    /// A determinant with that many rows would take minutes, and the digits of the roots tell as well that they are different.
+    /// </summary>
+    [TestCase("x^80 + sin(1)*x + 1", "x ^ 80 + sin(1) * x + 1 : 1")]
+    [TestCase("x^50 + pi*x^20 + e*x + 1", "x ^ 50 + pi * x ^ 20 + e * x + 1 : 1")]
+    public async Task TellsRootsOfALargeDegreeApart(string product, string expected) => Assert.That(await Factors(product), Is.EqualTo(expected));
+
+    [TestCase("x^300 + sin(1)*x + 1")]
+    [TestCase("x^60 + cos(t)*x + 1")]
+    public void RefusesALargeDegreeWhichNothingTellsAnythingAbout(string product) => Assert.That(() => Factors(product), Throws.TypeOf<MathComputationException>().With.Message.Contains("occurs several times"));
 
     [Test]
     public async Task BlocksWithTheSameEigenvalueAddUp()

@@ -9,37 +9,21 @@ using PeterO.Numbers;
 namespace AIStudio.Tools.Mathematics;
 
 /// <summary>
-/// Finds the roots of a polynomial of one unknown, such as the eigenvalues of a matrix.
+/// Writes out the roots of a polynomial of one unknown, such as the eigenvalues of a matrix.
 /// </summary>
 /// <remarks>
 /// Up to the second degree, a root is written out, such as (5 + sqrt(33)) / 2. Beyond that, its formula takes hundreds of characters, or
-/// there is none, so the polynomial itself says it best. Where there is a formula, it still leads to the decimals of the roots.<br/><br/>
-/// Make one for each call of a tool, and call it inside a computation of MathComputationService.
+/// there is none, so the polynomial itself says it best, next to the decimals which PolynomialRootFinder finds.<br/><br/>
+/// Call it inside a computation of MathComputationService.
 /// </remarks>
 /// <param name="arithmetic">The arithmetic the polynomials belong to.</param>
 /// <param name="unknown">The position of the unknown in the ring.</param>
-/// <param name="logger">Hears about formulas whose values are no roots.</param>
-/// <param name="token">The cancellation token of the computation.</param>
-public sealed class PolynomialRoots(ExactArithmetic arithmetic, int unknown, ILogger logger, CancellationToken token)
+public sealed class PolynomialRoots(ExactArithmetic arithmetic, int unknown)
 {
     /// <summary>
-    /// The precision at which formulas are evaluated, and at which roots are put into their order.
+    /// The precision at which numbers are put into their order.
     /// </summary>
     private const int PRECISION = 60;
-
-    /// <summary>
-    /// The highest degree for which every polynomial has formulas for its roots.
-    /// </summary>
-    private const int MAX_DEGREE_OF_FORMULAS = 4;
-
-    /// <summary>
-    /// The digits of the coefficients in a formula, since it only says where to look for a root.
-    /// </summary>
-    /// <remarks>
-    /// On a Mac, the formulas for a polynomial of the fourth degree take 60 milliseconds with 20 digits, but 3 seconds with 300. With
-    /// roots or constants among the coefficients, they would lose their digits as well.
-    /// </remarks>
-    private const int DIGITS_OF_FORMULAS = 20;
 
     /// <summary>
     /// Writes out the roots of a polynomial of the first or second degree.
@@ -69,59 +53,6 @@ public sealed class PolynomialRoots(ExactArithmetic arithmetic, int unknown, ILo
             default:
                 return null;
         }
-    }
-
-    /// <summary>
-    /// Finds the decimals of all roots of a polynomial which has formulas for them. The formulas are far too long to be shown.
-    /// </summary>
-    /// <remarks>
-    /// There are formulas up to the fourth degree. They also serve x^8 - x^4 - 1, which is of the second degree in x^4. Any other
-    /// polynomial would keep AngouriMath busy for seconds before it gives up.
-    /// </remarks>
-    /// <param name="polynomial">The polynomial without variables other than its own, whose roots are different.</param>
-    /// <param name="expression">The same polynomial as an expression.</param>
-    /// <param name="variable">The variable of the polynomial.</param>
-    /// <returns>As many numbers as the degree says, in their order, or null when there is no formula for one of the roots.</returns>
-    public IReadOnlyList<Entity.Number.Complex>? NumbersFor(ExactPolynomial polynomial, Entity expression, Entity.Variable variable)
-    {
-        int[] exponents = [..polynomial.Terms.Keys.Select(term => term.Monomial.ExponentOf(unknown)).Distinct()];
-        var degree = exponents.Max();
-        if (degree / exponents.Aggregate((all, one) => (int)BigInteger.GreatestCommonDivisor(all, one)) > MAX_DEGREE_OF_FORMULAS)
-            return null;
-
-        if (RootRefinement.NumbersOf([..polynomial.CoefficientsOf(unknown).Select(arithmetic.Writer.Write)], token) is not { } coefficients)
-            return null;
-
-        // Where the roots lie close together, only the formulas of the whole polynomial tell them apart:
-        if (polynomial.HasRoots || polynomial.Unknowns.Any(other => other != unknown) || polynomial.Digits > DIGITS_OF_FORMULAS)
-        {
-            var shortened = RootRefinement.Shortened(coefficients, DIGITS_OF_FORMULAS).Select(Entity (coefficient, exponent) => coefficient * variable.Pow(exponent)).Aggregate((sum, term) => sum + term);
-            if (this.ApproximationsOf(shortened, variable, degree) is { } rough && RootRefinement.Refine(coefficients, rough, token) is { } found)
-                return found;
-        }
-
-        if (this.ApproximationsOf(expression, variable, degree) is not { } approximations)
-            return null;
-
-        if (RootRefinement.Refine(coefficients, approximations, token) is { } numbers)
-            return numbers;
-
-        logger.LogWarning("The formulas for the roots of a polynomial of degree {Degree} do not lead to its roots, so it is taken for one without formulas.", degree);
-        return null;
-    }
-
-    /// <summary>
-    /// Evaluates the formulas for the roots of a polynomial.
-    /// </summary>
-    /// <returns>As many numbers as the degree says, or null when there is no formula for one of the roots.</returns>
-    private IReadOnlyList<Entity.Number.Complex>? ApproximationsOf(Entity polynomial, Entity.Variable variable, int degree)
-    {
-        token.ThrowIfCancellationRequested();
-        var solutions = MathS.Equality(polynomial, Entity.Number.Integer.Zero).Solve(variable);
-        if (MathSolutions.HasUnsolvedPart(solutions) || MathSolutions.MembersOf(solutions) is not { } members || members.Count != degree || members.Any(member => member.Indices.Count > 0 || MathVariables.HasAny(member.Value)))
-            return null;
-
-        return [..members.Select(member => NumericEvaluator.EvaluateAt(member.Value, PRECISION))];
     }
 
     /// <summary>

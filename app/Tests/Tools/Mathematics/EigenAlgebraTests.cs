@@ -185,32 +185,32 @@ public sealed class EigenAlgebraTests
     }
 
     /// <summary>
-    /// Without a formula, and with variables, nothing but the polynomial tells the eigenvalues.
+    /// Beyond the second degree, only the polynomial and its decimals tell the eigenvalues, and with variables only the polynomial.
     /// </summary>
-    [TestCase("0;0;0;0;1|1;0;0;0;1|0;1;0;0;0|0;0;1;0;0|0;0;0;1;0", "root of x ^ 5 - x - 1 : 1", null, "Eigenvalue 1: the tool knows no formula for the roots of the polynomial, so there are neither values nor decimals for them.")]
+    [TestCase("0;0;0;0;1|1;0;0;0;1|0;1;0;0;0|0;0;1;0;0|0;0;0;1;0", "root of x ^ 5 - x - 1 : 1 [-0.764884433600585 - 0.352471546031726i; -0.764884433600585 + 0.352471546031726i; 0.181232444469875 - 1.08395410131771i; 0.181232444469875 + 1.08395410131771i; 1.16730397826142]", null, null)]
     [TestCase("a;1;0|0;a;1|1;1;0", "root of x ^ 3 - 2 * a * x ^ 2 + (a ^ 2 - 1) * x + a - 1 : 1", CAN_COINCIDE, "Eigenvalue 1: the polynomial has variables, so there are neither values nor decimals for its roots.")]
-    public async Task SomeEigenvaluesStayRootsOfAPolynomial(string matrix, string expected, string? note, string issue)
+    public async Task SomeEigenvaluesStayRootsOfAPolynomial(string matrix, string expected, string? note, string? issue)
     {
         var result = await this.Compute((algebra, rows) => algebra.Eigenvalues(rows), matrix);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Show(result), Is.EqualTo(expected));
-            Assert.That(result.IsComplete, Is.False);
+            Assert.That(result.IsComplete, Is.EqualTo(issue is null));
             Assert.That(result.PolynomialVariable, Is.EqualTo("x"));
             Assert.That(result.Verification, Is.EqualTo(SymbolicVerification.PROVED));
-            Assert.That(this.issues, Is.EqualTo(note is null ? [issue] : new[] { note, issue }));
+            Assert.That(this.issues, Is.EqualTo(new[] { note, issue }.OfType<string>()));
         }
     }
 
     /// <remarks>
-    /// Each of these needs a way of its own: the first is no product, which a prime number tells; the second has five blocks with formulas;
+    /// Each of these needs a way of its own: the first is no product, which a prime number tells; the second has five blocks;
     /// the third has each eigenvalue twice, although no zero tells; and with the last, only comparing exact values is fast enough.
     /// </remarks>
-    [TestCase("fractions", 1, false, SymbolicVerification.PROVED)]
-    [TestCase("blocks", 5, true, SymbolicVerification.PROVED)]
-    [TestCase("twice", 1, false, SymbolicVerification.PROVED)]
-    [TestCase("long", 1, false, SymbolicVerification.PASSED)]
-    public async Task FindsEigenvaluesOfMatricesAsLargeAsTheLimits(string kind, int count, bool isComplete, SymbolicVerification verification)
+    [TestCase("fractions", 1, SymbolicVerification.PROVED)]
+    [TestCase("blocks", 5, SymbolicVerification.PROVED)]
+    [TestCase("twice", 1, SymbolicVerification.PROVED)]
+    [TestCase("long", 1, SymbolicVerification.PASSED)]
+    public async Task FindsEigenvaluesOfMatricesAsLargeAsTheLimits(string kind, int count, SymbolicVerification verification)
     {
         const int SIZE = 20;
         var random = new Random(3);
@@ -230,7 +230,8 @@ public sealed class EigenAlgebraTests
         {
             Assert.That(result.Eigenvalues, Has.Count.EqualTo(count));
             Assert.That(result.Eigenvalues!.All(eigenvalue => eigenvalue.Multiplicity == (kind == "twice" ? 2 : 1)), Is.True);
-            Assert.That(result.IsComplete, Is.EqualTo(isComplete));
+            Assert.That(result.IsComplete, Is.True);
+            Assert.That(result.Eigenvalues!.Sum(eigenvalue => eigenvalue.Multiplicity * eigenvalue.Decimals.Distinct().Count()), Is.EqualTo(SIZE));
             Assert.That(result.Verification, Is.EqualTo(verification));
         }
 

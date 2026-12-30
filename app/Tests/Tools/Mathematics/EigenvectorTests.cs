@@ -21,8 +21,6 @@ public sealed class EigenvectorTests
 
     private const string HAS_VARIABLES = "Eigenvalue 1: the polynomial has variables, so there are neither values nor decimals for its roots.";
 
-    private const string HAS_NO_FORMULA = "Eigenvalue 1: the tool knows no formula for the roots of the polynomial, so there are neither values nor decimals for them.";
-
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
     private readonly List<string> issues = [];
@@ -100,17 +98,80 @@ public sealed class EigenvectorTests
     }
 
     [Test]
-    public async Task WithoutAFormulaThereAreExactEigenvectorsAllTheSame()
+    public async Task GivesDecimalsForPolynomialsWithoutAFormula()
     {
         var result = await this.EigenvectorsOf("0;0;0;0;1|1;0;0;0;1|0;1;0;0;0|0;0;1;0;0|0;0;0;1;0");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Show(result), Is.EqualTo("root of x ^ 5 - x - 1 : [1, x ^ 4, x ^ 3, x ^ 2, x]"));
-            Assert.That(result.Eigenvalues![0].Vectors![0].Decimals, Is.Empty);
+            Assert.That(result.Eigenvalues![0].Vectors![0].Decimals, Has.Count.EqualTo(5));
+            Assert.That(result.Eigenvalues![0].Vectors![0].Decimals[4], Is.EqualTo(new[] { "1", "1.8566748838545", "1.59056674048163", "1.36259857766493", "1.16730397826142" }));
             Assert.That(result.IsDiagonalizable, Is.True);
-            Assert.That(result.IsComplete, Is.False);
+            Assert.That(result.IsComplete, Is.True);
             Assert.That(result.Verification, Is.EqualTo(SymbolicVerification.PROVED));
-            Assert.That(this.issues, Is.EqualTo(new[] { HAS_NO_FORMULA }));
+            Assert.That(this.issues, Is.Empty);
+        }
+    }
+
+    /// <summary>
+    /// Some entries of these eigenvectors are so much smaller than the terms they consist of that 25 digits take them for 0, although none of them is.
+    /// </summary>
+    [TestCase(1)]
+    [TestCase(1_000_000)]
+    public async Task ShowsNoTinyEntryAsZero(int distance)
+    {
+        const int SIZE = 20;
+        var eigenvalues = (await this.EigenvectorsOf(MatrixTexts.Of(SIZE, SIZE, (row, column) => row == column ? $"{(row + 1) * distance}" : Math.Abs(row - column) == 1 ? "1" : "0"))).Eigenvalues!;
+        var pairs = eigenvalues.SelectMany(eigenvalue => eigenvalue.Decimals.Zip(eigenvalue.Vectors![0].Decimals)).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.issues, Is.Empty);
+            Assert.That(pairs, Has.Count.EqualTo(SIZE));
+            foreach (var (eigenvalue, entries) in pairs)
+            {
+                var value = double.Parse(eigenvalue, CultureInfo.InvariantCulture);
+                double[] vector = [..entries.Select(entry => double.Parse(entry, CultureInfo.InvariantCulture))];
+                Assert.That(entries, Has.None.EqualTo("0"));
+                for (var row = 0; row < SIZE; row++)
+                {
+                    double[] terms = [(row + 1) * distance * vector[row], row > 0 ? vector[row - 1] : 0, row < SIZE - 1 ? vector[row + 1] : 0, -value * vector[row]];
+                    Assert.That(Math.Abs(terms.Sum()), Is.LessThan(1e-12 * terms.Max(Math.Abs)), $"Row {row + 1} for the eigenvalue {eigenvalue}");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The last row and the last column stand alone, so the eigenvectors of all other eigenvalues have an entry which is 0 whatever the root.
+    /// </summary>
+    [Test]
+    public async Task ShowsAnEntryWhichIsZeroAsZero()
+    {
+        var result = await this.EigenvectorsOf("0;0;0;0;1;0|1;0;0;0;1;0|0;1;0;0;0;0|0;0;1;0;0;0|0;0;0;1;0;0|0;0;0;0;0;7");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Eigenvalues, Has.Count.EqualTo(2));
+            Assert.That(result.Eigenvalues![1].Vectors![0].Decimals.Select(entries => entries[5]), Is.All.EqualTo("0"));
+            Assert.That(this.issues, Is.Empty);
+        }
+    }
+
+    /// <summary>
+    /// The largest entry is so much larger than the smallest one that not even the most digits prove all of them.
+    /// </summary>
+    [Test]
+    public async Task LeavesOutDecimalsWhichAreUncertain()
+    {
+        const int SIZE = 20;
+        var result = await this.EigenvectorsOf(MatrixTexts.Of(SIZE, SIZE, (row, column) => row == column ? $"1{new string('0', row)}" : Math.Abs(row - column) == 1 ? "1" : "0"));
+        var eigenvalue = result.Eigenvalues!.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(eigenvalue.Decimals, Has.Count.EqualTo(SIZE));
+            Assert.That(eigenvalue.Vectors![0].Entries, Has.Count.EqualTo(SIZE));
+            Assert.That(eigenvalue.Vectors![0].Decimals, Is.Empty);
+            Assert.That(result.IsComplete, Is.True);
+            Assert.That(this.issues, Is.EqualTo(new[] { "Eigenvalue 1: the terms of an entry of its eigenvectors nearly cancel at a root, so the digits stay uncertain, and there are no decimals for these eigenvectors." }));
         }
     }
 
@@ -316,7 +377,7 @@ public sealed class EigenvectorTests
         {
             Assert.That(result.Eigenvalues, Has.Count.EqualTo(count));
             Assert.That(result.IsDiagonalizable, Is.True);
-            Assert.That(result.IsComplete, Is.EqualTo(kind != "integers"));
+            Assert.That(result.IsComplete, Is.True);
             Assert.That(result.Verification, Is.EqualTo(SymbolicVerification.PROVED));
         }
     }

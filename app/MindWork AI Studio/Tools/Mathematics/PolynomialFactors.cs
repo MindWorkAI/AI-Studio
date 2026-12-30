@@ -27,7 +27,7 @@ public sealed class PolynomialFactors(MatrixWorkspace workspace, int unknown, Ca
     /// </summary>
     /// <param name="product">The polynomials which are multiplied with each other, none of which is 0. Factors without the unknown are left out.</param>
     /// <returns>The factors with their multiplicities.</returns>
-    /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS, or nothing decides whether a coefficient is 0.</exception>
+    /// <exception cref="MathComputationException">The work of the call exceeds MathLimits.MAX_MATRIX_STEPS, or nothing decides whether a coefficient is 0 or whether a root occurs several times.</exception>
     public IReadOnlyList<PolynomialFactor> Of(IEnumerable<ExactPolynomial> product)
     {
         var factors = new List<PolynomialFactor>();
@@ -92,11 +92,10 @@ public sealed class PolynomialFactors(MatrixWorkspace workspace, int unknown, Ca
         if (this.polynomials.DegreeOf(polynomial) == 1)
             return null;
 
-        var derivative = this.polynomials.DerivativeOf(polynomial);
-        if (this.HaveCertainlyNoCommonRoot(polynomial, derivative))
+        if (IsCertain(this.commonRootTest.HasNoneTwice(polynomial)))
             return null;
 
-        var common = this.polynomials.CommonDivisorOf(polynomial, derivative);
+        var common = this.polynomials.CommonDivisorOf(polynomial, this.polynomials.DerivativeOf(polynomial));
         return this.polynomials.DegreeOf(common) == 0 ? null : common;
     }
 
@@ -106,9 +105,9 @@ public sealed class PolynomialFactors(MatrixWorkspace workspace, int unknown, Ca
             return true;
 
         // Even two factors which cannot be taken apart may share a root, such as x^2 - 2 and x - sqrt(2):
-        return !this.HaveCertainlyNoCommonRoot(first.Polynomial, second.Polynomial)
+        return !IsCertain(this.commonRootTest.HaveNone(first.Polynomial, second.Polynomial))
             && this.polynomials.DegreeOf(this.polynomials.CommonDivisorOf(first.Polynomial, second.Polynomial)) > 0;
     }
 
-    private bool HaveCertainlyNoCommonRoot(ExactPolynomial first, ExactPolynomial second) => this.commonRootTest.HaveNone(first, second) is SymbolicVerification.PROVED or SymbolicVerification.PASSED;
+    private static bool IsCertain(SymbolicVerification verification) => verification is SymbolicVerification.PROVED or SymbolicVerification.PASSED;
 }

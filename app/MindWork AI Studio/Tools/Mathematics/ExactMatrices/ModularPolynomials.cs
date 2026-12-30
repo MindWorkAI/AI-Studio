@@ -10,8 +10,8 @@ namespace AIStudio.Tools.Mathematics.ExactMatrices;
 ///   remainder is not 0, neither is the resultant.<br/>
 /// - The factors of a polynomial leave remainders as well, whose product is that of the polynomial. When these cannot have the
 ///   degrees two factors would need, there are no such factors.<br/><br/>
-/// A variable stands for any number, so a remainder takes its place as well, and the square root of 2 becomes a number whose square
-/// leaves the remainder 2.
+/// A variable stands for any number, so a remainder takes its place as well, the square root of 2 becomes a number whose square
+/// leaves the remainder 2, and i one whose square leaves that of -1.
 /// </remarks>
 /// <param name="ring">The ring the polynomials belong to.</param>
 /// <param name="unknown">The position of the unknown whose values the roots are.</param>
@@ -47,7 +47,7 @@ public sealed class ModularPolynomials(ExactRing ring, int unknown)
     /// </summary>
     /// <param name="first">One polynomial, which contains the unknown.</param>
     /// <param name="second">The other polynomial, which contains it as well.</param>
-    /// <returns>False, when they certainly have none; true, when they all but certainly have one; null, when a formula, i, or too many roots keep remainders from telling.</returns>
+    /// <returns>False, when they certainly have none; true, when they all but certainly have one; null, when a formula or too many roots keep remainders from telling.</returns>
     public bool? HaveCommonRoot(ExactPolynomial first, ExactPolynomial second)
     {
         var confirmations = 0;
@@ -96,14 +96,14 @@ public sealed class ModularPolynomials(ExactRing ring, int unknown)
     /// </summary>
     private IEnumerable<ModularImage> ImagesOf(ExactPolynomial first, ExactPolynomial second)
     {
-        // There is no root of -1 for prime numbers whose remainder modulo 4 is 3:
         int[] others = [..first.Unknowns.Concat(second.Unknowns).Where(other => other != unknown).Distinct()];
-        var roots = first.Roots | second.Roots;
-        if (!ring.AreIndependent(others) || (roots & ExactTerm.IMAGINARY_UNIT) != 0)
+        if (!ring.AreIndependent(others))
             yield break;
 
+        // There is a root of -1 only for prime numbers whose remainder modulo 4 is 1. The others tell more about any other root, see RootsModulo:
+        var roots = first.Roots | second.Roots;
         ulong[] bits = [..Enumerable.Range(0, sizeof(ulong) * 8).Select(position => 1UL << position).Where(bit => (roots & bit) != 0)];
-        foreach (var prime in Primes().Take(MAX_PRIMES))
+        foreach (var prime in PrimesFrom(bits.Contains(ExactTerm.IMAGINARY_UNIT) ? LARGEST_PRIME - 2 : LARGEST_PRIME).Take(MAX_PRIMES))
         {
             var arithmetic = new RemainderPolynomials(prime);
             if (this.RootsModulo(prime, arithmetic, bits) is not { } valueOfRoot)
@@ -126,13 +126,12 @@ public sealed class ModularPolynomials(ExactRing ring, int unknown)
         var values = new Dictionary<ulong, long>();
         for (var index = 0; index < bits.Count; index++)
         {
-            // This is a root for every prime number whose remainder modulo 4 is 3, as long as there is any:
-            var radicand = arithmetic.RemainderOf(ring.RadicandOf(bits[index]));
-            var root = arithmetic.Power(radicand, (prime + 1) / 4);
-            if (root * root % prime != radicand)
+            var radicand = bits[index] == ExactTerm.IMAGINARY_UNIT ? prime - 1 : arithmetic.RemainderOf(ring.RadicandOf(bits[index]));
+            if (arithmetic.SquareRootOf(radicand) is not { } root)
                 return null;
 
-            // It always has a root itself, but its opposite never has. So each of them gets its turn, as x^2 - sqrt(2) has no factors:
+            // Without i, it always has a root itself, but its opposite never has. So each of them gets its turn, as x^2 - sqrt(2) has
+            // no factors. With i, both or none of them have one, depending on the prime number:
             values.Add(bits[index], (prime >> (index % 16 + 2) & 1) == 0 ? root : prime - root);
         }
 
@@ -160,11 +159,11 @@ public sealed class ModularPolynomials(ExactRing ring, int unknown)
     }
 
     /// <summary>
-    /// Prime numbers whose remainder modulo 4 is 3, from the largest one down.
+    /// Prime numbers which leave the same remainder modulo 4 as an odd number, from there down.
     /// </summary>
-    private static IEnumerable<long> Primes()
+    private static IEnumerable<long> PrimesFrom(long start)
     {
-        for (var candidate = LARGEST_PRIME; candidate > 3; candidate -= 4)
+        for (var candidate = start; candidate > 3; candidate -= 4)
             if (IsPrime(candidate))
                 yield return candidate;
     }

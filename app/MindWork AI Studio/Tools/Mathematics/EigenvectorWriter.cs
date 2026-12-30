@@ -1,7 +1,5 @@
 using System.Globalization;
 
-using AIStudio.Tools.Mathematics.ExactMatrices;
-
 using AngouriMath;
 
 namespace AIStudio.Tools.Mathematics;
@@ -13,9 +11,9 @@ namespace AIStudio.Tools.Mathematics;
 /// Call it inside a computation of MathComputationService.
 /// </remarks>
 /// <param name="workspace">What the call computes with.</param>
-/// <param name="unknown">The position of the variable of the polynomials in the ring.</param>
+/// <param name="issues">The issues of the result.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-public sealed class EigenvectorWriter(MatrixWorkspace workspace, int unknown, CancellationToken token)
+public sealed class EigenvectorWriter(MatrixWorkspace workspace, List<string> issues, CancellationToken token)
 {
     /// <summary>
     /// How many significant digits all decimals have for certain.
@@ -26,10 +24,10 @@ public sealed class EigenvectorWriter(MatrixWorkspace workspace, int unknown, Ca
     /// Writes the eigenvectors of all eigenvalues.
     /// </summary>
     /// <param name="spaces">The eigenvectors of each eigenvalue.</param>
-    /// <param name="roots">The numbers of each eigenvalue which is a root of a polynomial; none for any other, and without formulas for them.</param>
+    /// <param name="roots">The numbers of each eigenvalue which is a root of a polynomial; null for any other, and for one without numbers.</param>
     /// <returns>The eigenvectors of each eigenvalue, in the same order.</returns>
     /// <exception cref="MathComputationException">The eigenvectors are too long.</exception>
-    public IReadOnlyList<IReadOnlyList<Eigenvector>> Write(IReadOnlyList<Eigenspace> spaces, IReadOnlyList<IReadOnlyList<Entity.Number.Complex>> roots)
+    public IReadOnlyList<IReadOnlyList<Eigenvector>> Write(IReadOnlyList<Eigenspace> spaces, IReadOnlyList<CertainRoots?> roots)
     {
         Entity[][][] vectors = [..spaces.Select(ColumnsOf)];
         string[][][] texts = [..vectors.Select((space, index) => space.Select((entries, number) => entries.Select((entry, row) => MathFormatting.ToText(entry, NameOf(index, number, row))).ToArray()).ToArray())];
@@ -40,12 +38,9 @@ public sealed class EigenvectorWriter(MatrixWorkspace workspace, int unknown, Ca
         var decimals = this.DecimalsOfValues(spaces, vectors);
         return
         [
-            ..vectors.Select((space, index) => (IReadOnlyList<Eigenvector>)
-            [
-                ..space.Select((entries, number) => spaces[index].Eigenvalue.Value is null
-                    ? this.AtRoots(spaces[index], number, texts[index][number], roots[index])
-                    : new Eigenvector(texts[index][number], ListOf(decimals[index][number]?.Texts), ListOf(decimals[index][number]?.RoundedTexts), !entries.Any(MathVariables.HasAny) && !entries.Any(ResultDecimals.TellsMoreThan)))
-            ])
+            ..vectors.Select((space, index) => spaces[index].Eigenvalue.Value is null
+                ? this.AtRoots(spaces[index], texts[index], roots[index], index + 1)
+                : [..space.Select((entries, number) => new Eigenvector(texts[index][number], ListOf(decimals[index][number]?.Texts), ListOf(decimals[index][number]?.RoundedTexts), !entries.Any(MathVariables.HasAny) && !entries.Any(ResultDecimals.TellsMoreThan)))])
         ];
     }
 
@@ -77,28 +72,37 @@ public sealed class EigenvectorWriter(MatrixWorkspace workspace, int unknown, Ca
     }
 
     /// <summary>
-    /// An eigenvector whose entries hold for each root of a polynomial, with its decimals at these roots.
+    /// The eigenvectors whose entries hold for each root of a polynomial, with their decimals at these roots: those of all eigenvectors, or none at all.
     /// </summary>
-    private Eigenvector AtRoots(Eigenspace space, int column, string[] entries, IReadOnlyList<Entity.Number.Complex> roots)
+    private IReadOnlyList<Eigenvector> AtRoots(Eigenspace space, string[][] texts, CertainRoots? roots, int number)
     {
-        if (roots.Count == 0)
-            return new(entries, [], [], false);
+        IReadOnlyList<Eigenvector> withoutDecimals = [..texts.Select(entries => new Eigenvector(entries, [], [], false))];
+        if (roots is null)
+            return withoutDecimals;
 
-        IReadOnlyList<Entity.Number.Complex>?[] coefficients = [..Enumerable.Range(0, space.Vectors.RowCount).Select(row => this.CoefficientsOf(space.Vectors.Exact[row, column]))];
-        Entity.Number.Complex?[][] values = [..roots.Select(root => coefficients.Select(entry => entry is null ? null : RootRefinement.ValueAt(entry, root)).ToArray())];
-        return new(entries, Format(values, ResultDecimals.DIGITS), Format(values, MathLimits.ROUNDED_DIGITS), false);
+        var found = new List<Eigenvector>();
+        foreach (var (column, entries) in texts.Index())
+        {
+            var values = new List<IReadOnlyList<Entity.Number.Complex>>();
+            for (var row = 0; row < space.Vectors.RowCount; row++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (roots.ValuesOf(space.Vectors.Exact[row, column]) is not { } atRoots)
+                {
+                    issues.Add($"Eigenvalue {number}: the terms of an entry of its eigenvectors nearly cancel at a root, so the digits stay uncertain, and there are no decimals for these eigenvectors.");
+                    return withoutDecimals;
+                }
+
+                values.Add(atRoots);
+            }
+
+            found.Add(new(entries, Format(values, ResultDecimals.DIGITS), Format(values, MathLimits.ROUNDED_DIGITS), false));
+        }
+
+        return found;
+
+        IReadOnlyList<IReadOnlyList<string>> Format(List<IReadOnlyList<Entity.Number.Complex>> values, int digits) => [..Enumerable.Range(0, roots.Numbers.Count).Select(root => (IReadOnlyList<string>)[..values.Select(entry => MathFormatting.FormatNumber(entry[root], digits))])];
     }
-
-    /// <summary>
-    /// The numbers an entry consists of, which is a polynomial of the root; null stands for an entry which is 0 whatever the root.
-    /// </summary>
-    private IReadOnlyList<Entity.Number.Complex>? CoefficientsOf(ExactFraction entry)
-    {
-        token.ThrowIfCancellationRequested();
-        return entry.IsZero ? null : RootRefinement.NumbersOf([..entry.Numerator.CoefficientsOf(unknown).Select(workspace.Arithmetic.Writer.Write)], token) ?? throw new MathComputationException("The digits of the decimals stay uncertain, since the terms of an entry nearly cancel.");
-    }
-
-    private static IReadOnlyList<IReadOnlyList<string>> Format(Entity.Number.Complex?[][] values, int digits) => [..values.Select(entries => (IReadOnlyList<string>)[..entries.Select(entry => entry is null ? "0" : MathFormatting.FormatNumber(entry, digits))])];
 
     private static IReadOnlyList<IReadOnlyList<string>> ListOf(IReadOnlyList<string>? texts) => texts is null ? [] : [texts];
 

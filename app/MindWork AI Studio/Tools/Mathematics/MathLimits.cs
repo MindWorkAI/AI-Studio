@@ -344,6 +344,23 @@ public static class MathLimits
     public const int MAX_FACTORED_DIGITS = 5_000;
 
     /// <summary>
+    /// The highest degree of a polynomial whose roots get decimals, see PolynomialRootFinder.
+    /// </summary>
+    /// <remarks>
+    /// On a Mac, the roots of x^100 - x - 1 take 0.35 seconds. The polynomial of a matrix with numbers has at most degree 20.
+    /// </remarks>
+    public const int MAX_ROOT_DEGREE = 100;
+
+    /// <summary>
+    /// The most work for the roots of all polynomials of a call, see PolynomialRootFinder: each step of each root counts the degree, and with more digits three or six times.
+    /// </summary>
+    /// <remarks>
+    /// On a Mac, this takes about 1.3 seconds. The polynomials of degree 100 measured take a quarter to a third of it, and 20 roots within a circle of the
+    /// radius 10^-10, which need 400 digits, three quarters. The 80 roots of (x - 1) * (x - 2) * ... * (x - 80) exceed it.
+    /// </remarks>
+    public const int MAX_ROOT_WORK = 250_000;
+
+    /// <summary>
     /// The largest exponent of a power within an entry of a matrix, see ExactReader.
     /// </summary>
     public const int MAX_MATRIX_ENTRY_EXPONENT = 10_000;

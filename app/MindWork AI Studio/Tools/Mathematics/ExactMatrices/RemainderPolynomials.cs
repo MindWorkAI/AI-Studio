@@ -29,6 +29,57 @@ public sealed class RemainderPolynomials(long prime)
     public long Power(long value, long exponent) => (long)BigInteger.ModPow(value, exponent, prime);
 
     /// <summary>
+    /// A number whose square leaves a remainder, found with the algorithm of Tonelli and Shanks.
+    /// </summary>
+    /// <param name="value">The remainder.</param>
+    /// <returns>One of the two numbers, or null when there is none, as for every second remainder.</returns>
+    public long? SquareRootOf(long value)
+    {
+        if (value == 0)
+            return 0;
+
+        if (!this.IsSquare(value))
+            return null;
+
+        var twos = BitOperations.TrailingZeroCount(prime - 1);
+        var odd = prime - 1 >> twos;
+        var root = this.Power(value, (odd + 1) / 2);
+
+        // The square of the root is the value times this error, which becomes 1 after so many squares. For a prime number whose
+        // remainder modulo 4 is 3, it is 1 already:
+        var error = this.Power(value, odd);
+        if (error == 1)
+            return root;
+
+        var correction = this.Power(this.FindNonSquare(), odd);
+        while (error != 1)
+        {
+            var squares = 0;
+            for (var power = error; power != 1; power = power * power % prime)
+                squares++;
+
+            var factor = this.Power(correction, 1L << (twos - squares - 1));
+            root = root * factor % prime;
+            correction = factor * factor % prime;
+            error = error * correction % prime;
+            twos = squares;
+        }
+
+        return root;
+    }
+
+    private bool IsSquare(long value) => this.Power(value, (prime - 1) / 2) == 1;
+
+    private long FindNonSquare()
+    {
+        var candidate = 2L;
+        while (this.IsSquare(candidate))
+            candidate++;
+
+        return candidate;
+    }
+
+    /// <summary>
     /// The derivative of a polynomial.
     /// </summary>
     /// <param name="polynomial">The polynomial.</param>
