@@ -8,28 +8,21 @@ namespace AIStudio.Tools.Services;
 /// on the server. Nobody else needs to know the password, whether a sign-in was refused, or that
 /// something waits for new mails over the same connection.
 /// </remarks>
-public sealed partial class DataSourceEmbeddingService
+public sealed partial class DataSourceEmbeddingService : IMailboxAccess
 {
     private MailboxIndexer MailboxIndexer => this.indexers.OfType<MailboxIndexer>().Single();
 
-    /// <summary>
-    /// Works with the connection of a mailbox, once nobody else does.
-    /// </summary>
-    /// <remarks>
-    /// Usually, a connection is there already, which a sync signed in with. When there is none, e.g.,
-    /// since the user paused the updates of the mailbox, this signs in, in a single attempt, and never
-    /// after a refused one. During a sync, it is the turn of the work after the current step, which
-    /// takes a few minutes at most.<br/><br/>
-    /// A sync waits until the work is done, so keep it short: after a minute, the connection is closed.
-    /// Write to the index only after this returned, and never while the indexing is paused.
-    /// </remarks>
-    /// <param name="mailboxId">The id of the mailbox.</param>
-    /// <param name="waitLimit">How long to wait at most until it is the turn of the work, or Timeout.InfiniteTimeSpan.</param>
-    /// <param name="useAsync">The work. It hands MailboxLease.CommandToken to every command, and deals itself with what the server refuses while the connection goes on working, e.g., a folder which is gone. When an exception leaves the work, the connection is closed.</param>
-    /// <param name="stopToken">Tells that the caller lost interest. It ends the waiting right away, and the work where it calls MailboxLease.ThrowIfStopped.</param>
-    /// <typeparam name="T">What the work returns.</typeparam>
-    /// <returns>What came of it. Whether the work is done tells the status.</returns>
-    /// <exception cref="OperationCanceledException">The caller lost interest.</exception>
+    /// <inheritdoc/>
+    public async Task<bool> SyncMailboxAsync(string mailboxId, CancellationToken token)
+    {
+        if (!await this.RequestMailboxSyncAsync(mailboxId))
+            return false;
+
+        await this.runQueue.WaitForRunAsync(mailboxId, token);
+        return true;
+    }
+
+    /// <inheritdoc/>
     public async Task<MailboxLeaseResult<T>> UseMailboxConnectionAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxLease, Task<T>> useAsync, CancellationToken stopToken)
     {
         if (this.FindMailbox(mailboxId) is null)

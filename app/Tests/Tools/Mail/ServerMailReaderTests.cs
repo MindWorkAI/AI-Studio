@@ -126,11 +126,8 @@ public sealed class ServerMailReaderTests
     {
         await using var sync = await CreateSyncedAsync();
         var storedMail = await sync.GetStoredMailAsync("offer");
-        var folders = await sync.GetStoredFoldersAsync();
         var wrongLocation = storedMail with { Locations = (await sync.GetStoredMailAsync("report")).Locations };
-
-        var mail = await sync.LeaseAsync(lease => ServerMailReader.ReadAsync(lease, MailboxSync.MAILBOX_ID, wrongLocation.MailId, wrongLocation.Locations, folders));
-        Assert.That(mail.Value, Is.Null, "At this place lies another mail.");
+        Assert.That(await ReadAsync(sync, wrongLocation), Is.Null, "At this place lies another mail.");
     }
 
     /// <remarks>
@@ -184,8 +181,11 @@ public sealed class ServerMailReaderTests
     private static async Task<ServerMail?> ReadAsync(MailboxSync sync, MailRecord storedMail)
     {
         var folders = await sync.GetStoredFoldersAsync();
-        var result = await sync.LeaseAsync(lease => ServerMailReader.ReadAsync(lease, MailboxSync.MAILBOX_ID, storedMail.MailId, storedMail.Locations, folders));
+        var result = await sync.LeaseAsync(FindAndReadAsync);
         Assert.That(result.Status, Is.EqualTo(MailboxLeaseStatus.DONE));
         return result.Value;
+
+        async Task<ServerMail?> FindAndReadAsync(MailboxLease lease) =>
+            await ServerMailReader.FindAsync(lease, MailboxSync.MAILBOX_ID, storedMail.MailId, storedMail.Locations, folders) is { } summary ? await ServerMailReader.ReadAsync(lease, summary) : null;
     }
 }

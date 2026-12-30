@@ -280,6 +280,71 @@ public sealed class DataSourceRunQueueTests
         }
     }
 
+    /// <remarks>
+    /// Whoever asks for a run while one is going on wants to know what changed since, which the current run may have missed.
+    /// </remarks>
+    [Test]
+    public async Task WaitingForARunOutlastsTheOneWhichWasGoingOn([Values] bool isRunning)
+    {
+        var queue = new DataSourceRunQueue();
+        if (isRunning)
+        {
+            await Request(queue, DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, MAILBOX_ID);
+            queue.TryDequeue(out _);
+        }
+
+        await Request(queue, DataSourceEmbeddingRefreshMode.TOOL_REQUEST, MAILBOX_ID);
+        var end = queue.WaitForRunAsync(MAILBOX_ID, CancellationToken.None);
+        if (isRunning && queue.TryComplete(MAILBOX_ID, true, out _))
+            await queue.EnqueueAsync(MAILBOX_ID, DataSourceQueueLane.FRONT);
+
+        var isOverBeforeItsRun = end.IsCompleted;
+        queue.TryDequeue(out var run);
+        var isOverDuringItsRun = end.IsCompleted;
+        await Request(queue, DataSourceEmbeddingRefreshMode.CONTINUATION, MAILBOX_ID);
+        queue.TryComplete(MAILBOX_ID, true, out _);
+        await end.WaitAsync(TimeSpan.FromSeconds(10));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(run?.RefreshMode, Is.EqualTo(DataSourceEmbeddingRefreshMode.TOOL_REQUEST));
+            Assert.That(isOverBeforeItsRun, Is.False);
+            Assert.That(isOverDuringItsRun, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ARunWhichIsDroppedLeavesNobodyWaiting()
+    {
+        var queue = new DataSourceRunQueue();
+        await Request(queue, DataSourceEmbeddingRefreshMode.TOOL_REQUEST, MAILBOX_ID);
+        var endOfAClearedRun = queue.WaitForRunAsync(MAILBOX_ID, CancellationToken.None);
+        queue.Clear(MAILBOX_ID);
+        await endOfAClearedRun.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await Request(queue, DataSourceEmbeddingRefreshMode.TOOL_REQUEST, MAILBOX_ID);
+        queue.TryDequeue(out _);
+        await Request(queue, DataSourceEmbeddingRefreshMode.TOOL_REQUEST, MAILBOX_ID);
+        var endOfADroppedFollowUp = queue.WaitForRunAsync(MAILBOX_ID, CancellationToken.None);
+        queue.TryComplete(MAILBOX_ID, false, out _);
+        await endOfADroppedFollowUp.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.That(queue.WaitForRunAsync(MAILBOX_ID, CancellationToken.None).IsCompletedSuccessfully, Is.True, "There is no run to wait for anymore.");
+    }
+
+    [Test]
+    public async Task WhoeverStopsWaitingLeavesTheRunAlone()
+    {
+        var queue = new DataSourceRunQueue();
+        await Request(queue, DataSourceEmbeddingRefreshMode.TOOL_REQUEST, MAILBOX_ID);
+        using var stopSource = new CancellationTokenSource();
+        var end = queue.WaitForRunAsync(MAILBOX_ID, stopSource.Token);
+        await stopSource.CancelAsync();
+
+        await Assert.ThatAsync(() => end, Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(DequeueAll(queue), Is.EqualTo(new[] { new DataSourceRunRequest(MAILBOX_ID, DataSourceEmbeddingRefreshMode.TOOL_REQUEST) }));
+    }
+
     /// <summary>
     /// Asks for a run the way DataSourceEmbeddingService does: reserve a place, and enqueue the data source when it got one.
     /// </summary>
