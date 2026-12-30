@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 
+using AIStudio.Chat;
 using AIStudio.Tools;
 
 namespace AIStudio.Tests.Chat;
@@ -26,6 +27,12 @@ public sealed partial class ChatMathScriptTests
 
     [GeneratedRegex("'(?<value>[^']*)'")]
     private static partial Regex Values();
+
+    [GeneratedRegex(@"^const MATH_JAX_SUBSTITUTES = \{(?<entries>.*?)^\}", RegexOptions.Multiline | RegexOptions.Singleline)]
+    private static partial Regex Substitutes();
+
+    [GeneratedRegex(@"^\s*(?<name>[A-Za-z]+): '(?<value>[^']*)'", RegexOptions.Multiline)]
+    private static partial Regex Entries();
 
     [GeneratedRegex("^const MATH_JAX_SCRIPT_SRC = '(?<path>[^']+)'", RegexOptions.Multiline)]
     private static partial Regex MathJaxPath();
@@ -114,6 +121,29 @@ public sealed partial class ChatMathScriptTests
     /// </summary>
     [Test]
     public async Task TheExportKnowsEveryExtension() => Assert.That(PandocFormulaRules.LATEX_SUPPORT.Select(support => support.Extension).Where(extension => extension.Length > 0), Is.EquivalentTo(await ReadListAsync("MATH_JAX_EXTENSIONS")));
+
+    /// <summary>
+    /// The chat and an export show the same formula, so both replace the same commands by the same ones.
+    /// </summary>
+    [Test]
+    public async Task TheExportReplacesTheSameCommandsAsTheChat()
+    {
+        var script = await ReadScriptAsync();
+        var substitutes = Entries().Matches(Substitutes().Match(script).Groups["entries"].Value)
+            .Select(match => KeyValuePair.Create(match.Groups["name"].Value, match.Groups["value"].Value.Replace(@"\\", @"\")));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PandocFormulaRules.SUBSTITUTES, Is.EquivalentTo(substitutes));
+            Assert.That(script, Does.Contain("macros: MATH_JAX_SUBSTITUTES"));
+        }
+    }
+
+    /// <summary>
+    /// Only MathJax knows the substitutes, MudMarkdown would show the commands in red.
+    /// </summary>
+    [Test]
+    public void AFormulaWithAReplacedCommandGoesToMathJax() => Assert.That(PandocFormulaRules.SUBSTITUTES.Keys.Where(command => !InlineFormula.NeedsMathJax($@"\{command}{{x}}")), Is.Empty);
 
     [TestCase("html", Description = "Its commands set addresses, styles, classes, and IDs.")]
     [TestCase("action", Description = "Its formulas react to clicks.")]
