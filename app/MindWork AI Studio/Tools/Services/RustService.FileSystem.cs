@@ -145,7 +145,7 @@ public sealed partial class RustService
             await MessageBus.INSTANCE.SendError(new(AppIcons.FOLDER_OPEN, string.Format(TB("Could not open the file manager: {0}"), response.Issue)));
     }
 
-    public async Task<OpenPathResponse> TryOpenPathInRuntimeFileManager(string path)
+    private async Task<OpenPathResponse> TryOpenPathInRuntimeFileManager(string path)
     {
         HttpResponseMessage result;
         try

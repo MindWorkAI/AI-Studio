@@ -53,6 +53,15 @@ public sealed class FileActionsTests
     public void WhatOnlyADataSourceKnowsGetsNoActions() => Assert.That(FileActions.DetermineKind(SourceExtensions.CreateRetrievalSourceUrl("handbook.pdf", "docs/handbook.pdf")), Is.EqualTo(FileActionsKind.NONE));
 
     /// <summary>
+    /// The list of files which AI Studio could not embed names more than files: a mail by its key, and a failure about a whole
+    /// data source by the name the user gave it. The embedding page hands all of them over as they are.
+    /// </summary>
+    [TestCase("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08")]
+    [TestCase("Projektakten 2026")]
+    [TestCase("Übersicht: Verträge / 日本")]
+    public void WhatTheEmbeddingPageNamesBesidesFilesGetsNoActions(string documentKey) => Assert.That(FileActions.DetermineKind(documentKey), Is.EqualTo(FileActionsKind.NONE));
+
+    /// <summary>
     /// Inside a Flatpak, no page reaches the program, so the tooltip must not promise one. It still names
     /// the page, since that is where the passage is. Nothing asserts on the wording, which I18N decides.
     /// </summary>

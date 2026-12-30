@@ -207,12 +207,7 @@
                                                             <MudText Typo="Typo.caption">@this.GetOccurrenceText(context)</MudText>
                                                         </MudTd>
                                                         <MudTd>
-                                                            @if (CanShowInFileManager(status, context))
-                                                            {
-                                                                <MudTooltip Text="@TA("Show this file in the file browser of your system")">
-                                                                    <MudIconButton Icon="@AppIcons.FOLDER_OPEN" Color="Color.Info" Size="Size.Small" OnClick="@(async () => await this.ShowInFileManager(context))"/>
-                                                                </MudTooltip>
-                                                            }
+                                                            <FileActions Path="@context.DocumentKey" ShowCopy="@false" ShowOpen="@false" TooltipPlacement="Placement.Left"/>
                                                         </MudTd>
                                                     </RowTemplate>
                                                     <PagerContent>
@@ -263,12 +258,7 @@
                                                             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@context.FilePath</MudText>
                                                         </MudTd>
                                                         <MudTd>
-                                                            @if (CanShowInFileManager(status, context.FilePath))
-                                                            {
-                                                                <MudTooltip Text="@TA("Show this file in the file browser of your system")">
-                                                                    <MudIconButton Icon="@AppIcons.FOLDER_OPEN" Color="Color.Info" Size="Size.Small" OnClick="@(async () => await this.ShowInFileManager(context.FilePath))"/>
-                                                                </MudTooltip>
-                                                            }
+                                                            <FileActions Path="@context.FilePath" ShowCopy="@false" ShowOpen="@false" TooltipPlacement="Placement.Left"/>
                                                         </MudTd>
                                                     </RowTemplate>
                                                     <PagerContent>

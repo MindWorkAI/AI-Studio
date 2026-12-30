@@ -25,13 +25,7 @@ public partial class Embeddings : MSGComponentBase
     private NavigationManager NavigationManager { get; init; } = null!;
 
     [Inject]
-    private RustService RustService { get; init; } = null!;
-
-    [Inject]
     private IDialogService DialogService { get; init; } = null!;
-
-    [Inject]
-    private ILogger<Embeddings> Logger { get; init; } = null!;
 
     private IReadOnlyList<DataSourceEmbeddingStatus> Statuses { get; set; } = [];
 
@@ -452,15 +446,6 @@ public partial class Embeddings : MSGComponentBase
 
     private string GetOccurrenceText(DataSourceEmbeddingFailure failure) => failure.OccurredAtUtc > DateTimeOffset.MinValue ? failure.OccurredAtUtc.ToLocalTime().ToString("g", this.currentCulture) : string.Empty;
 
-    /// <remarks>
-    /// A failure which was not about one file, such as a folder which is gone, carries the name of
-    /// the data source instead of a path. There is nothing to show for those, nor for a mail, which
-    /// lies on a server.
-    /// </remarks>
-    private static bool CanShowInFileManager(DataSourceEmbeddingStatus status, DataSourceEmbeddingFailure failure) => !IsMailbox(status) && !string.IsNullOrWhiteSpace(failure.DocumentKey) && Path.IsPathRooted(failure.DocumentKey);
-
-    private static bool CanShowInFileManager(DataSourceEmbeddingStatus status, string filePath) => !IsMailbox(status) && !string.IsNullOrWhiteSpace(filePath) && Path.IsPathRooted(filePath);
-
     /// <summary>
     /// How a failed mail is called in the list: by its subject, which is all the user knows it by.
     /// </summary>
@@ -469,37 +454,6 @@ public partial class Embeddings : MSGComponentBase
     /// one mail carries the name of the mailbox instead.
     /// </remarks>
     private static string GetMailName(DataSourceEmbeddingFailure failure) => string.IsNullOrWhiteSpace(failure.DisplayName) ? failure.DocumentKey : failure.DisplayName;
-
-    /// <summary>
-    /// Opens the file browser of the system and selects the file in it.
-    /// </summary>
-    /// <remarks>
-    /// Reading that a file could not be indexed is where the work starts, not where it ends: the
-    /// file has to be opened, replaced, or run through an OCR. This is the same way out the log
-    /// viewer offers for the log files.
-    /// </remarks>
-    private Task ShowInFileManager(DataSourceEmbeddingFailure failure) => this.ShowInFileManager(failure.DocumentKey);
-
-    private async Task ShowInFileManager(string filePath)
-    {
-        OpenPathResponse response;
-        try
-        {
-            response = await this.RustService.TryOpenPathInRuntimeFileManager(filePath);
-        }
-        catch (Exception e)
-        {
-            this.Logger.LogWarning(e, "Could not show a file of the embedding failure list in the file manager.");
-            await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, T("Could not open the file location.")));
-            return;
-        }
-
-        if (response.Success)
-            return;
-
-        var issue = string.IsNullOrWhiteSpace(response.Issue) ? T("Unknown error") : response.Issue;
-        await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, string.Format(T("Could not open the file location: {0}"), issue)));
-    }
 
     /// <remarks>
     /// Offered whenever a run may start, not only after a failure: a folder whose file system reports
