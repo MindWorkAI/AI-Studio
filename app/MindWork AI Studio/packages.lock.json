@@ -114,11 +114,11 @@
       },
       "ReverseMarkdown": {
         "type": "Direct",
-        "requested": "[6.3.1, )",
-        "resolved": "6.3.1",
-        "contentHash": "aJsUf35UDzzjMUG92WBsMskkx9GQL34TVg1UifBeqKT77hi1H+O05XiSOs13ZIpPlgdQASmWFDCP8nqohSw8PA==",
+        "requested": "[6.5.1, )",
+        "resolved": "6.5.1",
+        "contentHash": "OKpwetp1Eg9fKsBIGxog+M2t2mmpMw1r80UNZ/Y9k6cXe/WuX4s+QBc60PDNvYUGNKgIbuFtZLd+uV/zha647g==",
         "dependencies": {
-          "AngleSharp": "1.5.2"
+          "AngleSharp": "1.11.2"
         }
       },
       "SQLitePCLRaw.bundle_e_sqlite3": {
@@ -133,8 +133,8 @@
       },
       "AngleSharp": {
         "type": "Transitive",
-        "resolved": "1.5.2",
-        "contentHash": "LVZ7rrr6GHbhERhTgVDarVygl1e6KwE96pronA90LBOMacDhxR4lB+xYLjn/vlnUu+xbOB2RM9fuCPEx5bdyWA=="
+        "resolved": "1.11.2",
+        "contentHash": "Ny7ABb9kPRu93VQj53mjrQ1fhymWaFtYRg2ZqaV3CKEOYrqe5NLKhJSp0MluU3Hj0edPkqbG8XwHezYpnGvVIQ=="
       },
       "Antlr4.Runtime.Standard": {
         "type": "Transitive",
