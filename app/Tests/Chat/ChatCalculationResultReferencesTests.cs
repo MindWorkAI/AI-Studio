@@ -86,14 +86,14 @@ public sealed class ChatCalculationResultReferencesTests
     public void AResultOfAnUnknownKindIsWrittenAsItWasRead()
     {
         var chat = Chat(Answer("r2"));
-        chat.KeptCalculationResults = [Result("r1") with { KindName = "TABLE" }];
+        chat.KeptCalculationResults = [Result("r1") with { KindName = "HOLOGRAM" }];
         var written = JsonSerializer.Serialize(chat, WorkspaceBehaviour.JSON_OPTIONS);
 
         var loaded = JsonSerializer.Deserialize<ChatThread>(written, WorkspaceBehaviour.JSON_OPTIONS)!;
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(written, Does.Contain("\"kind\": \"TABLE\"").And.Contain("\"kind\": \"VECTOR\""));
+            Assert.That(written, Does.Contain("\"kind\": \"HOLOGRAM\"").And.Contain("\"kind\": \"VECTOR\""));
             Assert.That(JsonSerializer.Serialize(loaded, WorkspaceBehaviour.JSON_OPTIONS), Is.EqualTo(written));
             Assert.That(loaded.FindCalculationResults().Select(result => result.Kind), Is.EqualTo(new[] { CalculationResultKind.UNKNOWN, CalculationResultKind.VECTOR }));
         }
@@ -101,7 +101,8 @@ public sealed class ChatCalculationResultReferencesTests
 
     [TestCase("\"kind\": \"MATRIX\"", CalculationResultKind.MATRIX)]
     [TestCase("\"kind\": \"matrix\"", CalculationResultKind.MATRIX)]
-    [TestCase("\"kind\": \"TABLE\"", CalculationResultKind.UNKNOWN)]
+    [TestCase("\"kind\": \"TABLE\"", CalculationResultKind.TABLE)]
+    [TestCase("\"kind\": \"HOLOGRAM\"", CalculationResultKind.UNKNOWN)]
     [TestCase("\"kind\": \"7\"", CalculationResultKind.UNKNOWN)]
     [TestCase("\"kind\": \"1\"", CalculationResultKind.UNKNOWN)]
     [TestCase("\"kind\": \"NONE\"", CalculationResultKind.NONE)]
@@ -117,13 +118,13 @@ public sealed class ChatCalculationResultReferencesTests
     [Test]
     public void ResultsOfDifferentUnknownKindsAreNotTheSame()
     {
-        var table = Result("r1") with { KindName = "TABLE" };
+        var hologram = Result("r1") with { KindName = "HOLOGRAM" };
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(table, Is.EqualTo(Result("r1") with { KindName = "TABLE" }));
-            Assert.That(table, Is.Not.EqualTo(Result("r1") with { KindName = "TENSOR" }));
-            Assert.That(table, Is.Not.EqualTo(Result("r1")));
+            Assert.That(hologram, Is.EqualTo(Result("r1") with { KindName = "HOLOGRAM" }));
+            Assert.That(hologram, Is.Not.EqualTo(Result("r1") with { KindName = "TENSOR" }));
+            Assert.That(hologram, Is.Not.EqualTo(Result("r1")));
         }
     }
 

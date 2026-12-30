@@ -23,6 +23,7 @@ public static class StoredCalculationResultExtensions
         {
             CalculationResultKind.VECTOR => string.Format(TB("Stored result {0}: vector with {1} entries"), result.Id, ExactCount(result.RowCount)),
             CalculationResultKind.MATRIX => string.Format(TB("Stored result {0}: {1} × {2} matrix"), result.Id, ExactCount(result.RowCount), ExactCount(result.ColumnCount)),
+            CalculationResultKind.TABLE => string.Format(TB("Stored result {0}: table with {1} rows and {2} columns"), result.Id, ExactCount(result.RowCount), ExactCount(result.ColumnCount)),
             _ => string.Format(TB("Stored result {0}"), result.Id),
         };
     }

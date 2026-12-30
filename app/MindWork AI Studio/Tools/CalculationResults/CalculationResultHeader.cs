@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Tables;
 
 namespace AIStudio.Tools.CalculationResults;
 
@@ -71,6 +72,21 @@ public sealed record CalculationResultHeader
     /// How many values each row has.
     /// </summary>
     public int ColumnCount { get; set; }
+
+    /// <summary>
+    /// The columns of a table, as many as ColumnCount says; null for any other result.
+    /// </summary>
+    public List<CalculationResultColumn?>? Columns { get; set; }
+
+    /// <summary>
+    /// The columns of a table as every other table has them; none for any other result.
+    /// </summary>
+    internal IReadOnlyList<TableColumn> TableColumns => [..(this.Columns ?? []).Select(column => (column ?? new()).ToTableColumn())];
+
+    /// <summary>
+    /// How many rows the table had before it was stored, when only its first ones are in the file; null when all of them are.
+    /// </summary>
+    public int? FullRowCount { get; set; }
 
     /// <summary>
     /// How many significant digits every decimal has for certain; null for a result without decimals, and for one of which nobody knows it.

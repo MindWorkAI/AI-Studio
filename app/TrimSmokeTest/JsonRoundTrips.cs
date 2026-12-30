@@ -56,7 +56,7 @@ public static class JsonRoundTrips
             ],
 
             // The name of a kind which only a newer version knows has to survive, too:
-            KeptCalculationResults = [new() { Id = "r1", Kind = CalculationResultKind.VECTOR }, new() { Id = "r2", KindName = "TABLE" }],
+            KeptCalculationResults = [new() { Id = "r1", Kind = CalculationResultKind.VECTOR }, new() { Id = "r2", KindName = "HOLOGRAM" }],
         };
 
         chat.RequireRestrictions(restrictions);

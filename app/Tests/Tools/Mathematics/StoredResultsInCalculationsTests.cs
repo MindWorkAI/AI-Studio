@@ -10,6 +10,7 @@ using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Tables;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
@@ -303,7 +304,7 @@ public sealed class StoredResultsInCalculationsTests
         File.Delete(this.place.PathOf("r1"));
         await File.WriteAllTextAsync(this.place.PathOf("r2"), "{}");
         await File.WriteAllTextAsync(this.place.PathOf("r3"), (await File.ReadAllTextAsync(this.place.PathOf("r3"))).Replace("\"version\": 1", "\"version\": 2", StringComparison.Ordinal));
-        await File.WriteAllTextAsync(this.place.PathOf("r4"), (await File.ReadAllTextAsync(this.place.PathOf("r4"))).Replace("\"kind\": \"vector\"", "\"kind\": \"table\"", StringComparison.Ordinal));
+        await File.WriteAllTextAsync(this.place.PathOf("r4"), (await File.ReadAllTextAsync(this.place.PathOf("r4"))).Replace("\"kind\": \"vector\"", "\"kind\": \"hologram\"", StringComparison.Ordinal));
 
         using (Assert.EnterMultipleScope())
         {
@@ -311,6 +312,18 @@ public sealed class StoredResultsInCalculationsTests
             Assert.That(await this.RefusalAsync("""[["r2"]]"""), Does.StartWith("The stored result r2 (vector with 2 entries) cannot be read, since its file is damaged. "));
             Assert.That(await this.RefusalAsync("""[["r3"]]"""), Does.StartWith("The stored result r3 (vector with 2 entries) comes from a newer version of AI Studio, whose files this version cannot read. "));
             Assert.That(await this.RefusalAsync("""[["r4"]]"""), Does.StartWith("The stored result r4 (vector with 2 entries) comes from a newer version of AI Studio, whose files this version cannot read. "));
+        }
+    }
+
+    [Test]
+    public async Task ATableIsNeitherAVectorNorAMatrix()
+    {
+        await this.place.AddAsync(NewCalculationResult.OfTable("call-1", "finance", "amortize", "schedule", [new("Balance", TableColumnType.NUMBER)], 2, SymbolicVerification.PASSED, [["1"], ["2"]]));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await this.RefusalAsync("""[["r1"]]"""), Is.EqualTo("Vector 1 is the stored result r1 (table with 2 rows and 1 columns), which is no vector. The stored results of this conversation: r1 (table with 2 rows and 1 columns)."));
+            Assert.That(await DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, """{"operation": "determinant", "vectors": [], "matrix": [["r1"]]}""", this.Context()), Is.EqualTo("The matrix is the stored result r1 (table with 2 rows and 1 columns), which is no matrix. The stored results of this conversation: r1 (table with 2 rows and 1 columns)."));
         }
     }
 
@@ -322,7 +335,7 @@ public sealed class StoredResultsInCalculationsTests
     {
         await this.place.AddAsync(NewResult(["1", "2"]));
         await this.place.AddAsync(NewResult(["1", "2"]));
-        this.place.Results[0] = this.place.Results[0] with { KindName = "TABLE" };
+        this.place.Results[0] = this.place.Results[0] with { KindName = "HOLOGRAM" };
 
         using (Assert.EnterMultipleScope())
         {

@@ -21,6 +21,11 @@ public enum CalculationResultKind
     MATRIX,
 
     /// <summary>
+    /// A table: one row for each of its rows, and columns which have a name and a type.
+    /// </summary>
+    TABLE,
+
+    /// <summary>
     /// A kind which only a newer version of AI Studio knows. No result which AI Studio stores is of this kind.
     /// </summary>
     UNKNOWN,

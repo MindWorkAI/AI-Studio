@@ -125,6 +125,12 @@ public sealed class CalculationResultReader : IAsyncDisposable
         if (header.Kind is CalculationResultKind.NONE || header.RowCount < 1 || header.ColumnCount < 1 || header is { Kind: CalculationResultKind.VECTOR, ColumnCount: not 1 })
             throw Unreadable($"The file of a calculation result says that it is of the kind {header.Kind} with {header.RowCount} rows and {header.ColumnCount} columns.");
 
+        if (header.Kind is CalculationResultKind.TABLE && header.Columns?.Count != header.ColumnCount)
+            throw Unreadable("The file of a calculation result does not name as many columns of its table as it says that there are.");
+
+        if (header.FullRowCount <= header.RowCount)
+            throw Unreadable($"The file of a calculation result has {header.RowCount} rows, but says that there were {header.FullRowCount} before it left some of them out.");
+
         if (header.Error is { } error && (error < 0 || !double.IsFinite(error)))
             throw Unreadable("The file of a calculation result says that its decimals are off by less than nothing, or by any number.");
 
@@ -156,7 +162,7 @@ public sealed class CalculationResultReader : IAsyncDisposable
 
             var row = JsonSerializer.Deserialize<CalculationResultRow>(line.TrimEnd(','), CalculationResultFile.ROW_OPTIONS);
             this.readRows++;
-            return row is not null && this.readRows <= this.Header.RowCount && CalculationResultFile.Fits(row, this.Header.ColumnCount)
+            return row is not null && this.readRows <= this.Header.RowCount && CalculationResultFile.Fits(row, this.Header)
                 ? row
                 : throw Unreadable($"The row {this.readRows} in the file of a calculation result does not fit what the file says about the result.");
         }

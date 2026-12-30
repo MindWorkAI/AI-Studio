@@ -196,7 +196,7 @@ public sealed class BackupChatImportTests
     public async Task AChatWithAResultOfAnUnknownKindArrivesAndKeepsIt()
     {
         await using var provenance = await TemporaryProvenanceStore.CreateAsync();
-        var storedChat = await this.WriteBackupWithAChatAsync(withStoredResult: true, kindName: "TABLE");
+        var storedChat = await this.WriteBackupWithAChatAsync(withStoredResult: true, kindName: "HOLOGRAM");
         await UseDataDirectoryAsync(this.TargetDataDirectory);
 
         var firstResult = await ChatArchiveImporter.ImportAsync(this.ArchivePath, provenance.Client, ChatArchiveCollisionBehavior.IMPORT_AS_COPY, null, CancellationToken.None);
@@ -217,7 +217,7 @@ public sealed class BackupChatImportTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(chat?.FindCalculationResults().Select(result => result.KindName), Is.EqualTo(new[] { "TABLE" }));
+                Assert.That(chat?.FindCalculationResults().Select(result => result.KindName), Is.EqualTo(new[] { "HOLOGRAM" }));
                 Assert.That(File.Exists(Path.Combine(chatDirectory, "dataResults", "r1.json")), Is.True, "A newer version can still open the result.");
             }
         }

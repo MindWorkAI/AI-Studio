@@ -1,8 +1,11 @@
+using System.Globalization;
+
 using AIStudio.Chat;
 using AIStudio.Settings;
 using AIStudio.Tools;
 using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Tables;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -15,6 +18,8 @@ namespace AIStudio.Tests.Tools.CalculationResults;
 [NonParallelizable]
 public sealed class CalculationResultStoreTests
 {
+    private static readonly TableColumn[] TABLE_COLUMNS = [new("Year", TableColumnType.NUMBER), new("Balance", TableColumnType.NUMBER), new("Note", TableColumnType.TEXT)];
+
     private string? previousDataDirectory;
 
     private string dataDirectory = null!;
@@ -73,6 +78,76 @@ public sealed class CalculationResultStoreTests
 
     [Test]
     public Task AResultWhichFailedItsCheckIsAMistakeOfTheCaller() => Assert.ThatAsync(() => StoreOf(CreateChat()).StoreAsync(NewResult() with { Verification = SymbolicVerification.FAILED }, CancellationToken.None), Throws.InvalidOperationException);
+
+    [Test]
+    public async Task ATableComesBackByItsReference()
+    {
+        var chat = CreateChat();
+
+        var result = (await StoreOf(chat).StoreAsync(NewTable(2, [["1", "+0.5", ""], ["2", "-1e-3", null]]), CancellationToken.None)).Result!;
+
+        await using var reader = await StoreOf(chat).OpenAsync(result, CancellationToken.None);
+        var rows = await reader.ReadRowsAsync().ToListAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Is.EqualTo(new StoredCalculationResult
+            {
+                Id = "r1",
+                ToolCallId = "call-1",
+                Name = "schedule",
+                ToolId = "finance",
+                Operation = "amortize",
+                Kind = CalculationResultKind.TABLE,
+                RowCount = 2,
+                ColumnCount = 3,
+            }));
+
+            Assert.That(result.DescriptionForModel, Is.EqualTo("r1 (table with 2 rows and 3 columns)"));
+            Assert.That(reader.Header.TableColumns, Is.EqualTo(TABLE_COLUMNS));
+            Assert.That(reader.Header.FullRowCount, Is.Null);
+            Assert.That(rows.Select(row => row.Cells), Is.EqualTo(new List<string?>[] { ["1", "0.5", null], ["2", "-1e-3", null] }), "Every cell has the form in which TableCells reads it.");
+        }
+    }
+
+    /// <summary>
+    /// The person sees the first rows then, and learns how many there were.
+    /// </summary>
+    [TestCase(CalculationResultLimits.MAX_TABLE_ROWS, null)]
+    [TestCase(CalculationResultLimits.MAX_TABLE_ROWS + 1, CalculationResultLimits.MAX_TABLE_ROWS + 1)]
+    public void ATableWhichIsTooLongKeepsItsFirstRows(int rowCount, int? expectedFullRowCount)
+    {
+        var table = NewTable(rowCount, Enumerable.Range(1, rowCount).Select(number => new[] { number.ToString(CultureInfo.InvariantCulture), null, null }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.RowCount, Is.EqualTo(CalculationResultLimits.MAX_TABLE_ROWS));
+            Assert.That(table.FullRowCount, Is.EqualTo(expectedFullRowCount));
+            Assert.That(table.Rows.Count(), Is.EqualTo(CalculationResultLimits.MAX_TABLE_ROWS));
+        }
+    }
+
+    [TestCase(CalculationResultLimits.MAX_TABLE_COLUMNS, NotStoredReason.NONE)]
+    [TestCase(CalculationResultLimits.MAX_TABLE_COLUMNS + 1, NotStoredReason.TOO_MANY_COLUMNS)]
+    public async Task ATableWithTooManyColumnsIsNotStored(int columnCount, NotStoredReason expected)
+    {
+        TableColumn[] columns = [..Enumerable.Range(1, columnCount).Select(number => new TableColumn($"Column {number}", TableColumnType.NUMBER))];
+        string[] row = [..Enumerable.Repeat("1", columnCount)];
+
+        var receipt = await StoreOf(CreateChat()).StoreAsync(NewCalculationResult.OfTable("call-1", "finance", "amortize", "schedule", columns, 1, SymbolicVerification.PASSED, [row]), CancellationToken.None);
+
+        Assert.That(receipt.Reason, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void TheReasonNamesTheMostColumns() => Assert.That(NotStoredReason.TOO_MANY_COLUMNS.DescriptionForModel, Is.EqualTo("A stored table has at most 50 columns, and this one has more."));
+
+    [TestCase("1,5", TestName = "Refuses to store a number nobody can read")]
+    [TestCase("NaN", TestName = "Refuses to store what is no number")]
+    public Task ACellWhichDoesNotFitItsColumnIsAMistakeOfTheCaller(string cell) => Assert.ThatAsync(() => StoreOf(CreateChat()).StoreAsync(NewTable(1, [["1", cell, null]]), CancellationToken.None), Throws.InvalidOperationException);
+
+    [Test]
+    public Task AStoredTableHasNoFormulas() => Assert.ThatAsync(() => StoreOf(CreateChat()).StoreAsync(NewCalculationResult.OfTable("call-1", "finance", "amortize", "schedule", [new("Sum", TableColumnType.FORMULA)], 1, SymbolicVerification.PASSED, [["=A1"]]), CancellationToken.None), Throws.InvalidOperationException);
 
     [Test]
     public async Task EveryResultGetsANumberOfItsOwn()
@@ -247,6 +322,8 @@ public sealed class CalculationResultStoreTests
         new() { Exact = ["sqrt(2)"], Decimals = ["1.41421356237310"] },
         new() { Exact = ["1/3"], Decimals = ["0.333333333333333"] },
     ]);
+
+    private static NewCalculationResult NewTable(int rowCount, IEnumerable<IReadOnlyList<string?>> rows) => NewCalculationResult.OfTable("call-1", "finance", "amortize", "schedule", TABLE_COLUMNS, rowCount, SymbolicVerification.PASSED, rows);
 
     private static async Task AssertRefusedAsync(ChatThread chat, StoredCalculationResult result, CalculationResultIssue issue)
     {

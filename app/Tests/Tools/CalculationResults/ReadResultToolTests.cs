@@ -338,7 +338,7 @@ public sealed class ReadResultToolTests
     public async Task AResultOfAnUnknownKindIsRefusedAsOneOfANewerVersion(int from)
     {
         await this.AddMatrixAsync();
-        this.place.Results[0] = this.place.Results[0] with { KindName = "TABLE" };
+        this.place.Results[0] = this.place.Results[0] with { KindName = "HOLOGRAM" };
 
         Assert.That(await this.RefusalAsync("r1", "all", string.Empty, from), Is.EqualTo("The stored result r1 comes from a newer version of AI Studio, whose files this version cannot read. The stored results of this conversation: r1."));
     }
@@ -347,7 +347,7 @@ public sealed class ReadResultToolTests
     public async Task AFileOfAnUnknownKindIsRefusedAsOneOfANewerVersion()
     {
         await this.AddMatrixAsync();
-        await File.WriteAllTextAsync(this.place.PathOf("r1"), (await File.ReadAllTextAsync(this.place.PathOf("r1"))).Replace("\"kind\": \"matrix\"", "\"kind\": \"table\"", StringComparison.Ordinal));
+        await File.WriteAllTextAsync(this.place.PathOf("r1"), (await File.ReadAllTextAsync(this.place.PathOf("r1"))).Replace("\"kind\": \"matrix\"", "\"kind\": \"hologram\"", StringComparison.Ordinal));
 
         Assert.That(await this.RefusalAsync("r1", "all", string.Empty, 1), Does.StartWith("The stored result r1 (2 x 3 matrix) comes from a newer version of AI Studio, whose files this version cannot read. "));
     }
