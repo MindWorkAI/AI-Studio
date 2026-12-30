@@ -89,7 +89,7 @@ internal sealed class MailboxWatches(MailboxWatchTimings timings, ILogger logger
     }
 
     /// <inheritdoc cref="MailboxWatch.TakeAsync" />
-    public async Task<ImapMailboxConnector?> TakeAsync(DataSourceMailbox mailbox, CancellationToken token) => this.Find(mailbox.Id) is { } watch ? await watch.TakeAsync(mailbox, token) : null;
+    public async Task<TakenMailboxConnection?> TakeAsync(DataSourceMailbox mailbox, CancellationToken token) => this.Find(mailbox.Id) is { } watch ? await watch.TakeAsync(mailbox, token) : null;
 
     /// <summary>
     /// Ends the connection of a mailbox, e.g., since the next run signs in anew.

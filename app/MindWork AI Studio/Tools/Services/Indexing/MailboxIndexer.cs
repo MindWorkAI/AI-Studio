@@ -35,17 +35,18 @@ namespace AIStudio.Tools.Services.Indexing;
 ///
 /// A run does not close its connection but leaves it to a watch, which waits with it for changes
 /// and asks for the next run, cf. MailboxWatch. That run goes on with the connection. So there is one
-/// connection per mailbox, and only a run ever signs in, cf. RunAsync.
+/// connection per mailbox. Whoever works with it, or signs in since there is none, passes a gate
+/// first, cf. MailboxConnectionGates.
 ///
 /// A run reads a limited number of mails, for a limited time, cf. Share, and leaves the rest to the
 /// next run. The first sync of a large mailbox takes hours, and the other data sources wait in the
 /// same queue. Nothing is removed before a run got through the whole mailbox, and a removal of a
 /// large part of it waits for the user to agree, cf. IndexRemovalGuard.
 ///
-/// Signing in is guarded, because every refused attempt brings an account closer to being locked.
-/// A refused sign-in is stored, and no run signs in again until the user saves a new password,
-/// tests the connection, or explicitly asks for another try. That this record can be read at all
-/// rests on the index store being available, which the embedding service makes sure of before
+/// Signing in is guarded, because every refused attempt brings an account closer to being locked, cf.
+/// MailboxSignIn. A refused sign-in is stored, and no run signs in again until the user saves a new
+/// password, tests the connection, or explicitly asks for another try. That this record can be read
+/// at all rests on the index store being available, which the embedding service makes sure of before
 /// every run.
 ///
 /// Starting AI Studio asks no server anything: the run at startup shows what the index holds. Logs
@@ -86,7 +87,9 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
 
     private readonly IntervalRunRequester syncRequester = new(SYNC_INTERVAL, FIRST_SYNC_DELAY, DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, logger);
 
-    private readonly MailServerCapabilitiesLog capabilitiesLog = new(logger);
+    private readonly MailboxConnectionGates connectionGates = new();
+
+    private readonly MailboxSignIn signIn = new(settingsManager, rustService, logger);
 
     private readonly MailboxWatches watches = new(new MailboxWatchTimings(SYNC_INTERVAL), logger);
 
@@ -181,14 +184,15 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             return IndexedRunOutcome.DONE;
         }
 
-        return await this.RunAsync(context, mailbox, refreshMode, () => this.SignInAsync(context, mailbox, policy, authFailure, token), token);
+        return await this.RunAsync(context, mailbox, refreshMode, () => this.SignInForRunAsync(context, mailbox, refreshMode is DataSourceEmbeddingRefreshMode.MANUAL_RETRY, token), token);
     }
 
     /// <summary>
     /// Syncs a mailbox over the connection the last run left, or over a new one, and leaves it to the watch afterward.
     /// </summary>
     /// <remarks>
-    /// Nobody but the given function signs in, and it is asked once per run at most.
+    /// Nobody but the given function signs in, and it is asked once per run at most. The run waits
+    /// until nobody else works with the connection, even when it signs in anew.
     /// </remarks>
     /// <param name="context">The run.</param>
     /// <param name="mailbox">The mailbox.</param>
@@ -198,6 +202,7 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     /// <returns>How the run ended.</returns>
     internal async Task<IndexedRunOutcome> RunAsync(IndexedRunContext context, DataSourceMailbox mailbox, DataSourceEmbeddingRefreshMode refreshMode, Func<Task<ImapMailboxConnector?>> signInAsync, CancellationToken token)
     {
+        using var pass = await this.connectionGates.EnterAsync(mailbox.Id, Timeout.InfiniteTimeSpan, token);
         ImapMailboxConnector? connector = null;
         if (refreshMode is DataSourceEmbeddingRefreshMode.HASH_CHECK or DataSourceEmbeddingRefreshMode.MANUAL_RETRY)
         {
@@ -207,10 +212,10 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
             //
             await this.watches.EndAsync(mailbox.Id);
             this.watches.ForgetBreaks(mailbox.Id);
-            this.capabilitiesLog.Repeat(mailbox.Id);
+            this.signIn.RepeatCapabilities(mailbox.Id);
         }
         else
-            connector = await this.watches.TakeAsync(mailbox, token);
+            connector = (await this.watches.TakeAsync(mailbox, token))?.Connector;
 
         connector ??= await signInAsync();
         if (connector is null)
@@ -236,72 +241,50 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
     }
 
     /// <summary>
-    /// Signs in to a mailbox, in a single attempt.
+    /// Signs in to a mailbox for a run, and tells the user when that fails.
     /// </summary>
     /// <param name="context">The run.</param>
     /// <param name="mailbox">The mailbox.</param>
-    /// <param name="policy">Which mail servers the organization allows.</param>
-    /// <param name="authFailure">The refused sign-in on record, or null when there is none.</param>
+    /// <param name="isRetry">Whether the user asked for another try despite a refused sign-in.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The connection, or null when it failed. Then the status of the run says why.</returns>
-    private async Task<ImapMailboxConnector?> SignInAsync(IndexedRunContext context, DataSourceMailbox mailbox, MailServerPolicy policy, MailboxAuthFailure? authFailure, CancellationToken token)
+    private async Task<ImapMailboxConnector?> SignInForRunAsync(IndexedRunContext context, DataSourceMailbox mailbox, bool isRetry, CancellationToken token)
     {
-        var password = await this.ReadPasswordAsync(mailbox);
-        if (password is null)
-        {
-            (await this.CreateStoredStateProgressAsync(context, token)).PublishRunFailure(TA("The password of the mailbox could not be read from the operating system. Please enter it again in the settings of the mailbox."));
-            return null;
-        }
-
-        var connector = new ImapMailboxConnector(this.capabilitiesLog);
-        var isReady = false;
-        try
-        {
-            await connector.ConnectAsync(mailbox, password, policy, token);
-            this.syncRequester.RecordServerReached(mailbox.Id);
-            if (authFailure is not null)
-            {
-                logger.LogInformation("Signing in to mailbox '{MailboxId}' worked again, so the refused sign-in on record is cleared.", mailbox.Id);
-                await context.IndexStore.ClearMailboxAuthFailureAsync(mailbox.Id, token);
-            }
-
-            isReady = true;
+        var result = await this.SignInAsync(context.IndexStore, mailbox, isRetry, token);
+        if (result.Connector is { } connector)
             return connector;
-        }
-        catch (MailboxConnectionException e)
-        {
-            logger.LogWarning("Signing in to mailbox '{MailboxId}' failed: {Failure} ({ExceptionType}).", mailbox.Id, e.Failure, e.InnerException?.GetType().Name ?? "no inner exception");
-            this.RecordConnectionFailure(mailbox.Id, e.Failure);
 
-            //
-            // The connections before broke since the network was down, and not since the server or a
-            // router ends every connection after a while:
-            //
-            if (e.Failure is MailboxConnectionFailure.NETWORK_UNAVAILABLE)
-                this.watches.ForgetBreaks(mailbox.Id);
+        var progress = await this.CreateStoredStateProgressAsync(context, token);
+        if (result.AuthFailure is { } authFailure)
+            progress.PublishRunFailure(GetAuthFailureMessage(authFailure), DataSourceAttention.AUTH_FAILED);
+        else if (result.Failure is { } failure)
+            progress.PublishRunFailure(failure.Description, failure is MailboxConnectionFailure.SERVER_NOT_ALLOWED ? DataSourceAttention.SERVER_NOT_ALLOWED : DataSourceAttention.NONE);
+        else
+            progress.PublishRunFailure(TA("The password of the mailbox could not be read from the operating system. Please enter it again in the settings of the mailbox."));
 
-            var progress = await this.CreateStoredStateProgressAsync(context, token);
+        return null;
+    }
 
-            //
-            // A network which is down says nothing about the password, so only a refusal is
-            // recorded. From now on, no run signs in on its own anymore, not even after a restart.
-            //
-            if (e.Failure is MailboxConnectionFailure.AUTHENTICATION_FAILED)
-            {
-                var failure = MailboxAuthFailure.FromServerAnswer(e.InnerException?.Message ?? string.Empty);
-                await context.IndexStore.UpsertMailboxAuthFailureAsync(mailbox.Id, failure, token);
-                progress.PublishRunFailure(GetAuthFailureMessage(failure), DataSourceAttention.AUTH_FAILED);
-            }
-            else
-                progress.PublishRunFailure(e.Failure.Description, e.Failure is MailboxConnectionFailure.SERVER_NOT_ALLOWED ? DataSourceAttention.SERVER_NOT_ALLOWED : DataSourceAttention.NONE);
+    /// <summary>
+    /// Signs in to a mailbox, cf. MailboxSignIn, and notes whether its server could be reached.
+    /// </summary>
+    private async Task<MailboxSignInResult> SignInAsync(IndexStoreClient indexStore, DataSourceMailbox mailbox, bool isRetry, CancellationToken token)
+    {
+        var result = await this.signIn.SignInAsync(indexStore, mailbox, isRetry, token);
+        if (result.Connector is not null)
+            this.syncRequester.RecordServerReached(mailbox.Id);
 
-            return null;
-        }
-        finally
-        {
-            if (!isReady)
-                await connector.DisposeAsync();
-        }
+        if (result.Failure is { } failure)
+            this.RecordConnectionFailure(mailbox.Id, failure);
+
+        //
+        // The connections before broke since the network was down, and not since the server or a
+        // router ends every connection after a while:
+        //
+        if (result.Failure is MailboxConnectionFailure.NETWORK_UNAVAILABLE)
+            this.watches.ForgetBreaks(mailbox.Id);
+
+        return result;
     }
 
     #region Implementation of IIndexedSourceIndexer's tracking
@@ -820,16 +803,6 @@ internal sealed partial class MailboxIndexer(SettingsManager settingsManager, Ru
         var progress = DocumentRunProgress.FromStoredState(context, locationCount, logger);
         progress.LastSyncUtc = this.GetLastSyncUtc(dataSourceId, await context.IndexStore.GetMailboxSyncStateAsync(dataSourceId, token));
         return progress;
-    }
-
-    private async Task<string?> ReadPasswordAsync(DataSourceMailbox mailbox)
-    {
-        var requestedSecret = await rustService.GetSecret(mailbox, SecretStoreType.DATA_SOURCE, isTrying: true);
-        if (requestedSecret.Success)
-            return await requestedSecret.Secret.Decrypt(Program.ENCRYPTION);
-
-        logger.LogWarning("Could not read the password of mailbox '{MailboxId}' from the OS keyring.", mailbox.Id);
-        return null;
     }
 
     private static string GetAuthFailureMessage(MailboxAuthFailure failure) => string.Format(

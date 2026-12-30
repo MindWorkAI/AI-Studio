@@ -17,7 +17,7 @@ namespace AIStudio.Tools.Services.Indexing;
 /// MailFolderComparison.ONLY_READ_STATUS_CHANGED.<br/><br/>
 /// It asks for one run and then waits for that run to take the connection. It never signs in itself.
 /// Every refused sign-in brings an account closer to being locked, so there is one place only which
-/// does it, cf. MailboxIndexer. When the connection breaks, the watch ends, and a run signs in anew.<br/><br/>
+/// does it, cf. MailboxSignIn. When the connection breaks, the watch ends, and a run signs in anew.<br/><br/>
 /// A network which drops every connection after a while would make this sign in again and again. After
 /// MAX_EARLY_BREAKS connections in a row which did not even last for one sync interval, the watch
 /// gives up, and only the syncs at the interval go on. So AI Studio never signs in more often than
@@ -125,12 +125,12 @@ internal sealed class MailboxWatch(string mailboxId, MailboxWatchTimings timings
     }
 
     /// <summary>
-    /// Ends the waiting and hands the connection over to a run.
+    /// Ends the waiting and hands the connection over, together with what the watch knew.
     /// </summary>
-    /// <param name="mailbox">The settings the run works with.</param>
-    /// <param name="token">The cancellation token of the run.</param>
+    /// <param name="mailbox">The settings the caller works with.</param>
+    /// <param name="token">The cancellation token of the caller.</param>
     /// <returns>The connection, which now belongs to the caller, or null when there is none which still answers and fits the settings. Then the caller signs in.</returns>
-    public async Task<ImapMailboxConnector?> TakeAsync(DataSourceMailbox mailbox, CancellationToken token)
+    public async Task<TakenMailboxConnection?> TakeAsync(DataSourceMailbox mailbox, CancellationToken token)
     {
         if (await this.EndSessionAsync() is not { } ended)
             return null;
@@ -145,7 +145,7 @@ internal sealed class MailboxWatch(string mailboxId, MailboxWatchTimings timings
         try
         {
             if (!ended.IsBroken && await connector.IsAliveAsync(token))
-                return connector;
+                return new(connector, ended.Watched, ended.UpToDateUtc, ended.ComparedUtc, ended.KnownState, ended.IsRunRequested);
         }
         catch
         {
@@ -153,7 +153,7 @@ internal sealed class MailboxWatch(string mailboxId, MailboxWatchTimings timings
             throw;
         }
 
-        this.RecordBreak(connector, "the run which wanted to go on with it got no answer");
+        this.RecordBreak(connector, "whoever wanted to go on with it got no answer");
         await this.CloseAsync(connector);
         return null;
     }
