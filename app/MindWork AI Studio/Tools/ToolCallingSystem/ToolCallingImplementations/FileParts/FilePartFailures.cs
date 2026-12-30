@@ -19,6 +19,17 @@ internal static class FilePartFailures
         : FailureOf(part.FailureCode, part.FailureMessage);
 
     /// <summary>
+    /// Why a file could not be searched, for the model.
+    /// </summary>
+    /// <remarks>
+    /// A range behind the end of the file names the last unit there is, as for a part to read.
+    /// </remarks>
+    /// <param name="search">The search which failed.</param>
+    public static Exception FailureOf(FileTextSearch search) => search is { FailureCode: FileExtractionErrorCode.RANGE_OUT_OF_BOUNDS, LastUnit: { } lastUnit }
+        ? new ArgumentException($"Argument '{FilePartArguments.FROM_ARGUMENT}' lies behind the end of the file, whose last {FileUnitNames.UnitNameOf(search.Unit)} is {lastUnit}.")
+        : FailureOf(search.FailureCode, search.FailureMessage);
+
+    /// <summary>
     /// Why a file could not be read, for the model.
     /// </summary>
     /// <remarks>

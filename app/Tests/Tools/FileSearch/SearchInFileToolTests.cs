@@ -158,7 +158,7 @@ public sealed class SearchInFileToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(LinesOf(first), Is.EqualTo(Enumerable.Range(1, SearchInFileTool.MAX_HITS)), "The 21st hit only tells where the next call goes on.");
+            Assert.That(LinesOf(first), Is.EqualTo(Enumerable.Range(1, FilePhraseSearcher.MAX_HITS)), "The 21st hit only tells where the next call goes on.");
             Assert.That(first.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo("""[{"from":1,"to":20}]"""), "Line 21 is where the next call starts.");
             Assert.That(first.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
             Assert.That(NextOf(first), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Liste.txt", ["phrases"] = """["treffer"]""", ["from"] = "21" }));
@@ -182,7 +182,7 @@ public sealed class SearchInFileToolTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ExcerptsOf(first), Has.Count.EqualTo(SearchInFileTool.MAX_HITS));
+            Assert.That(ExcerptsOf(first), Has.Count.EqualTo(FilePhraseSearcher.MAX_HITS));
             Assert.That(ExcerptsOf(first)[^1], Does.Contain("Treffer20"));
             Assert.That(first.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo("""[{"from":1,"to":1}]"""), "The next call goes on inside line 1, which this one searched in part.");
             Assert.That(NextOf(first), Is.EqualTo(new Dictionary<string, string> { ["path"] = $"{FOLDER}/Eine Zeile.txt", ["phrases"] = """["Treffer"]""", ["from"] = "1", ["skip_characters"] = "8220" }), "The next call starts in front of the 21st hit.");
@@ -199,7 +199,7 @@ public sealed class SearchInFileToolTests
     public void AHitFarInsideALongLineNamesTheCharactersInFrontOfIt()
     {
         var facts = new FileFacts("text", FileReadUnit.LINE, null, []);
-        const int NEAR = SearchInFileTool.FAR_INSIDE_UNIT_CHARACTERS;
+        const int NEAR = FilePartJson.FAR_INSIDE_UNIT_CHARACTERS;
         var hits = new[] { new FilePhraseHit(1, null, NEAR, NEAR + 9, "…nahe…", [0], NEAR), new FilePhraseHit(1, null, 48_213, 48_222, "…weit…", [0], 48_213) };
 
         var json = SearchInFileTool.DescribeResult("~/Interview ä 日本.txt", facts, ["Kündigung"], [new FilePartRange(null, 1, 1)], hits, null, []);
@@ -394,7 +394,7 @@ public sealed class SearchInFileToolTests
     {
         var context = this.Context(KnownWindow(4_000));
         var room = (await this.contextWindowRoom.MeasureAsync(context, CancellationToken.None)).Tokens!.Value;
-        var lineLength = Math.Clamp(room * FakeRuntime.CHARACTERS_PER_TOKEN * 2 / SearchInFileTool.MAX_HITS, 50, 900);
+        var lineLength = Math.Clamp(room * FakeRuntime.CHARACTERS_PER_TOKEN * 2 / FilePhraseSearcher.MAX_HITS, 50, 900);
         await this.WriteFileAsync("Groß.txt", "Treffer");
         var hits = new JsonArray([..Enumerable.Range(1, 21).Select(line => (JsonNode)Hit(line, 0, 10, $"{line:D2} Treffer {new string('x', lineLength)}", [0]))]);
         this.runtime.AnswerNextSearch(Found("text", "line", hits, new JsonArray(Searched(1, 21))));
@@ -405,7 +405,7 @@ public sealed class SearchInFileToolTests
         var lines = LinesOf(result);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(lines, Has.Count.InRange(1, SearchInFileTool.MAX_HITS - 1));
+            Assert.That(lines, Has.Count.InRange(1, FilePhraseSearcher.MAX_HITS - 1));
             Assert.That(FakeRuntime.CountTokens(result.JsonContent!.ToJsonString()), Is.LessThanOrEqualTo(room), "The result fits into the room.");
             Assert.That(NextOf(result)["from"], Is.EqualTo((lines[^1] + 1).ToString(CultureInfo.InvariantCulture)), "The next call starts at the first hit left out.");
             Assert.That(result.JsonContent!["searched"]!.ToJsonString(), Is.EqualTo(new JsonArray(Searched(1, lines[^1])).ToJsonString()), "The lines behind the last hit returned count as not searched.");
@@ -439,7 +439,7 @@ public sealed class SearchInFileToolTests
         var json = SearchInFileTool.DescribeResult("~/Seite.html", facts, ["Kündigung"], [], hits, new FilePartRequest(SkipCharacters: 1_500), []);
         var sources = SearchInFileTool.SourcesOf("~/Seite.html", "/home/user/Seite.html", facts, hits);
         var passages = SearchInFileTool.PassagesOf("~/Seite.html", "/home/user/Seite.html", facts, hits);
-        var next = SearchInFileTool.NextOf(new FileTextSearchResponse { Resume = new FileTextSearchResume { SkipCharacters = 5_000 } }, facts, new FilePartRequest());
+        var next = FilePhraseSearcher.NextOf(new FileTextSearchResponse { Resume = new FileTextSearchResume { SkipCharacters = 5_000 } }, facts, new FilePartRequest());
 
         using (Assert.EnterMultipleScope())
         {

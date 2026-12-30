@@ -5,7 +5,7 @@ using AIStudio.Tools.FileReading;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 
 /// <summary>
-/// Writes a part of a file into the result of a tool, so that the model reads the same fields whichever tool it asked.
+/// Writes a part of a file, or what a search of one found, into the result of a tool, so that the model reads the same fields whichever tool it asked.
 /// </summary>
 /// <remarks>
 /// The tool starts the result with its own fields, such as the path or the ID with which the model names the file, and
@@ -14,6 +14,15 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 /// </remarks>
 internal static class FilePartJson
 {
+    /// <summary>
+    /// How far behind the start of its line, page, slide, or row a hit may be before the result says how far.
+    /// </summary>
+    /// <remarks>
+    /// A unit can be longer than what a tool returns at once, such as a transcript or a JSON file in a single line. Its
+    /// number alone would then lead the model to the start of the unit and not to the hit.
+    /// </remarks>
+    internal const int FAR_INSIDE_UNIT_CHARACTERS = 1_000;
+
     /// <summary>
     /// Adds a part of a file: the facts about the file, the content, and where to read on.
     /// </summary>
@@ -32,6 +41,25 @@ internal static class FilePartJson
 
         AddNext(description, part.Next, nextArguments);
         AddIssues(description, part.Issues);
+    }
+
+    /// <summary>
+    /// Adds what a search found: the facts about the file, the hits, and where to search on.
+    /// </summary>
+    /// <param name="description">The result, which holds the fields of the tool so far.</param>
+    /// <param name="found">What was found, see FilePhraseSearcher.</param>
+    /// <param name="phrases">The phrases searched for, as the model passed them.</param>
+    /// <param name="nextArguments">The arguments with which the model names the file, as for AddPart.</param>
+    public static void AddHits(JsonObject description, FoundPhrases found, IReadOnlyList<string> phrases, JsonObject nextArguments)
+    {
+        AddFacts(description, found.Facts);
+        if (found.Facts.Unit.HasUnits)
+            description["searched"] = new JsonArray([..found.Searched.Select(DescribeRange)]);
+
+        description["hits"] = new JsonArray([..found.Hits.Select(hit => DescribeHit(hit, found.Facts.Unit, phrases))]);
+        nextArguments[FilePartArguments.PHRASES_ARGUMENT] = new JsonArray([..phrases.Select(phrase => JsonValue.Create(phrase))]);
+        AddNext(description, found.Next, nextArguments);
+        AddIssues(description, found.Issues);
     }
 
     private static void AddFacts(JsonObject description, FileFacts facts)
@@ -58,6 +86,31 @@ internal static class FilePartJson
 
         description[FilePartArguments.FROM_ARGUMENT] = range.From;
         description[FilePartArguments.TO_ARGUMENT] = range.To;
+        return description;
+    }
+
+    /// <summary>
+    /// Writes a hit: where it stands, with the arguments to read there, and its excerpt.
+    /// </summary>
+    private static JsonObject DescribeHit(FilePhraseHit hit, FileReadUnit unit, IReadOnlyList<string> phrases)
+    {
+        var description = new JsonObject();
+        if (hit.Sheet is { } sheet)
+            description[FilePartArguments.SHEET_ARGUMENT] = sheet;
+
+        var isInUnit = unit.HasUnits && hit.Unit is not null;
+        if (isInUnit)
+            description[FileUnitNames.UnitNameOf(unit)] = hit.Unit;
+
+        if (!isInUnit || hit.Start > FAR_INSIDE_UNIT_CHARACTERS)
+            description[FilePartArguments.SKIP_CHARACTERS_ARGUMENT] = hit.Start;
+
+        description["excerpt"] = hit.Excerpt;
+
+        // With a single phrase, every hit holds that one:
+        if (phrases.Count > 1)
+            description[FilePartArguments.PHRASES_ARGUMENT] = new JsonArray([..hit.PhraseIndexes.Select(index => JsonValue.Create(phrases[index]))]);
+
         return description;
     }
 

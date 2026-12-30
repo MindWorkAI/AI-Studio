@@ -50,6 +50,7 @@ internal sealed class DownloadedFiles : IDisposable
         this.alerts = new PromptInjectionAlertCollector(this.Address);
         this.alerts.Register();
         this.Reader = new FilePartReader(this.rustService, contextWindowRoom, NullLogger.Instance);
+        this.Searcher = new FilePhraseSearcher(this.rustService, contextWindowRoom, NullLogger.Instance);
     }
 
     public FakeRuntime Runtime { get; } = new(SUSPICIOUS_PASSAGE);
@@ -60,6 +61,8 @@ internal sealed class DownloadedFiles : IDisposable
     public string Address { get; }
 
     public FilePartReader Reader { get; }
+
+    public FilePhraseSearcher Searcher { get; }
 
     /// <summary>
     /// What the user heard about removed passages: the sources of each report.
