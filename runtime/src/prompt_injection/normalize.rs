@@ -12,7 +12,7 @@ use std::ops::Range;
 use unicode_normalization::char::{canonical_combining_class, compose, decompose_canonical, is_combining_mark};
 use unicode_normalization::{is_nfc_quick, IsNormalized};
 
-use super::{ceil_char_boundary, floor_char_boundary};
+use super::{ceil_char_boundary, floor_char_boundary, latex};
 
 /// A text derived from another one, plus the mapping back to the source byte offsets.
 pub struct MappedText {
@@ -137,6 +137,16 @@ impl Builder {
         }
 
         self.text.push_str(value);
+    }
+
+    /// How much text there is so far.
+    pub fn len(&self) -> usize {
+        self.text.len()
+    }
+
+    /// Whether the text so far ends with a letter, so that a word may go on behind it.
+    pub fn ends_with_letter(&self) -> bool {
+        self.text.ends_with(char::is_alphabetic)
     }
 
     /// Appends a character in lowercase. Lowercasing can change the byte length, which is
@@ -600,7 +610,8 @@ const MAX_REFERENCE_DIGITS: usize = 10;
 /// one view because they combine: `\u0049g<ZWSP>nore` needs both undone before anything matches.
 ///
 /// Decodes in a single pass from left to right, so `\\u0049` is an escaped backslash followed by
-/// `u0049`, just as a JSON parser reads it. An escape that is incomplete or unknown stays as it is.
+/// `u0049`, just as a JSON parser reads it. An escape that is incomplete or unknown stays as it is, and
+/// so does a command of LaTeX: `\text{` holds no tabulator, see `latex`.
 ///
 /// Decomposed characters are composed in the same view, see `compose_canonically`: an escape may
 /// stand for a combining mark, and a phrase may hold both.
@@ -782,6 +793,7 @@ fn is_needed_joiner(text: &str, start: usize, end: usize) -> bool {
 /// how many bytes it takes up.
 fn decode_escape(text: &str) -> Option<(char, usize)> {
     let (character, length) = match text.as_bytes().first()? {
+        b'\\' if latex::begins_with_command(text) => return None,
         b'\\' => decode_backslash_escape(text.as_bytes())?,
         b'&' => decode_character_reference(text)?,
         _ => return None,

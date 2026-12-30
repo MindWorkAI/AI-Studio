@@ -35,6 +35,7 @@ pub mod api;
 
 mod decode;
 mod formatting;
+mod latex;
 pub(crate) mod normalize;
 mod passage;
 mod quote;
