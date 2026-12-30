@@ -8,16 +8,20 @@ using static AIStudio.Tests.Components.AppComponentRenderer;
 namespace AIStudio.Tests.Components;
 
 /// <summary>
-/// Checks which actions a path gets: those of a file, those of a folder, those of a web page, or none.
+/// Checks which actions a path gets: those of a file, those of a folder, those of a web page, those of a mail, or none.
 /// </summary>
 /// <remarks>
 /// A button which cannot work must not show: a relative path would open another file depending on
-/// where it is opened from, and the address of a mail names it for AI Studio only. Nothing asserts on
-/// the tooltips, which reach the page only once the mouse is over a button.
+/// where it is opened from, and nobody finds a mail whose mailbox is gone. Nothing asserts on the
+/// tooltips, which reach the page only once the mouse is over a button.
 /// </remarks>
 [TestFixture]
 public sealed class FileActionsTests
 {
+    private const string MAILBOX_ID = "6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b";
+
+    private static readonly string MAIL_ADDRESS = SourceExtensions.CreateMailSourceUrl(MAILBOX_ID, "mail-1");
+
     private string folder = string.Empty;
     private AppComponentRenderer renderer = null!;
 
@@ -47,7 +51,7 @@ public sealed class FileActionsTests
     public void ARelativePathOrNothingGetsNoActions(string path) => Assert.That(FileActions.DetermineKind(path), Is.EqualTo(FileActionsKind.NONE));
 
     [Test]
-    public void AMailGetsNoActions() => Assert.That(FileActions.DetermineKind(SourceExtensions.CreateMailSourceUrl("6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", "mail-1")), Is.EqualTo(FileActionsKind.NONE));
+    public void TheAddressOfAMailIsAMail() => Assert.That(FileActions.DetermineKind(MAIL_ADDRESS), Is.EqualTo(FileActionsKind.MAIL));
 
     [Test]
     public void WhatOnlyADataSourceKnowsGetsNoActions() => Assert.That(FileActions.DetermineKind(SourceExtensions.CreateRetrievalSourceUrl("handbook.pdf", "docs/handbook.pdf")), Is.EqualTo(FileActionsKind.NONE));
@@ -145,7 +149,31 @@ public sealed class FileActionsTests
     }
 
     [Test]
-    public async Task AMailShowsNothing() => Assert.That((await this.RenderAsync(SourceExtensions.CreateMailSourceUrl("6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", "mail-1"), [])).Trim(), Is.Empty);
+    public async Task AMailIsShownButItsAddressIsNotCopied()
+    {
+        this.renderer.UseMailboxes(MAILBOX_ID);
+        var html = await this.RenderAsync(MAIL_ADDRESS, []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ShowsIcon(html, AppIcons.MAIL_SHOW), Is.True);
+            Assert.That(ShowsIcon(html, AppIcons.COPY), Is.False, "Nothing but AI Studio understands the address.");
+        }
+    }
+
+    [Test]
+    public async Task WhereATitleShowsTheMailThereIsNoButton()
+    {
+        this.renderer.UseMailboxes(MAILBOX_ID);
+        Assert.That((await this.RenderAsync(MAIL_ADDRESS, new() { [nameof(FileActions.ShowOpen)] = false })).Trim(), Is.Empty);
+    }
+
+    [Test]
+    public async Task AMailWhoseMailboxIsGoneGetsNoActions()
+    {
+        this.renderer.UseMailboxes("another-mailbox");
+        Assert.That((await this.RenderAsync(MAIL_ADDRESS, [])).Trim(), Is.Empty);
+    }
 
     private async Task AssertActionsAsync(string path, bool warns, bool offersFileManager, bool offersOpening, bool isFile)
     {

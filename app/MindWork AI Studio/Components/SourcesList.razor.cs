@@ -1,4 +1,5 @@
 using AIStudio.Dialogs;
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
@@ -91,6 +92,7 @@ public partial class SourcesList : MSGComponentBase
             foreach (var numberedSource in group.Sources)
             {
                 var document = numberedSource.Source.TryGetDocumentLocation(out var location) ? location : (SourceDocumentLocation?)null;
+                var mail = numberedSource.Source.TryGetMailLocation(out var mailLocation) && this.SettingsManager.HasMailbox(mailLocation.MailboxId) ? mailLocation : (SourceMailLocation?)null;
                 var passages = passagesBySource.GetPassagesOf(numberedSource.Source);
 
                 //
@@ -101,7 +103,7 @@ public partial class SourcesList : MSGComponentBase
                 var name = passages.Count > 0 ? passages[0].DataSourceName : string.Empty;
                 var pages = document is not null && !string.IsNullOrWhiteSpace(name) && passages.GetLocation() is { ArePages: true } pageLocation ? pageLocation : null;
 
-                entries.Add(new(numberedSource.Number, numberedSource.Source.Title, numberedSource.Source.URL, document, numberedSource.Source.HasNoLink(), passages, name, pages));
+                entries.Add(new(numberedSource.Number, numberedSource.Source.Title, numberedSource.Source.URL, document, mail, numberedSource.Source.HasNoLink(), passages, name, pages));
             }
 
             this.groups.Add(new(group.Heading, entries));
@@ -115,6 +117,8 @@ public partial class SourcesList : MSGComponentBase
     private async Task ShowPassages(SourceEntry entry) => await SourcePassagesDialog.OpenDialogAsync(this.DialogService, entry.Passages, entry.Document);
 
     private async Task OpenDocument(SourceDocumentLocation document) => await document.OpenAsync(this.RustService);
+
+    private async Task ShowMail(SourceMailLocation mail) => await MailViewerDialog.OpenDialogAsync(this.DialogService, mail.MailboxId, mail.MailId);
 
     /// <summary>
     /// Whether a page can reach the program which opens a document, see RuntimeInfoResponseExtensions.
@@ -156,9 +160,10 @@ public partial class SourcesList : MSGComponentBase
     /// <param name="Title">The title of the source.</param>
     /// <param name="Link">The address of the source, which a web source is opened by.</param>
     /// <param name="Document">The document the source names, or null when it names none.</param>
-    /// <param name="HasNoLink">Whether nothing can open the source by its address, e.g., a mail, so that it is shown as text.</param>
+    /// <param name="Mail">The mail the source names, or null when it names none, or its mailbox is no longer there.</param>
+    /// <param name="HasNoLink">Whether no browser can open the source by its address, so that it is shown as text unless AI Studio opens it itself.</param>
     /// <param name="Passages">The passages the AI received from the source; empty when it received none, or the chat is older than these.</param>
     /// <param name="Name">The name of the source without its location, or empty when it has no passages.</param>
     /// <param name="Location">The pages of the passages in the document, each to be opened on its own, or null when there are none.</param>
-    private readonly record struct SourceEntry(int Number, string Title, string Link, SourceDocumentLocation? Document, bool HasNoLink, IReadOnlyList<SourcePassage> Passages, string Name, PassageLocation? Location);
+    private readonly record struct SourceEntry(int Number, string Title, string Link, SourceDocumentLocation? Document, SourceMailLocation? Mail, bool HasNoLink, IReadOnlyList<SourcePassage> Passages, string Name, PassageLocation? Location);
 }

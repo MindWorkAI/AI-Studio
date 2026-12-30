@@ -5,6 +5,7 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools;
 using AIStudio.Tools;
+using AIStudio.Tools.Databases;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
@@ -43,6 +44,7 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton(MessageBus.INSTANCE)
             .AddSingleton<CircuitStateService>()
             .AddSingleton<AIGeneratedContentDisclosureService>()
+            .AddSingleton<DatabaseClientProvider>()
             .AddSingleton<IJSRuntime, NoBrowser>()
             .AddSingleton<NavigationManager, NoNavigation>()
             .AddMudServices(configuration => configuration.PopoverOptions.CheckForPopoverProvider = false)
@@ -56,6 +58,16 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     /// The settings the components read, in US English.
     /// </summary>
     public SettingsManager Settings { get; }
+
+    /// <summary>
+    /// Switches the previews of the mailboxes on, and leaves only the given mailboxes in the settings.
+    /// </summary>
+    /// <param name="mailboxIds">The ids of the mailboxes.</param>
+    public void UseMailboxes(params string[] mailboxIds)
+    {
+        this.Settings.ConfigurationData.App.EnabledPreviewFeatures = [PreviewFeatures.PRE_RAG_2024, PreviewFeatures.PRE_MAILBOXES_2026];
+        this.Settings.ConfigurationData.Mailboxes = [..mailboxIds.Select(mailboxId => new DataSourceMailbox { Id = mailboxId })];
+    }
 
     /// <summary>
     /// Renders a component once.

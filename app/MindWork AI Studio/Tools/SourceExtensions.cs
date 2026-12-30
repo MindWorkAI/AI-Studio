@@ -20,13 +20,39 @@ public static partial class SourceExtensions
     /// </summary>
     /// <remarks>
     /// Unique per mail, since the sources of a chat are told apart by their address, see
-    /// MergeSources. No browser and no program can open it; the list of sources shows such a
-    /// source as text, see IsMailSource.
+    /// MergeSources. No browser and no other program can open it. AI Studio itself shows the
+    /// mail, see TryReadMailSourceUrl.
     /// </remarks>
     /// <param name="mailboxId">The id of the mailbox.</param>
     /// <param name="mailId">The id of the mail.</param>
     /// <returns>The address.</returns>
     public static string CreateMailSourceUrl(string mailboxId, string mailId) => $"{MAIL_SOURCE_SCHEME}://{mailboxId}/{mailId}";
+
+    /// <summary>
+    /// Reads which mail an address names, see CreateMailSourceUrl.
+    /// </summary>
+    /// <remarks>
+    /// Uri would write the id of the mailbox in lower case, as the name of a server, and the
+    /// settings would no longer know it.
+    /// </remarks>
+    /// <param name="address">The address.</param>
+    /// <param name="location">The mail, or the default when the address names none.</param>
+    /// <returns>Whether the address names a mail.</returns>
+    public static bool TryReadMailSourceUrl(string address, out SourceMailLocation location)
+    {
+        location = default;
+        const string PREFIX = $"{MAIL_SOURCE_SCHEME}://";
+
+        var trimmedAddress = address.Trim();
+        if (!trimmedAddress.StartsWith(PREFIX, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (trimmedAddress[PREFIX.Length..].Split('/') is not [{ Length: > 0 } mailboxId, { Length: > 0 } mailId])
+            return false;
+
+        location = new(mailboxId, mailId);
+        return true;
+    }
 
     /// <summary>
     /// The address of the source a file on this computer leaves in a chat, e.g., a file a search found.
@@ -49,13 +75,20 @@ public static partial class SourceExtensions
         /// <summary>
         /// Whether a source names a mail in one of the mailboxes of the user.
         /// </summary>
-        /// <returns>True for a mail, which nothing can open by its address.</returns>
+        /// <returns>True for a mail, which only AI Studio can show by its address.</returns>
         public bool IsMailSource() =>
             Uri.TryCreate(source.URL.Trim(), UriKind.Absolute, out var address) && address.Scheme.Equals(MAIL_SOURCE_SCHEME, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
-        /// Whether nothing can open a source by its address: a mail, or the passage of a data source
-        /// whose path names nothing to open, see CreateRetrievalSourceUrl.
+        /// Reads which mail a source names.
+        /// </summary>
+        /// <param name="location">The mail, or the default when the source names none.</param>
+        /// <returns>Whether the source names a mail.</returns>
+        public bool TryGetMailLocation(out SourceMailLocation location) => TryReadMailSourceUrl(source.URL, out location);
+
+        /// <summary>
+        /// Whether no browser and no other program can open a source by its address: a mail, or the
+        /// passage of a data source whose path names nothing to open, see CreateRetrievalSourceUrl.
         /// </summary>
         /// <returns>True for a source which is named as text, without a link.</returns>
         public bool HasNoLink() =>
@@ -110,8 +143,7 @@ public static partial class SourceExtensions
     /// <remarks>
     /// Made from the name and the path the data source gave, so that the passages of one document
     /// gather under one source, see MergeSources. The host is the same for all of them, since the
-    /// identity of an address writes its host in lower case. Like the address of a mail, nothing can
-    /// open it, see HasNoLink.
+    /// identity of an address writes its host in lower case. Nothing can open it, see HasNoLink.
     /// </remarks>
     /// <param name="name">The name of the content, e.g., the document.</param>
     /// <param name="path">The path the data source gave, which may be empty.</param>

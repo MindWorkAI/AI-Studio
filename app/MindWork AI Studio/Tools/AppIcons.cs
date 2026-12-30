@@ -791,6 +791,9 @@ public static class AppIcons
     /// <summary>Stands for the tool that searches the mails of the user's mailboxes.</summary>
     public const string MAIL_SEARCH = LucideIcons.MAIL_SEARCH;
 
+    /// <summary>Shows a mail from the user's mailboxes.</summary>
+    public const string MAIL_SHOW = LucideIcons.MAIL_OPEN;
+
     /// <summary>Lets you pick items by hand, such as the available data sources.</summary>
     public const string MANUAL_SELECTION = LucideIcons.MOUSE_POINTER_CLICK;
 

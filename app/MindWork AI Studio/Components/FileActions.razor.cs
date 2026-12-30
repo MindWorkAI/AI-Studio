@@ -1,3 +1,4 @@
+using AIStudio.Dialogs;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
@@ -7,8 +8,8 @@ using Microsoft.AspNetCore.Components;
 namespace AIStudio.Components;
 
 /// <summary>
-/// What the user can do with a file, a folder, or a web page which a place in the app names: copy
-/// its path, find it in the file manager, open it, at a page where there is one.
+/// What the user can do with a file, a folder, a web page, or a mail which a place in the app names:
+/// copy its path, find it in the file manager, open it, at a page where there is one.
 /// </summary>
 /// <remarks>
 /// Every place which names a file or a folder offers the same buttons the same way, which is why
@@ -25,11 +26,12 @@ namespace AIStudio.Components;
 /// until the timeout of the share, and a table may ask for a hundred files at once. On the threads
 /// of the pool, they would hold up the whole app meanwhile.<br/><br/>
 ///
-/// A web page is copied and opened in the browser. Anything else, such as a mail, which only
-/// AI Studio can find by its address, or a relative path, gets no buttons at all.<br/><br/>
+/// A web page is copied and opened in the browser. A mail is shown in AI Studio, as long as its
+/// mailbox is there. Its address is not copied, since nothing else understands it. Anything else,
+/// such as a relative path, gets no buttons at all.<br/><br/>
 ///
-/// Every place which opens a file names it the same way, see GetOpenTooltip, also where a title
-/// opens it instead of a button.
+/// Every place which opens a file names it the same way, see GetOpenTooltip, and so does every place
+/// which shows a mail, see ShowMailTooltip, also where a title opens it instead of a button.
 /// </remarks>
 public partial class FileActions : MSGComponentBase
 {
@@ -38,7 +40,7 @@ public partial class FileActions : MSGComponentBase
     private new static string TA(string fallbackEN) => I18N.I.TA(fallbackEN, typeof(FileActions).Namespace, nameof(FileActions));
 
     /// <summary>
-    /// The path of the file or the folder, or the address of the web page.
+    /// The path of the file or the folder, or the address of the web page or the mail.
     /// </summary>
     [Parameter]
     public string Path { get; set; } = string.Empty;
@@ -81,7 +83,15 @@ public partial class FileActions : MSGComponentBase
     [Inject]
     private RuntimeInfoResponse RuntimeInfo { get; init; }
 
+    [Inject]
+    private IDialogService DialogService { get; init; } = null!;
+
     private FileActionsKind kind;
+
+    /// <summary>
+    /// The mail which the path names, or the default when it names none.
+    /// </summary>
+    private SourceMailLocation mail;
 
     /// <summary>
     /// The path which was looked up last, so that a render with the same path does not ask again.
@@ -129,11 +139,17 @@ public partial class FileActions : MSGComponentBase
         _ => TA("Open the file in the program your system uses for it"),
     };
 
+    /// <summary>
+    /// The tooltip of showing a mail.
+    /// </summary>
+    internal static string ShowMailTooltip => TB("Show this mail");
+
     #region Overrides of ComponentBase
 
     protected override async Task OnParametersSetAsync()
     {
         this.kind = DetermineKind(this.Path);
+        this.mail = SourceExtensions.TryReadMailSourceUrl(this.Path, out var mailLocation) ? mailLocation : default;
         if (this.kind is FileActionsKind.PATH && !string.Equals(this.checkedPath, this.Path, StringComparison.Ordinal))
         {
             var path = this.Path;
@@ -156,7 +172,7 @@ public partial class FileActions : MSGComponentBase
     #endregion
 
     /// <summary>
-    /// Tells a web page from a path on this computer by its text.
+    /// Tells a web page and a mail from a path on this computer by its text.
     /// </summary>
     /// <remarks>
     /// Only an absolute path counts: a relative one would name another file depending on where it is
@@ -170,6 +186,9 @@ public partial class FileActions : MSGComponentBase
         if (Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
             return FileActionsKind.WEB_PAGE;
 
+        if (SourceExtensions.TryReadMailSourceUrl(path, out _))
+            return FileActionsKind.MAIL;
+
         return System.IO.Path.IsPathRooted(path) && (uri is null || uri.IsFile)
             ? FileActionsKind.PATH
             : FileActionsKind.NONE;
@@ -180,4 +199,6 @@ public partial class FileActions : MSGComponentBase
     private async Task ShowInFileManager() => await this.RustService.ShowInFileManagerAsync(this.Path);
 
     private async Task Open() => await new SourceDocumentLocation(this.Path, this.PageNumber).OpenAsync(this.RustService);
+
+    private async Task ShowMail() => await MailViewerDialog.OpenDialogAsync(this.DialogService, this.mail.MailboxId, this.mail.MailId);
 }

@@ -61,9 +61,17 @@
                                 </MudLink>
                             </MudTooltip>
                         }
+                        else if (entry.Mail is { } mail)
+                        {
+                            <MudTooltip Text="@FileActions.ShowMailTooltip" Placement="Placement.Top" RootClass="d-inline" ShowOnFocus="@false">
+                                <MudLink Typo="Typo.body1" OnClick="@(() => this.ShowMail(mail))">
+                                    @entry.Title
+                                </MudLink>
+                            </MudTooltip>
+                        }
                         else if (entry.HasNoLink)
                         {
-                            @* Nothing opens a mail by its address yet, nor what only a data source knows, so a link would lead nowhere. *@
+                            @* Nothing opens what only a data source knows, nor a mail whose mailbox is gone, so a link would lead nowhere. *@
                             <MudText Typo="Typo.body1" Inline="true">
                                 @entry.Title
                             </MudText>
@@ -81,8 +89,8 @@
                        for them; above a button at the edge, they would be pushed around and cover the
                        row above. They show on hover only: the focus comes back to the button when the
                        dialog closes, or the file manager does, and a tooltip shown on focus would then
-                       stay until the user clicks somewhere else. The title opens the file or the page,
-                       so the actions only copy and find it; a mail gets none, see FileActions. *@
+                       stay until the user clicks somewhere else. The title opens the file, the page, or
+                       the mail, so the actions only copy and find it; for a mail, there are none. *@
                     <div class="source-entry-actions">
                         <FileActions Path="@(entry.Document?.Path ?? entry.Link)" ShowOpen="@false" TooltipPlacement="Placement.Left" OnExistenceChecked="@(exists => this.NoteExistence(entry, exists))"/>
 

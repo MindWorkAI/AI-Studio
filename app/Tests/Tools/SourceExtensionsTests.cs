@@ -260,8 +260,34 @@ public sealed class SourceExtensionsTests
             Assert.That(mail.IsMailSource(), Is.True);
             Assert.That(mail.TryGetDocumentLocation(out _), Is.False, "A mail is no file a program could open.");
             Assert.That(webPage.IsMailSource(), Is.False, "What decides is the scheme, not a word somewhere in the address.");
+            Assert.That(webPage.TryGetMailLocation(out _), Is.False);
         }
     }
+
+    /// <remarks>
+    /// An organization may write the id of a mailbox in upper case.
+    /// </remarks>
+    [TestCase("9e4b2c7a-1d3f-4a8e-b6c5-2f0d7e1b3a64")]
+    [TestCase("9E4B2C7A-1D3F-4A8E-B6C5-2F0D7E1B3A64")]
+    public void TheAddressOfAMailLeadsBackToIt(string mailboxId)
+    {
+        ISource mail = new Source("Mail: Übersicht 日本 — Alice, 2026-09-10", SourceExtensions.CreateMailSourceUrl(mailboxId, "5e2a9c1f-7b3d-4f8e-a6c4-1d9b0e7f3a52"), SourceOrigin.TOOL);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mail.TryGetMailLocation(out var location), Is.True);
+            Assert.That(location, Is.EqualTo(new SourceMailLocation(mailboxId, "5e2a9c1f-7b3d-4f8e-a6c4-1d9b0e7f3a52")));
+        }
+    }
+
+    [TestCase("")]
+    [TestCase("mailbox://")]
+    [TestCase("mailbox://9e4b2c7a")]
+    [TestCase("mailbox:///5e2a9c1f")]
+    [TestCase("mailbox://9e4b2c7a/")]
+    [TestCase("mailbox://9e4b2c7a/5e2a9c1f/more")]
+    [TestCase("mailto:alice@example.org")]
+    public void AnIncompleteAddressNamesNoMail(string address) => Assert.That(SourceExtensions.TryReadMailSourceUrl(address, out _), Is.False);
 
     [Test]
     public void WhatOnlyADataSourceKnowsIsNamedWithoutALink()
