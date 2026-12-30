@@ -83,6 +83,51 @@ public sealed class PathToolsTests
         Assert.That(PathTools.FindNearestExistingPath(path), Is.Null, "A backup from another computer must not make the dialog open at a folder which happens to exist here.");
     }
 
+    /// <summary>
+    /// The last two names are the same word, once as one character and once decomposed, as file names from macOS may come.
+    /// </summary>
+    [TestCase("report.pdf")]
+    [TestCase("Übersicht 日本.pdf")]
+    [TestCase("M\u00E4rz.pdf")]
+    [TestCase("Ma\u0308rz.pdf")]
+    public void AFileIsFoundAtItsPath(string name)
+    {
+        var path = Path.Combine(this.testRoot, name);
+        File.WriteAllText(path, "report");
+
+        Assert.That(PathTools.FindTarget(path), Is.EqualTo(PathTarget.FILE));
+    }
+
+    [Test]
+    public void AFolderIsFoundWithAndWithoutItsTrailingSeparator()
+    {
+        var path = Directory.CreateDirectory(Path.Combine(this.testRoot, "Übersicht 日本")).FullName;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PathTools.FindTarget(path), Is.EqualTo(PathTarget.FOLDER));
+            Assert.That(PathTools.FindTarget(path + Path.DirectorySeparatorChar), Is.EqualTo(PathTarget.FOLDER));
+        }
+    }
+
+    [Test]
+    public void AMissingFileOrFolderLeavesItsFolderBehind()
+    {
+        var path = Path.Combine(this.testRoot, "Ma\u0308rz");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PathTools.FindTarget(path), Is.EqualTo(PathTarget.MISSING_IN_FOLDER));
+            Assert.That(PathTools.FindTarget(path + Path.DirectorySeparatorChar), Is.EqualTo(PathTarget.MISSING_IN_FOLDER));
+        }
+    }
+
+    /// <summary>
+    /// Only the folder it was in counts, since the runtime shows that one or nothing.
+    /// </summary>
+    [Test]
+    public void AMissingFileWhoseFolderIsMissingAsWellIsMissing() => Assert.That(PathTools.FindTarget(Path.Combine(this.testRoot, "gelöscht", "report.pdf")), Is.EqualTo(PathTarget.MISSING));
+
     [TestCase("Dokumente/Rechnungen")]
     [TestCase(@"Dokumente\Rechnungen")]
     [TestCase("Dokumente//Rechnungen/")]

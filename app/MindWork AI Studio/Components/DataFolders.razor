@@ -16,25 +16,7 @@
 
 @foreach (var location in LOCATIONS)
 {
-    var folder = FolderPath(location);
-    <MudText Typo="Typo.h4">
-        @this.FolderName(location)
-    </MudText>
-    <MudList T="string" Class="mb-3">
-        <MudListItem T="string" Icon="@AppIcons.FOLDER">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1" Style="width: 100%; min-width: 0;">
-                <MudLink OnClick="@(() => this.CopyPath(folder))" Style="min-width: 0; overflow-wrap: anywhere;">
-                    @folder
-                </MudLink>
-                <MudTooltip Text="@TA("Open in your file manager")">
-                    <MudIconButton Icon="@AppIcons.FOLDER_OPEN"
-                                   Size="Size.Medium"
-                                   Disabled="@string.IsNullOrWhiteSpace(folder)"
-                                   OnClick="@(() => this.OpenInFileManager(folder))"/>
-                </MudTooltip>
-            </MudStack>
-        </MudListItem>
-    </MudList>
+    <PathLocation Title="@this.FolderName(location)" Path="@FolderPath(location)"/>
 }
 
 @if (IsDataFolderInsideConfigFolder)

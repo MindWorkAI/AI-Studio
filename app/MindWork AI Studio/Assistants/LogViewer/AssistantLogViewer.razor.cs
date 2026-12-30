@@ -214,36 +214,7 @@ public partial class AssistantLogViewer : MSGComponentBase
         await this.RefreshLogAsync();
     }
 
-    private async Task OpenCurrentLogInFileManager()
-    {
-        var path = this.CurrentLogPath;
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            await this.MessageBus.SendWarning(new(AppIcons.FOLDER_OPEN, T("The log file path is not available yet.")));
-            return;
-        }
-
-        OpenPathResponse response;
-        try
-        {
-            response = await this.RustService.TryOpenPathInRuntimeFileManager(path);
-        }
-        catch (Exception e)
-        {
-            this.Logger.LogWarning(e, "Could not open the log file location in the file manager.");
-            await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, T("Could not open the log file location.")));
-            return;
-        }
-
-        if (response.Success)
-        {
-            await this.MessageBus.SendSuccess(new(AppIcons.FOLDER_OPEN, T("Opened the log file location.")));
-            return;
-        }
-
-        var issue = string.IsNullOrWhiteSpace(response.Issue) ? T("Unknown error") : response.Issue;
-        await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, string.Format(T("Could not open the log file location: {0}"), issue)));
-    }
+    private async Task OpenCurrentLogInFileManager() => await this.RustService.ShowInFileManagerAsync(this.CurrentLogPath);
 
     private void ClearFilters()
     {

@@ -35,5 +35,5 @@ public partial class FileDialogTitle : MSGComponentBase
     /// <summary>
     /// Whether the path is the address of a web page, which this title then opens in the browser.
     /// </summary>
-    private bool OpensWebPages => FileActions.DetermineKind(this.Path) is FileActions.FileActionsKind.WEB_PAGE;
+    private bool OpensWebPages => FileActions.DetermineKind(this.Path) is FileActionsKind.WEB_PAGE;
 }

@@ -9,12 +9,7 @@
             <MudLink OnClick="@this.CopyPath" Style="min-width: 0; overflow-wrap: anywhere;">
                 @this.Path
             </MudLink>
-            <MudTooltip Text="@T("Open in folder")">
-                <MudIconButton Icon="@AppIcons.FOLDER_OPEN"
-                               Size="Size.Medium"
-                               Disabled="@string.IsNullOrWhiteSpace(this.Path)"
-                               OnClick="@this.OpenInFileManager"/>
-            </MudTooltip>
+            <FileActions Path="@this.Path" ShowCopy="@false" ShowOpen="@false" TooltipPlacement="Placement.Left"/>
         </MudStack>
     </MudListItem>
 </MudList>

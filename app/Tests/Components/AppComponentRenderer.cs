@@ -43,6 +43,7 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<CircuitStateService>()
             .AddSingleton<AIGeneratedContentDisclosureService>()
             .AddSingleton<IJSRuntime, NoBrowser>()
+            .AddSingleton<NavigationManager, NoNavigation>()
             .AddMudServices(configuration => configuration.PopoverOptions.CheckForPopoverProvider = false)
             .BuildServiceProvider();
 
@@ -70,6 +71,11 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     /// </summary>
     public static string TextOf(string html) => WhiteSpace().Replace(WebUtility.HtmlDecode(Tags().Replace(html, " ")), " ").Trim();
 
+    /// <summary>
+    /// Whether an HTML text shows an icon. The icons are glyphs of a font, named 'lucide/' and the glyph, and the HTML holds only the glyph.
+    /// </summary>
+    public static bool ShowsIcon(string html, string icon) => TextOf(html).Contains(icon[(icon.IndexOf('/') + 1)..], StringComparison.Ordinal);
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
@@ -93,5 +99,13 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => throw new NotSupportedException("The tests have no browser.");
 
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => this.InvokeAsync<TValue>(identifier, args);
+    }
+
+    /// <summary>
+    /// Stands in for the navigation, which the list items of MudBlazor ask for, also those without a link. The tests stay on one page.
+    /// </summary>
+    private sealed class NoNavigation : NavigationManager
+    {
+        public NoNavigation() => this.Initialize("https://localhost/", "https://localhost/");
     }
 }
