@@ -93,7 +93,7 @@ public static class SourcePassageExtensions
         /// </summary>
         /// <remarks>
         /// Listed and named like the passage of a web page, see ToWebPagePassage. A mail has no path:
-        /// its address names it for AI Studio only, so there is nothing to copy or to open.
+        /// its address names it for AI Studio only, which shows the mail by the address of its source.
         /// </remarks>
         /// <param name="content">What the model received of the mail, filtered for prompt injections.</param>
         /// <returns>The passage of the mail.</returns>

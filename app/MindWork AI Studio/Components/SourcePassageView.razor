@@ -31,7 +31,7 @@ else
         <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small" Class="mb-2"/>
     }
 
-    <ContentViewer Text="@this.text" MaxHeight="@this.MaxHeight">
+    <ContentViewer IsMail="@(this.Passage.Type is RetrievalContentType.TEXT_EMAIL)" Text="@this.text" MaxHeight="@this.MaxHeight">
         <Toolbar>
             @* The heading takes the free width, so the button stands right, next to the views. The
                title of the dialog warns about a file which is no longer at its place. *@

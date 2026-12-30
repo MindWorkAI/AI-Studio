@@ -1,0 +1,6 @@
+@* Inline rather than the usual inline block, so that a long link wraps like the text around it. *@
+<MudTooltip Text="@this.ShortAddress" Placement="Placement.Top" RootClass="d-inline" ShowOnFocus="@false">
+    <MudLink Typo="Typo.inherit" OnClick="@this.AskAsync">
+        @this.ChildContent
+    </MudLink>
+</MudTooltip>

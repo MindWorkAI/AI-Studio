@@ -1,3 +1,4 @@
+@using AIStudio.Tools.Mail
 @using AIStudio.Tools.RAG
 @inherits MSGComponentBase
 
@@ -61,9 +62,17 @@
                                 </MudLink>
                             </MudTooltip>
                         }
+                        else if (entry.Mail is { } mail)
+                        {
+                            <MudTooltip Text="@FileActions.ShowMailTooltip" Placement="Placement.Top" RootClass="d-inline" ShowOnFocus="@false">
+                                <MudLink Typo="Typo.body1" OnClick="@(() => this.ShowMail(mail))">
+                                    @entry.Title
+                                </MudLink>
+                            </MudTooltip>
+                        }
                         else if (entry.HasNoLink)
                         {
-                            @* Nothing opens a mail by its address yet, nor what only a data source knows, so a link would lead nowhere. *@
+                            @* Nothing opens what only a data source knows, nor a mail whose mailbox is gone, so a link would lead nowhere. *@
                             <MudText Typo="Typo.body1" Inline="true">
                                 @entry.Title
                             </MudText>
@@ -74,6 +83,23 @@
                                 @entry.Title
                             </MudLink>
                         }
+
+                        @if (entry.Mail is { } markedMail && this.mailMarkings.TryGetValue(markedMail, out var marking))
+                        {
+                            @if (marking.Importance is not MailImportance.NORMAL)
+                            {
+                                <MudTooltip Text="@marking.Importance.Label" Placement="Placement.Top" RootClass="d-inline">
+                                    <MudIcon Icon="@marking.Importance.Icon" Color="@marking.Importance.Color" Size="Size.Small" Class="source-entry-marking"/>
+                                </MudTooltip>
+                            }
+
+                            @if (marking.EncryptionKind is not MailEncryptionKind.NONE)
+                            {
+                                <MudTooltip Text="@marking.EncryptionKind.Label" Placement="Placement.Top" RootClass="d-inline">
+                                    <MudIcon Icon="@AppIcons.MAIL_ENCRYPTED" Size="Size.Small" Class="source-entry-marking"/>
+                                </MudTooltip>
+                            }
+                        }
                     </div>
 
                     @* The passages come last, so their button lines up at the right edge also where a
@@ -81,8 +107,8 @@
                        for them; above a button at the edge, they would be pushed around and cover the
                        row above. They show on hover only: the focus comes back to the button when the
                        dialog closes, or the file manager does, and a tooltip shown on focus would then
-                       stay until the user clicks somewhere else. The title opens the file or the page,
-                       so the actions only copy and find it; a mail gets none, see FileActions. *@
+                       stay until the user clicks somewhere else. The title opens the file, the page, or
+                       the mail, so the actions only copy and find it; for a mail, there are none. *@
                     <div class="source-entry-actions">
                         <FileActions Path="@(entry.Document?.Path ?? entry.Link)" ShowOpen="@false" TooltipPlacement="Placement.Left" OnExistenceChecked="@(exists => this.NoteExistence(entry, exists))"/>
 

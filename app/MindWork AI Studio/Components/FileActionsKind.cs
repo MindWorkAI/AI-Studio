@@ -6,7 +6,7 @@ namespace AIStudio.Components;
 internal enum FileActionsKind
 {
     /// <summary>
-    /// Nothing the user could go to from here, such as a relative path or a mail.
+    /// Nothing the user could go to from here, such as a relative path.
     /// </summary>
     NONE,
 
@@ -19,4 +19,9 @@ internal enum FileActionsKind
     /// The address of a web page.
     /// </summary>
     WEB_PAGE,
+
+    /// <summary>
+    /// The address of a mail in one of the mailboxes of the user, see SourceExtensions.CreateMailSourceUrl.
+    /// </summary>
+    MAIL,
 }

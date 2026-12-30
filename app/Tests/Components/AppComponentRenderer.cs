@@ -5,6 +5,8 @@ using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools;
 using AIStudio.Tools;
+using AIStudio.Tools.Databases;
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 
@@ -14,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 
+using MudBlazor;
 using MudBlazor.Services;
 
 namespace AIStudio.Tests.Components;
@@ -24,11 +27,14 @@ namespace AIStudio.Tests.Components;
 internal sealed partial class AppComponentRenderer : IAsyncDisposable
 {
     private readonly FakeRuntime runtime = new(string.Empty);
+    private readonly ComponentRecorder recorder = new();
     private readonly RustService rustService;
     private readonly ServiceProvider services;
     private readonly HtmlRenderer renderer;
 
-    public AppComponentRenderer()
+    /// <param name="webImages">Loads the images of mails from the web, or null for the one of the app, which refuses the server of a test.</param>
+    /// <param name="mailMarkings">Reads how mails are marked, or null for the one of the app, which finds no index in a test.</param>
+    public AppComponentRenderer(MailWebImages? webImages = null, MailMarkingReader? mailMarkings = null)
     {
         this.rustService = new RustService(this.runtime);
         this.Settings = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
@@ -42,9 +48,14 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton(MessageBus.INSTANCE)
             .AddSingleton<CircuitStateService>()
             .AddSingleton<AIGeneratedContentDisclosureService>()
+            .AddSingleton<DatabaseClientProvider>()
+            .AddSingleton(provider => mailMarkings ?? new MailMarkingReader(provider.GetRequiredService<DatabaseClientProvider>()))
+            .AddSingleton(webImages ?? new MailWebImages(new HTMLParser(), NullLogger<MailWebImages>.Instance))
             .AddSingleton<IJSRuntime, NoBrowser>()
             .AddSingleton<NavigationManager, NoNavigation>()
+            .AddSingleton<IComponentActivator>(this.recorder)
             .AddMudServices(configuration => configuration.PopoverOptions.CheckForPopoverProvider = false)
+            .AddMudMarkdownServices()
             .BuildServiceProvider();
 
         this.renderer = new HtmlRenderer(this.services, NullLoggerFactory.Instance);
@@ -56,15 +67,40 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     public SettingsManager Settings { get; }
 
     /// <summary>
+    /// Switches the previews of the mailboxes on, and leaves only the given mailboxes in the settings.
+    /// </summary>
+    /// <param name="mailboxIds">The ids of the mailboxes.</param>
+    public void UseMailboxes(params string[] mailboxIds)
+    {
+        this.Settings.ConfigurationData.App.EnabledPreviewFeatures = [PreviewFeatures.PRE_RAG_2024, PreviewFeatures.PRE_MAILBOXES_2026];
+        this.Settings.ConfigurationData.Mailboxes = [..mailboxIds.Select(mailboxId => new DataSourceMailbox { Id = mailboxId })];
+    }
+
+    /// <summary>
     /// Renders a component once.
     /// </summary>
     /// <param name="parameters">The parameters of the component, by their name.</param>
     /// <returns>The HTML of the component.</returns>
-    public Task<string> RenderAsync<TComponent>(Dictionary<string, object?> parameters) where TComponent : IComponent => this.renderer.Dispatcher.InvokeAsync(async () =>
+    public Task<string> RenderAsync<TComponent>(Dictionary<string, object?> parameters) where TComponent : IComponent => this.RenderAsync<TComponent>(parameters, static () => Task.CompletedTask);
+
+    /// <summary>
+    /// Renders a component, and once more after the user did something with it.
+    /// </summary>
+    /// <param name="parameters">The parameters of the component, by their name.</param>
+    /// <param name="useAsync">What the user does. It raises the events of the components found with Find, e.g., those of a switch.</param>
+    /// <returns>The HTML of the component afterward.</returns>
+    public Task<string> RenderAsync<TComponent>(Dictionary<string, object?> parameters, Func<Task> useAsync) where TComponent : IComponent => this.renderer.Dispatcher.InvokeAsync(async () =>
     {
+        this.recorder.Components.Clear();
         var output = await this.renderer.RenderComponentAsync<TComponent>(ParameterView.FromDictionary(parameters));
+        await useAsync();
         return output.ToHtmlString();
     });
+
+    /// <summary>
+    /// Finds the components of a type which the component rendered last is made of, in the order they appeared.
+    /// </summary>
+    public IReadOnlyList<TComponent> Find<TComponent>() where TComponent : IComponent => this.recorder.Components.OfType<TComponent>().ToList();
 
     /// <summary>
     /// The words of an HTML text as the user reads them, each run of white space as one space.
@@ -90,6 +126,21 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhiteSpace();
+
+    /// <summary>
+    /// Creates the components the way Blazor does without it, and remembers them.
+    /// </summary>
+    private sealed class ComponentRecorder : IComponentActivator
+    {
+        public List<IComponent> Components { get; } = [];
+
+        public IComponent CreateInstance(Type componentType)
+        {
+            var component = (IComponent)Activator.CreateInstance(componentType)!;
+            this.Components.Add(component);
+            return component;
+        }
+    }
 
     /// <summary>
     /// Stands in for the browser, which the services of MudBlazor ask for. Rendering alone calls no JavaScript.

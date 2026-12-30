@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace AIStudio.Tests.Tools.Mail;
 
@@ -12,8 +13,10 @@ namespace AIStudio.Tests.Tools.Mail;
 /// the servers, since each sync connects anew.
 /// </remarks>
 /// <param name="capabilities">What its server offers, separated by spaces. LIST-STATUS and CONDSTORE decide what it tells about the folders.</param>
-internal sealed class ScriptedMailbox(string capabilities)
+internal sealed partial class ScriptedMailbox(string capabilities)
 {
+    private const string NO_SUCH_FOLDER = "NO [NONEXISTENT] No such folder";
+
     // Replaced as a whole, since a server may read it on another thread:
     private volatile IReadOnlyList<ScriptedMailFolder> folders = [];
 
@@ -53,10 +56,13 @@ internal sealed class ScriptedMailbox(string capabilities)
             .SelectMany(folder => command.Contains("STATUS (", StringComparison.Ordinal) ? [List(folder), folder.Status(this.tracksChanges)] : new[] { List(folder) })
             .ToList());
 
-        server.Answer("STATUS ", command => [this.Find(command).Status(this.tracksChanges)]);
+        server.Answer("STATUS ", command => [this.Find(command)?.Status(this.tracksChanges) ?? NO_SUCH_FOLDER]);
         server.Answer("EXAMINE ", command =>
         {
             openFolder = this.Find(command);
+            if (openFolder is null)
+                return [NO_SUCH_FOLDER];
+
             if (openFolder == folderToWaitFor && beforeOpening is { } action)
             {
                 beforeOpening = null;
@@ -78,7 +84,7 @@ internal sealed class ScriptedMailbox(string capabilities)
 
     private static string List(ScriptedMailFolder folder) => $"""* LIST ({folder.Attributes}) "/" {folder.Name}""";
 
-    private ScriptedMailFolder Find(string command) => this.folders.Single(folder => folder.Name == command.Split(' ')[1].Trim('"'));
+    private ScriptedMailFolder? Find(string command) => this.folders.SingleOrDefault(folder => folder.Name == command.Split(' ')[1].Trim('"'));
 
     private static bool IsAskedFor(long uid, string uidSet) => uidSet.Split(',')
         .Select(range => range.Split(':').Select(bound => long.Parse(bound, CultureInfo.InvariantCulture)).ToList())
@@ -97,15 +103,25 @@ internal sealed class ScriptedMailbox(string capabilities)
             yield return $"RFC822.SIZE {mail.Headers.Length + mail.Body.Length}";
 
         if (command.Contains("BODYSTRUCTURE", StringComparison.Ordinal))
-            yield return $"""BODYSTRUCTURE ("TEXT" "PLAIN" ("CHARSET" "us-ascii") NIL NIL "7BIT" {mail.Body.Length} 1 NIL NIL NIL NIL)""";
+            yield return $"BODYSTRUCTURE {mail.Structure}";
 
-        if (command.Contains("BODY.PEEK[HEADER]", StringComparison.Ordinal))
-            yield return $"BODY[HEADER] {Literal(mail.Headers)}";
+        // For a mail which consists of its text alone, the client asks for the empty section, i.e., the whole mail:
+        foreach (var request in SectionRequest().Matches(command).Cast<Match>())
+        {
+            var content = mail.GetSection(request.Groups["section"].Value);
+            var name = $"BODY[{request.Groups["section"].Value}]";
+            if (request.Groups["offset"] is { Success: true, Value: var offset })
+            {
+                name += $"<{offset}>";
+                content = new string(content.Skip(int.Parse(offset, CultureInfo.InvariantCulture)).Take(int.Parse(request.Groups["length"].Value, CultureInfo.InvariantCulture)).ToArray());
+            }
 
-        // This is how the client asks for the text of a mail which consists of nothing else:
-        if (command.Contains("BODY.PEEK[]", StringComparison.Ordinal))
-            yield return $"BODY[] {Literal(mail.Headers + mail.Body)}";
+            yield return $"{name} {Literal(content)}";
+        }
     }
+
+    [GeneratedRegex(@"BODY\.PEEK\[(?<section>[^\]]*)\](?:<(?<offset>\d+)\.(?<length>\d+)>)?")]
+    private static partial Regex SectionRequest();
 
     private static string Literal(string text) => $"{{{Encoding.UTF8.GetByteCount(text)}}}\r\n{text}";
 }

@@ -51,6 +51,11 @@ internal sealed class DataSourceRunQueue
     /// </summary>
     private readonly Dictionary<string, DataSourceEmbeddingRefreshMode> pendingModes = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Everybody who waits for the end of a run, cf. WaitForRunAsync.
+    /// </summary>
+    private readonly List<RunWaiter> waiters = [];
+
     private readonly Lock stateLock = new();
 
     private long lastCopyNumber;
@@ -62,6 +67,31 @@ internal sealed class DataSourceRunQueue
     /// <param name="Lane">The lane the copy waits in.</param>
     /// <param name="Number">Counts up with every copy. It keeps each lane in the order its copies came in, and tells the copy which counts from those left behind.</param>
     private sealed record QueuedCopy(string DataSourceId, DataSourceQueueLane Lane, long Number);
+
+    /// <summary>
+    /// Somebody who waits for the end of a run.
+    /// </summary>
+    /// <param name="dataSourceId">The id of the data source.</param>
+    /// <param name="stage">How far the run is, which moves on together with it.</param>
+    private sealed class RunWaiter(string dataSourceId, RunStage stage)
+    {
+        public string DataSourceId => dataSourceId;
+
+        public RunStage Stage { get; set; } = stage;
+
+        public TaskCompletionSource End { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    private enum RunStage
+    {
+        /// <summary>
+        /// The run follows the one which is going on.
+        /// </summary>
+        PENDING,
+
+        QUEUED,
+        RUNNING,
+    }
 
     /// <summary>
     /// Reserves a place in the queue for a data source, or one follow-up run while it runs.
@@ -156,6 +186,7 @@ internal sealed class DataSourceRunQueue
                 this.queuedCopyNumbers.Remove(copy.DataSourceId);
                 this.queuedModes.Remove(copy.DataSourceId, out var refreshMode);
                 this.runningIds.Add(copy.DataSourceId);
+                this.MoveWaiters(copy.DataSourceId, RunStage.QUEUED, RunStage.RUNNING);
                 runRequest = new(copy.DataSourceId, refreshMode);
                 return true;
             }
@@ -198,11 +229,59 @@ internal sealed class DataSourceRunQueue
         lock (this.stateLock)
         {
             this.runningIds.Remove(dataSourceId);
+            this.EndWaits(dataSourceId, RunStage.RUNNING);
 
             if (!this.pendingModes.Remove(dataSourceId, out pendingRefreshMode))
                 return false;
 
-            return requeuePending && TryAddOrMerge(this.queuedModes, dataSourceId, pendingRefreshMode);
+            if (!requeuePending)
+            {
+                this.EndWaits(dataSourceId, RunStage.PENDING);
+                return false;
+            }
+
+            this.MoveWaiters(dataSourceId, RunStage.PENDING, RunStage.QUEUED);
+            return TryAddOrMerge(this.queuedModes, dataSourceId, pendingRefreshMode);
+        }
+    }
+
+    /// <summary>
+    /// Waits for the end of the run which was asked for last.
+    /// </summary>
+    /// <remarks>
+    /// To be called after asking for a run. While the data source runs already, that is the follow-up
+    /// run, since the current one may have looked at the data source before. A run which is dropped,
+    /// e.g., because the data source was deleted, or its updates were paused, ends the wait as well.
+    /// The next step of a data source which could not finish everything in one run is another run.
+    /// </remarks>
+    /// <param name="dataSourceId">The id of the data source.</param>
+    /// <param name="token">Ends the wait, but not the run.</param>
+    /// <exception cref="OperationCanceledException">The token ended the wait.</exception>
+    public async Task WaitForRunAsync(string dataSourceId, CancellationToken token)
+    {
+        RunWaiter waiter;
+        lock (this.stateLock)
+        {
+            if (this.pendingModes.ContainsKey(dataSourceId))
+                waiter = new(dataSourceId, RunStage.PENDING);
+            else if (this.queuedModes.ContainsKey(dataSourceId))
+                waiter = new(dataSourceId, RunStage.QUEUED);
+            else if (this.runningIds.Contains(dataSourceId))
+                waiter = new(dataSourceId, RunStage.RUNNING);
+            else
+                return;
+
+            this.waiters.Add(waiter);
+        }
+
+        try
+        {
+            await waiter.End.Task.WaitAsync(token);
+        }
+        finally
+        {
+            lock (this.stateLock)
+                this.waiters.Remove(waiter);
         }
     }
 
@@ -216,6 +295,7 @@ internal sealed class DataSourceRunQueue
         {
             this.queuedModes.Remove(dataSourceId);
             this.queuedCopyNumbers.Remove(dataSourceId);
+            this.EndWaits(dataSourceId, RunStage.QUEUED);
         }
     }
 
@@ -234,8 +314,30 @@ internal sealed class DataSourceRunQueue
             this.queuedModes.Remove(dataSourceId);
             this.queuedCopyNumbers.Remove(dataSourceId);
             this.pendingModes.Remove(dataSourceId);
+            this.EndWaits(dataSourceId, RunStage.QUEUED);
+            this.EndWaits(dataSourceId, RunStage.PENDING);
         }
     }
+
+    /// <remarks>
+    /// To be called under the lock.
+    /// </remarks>
+    private void MoveWaiters(string dataSourceId, RunStage from, RunStage to)
+    {
+        foreach (var waiter in this.GetWaiters(dataSourceId, from))
+            waiter.Stage = to;
+    }
+
+    /// <remarks>
+    /// To be called under the lock. Whoever waits goes on after it, and takes itself off the list then.
+    /// </remarks>
+    private void EndWaits(string dataSourceId, RunStage stage)
+    {
+        foreach (var waiter in this.GetWaiters(dataSourceId, stage))
+            waiter.End.TrySetResult();
+    }
+
+    private IEnumerable<RunWaiter> GetWaiters(string dataSourceId, RunStage stage) => this.waiters.Where(waiter => waiter.Stage == stage && waiter.DataSourceId.Equals(dataSourceId, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Orders the copies in the channel: the front lane before the back lane, and each lane in the order its copies came in.

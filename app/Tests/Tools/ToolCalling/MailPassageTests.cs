@@ -9,9 +9,9 @@ namespace AIStudio.Tests.Tools.ToolCalling;
 /// Checks the passage a mail gets, which lets the user read under its source what the AI received of it.
 /// </summary>
 /// <remarks>
-/// A mail is listed without a link, so this passage is the only way to see what the AI got: the
-/// header it saw, and the text or the passage found, where it got one. Nothing here asserts on the
-/// translated labels.
+/// The mail viewer shows the mail itself, so this passage is the only way to see what the AI got:
+/// the header it saw, and the text or the passage found, where it got one. Nothing here asserts on
+/// the translated labels.
 /// </remarks>
 [TestFixture]
 public sealed class MailPassageTests
@@ -63,7 +63,7 @@ public sealed class MailPassageTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(new[] { passage }.GetPassagesOf(MAIL_SOURCE), Is.EqualTo(new[] { passage }), "Only a passage under its source gets the eye next to it.");
-            Assert.That(passage.Path, Is.Empty, "The address of a mail names it for AI Studio only, so there is nothing to copy or open.");
+            Assert.That(passage.Path, Is.Empty, "The address of a mail names it for AI Studio only, so there is nothing to copy.");
             Assert.That(passage.DataSourceName, Is.EqualTo(MAIL_SOURCE.Title));
             Assert.That(passage.ProvenanceKind, Is.EqualTo(ProvenanceKind.MAIL));
         }

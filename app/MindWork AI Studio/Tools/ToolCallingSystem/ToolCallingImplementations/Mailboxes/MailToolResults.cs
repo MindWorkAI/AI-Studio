@@ -254,8 +254,8 @@ internal static class MailToolResults
     /// The source a mail which reached the model leaves in the chat.
     /// </summary>
     /// <remarks>
-    /// The address leads nowhere yet, so the list of sources shows the title as text; the mail
-    /// viewer will open it. Subject and sender have to be filtered already, since the user reads
+    /// The address names the mail for AI Studio only, whose list of sources shows the mail with it,
+    /// see MailViewerDialog. Subject and sender have to be filtered already, since the user reads
     /// the title. A mail found by a passage of one of its attachments names that attachment, so
     /// the user knows where in the mail the answer comes from.
     /// </remarks>

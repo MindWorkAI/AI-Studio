@@ -1,3 +1,5 @@
+using MimeKit;
+
 namespace AIStudio.Tests.Tools.Mail;
 
 /// <summary>
@@ -75,6 +77,21 @@ internal sealed class ScriptedMailFolder(string name, string attributes)
         lock (this.stateLock)
         {
             this.mails.Add(new(mailName, this.UidNext++, flags));
+            this.highestModSeq++;
+        }
+    }
+
+    /// <summary>
+    /// Puts a mail with several parts into the folder, e.g., one with HTML and images.
+    /// </summary>
+    /// <param name="mailName">The name of the mail, for the other methods of this class.</param>
+    /// <param name="message">The mail.</param>
+    /// <param name="flags">Its flags, separated by spaces.</param>
+    public void Add(string mailName, MimeMessage message, string flags = @"\Seen")
+    {
+        lock (this.stateLock)
+        {
+            this.mails.Add(new(mailName, this.UidNext++, flags, message));
             this.highestModSeq++;
         }
     }

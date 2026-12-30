@@ -185,7 +185,7 @@ pub fn start_tauri(tauri_context: tauri::Context<tauri::Wry>) {
                     if should_open_in_system_browser(&url, approved_app_url().as_ref(), None) {
                         open_in_system_browser(&new_window_app_handle, &url);
                     } else {
-                        info!(Source = "Tauri"; "Denied a new window for '{url}'.");
+                        info!(Source = "Tauri"; "Denied a new window for '{}'.", describe_for_log(&url));
                     }
 
                     NewWindowResponse::Deny
@@ -516,6 +516,25 @@ fn should_open_in_system_browser(url: &tauri::Url, approved_app_url: Option<&tau
     !is_local_host(url.host_str())
 }
 
+/// What the log says about an address outside the app: its scheme and its server, nothing more.
+///
+/// The rest may be personal, such as the recipient of a `mailto:` link, a phone number, or the mark
+/// by which the sender of a newsletter recognizes each reader. Users send their log to others when
+/// they ask for help.
+fn describe_for_log(url: &tauri::Url) -> String {
+    match (url.host_str(), url.port()) {
+        (Some(host), Some(port)) => format!("{}://{host}:{port}", url.scheme()),
+        (Some(host), None) => format!("{}://{host}", url.scheme()),
+        (None, _) => format!("{}:", url.scheme()),
+    }
+}
+
+/// What the log says about a failure to open an address, whose message may name the whole of it: the
+/// opener plugin quotes the command it started.
+fn describe_failure_for_log(url: &tauri::Url, error: impl std::fmt::Display) -> String {
+    error.to_string().replace(url.as_str(), &describe_for_log(url))
+}
+
 /// Hands an address outside the app to the system, see `should_open_in_system_browser`.
 ///
 /// On Linux, the desktop portal opens it, as it does for the Flatpak anyway. The opener plugin
@@ -530,15 +549,18 @@ fn open_in_system_browser<R: tauri::Runtime>(app_handle: &tauri::AppHandle<R>, u
         let app_handle = app_handle.clone();
         let url = url.clone();
         tauri::async_runtime::spawn(async move {
+            let target = describe_for_log(&url);
             match open_url_with_linux_portal(&url).await {
                 Ok(()) => {
-                    info!(Source = "Tauri"; "Opening external URL through the desktop portal: {url}");
+                    info!(Source = "Tauri"; "Opening external URL through the desktop portal: {target}");
                 },
                 Err(LinuxPortalError::RequestFailed(error)) => {
-                    error!(Source = "Tauri"; "Failed to open external URL '{url}' through the desktop portal: {error}");
+                    let error = describe_failure_for_log(&url, error);
+                    error!(Source = "Tauri"; "Failed to open external URL '{target}' through the desktop portal: {error}");
                 },
                 Err(LinuxPortalError::Unavailable(error)) => {
-                    warn!(Source = "Tauri"; "The desktop portal cannot open external URL '{url}', so the opener plugin opens it: {error}");
+                    let error = describe_failure_for_log(&url, error);
+                    warn!(Source = "Tauri"; "The desktop portal cannot open external URL '{target}', so the opener plugin opens it: {error}");
                     open_with_opener(&app_handle, &url);
                 },
             }
@@ -569,12 +591,14 @@ async fn open_url_with_linux_portal(url: &tauri::Url) -> Result<(), crate::file_
 
 /// Opens an address outside the app with the opener plugin, see `open_in_system_browser`.
 fn open_with_opener<R: tauri::Runtime>(app_handle: &tauri::AppHandle<R>, url: &tauri::Url) {
+    let target = describe_for_log(url);
     match app_handle.opener().open_url(url.as_str(), None::<&str>) {
         Ok(_) => {
-            info!(Source = "Tauri"; "Opening external URL in system browser: {url}");
+            info!(Source = "Tauri"; "Opening external URL in system browser: {target}");
         },
         Err(error) => {
-            error!(Source = "Tauri"; "Failed to open external URL '{url}' in system browser: {error}");
+            let error = describe_failure_for_log(url, error);
+            error!(Source = "Tauri"; "Failed to open external URL '{target}' in system browser: {error}");
         },
     }
 }
@@ -1621,6 +1645,29 @@ mod tests {
 
             assert!(!should_open_in_system_browser(&url, Some(&approved), None), "{address}");
         }
+    }
+
+    #[test]
+    fn the_log_names_only_the_server_of_an_address() {
+        for (address, expected) in [
+            ("https://news.example.org/read?reader=erika-4711#top", "https://news.example.org"),
+            ("https://erika:secret@example.org/", "https://example.org"),
+            ("http://localhost:11434/api/tags", "http://localhost:11434"),
+            ("mailto:erika.musterfrau@example.org?subject=Offer", "mailto:"),
+            ("tel:+490000000", "tel:"),
+        ] {
+            let url = tauri::Url::parse(address).unwrap();
+
+            assert_eq!(describe_for_log(&url), expected);
+        }
+    }
+
+    #[test]
+    fn the_log_shortens_the_address_in_a_failure() {
+        let url = tauri::Url::parse("mailto:erika.musterfrau@example.org").unwrap();
+        let error = format!("Launcher \"open\" {:?} failed with ExitStatus(1)", url.as_str());
+
+        assert_eq!(describe_failure_for_log(&url, error), "Launcher \"open\" \"mailto:\" failed with ExitStatus(1)");
     }
 
     #[test]

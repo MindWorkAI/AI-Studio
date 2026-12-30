@@ -169,7 +169,7 @@ public sealed class MarkdownDisplayExtension : IMarkdownExtension
     /// The content goes behind the link before the link disappears: in Markdig 1.5.1, InsertBefore does not tell the
     /// inserted element which one stands before it, and the text up to there gets lost.
     /// </remarks>
-    private static void ReplaceByContent(LinkInline link)
+    internal static void ReplaceByContent(LinkInline link)
     {
         Inline previous = link;
         foreach (var child in link.ToList())

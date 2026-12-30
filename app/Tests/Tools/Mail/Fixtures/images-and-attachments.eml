@@ -1,0 +1,88 @@
+From: =?utf-8?q?=C3=84nne_M=C3=BCller_=E6=97=A5=E6=9C=AC?= <aenne.mueller@example.net>
+To: Max Mustermann <max.mustermann@example.org>
+Cc: =?utf-8?q?Zo=C3=AB_=C5=9Eahin?= <zoe@example.org>
+Subject: =?utf-8?q?Ja=CC=88hrlicher_Bericht_=E2=80=93_gr=C3=BC=C3=9Fe_=ED=95=9C?=
+Date: Wed, 30 Sep 2026 11:00:00 +0200
+Message-ID: <images-and-attachments@example.net>
+X-Priority: 1 (Highest)
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mixed"
+
+--mixed
+Content-Type: multipart/alternative; boundary="alternative"
+
+--alternative
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+KLARTEXT: Der Bericht für das dritte Quartal liegt bei.
+
+--alternative
+Content-Type: multipart/related; boundary="related"
+
+--related
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+<html>
+<head><style>.header { background-image: url(https://tracker.example.net/style-sheet.png); }</style></head>
+<body background="https://tracker.example.net/body-background.png">
+<img src="cid:logo%40example.net" alt="Logo ](https://tracker.example.net/description.png) der Firma">
+<p>Der Bericht für das dritte Quartal liegt bei, a&#776;hnlich wie im Vorjahr. 日本 ł ж</p>
+<table><tr><td background="https://tracker.example.net/cell-background.png">Zelle</td></tr></table>
+<div style="background-image:url('https://tracker.example.net/inline-style.png')">Kasten</div>
+<img src="https://images.example.net/chart.png?reader=4711&amp;size=2" srcset="https://tracker.example.net/srcset.png 2x" alt="Umsatz je Monat">
+<picture><source srcset="https://tracker.example.net/picture-source.webp"><img src="https://images.example.net/picture.png" alt="Gebäude"></picture>
+<input type="image" src="https://tracker.example.net/input.png">
+<svg><image href="https://tracker.example.net/svg.png"></image></svg>
+<video poster="https://tracker.example.net/poster.png"></video>
+<img src="https://tracker.example.net/pixel-attributes.gif" width="1" height="1">
+<img src="https://tracker.example.net/pixel-style.gif" style="width:1px; height:1px">
+<div style="display:none"><img src="https://tracker.example.net/hidden.png"></div>
+<img src="cid:drawing@example.net" alt="Zeichnung">
+<img src="cid:forged@example.net" alt="Gefälscht">
+<img src="cid:logo%40example.net" alt="Noch einmal das Logo">
+<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Trennlinie">
+<p>Als Text: ![Markdown](https://tracker.example.net/markdown.png)</p>
+<p>Als Entit&auml;t: &#33;&#91;Markdown&#93;&#40;https://tracker.example.net/entities.png&#41;</p>
+<p><a href="https://example.org/bericht">Bericht lesen</a></p>
+</body>
+</html>
+
+--related
+Content-Type: image/png; name="logo.png"
+Content-ID: <logo@example.net>
+Content-Disposition: inline; filename="logo.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
+awAAAABJRU5ErkJggg==
+
+--related
+Content-Type: image/svg+xml; name="drawing.svg"
+Content-ID: <drawing@example.net>
+Content-Disposition: inline; filename="drawing.svg"
+Content-Transfer-Encoding: 7bit
+
+<svg xmlns="http://www.w3.org/2000/svg"><image href="https://tracker.example.net/inside-svg.png"/></svg>
+
+--related
+Content-Type: image/png; name="forged.png"
+Content-ID: <forged@example.net>
+Content-Disposition: inline; filename="forged.png"
+Content-Transfer-Encoding: 7bit
+
+<html><img src="https://tracker.example.net/inside-forged.png"></html>
+
+--related--
+
+--alternative--
+
+--mixed
+Content-Type: application/pdf; name*=utf-8''Ja%CC%88hresbericht%20%E6%97%A5%E6%9C%AC.pdf
+Content-Disposition: attachment; filename*=utf-8''Ja%CC%88hresbericht%20%E6%97%A5%E6%9C%AC.pdf
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKJcOkw7zDtsOfCjIgMCBvYmoKPDwvTGVuZ3RoIDMgMCBSPj4Kc3RyZWFtCg==
+
+--mixed--

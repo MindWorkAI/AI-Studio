@@ -1,0 +1,62 @@
+@using AIStudio.Tools.Mail
+@inherits MSGComponentBase
+
+<div class="dialog-fit">
+    @if (this.progress.Length > 0)
+    {
+        <div class="flex-none mb-4">
+            <MudText Typo="Typo.body2" Class="mb-1">
+                @this.progress
+            </MudText>
+            <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small"/>
+        </div>
+    }
+
+    @if (this.notice.Length > 0)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="flex-none mb-4">
+            <MudJustifiedText Typo="Typo.body2">
+                @this.notice
+            </MudJustifiedText>
+
+            @if (this.canTryAgain)
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.REFRESH" Class="mt-2" OnClick="@this.LoadAsync">
+                    @T("Try again")
+                </MudButton>
+            }
+        </MudAlert>
+    }
+
+    @if (this.mail is not null)
+    {
+        <MailDetails Mail="@this.mail"/>
+
+        @* Only the mail from its server names its images, and once it is there, no other one follows. *@
+        @if (this.mail.Images.Count > 0)
+        {
+            <MailImageSwitches Loader="@this.Loader" References="@this.mail.Images" OnImagesChosen="@this.ShowImagesAsync"/>
+        }
+
+        @if (this.missingText.Length > 0 && this.textWithImages is null)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="flex-none mt-4">
+                <MudJustifiedText Typo="Typo.body2">
+                    @this.missingText
+                </MudJustifiedText>
+            </MudAlert>
+        }
+        else
+        {
+            <div class="dialog-fit mt-4">
+                <ContentViewer IsMail="@true" StartsPlain="@(this.mail.BodySource is MailBodySource.PLAIN_TEXT)" Text="@this.mail.Body" FormattedText="@this.textWithImages" CharacterLimit="@CHARACTER_LIMIT" CutOffNotice="@this.DescribeCut" MaxHeight="@ContentViewer.NO_HEIGHT_LIMIT">
+                    <Toolbar>
+                        <MudText Typo="Typo.subtitle2">
+                            @T("Text of the mail")
+                        </MudText>
+                    </Toolbar>
+                </ContentViewer>
+            </div>
+        }
+    }
+</div>

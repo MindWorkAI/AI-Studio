@@ -251,7 +251,8 @@ public sealed class MailboxWatchTests
         var server = await test.KeepAsync();
         await WaitForIdleAsync(server, 1);
 
-        await using var connector = await test.Watches.TakeAsync(MAILBOX, CancellationToken.None);
+        var taken = await test.Watches.TakeAsync(MAILBOX, CancellationToken.None);
+        await using var connector = taken?.Connector;
         var folders = connector is null ? [] : await connector.GetFoldersAsync(true, CancellationToken.None);
         using (Assert.EnterMultipleScope())
         {
@@ -286,7 +287,8 @@ public sealed class MailboxWatchTests
         }
 
         await test.KeepAsync();
-        await using var connector = await test.Watches.TakeAsync(MAILBOX with { Name = "Another name", MaxMatches = 3 }, CancellationToken.None);
+        var taken = await test.Watches.TakeAsync(MAILBOX with { Name = "Another name", MaxMatches = 3 }, CancellationToken.None);
+        await using var connector = taken?.Connector;
         Assert.That(connector, Is.Not.Null, "Neither has to do with signing in.");
     }
 

@@ -1,9 +1,10 @@
+@using AIStudio.Tools.Mail
 @inherits MSGComponentBase
 
 @*
     The tooltips of the buttons which open something show on hover only: the focus comes back to the
-    button from the program, the browser, or the file manager it opened, and a tooltip shown on focus
-    would then stay until the user clicks somewhere else.
+    button from the program, the browser, the file manager, or the dialog it opened, and a tooltip
+    shown on focus would then stay until the user clicks somewhere else.
 *@
 @switch (this.kind)
 {
@@ -19,6 +20,15 @@
         {
             <MudTooltip Text="@TA("Open this web page in your browser")" Placement="@this.TooltipPlacement" ShowOnFocus="@false">
                 <MudIconButton Icon="@AppIcons.OPEN_EXTERNAL" Size="Size.Small" Class="icon-button-compact" Href="@this.Path" Target="_blank"/>
+            </MudTooltip>
+        }
+        break;
+
+    case FileActionsKind.MAIL:
+        @if (this.ShowOpen && this.SettingsManager.HasMailbox(this.mail.MailboxId))
+        {
+            <MudTooltip Text="@ShowMailTooltip" Placement="@this.TooltipPlacement" ShowOnFocus="@false">
+                <MudIconButton Icon="@AppIcons.MAIL_SHOW" Size="Size.Small" Class="icon-button-compact" OnClick="@this.ShowMail"/>
             </MudTooltip>
         }
         break;

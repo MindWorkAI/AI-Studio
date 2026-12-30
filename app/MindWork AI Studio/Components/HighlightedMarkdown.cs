@@ -1,18 +1,21 @@
 using AIStudio.Chat;
 using AIStudio.Tools.CodeHighlighting;
+using AIStudio.Tools.Mail;
 
 using Markdig.Extensions.Tables;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 
 namespace AIStudio.Components;
 
 /// <summary>
 /// Renders Markdown the way MudMarkdown does, highlights the code blocks of more languages than the
-/// library does, such as Python or SQL, and shows the formulas of a chat which MathJax typesets. It
-/// also shows what MudMarkdown leaves out without a word, such as a table or a quote inside a list.
+/// library does, such as Python or SQL, shows the formulas of a chat which MathJax typesets, and asks
+/// before it opens a link of a mail. It also shows what MudMarkdown leaves out without a word, such as
+/// a table or a quote inside a list.
 /// </summary>
 /// <remarks>
 /// What MudMarkdown leaves out within a line, such as the box of a task, is the job of
@@ -64,16 +67,30 @@ public class HighlightedMarkdown : MudMarkdown
     /// <inheritdoc />
     protected override void OnRenderInlinesDefault(RenderTreeBuilder builder, ref int elementIndex, Inline inline)
     {
-        if (inline is not MathJaxFormulaInline formula)
+        switch (inline)
         {
-            base.OnRenderInlinesDefault(builder, ref elementIndex, inline);
-            return;
-        }
+            case MathJaxFormulaInline formula:
+                builder.OpenComponent<MathJaxInline>(0);
+                builder.AddComponentParameter(1, nameof(MathJaxInline.Formula), formula.Formula);
+                builder.AddComponentParameter(2, nameof(MathJaxInline.IsDisplayed), formula.IsDisplayed);
+                builder.CloseComponent();
+                break;
 
-        builder.OpenComponent<MathJaxInline>(0);
-        builder.AddComponentParameter(1, nameof(MathJaxInline.Formula), formula.Formula);
-        builder.AddComponentParameter(2, nameof(MathJaxInline.IsDisplayed), formula.IsDisplayed);
-        builder.CloseComponent();
+            case MailLinkInline link:
+                builder.OpenComponent<ConfirmedLink>(3);
+                builder.AddComponentParameter(4, nameof(ConfirmedLink.Target), link.Target);
+                builder.AddComponentParameter(5, nameof(ConfirmedLink.ChildContent), (RenderFragment)(contentBuilder =>
+                {
+                    var contentIndex = 0;
+                    this.RenderInlines(contentBuilder, ref contentIndex, link);
+                }));
+                builder.CloseComponent();
+                break;
+
+            default:
+                base.OnRenderInlinesDefault(builder, ref elementIndex, inline);
+                break;
+        }
     }
 
     /// <summary>

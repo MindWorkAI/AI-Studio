@@ -1,0 +1,58 @@
+@using AIStudio.Tools.Mail
+@inherits MSGComponentBase
+
+<div class="flex-none border-dashed border rounded-lg pa-3 mt-4">
+    @if (this.images.Count(MailImageKind.EMBEDDED) is > 0 and var embeddedCount)
+    {
+        <MudSwitch T="bool" Value="@this.shownKinds.Contains(MailImageKind.EMBEDDED)" ValueChanged="@(isOn => this.SwitchAsync(MailImageKind.EMBEDDED, isOn))" Disabled="@this.isLoading" Color="Color.Primary">
+            @string.Format(T("Show the images which came with the mail ({0})"), embeddedCount.CompactCount())
+        </MudSwitch>
+    }
+
+    @if (this.images.Count(MailImageKind.WEB) is > 0 and var webCount)
+    {
+        <MudSwitch T="bool" Value="@this.shownKinds.Contains(MailImageKind.WEB)" ValueChanged="@(isOn => this.SwitchAsync(MailImageKind.WEB, isOn))" Disabled="@this.isLoading" Color="Color.Primary">
+            @string.Format(T("Show the images from the web ({0})"), webCount.CompactCount())
+        </MudSwitch>
+
+        @* Whoever switches the images on should know before what it tells the sender. *@
+        @if (!this.shownKinds.Contains(MailImageKind.WEB))
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="@true" Class="mt-1">
+                <MudJustifiedText Typo="Typo.body2">
+                    @TA("The servers of these images learn that and when you opened this mail, and they see your IP address. Senders of spam and of fraudulent mails find out this way who reads them. So switch these images on only when you trust the sender.")
+                </MudJustifiedText>
+            </MudAlert>
+        }
+    }
+
+    @if (this.isLoading)
+    {
+        <MudText Typo="Typo.body2" Class="mt-2 mb-1">
+            @this.progress
+        </MudText>
+        <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small"/>
+    }
+    else if (this.notices.Count > 0)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-2">
+            <MudText Typo="Typo.body2">
+                @T("Some images are missing.")
+            </MudText>
+
+            @foreach (var notice in this.notices)
+            {
+                <MudJustifiedText Typo="Typo.body2" Class="mt-1">
+                    @notice
+                </MudJustifiedText>
+            }
+
+            @if (this.canTryAgain)
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.REFRESH" Class="mt-2" OnClick="@this.TryAgainAsync">
+                    @T("Try again")
+                </MudButton>
+            }
+        </MudAlert>
+    }
+</div>

@@ -306,7 +306,7 @@ public sealed partial class MarkdownPipelineTests
     [GeneratedRegex(@"<(?<name>[A-Z]\w*)\s[^>]*>")]
     private static partial Regex Tag();
 
-    [GeneratedRegex(@"MarkdownPipeline=""@?Markdown\.(SAFE|CHAT|CONTENT)_MARKDOWN_PIPELINE""")]
+    [GeneratedRegex(@"MarkdownPipeline=""@?Markdown\.(SAFE|CHAT|CONTENT|MAIL)_MARKDOWN_PIPELINE""")]
     private static partial Regex DisplayPipeline();
 
     private static MarkdownDocument Parse(string text) => Markdig.Markdown.Parse(text, Markdown.CHAT_MARKDOWN_PIPELINE);

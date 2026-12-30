@@ -59,7 +59,7 @@ public partial class SourcePassageView : MSGComponentBase
     private string text = string.Empty;
 
     /// <summary>
-    /// What the bar above the text opens: the document, or the web page of the passage; empty when there is neither.
+    /// What the bar above the text opens: the document, the web page, or the mail of the passage; empty when there is none.
     /// </summary>
     private string openPath = string.Empty;
 
@@ -100,11 +100,12 @@ public partial class SourcePassageView : MSGComponentBase
         //
         // A document opens at the page of the passage. One without pages, such as a CSV file, opens
         // at its beginning: no program can be sent to a part, but the user may still want to look.
-        // Without a document, the passage of a web page opens its page; any other passage, such as
-        // that of a mail, has nothing to open, see FileActions:
+        // Without a document, the passage of a web page opens its page. A mail has no path, and
+        // AI Studio shows it by the address of its source, see FileActions:
         //
         var page = this.Passage.PageNumber is > 0 ? this.Passage.PageNumber : null;
-        this.openPath = this.Document?.Path ?? this.Passage.Path;
+        var pathOfPassage = SourceExtensions.TryReadMailSourceUrl(this.Passage.SourceUrl, out _) ? this.Passage.SourceUrl : this.Passage.Path;
+        this.openPath = this.Document?.Path ?? pathOfPassage;
         this.openPage = this.Document is null ? null : page;
 
         if (!ReferenceEquals(this.shownPassage, this.Passage))

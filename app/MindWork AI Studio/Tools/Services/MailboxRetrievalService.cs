@@ -36,10 +36,9 @@ public sealed class MailboxRetrievalService(SettingsManager settingsManager, Dat
     /// Whether mailboxes exist in this installation right now: both of their previews are switched on.
     /// </summary>
     /// <remarks>
-    /// Mailboxes are a preview of their own, on top of local RAG. The mail tools are available
-    /// exactly as long as this holds, see IToolImplementation.IsAvailable.
+    /// The mail tools are available exactly as long as this holds, see IToolImplementation.IsAvailable.
     /// </remarks>
-    public bool AreMailboxesEnabled => PreviewFeatures.PRE_RAG_2024.IsEnabled(settingsManager) && PreviewFeatures.PRE_MAILBOXES_2026.IsEnabled(settingsManager);
+    public bool AreMailboxesEnabled => settingsManager.AreMailboxesEnabled;
 
     /// <summary>
     /// The mailboxes which the provider of a chat may read, in the order the tools offer them.

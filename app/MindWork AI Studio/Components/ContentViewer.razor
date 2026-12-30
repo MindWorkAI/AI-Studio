@@ -35,8 +35,12 @@
                     <MudImage ObjectFit="ObjectFit.ScaleDown" Style="width: 100%;" Src="@this.MediaUrl"/>
                     break;
 
+                case ContentView.FORMATTED when this.IsMail:
+                    <HighlightedMarkdown Value="@(this.FormattedText ?? this.shownText)" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.MAIL_MARKDOWN_PIPELINE"/>
+                    break;
+
                 case ContentView.FORMATTED:
-                    <HighlightedMarkdown Value="@this.shownText" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CONTENT_MARKDOWN_PIPELINE"/>
+                    <HighlightedMarkdown Value="@(this.FormattedText ?? this.shownText)" Props="Markdown.DefaultConfig" MarkdownPipeline="Markdown.CONTENT_MARKDOWN_PIPELINE"/>
                     break;
 
                 default:
