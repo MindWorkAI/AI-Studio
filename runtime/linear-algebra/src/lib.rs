@@ -1,4 +1,4 @@
-//! Computes the eigenvalues and eigenvectors of matrices with decimals, and says how many of their digits are right.
+//! Computes eigenvalues, singular values, and least squares with decimals, and says how many of their digits are right.
 //!
 //! AI Studio shows the results to users who rely on them, but no algorithm for decimals is right for every matrix: a
 //! library may fail without saying so, and the numbers of some matrices are uncertain no matter how one computes them.
@@ -15,19 +15,26 @@
 
 mod balancing;
 mod eigenvalues;
+mod least_squares;
 mod matrix;
+mod singular_values;
 
 #[cfg(test)]
 mod test_matrices;
 
 pub use eigenvalues::{Eigenvalues, eigenvalues};
+pub use least_squares::{LeastSquares, LeastSquaresSolution, least_squares};
 pub use matrix::{ComplexNumber, InputError, Matrix};
+pub use singular_values::{Condition, SingularValues, singular_values};
 
 /// Why there is no result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Failure {
     /// The matrix has another shape than the computation needs.
     WrongShape,
+
+    /// The matrix has complex entries, but the computation takes real ones only.
+    ComplexEntries,
 
     /// No way led to a result which passed its check.
     NotVerified,

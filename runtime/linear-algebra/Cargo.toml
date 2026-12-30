@@ -3,7 +3,7 @@ name = "linear-algebra"
 version = "0.0.0"
 edition = "2024"
 rust-version.workspace = true
-description = "Computes eigenvalues with decimals for the runtime of MindWork AI Studio"
+description = "Decomposes matrices with decimals for the runtime of MindWork AI Studio"
 publish = false
 
 [dependencies]

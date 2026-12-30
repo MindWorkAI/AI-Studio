@@ -6,7 +6,7 @@ These notices are bundled offline with MindWork AI Studio.
 
 Copyright (c) 2026 sarah quiñones el kazdadi
 
-MindWork AI Studio uses the unmodified crates faer 0.24.4 and faer-traits 0.24.0 to compute eigenvalues with decimals. The exact corresponding source is:
+MindWork AI Studio uses the unmodified crates faer 0.24.4 and faer-traits 0.24.0 to compute eigenvalues, singular values, and least squares with decimals. The exact corresponding source is:
 
 - https://codeberg.org/sarah-quinones/faer/src/tag/faer-v0.24.4
 - https://crates.io/api/v1/crates/faer/0.24.4/download
