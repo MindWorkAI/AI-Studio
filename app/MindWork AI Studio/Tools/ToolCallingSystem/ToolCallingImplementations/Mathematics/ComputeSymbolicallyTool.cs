@@ -496,8 +496,8 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
     /// <remarks>
     /// With functions of the variable, AngouriMath loses solutions without a word, see SingleEquationSolver. So it only gets those equations which
     /// the solver for systems of equations cannot decide, and then the answer says that there may be further solutions, or gives none.<br/><br/>
-    /// Without functions, AngouriMath comes first. Only when it finds no closed form, the other solver gives the decimals of the roots, or the
-    /// answer stays as it is, e.g., for a polynomial with further variables.
+    /// Without functions, AngouriMath comes first, except for some fractions, which it takes too long for. Only when it finds no closed form, the
+    /// other solver gives the decimals of the roots, or the answer stays as it is, e.g., for a polynomial with further variables.
     /// </remarks>
     private static void Solve(JsonObject json, List<string> issues, SymbolicResultCheck check, Entity expression, Entity.Variable variable, ILogger logger, CancellationToken token)
     {
@@ -510,7 +510,7 @@ public sealed class ComputeSymbolicallyTool(MathComputationService computationSe
 
         json["variable"] = variable.Name;
         var solver = statement is Entity.Equalsf equation ? SingleEquationSolver.For(equation, variable, logger, token) : null;
-        if (solver is { HasFunctions: true } && solver.Solve(issues) is { } solutions)
+        if (solver?.SolveFirst(issues) is { } solutions)
         {
             Solutions(json, issues, variable, solutions);
             return;

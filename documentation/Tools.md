@@ -774,7 +774,7 @@ A system whose equations hold for all values, such as `sin(x)^2 + cos(x)^2 = 1`,
 `solve` uses the same steps for a single equation, see `SingleEquationSolver`, but not for every one:
 
 - **With functions of its variable**, the steps come first. AngouriMath only gets the equations for which they find no complete answer, such as `sin(3*x) = sin(x)`. `issues` then says that there may be further solutions, and when AngouriMath finds none, the answer restates the equation instead of claiming that there is no solution.
-- **Polynomials and fractions** go to AngouriMath first, which is reliable there and writes the solutions out, such as those of `x^2 = 2`. Only when it finds no closed form, as for `x^5 + 3*x + 1 = 0`, the steps take over, and `solutions` holds the polynomial as `root_of` with its `decimals`. They do so only with a complete answer. With another variable, as in `x^5 + a*x + 1 = 0`, above degree 100, and for an inequality, the answer restates the equation.
+- **Polynomials and fractions** go to AngouriMath first, which is reliable there and writes the solutions out, such as those of `x^2 = 2`. Only when it finds no closed form, as for `x^5 + 3*x + 1 = 0`, the steps take over, and `solutions` holds the polynomial as `root_of` with its `decimals`. For some fractions, such as those in the equation for the yield of a bond, AngouriMath takes many seconds to find nothing. There, the steps come first, and AngouriMath only says whether the polynomial they find has a formula, see `SingleEquationSolver.SolveFirst`. The steps count only with a complete answer. With another variable, as in `x^5 + a*x + 1 = 0`, above degree 100, and for an inequality, the answer restates the equation.
 
 The answer says no more than what is certain:
 

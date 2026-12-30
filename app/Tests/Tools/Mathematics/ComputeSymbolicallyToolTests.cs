@@ -440,11 +440,36 @@ public sealed class ComputeSymbolicallyToolTests
     }
 
     /// <summary>
+    /// The interest rate of a series of payments. AngouriMath alone takes seconds for it, or runs into the time limit.
+    /// </summary>
+    [TestCase(5, "0.0619322826815172")]
+    [TestCase(20, "0.0541546716978925")]
+    [TestCase(60, "0.0527646357385554")]
+    public async Task FindsTheYieldOfABond(int years, string yield)
+    {
+        var payments = string.Join(" + ", Enumerable.Range(1, years).Select(year => $"{(year == years ? 1050 : 50)}/(1 + x)^{year}"));
+        var ofPayments = await Compute(SymbolicOperation.SOLVE, $"{payments} = 950");
+        var ofFormula = await Compute(SymbolicOperation.SOLVE, $"950 = 50*(1 - (1 + x)^(-{years}))/x + 1000/(1 + x)^{years}");
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var json in new[] { ofPayments, ofFormula })
+            {
+                Assert.That(json["complete"]!.GetValue<bool>(), Is.True);
+                Assert.That(json["solutions"]!.AsArray().SelectMany(solution => RealDecimals(solution!)), Has.Member(yield));
+            }
+        }
+    }
+
+    /// <summary>
     /// The answer to an equation whose solutions have formulas is the same as ever.
     /// </summary>
     [TestCase("x^2 = 2", "{ sqrt(2), -sqrt(2) }", 2)]
     [TestCase("x^4 - 5*x^2 + 6 = 0", null, 4)]
     [TestCase("x^12 - 3*x^6 + 1 = 0", null, 12)]
+    [TestCase("1000/(1 + x)^10 = 500", null, 10)]
+    [TestCase("100/(1 + x)^5 + 100/(1 + x)^10 = 120", null, 10)]
+    [TestCase("((x + 1)/(x - 1))^5 = 2", null, 5)]
+    [TestCase("1/x + 1/x^2 + 1/x^3 + 1/x^4 + 1/x^5 = 5", null, 5)]
     public async Task PrefersFormulas(string equation, string? result, int solutions)
     {
         var json = await Compute(SymbolicOperation.SOLVE, equation);
