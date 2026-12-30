@@ -38,6 +38,7 @@ public sealed class MatrixWorkspace
         this.ResultCheck = check;
         this.issues = issues;
         this.Arithmetic = new(domain, doubtfulValues, logger, token);
+        this.Roots = new(this.Arithmetic, token);
         this.Matrices = new(this.Arithmetic);
         this.Elimination = new(this.Arithmetic);
         this.Writer = new(this.Arithmetic, doubtfulValues, issues, token);
@@ -51,6 +52,11 @@ public sealed class MatrixWorkspace
     /// Computes with single entries.
     /// </summary>
     public ExactArithmetic Arithmetic { get; }
+
+    /// <summary>
+    /// Finds the decimals of the roots of polynomials.
+    /// </summary>
+    public PolynomialRootFinder Roots { get; }
 
     /// <summary>
     /// Adds and multiplies whole matrices.

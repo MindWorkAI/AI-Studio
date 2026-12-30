@@ -177,13 +177,9 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
     /// <summary>
     /// The numbers of each eigenvalue which only a polynomial describes; null for any other, and when the issues say why there are none.
     /// </summary>
-    private IReadOnlyList<CertainRoots?> RootsOf(MatrixSpectrum spectrum)
-    {
-        var finder = new PolynomialRootFinder(this.workspace.Arithmetic, token);
-        return [..spectrum.Eigenvalues.Select((eigenvalue, index) => eigenvalue.Value is null ? this.RootsOf(eigenvalue, spectrum, finder, NameOf(index)) : null)];
-    }
+    private IReadOnlyList<CertainRoots?> RootsOf(MatrixSpectrum spectrum) => [..spectrum.Eigenvalues.Select((eigenvalue, index) => eigenvalue.Value is null ? this.RootsOf(eigenvalue, spectrum, NameOf(index)) : null)];
 
-    private CertainRoots? RootsOf(ExactEigenvalue eigenvalue, MatrixSpectrum spectrum, PolynomialRootFinder finder, string name)
+    private CertainRoots? RootsOf(ExactEigenvalue eigenvalue, MatrixSpectrum spectrum, string name)
     {
         if (HasVariables(eigenvalue, spectrum))
         {
@@ -191,9 +187,9 @@ public sealed class EigenAlgebra(Domain domain, DoubtfulValues doubtfulValues, L
             return null;
         }
 
-        var roots = finder.Find(eigenvalue.Factor.Polynomial, spectrum.Unknown);
+        var roots = this.workspace.Roots.Find(eigenvalue.Factor.Polynomial, spectrum.Unknown);
         if (roots is null)
-            issues.Add($"{name}: {finder.DescribeMissingRoots(eigenvalue.Factor.Polynomial, spectrum.Unknown)}");
+            issues.Add($"{name}: {this.workspace.Roots.DescribeMissingRoots(eigenvalue.Factor.Polynomial, spectrum.Unknown)}");
 
         return roots;
     }

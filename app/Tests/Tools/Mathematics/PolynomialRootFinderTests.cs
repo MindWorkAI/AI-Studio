@@ -138,10 +138,18 @@ public sealed class PolynomialRootFinderTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(await RootsOf(Wilkinson(80)), Is.Null);
-            Assert.That(await With("x^100 - x - 1", (finder, read, unknown, _) => Enumerable.Range(0, 20).Select(_ => finder.Find(read, unknown) is not null).ToList()), Does.Contain(true).And.Contain(false), "The limit holds for all polynomials of a call together.");
+            Assert.That(await With("x", (finder, _, unknown, arithmetic) => Enumerable.Range(1, 20).Select(number => finder.Find(arithmetic.Reader.Read(EntryReader.Read($"x^100 - x - {number}", "polynomial")).Numerator, unknown) is not null).ToList()), Does.Contain(true).And.Contain(false), "The limit holds for all polynomials of a call together.");
             Assert.That(await With(Wilkinson(80), (finder, read, unknown, _) => finder.DescribeMissingRoots(read, unknown)), Is.EqualTo("the tool could not find the roots of the polynomial with certain digits, so there are neither values nor decimals for them."));
         }
     }
+
+    [Test]
+    public async Task LooksForTheRootsOfAPolynomialOnlyOnce() => await With("x^100 - x - 1", (finder, read, unknown, _) =>
+    {
+        var roots = finder.Find(read, unknown);
+        Assert.That(Enumerable.Range(0, 20).Select(_ => finder.Find(read, unknown)), Has.All.SameAs(roots), "Otherwise, the work would exceed the limit.");
+        return true;
+    });
 
     [Test]
     public async Task StopsWhenTheCallIsCancelled() => await With("x^100 - x - 1", (_, read, unknown, arithmetic) =>

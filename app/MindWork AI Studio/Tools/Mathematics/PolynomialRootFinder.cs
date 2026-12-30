@@ -49,6 +49,11 @@ public sealed class PolynomialRootFinder(ExactArithmetic arithmetic, Cancellatio
     /// </summary>
     private const double ANGLE_OF_FIRST_POINT = 0.7;
 
+    /// <summary>
+    /// The roots which were looked for already. An answer may need them several times, and each time costs the same work.
+    /// </summary>
+    private readonly Dictionary<KeyValuePair<int, ExactPolynomial>, CertainRoots?> known = [];
+
     private int remainingWork = MathLimits.MAX_ROOT_WORK;
 
     /// <summary>
@@ -59,6 +64,15 @@ public sealed class PolynomialRootFinder(ExactArithmetic arithmetic, Cancellatio
     /// <returns>The roots, or null when their digits stay uncertain, or when the polynomial exceeds MathLimits.MAX_ROOT_DEGREE or the call MathLimits.MAX_ROOT_WORK.</returns>
     /// <exception cref="MathComputationException">A coefficient has no value.</exception>
     public CertainRoots? Find(ExactPolynomial polynomial, int unknown)
+    {
+        var key = KeyValuePair.Create(unknown, polynomial);
+        if (this.known.TryGetValue(key, out var roots))
+            return roots;
+
+        return this.known[key] = this.Search(polynomial, unknown);
+    }
+
+    private CertainRoots? Search(ExactPolynomial polynomial, int unknown)
     {
         if (new UnivariatePolynomials(arithmetic, unknown).DegreeOf(polynomial) > MathLimits.MAX_ROOT_DEGREE)
             return null;

@@ -26,13 +26,6 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
 
     private readonly ExactArithmetic arithmetic = workspace.Arithmetic;
 
-    private readonly PolynomialRootFinder finder = new(workspace.Arithmetic, token);
-
-    /// <summary>
-    /// The roots which were computed already, since several solutions may share a polynomial.
-    /// </summary>
-    private readonly Dictionary<UnknownRoot, CertainRoots?> knownRoots = [];
-
     /// <summary>
     /// Writes the solutions: the numbers by their size, and what holds for the roots of a polynomial at the end.
     /// </summary>
@@ -128,12 +121,9 @@ public sealed class PolynomialSolutionWriter(MatrixWorkspace workspace, Equation
             return [];
         }
 
-        if (!this.knownRoots.TryGetValue(root, out var roots))
-            this.knownRoots[root] = roots = this.finder.Find(root.Polynomial, root.Unknown);
-
-        if (roots is null)
+        if (workspace.Roots.Find(root.Polynomial, root.Unknown) is not { } roots)
         {
-            issues.Add($"Solution {number}: {this.finder.DescribeMissingRoots(root.Polynomial, root.Unknown)}");
+            issues.Add($"Solution {number}: {workspace.Roots.DescribeMissingRoots(root.Polynomial, root.Unknown)}");
             return [];
         }
 
