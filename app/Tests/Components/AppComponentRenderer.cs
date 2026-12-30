@@ -43,6 +43,7 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<CircuitStateService>()
             .AddSingleton<AIGeneratedContentDisclosureService>()
             .AddSingleton<IJSRuntime, NoBrowser>()
+            .AddSingleton<NavigationManager, NoNavigation>()
             .AddMudServices(configuration => configuration.PopoverOptions.CheckForPopoverProvider = false)
             .BuildServiceProvider();
 
@@ -98,5 +99,13 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => throw new NotSupportedException("The tests have no browser.");
 
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => this.InvokeAsync<TValue>(identifier, args);
+    }
+
+    /// <summary>
+    /// Stands in for the navigation, which the list items of MudBlazor ask for, also those without a link. The tests stay on one page.
+    /// </summary>
+    private sealed class NoNavigation : NavigationManager
+    {
+        public NoNavigation() => this.Initialize("https://localhost/", "https://localhost/");
     }
 }

@@ -295,11 +295,11 @@
                     @T("Open Log Viewer")
                 </MudButton>
                 
-                <LogFileLocation Title="@T("Startup log file")" Path="@this.logPaths.LogStartupPath"/>
-                <LogFileLocation Title="@T("Usage log file")" Path="@this.logPaths.LogAppPath"/>
+                <PathLocation Title="@T("Startup log file")" Path="@this.logPaths.LogStartupPath"/>
+                <PathLocation Title="@T("Usage log file")" Path="@this.logPaths.LogAppPath"/>
                 @if (this.logPaths.PreviousLogAppPath is { } previousLogPath)
                 {
-                    <LogFileLocation Title="@T("Previous usage log file")" Path="@previousLogPath"/>
+                    <PathLocation Title="@T("Previous usage log file")" Path="@previousLogPath"/>
                 }
             </ExpansionPanel>
 

@@ -1,10 +1,6 @@
 using AIStudio.Settings;
 using AIStudio.Tools.DataBackup;
 using AIStudio.Tools.PluginSystem;
-using AIStudio.Tools.Rust;
-using AIStudio.Tools.Services;
-
-using Microsoft.AspNetCore.Components;
 
 namespace AIStudio.Components;
 
@@ -24,12 +20,6 @@ public partial class DataFolders : MSGComponentBase
     private static readonly IReadOnlyList<DataBackupEntry> INCLUDED_ENTRIES = DataBackupContents.ENTRIES.Where(entry => entry.IsIncluded).ToList();
 
     private static readonly IReadOnlyList<DataBackupEntry> EXCLUDED_ENTRIES = DataBackupContents.ENTRIES.Where(entry => !entry.IsIncluded).ToList();
-
-    [Inject]
-    private RustService RustService { get; init; } = null!;
-
-    [Inject]
-    private ILogger<DataFolders> Logger { get; init; } = null!;
 
     /// <summary>
     /// Tells everybody but experts where to go instead.
@@ -101,33 +91,4 @@ public partial class DataFolders : MSGComponentBase
 
         _ => string.Empty,
     };
-
-    private async Task CopyPath(string path) => await this.RustService.CopyText2Clipboard(path);
-
-    private async Task OpenInFileManager(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            await this.MessageBus.SendWarning(new(AppIcons.FOLDER_OPEN, T("The folder is not known yet.")));
-            return;
-        }
-
-        OpenPathResponse response;
-        try
-        {
-            response = await this.RustService.TryOpenPathInRuntimeFileManager(path);
-        }
-        catch (Exception e)
-        {
-            this.Logger.LogWarning(e, "Could not open the folder '{Path}' in the file manager.", path);
-            await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, T("Could not open the folder.")));
-            return;
-        }
-
-        if (response.Success)
-            return;
-
-        var issue = string.IsNullOrWhiteSpace(response.Issue) ? T("Unknown error") : response.Issue;
-        await this.MessageBus.SendError(new(AppIcons.FOLDER_OPEN, string.Format(T("Could not open the folder: {0}"), issue)));
-    }
 }
