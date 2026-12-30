@@ -755,6 +755,9 @@ public static class AppIcons
     /// <summary>Stands for the tool that counts the mails in the user's mailboxes.</summary>
     public const string MAIL_COUNT = LucideIcons.HASH;
 
+    /// <summary>Marks a mail whose content is encrypted.</summary>
+    public const string MAIL_ENCRYPTED = LucideIcons.MESSAGE_SQUARE_LOCK;
+
     /// <summary>Marks the mail folder that holds all messages.</summary>
     public const string MAIL_FOLDER_ALL = LucideIcons.MAILS;
 
@@ -775,6 +778,12 @@ public static class AppIcons
 
     /// <summary>Marks the trash folder of a mailbox.</summary>
     public const string MAIL_FOLDER_TRASH = LucideIcons.TRASH;
+
+    /// <summary>Marks a mail which its sender sent with high importance.</summary>
+    public const string MAIL_IMPORTANCE_HIGH = LucideIcons.CIRCLE_EXCLAMATION_POINT;
+
+    /// <summary>Marks a mail which its sender sent with low importance.</summary>
+    public const string MAIL_IMPORTANCE_LOW = LucideIcons.ARROW_DOWN;
 
     /// <summary>Stands for the tool that reads a mail from the user's mailboxes.</summary>
     public const string MAIL_READ = LucideIcons.MAIL_OPEN;

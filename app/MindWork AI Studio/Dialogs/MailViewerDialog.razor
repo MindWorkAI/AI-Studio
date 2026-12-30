@@ -1,0 +1,35 @@
+@inherits MSGComponentBase
+
+<MudDialog ContentClass="dialog-content-fit">
+    <TitleContent>
+        <MudText Typo="Typo.h6" Style="overflow-wrap: anywhere;">
+            @this.title
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (this.loader is not null)
+        {
+            <MailViewer Loader="@this.loader" OnSubjectRead="@this.ShowSubject"/>
+        }
+        else if (this.isIndexUnavailable)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
+                <MudJustifiedText Typo="Typo.body2">
+                    @T("At the moment, AI Studio cannot look up where the mail is, for example, while AI Studio is still starting.")
+                </MudJustifiedText>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.REFRESH" Class="mt-2" OnClick="@this.PrepareAsync">
+                    @T("Try again")
+                </MudButton>
+            </MudAlert>
+        }
+        else
+        {
+            <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small"/>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@this.Close" Variant="Variant.Filled" Color="Color.Primary">
+            @T("Close")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

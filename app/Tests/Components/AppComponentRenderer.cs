@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 
+using MudBlazor;
 using MudBlazor.Services;
 
 namespace AIStudio.Tests.Components;
@@ -45,6 +46,7 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<IJSRuntime, NoBrowser>()
             .AddSingleton<NavigationManager, NoNavigation>()
             .AddMudServices(configuration => configuration.PopoverOptions.CheckForPopoverProvider = false)
+            .AddMudMarkdownServices()
             .BuildServiceProvider();
 
         this.renderer = new HtmlRenderer(this.services, NullLoggerFactory.Instance);

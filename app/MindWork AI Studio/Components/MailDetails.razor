@@ -1,0 +1,45 @@
+@using AIStudio.Tools.Mail
+@inherits MSGComponentBase
+
+@if (this.Mail.Importance is not MailImportance.NORMAL || this.Mail.EncryptionKind is not MailEncryptionKind.NONE)
+{
+    <div class="d-flex flex-wrap flex-none mb-2">
+        @if (this.Mail.Importance is not MailImportance.NORMAL)
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@this.Mail.Importance.Icon" Color="@this.Mail.Importance.Color">
+                @this.Mail.Importance.Label
+            </MudChip>
+        }
+
+        @if (this.Mail.EncryptionKind is not MailEncryptionKind.NONE)
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Icon="@AppIcons.MAIL_ENCRYPTED">
+                @this.Mail.EncryptionKind.Label
+            </MudChip>
+        }
+    </div>
+}
+
+<dl class="mail-details mud-typography mud-typography-body2">
+    @foreach (var role in ROLES)
+    {
+        var addresses = this.GetAddresses(role);
+        if (addresses.Length > 0)
+        {
+            <dt>@this.GetRoleName(role)</dt>
+            <dd>@addresses</dd>
+        }
+    }
+
+    @if ((this.Mail.SentAt ?? this.Mail.ReceivedAt) is { } date)
+    {
+        <dt>@T("Date")</dt>
+        <dd>@DescribeDate(date)</dd>
+    }
+
+    @if (this.Mail.Attachments.Count > 0)
+    {
+        <dt>@T("Attachments")</dt>
+        <dd>@string.Join(", ", this.Mail.Attachments.Select(this.DescribeAttachment))</dd>
+    }
+</dl>

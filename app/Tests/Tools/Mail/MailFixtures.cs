@@ -13,6 +13,7 @@ namespace AIStudio.Tests.Tools.Mail;
 /// </remarks>
 internal static class MailFixtures
 {
-    public static MimeMessage Load(string fileName, [CallerFilePath] string sourceFilePath = "") =>
-        MimeMessage.Load(Path.Combine(Path.GetDirectoryName(sourceFilePath)!, "Fixtures", fileName));
+    public static MimeMessage Load(string fileName) => MimeMessage.Load(Path.Combine(GetFolder(), "Fixtures", fileName));
+
+    private static string GetFolder([CallerFilePath] string sourceFilePath = "") => Path.GetDirectoryName(sourceFilePath)!;
 }

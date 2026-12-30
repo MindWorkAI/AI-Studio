@@ -44,6 +44,18 @@ public partial class ContentViewer : MSGComponentBase
     public string Text { get; set; } = string.Empty;
 
     /// <summary>
+    /// Whether the text is from a mail of the user, so that AI Studio asks before it opens a link in it.
+    /// </summary>
+    [Parameter]
+    public bool IsMail { get; set; }
+
+    /// <summary>
+    /// Whether the user sees a text as plain text first, e.g., since its author did not write Markdown.
+    /// </summary>
+    [Parameter]
+    public bool StartsPlain { get; set; }
+
+    /// <summary>
     /// The address an image is loaded from. Not used for text.
     /// </summary>
     [Parameter]
@@ -92,7 +104,7 @@ public partial class ContentViewer : MSGComponentBase
     public string MaxHeight { get; set; } = DEFAULT_MAX_HEIGHT;
 
     /// <summary>
-    /// The ways to see this content, in the order they are offered; the first one is shown first.
+    /// The ways to see this content, in the order they are offered. The first one is shown first, unless StartsPlain says otherwise.
     /// </summary>
     private readonly List<ContentView> views = [];
 
@@ -141,7 +153,7 @@ public partial class ContentViewer : MSGComponentBase
             this.views.AddRange([ContentView.FORMATTED, ContentView.PLAIN]);
 
         if (!this.views.Contains(this.view))
-            this.view = this.views[0];
+            this.view = this.StartsPlain && this.Kind is ContentViewerKind.TEXT ? ContentView.PLAIN : this.views[0];
 
         base.OnParametersSet();
     }

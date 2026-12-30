@@ -820,6 +820,29 @@ tr:has(> .provider-group-header) .mud-icon-button {
     min-width: 0;
 }
 
+/*
+ * What the header of a mail says, see MailDetails: the names of the fields at the side, their values
+ * next to them. A mail to hundreds of people scrolls here, so that its text keeps the most room.
+ */
+.mail-details {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    flex: none;
+    max-height: 25vh;
+    margin: 0;
+    overflow-y: auto;
+}
+
+.mail-details dt {
+    color: var(--mud-palette-text-secondary);
+}
+
+.mail-details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
 /* The title of a dialog about one file, see FileDialogTitle. */
 .file-dialog-title {
     display: flex;
