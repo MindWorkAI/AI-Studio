@@ -41,7 +41,7 @@ public sealed class StoredResultsInCalculationsTests
         this.runtime = new(SUSPICIOUS_PASSAGE);
         this.rustService = new(this.runtime);
         this.place = new();
-        this.tool = new(SERVICE, new(this.rustService, new(NullLogger<SettingsManager>.Instance, this.rustService), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), NullLogger<LinearAlgebraTool>.Instance);
+        this.tool = new(SERVICE, this.rustService, new(this.rustService, new(NullLogger<SettingsManager>.Instance, this.rustService), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), NullLogger<LinearAlgebraTool>.Instance);
     }
 
     [TearDown]

@@ -6,6 +6,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Mathematics.NumericalMatrices;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 
@@ -67,6 +68,7 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         - To compute with a stored result, pass its ID to the tool which computes. You do not need to read it for that.
         - Ask for what you need instead of reading everything: `largest` and `smallest` give the {ResultPage.MAX_OUTERMOST_ENTRIES} outermost entries, `greater_than` and `less_than` those above or below a number, and `text` those which contain a text, such as `sqrt(2)` or the name of a variable. `match_count` counts all entries of the result which match.
         - An entry of a vector comes with its number `entry`, one of a matrix with its `row` and `column`, all counted from 1. `exact` is its exact form in plain syntax, and `decimal` its decimal with the `digits` returned, never more. The comparisons use the decimals.
+        - An `error` says that the result was computed numerically and is approximate: each decimal may be off by so much at most, and has fewer digits when no further ones are certain. 0 then stands for a number which may be 0, or as small as the error.
         - A `condition` says where the result holds, e.g., `not (a = 0 and b = 0)`; mention it.
         - `verification` says how the result was checked when it was computed: `proved` for all numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
         - When `has_more` is true, `next` holds the arguments which read on. Pass them unchanged, and read on only as far as the request of the user needs it.
@@ -282,6 +284,9 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         json["verification"] = header.Verification.ResultName;
         if (header.Digits is not null)
             json["digits"] = header.Digits;
+
+        if (header.Error is { } error)
+            json["error"] = NumericalDecimals.FormatError(error);
 
         if (request.Selection is ResultEntrySelection.TEXT or ResultEntrySelection.GREATER_THAN or ResultEntrySelection.LESS_THAN)
             json["match_count"] = page.MatchCount;

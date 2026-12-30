@@ -75,7 +75,15 @@ public sealed record CalculationResultHeader
     /// <summary>
     /// How many significant digits every decimal has for certain; null for a result without decimals.
     /// </summary>
+    /// <remarks>
+    /// In a result with an Error, a decimal has fewer digits when no further ones are certain, and 0 stands for a number which has none.
+    /// </remarks>
     public int? Digits { get; set; }
+
+    /// <summary>
+    /// By how much each decimal may be off at most, for a result which was only computed numerically; null for any other, or when nobody knows.
+    /// </summary>
+    public double? Error { get; set; }
 
     /// <summary>
     /// Where the result holds, in the syntax of the Mathematics tools; null when it holds everywhere, or when nothing is known about it.

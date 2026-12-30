@@ -13,7 +13,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// A matrix is a list of its rows. Models forget one of the two brackets, or send the whole list as a text, so a refusal
 /// shows a matrix which is written correctly.<br/><br/>
 /// Which size an operation takes depends on what it does, and which size the tool can compute with on the entries, see
-/// MathLimits.MAX_ROOT_MATRIX_SIZE. Here, a matrix only has to stay within the limit for all of them.
+/// MathLimits.MAX_ROOT_MATRIX_SIZE. Here, a matrix only has to stay within the limit for all entries, see CheckSize.
 /// </remarks>
 internal static class MatrixArguments
 {
@@ -37,7 +37,7 @@ internal static class MatrixArguments
     /// <param name="whenLeftOut">When to leave it out, completing "Leave it out ...".</param>
     /// <param name="store">The results of the conversation, or null when it has none.</param>
     /// <returns>The matrix, without the entries of a stored result, or null when the model left it out.</returns>
-    /// <exception cref="ArgumentException">The argument is no matrix, a too large one, or names a stored result which is none.</exception>
+    /// <exception cref="ArgumentException">The argument is no matrix, or names a stored result which is none.</exception>
     public static MatrixArgument? ReadOptional(JsonElement arguments, string argument, string name, string whenLeftOut, CalculationResultStore? store)
     {
         if (ExpressionLists.ReadOptionalLists(arguments, argument, "row", ROW_EXPECTATION, whenLeftOut) is not { Count: > 0 } rows)
@@ -47,10 +47,27 @@ internal static class MatrixArguments
         if (matrix.Stored is null)
             CheckShape(rows, name);
 
-        if (Math.Max(matrix.RowCount, matrix.ColumnCount) > MathLimits.MAX_NUMBER_MATRIX_SIZE)
-            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"{name} has {matrix.RowCount:N0} rows and {matrix.ColumnCount:N0} columns, but the tool computes exactly with at most {MathLimits.MAX_NUMBER_MATRIX_SIZE} of each."));
-
         return matrix;
+    }
+
+    /// <summary>
+    /// Refuses a matrix which is too large for the operation, whatever its entries are.
+    /// </summary>
+    /// <param name="matrix">The matrix; null when the model left it out.</param>
+    /// <param name="name">What the refusal calls the matrix, beginning a sentence, e.g., The matrix.</param>
+    /// <param name="operation">The operation.</param>
+    /// <exception cref="ArgumentException">The matrix is too large.</exception>
+    public static void CheckSize(MatrixArgument? matrix, string name, LinearAlgebraOperation operation)
+    {
+        var limit = operation.HasNumericalForm ? MathLimits.MAX_NUMERICAL_MATRIX_SIZE : MathLimits.MAX_NUMBER_MATRIX_SIZE;
+        if (matrix is null || Math.Max(matrix.RowCount, matrix.ColumnCount) <= limit)
+            return;
+
+        var expectation = operation.HasNumericalForm
+            ? string.Create(CultureInfo.InvariantCulture, $"the tool takes at most {limit:N0} of each.")
+            : $"the tool computes exactly with at most {limit} of each. Only {string.Join(" and ", LinearAlgebraArguments.NUMERICAL_OPERATION_NAMES)} take a larger one, and compute numerically with it.";
+
+        throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"{name} has {matrix.RowCount:N0} rows and {matrix.ColumnCount:N0} columns, but {expectation}"));
     }
 
     private static void CheckShape(IReadOnlyList<IReadOnlyList<string>> rows, string name)

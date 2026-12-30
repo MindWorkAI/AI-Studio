@@ -51,7 +51,7 @@ internal static class ToolsOfTheApp
             new CountMailsTool(settingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
-            new LinearAlgebraTool(computationService, null!, NullLogger<LinearAlgebraTool>.Instance),
+            new LinearAlgebraTool(computationService, null!, null!, NullLogger<LinearAlgebraTool>.Instance),
             new ReadResultTool(null!),
             new RenderChartTool(),
             new FindFilesTool(toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, NullLogger<FindFilesTool>.Instance),

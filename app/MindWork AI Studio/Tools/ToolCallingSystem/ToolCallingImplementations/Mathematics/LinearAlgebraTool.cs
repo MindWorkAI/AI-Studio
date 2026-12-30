@@ -1,9 +1,11 @@
 using System.Text.Json;
 
+using AIStudio.Chat;
 using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.Services;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
@@ -13,7 +15,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// </summary>
 /// <remarks>
 /// Models compute the entries in their heads and round on the way. This tool computes them locally and exactly, checks
-/// each result, and gives its decimals, see VectorAlgebra, MatrixAlgebra, LinearSystemAlgebra, and EigenAlgebra.<br/><br/>
+/// each result, and gives its decimals, see VectorAlgebra, MatrixAlgebra, LinearSystemAlgebra, and EigenAlgebra. The
+/// eigenvalues of a large matrix come from the runtime, which computes with floating-point numbers and says how far each
+/// of them may be off, see NumericalLinearAlgebra.<br/><br/>
 /// It refuses vectors and matrices which do not fit the operation before anything is computed, see LinearAlgebraArguments.
 /// Complex entries are taken only where nothing depends on how a dot product treats them, which is defined in two ways,
 /// see LinearAlgebraComputation.<br/><br/>
@@ -24,7 +28,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// may come from a chat which somebody imported, see StoredResultTexts. The tool belongs to the Mathematics collection,
 /// see MathematicsToolCollection.
 /// </remarks>
-public sealed class LinearAlgebraTool(MathComputationService computationService, PromptInjectionGuardService guardService, ILogger<LinearAlgebraTool> logger) : IToolImplementation
+public sealed class LinearAlgebraTool(MathComputationService computationService, RustService rustService, PromptInjectionGuardService guardService, ILogger<LinearAlgebraTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(LinearAlgebraTool).Namespace, nameof(LinearAlgebraTool));
 
@@ -34,6 +38,11 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     /// When to use the tool. The model reads it before it loads the tool as well, see ToolDefinition.RuleBeforeLoading.
     /// </summary>
     private const string USAGE_RULE = "Use `linear_algebra` for every computation with vectors or matrices, such as a dot product, an angle, a determinant, an inverse, a rank, or eigenvalues, and for a system of linear equations with its coefficients in a matrix. Never compute the entries yourself.";
+
+    /// <summary>
+    /// How much of the first row of a large matrix the user reads who confirms the call.
+    /// </summary>
+    private const int MAX_SHOWN_ROW_LENGTH = 200;
 
     public string ImplementationKey => ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID;
 
@@ -46,7 +55,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         // No minimum confidence of its own: the Mathematics collection states it, see MathematicsToolCollection.
         SystemPromptInstructions = $$"""
                                    {{USAGE_RULE}}
-                                   - Pass exact entries, such as `1/3` or `sqrt(2)`, never rounded ones, such as `0.333`. `vectors` and `matrix` in the result show how they were read.
+                                   - Pass exact entries, such as `1/3` or `sqrt(2)`, never rounded ones, such as `0.333`, and measured values with all of their digits. `vectors` and `matrix` in the result show how they were read.
                                    - A matrix is the list of its rows, e.g., `{{MatrixArguments.EXAMPLE}}`. An operation which takes matrices only gets an empty list as `vectors`.
                                    - Write a system of equations as A·x = b for `solve_linear_system`: `matrix` is A, with a row for each equation and a column for each unknown, and the only vector in `vectors` is b, the right side. `result` lists the unknowns in the order of the columns. `solutions` says whether there is `one`, `infinitely_many`, or `none`. With infinitely many, each of the `free_parameters` in the result, such as `p_1`, stands for any number; say so. A system which stands as equations, such as 2*x + y = 3, goes to `solve_system` of `compute_symbolically` instead.
                                    - `result` is the exact answer in plain syntax, and `result_latex` the same for your reply, where a vector stands as a column.
@@ -58,6 +67,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
                                    - `eigenvalues` lists each different eigenvalue with its `multiplicity`, i.e., how often it is a root of the characteristic polynomial. A `value` is exact. `root_of` stands for all roots of a polynomial at once, each with this `multiplicity`, and `decimals` lists them. When `complete` is `false`, there are neither values nor decimals for some of them, and `issues` says why. Tell the user so, and never estimate them yourself.
                                    - `eigenvectors` gives the same list with as many independent `eigenvectors` for each eigenvalue as there are. Any multiple of one is an eigenvector as well. Next to `root_of`, the variable in their entries stands for the root, and each eigenvector has a list of `eigenvector_decimals` for each root, in the order of `decimals`. `diagonalizable` says whether there are as many independent eigenvectors as rows, over the complex numbers.
                                    - Stored eigenvectors are the columns of a matrix. The first `stored_result` holds those of each `value`, in the order of the list, and the one next to a `root_of` those of its roots, where the polynomial is 0. You then get `eigenvector_decimals` rounded to `eigenvector_digits` digits, and `eigenvectors` only when they are whole numbers or have no decimals.
+                                   - `eigenvalues` and `eigenvectors` take larger matrices as well, up to {{MathLimits.MAX_NUMERICAL_MATRIX_SIZE}} rows. With more than {{MathLimits.MAX_NUMBER_MATRIX_SIZE}} rows, or more than {{MathLimits.MAX_ROOT_MATRIX_SIZE}} and roots or values such as pi, the tool computes numerically. Such a result is `approximate`; say so. It has other properties: `eigenvalues` holds the `decimals` of all eigenvalues, each as often as it occurs, beginning with the smallest real part, and `eigenvectors` is a matrix whose columns belong to them in this order. A decimal has only digits which are certain, `digits` at most, and may be off by `error`. With more than {{MathLimits.MAX_ENTRIES_SHOWN_IN_FULL}} entries, each of the two is stored under its own `stored_result`; with more than {{MathLimits.MAX_ENTRIES_SHOWN_ROUNDED}}, there are no `decimals`, so read the entries you need by this ID. `issues` says what is not certain; mention it.
                                    - `rref` gives its `pivot_columns`, counted from 1. The columns of the `result` of `null_space` are a basis, and `dimension` is their number; with 0, only the zero vector belongs to the null space, and there is no `result`.
                                    - `angle` gives the angle in radians, with `degrees` for its decimal in degrees and `degrees_exact` when that is a rational number.
                                    - `verification` says how the result was checked: `proved` for all numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
@@ -65,13 +75,13 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         Function = new()
         {
             Name = ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID,
-            DescriptionForLLM = "Compute with vectors and matrices locally, and solve systems of linear equations. For vectors: add, subtract, and scale them, take a dot product or cross product, and find a length, a distance, the angle between two vectors, or a projection. For matrices: add, subtract, scale, multiply, and transpose them, and find a power, trace, determinant, inverse, rank, reduced row echelon form, null space, characteristic polynomial, or its eigenvalues and eigenvectors. Fractions, roots, and variables stay exact, and each result is checked where possible.",
+            DescriptionForLLM = "Compute with vectors and matrices locally, and solve systems of linear equations. For vectors: add, subtract, and scale them, take a dot product or cross product, and find a length, a distance, the angle between two vectors, or a projection. For matrices: add, subtract, scale, multiply, and transpose them, and find a power, trace, determinant, inverse, rank, reduced row echelon form, null space, characteristic polynomial, or its eigenvalues and eigenvectors. Fractions, roots, and variables stay exact, and each result is checked where possible. Eigenvalues and eigenvectors of large matrices, e.g., of measured values, are computed numerically, with their possible errors.",
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredEnum(LinearAlgebraArguments.OPERATION, "What to do. With vectors only: add_vectors takes two vectors or more, linear_combination one or more, scale_vector, norm, and normalize one, and subtract_vectors, dot, cross, distance, angle, and project two. subtract_vectors takes the second vector from the first one, and project projects the first vector onto the second one. dot, norm, normalize, distance, angle, and project take real entries only. With a matrix: transpose, trace, determinant, inverse, rref (the reduced row echelon form), rank, null_space, characteristic_polynomial, eigenvalues, and eigenvectors take matrix alone, scale_matrix one coefficient as well, and power an exponent. add_matrices, subtract_matrices, and multiply_matrices take matrix and second_matrix, in this order. multiply_matrix_by_vector and solve_linear_system take matrix and one vector. trace, power, determinant, inverse, characteristic_polynomial, eigenvalues, and eigenvectors need as many rows as columns.", LinearAlgebraArguments.OPERATION_NAMES)
                 .RequiredStringLists(LinearAlgebraArguments.VECTORS, $"The vectors in their order. Every vector is a list of its own with one string for each entry, e.g., {LinearAlgebraArguments.EXAMPLE_VECTORS} for two vectors with three entries. All vectors have the same number of entries, at most {MathLimits.MAX_VECTOR_LENGTH}, and exactly {LinearAlgebraArguments.CROSS_PRODUCT_LENGTH} for cross. One call takes at most {MathLimits.MAX_VECTORS} vectors. For solve_linear_system, the only vector is the right side of the equations. Pass an empty list for an operation which takes matrices only. An entry is a number or a formula. {CalculateTool.NUMBER_SYNTAX}. A list which holds only the ID of a stored vector, such as [\"r1\"], stands for that whole vector.")
                 .OptionalStringArray(LinearAlgebraArguments.COEFFICIENTS, "Only for scale_vector, linear_combination, and scale_matrix, and required there: the numbers or formulas to multiply by, i.e., one for scale_vector and scale_matrix, and one for each vector, in the order of the vectors, for linear_combination.")
                 .OptionalEnum(LinearAlgebraArguments.NORM_TYPE, "Only for norm and distance: how to measure the length. euclidean is the usual length, manhattan the sum of the absolute values of the entries, and maximum the largest one of them. Leave it out for euclidean.", LinearAlgebraArguments.NORM_TYPE_NAMES)
-                .OptionalStringLists(LinearAlgebraArguments.MATRIX, $"Only for an operation with a matrix, and required there: the matrix as the list of its rows, e.g., {MatrixArguments.EXAMPLE} for two rows with two entries. All rows have the same number of entries, which are written as those of a vector. A matrix has at most {MathLimits.MAX_NUMBER_MATRIX_SIZE} rows and columns, and at most {MathLimits.MAX_VARIABLE_MATRIX_SIZE} when it holds roots, variables, or values such as pi. [[\"r1\"]] stands for the whole stored matrix with this ID.")
+                .OptionalStringLists(LinearAlgebraArguments.MATRIX, $"Only for an operation with a matrix, and required there: the matrix as the list of its rows, e.g., {MatrixArguments.EXAMPLE} for two rows with two entries. All rows have the same number of entries, which are written as those of a vector. A matrix has at most {MathLimits.MAX_NUMBER_MATRIX_SIZE} rows and columns, and at most {MathLimits.MAX_VARIABLE_MATRIX_SIZE} when it holds roots, variables, or values such as pi. Beyond that, eigenvalues and eigenvectors take up to {MathLimits.MAX_NUMERICAL_MATRIX_SIZE} rows and columns without variables, and compute numerically. [[\"r1\"]] stands for the whole stored matrix with this ID.")
                 .OptionalStringLists(LinearAlgebraArguments.SECOND_MATRIX, "Only for add_matrices, subtract_matrices, and multiply_matrices, and required there: the second matrix, written as matrix is. subtract_matrices takes it from matrix, and multiply_matrices computes matrix times second_matrix.")
                 .OptionalInteger(LinearAlgebraArguments.EXPONENT, $"Only for power, and required there: a whole number from -{MathLimits.MAX_MATRIX_EXPONENT} to {MathLimits.MAX_MATRIX_EXPONENT}. A negative one takes the power of the inverse.")
                 .Build(),
@@ -87,7 +97,7 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
 
     public string GetDisplayName() => TB("Linear Algebra");
 
-    public string GetDescription() => TA("Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, ranks, eigenvalues, and eigenvectors. Results stay exact and are checked where possible, right on your computer.");
+    public string GetDescription() => TA("Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, ranks, eigenvalues, and eigenvectors. Results stay exact and are checked where possible, right on your computer. For the eigenvalues and eigenvectors of large matrices, the AI gets approximate numbers and learns how accurate they are.");
 
     /// <inheritdoc />
     /// <remarks>
@@ -147,6 +157,10 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
     /// <param name="matrix">The matrix of the computation.</param>
     private static ToolCallSentence DescribeWithMatrix(LinearAlgebraRequest request, MatrixArgument matrix)
     {
+        // Thousands of numbers would hide what the call does:
+        if (request.IsTooLargeForExactness && matrix.Stored is null)
+            return DescribeWithLargeMatrix(request, matrix);
+
         var first = ToolCallValue.Of(matrix.Description);
         return request.Operation switch
         {
@@ -174,18 +188,31 @@ public sealed class LinearAlgebraTool(MathComputationService computationService,
         ToolCallValue Vector() => ToolCallValue.Of(request.Vectors[0].Description);
     }
 
+    /// <summary>
+    /// Says what a computation with a large matrix is about to do. Its size and how it begins tell the user which one it is.
+    /// </summary>
+    private static ToolCallSentence DescribeWithLargeMatrix(LinearAlgebraRequest request, MatrixArgument matrix)
+    {
+        ToolCallValue[] values = [ToolCallValue.Of(matrix.RowCount), ToolCallValue.Of(matrix.ColumnCount), ToolCallValue.Of(string.Join(", ", matrix.Rows[0]).Shorten(MAX_SHOWN_ROW_LENGTH))];
+        return request.Operation is LinearAlgebraOperation.EIGENVALUES
+            ? new(TB("The AI wants to calculate the eigenvalues of a matrix with {0} rows and {1} columns, whose first row is '{2}'."), values)
+            : new(TB("The AI wants to calculate the eigenvectors of a matrix with {0} rows and {1} columns, whose first row is '{2}'."), values);
+    }
+
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = await LinearAlgebraArguments.ReadAsync(arguments, context.CalculationResults, guardService, context.PromptInjectionScope, token);
-        var answer = await computationService.ComputeAsync(computationToken => new LinearAlgebraComputation(request, logger, computationToken).Compute(), token);
-        if (context.CalculationResults is not { } store || answer.Parts.Count == 0)
+        ILinearAlgebraAnswer? numericalAnswer = await new NumericalLinearAlgebra(request, computationService, rustService, logger).TryComputeAsync(token);
+        var answer = numericalAnswer ?? await computationService.ComputeAsync(computationToken => new LinearAlgebraComputation(request, logger, computationToken).Compute(), token);
+        NewCalculationResult[] parts = [..answer.ToNewResults(context.ToolCallId)];
+        if (context.CalculationResults is not { } store || parts.Length == 0)
             return new() { JsonContent = answer.ToJson([]) };
 
         if (answer.Verification is SymbolicVerification.FAILED)
             return new() { JsonContent = answer.ToJson([], "The result was not stored, since it failed its check, so no ID names it.") };
 
         var receipts = new List<CalculationResultReceipt>();
-        foreach (var part in answer.ToNewResults(context.ToolCallId))
+        foreach (var part in parts)
             receipts.Add(await store.StoreAsync(part, token));
 
         return new() { JsonContent = answer.ToJson(receipts), StoredResults = [..receipts.Select(receipt => receipt.Result).OfType<StoredCalculationResult>()] };

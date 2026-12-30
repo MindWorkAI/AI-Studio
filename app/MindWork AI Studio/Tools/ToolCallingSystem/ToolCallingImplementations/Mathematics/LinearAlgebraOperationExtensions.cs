@@ -30,6 +30,11 @@ internal static class LinearAlgebraOperationExtensions
         public bool FindsEigenvalues => operation is LinearAlgebraOperation.CHARACTERISTIC_POLYNOMIAL or LinearAlgebraOperation.EIGENVALUES or LinearAlgebraOperation.EIGENVECTORS;
 
         /// <summary>
+        /// Whether the tool computes the operation with floating-point numbers when the matrix is too large for an exact computation, see NumericalLinearAlgebra.
+        /// </summary>
+        public bool HasNumericalForm => operation is LinearAlgebraOperation.EIGENVALUES or LinearAlgebraOperation.EIGENVECTORS;
+
+        /// <summary>
         /// Whether the operation computes with a matrix and a single vector.
         /// </summary>
         public bool TakesMatrixAndVector => operation is LinearAlgebraOperation.MULTIPLY_MATRIX_BY_VECTOR or LinearAlgebraOperation.SOLVE_LINEAR_SYSTEM;

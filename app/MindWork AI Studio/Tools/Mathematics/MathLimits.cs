@@ -205,6 +205,14 @@ public static class MathLimits
     public const int ROUNDED_DIGITS = 4;
 
     /// <summary>
+    /// The most entries of a stored result which the model reads rounded. It reads those of a larger one with read_result.
+    /// </summary>
+    /// <remarks>
+    /// This is as many as the largest matrix has with which the tools compute exactly.
+    /// </remarks>
+    public const int MAX_ENTRIES_SHOWN_ROUNDED = MAX_NUMBER_MATRIX_SIZE * MAX_NUMBER_MATRIX_SIZE;
+
+    /// <summary>
     /// The largest result with vectors which is computed, before it is simplified, see ExpressionSize.
     /// </summary>
     /// <remarks>
@@ -263,6 +271,16 @@ public static class MathLimits
     public const int MAX_VARIABLE_MATRIX_SIZE = 10;
 
     /// <summary>
+    /// The most rows and columns of a square matrix which is computed with floating-point numbers instead, see RustService.ComputeWithMatrixAsync.
+    /// </summary>
+    /// <remarks>
+    /// The runtime computes one matrix after the other, nothing can interrupt it, and it knows this limit as well, see MAX_ROWS in
+    /// runtime/src/mathematics/linear_algebra.rs. The eigenvectors of so large a matrix take 4 to 6 seconds on a Mac, and probably half a
+    /// minute on a Raspberry Pi.
+    /// </remarks>
+    public const int MAX_NUMERICAL_MATRIX_SIZE = 1_500;
+
+    /// <summary>
     /// The largest exponent of a power of a matrix, and with a minus sign the smallest one. What the power may cost is limited by its digits, see MAX_MATRIX_DIGITS.
     /// </summary>
     public const int MAX_MATRIX_EXPONENT = 1_000;
@@ -271,6 +289,15 @@ public static class MathLimits
     /// The longest matrices, vectors, and coefficients which the model writes out in one call with a matrix, in characters over all of their entries.
     /// </summary>
     public const int MAX_MATRIX_INPUT_LENGTH = 20_000;
+
+    /// <summary>
+    /// The longest matrix with more than MAX_NUMBER_MATRIX_SIZE rows or columns which the model writes out, in characters over all of its entries.
+    /// </summary>
+    /// <remarks>
+    /// This takes 100 rows and columns with entries of 20 characters. Those of them which are formulas have the limit of a smaller
+    /// matrix all the same, MAX_MATRIX_INPUT_LENGTH, since computing them takes the time.
+    /// </remarks>
+    public const int MAX_NUMERICAL_INPUT_LENGTH = 200_000;
 
     /// <summary>
     /// The longest stored results read in one call with a matrix, in characters over all of their entries. One which is used twice counts twice.

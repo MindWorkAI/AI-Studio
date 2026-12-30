@@ -115,7 +115,7 @@ public sealed class StoredResultsLoopTests : ToolRegistryTestBase
         var context = new ToolCallingLoopContext
         {
             ChatThread = chat,
-            Offer = OfferOf(new LinearAlgebraTool(SERVICE, guardService, NullLogger<LinearAlgebraTool>.Instance), new ReadResultTool(guardService)),
+            Offer = OfferOf(new LinearAlgebraTool(SERVICE, null!, guardService, NullLogger<LinearAlgebraTool>.Instance), new ReadResultTool(guardService)),
             ToolExecutor = this.CreateToolExecutor(),
             Provider = new NoProvider(),
             CurrentAssistantContent = answer,

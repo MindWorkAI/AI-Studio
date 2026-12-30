@@ -28,6 +28,11 @@ public sealed record LinearAlgebraRequest(LinearAlgebraOperation Operation, IRea
     public int Exponent { get; init; } = 1;
 
     /// <summary>
+    /// Whether the matrix is too large for an exact computation, whatever its entries are. Only an operation with a numerical form takes such a matrix.
+    /// </summary>
+    public bool IsTooLargeForExactness => this.Matrix is { } matrix && Math.Max(matrix.RowCount, matrix.ColumnCount) > MathLimits.MAX_NUMBER_MATRIX_SIZE;
+
+    /// <summary>
     /// The matrices in their order: none, one, or two.
     /// </summary>
     public IEnumerable<MatrixArgument> Matrices => new[] { this.Matrix, this.SecondMatrix }.OfType<MatrixArgument>();

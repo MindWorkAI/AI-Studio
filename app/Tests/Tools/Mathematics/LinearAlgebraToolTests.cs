@@ -23,7 +23,7 @@ public sealed class LinearAlgebraToolTests
 {
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
 
-    private static readonly LinearAlgebraTool TOOL = new(SERVICE, null!, NullLogger<LinearAlgebraTool>.Instance);
+    private static readonly LinearAlgebraTool TOOL = new(SERVICE, null!, null!, NullLogger<LinearAlgebraTool>.Instance);
 
     private static JsonElement Arguments(string json)
     {
@@ -425,9 +425,10 @@ public sealed class LinearAlgebraToolTests
         var longEntry = new string('1', (MathLimits.MAX_MATRIX_INPUT_LENGTH / 400) + 1);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(RequestRefusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{Entries(21)}}]}"""), Is.EqualTo("The matrix has 1 rows and 21 columns, but the tool computes exactly with at most 20 of each."));
+            Assert.That(RequestRefusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{Entries(21)}}]}"""), Is.EqualTo("The matrix has 1 rows and 21 columns, but the tool computes exactly with at most 20 of each. Only eigenvalues and eigenvectors take a larger one, and compute numerically with it."));
             Assert.That(RequestRefusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{string.Join(',', Enumerable.Repeat(Entries(20, $"\"{longEntry}\""), 20))}}]}"""), Is.EqualTo("All entries and coefficients together have 20,400 characters, but at most 20,000 are read."));
             Assert.That(await Refusal($$"""{"operation": "rank", "vectors": [], "matrix": [{{Entries(11, "\"sqrt(2)\"")}}]}"""), Does.Contain("at most 10"));
+            Assert.That(RequestRefusal($$"""{"operation": "eigenvalues", "vectors": [], "matrix": [{{string.Join(',', Enumerable.Repeat(Entries(1_501), 1_501))}}]}"""), Is.EqualTo("The matrix has 1,501 rows and 1,501 columns, but the tool takes at most 1,500 of each."));
         }
     }
 

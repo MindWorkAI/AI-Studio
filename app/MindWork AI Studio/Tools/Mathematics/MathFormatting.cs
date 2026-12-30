@@ -135,6 +135,18 @@ public static partial class MathFormatting
         return value is not null;
     }
 
+    /// <summary>
+    /// Reads a decimal as TryReadDecimal does, but as the closest floating-point number, which is much faster.
+    /// </summary>
+    /// <param name="text">The text, e.g., -1.5 or 6.02214076e+23.</param>
+    /// <param name="value">The number; infinite when it is too large for a floating-point number.</param>
+    /// <returns>False when the text is no decimal.</returns>
+    public static bool TryReadDouble(string text, out double value)
+    {
+        value = 0;
+        return text.Length <= MAX_DECIMAL_LENGTH && DecimalRegex().IsMatch(text) && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+    }
+
     [GeneratedRegex(@"\A[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]{1,9})?\z", RegexOptions.CultureInvariant)]
     private static partial Regex DecimalRegex();
 
@@ -153,6 +165,32 @@ public static partial class MathFormatting
             return value < 0 ? "-oo" : "+oo";
 
         return FormatDecimal(EDecimal.FromDouble(value), Math.Min(digits, 17));
+    }
+
+    /// <summary>
+    /// A double with exactly as many significant digits as are certain, zeros at the end included, so that the decimal says how precise it is.
+    /// </summary>
+    /// <remarks>
+    /// Written for the millions of entries a matrix may have, so it takes no arithmetic with many digits.
+    /// </remarks>
+    /// <param name="value">The value, a finite number other than 0.</param>
+    /// <param name="digits">How many significant digits are certain, from 1 to 17.</param>
+    /// <returns>The decimal. One with more digits before its point than are certain has an exponent, such as 1.23e+5.</returns>
+    public static string FormatCertainDigits(double value, int digits)
+    {
+        // Such as -1.2345E+006:
+        var text = value.ToString(string.Create(CultureInfo.InvariantCulture, $"E{digits - 1}"), CultureInfo.InvariantCulture);
+        var end = text.IndexOf('E');
+        var exponent = int.Parse(text.AsSpan(end + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+        if (exponent < MIN_PLAIN_EXPONENT || exponent >= digits)
+            return string.Create(CultureInfo.InvariantCulture, $"{text.AsSpan(0, end)}e{(exponent < 0 ? '-' : '+')}{Math.Abs(exponent)}");
+
+        var sign = value < 0 ? "-" : string.Empty;
+        var mantissa = text[sign.Length..end].Replace(".", string.Empty, StringComparison.Ordinal);
+        if (exponent < 0)
+            return $"{sign}0.{new string('0', -exponent - 1)}{mantissa}";
+
+        return exponent == digits - 1 ? $"{sign}{mantissa}" : $"{sign}{mantissa.AsSpan(0, exponent + 1)}.{mantissa.AsSpan(exponent + 1)}";
     }
 
     /// <summary>

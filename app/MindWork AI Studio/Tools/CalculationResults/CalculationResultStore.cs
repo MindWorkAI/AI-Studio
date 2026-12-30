@@ -62,6 +62,7 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
                 RowCount = result.RowCount,
                 ColumnCount = result.ColumnCount,
                 Digits = result.Digits,
+                Error = result.Error,
                 Condition = result.Condition,
                 Verification = result.Verification,
             };
