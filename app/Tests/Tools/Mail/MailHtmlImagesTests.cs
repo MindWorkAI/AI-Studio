@@ -51,7 +51,7 @@ public sealed class MailHtmlImagesTests
     [Test]
     public void OnlyTheImagesTheUserAskedForAreShown()
     {
-        var markdown = MailHtmlConverter.ToMarkdown(HTML, new Dictionary<string, string> { [LOGO] = SHOWN_LOGO });
+        var markdown = Convert(HTML, LOGO, SHOWN_LOGO);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(markdown.Split(SHOWN_LOGO), Has.Length.EqualTo(3), "The mail shows the logo twice.");
@@ -65,7 +65,7 @@ public sealed class MailHtmlImagesTests
     [Test]
     public void AnImageFromTheWebKeepsItsPlaceButNotItsAddress()
     {
-        var markdown = MailHtmlConverter.ToMarkdown(HTML, new Dictionary<string, string> { [CHART] = SHOWN_CHART });
+        var markdown = Convert(HTML, CHART, SHOWN_CHART);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(markdown, Does.Contain($"![Umsatz je Monat]({SHOWN_CHART}"));
@@ -76,8 +76,26 @@ public sealed class MailHtmlImagesTests
     [Test]
     public void ADescriptionCannotEndTheImageAndBeginAnother()
     {
-        var markdown = MailHtmlConverter.ToMarkdown(HTML, new Dictionary<string, string> { [LOGO] = SHOWN_LOGO });
+        var markdown = Convert(HTML, LOGO, SHOWN_LOGO);
         Assert.That(markdown, Does.Not.Contain("](https://tracker.example.net/description.png"));
+    }
+
+    [Test]
+    public void AnImageDoesNotCountForTheLengthOfTheText()
+    {
+        var length = 0;
+        var markdown = MailHtmlConverter.ToMarkdown($"""<p>Bild: <img src="{LOGO}"></p><p>Ende</p>""", new Dictionary<string, string> { [LOGO] = SHOWN_LOGO + new string('A', 10_000) }, Shorten);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(length, Is.InRange(10, 100));
+            Assert.That(markdown, Does.Contain(SHOWN_LOGO).And.Not.Contain("Ende"));
+        }
+
+        string Shorten(string text)
+        {
+            length = text.Length;
+            return text.Replace("Ende", string.Empty, StringComparison.Ordinal);
+        }
     }
 
     /// <remarks>
@@ -88,7 +106,7 @@ public sealed class MailHtmlImagesTests
     {
         var image = "data:image/png;base64," + new string('A', 1024 * 1024);
         var html = string.Concat(Enumerable.Repeat("""<p><img src="cid:logo" alt="Logo"></p>""", 500));
-        var markdown = MailHtmlConverter.ToMarkdown(html, new Dictionary<string, string> { ["cid:logo"] = image });
+        var markdown = Convert(html, "cid:logo", image);
         Assert.That(markdown, Has.Length.InRange(31 * 1024 * 1024, 33 * 1024 * 1024));
     }
 
@@ -106,4 +124,6 @@ public sealed class MailHtmlImagesTests
     [TestCase("""<img src="javascript:alert(1)">""", false)]
     [TestCase("""<img alt="Logo">""", false)]
     public void AnImageCountsOnlyWhenItCanBeSeen(string html, bool isFound) => Assert.That(MailHtmlConverter.FindImages(html), Has.Count.EqualTo(isFound ? 1 : 0));
+
+    private static string Convert(string html, string source, string shownImage) => MailHtmlConverter.ToMarkdown(html, new Dictionary<string, string> { [source] = shownImage }, static text => text);
 }

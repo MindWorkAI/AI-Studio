@@ -1,0 +1,41 @@
+@using AIStudio.Tools.Mail
+@inherits MSGComponentBase
+
+<div class="flex-none border-dashed border rounded-lg pa-3 mt-4">
+    @if (this.images.Count(MailImageKind.EMBEDDED) is > 0 and var embeddedCount)
+    {
+        <MudSwitch T="bool" Value="@this.shownKinds.Contains(MailImageKind.EMBEDDED)" ValueChanged="@(isOn => this.SwitchAsync(MailImageKind.EMBEDDED, isOn))" Disabled="@this.isLoading" Color="Color.Primary">
+            @string.Format(T("Show the images which came with the mail ({0})"), embeddedCount.CompactCount())
+        </MudSwitch>
+    }
+
+    @if (this.isLoading)
+    {
+        <MudText Typo="Typo.body2" Class="mt-2 mb-1">
+            @this.progress
+        </MudText>
+        <MudProgressLinear Indeterminate="@true" Color="Color.Primary" Size="Size.Small"/>
+    }
+    else if (this.notices.Count > 0)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-2">
+            <MudText Typo="Typo.body2">
+                @T("Some images are missing.")
+            </MudText>
+
+            @foreach (var notice in this.notices)
+            {
+                <MudJustifiedText Typo="Typo.body2" Class="mt-1">
+                    @notice
+                </MudJustifiedText>
+            }
+
+            @if (this.canTryAgain)
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.REFRESH" Class="mt-2" OnClick="@this.LoadMissingAsync">
+                    @T("Try again")
+                </MudButton>
+            }
+        </MudAlert>
+    }
+</div>

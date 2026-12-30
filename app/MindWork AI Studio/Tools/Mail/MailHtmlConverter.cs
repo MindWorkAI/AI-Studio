@@ -64,7 +64,7 @@ public static class MailHtmlConverter
     /// </summary>
     /// <param name="html">The HTML part, already decoded from its transfer encoding and charset.</param>
     /// <returns>The Markdown, empty when nothing visible remains.</returns>
-    public static string ToMarkdown(string html) => ToMarkdown(html, NO_IMAGES);
+    public static string ToMarkdown(string html) => ToMarkdown(html, NO_IMAGES, static markdown => markdown);
 
     /// <summary>
     /// Converts the HTML part of a mail with the images the user asked for.
@@ -75,8 +75,9 @@ public static class MailHtmlConverter
     /// </remarks>
     /// <param name="html">The HTML part, already decoded from its transfer encoding and charset.</param>
     /// <param name="shownImages">What to show for each image, as a data: URL by MailImageReference.Source.</param>
+    /// <param name="shorten">Shortens the Markdown when it is too long to show. The content of the images is not in there yet, so it does not count.</param>
     /// <returns>The Markdown, empty when nothing visible remains.</returns>
-    public static string ToMarkdown(string html, IReadOnlyDictionary<string, string> shownImages)
+    public static string ToMarkdown(string html, IReadOnlyDictionary<string, string> shownImages, Func<string, string> shorten)
     {
         if (string.IsNullOrWhiteSpace(html))
             return string.Empty;
@@ -105,7 +106,7 @@ public static class MailHtmlConverter
         // The images themselves come last, so that nothing before has to work its way through
         // megabytes of Base64:
         //
-        var body = new StringBuilder(MailTextNormalization.NormalizeBody(markdown));
+        var body = new StringBuilder(shorten(MailTextNormalization.NormalizeBody(markdown)));
         foreach (var (source, placeholder) in placeholders)
             body.Replace(placeholder, shownImages[source]);
 

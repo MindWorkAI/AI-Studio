@@ -1,5 +1,4 @@
 using AIStudio.Tools.Mail;
-using AIStudio.Tools.Services.Indexing;
 
 using Microsoft.AspNetCore.Components;
 
@@ -61,6 +60,11 @@ public partial class MailViewer : MSGComponentBase
     /// </summary>
     private string missingText = string.Empty;
 
+    /// <summary>
+    /// The text together with the images the user asked for, or null without any.
+    /// </summary>
+    private string? textWithImages;
+
     #region Overrides of ComponentBase
 
     protected override async Task OnInitializedAsync()
@@ -106,7 +110,7 @@ public partial class MailViewer : MSGComponentBase
             if (result.Value is { } currentMail)
                 await this.ShowAsync(currentMail);
             else
-                this.ShowNotice(this.DescribeFailure(result), result is { Outcome: MailSearchOutcome.NOT_SEARCHED, LeaseStatus: not (MailboxLeaseStatus.SERVER_NOT_ALLOWED or MailboxLeaseStatus.SIGN_IN_REFUSED or MailboxLeaseStatus.PASSWORD_UNREADABLE) });
+                this.ShowNotice(result.Explanation, result.MayWorkLater);
         }
         catch (OperationCanceledException) when (this.closingToken.IsCancellationRequested)
         {
@@ -148,18 +152,12 @@ public partial class MailViewer : MSGComponentBase
         this.canTryAgain = offersToTryAgain;
     }
 
-    private string DescribeFailure(MailServerResult<MailView> result) => result switch
-    {
-        { Outcome: MailSearchOutcome.NOT_FOUND } => T("AI Studio cannot find the mail on the server anymore. Presumably, somebody deleted it or moved it into a folder which AI Studio does not sync, or it is older than the period of the mailbox."),
-        { Outcome: MailSearchOutcome.NOT_FOUND_WITHOUT_SYNC } => T("The mail is no longer where the last sync found it. AI Studio cannot look for it in the other folders right now, for example, because the updates of the mailbox are paused."),
-        { LeaseStatus: MailboxLeaseStatus.SERVER_NOT_ALLOWED } => MailboxConnectionFailure.SERVER_NOT_ALLOWED.Description,
-        { LeaseStatus: MailboxLeaseStatus.SIGN_IN_REFUSED } => TA("The mail server refused to sign you in. Presumably your password changed. AI Studio does not try again on its own, so that your account is not locked. Please enter your current password in the settings of the mailbox."),
-        { LeaseStatus: MailboxLeaseStatus.PASSWORD_UNREADABLE } => TA("The password of the mailbox could not be read from the operating system. Please enter it again in the settings of the mailbox."),
-        { LeaseStatus: MailboxLeaseStatus.CONNECTION_FAILED, Failure: { } failure } => failure.Description,
-        { LeaseStatus: MailboxLeaseStatus.TIMED_OUT } => T("The mail server took too long to answer."),
-
-        _ => T("AI Studio cannot reach the mailbox right now."),
-    };
+    /// <remarks>
+    /// The text of a mail with images holds megabytes of them, so it is put together beside the thread which renders the window.
+    /// </remarks>
+    private async Task ShowImagesAsync(IReadOnlyDictionary<string, string> shownImages) => this.textWithImages = shownImages.Count > 0 && this.mail?.HtmlBody is { } htmlBody
+        ? await Task.Run(() => MailHtmlConverter.ToMarkdown(htmlBody, shownImages, static text => ContentViewer.CutAtLineBreak(text, CHARACTER_LIMIT, out _)), this.closingToken)
+        : null;
 
     private string DescribeCut(int cutOffCharacters) => string.Format(TA("This mail is very long, so you see only its beginning. The remaining {0} characters are missing here."), cutOffCharacters.CompactCount());
 }

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 
 using AIStudio.Components;
 using AIStudio.Tests.Tools.Mail;
@@ -8,6 +9,8 @@ using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.Indexing;
 
 using MimeKit;
+
+using MudBlazor;
 
 using static AIStudio.Tests.Components.AppComponentRenderer;
 
@@ -20,7 +23,7 @@ namespace AIStudio.Tests.Components;
 /// The mail server is a scripted one, see ScriptedMailbox. MailViewLoaderTests check how the mail is found.
 /// </remarks>
 [TestFixture]
-public sealed class MailViewerTests
+public sealed partial class MailViewerTests
 {
     private const string LAST_SYNC = "You see the mail as the last sync left it.";
 
@@ -51,6 +54,89 @@ public sealed class MailViewerTests
             Assert.That(html, Does.Not.Contain("<img").And.Not.Contain(" src=").And.Not.Contain("srcset").And.Not.Contain("url("));
             Assert.That(html, Does.Not.Contain("href"), "A link asks first.");
         }
+    }
+
+    [Test]
+    public async Task TheImagesOfTheMailAppearOnceTheUserAsksForThem()
+    {
+        await using var sync = await CreateSyncedAsync(MailFixtures.Load("images-and-attachments.eml"));
+        var html = await this.RenderAsync(sync, new SyncedMailboxAccess(sync), "Ja\u0308hrlicher Bericht – grüße 한", () => this.SwitchAsync(isOn: true));
+        var text = TextOf(html);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ImageAddresses(html), Has.Count.EqualTo(3), "The logo twice, and the line.");
+            Assert.That(ImageAddresses(html), Has.All.StartsWith("data:image/"));
+            Assert.That(text, Does.Contain("Some images are missing. Neither PNG, nor JPEG, nor GIF, nor WebP, which are the only kinds of images AI Studio shows in mails: 2"));
+            Assert.That(text, Does.Not.Contain("Try again"));
+            Assert.That(html, Does.Not.Contain("srcset").And.Not.Contain("url(").And.Not.Contain("href"));
+        }
+    }
+
+    [Test]
+    public async Task TheImagesDisappearAgain()
+    {
+        await using var sync = await CreateSyncedAsync(MailFixtures.Load("images-and-attachments.eml"));
+        var html = await this.RenderAsync(sync, new SyncedMailboxAccess(sync), "Ja\u0308hrlicher Bericht – grüße 한", async () =>
+        {
+            await this.SwitchAsync(isOn: true);
+            await this.SwitchAsync(isOn: false);
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(html, Does.Not.Contain("<img"));
+            Assert.That(TextOf(html), Does.Not.Contain("Some images are missing."));
+        }
+    }
+
+    /// <remarks>
+    /// Newsletters link most of their images.
+    /// </remarks>
+    [Test]
+    public async Task AnImageWithinALinkIsShownToo()
+    {
+        await using var sync = await CreateSyncedAsync(CreateHtmlMessage("""<p>Angebot</p><a href="https://shop.example.net/angebot"><img src="data:image/gif;base64,R0lGODlhAQABAA" alt="Zum Angebot"></a>"""));
+        var html = await this.RenderAsync(sync, new SyncedMailboxAccess(sync), "Rundbrief", () => this.SwitchAsync(isOn: true));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ImageAddresses(html), Is.EqualTo(new[] { "data:image/gif;base64,R0lGODlhAQABAA==" }));
+            Assert.That(this.renderer.Find<ConfirmedLink>().Select(link => link.Target.Address), Has.Some.EqualTo("https://shop.example.net/angebot"));
+        }
+    }
+
+    /// <remarks>
+    /// Some newsletters are nothing but images, with or without a plain text next to them.
+    /// </remarks>
+    [Test]
+    public async Task AMailOfNothingButImagesShowsThem([Values] bool hasPlainText)
+    {
+        var message = CreateHtmlMessage("""<img src="data:image/gif;base64,R0lGODlhAQABAA" alt="">""", hasPlainText ? "Im Browser ansehen" : null);
+        await using var sync = await CreateSyncedAsync(message);
+        var htmlBefore = await this.RenderAsync(sync, new SyncedMailboxAccess(sync), "Rundbrief");
+        var html = await this.RenderAsync(sync, new SyncedMailboxAccess(sync), "Rundbrief", () => this.SwitchAsync(isOn: true));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(htmlBefore), Does.Contain(hasPlainText ? "Im Browser ansehen" : "This mail has no text."));
+            Assert.That(ImageAddresses(html), Has.Count.EqualTo(1));
+            Assert.That(TextOf(html), Does.Not.Contain("This mail has no text."));
+        }
+    }
+
+    [Test]
+    public async Task ImagesTheServerDidNotDeliverCanBeAskedForAgain()
+    {
+        await using var sync = await CreateSyncedAsync(MailFixtures.Load("images-and-attachments.eml"));
+        var loader = new MailViewLoader(new SyncedMailboxAccess(sync), sync.Store.Client, MailboxSync.MAILBOX_ID, (await sync.GetStoredMailAsync("Ja\u0308hrlicher Bericht – grüße 한")).MailId) { ImageTimeLimit = TimeSpan.Zero };
+        var text = TextOf(await this.RenderAsync(loader, () => this.SwitchAsync(isOn: true)));
+        Assert.That(text, Does.Contain("Not loaded: 3").And.Contain("Try again"));
+    }
+
+    [Test]
+    public async Task AMailWithoutImagesOffersNoSwitch()
+    {
+        await using var sync = await CreateSyncedAsync(CreateHtmlMessage("<p>Nur Text</p>"));
+        await this.RenderAsync(sync, new SyncedMailboxAccess(sync), "Rundbrief");
+        Assert.That(this.renderer.Find<MudSwitch<bool>>(), Is.Empty);
     }
 
     [Test]
@@ -147,7 +233,16 @@ public sealed class MailViewerTests
     }
 
     private static MimeMessage CreateMessage(string subject, string text) =>
-        new([new MailboxAddress("Erika Musterfrau", "erika.musterfrau@example.org")], [new MailboxAddress("Max Mustermann", "max.mustermann@example.org")], subject, new TextPart("plain") { Text = text });
+        CreateMessage(subject, new TextPart("plain") { Text = text });
+
+    private static MimeMessage CreateHtmlMessage(string html, string? plainText = null)
+    {
+        var htmlPart = new TextPart("html") { Text = html };
+        return CreateMessage("Rundbrief", plainText is null ? htmlPart : new MultipartAlternative { new TextPart("plain") { Text = plainText }, htmlPart });
+    }
+
+    private static MimeMessage CreateMessage(string subject, MimeEntity body) =>
+        new([new MailboxAddress("Erika Musterfrau", "erika.musterfrau@example.org")], [new MailboxAddress("Max Mustermann", "max.mustermann@example.org")], subject, body);
 
     private static async Task<MailboxSync> CreateSyncedAsync(MimeMessage? message = null)
     {
@@ -161,8 +256,19 @@ public sealed class MailViewerTests
         return sync;
     }
 
-    private async Task<string> RenderAsync(MailboxSync sync, IMailboxAccess access, string subject) =>
-        await this.RenderAsync(new MailViewLoader(access, sync.Store.Client, MailboxSync.MAILBOX_ID, (await sync.GetStoredMailAsync(subject)).MailId));
+    private async Task<string> RenderAsync(MailboxSync sync, IMailboxAccess access, string subject, Func<Task>? useAsync = null) =>
+        await this.RenderAsync(new MailViewLoader(access, sync.Store.Client, MailboxSync.MAILBOX_ID, (await sync.GetStoredMailAsync(subject)).MailId), useAsync);
 
-    private Task<string> RenderAsync(MailViewLoader loader) => this.renderer.RenderAsync<MailViewer>(new() { [nameof(MailViewer.Loader)] = loader });
+    private Task<string> RenderAsync(MailViewLoader loader, Func<Task>? useAsync = null) =>
+        this.renderer.RenderAsync<MailViewer>(new() { [nameof(MailViewer.Loader)] = loader }, useAsync ?? (static () => Task.CompletedTask));
+
+    /// <summary>
+    /// Does what the user does with the switch for the images which came with the mail.
+    /// </summary>
+    private Task SwitchAsync(bool isOn) => this.renderer.Find<MudSwitch<bool>>().Single().ValueChanged.InvokeAsync(isOn);
+
+    private static List<string> ImageAddresses(string html) => ImageAddress().Matches(html).Select(match => WebUtility.HtmlDecode(match.Groups["address"].Value)).ToList();
+
+    [GeneratedRegex("""<img[^>]* src="(?<address>[^"]*)""")]
+    private static partial Regex ImageAddress();
 }

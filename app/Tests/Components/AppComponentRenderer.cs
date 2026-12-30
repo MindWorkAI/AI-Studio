@@ -26,6 +26,7 @@ namespace AIStudio.Tests.Components;
 internal sealed partial class AppComponentRenderer : IAsyncDisposable
 {
     private readonly FakeRuntime runtime = new(string.Empty);
+    private readonly ComponentRecorder recorder = new();
     private readonly RustService rustService;
     private readonly ServiceProvider services;
     private readonly HtmlRenderer renderer;
@@ -47,6 +48,7 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<DatabaseClientProvider>()
             .AddSingleton<IJSRuntime, NoBrowser>()
             .AddSingleton<NavigationManager, NoNavigation>()
+            .AddSingleton<IComponentActivator>(this.recorder)
             .AddMudServices(configuration => configuration.PopoverOptions.CheckForPopoverProvider = false)
             .AddMudMarkdownServices()
             .BuildServiceProvider();
@@ -74,11 +76,26 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
     /// </summary>
     /// <param name="parameters">The parameters of the component, by their name.</param>
     /// <returns>The HTML of the component.</returns>
-    public Task<string> RenderAsync<TComponent>(Dictionary<string, object?> parameters) where TComponent : IComponent => this.renderer.Dispatcher.InvokeAsync(async () =>
+    public Task<string> RenderAsync<TComponent>(Dictionary<string, object?> parameters) where TComponent : IComponent => this.RenderAsync<TComponent>(parameters, static () => Task.CompletedTask);
+
+    /// <summary>
+    /// Renders a component, and once more after the user did something with it.
+    /// </summary>
+    /// <param name="parameters">The parameters of the component, by their name.</param>
+    /// <param name="useAsync">What the user does. It raises the events of the components found with Find, e.g., those of a switch.</param>
+    /// <returns>The HTML of the component afterward.</returns>
+    public Task<string> RenderAsync<TComponent>(Dictionary<string, object?> parameters, Func<Task> useAsync) where TComponent : IComponent => this.renderer.Dispatcher.InvokeAsync(async () =>
     {
+        this.recorder.Components.Clear();
         var output = await this.renderer.RenderComponentAsync<TComponent>(ParameterView.FromDictionary(parameters));
+        await useAsync();
         return output.ToHtmlString();
     });
+
+    /// <summary>
+    /// Finds the components of a type which the component rendered last is made of, in the order they appeared.
+    /// </summary>
+    public IReadOnlyList<TComponent> Find<TComponent>() where TComponent : IComponent => this.recorder.Components.OfType<TComponent>().ToList();
 
     /// <summary>
     /// The words of an HTML text as the user reads them, each run of white space as one space.
@@ -104,6 +121,21 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex WhiteSpace();
+
+    /// <summary>
+    /// Creates the components the way Blazor does without it, and remembers them.
+    /// </summary>
+    private sealed class ComponentRecorder : IComponentActivator
+    {
+        public List<IComponent> Components { get; } = [];
+
+        public IComponent CreateInstance(Type componentType)
+        {
+            var component = (IComponent)Activator.CreateInstance(componentType)!;
+            this.Components.Add(component);
+            return component;
+        }
+    }
 
     /// <summary>
     /// Stands in for the browser, which the services of MudBlazor ask for. Rendering alone calls no JavaScript.

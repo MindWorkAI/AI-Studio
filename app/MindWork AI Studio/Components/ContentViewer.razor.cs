@@ -44,6 +44,18 @@ public partial class ContentViewer : MSGComponentBase
     public string Text { get; set; } = string.Empty;
 
     /// <summary>
+    /// The same text with more to see in it, such as the embedded images of a mail, or null when there is none.
+    /// </summary>
+    /// <remarks>
+    /// It takes the place of the text wherever that is shown formatted; as plain text, an embedded
+    /// image would be nothing but a wall of characters. The user sees a new one right away, also when
+    /// they read the plain text until then. The caller keeps it short enough, since the limit counts
+    /// the characters of the text alone.
+    /// </remarks>
+    [Parameter]
+    public string? FormattedText { get; set; }
+
+    /// <summary>
     /// Whether the text is from a mail of the user, so that AI Studio asks before it opens a link in it.
     /// </summary>
     [Parameter]
@@ -121,6 +133,11 @@ public partial class ContentViewer : MSGComponentBase
     private int? cutLimit;
 
     /// <summary>
+    /// The formatted text of the last render, so that we notice a new one.
+    /// </summary>
+    private string? lastFormattedText;
+
+    /// <summary>
     /// What we show of the text: all of it, or its beginning.
     /// </summary>
     private string shownText = string.Empty;
@@ -155,6 +172,10 @@ public partial class ContentViewer : MSGComponentBase
         if (!this.views.Contains(this.view))
             this.view = this.StartsPlain && this.Kind is ContentViewerKind.TEXT ? ContentView.PLAIN : this.views[0];
 
+        if (this.FormattedText is not null && !ReferenceEquals(this.lastFormattedText, this.FormattedText))
+            this.view = ContentView.FORMATTED;
+
+        this.lastFormattedText = this.FormattedText;
         base.OnParametersSet();
     }
 

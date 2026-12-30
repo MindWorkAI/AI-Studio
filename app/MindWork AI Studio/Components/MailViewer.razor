@@ -32,7 +32,13 @@
     {
         <MailDetails Mail="@this.mail"/>
 
-        @if (this.missingText.Length > 0)
+        @* Only the mail from its server names its images, and once it is there, no other one follows. *@
+        @if (this.mail.Images.Any(image => image.Kind is MailImageKind.EMBEDDED))
+        {
+            <MailImageSwitches Loader="@this.Loader" References="@this.mail.Images" OnImagesChosen="@this.ShowImagesAsync"/>
+        }
+
+        @if (this.missingText.Length > 0 && this.textWithImages is null)
         {
             <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="flex-none mt-4">
                 <MudJustifiedText Typo="Typo.body2">
@@ -43,7 +49,7 @@
         else
         {
             <div class="dialog-fit mt-4">
-                <ContentViewer IsMail="@true" StartsPlain="@(this.mail.BodySource is MailBodySource.PLAIN_TEXT)" Text="@this.mail.Body" CharacterLimit="@CHARACTER_LIMIT" CutOffNotice="@this.DescribeCut" MaxHeight="@ContentViewer.NO_HEIGHT_LIMIT">
+                <ContentViewer IsMail="@true" StartsPlain="@(this.mail.BodySource is MailBodySource.PLAIN_TEXT)" Text="@this.mail.Body" FormattedText="@this.textWithImages" CharacterLimit="@CHARACTER_LIMIT" CutOffNotice="@this.DescribeCut" MaxHeight="@ContentViewer.NO_HEIGHT_LIMIT">
                     <Toolbar>
                         <MudText Typo="Typo.subtitle2">
                             @T("Text of the mail")

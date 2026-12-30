@@ -15,6 +15,11 @@ namespace AIStudio.Tools.Mail;
 public sealed class MailViewLoader(IMailboxAccess mailboxes, IndexStoreClient indexStore, string mailboxId, string mailId)
 {
     /// <summary>
+    /// How long the images of a mail may begin to arrive. The rest of the minute a lease lasts is for the last one.
+    /// </summary>
+    internal TimeSpan ImageTimeLimit { get; init; } = TimeSpan.FromSeconds(40);
+
+    /// <summary>
     /// Reads the mail as the last sync left it.
     /// </summary>
     /// <param name="token">The cancellation token.</param>
@@ -37,6 +42,32 @@ public sealed class MailViewLoader(IMailboxAccess mailboxes, IndexStoreClient in
         return this.UseMailAsync(ReadViewAsync, onSearching, token);
 
         static async Task<MailView> ReadViewAsync(MailboxLease lease, IMessageSummary summary) => MailViewReader.FromServer(await ServerMailReader.ReadAsync(lease, summary));
+    }
+
+    /// <summary>
+    /// Loads the images which came with the mail, from its HTML and from its server.
+    /// </summary>
+    /// <remarks>
+    /// All of them arrive over one lease. Not every image may be there afterward, cf. MailImages.GetMissing:
+    /// the time of the lease is limited, and the connection may break. Whatever arrived until then stays.
+    /// </remarks>
+    /// <param name="images">The images of the mail. The loaded ones go into it.</param>
+    /// <param name="onSearching">Called once the mail is at none of the places the index knows, before a sync looks for it. That sync may take a while.</param>
+    /// <param name="token">Tells that the user closed the viewer.</param>
+    /// <returns>The images, or why the server could not be asked for them.</returns>
+    /// <exception cref="OperationCanceledException">The user closed the viewer.</exception>
+    public async Task<MailServerResult<MailImages>> LoadEmbeddedImagesAsync(MailImages images, Func<Task> onSearching, CancellationToken token)
+    {
+        MailEmbeddedImages.ReadFromHtml(images);
+        return images.GetMissing(MailImageKind.EMBEDDED).Count is 0
+            ? new(MailSearchOutcome.FOUND, Value: images)
+            : await this.UseMailAsync(FetchAsync, onSearching, token);
+
+        async Task<MailImages> FetchAsync(MailboxLease lease, IMessageSummary summary)
+        {
+            await MailEmbeddedImages.FetchAsync(lease, summary, images, this.ImageTimeLimit);
+            return images;
+        }
     }
 
     /// <summary>
