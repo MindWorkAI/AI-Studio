@@ -20796,6 +20796,12 @@ UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T260228112"] = "Build-Zeit"
 -- unknown
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2608177081"] = "unbekannt"
 
+-- The Mathematics tools use faer to calculate with large matrices, e.g., to find their eigenvalues, all locally on your computer. Some of its algorithms come from LAPACK and Eigen. Their licenses are part of the offline notices bundled with AI Studio.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2631860841"] = "Die Mathematik-Werkzeuge verwenden faer, um mit großen Matrizen zu rechnen, etwa um ihre Eigenwerte zu bestimmen, alles lokal auf Ihrem Rechner. Einige Algorithmen der Bibliothek stammen aus LAPACK und Eigen. Deren Lizenzen sind in den mit AI Studio gebündelten Offline-Hinweisen enthalten."
+
+-- The Mathematics tools use faer to calculate with large matrices, e.g., to find their eigenvalues, all locally on your computer. Some of its algorithms come from LAPACK and Eigen. Their licenses are part of the offline notices bundled with AI Studio.
+UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2631860841::INFORMAL"] = "Die Mathematik-Werkzeuge verwenden faer, um mit großen Matrizen zu rechnen, etwa um ihre Eigenwerte zu bestimmen, alles lokal auf deinem Rechner. Einige Algorithmen der Bibliothek stammen aus LAPACK und Eigen. Deren Lizenzen sind in den mit AI Studio gebündelten Offline-Hinweisen enthalten."
+
 -- This crate provides derive macros for Rust enums, which we use to reduce boilerplate when implementing string conversions and metadata for runtime types. This is helpful for the communication between our Rust and .NET systems.
 UI_TEXT_CONTENT["AISTUDIO::PAGES::INFORMATION::T2635482790"] = "Dieses Crate stellt Derive-Makros für Rust-Enums bereit, die wir verwenden, um Boilerplate zu reduzieren, wenn wir String-Konvertierungen und Metadaten für Laufzeittypen implementieren. Das ist hilfreich für die Kommunikation zwischen unseren Rust- und .NET-Systemen."
 
@@ -27582,11 +27588,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Read Stored Result
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1664882309"] = "Gespeichertes Ergebnis lesen"
 
+-- The AI wants to read column {0} of the stored result '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T2566291733"] = "Die KI möchte Spalte {0} des gespeicherten Ergebnisses „{1}“ lesen."
+
 -- The AI wants to find the entries of the stored result '{0}' which are less than '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T2661595702"] = "Die KI möchte im gespeicherten Ergebnis „{0}“ die Einträge finden, die kleiner als „{1}“ sind."
 
 -- The AI wants to find the largest entries of the stored result '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3053588152"] = "Die KI möchte im gespeicherten Ergebnis „{0}“ die größten Einträge finden."
+
+-- The AI wants to read row {0} of the stored result '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3772125067"] = "Die KI möchte Zeile {0} des gespeicherten Ergebnisses „{1}“ lesen."
 
 -- The AI wants to begin with entry {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3880026627"] = "Die KI möchte bei Eintrag {0} beginnen."
@@ -28692,6 +28704,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to multiply the matrix '{0}' by '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1064077502"] = "Die KI möchte die Matrix „{0}“ mit „{1}“ multiplizieren."
 
+-- The AI wants to solve {0} linear equations with {1} unknowns as closely as possible, using the method of least squares. The first equation has the coefficients '{2}' and the right side '{3}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1213912487"] = "Die KI möchte {0} lineare Gleichungen mit {1} Unbekannten nach der Methode der kleinsten Quadrate möglichst genau lösen. Die erste Gleichung hat die Koeffizienten „{2}“ und die rechte Seite „{3}“."
+
 -- The AI wants to calculate the trace of the matrix '{0}', i.e., the sum of its diagonal entries.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T123198701"] = "Die KI möchte die Spur der Matrix „{0}“ berechnen, also die Summe ihrer Diagonaleinträge."
 
@@ -28704,8 +28719,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to calculate the length of the vector '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1445545674"] = "Die KI möchte die Länge des Vektors „{0}“ berechnen."
 
+-- The AI wants to calculate the singular value decomposition of the matrix '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1952546309"] = "Die KI möchte die Singulärwertzerlegung der Matrix „{0}“ berechnen."
+
 -- The AI wants to calculate the angle between the vectors '{0}' and '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1966280251"] = "Die KI möchte den Winkel zwischen den Vektoren „{0}“ und „{1}“ berechnen."
+
+-- The AI wants to calculate the eigenvectors of a matrix with {0} rows and {1} columns, whose first row is '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1968947378"] = "Die KI möchte die Eigenvektoren einer Matrix mit {0} Zeilen und {1} Spalten berechnen, deren erste Zeile „{2}“ lautet."
+
+-- Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, ranks, eigenvalues, and eigenvectors. Results stay exact and are checked where possible, right on your computer. For measured values and large matrices, the AI gets approximate numbers, for example, for a line of best fit or for singular values, and learns how accurate they are.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1987588921"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner. Bei Messwerten und großen Matrizen bekommt die KI Näherungswerte, zum Beispiel für eine Ausgleichsgerade oder für Singulärwerte, und erfährt, wie genau sie sind."
+
+-- Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, ranks, eigenvalues, and eigenvectors. Results stay exact and are checked where possible, right on your computer. For measured values and large matrices, the AI gets approximate numbers, for example, for a line of best fit or for singular values, and learns how accurate they are.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1987588921::INFORMAL"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf deinem Rechner. Bei Messwerten und großen Matrizen bekommt die KI Näherungswerte, zum Beispiel für eine Ausgleichsgerade oder für Singulärwerte, und erfährt, wie genau sie sind."
 
 -- The AI wants to calculate the rank of the matrix '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T1997129222"] = "Die KI möchte den Rang der Matrix „{0}“ berechnen."
@@ -28713,17 +28740,14 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to calculate the null space of the matrix '{0}', i.e., all vectors which it turns into zero.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2032804940"] = "Die KI möchte den Nullraum der Matrix „{0}“ berechnen, also alle Vektoren, die sie auf den Nullvektor abbildet."
 
--- Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, ranks, eigenvalues, and eigenvectors. Results stay exact and are checked where possible, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2057909186"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner."
-
--- Lets the AI compute with vectors and matrices and solve systems of linear equations. For vectors, it finds sums, dot products, cross products, lengths, distances, angles, and projections; for matrices, sums, products, powers, determinants, inverses, ranks, eigenvalues, and eigenvectors. Results stay exact and are checked where possible, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2057909186::INFORMAL"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf deinem Rechner."
-
 -- The AI wants to swap the rows and columns of the matrix '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2058095662"] = "Die KI möchte die Zeilen der Matrix „{0}“ mit ihren Spalten vertauschen."
 
 -- The AI wants to scale the vector '{0}' to a length of 1.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2096177186"] = "Die KI möchte den Vektor „{0}“ auf die Länge 1 skalieren."
+
+-- The AI wants to solve the system of linear equations with the coefficients '{0}' and the right side '{1}' as closely as possible, using the method of least squares.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T221556907"] = "Die KI möchte das lineare Gleichungssystem mit den Koeffizienten „{0}“ und der rechten Seite „{1}“ nach der Methode der kleinsten Quadrate möglichst genau lösen."
 
 -- The AI wants to raise the matrix '{0}' to the power of '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2328775265"] = "Die KI möchte die Matrix „{0}“ mit dem Exponenten „{1}“ potenzieren."
@@ -28737,6 +28761,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to subtract the matrix '{0}' from the matrix '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2705371989"] = "Die KI möchte die Matrix „{0}“ von der Matrix „{1}“ subtrahieren."
 
+-- The AI wants to solve {0} linear equations with {1} unknowns as closely as possible, using the method of least squares. The first equation has the coefficients '{2}', and the right sides are the stored result '{3}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2814464421"] = "Die KI möchte {0} lineare Gleichungen mit {1} Unbekannten nach der Methode der kleinsten Quadrate möglichst genau lösen. Die erste Gleichung hat die Koeffizienten „{2}“, und die rechten Seiten sind das gespeicherte Ergebnis „{3}“."
+
 -- The AI wants to multiply the matrices '{0}' and '{1}', in this order.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T2944929276"] = "Die KI möchte die Matrizen „{0}“ und „{1}“ in dieser Reihenfolge multiplizieren."
 
@@ -28746,11 +28773,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to use the Manhattan norm, i.e., the sum of the absolute values of all entries.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3344911511"] = "Die KI möchte die Manhattan-Norm verwenden, also die Summe der Beträge aller Einträge."
 
+-- The AI wants to calculate the eigenvalues of a matrix with {0} rows and {1} columns, whose first row is '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3604719714"] = "Die KI möchte die Eigenwerte einer Matrix mit {0} Zeilen und {1} Spalten berechnen, deren erste Zeile „{2}“ lautet."
+
 -- The AI wants to calculate the dot product of the vectors '{0}' and '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3643113859"] = "Die KI möchte das Skalarprodukt der Vektoren „{0}“ und „{1}“ berechnen."
 
 -- The AI wants to add the matrices '{0}' and '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T365703130"] = "Die KI möchte die Matrizen „{0}“ und „{1}“ addieren."
+
+-- The AI wants to calculate the condition number of a matrix with {0} rows and {1} columns, whose first row is '{2}', i.e., how strongly errors in its entries can grow.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3658648621"] = "Die KI möchte die Konditionszahl einer Matrix mit {0} Zeilen und {1} Spalten berechnen, deren erste Zeile „{2}“ lautet. Die Konditionszahl gibt an, wie stark sich Fehler in den Einträgen auswirken können."
+
+-- The AI wants to calculate the condition number of the matrix '{0}', i.e., how strongly errors in its entries can grow.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3762873507"] = "Die KI möchte die Konditionszahl der Matrix „{0}“ berechnen, also wie stark sich Fehler in ihren Einträgen auswirken können."
 
 -- The AI wants to multiply the matrix '{0}' by the vector '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T3952314518"] = "Die KI möchte die Matrix „{0}“ mit dem Vektor „{1}“ multiplizieren."
@@ -28766,6 +28802,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The AI wants to calculate the characteristic polynomial of the matrix '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T4126017929"] = "Die KI möchte das charakteristische Polynom der Matrix „{0}“ berechnen."
+
+-- The AI wants to calculate the singular value decomposition of a matrix with {0} rows and {1} columns, whose first row is '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T4278770915"] = "Die KI möchte die Singulärwertzerlegung einer Matrix mit {0} Zeilen und {1} Spalten berechnen, deren erste Zeile „{2}“ lautet."
 
 -- The AI wants to subtract the vector '{0}' from the vector '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T504310877"] = "Die KI möchte den Vektor „{0}“ vom Vektor „{1}“ subtrahieren."
@@ -28788,11 +28827,11 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to calculate the eigenvectors of the matrix '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T993180460"] = "Die KI möchte die Eigenvektoren der Matrix „{0}“ berechnen."
 
--- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, or finding the angle between two vectors or the inverse of a matrix, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3194754159"] = "Ermöglicht der KI, exakt zu rechnen und mit Formeln, Vektoren und Matrizen zu arbeiten, etwa Gleichungen zu lösen, ein Integral zu prüfen oder den Winkel zwischen zwei Vektoren oder die Inverse einer Matrix zu bestimmen, direkt auf Ihrem Rechner."
+-- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T1371877992"] = "Ermöglicht der KI, exakt zu rechnen und mit Formeln, Vektoren und Matrizen zu arbeiten, etwa Gleichungen zu lösen, ein Integral zu prüfen, den Winkel zwischen zwei Vektoren oder die Inverse einer Matrix zu bestimmen oder eine Gerade an Messwerte anzupassen, direkt auf Ihrem Rechner."
 
--- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, or finding the angle between two vectors or the inverse of a matrix, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3194754159::INFORMAL"] = "Ermöglicht der KI, exakt zu rechnen und mit Formeln, Vektoren und Matrizen zu arbeiten, etwa Gleichungen zu lösen, ein Integral zu prüfen oder den Winkel zwischen zwei Vektoren oder die Inverse einer Matrix zu bestimmen, direkt auf deinem Rechner."
+-- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T1371877992::INFORMAL"] = "Ermöglicht der KI, exakt zu rechnen und mit Formeln, Vektoren und Matrizen zu arbeiten, etwa Gleichungen zu lösen, ein Integral zu prüfen, den Winkel zwischen zwei Vektoren oder die Inverse einer Matrix zu bestimmen oder eine Gerade an Messwerte anzupassen, direkt auf deinem Rechner."
 
 -- Mathematics
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3403411261"] = "Mathematik"

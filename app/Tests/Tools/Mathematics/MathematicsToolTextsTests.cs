@@ -22,10 +22,10 @@ public sealed class MathematicsToolTextsTests : ToolRegistryTestBase
         var definition = ToolsOfTheApp.CreateTools(this.SettingsManager, this.CreateToolSettingsService()).Select(tool => tool.GetDefinition()).Single(definition => definition.Id == toolId);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(definition.SystemPromptInstructions, Does.Not.Contain("Angouri").IgnoreCase, "A model would take the name for something it may call or look up.");
-            Assert.That(definition.RuleBeforeLoading, Does.Not.Contain("Angouri").IgnoreCase);
-            Assert.That(definition.Function.DescriptionForLLM, Does.Not.Contain("Angouri").IgnoreCase);
-            Assert.That(definition.Function.Parameters.GetRawText(), Does.Not.Contain("Angouri").IgnoreCase);
+            Assert.That(definition.SystemPromptInstructions, Does.Not.Contain("Angouri").IgnoreCase.And.Not.Contains("faer").IgnoreCase, "A model would take the name for something it may call or look up.");
+            Assert.That(definition.RuleBeforeLoading, Does.Not.Contain("Angouri").IgnoreCase.And.Not.Contains("faer").IgnoreCase);
+            Assert.That(definition.Function.DescriptionForLLM, Does.Not.Contain("Angouri").IgnoreCase.And.Not.Contains("faer").IgnoreCase);
+            Assert.That(definition.Function.Parameters.GetRawText(), Does.Not.Contain("Angouri").IgnoreCase.And.Not.Contains("faer").IgnoreCase);
         }
     }
 

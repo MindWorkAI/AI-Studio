@@ -9,7 +9,7 @@ authors = ["Thorsten Sommer"]
 # The packages of our own next to the runtime, see their `lib.rs` for the reason. Cargo tests and Clippy checks all
 # of them with `--workspace`, and they share what stands here.
 [workspace]
-members = ["image-scaling"]
+members = ["image-scaling", "linear-algebra"]
 
 [workspace.package]
 # The minor version of our toolchain, which line 6 of metadata.txt names. Every build of AI Studio uses that
@@ -33,7 +33,10 @@ tauri-plugin-dialog = "2.8.4"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+
+# Without `float_roundtrip`, every eighth number with many digits would come in with another last digit, which would count
+# as an error of the matrices the app sends to `mathematics/linear_algebra.rs`.
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 keyring-core = "1.1.0"
 arboard = { version = "3.7.0", features = ["wayland-data-control"] }
 tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "macros", "process"] }
@@ -127,6 +130,9 @@ tokenizers = "0.23.2"
 
 # Scales images row by row, with little memory. A package of this repository, see its `lib.rs`.
 image-scaling = { path = "image-scaling" }
+
+# Decomposes matrices with decimals, and says how many digits are right. A package of this repository, see its `lib.rs`.
+linear-algebra = { path = "linear-algebra" }
 
 # Reads JPEG images from the file piece by piece, which the `image` crate cannot do: its decoder loads
 # the whole file into memory first. `image` uses `zune-jpeg` as well, so both always share one version.
@@ -269,6 +275,28 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.encoding_rs]
+opt-level = 3
+
+# The eigenvalues of a matrix with 300 rows take 0.05 seconds in a release build, 0.1 seconds in a development build with
+# all of these, and 3 seconds when only `linear-algebra` is optimized. The others multiply matrices for `faer`,
+# `private-gemm-x86` on Intel and AMD processors. `faer` itself needs no entry: its code is generic, so the
+# compiler builds it together with `linear-algebra`.
+[profile.dev.package.linear-algebra]
+opt-level = 3
+
+[profile.dev.package.gemm-f64]
+opt-level = 3
+
+[profile.dev.package.gemm-c64]
+opt-level = 3
+
+[profile.dev.package.nano-gemm-f64]
+opt-level = 3
+
+[profile.dev.package.nano-gemm-c64]
+opt-level = 3
+
+[profile.dev.package.private-gemm-x86]
 opt-level = 3
 
 # Computing the formulas of a table is CPU-heavy, and nothing can interrupt it. The limit for the work of a table,

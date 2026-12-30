@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Mathematics.NumericalMatrices;
 using AIStudio.Tools.Security;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
@@ -70,6 +71,9 @@ internal static class LinearAlgebraArguments
         ["characteristic_polynomial"] = LinearAlgebraOperation.CHARACTERISTIC_POLYNOMIAL,
         ["eigenvalues"] = LinearAlgebraOperation.EIGENVALUES,
         ["eigenvectors"] = LinearAlgebraOperation.EIGENVECTORS,
+        ["svd"] = LinearAlgebraOperation.SINGULAR_VALUE_DECOMPOSITION,
+        ["condition_number"] = LinearAlgebraOperation.CONDITION_NUMBER,
+        ["least_squares"] = LinearAlgebraOperation.LEAST_SQUARES,
     };
 
     private static readonly Dictionary<string, VectorNorm> NORM_TYPES = new(StringComparer.Ordinal)
@@ -83,6 +87,11 @@ internal static class LinearAlgebraArguments
     /// The operations, as the model names them.
     /// </summary>
     public static readonly string[] OPERATION_NAMES = [..OPERATIONS.Keys];
+
+    /// <summary>
+    /// The operations which take a matrix too large for an exact computation, as the model names them.
+    /// </summary>
+    public static readonly string[] NUMERICAL_OPERATION_NAMES = [..OPERATIONS.Where(pair => pair.Value.HasNumericalForm).Select(pair => pair.Key)];
 
     /// <summary>
     /// The ways to measure a length, as the model names them.
@@ -114,16 +123,16 @@ internal static class LinearAlgebraArguments
     public static async Task<LinearAlgebraRequest> ReadAsync(JsonElement arguments, CalculationResultStore? store, PromptInjectionGuardService guardService, PromptInjectionReportingScope? reportingScope, CancellationToken token)
     {
         var request = Read(arguments, store);
-        if (store is null)
+        if (store is null || !request.StoredResults.Any())
             return request;
+
+        if (await NumericalArguments.ReadStoredAsync(request, store, guardService, reportingScope, token) is { } numericalRequest)
+            return numericalRequest;
 
         // The same result may stand for several arguments, but its file is read once:
         var results = new Dictionary<string, StoredResultEntries>(StringComparer.Ordinal);
         foreach (var stored in request.StoredResults.DistinctBy(stored => stored.Id))
-            results.Add(stored.Id, await StoredResultArguments.ReadEntriesAsync(stored, store, guardService, reportingScope, token));
-
-        if (results.Count == 0)
-            return request;
+            results.Add(stored.Id, await StoredResultArguments.ReadEntriesAsync(stored, $"Only {string.Join(", ", NUMERICAL_OPERATION_NAMES[..^1])}, and {NUMERICAL_OPERATION_NAMES[^1]} compute with decimals.", store, guardService, reportingScope, token));
 
         var complete = request with
         {
@@ -165,6 +174,8 @@ internal static class LinearAlgebraArguments
         given.Require(COEFFICIENTS, coefficients, operation.TakesCoefficients, operation.TakesMatrix ? "it names the number the matrix is multiplied by" : "it names the numbers the vectors are multiplied by");
         given.RefuseUnused(NORM_TYPE, normType, operation.TakesNorm);
 
+        MatrixArguments.CheckSize(matrix, "The matrix", operation);
+        MatrixArguments.CheckSize(secondMatrix, "The second matrix", operation);
         CheckCount(operation, operationName, lists.Count);
         VectorArgument[] vectors = [..lists.Select((entries, index) => StoredResultArguments.FindVector(entries, $"Vector {index + 1}", store) is { } stored ? new VectorArgument([], stored) : new VectorArgument(entries))];
         CheckLengths(operation, vectors);
@@ -218,7 +229,8 @@ internal static class LinearAlgebraArguments
             if (length == 0)
                 throw new ArgumentException($"Vector {index + 1} has no entries.");
 
-            if (length > MathLimits.MAX_VECTOR_LENGTH)
+            // The right side of least_squares has an entry for each row of the matrix, whose size has a limit of its own:
+            if (length > MathLimits.MAX_VECTOR_LENGTH && operation is not LinearAlgebraOperation.LEAST_SQUARES)
                 throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Vector {index + 1} has {length:N0} entries, but a vector has at most {MathLimits.MAX_VECTOR_LENGTH}."));
 
             if (length != vectors[0].Length)
@@ -255,7 +267,7 @@ internal static class LinearAlgebraArguments
     }
 
     /// <summary>
-    /// Refuses entries which are too long together. Those of a stored result count once its file was read.
+    /// Refuses entries which are too long together. Those of a stored result count once its file was read, but not for a numerical computation, which reads them as numbers.
     /// </summary>
     private static void CheckInputLength(LinearAlgebraRequest request)
     {
@@ -274,9 +286,23 @@ internal static class LinearAlgebraArguments
             stored = 0;
         }
 
-        var limit = request.Matrix is null ? MathLimits.MAX_VECTOR_INPUT_LENGTH : MathLimits.MAX_MATRIX_INPUT_LENGTH;
+        var limit = request switch
+        {
+            { Matrix: null } => MathLimits.MAX_VECTOR_INPUT_LENGTH,
+            { IsAlwaysNumerical: true } => MathLimits.MAX_NUMERICAL_INPUT_LENGTH,
+            _ => MathLimits.MAX_MATRIX_INPUT_LENGTH,
+        };
+
         if (written > limit)
             throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"All entries and coefficients together have {written:N0} characters, but at most {limit:N0} are read."));
+
+        // Reading a decimal takes no time, but computing a formula does:
+        if (request.IsAlwaysNumerical)
+        {
+            var formulas = request.Matrix!.Rows.Concat(request.Vectors.Select(vector => vector.Entries)).SelectMany(row => row).Where(entry => !NumericalEntries.IsPlainNumber(entry)).Distinct(StringComparer.Ordinal).Sum(entry => (long)entry.Length);
+            if (formulas > MathLimits.MAX_MATRIX_INPUT_LENGTH)
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The entries which are neither decimals nor fractions of integers have {formulas:N0} characters together, equal ones counted once, but at most {MathLimits.MAX_MATRIX_INPUT_LENGTH:N0} are read."));
+        }
 
         if (stored > MathLimits.MAX_STORED_INPUT_LENGTH)
             throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"The entries of the stored results have {stored:N0} characters together, each result counted as often as it is used, but at most {MathLimits.MAX_STORED_INPUT_LENGTH:N0} are read."));

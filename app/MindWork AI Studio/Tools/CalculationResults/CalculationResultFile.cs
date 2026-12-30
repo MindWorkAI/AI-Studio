@@ -98,18 +98,19 @@ public static class CalculationResultFile
     /// <param name="path">The file to write, which replaces one of the same name. Its directory has to exist.</param>
     /// <param name="header">The header. Its version is set here.</param>
     /// <param name="rows">The rows, as many as the header says. Each is written before the next one is asked for.</param>
+    /// <param name="maxBytes">The most bytes the file may have, never more than CalculationResultLimits.MAX_FILE_BYTES.</param>
     /// <param name="logger">Hears about a temporary file which cannot be removed.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>False when the file would exceed CalculationResultLimits.MAX_FILE_BYTES; nothing is left of it then.</returns>
+    /// <returns>False when the file would be larger; nothing is left of it then.</returns>
     /// <exception cref="InvalidOperationException">The rows do not fit the header, or a text is too long, which is a mistake of the caller.</exception>
-    public static Task<bool> WriteAsync(string path, CalculationResultHeader header, IEnumerable<CalculationResultRow> rows, ILogger logger, CancellationToken token) => AtomicFile.WriteOrDiscardAsync(path, async (stream, writeToken) =>
+    public static Task<bool> WriteAsync(string path, CalculationResultHeader header, IEnumerable<CalculationResultRow> rows, long maxBytes, ILogger logger, CancellationToken token) => AtomicFile.WriteOrDiscardAsync(path, async (stream, writeToken) =>
     {
         if (!HasPossibleTexts(header))
             throw new InvalidOperationException($"The header of a calculation result has a text with more than {CalculationResultLimits.MAX_TEXT_LENGTH} characters.");
 
         // Without the brace and the line break which end the object, so that the rows can follow as its last property:
         var headerText = JsonSerializer.Serialize(header with { Version = VERSION }, HEADER_OPTIONS);
-        var size = await WriteTextAsync(stream, $"{headerText[..^2]},\n  {DATA_LINE}", writeToken);
+        long size = await WriteTextAsync(stream, $"{headerText[..^2]},\n  {DATA_LINE}", writeToken);
 
         var rowCount = 0;
         foreach (var row in rows)
@@ -120,7 +121,7 @@ public static class CalculationResultFile
             size += await WriteTextAsync(stream, $"{(rowCount is 0 ? string.Empty : ",")}\n{ROW_INDENT}{JsonSerializer.Serialize(row, ROW_OPTIONS)}", writeToken);
             rowCount++;
 
-            if (size > CalculationResultLimits.MAX_FILE_BYTES)
+            if (size > maxBytes)
                 return false;
         }
 
@@ -128,7 +129,7 @@ public static class CalculationResultFile
             throw new InvalidOperationException($"A calculation result has {rowCount} rows, but its header says {header.RowCount}.");
 
         size += await WriteTextAsync(stream, $"\n  {END_OF_DATA_LINE}\n}}", writeToken);
-        return size <= CalculationResultLimits.MAX_FILE_BYTES;
+        return size <= maxBytes;
     }, token, logger: logger);
 
     /// <summary>

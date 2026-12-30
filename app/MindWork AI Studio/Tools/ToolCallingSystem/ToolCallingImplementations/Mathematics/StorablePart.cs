@@ -6,7 +6,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// A vector or a matrix of an answer which is too long to be copied into the next call, so that it belongs into a file of its own.
 /// </summary>
 /// <param name="Name">What it is to the call, see NewCalculationResult.Name.</param>
-/// <param name="NotStoredIssue">What the model has to know when it could not be stored.</param>
+/// <param name="NotStoredIssue">What the model has to know when it was not stored. The reason follows, see NotStoredReason.</param>
 /// <param name="Kind">Whether it is a vector or a matrix.</param>
 /// <param name="Entries">Its exact entries, row by row.</param>
 /// <param name="ColumnCount">Its number of columns; 1 for a vector.</param>

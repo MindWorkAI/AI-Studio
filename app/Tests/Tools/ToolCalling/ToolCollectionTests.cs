@@ -283,7 +283,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     public async Task TheMathematicsToolsAppearAsOneCollectionWithoutAnyPreview()
     {
         var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
-        IToolImplementation[] tools = [new CalculateTool(computationService), new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance), new LinearAlgebraTool(computationService, null!, NullLogger<LinearAlgebraTool>.Instance)];
+        IToolImplementation[] tools = [new CalculateTool(computationService), new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance), new LinearAlgebraTool(computationService, null!, null!, NullLogger<LinearAlgebraTool>.Instance)];
         var registry = this.CreateRegistry([new CodeToolSource(tools, [new MathematicsToolCollection()])]);
 
         var catalog = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);

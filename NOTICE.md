@@ -35,3 +35,7 @@ Our [Code of Conduct](CODE_OF_CONDUCT.md) is adapted from the [Contributor Coven
 ## Third-party media
 
 The notices for third-party media components which ship with the app are in [runtime/resources/notices/THIRD_PARTY_MEDIA_NOTICES.md](runtime/resources/notices/THIRD_PARTY_MEDIA_NOTICES.md).
+
+## Third-party mathematics
+
+The notices for the third-party components of the Mathematics tools which ship with the app are in [runtime/resources/notices/THIRD_PARTY_MATHEMATICS_NOTICES.md](runtime/resources/notices/THIRD_PARTY_MATHEMATICS_NOTICES.md).

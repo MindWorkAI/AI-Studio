@@ -131,7 +131,7 @@ public sealed class CalculationResultStoreTests
         var chat = CreateChat();
         chat.KeptCalculationResults = [new() { Id = $"r{ulong.MaxValue}" }];
 
-        Assert.That(await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None), Is.Null);
+        Assert.That(await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None), Is.EqualTo(CalculationResultReceipt.NotStored(NotStoredReason.NOT_WRITABLE)));
     }
 
     [Test]
@@ -140,13 +140,56 @@ public sealed class CalculationResultStoreTests
         var chat = CreateChat();
         var row = new CalculationResultRow { Exact = [new string('1', 2_000)] };
 
-        var result = await StoreOf(chat).StoreAsync(NewResult() with { RowCount = 600, Rows = Enumerable.Repeat(row, 600) }, CancellationToken.None);
+        var receipt = await StoreOf(chat, maxFileBytes: 1_000_000).StoreAsync(NewResult() with { RowCount = 600, Rows = Enumerable.Repeat(row, 600) }, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(result, Is.Null);
+            Assert.That(receipt, Is.EqualTo(CalculationResultReceipt.NotStored(NotStoredReason.TOO_LARGE)));
             Assert.That((await StoreAsync(chat)).Id, Is.EqualTo("r2"));
         }
+    }
+
+    /// <summary>
+    /// The results count wherever they lie, and none of them goes to make room for a new one.
+    /// </summary>
+    [Test]
+    public async Task ResultsOfAChatWithoutRoomAreNotStored()
+    {
+        var chat = CreateChat();
+        chat.Blocks.Add(new()
+        {
+            Role = ChatRole.AI,
+            ContentType = ContentType.TEXT,
+            Content = new ContentText { Text = "The result is r1.", StoredResults = [await StoreAsync(chat)] },
+        });
+
+        Assert.That(await WorkspaceBehaviour.StoreChatAsync(chat), Is.True, "The chat could not be stored.");
+        await StoreAsync(chat);
+
+        var files = Directory.GetFiles(this.dataDirectory, "r?.json", SearchOption.AllDirectories);
+
+        // The files differ by a few characters, since the time of creation loses the zeros at its end:
+        const int TOLERANCE = 20;
+        var size = files.Sum(path => new FileInfo(path).Length);
+        var refused = await StoreOf(chat, maxBytesPerPlace: size * 3 / 2 - TOLERANCE).StoreAsync(NewResult(), CancellationToken.None);
+        var taken = await StoreOf(chat, maxBytesPerPlace: size * 3 / 2 + TOLERANCE).StoreAsync(NewResult(), CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(files.Select(Path.GetDirectoryName).Distinct().Count(), Is.EqualTo(2), "One result lies with the chat, the other one still waits.");
+            Assert.That(refused, Is.EqualTo(CalculationResultReceipt.NotStored(NotStoredReason.NO_ROOM_LEFT)));
+            Assert.That(taken.Result?.Id, Is.EqualTo("r4"));
+            Assert.That(files, Is.All.Exist);
+        }
+    }
+
+    [Test]
+    public async Task AChatWithMoreThanItMayHoldTakesNothing()
+    {
+        var chat = CreateChat();
+        await StoreAsync(chat);
+
+        Assert.That((await StoreOf(chat, maxBytesPerPlace: 10).StoreAsync(NewResult(), CancellationToken.None)).Reason, Is.EqualTo(NotStoredReason.NO_ROOM_LEFT));
     }
 
     [Test]
@@ -157,7 +200,7 @@ public sealed class CalculationResultStoreTests
         // A file lies where the folder should be:
         await File.WriteAllTextAsync(Path.Join(this.dataDirectory, "tmp"), string.Empty);
 
-        Assert.That(await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None), Is.Null);
+        Assert.That(await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None), Is.EqualTo(CalculationResultReceipt.NotStored(NotStoredReason.NOT_WRITABLE)));
     }
 
     [Test]
@@ -195,9 +238,9 @@ public sealed class CalculationResultStoreTests
 
     private static ChatThread CreateChat() => new() { ChatId = Guid.NewGuid(), RuntimeComponent = AIStudio.Tools.Components.CHAT };
 
-    private static CalculationResultStore StoreOf(ChatThread chat) => new(ChatCalculationResults.For(chat)!, NullLogger.Instance);
+    private static CalculationResultStore StoreOf(ChatThread chat, long maxFileBytes = CalculationResultLimits.MAX_FILE_BYTES, long maxBytesPerPlace = CalculationResultLimits.MAX_BYTES_PER_PLACE) => new(ChatCalculationResults.For(chat)!, NullLogger.Instance, maxFileBytes, maxBytesPerPlace);
 
-    private static async Task<StoredCalculationResult> StoreAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None))!;
+    private static async Task<StoredCalculationResult> StoreAsync(ChatThread chat) => (await StoreOf(chat).StoreAsync(NewResult(), CancellationToken.None)).Result!;
 
     private static NewCalculationResult NewResult() => new("call-1", "linear_algebra", "scale_vector", "result", CalculationResultKind.VECTOR, 2, 1, 15, "not a = 0", SymbolicVerification.PASSED,
     [

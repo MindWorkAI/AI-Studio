@@ -20,7 +20,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// <param name="result">The result.</param>
 /// <param name="origins">The stored results which this one was computed from. It holds only where they do, and counts as checked no further than they were.</param>
 /// <param name="issues">What the model has to know about the result.</param>
-internal sealed class LinearAlgebraAnswer(string operationName, JsonObject question, LinearAlgebraResult result, IReadOnlyList<StoredResultOrigin> origins, IReadOnlyList<string> issues)
+internal sealed class LinearAlgebraAnswer(string operationName, JsonObject question, LinearAlgebraResult result, IReadOnlyList<StoredResultOrigin> origins, IReadOnlyList<string> issues) : ILinearAlgebraAnswer
 {
     private const string CONDITION_NAME = "The condition of the result";
 
@@ -47,33 +47,24 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
     /// What is too long to be copied into the next call, so that it belongs into files; empty for a short result.
     /// </summary>
     public IReadOnlyList<StorablePart> Parts => this.parts ??= this.storedEntries.Length > 0
-        ? [new(RESULT_NAME, "The result could not be stored, so no ID names it.", result.Shape is LinearAlgebraShape.MATRIX ? CalculationResultKind.MATRIX : CalculationResultKind.VECTOR, this.storedEntries, result.ColumnCount, result.Decimals, result.Digits, this.condition)]
+        ? [new(RESULT_NAME, "The result was not stored, so no ID names it.", result.Shape is LinearAlgebraShape.MATRIX ? CalculationResultKind.MATRIX : CalculationResultKind.VECTOR, this.storedEntries, result.ColumnCount, result.Decimals, result.Digits, this.condition)]
         : this.eigenvalues?.CreateParts(this.condition) ?? [];
 
-    /// <summary>
-    /// How far the result was checked, together with the stored results it was computed from.
-    /// </summary>
+    /// <inheritdoc />
     public SymbolicVerification Verification { get; } = origins.Aggregate(result.Verification, (verification, origin) => SymbolicResultCheck.Combined(verification, origin.Verification));
 
-    /// <summary>
-    /// The parts of the result for the store.
-    /// </summary>
-    /// <param name="toolCallId">The ID of the call.</param>
-    /// <returns>The parts in their order, with their exact entries and decimals.</returns>
+    /// <inheritdoc />
     public IEnumerable<NewCalculationResult> ToNewResults(string toolCallId) => this.Parts.Select(part =>
         new NewCalculationResult(toolCallId, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, operationName, part.Name, part.Kind, part.Entries.Count / part.ColumnCount, part.ColumnCount, part.Decimals.Count > 0 ? part.Digits : null, part.Condition, this.Verification, part.Rows));
 
-    /// <summary>
-    /// The answer for the model.
-    /// </summary>
-    /// <param name="stored">The reference of each of the Parts, null for one which could not be stored; empty when nobody stored any. The model then needs all digits.</param>
-    /// <param name="furtherIssues">What the model has to know in addition.</param>
-    /// <returns>The answer as JSON.</returns>
-    /// <exception cref="MathComputationException">Nobody stored the result, and it is too long to be returned.</exception>
-    public JsonObject ToJson(IReadOnlyList<StoredCalculationResult?> stored, params ReadOnlySpan<string> furtherIssues)
+    /// <inheritdoc />
+    /// <remarks>
+    /// When nobody stored a part, the model needs all of its digits.
+    /// </remarks>
+    public JsonObject ToJson(IReadOnlyList<CalculationResultReceipt> receipts, params ReadOnlySpan<string> furtherIssues)
     {
         var hasDecimals = result.Decimals.Count > 0;
-        var storedResult = this.storedEntries.Length > 0 ? stored.FirstOrDefault() : null;
+        var storedResult = this.storedEntries.Length > 0 ? receipts.FirstOrDefault()?.Result : null;
         if (this.storedEntries.Length > 0 && storedResult is null && result.Text is null && !hasDecimals)
             throw new MathComputationException(string.Create(CultureInfo.InvariantCulture, $"The exact result has more than {MathLimits.MAX_RESULT_LENGTH:N0} characters. The tool returns such a result only as a stored one, and this one was not stored."));
 
@@ -87,7 +78,7 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
         if (storedResult is not null)
             json["stored_result"] = storedResult.Id;
 
-        List<string> allIssues = [..issues, ..this.DescribeWeakOrigins(), ..furtherIssues, ..this.Parts.Zip(stored).Where(pair => pair.Second is null).Select(pair => pair.First.NotStoredIssue)];
+        List<string> allIssues = [..issues, ..DescribeWeakOrigins(origins, result.Verification), ..furtherIssues, ..this.Parts.Zip(receipts).Where(pair => pair.Second.Result is null).Select(pair => $"{pair.First.NotStoredIssue} {pair.Second.Reason.DescriptionForModel}")];
         var isRounded = storedResult is not null && IsLong(result) && hasDecimals && !this.isBestShownExactly;
         if (!isRounded && result.Shape is not LinearAlgebraShape.NONE)
         {
@@ -95,11 +86,11 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
             AddOrName(json, LATEX_NAME, result.Latex, allIssues);
         }
 
-        allIssues.AddRange(this.Parts.Zip(stored)
-            .Where(pair => pair.Second is not null && pair.First.Entries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
-            .Select(pair => string.Create(CultureInfo.InvariantCulture, $"The stored result {pair.Second!.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no tool can compute with it.")));
+        allIssues.AddRange(this.Parts.Zip(receipts)
+            .Where(pair => pair.Second.Result is not null && pair.First.Entries.Any(entry => entry.Length > MathLimits.MAX_EXPRESSION_LENGTH))
+            .Select(pair => string.Create(CultureInfo.InvariantCulture, $"The stored result {pair.Second.Result!.Id} has entries of more than {MathLimits.MAX_EXPRESSION_LENGTH:N0} characters, so it can be read, but no exact computation takes it.")));
 
-        var hasDecimalsOfEigenvalues = this.eigenvalues?.AddTo(json, stored, allIssues) is true;
+        var hasDecimalsOfEigenvalues = this.eigenvalues?.AddTo(json, receipts, allIssues) is true;
         if (result.PolynomialVariable is not null)
             json["polynomial_variable"] = result.PolynomialVariable;
 
@@ -169,10 +160,12 @@ internal sealed class LinearAlgebraAnswer(string operationName, JsonObject quest
     }
 
     /// <summary>
-    /// Names the stored results which were checked less far than this calculation, since the model would wonder about its verification otherwise.
+    /// Names the stored results which were checked less far than a calculation with them, since the model would wonder about its verification otherwise.
     /// </summary>
-    private IEnumerable<string> DescribeWeakOrigins() => origins
-        .Where(origin => SymbolicResultCheck.Combined(result.Verification, origin.Verification) != result.Verification)
+    /// <param name="origins">The stored results.</param>
+    /// <param name="verification">How far the calculation itself was checked.</param>
+    public static IEnumerable<string> DescribeWeakOrigins(IEnumerable<StoredResultOrigin> origins, SymbolicVerification verification) => origins
+        .Where(origin => SymbolicResultCheck.Combined(verification, origin.Verification) != verification)
         .Select(origin => origin.Verification switch
         {
             SymbolicVerification.PASSED => $"The stored result {origin.ResultId} was checked only numerically, so nothing computed from it counts as proved.",

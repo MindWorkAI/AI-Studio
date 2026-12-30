@@ -45,12 +45,12 @@ internal sealed class EigenvalueAnswer(IReadOnlyList<Eigenvalue> eigenvalues, in
     /// Adds the eigenvalues to an answer, with the IDs of their stored eigenvectors.
     /// </summary>
     /// <param name="json">The answer.</param>
-    /// <param name="stored">The references of the parts, in their order, null for each which nobody stored; empty when nothing was stored at all.</param>
+    /// <param name="receipts">What came of storing the parts, in their order; empty when nothing was stored at all.</param>
     /// <param name="issues">What the model has to know, to add to.</param>
     /// <returns>Whether the answer has decimals now which have all of their digits.</returns>
-    public bool AddTo(JsonObject json, IReadOnlyList<StoredCalculationResult?> stored, List<string> issues)
+    public bool AddTo(JsonObject json, IReadOnlyList<CalculationResultReceipt> receipts, List<string> issues)
     {
-        var storedByPosition = this.groups.Zip(stored).SelectMany(pair => pair.First.Select(position => KeyValuePair.Create(position, pair.Second))).ToDictionary();
+        var storedByPosition = this.groups.Zip(receipts).SelectMany(pair => pair.First.Select(position => KeyValuePair.Create(position, pair.Second.Result))).ToDictionary();
         if (!eigenvalues[this.groups[0][0]].IsRootOf && storedByPosition.GetValueOrDefault(this.groups[0][0]) is { } matrix)
             json["stored_result"] = matrix.Id;
 
@@ -142,7 +142,7 @@ internal sealed class EigenvalueAnswer(IReadOnlyList<Eigenvalue> eigenvalues, in
         var name = first.IsRootOf ? $"eigenvectors of eigenvalue {positions[0] + 1}" : "eigenvectors";
         return new(
             name,
-            $"The {name}{(first.IsRootOf ? string.Empty : " with a value")} could not be stored, so no ID names them.",
+            $"The {name}{(first.IsRootOf ? string.Empty : " with a value")} were not stored, so no ID names them.",
             vectors.Length == 1 ? CalculationResultKind.VECTOR : CalculationResultKind.MATRIX,
             [..rows.SelectMany(row => vectors.Select(vector => vector.Entries[row]))],
             vectors.Length,

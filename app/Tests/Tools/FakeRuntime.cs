@@ -43,6 +43,7 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     private readonly ConcurrentQueue<NameValueCollection> requestedSearches = new();
     private readonly ConcurrentQueue<PreparedAnswer> searchAnswers = new();
     private readonly ConcurrentQueue<string> computedTables = new();
+    private readonly ConcurrentQueue<string> computedMatrices = new();
     private readonly ConcurrentQueue<string> shownPaths = new();
 
     /// <summary>
@@ -164,6 +165,21 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
     public IReadOnlyList<string> ComputedTables => [..this.computedTables];
 
     /// <summary>
+    /// What the runtime answers for each computation with a matrix, in its wire format, see RustService.ComputeWithMatrixAsync.
+    /// Null fails as a route the runtime does not know.
+    /// </summary>
+    /// <remarks>
+    /// The test runtime does not compute: how the runtime does, its own tests check, see
+    /// runtime/src/mathematics/linear_algebra.rs and runtime/linear-algebra.
+    /// </remarks>
+    public string? ComputedMatrix { get; set; }
+
+    /// <summary>
+    /// The computations with a matrix the app asked for, in order, as JSON.
+    /// </summary>
+    public IReadOnlyList<string> ComputedMatrices => [..this.computedMatrices];
+
+    /// <summary>
     /// The paths the app asked to show in the file manager, in order.
     /// </summary>
     public IReadOnlyList<string> ShownPaths => [..this.shownPaths];
@@ -227,6 +243,10 @@ internal sealed class FakeRuntime(string suspiciousPassage) : HttpMessageHandler
             case "/spreadsheet/formulas/compute":
                 this.computedTables.Enqueue(await request.Content!.ReadAsStringAsync(cancellationToken));
                 return this.ComputedFormulas is { } computedFormulas ? Answer(computedFormulas, "application/json") : new HttpResponseMessage(HttpStatusCode.NotFound);
+
+            case "/mathematics/linear-algebra":
+                this.computedMatrices.Enqueue(await request.Content!.ReadAsStringAsync(cancellationToken));
+                return this.ComputedMatrix is { } computedMatrix ? Answer(computedMatrix, "application/json") : new HttpResponseMessage(HttpStatusCode.NotFound);
 
             case "/open/path":
                 using (var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)))

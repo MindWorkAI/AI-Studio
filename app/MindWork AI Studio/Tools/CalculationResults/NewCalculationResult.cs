@@ -16,4 +16,10 @@ namespace AIStudio.Tools.CalculationResults;
 /// <param name="Condition">Where the result holds, in the syntax of the Mathematics tools; null when it holds everywhere, or when nothing is known about it.</param>
 /// <param name="Verification">How far the result was checked, those it was computed from included. One which failed its check is never stored.</param>
 /// <param name="Rows">The rows. Each is written before the next one is asked for.</param>
-public sealed record NewCalculationResult(string ToolCallId, string ToolId, string Operation, string Name, CalculationResultKind Kind, int RowCount, int ColumnCount, int? Digits, string? Condition, SymbolicVerification Verification, IEnumerable<CalculationResultRow> Rows);
+public sealed record NewCalculationResult(string ToolCallId, string ToolId, string Operation, string Name, CalculationResultKind Kind, int RowCount, int ColumnCount, int? Digits, string? Condition, SymbolicVerification Verification, IEnumerable<CalculationResultRow> Rows)
+{
+    /// <summary>
+    /// By how much each decimal may be off at most, for a result which was only computed numerically, see CalculationResultHeader.Error.
+    /// </summary>
+    public double? Error { get; init; }
+}

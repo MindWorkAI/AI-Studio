@@ -41,7 +41,7 @@ public sealed class StoredResultsInCalculationsTests
         this.runtime = new(SUSPICIOUS_PASSAGE);
         this.rustService = new(this.runtime);
         this.place = new();
-        this.tool = new(SERVICE, new(this.rustService, new(NullLogger<SettingsManager>.Instance, this.rustService), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), NullLogger<LinearAlgebraTool>.Instance);
+        this.tool = new(SERVICE, this.rustService, new(this.rustService, new(NullLogger<SettingsManager>.Instance, this.rustService), NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance), NullLogger<LinearAlgebraTool>.Instance);
     }
 
     [TearDown]
@@ -339,7 +339,7 @@ public sealed class StoredResultsInCalculationsTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await this.RefusalAsync("""[["r1"]]"""), Is.EqualTo("The stored result r1 (vector with 1 entries) holds decimals only and no exact entries."));
+            Assert.That(await this.RefusalAsync("""[["r1"]]"""), Is.EqualTo("The stored result r1 (vector with 1 entries) holds decimals only and no exact entries. Only eigenvalues, eigenvectors, svd, condition_number, and least_squares compute with decimals."));
             Assert.That(await this.RefusalAsync("""[["r2"]]"""), Is.EqualTo("Entry 2 of the stored result r2 (vector with 2 entries) is a missing value."));
         }
     }

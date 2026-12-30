@@ -25,15 +25,17 @@ Key modules:
   - `formulas.rs` - The formulas behind the rows of a workbook, which come only when the app asks for them; `readers/spreadsheet/formulas.rs` finds and counts them
   - `test_support.rs` - The files and helpers the tests of these modules share
 - `spreadsheet_formulas.rs` - Checks and computes the formulas of the tables which a model creates, see "Formulas come from a model"
+- `mathematics/linear_algebra.rs` - Decomposes large matrices for the Mathematics tools, see "Nothing leaves `linear-algebra` unchecked"
 - `image.rs` - Prepares images for AI models and for visual briefings; `image/jpeg.rs` reads JPEG images, `image/png.rs` and `image/tiff.rs` large PNG and TIFF images, and `image/file_source.rs` the files, see "Images are read piece by piece"
 - `encryption.rs` - AES-256-CBC encryption for sensitive data
 - `pandoc.rs` - Integration with Pandoc for document conversion
 - `log.rs` - Logging infrastructure using `flexi_logger`
 
-`image-scaling/`, next to `src/`, is a package of its own: it scales images row by row. Cargo optimizes
-only packages in a development build, never the code of the runtime itself, so CPU-heavy code of ours belongs
-into such a package, with an entry below `[profile.dev.package]` in `Cargo.toml`. Run the tests and Clippy with
-`--workspace`; otherwise, Cargo leaves out the tests of these packages.
+`image-scaling/` and `linear-algebra/`, next to `src/`, are packages of their own: one scales images row by
+row, the other one finds the eigenvalues and singular values of matrices, and solves least squares. Cargo
+optimizes only packages in a development build, never the code of the runtime itself, so CPU-heavy code of
+ours belongs into such a package, with an entry below `[profile.dev.package]` in `Cargo.toml`. Run the tests
+and Clippy with `--workspace`; otherwise, Cargo leaves out the tests of these packages.
 
 **Every runtime API route requires the API token.** `require_api_token` in `runtime_api.rs` checks it
 for all routes at once, so handlers take no `APIToken` argument. Register a new route in
@@ -156,6 +158,23 @@ computation, and the library limits neither its time nor its memory. Therefore:
 - Every formula gets a result or an issue, never neither: the app writes each formula together with its result.
 - `ironcalc_base` is below 1.0, so read the changes of every update, minor versions included, and run the
   tests of the examples: a result which changes would change the files of the users.
+
+**Nothing leaves `linear-algebra` unchecked.** Users rely on the numbers of the Mathematics tools, and `faer`
+returns wrong eigenvectors for some matrices without any notice. Therefore:
+
+- Call `faer` only in this package. Put every result back into its matrix, as `Pairs::check` in
+  `eigenvalues.rs` and `Decomposition::of` in `singular_values.rs` do, and return a `Failure` instead of
+  a result which does not fit.
+- Decompose a matrix into its singular values only through `Decomposition::of`: with its default settings,
+  `faer` returns wrong ones for some matrices with 128 rows and more.
+- Return each number together with the most it may differ from the true one. The tests with the name
+  `never_says_that_a_wrong_digit_is_right` compare these bounds with matrices whose results are known exactly,
+  among them ones with equal eigenvalues and with too few eigenvectors. After a change, let them run once with
+  60,000 matrices.
+- Only one matrix is computed at a time, since nothing can interrupt a computation, and it takes up to 400 MB.
+  The slot belongs to the blocking task, not to the handler, which ends when the app gives up.
+- `faer` is below 1.0, so read the changes of every update, minor versions included, and update its notices in
+  `resources/notices/THIRD_PARTY_MATHEMATICS_NOTICES.md` as well.
 
 **The runtime writes no temporary files of its own into the temporary folder of the system,** whose memory
 it would take on many Linux systems, and always in a Flatpak. The .NET app keeps its temporary files in `tmp/`

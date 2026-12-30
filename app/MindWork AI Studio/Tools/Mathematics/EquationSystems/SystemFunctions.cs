@@ -103,12 +103,18 @@ public sealed class SystemFunctions
             Entity.Minusf(var minuend, var subtrahend) => new Entity.Minusf(this.Replace(minuend), this.Replace(subtrahend)),
             Entity.Mulf(var first, var second) => new Entity.Mulf(this.Replace(first), this.Replace(second)),
             Entity.Divf(var dividend, var divisor) => new Entity.Divf(this.Replace(dividend), this.Replace(divisor)),
-            Entity.Powf(var powerBase, Entity.Number.Integer exponent) when !exponent.EInteger.IsZero => new Entity.Powf(this.Replace(powerBase), exponent),
+            Entity.Powf(var powerBase, var exponent) when IsZero(exponent) => new Entity.Powf(this.Replace(powerBase), 0),
+            Entity.Powf(var powerBase, Entity.Number.Integer exponent) => new Entity.Powf(this.Replace(powerBase), exponent),
             Entity.Powf(var radicand, var exponent) when RootExponentOf(exponent) is { } root => this.RootOf(radicand, root),
             Entity.Powf(var powerBase, var exponent) when !this.HasUnknown(powerBase) => this.PowerOf(powerBase, exponent),
             _ => this.VariableFor(expression),
         };
     }
+
+    /// <summary>
+    /// Whether an exponent is 0, such as 1 - 1. The power is then no function: it is 1 wherever its base is not 0, and has no value elsewhere, which ExactReader remembers.
+    /// </summary>
+    private static bool IsZero(Entity exponent) => NumericEvaluator.IsExactArithmetic(exponent) && NumericEvaluator.ExactValueOf(exponent) is Entity.Number.Integer { EInteger.IsZero: true };
 
     /// <summary>
     /// The exponent of a root or of its power, such as 1/3 or 2/3, which the reader may leave as a fraction of two numbers.

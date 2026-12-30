@@ -17,6 +17,7 @@ pub mod prompt_injection;
 pub mod metadata;
 pub mod media;
 pub mod image;
+pub mod mathematics;
 pub mod pdfium;
 pub mod pandoc;
 pub mod qdrant_edge_database;

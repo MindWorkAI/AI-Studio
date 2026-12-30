@@ -173,9 +173,27 @@ public sealed class MatrixWorkspace
         return new([..exact.Entries.Select(this.Arithmetic.Writer.Write)], exact);
     }
 
+    /// <summary>
+    /// Says what the entries of a matrix are, however large it is.
+    /// </summary>
+    /// <param name="rows">Its rows.</param>
+    /// <returns>The kind of its entries, as far as they can be read exactly.</returns>
+    /// <exception cref="MathComputationException">Nothing can be computed exactly with an entry.</exception>
+    public MatrixEntryKind KindOf(IReadOnlyList<IReadOnlyList<Entity>> rows) => this.KindOf(this.ReadExactly(rows));
+
+    private MatrixEntryKind KindOf(ExactMatrix matrix)
+    {
+        if (matrix.Entries.Any(entry => this.Arithmetic.DependsOnVariables(entry.Numerator) || this.Arithmetic.DependsOnVariables(entry.Denominator)))
+            return MatrixEntryKind.VARIABLES;
+
+        return matrix.Entries.Any(entry => entry.HasUnknowns || entry.Numerator.HasRoots || entry.Denominator.HasRoots) ? MatrixEntryKind.ROOTS : MatrixEntryKind.FRACTIONS;
+    }
+
+    private ExactMatrix ReadExactly(IReadOnlyList<IReadOnlyList<Entity>> rows) => ExactMatrix.Of(rows.Count, rows[0].Count, (row, column) => this.Arithmetic.Reader.Read(rows[row][column]));
+
     private MatrixOperand Read(IReadOnlyList<IReadOnlyList<Entity>> rows, string name)
     {
-        var exact = ExactMatrix.Of(rows.Count, rows[0].Count, (row, column) => this.Arithmetic.Reader.Read(rows[row][column]));
+        var exact = this.ReadExactly(rows);
         this.CheckSize(exact, string.Create(CultureInfo.InvariantCulture, $"{name} has {rows.Count} rows and {rows[0].Count} columns"));
         return new([..rows.SelectMany(row => row)], exact);
     }
@@ -185,18 +203,12 @@ public sealed class MatrixWorkspace
     /// </summary>
     private void CheckSize(ExactMatrix matrix, string size, string units = "rows and columns", string part = "an entry")
     {
-        var limit = MathLimits.MAX_NUMBER_MATRIX_SIZE;
-        var reason = "when every entry is a fraction";
-        if (matrix.Entries.Any(entry => this.Arithmetic.DependsOnVariables(entry.Numerator) || this.Arithmetic.DependsOnVariables(entry.Denominator)))
+        var (limit, reason) = this.KindOf(matrix) switch
         {
-            limit = MathLimits.MAX_VARIABLE_MATRIX_SIZE;
-            reason = $"when {part} has variables";
-        }
-        else if (matrix.Entries.Any(entry => entry.HasUnknowns || entry.Numerator.HasRoots || entry.Denominator.HasRoots))
-        {
-            limit = MathLimits.MAX_ROOT_MATRIX_SIZE;
-            reason = $"when {part} has a root, i, or a value such as pi";
-        }
+            MatrixEntryKind.VARIABLES => (MathLimits.MAX_VARIABLE_MATRIX_SIZE, $"when {part} has variables"),
+            MatrixEntryKind.ROOTS => (MathLimits.MAX_ROOT_MATRIX_SIZE, $"when {part} has a root, i, or a value such as pi"),
+            _ => (MathLimits.MAX_NUMBER_MATRIX_SIZE, "when every entry is a fraction"),
+        };
 
         if (Math.Max(matrix.RowCount, matrix.ColumnCount) > limit)
             throw new MathComputationException($"{size}, but the tool computes exactly with at most {limit} {units} {reason}.");

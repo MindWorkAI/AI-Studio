@@ -6,6 +6,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.Mathematics.NumericalMatrices;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 
@@ -14,7 +15,7 @@ using PeterO.Numbers;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 
 /// <summary>
-/// Lets the model look into a stored calculation result: read its exact entries, search them, and find the outermost ones.
+/// Lets the model look into a stored calculation result: read its entries, also those of a single row or column, search them, and find the outermost ones.
 /// </summary>
 /// <remarks>
 /// A tool which stores a long result tells the model rounded decimals only, see CalculationResultStore. To compute with
@@ -52,6 +53,8 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
     private static readonly Dictionary<string, ResultEntrySelection> SELECTIONS = new(StringComparer.Ordinal)
     {
         ["all"] = ResultEntrySelection.ALL,
+        ["row"] = ResultEntrySelection.ROW,
+        ["column"] = ResultEntrySelection.COLUMN,
         ["text"] = ResultEntrySelection.TEXT,
         ["greater_than"] = ResultEntrySelection.GREATER_THAN,
         ["less_than"] = ResultEntrySelection.LESS_THAN,
@@ -65,8 +68,9 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         $"""
         Use `read_result` to look into a stored result, i.e., one which has an ID such as `r1`. Never guess an entry you do not see, and never present a rounded entry as the exact one.
         - To compute with a stored result, pass its ID to the tool which computes. You do not need to read it for that.
-        - Ask for what you need instead of reading everything: `largest` and `smallest` give the {ResultPage.MAX_OUTERMOST_ENTRIES} outermost entries, `greater_than` and `less_than` those above or below a number, and `text` those which contain a text, such as `sqrt(2)` or the name of a variable. `match_count` counts all entries of the result which match.
+        - Ask for what you need instead of reading everything: `row` and `column` give a single row or column of a matrix, such as one eigenvector, `largest` and `smallest` give the {ResultPage.MAX_OUTERMOST_ENTRIES} outermost entries, `greater_than` and `less_than` those above or below a number, and `text` those which contain a text, such as `sqrt(2)` or the name of a variable. `match_count` counts all entries of the result which match.
         - An entry of a vector comes with its number `entry`, one of a matrix with its `row` and `column`, all counted from 1. `exact` is its exact form in plain syntax, and `decimal` its decimal with the `digits` returned, never more. The comparisons use the decimals.
+        - An `error` says that the result was computed numerically and is approximate: each decimal may be off by so much at most, and has fewer digits when no further ones are certain. 0 then stands for a number which may be 0, or as small as the error.
         - A `condition` says where the result holds, e.g., `not (a = 0 and b = 0)`; mention it.
         - `verification` says how the result was checked when it was computed: `proved` for all numbers for which it has a value, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
         - When `has_more` is true, `next` holds the arguments which read on. Pass them unchanged, and read on only as far as the request of the user needs it.
@@ -94,11 +98,11 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         Function = new()
         {
             Name = ToolSelectionRules.READ_RESULT_TOOL_ID,
-            DescriptionForLLM = "Look into a stored calculation result of this chat, which has an ID such as r1: read its exact entries and all of their digits, search them, or find the largest or smallest ones.",
+            DescriptionForLLM = "Look into a stored calculation result of this chat, which has an ID such as r1: read its exact entries and all of their digits, a single row or column of them, search them, or find the largest or smallest ones.",
             Parameters = ToolParameterSchemaBuilder.Create()
                 .RequiredString(ID_ARGUMENT, "The ID of the stored result, e.g., r1.")
-                .RequiredEnum(FIND_ARGUMENT, $"Which entries to return. all returns every entry, text those whose exact form or decimal contains the value, greater_than and less_than those above or below the value, and largest and smallest the {ResultPage.MAX_OUTERMOST_ENTRIES} outermost ones.", SELECTION_NAMES)
-                .RequiredString(VALUE_ARGUMENT, "For text, the text to look for, where spaces make no difference. For greater_than and less_than, a decimal number such as 2.5 or -1e-3, and no formula. For everything else, an empty string.")
+                .RequiredEnum(FIND_ARGUMENT, $"Which entries to return. all returns every entry, row and column those of the row or column with the number in the value, text those whose exact form or decimal contains the value, greater_than and less_than those above or below the value, and largest and smallest the {ResultPage.MAX_OUTERMOST_ENTRIES} outermost ones.", SELECTION_NAMES)
+                .RequiredString(VALUE_ARGUMENT, "For row and column, the number of the row or column, counted from 1, e.g., 3. For text, the text to look for, where spaces make no difference. For greater_than and less_than, a decimal number such as 2.5 or -1e-3, and no formula. For everything else, an empty string.")
                 .RequiredInteger(FROM_ARGUMENT, "The entry to begin with, counted from 1, for a matrix row by row. Entries before it are left out. Pass 1 to begin with the first one.")
                 .Build(),
         },
@@ -148,6 +152,8 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         [
             request.Selection switch
             {
+                ResultEntrySelection.ROW => new(TB("The AI wants to read row {0} of the stored result '{1}'."), [ToolCallValue.Of(request.Value), result]),
+                ResultEntrySelection.COLUMN => new(TB("The AI wants to read column {0} of the stored result '{1}'."), [ToolCallValue.Of(request.Value), result]),
                 ResultEntrySelection.TEXT => new(TB("The AI wants to find the entries of the stored result '{0}' which contain '{1}'."), [result, ToolCallValue.Of(request.Value)]),
                 ResultEntrySelection.GREATER_THAN => new(TB("The AI wants to find the entries of the stored result '{0}' which are greater than '{1}'."), [result, ToolCallValue.Of(request.Value)]),
                 ResultEntrySelection.LESS_THAN => new(TB("The AI wants to find the entries of the stored result '{0}' which are less than '{1}'."), [result, ToolCallValue.Of(request.Value)]),
@@ -179,6 +185,9 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
                 rowNumber++;
                 for (var column = 1; column <= header.ColumnCount; column++)
                     page.Add(new(row, ++position, rowNumber, column));
+
+                if (page.IsDecidedAfter(rowNumber))
+                    break;
             }
 
             page.Complete();
@@ -219,8 +228,13 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
 
         var selection = SELECTIONS[selectionName];
         EDecimal? number = null;
+        int? line = null;
         switch (selection)
         {
+            case ResultEntrySelection.ROW or ResultEntrySelection.COLUMN:
+                line = ReadLine(result, selectionName, selection is ResultEntrySelection.ROW ? result.RowCount : result.ColumnCount, value);
+                break;
+
             case ResultEntrySelection.TEXT:
                 if (value.Length == 0)
                     throw new ArgumentException($"Argument '{VALUE_ARGUMENT}' is empty, but '{FIND_ARGUMENT}' is '{selectionName}', which looks for that text.");
@@ -240,7 +254,20 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
                 break;
         }
 
-        return new(result, selection, value, number, from);
+        return new(result, selection, value, number, line, from);
+    }
+
+    /// <summary>
+    /// Reads the number of a row or a column.
+    /// </summary>
+    private static int ReadLine(StoredCalculationResult result, string selectionName, int count, string value)
+    {
+        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var line) || line == 0)
+            throw new ArgumentException($"Argument '{VALUE_ARGUMENT}' must be the number of a {selectionName}, counted from 1, when '{FIND_ARGUMENT}' is '{selectionName}', but was '{value}'.");
+
+        return line <= count
+            ? line
+            : throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Argument '{VALUE_ARGUMENT}' is {line}, but the stored result {result.DescriptionForModel} has {count} {selectionName}{(count == 1 ? string.Empty : "s")} only."));
     }
 
     /// <summary>
@@ -280,6 +307,9 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         if (header.Digits is not null)
             json["digits"] = header.Digits;
 
+        if (header.Error is { } error)
+            json["error"] = NumericalDecimals.FormatError(error);
+
         if (request.Selection is ResultEntrySelection.TEXT or ResultEntrySelection.GREATER_THAN or ResultEntrySelection.LESS_THAN)
             json["match_count"] = page.MatchCount;
 
@@ -316,6 +346,9 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
         List<string> issues = [];
         if (page.IncomparableCount > 0)
             issues.Add(page.IncomparableCount == 1 ? "1 entry has no real decimal, e.g., because of a variable, and was not compared." : string.Create(CultureInfo.InvariantCulture, $"{page.IncomparableCount} entries have no real decimal, e.g., because of a variable, and were not compared."));
+
+        if (header is { Digits: null, Error: null } && page.Entries.Any(entry => entry.Decimal is not null))
+            issues.Add("It is not known how far these decimals may be off.");
 
         if (page.IsShortened)
             issues.Add(string.Create(CultureInfo.InvariantCulture, $"The answer holds {page.Entries.Count} of these entries only, since they are very long."));

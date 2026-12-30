@@ -12,6 +12,8 @@ namespace AIStudio.Tests.Tools.Mathematics;
 [TestFixture]
 public sealed class MatrixArgumentsTests
 {
+    private const string EXACT_LIMIT = "but the tool computes exactly with at most 20 of each. Only eigenvalues, eigenvectors, svd, condition_number, and least_squares take a larger one, and compute numerically with it.";
+
     private TemporaryResultPlace place = null!;
 
     [SetUp]
@@ -21,6 +23,8 @@ public sealed class MatrixArgumentsTests
     public void CleanUp() => this.place.Dispose();
 
     private MatrixArgument? Read(string json) => MatrixArguments.ReadOptional(DescribedToolCall.Arguments($$"""{"matrix": {{json}}}"""), "matrix", "The matrix", "for any operation with vectors", this.place.Store);
+
+    private void CheckSize(string json, LinearAlgebraOperation operation) => MatrixArguments.CheckSize(this.Read(json), "The matrix", operation);
 
     private static string Rows(int rowCount, int columnCount) => $"[{string.Join(',', Enumerable.Repeat($"[{string.Join(',', Enumerable.Repeat("1", columnCount))}]", rowCount))}]";
 
@@ -63,8 +67,13 @@ public sealed class MatrixArgumentsTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.Read(Rows(20, 20))!.IsSquare, Is.True);
-            Assert.That(() => this.Read(Rows(21, 20)), Throws.ArgumentException.With.Message.EqualTo("The matrix has 21 rows and 20 columns, but the tool computes exactly with at most 20 of each."));
-            Assert.That(() => this.Read(Rows(1, 21)), Throws.ArgumentException.With.Message.EqualTo("The matrix has 1 rows and 21 columns, but the tool computes exactly with at most 20 of each."));
+            Assert.That(() => this.CheckSize(Rows(20, 20), LinearAlgebraOperation.RANK), Throws.Nothing);
+            Assert.That(() => this.CheckSize(Rows(21, 20), LinearAlgebraOperation.RANK), Throws.ArgumentException.With.Message.EqualTo($"The matrix has 21 rows and 20 columns, {EXACT_LIMIT}"));
+            Assert.That(() => this.CheckSize(Rows(1, 21), LinearAlgebraOperation.RANK), Throws.ArgumentException.With.Message.EqualTo($"The matrix has 1 rows and 21 columns, {EXACT_LIMIT}"));
+            Assert.That(() => this.CheckSize(Rows(21, 21), LinearAlgebraOperation.EIGENVALUES), Throws.Nothing);
+            Assert.That(() => this.CheckSize(Rows(1_501, 1), LinearAlgebraOperation.EIGENVECTORS), Throws.ArgumentException.With.Message.EqualTo("The matrix has 1,501 rows and 1 columns, but the tool takes at most 1,500 of each."));
+            Assert.That(() => this.CheckSize(Rows(1_501, 2), LinearAlgebraOperation.LEAST_SQUARES), Throws.Nothing, "Measured values have many rows, but few columns.");
+            Assert.That(() => MatrixArguments.CheckSize(new([], new() { Kind = CalculationResultKind.MATRIX, RowCount = 1_501, ColumnCount = 1_500 }), "The matrix", LinearAlgebraOperation.SINGULAR_VALUE_DECOMPOSITION), Throws.ArgumentException.With.Message.EqualTo("The matrix has 1,501 rows and 1,500 columns, but the tool takes at most 2,250,000 entries."));
         }
     }
 
@@ -103,6 +112,6 @@ public sealed class MatrixArgumentsTests
     {
         await this.StoreAsync(CalculationResultKind.MATRIX, 1_000, 21);
 
-        Assert.That(() => this.Read("""[["r1"]]"""), Throws.ArgumentException.With.Message.EqualTo("The matrix has 1,000 rows and 21 columns, but the tool computes exactly with at most 20 of each."), "Nothing of its file is read before.");
+        Assert.That(() => this.CheckSize("""[["r1"]]""", LinearAlgebraOperation.RANK), Throws.ArgumentException.With.Message.EqualTo($"The matrix has 1,000 rows and 21 columns, {EXACT_LIMIT}"), "Nothing of its file is read before.");
     }
 }

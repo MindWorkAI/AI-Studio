@@ -20,7 +20,7 @@ public sealed class MathematicsCallDescriptionTests
     private static readonly MathComputationService SERVICE = new(NullLogger<MathComputationService>.Instance);
     private static readonly CalculateTool CALCULATE = new(SERVICE);
     private static readonly ComputeSymbolicallyTool COMPUTE_SYMBOLICALLY = new(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance);
-    private static readonly LinearAlgebraTool LINEAR_ALGEBRA = new(SERVICE, null!, NullLogger<LinearAlgebraTool>.Instance);
+    private static readonly LinearAlgebraTool LINEAR_ALGEBRA = new(SERVICE, null!, null!, NullLogger<LinearAlgebraTool>.Instance);
 
     [TestCase("""{"expression":"547 / 57576"}""", "The AI wants to calculate '[547 / 57576]' to [20] significant digits.")]
     [TestCase("""{"expression":"integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15","digits":50}""", "The AI wants to calculate '[integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15]' to [50] significant digits.")]
@@ -97,6 +97,9 @@ public sealed class MathematicsCallDescriptionTests
     [TestCase("""{"operation":"characteristic_polynomial","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the characteristic polynomial of the matrix '[[[1]]]'.")]
     [TestCase("""{"operation":"eigenvalues","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the eigenvalues of the matrix '[[[1]]]'.")]
     [TestCase("""{"operation":"eigenvectors","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the eigenvectors of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"svd","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the singular value decomposition of the matrix '[[[1]]]'.")]
+    [TestCase("""{"operation":"condition_number","vectors":[],"matrix":[["1"]]}""", "The AI wants to calculate the condition number of the matrix '[[[1]]]', i.e., how strongly errors in its entries can grow.")]
+    [TestCase("""{"operation":"least_squares","vectors":[["3"]],"matrix":[["1"]]}""", "The AI wants to solve the system of linear equations with the coefficients '[[[1]]]' and the right side '[(3)]' as closely as possible, using the method of least squares.")]
     public async Task EveryComputationWithMatricesNamesThemInTheirRoles(string argumentsJson, string expected)
     {
         var description = await LINEAR_ALGEBRA.DescribeCallAsync(Arguments(argumentsJson), Context());
