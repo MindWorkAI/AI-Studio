@@ -49,8 +49,9 @@ public record struct DataSourceMailbox: IIndexedDataSource, ISecretId
 
     /// <inheritdoc />
     /// <remarks>
-    /// There is no default, the user has to choose one of the levels which IsAllowedMailboxConfidence
-    /// accepts. Until then, the level is NONE, and no provider may read the mailbox.
+    /// The dialog suggests a level for a new mailbox, see DataSourceMailboxDialog.NEW_MAILBOX_CONFIDENCE_LEVEL,
+    /// and the user may choose any other one which IsAllowedMailboxConfidence accepts. The default here is NONE
+    /// on purpose: when the settings hold no level, or one nobody can read, no provider may read the mailbox.
     /// </remarks>
     [JsonConverter(typeof(MailboxConfidenceLevelConverter))]
     public ConfidenceLevel ConfidenceLevel { get; set; } = ConfidenceLevel.NONE;
