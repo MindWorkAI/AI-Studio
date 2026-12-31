@@ -28039,10 +28039,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T1856065384"] = "Gespeichertes Ergebnis anzeigen"
 
 -- Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722"] = "Ermöglicht der KI, Ihnen umfangreiche Berechnungsergebnisse, die AI Studio zusammen mit Ihrem Chat speichert, erneut anzuzeigen. Diese erscheinen dann unter der neuen Antwort und können dort geöffnet und exportiert werden."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722"] = "Ermöglicht der KI, Ihnen lange Rechenergebnisse, die AI Studio mit Ihrem Chat speichert, noch einmal anzuzeigen. Die Ergebnisse erscheinen dann unter der neuen Antwort, wo Sie sie öffnen und exportieren können."
 
 -- Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722::INFORMAL"] = "Ermöglicht der KI, dir umfangreiche Berechnungsergebnisse, die AI Studio zusammen mit deinem Chat speichert, erneut anzuzeigen. Diese erscheinen dann unter der neuen Antwort und können dort geöffnet und exportiert werden."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722::INFORMAL"] = "Ermöglicht der KI, dir lange Rechenergebnisse, die AI Studio mit deinem Chat speichert, noch einmal anzuzeigen. Die Ergebnisse erscheinen dann unter der neuen Antwort, wo du sie öffnen und exportieren kannst."
 
 -- The AI wants to show these stored results below its answer: {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2714125302"] = "Die KI möchte die folgenden gespeicherten Ergebnisse unter ihrer Antwort anzeigen: {0}."
@@ -28870,7 +28870,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCOLLECTION::T3755352104"] = "Dateien erstellen & exportieren"
 
 -- The number of rows of this result is {0}, and the number of its columns is {1}.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::STOREDRESULTTABLES::T3245556813"] = "Dieses Ergebnis umfasst {0} Zeilen und {1} Spalten."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::STOREDRESULTTABLES::T3245556813"] = "Die Anzahl der Zeilen dieses Ergebnisses beträgt {0}, die Anzahl der Spalten {1}."
 
 -- The file will hold the stored result '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::STOREDRESULTTABLES::T3373189128"] = "Die Datei wird das gespeicherte Ergebnis „{0}“ enthalten."
