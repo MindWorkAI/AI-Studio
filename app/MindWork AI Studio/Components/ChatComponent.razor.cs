@@ -749,7 +749,7 @@ public partial class ChatComponent : MSGComponentBase
                 // template preselected for new chats put there, also for the bias of the day:
                 //
                 await this.LoadedChatChanged();
-                this.Logger.LogInformation($"The chat '{this.ChatThread!.ChatId}' with title '{this.ChatThread.Name}' ({this.ChatThread.Blocks.Count} messages) was loaded successfully.");
+                this.Logger.LogInformation($"The chat '{this.ChatThread!.ChatId}' ({this.ChatThread.Blocks.Count} messages) was loaded successfully.");
             }
             else
             {

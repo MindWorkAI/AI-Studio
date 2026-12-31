@@ -17,7 +17,10 @@ namespace AIStudio.Chat;
 /// The prompt without any of the parts added around it. The thread keeps this one, so that it can
 /// still say which prompt it was configured with rather than the assembled result.
 /// </param>
-/// <param name="Explanation">What was used, in one sentence, for the log.</param>
+/// <param name="Explanation">
+/// What was used, in a few sentences, for the log. It names the thread by its ID and never by its
+/// name, since that repeats what the user wrote first.
+/// </param>
 /// <param name="Parts">The parts the text is made of, in the order in which they stand in it.</param>
 /// <param name="SwitchedOffProfile">The profile the user selected but the chat template does not let take part, or Profile.NO_PROFILE when nothing was switched off.</param>
 public sealed record PreparedSystemPrompt(string Text, string BasePrompt, string Explanation, IReadOnlyList<SystemPromptPart> Parts, Profile SwitchedOffProfile);

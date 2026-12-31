@@ -576,8 +576,8 @@ public sealed record ChatThread
         var allowProfile = !usesChatTemplate || chatTemplate.AllowProfileUsage;
         var systemPromptTextWithChatTemplate = usesChatTemplate ? chatTemplate.ToSystemPrompt() : this.SystemPrompt;
         var logMessage = usesChatTemplate
-            ? $"Using chat template '{chatTemplate.Name}' for chat thread '{this.Name}'."
-            : $"Using no chat template for chat thread '{this.Name}'.";
+            ? $"Using chat template '{chatTemplate.Name}' for chat thread '{this.ChatId}'."
+            : $"Using no chat template for chat thread '{this.ChatId}'.";
 
         parts.Add(usesChatTemplate
             ? new(SystemPromptPartKind.CHAT_TEMPLATE, systemPromptTextWithChatTemplate) { SourceName = chatTemplate.Name }
@@ -610,7 +610,7 @@ public sealed record ChatThread
         // chat template does not allow is reported, so that nobody wonders where it went:
         //
         string systemPromptText;
-        var profileNote = $"Using no profile for chat thread '{this.Name}'.";
+        var profileNote = $"Using no profile for chat thread '{this.ChatId}'.";
         var profile = this.GetSelectedProfile(settingsManager);
         var switchedOffProfile = Profile.NO_PROFILE;
         if (profile == Profile.NO_PROFILE)
@@ -623,7 +623,7 @@ public sealed record ChatThread
         else
         {
             var profilePrompt = profile.ToSystemPrompt();
-            profileNote = $"Using profile '{profile.Name}' for chat thread '{this.Name}'.";
+            profileNote = $"Using profile '{profile.Name}' for chat thread '{this.ChatId}'.";
             systemPromptText = $"""
                                 {systemPromptWithAugmentedData}
 
