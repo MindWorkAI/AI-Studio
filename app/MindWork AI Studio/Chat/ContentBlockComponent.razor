@@ -113,6 +113,11 @@
                                     <MudMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
                                 }
                             }
+                            @if (this.ResultStoreFunc is { } exportStoreFunc && this.StoredResults is { Count: > 0 } resultsToExport)
+                            {
+                                <MudDivider/>
+                                <StoredResultExportMenus Results="@resultsToExport" StoreFunc="@exportStoreFunc"/>
+                            }
                             <MudDivider/>
                             @foreach (var textFormat in FileExportFormat.TextFormats)
                             {
