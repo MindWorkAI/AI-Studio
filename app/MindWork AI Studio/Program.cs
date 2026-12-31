@@ -32,6 +32,7 @@ using AIStudio.Tools.PluginSystem.Assistants;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Services.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
@@ -314,6 +315,7 @@ internal sealed class Program
         builder.Services.AddSingleton<LocalIndexSearchService>();
         builder.Services.AddSingleton<DataSourceLocalRetrievalService>();
         builder.Services.AddSingleton<MailboxRetrievalService>();
+        builder.Services.AddSingleton<MailboxChangeService>();
         builder.Services.AddSingleton<MailMarkingReader>();
         builder.Services.AddSingleton<MailWebImages>();
         builder.Services.AddSingleton<DirectChatService>();

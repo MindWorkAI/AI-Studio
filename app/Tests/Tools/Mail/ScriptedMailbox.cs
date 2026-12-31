@@ -9,8 +9,8 @@ namespace AIStudio.Tests.Tools.Mail;
 /// </summary>
 /// <remarks>
 /// It answers what a sync asks: which folders there are, how they stand, which mails belong into the
-/// index, and their contents. The search finds every mail, whatever the period. The mailbox outlasts
-/// the servers, since each sync connects anew.<br/><br/>
+/// index, and their contents. The search leaves out a mail only when the test says when it arrived. The
+/// mailbox outlasts the servers, since each sync connects anew.<br/><br/>
 /// It also carries out changes: flags, and moving mails with the commands its capabilities allow. It
 /// knows neither CLOSE nor EXPUNGE without UIDs, since both remove mails nobody named, and AI Studio
 /// must never send them.
@@ -102,7 +102,7 @@ internal sealed partial class ScriptedMailbox(string capabilities)
             return openFolder?.Select(this.tracksChanges) ?? [NO_SUCH_FOLDER];
         });
 
-        server.Answer("UID SEARCH ", _ => [$"* SEARCH {string.Join(' ', openFolder!.Mails.Select(mail => mail.Uid))}"]);
+        server.Answer("UID SEARCH ", command => [$"* SEARCH {string.Join(' ', openFolder!.Mails.Where(mail => IsFound(mail, command)).Select(mail => mail.Uid))}"]);
         server.Answer("UID FETCH ", command => openFolder!.Mails
             .Select((mail, index) => (Mail: mail, Number: index + 1))
             .Where(entry => IsAskedFor(entry.Mail.Uid, command.Split(' ')[2]))
@@ -126,7 +126,7 @@ internal sealed partial class ScriptedMailbox(string capabilities)
         });
 
         if (this.knowsUidPlus)
-            AnswerChange("UID EXPUNGE ", (folder, uids, _) => folder.Expunge(folder.Mails.Where(mail => uids.Contains(mail.Uid) && mail.Flags.Contains(@"\Deleted", StringComparison.Ordinal)).Select(mail => mail.Uid).ToList()));
+            AnswerChange("UID EXPUNGE ", (folder, uids, _) => folder.RefusesExpunge ? ["NO [NOPERM] Not allowed"] : folder.Expunge(folder.Mails.Where(mail => uids.Contains(mail.Uid) && mail.Flags.Contains(@"\Deleted", StringComparison.Ordinal)).Select(mail => mail.Uid).ToList()));
 
         AnswerChange("UID COPY ", (folder, uids, words) => this.FindTarget(words) is { } target
             ? [$"OK {this.DescribeCopies(folder.CopyTo(uids, target), target)}Copied"]
@@ -164,6 +164,15 @@ internal sealed partial class ScriptedMailbox(string capabilities)
         .Select(range => range.Split(':').Select(bound => long.Parse(bound, CultureInfo.InvariantCulture)).ToList())
         .Any(bounds => uid >= bounds.Min() && uid <= bounds.Max());
 
+    /// <summary>
+    /// Whether a mail arrived since the day the search names, or is flagged.
+    /// </summary>
+    private static bool IsFound(ScriptedMail mail, string command) =>
+        mail.ReceivedAt is not { } receivedAt
+        || mail.Flags.Contains(@"\Flagged", StringComparison.Ordinal)
+        || SearchedDay().Match(command) is not { Success: true } match
+        || receivedAt.UtcDateTime.Date >= DateTime.Parse(match.Groups["day"].Value, CultureInfo.InvariantCulture);
+
     private static IEnumerable<string> Fetch(ScriptedMail mail, string command)
     {
         yield return $"UID {mail.Uid}";
@@ -171,7 +180,7 @@ internal sealed partial class ScriptedMailbox(string capabilities)
             yield return $"FLAGS ({mail.Flags})";
 
         if (command.Contains("INTERNALDATE", StringComparison.Ordinal))
-            yield return "INTERNALDATE \"29-Dec-2026 09:00:05 +0100\"";
+            yield return $"INTERNALDATE \"{mail.ReceivedAt?.ToString("dd-MMM-yyyy HH:mm:ss +0000", CultureInfo.InvariantCulture) ?? "29-Dec-2026 09:00:05 +0100"}\"";
 
         if (command.Contains("RFC822.SIZE", StringComparison.Ordinal))
             yield return $"RFC822.SIZE {mail.Headers.Length + mail.Body.Length}";
@@ -196,6 +205,9 @@ internal sealed partial class ScriptedMailbox(string capabilities)
 
     [GeneratedRegex(@"BODY\.PEEK\[(?<section>[^\]]*)\](?:<(?<offset>\d+)\.(?<length>\d+)>)?")]
     private static partial Regex SectionRequest();
+
+    [GeneratedRegex(@"SINCE (?<day>\S+)")]
+    private static partial Regex SearchedDay();
 
     private static string Literal(string text) => $"{{{Encoding.UTF8.GetByteCount(text)}}}\r\n{text}";
 }

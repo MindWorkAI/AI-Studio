@@ -189,7 +189,7 @@ public sealed partial class ImapMailboxConnector
     /// <summary>
     /// Whether the server moves mails in a single step (MOVE), so that a connection which breaks leaves no mail in both folders.
     /// </summary>
-    private bool MovesMailsInOneStep => this.client.Capabilities.Contains(ImapCapability.Move);
+    public bool MovesMailsInOneStep => this.client.Capabilities.Contains(ImapCapability.Move);
 
     private static MailMoveResult ToMoveResult(UniqueIdMap map) => new(
         map.ToDictionary(pair => (long)pair.Key.Id, pair => (long)pair.Value.Id),

@@ -1,0 +1,190 @@
+using System.Diagnostics;
+
+using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Databases;
+using AIStudio.Tools.Databases.IndexStore;
+using AIStudio.Tools.Databases.ProvenanceStore;
+using AIStudio.Tools.Services.Indexing;
+
+namespace AIStudio.Tools.Services.MailboxChanges;
+
+/// <summary>
+/// Changes mails in mailboxes on behalf of a chat, and lets the user undo it.
+/// </summary>
+/// <remarks>
+/// Everything which changes a mail goes through here, one batch at a time, cf. MailboxChangeRun. It
+/// shares the connection of the mailbox with the syncs: after half a minute, whoever waits gets it, and
+/// the change lines up again. So a change of many mails takes a while, but keeps nobody waiting for
+/// long, and it can be stopped at any time.<br/><br/>
+/// The log names a mailbox and counts mails, but never tells a subject, an address, or a folder.
+/// </remarks>
+public sealed class MailboxChangeService
+{
+    /// <summary>
+    /// How long a change waits at most each time it lines up for the connection.
+    /// </summary>
+    /// <remarks>
+    /// A sync gives the connection back after five minutes at the latest.
+    /// </remarks>
+    private static readonly TimeSpan WAIT_LIMIT = TimeSpan.FromMinutes(6);
+
+    private readonly IMailboxAccess mailboxAccess;
+    private readonly Func<CancellationToken, Task<IndexStoreClient>> getIndexStore;
+    private readonly Func<CancellationToken, Task<ProvenanceStoreClient?>> getJournal;
+    private readonly ILogger<MailboxChangeService> logger;
+
+    public MailboxChangeService(DataSourceEmbeddingService embeddingService, DatabaseClientProvider databaseClientProvider, ILogger<MailboxChangeService> logger)
+        : this(embeddingService, databaseClientProvider.GetIndexStoreAsync, databaseClientProvider.TryGetProvenanceStoreAsync, logger)
+    {
+    }
+
+    /// <summary>
+    /// For tests, which put a scripted mail server in the place of a real one.
+    /// </summary>
+    internal MailboxChangeService(IMailboxAccess mailboxAccess, Func<CancellationToken, Task<IndexStoreClient>> getIndexStore, Func<CancellationToken, Task<ProvenanceStoreClient?>> getJournal, ILogger<MailboxChangeService> logger)
+    {
+        this.mailboxAccess = mailboxAccess;
+        this.getIndexStore = getIndexStore;
+        this.getJournal = getJournal;
+        this.logger = logger;
+    }
+
+    /// <summary>
+    /// Tells what a change would do, by the index alone.
+    /// </summary>
+    /// <remarks>
+    /// The server may know better by now, so in the end, fewer mails may change, but never others.
+    /// </remarks>
+    /// <param name="mailbox">The mailbox.</param>
+    /// <param name="request">What is supposed to change.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>What would happen, or null when the index cannot be read right now.</returns>
+    public async Task<MailboxChangePreview?> PreviewAsync(DataSourceMailbox mailbox, MailboxChangeRequest request, CancellationToken token)
+    {
+        var indexStore = await this.getIndexStore(token);
+        if (!indexStore.IsAvailable)
+            return null;
+
+        var folders = ChangeableMailFolders.FromIndex(await indexStore.GetMailFoldersAsync(mailbox.Id, token), mailbox.RootFolder);
+        if (request.Action.TargetFolderPath is { } targetFolderPath && !folders.TakesMails(targetFolderPath))
+            return new(0, 0, 0, 0, false);
+
+        var mailIds = request.MailIds.Distinct(StringComparer.Ordinal).ToList();
+        var places = await indexStore.GetMailPlacesAsync(mailbox.Id, mailIds, token);
+        var plan = MailChangePlan.Create(mailIds, places, request.Action, folders, request.SourceFolderPaths, mailbox.MaxAge.GetReceivedSince(DateTimeOffset.UtcNow));
+        var plannedMails = plan.Steps.SelectMany(step => step.Items).DistinctBy(item => item.MailId, StringComparer.Ordinal).ToList();
+        return new(
+            plannedMails.Count - plan.AlreadyDoneMailIds.Count,
+            plan.AlreadyDoneMailIds.Count + plan.Settled.Values.Count(result => result is MailChangeResult.ALREADY_DONE),
+            plan.Settled.Values.Count(result => result is MailChangeResult.OUTSIDE_ROOT),
+            plannedMails.Count(item => item.LeavesIndex),
+            true);
+    }
+
+    /// <summary>
+    /// Changes mails.
+    /// </summary>
+    /// <param name="request">What is supposed to change.</param>
+    /// <param name="reportProgress">Learns how far the change has got. Called often, and from any thread.</param>
+    /// <param name="stopToken">Stops the change after the current batch.</param>
+    /// <returns>What came of it. Stopping a change ends it with a result as well, since some mails may have changed by then.</returns>
+    public async Task<MailboxChangeOutcome> ChangeAsync(MailboxChangeRequest request, Action<MailboxChangeProgress>? reportProgress, CancellationToken stopToken)
+    {
+        ProvenanceStoreClient? journal;
+        try
+        {
+            journal = await this.getJournal(stopToken);
+        }
+        catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
+        {
+            return CreateUntouched(MailboxChangeStatus.STOPPED);
+        }
+
+        if (journal is null)
+            return CreateUntouched(MailboxChangeStatus.NOT_UNDOABLE);
+
+        var startedAt = Stopwatch.GetTimestamp();
+        var change = new MailboxChange(Guid.NewGuid(), request.OwnerId, request.MailboxId, request.Action, DateTimeOffset.UtcNow);
+        var run = new RequestedMailboxChange(journal, change, request, reportProgress, this.logger);
+        var status = await this.CarryOutAsync(run, run.ReportWaiting, stopToken);
+
+        var isSyncRequested = run.NeedsSync && await this.mailboxAccess.RequestMailboxSyncAsync(request.MailboxId);
+        var outcome = new MailboxChangeOutcome(status, run.IsNoted ? change.Id : null, run.GetResults(), run.LeftIndexCount, run.ElsewhereCount, isSyncRequested);
+        this.logger.LogInformation(
+            "Change {ChangeId} in mailbox '{MailboxId}' ended with {Status} after {Seconds:F1} seconds. IsMove={IsMove}, Mails={MailCount}, Changed={ChangedCount}, AlreadyDone={AlreadyDoneCount}, NotReached={NotReachedCount}, Uncertain={UncertainCount}, LeftIndex={LeftIndexCount}.",
+            change.Id,
+            request.MailboxId,
+            status,
+            Stopwatch.GetElapsedTime(startedAt).TotalSeconds,
+            request.Action.TargetFolderPath is not null,
+            outcome.Results.Count,
+            outcome.Count(MailChangeResult.CHANGED),
+            outcome.Count(MailChangeResult.ALREADY_DONE),
+            outcome.Count(MailChangeResult.NOT_REACHED),
+            outcome.Count(MailChangeResult.UNCERTAIN),
+            outcome.LeftIndexCount);
+
+        return outcome;
+
+        MailboxChangeOutcome CreateUntouched(MailboxChangeStatus reason) => new(reason, null, request.MailIds.Distinct(StringComparer.Ordinal).ToDictionary(mailId => mailId, _ => MailChangeResult.NOT_REACHED, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Lines up for the connection until every mail had its turn, or something speaks against going on.
+    /// </summary>
+    /// <remarks>
+    /// When the connection breaks, one more attempt finds out what became of the last batch, and goes on
+    /// from there. A server which breaks the connection twice is left alone.
+    /// </remarks>
+    private async Task<MailboxChangeStatus> CarryOutAsync(MailboxChangeRun run, Action reportWaiting, CancellationToken stopToken)
+    {
+        var hasReconnected = false;
+        while (true)
+        {
+            reportWaiting();
+            run.HadConnection = false;
+            MailboxLeaseStatus leaseStatus;
+            try
+            {
+                leaseStatus = (await this.mailboxAccess.ChangeMailboxAsync(run.Change.MailboxId, WAIT_LIMIT, run.WorkAsync, stopToken)).Status;
+            }
+            catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
+            {
+                return MailboxChangeStatus.STOPPED;
+            }
+
+            if (run.Refusal is { } refusal)
+                return refusal;
+
+            if (run.IsComplete)
+                return MailboxChangeStatus.DONE;
+
+            if (stopToken.IsCancellationRequested)
+                return MailboxChangeStatus.STOPPED;
+
+            switch (leaseStatus)
+            {
+                case MailboxLeaseStatus.DONE:
+                    continue;
+
+                case MailboxLeaseStatus.CONNECTION_FAILED or MailboxLeaseStatus.TIMED_OUT when run.HadConnection && !hasReconnected:
+                    hasReconnected = true;
+                    continue;
+
+                default:
+                    return ToChangeStatus(leaseStatus);
+            }
+        }
+    }
+
+    private static MailboxChangeStatus ToChangeStatus(MailboxLeaseStatus status) => status switch
+    {
+        MailboxLeaseStatus.BUSY => MailboxChangeStatus.BUSY,
+        MailboxLeaseStatus.SERVER_NOT_ALLOWED => MailboxChangeStatus.SERVER_NOT_ALLOWED,
+        MailboxLeaseStatus.SIGN_IN_REFUSED => MailboxChangeStatus.SIGN_IN_REFUSED,
+        MailboxLeaseStatus.PASSWORD_UNREADABLE => MailboxChangeStatus.PASSWORD_UNREADABLE,
+        MailboxLeaseStatus.CONNECTION_FAILED or MailboxLeaseStatus.TIMED_OUT => MailboxChangeStatus.CONNECTION_FAILED,
+
+        _ => MailboxChangeStatus.NOT_AVAILABLE,
+    };
+}

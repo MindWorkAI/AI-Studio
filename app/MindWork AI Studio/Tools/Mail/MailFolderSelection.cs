@@ -76,7 +76,32 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
     /// <param name="folder">The folder.</param>
     /// <param name="receivedSince">The first day of the period of the mailbox, or null for all mails.</param>
     /// <returns>The first day for this folder, or null for all of its mails.</returns>
-    public static DateTimeOffset? GetReceivedSince(MailServerFolder folder, DateTimeOffset? receivedSince) => folder.SpecialUse is MailFolderSpecialUse.DRAFTS ? null : receivedSince;
+    public static DateTimeOffset? GetReceivedSince(MailServerFolder folder, DateTimeOffset? receivedSince) => GetReceivedSince(folder.SpecialUse, receivedSince);
+
+    /// <inheritdoc cref="GetReceivedSince(MailServerFolder, DateTimeOffset?)"/>
+    /// <param name="specialUse">What the folder is for.</param>
+    /// <param name="receivedSince">The first day of the period of the mailbox, or null for all mails.</param>
+    public static DateTimeOffset? GetReceivedSince(MailFolderSpecialUse specialUse, DateTimeOffset? receivedSince) => specialUse is MailFolderSpecialUse.DRAFTS ? null : receivedSince;
+
+    /// <summary>
+    /// Whether a folder of the index lies at or below the root folder.
+    /// </summary>
+    /// <remarks>
+    /// The index holds no other folders, except for those for sent mails and for drafts, cf. Select. It
+    /// does not keep the hierarchy delimiter of the server, so the usual ones have to do. Ask the server
+    /// before changing anything.
+    /// </remarks>
+    /// <param name="folderPath">The full path of the folder.</param>
+    /// <param name="specialUse">What the folder is for.</param>
+    /// <param name="rootFolder">The full name of the root folder, or empty for the whole mailbox.</param>
+    public static bool IsWithinRoot(string folderPath, MailFolderSpecialUse specialUse, string rootFolder)
+    {
+        if (string.IsNullOrEmpty(rootFolder) || specialUse is not (MailFolderSpecialUse.SENT or MailFolderSpecialUse.DRAFTS))
+            return true;
+
+        var comparison = rootFolder.Equals("INBOX", StringComparison.OrdinalIgnoreCase) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return folderPath.StartsWith(rootFolder, comparison) && (folderPath.Length == rootFolder.Length || folderPath[rootFolder.Length] is '/' or '.' or '\\');
+    }
 
     /// <summary>
     /// Where a folder comes in the order the sync works through them.

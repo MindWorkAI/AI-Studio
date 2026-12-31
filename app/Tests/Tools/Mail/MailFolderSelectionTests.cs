@@ -159,6 +159,20 @@ public sealed class MailFolderSelectionTests
     public void AMailboxWithoutPeriodKeepsAllMailsOfEveryFolder() =>
         Assert.That(MailFolderSelection.GetReceivedSince(Folder("INBOX", isInbox: true), null), Is.Null);
 
+    /// <remarks>
+    /// Only the sent mails and the drafts come into the index from outside the root folder. AI Studio reads them, but changes nothing there.
+    /// </remarks>
+    [TestCase("Projekte/Prüfung März", MailFolderSpecialUse.NONE, "Projekte", ExpectedResult = true)]
+    [TestCase("Gesendet", MailFolderSpecialUse.SENT, "", ExpectedResult = true)]
+    [TestCase("Gesendet", MailFolderSpecialUse.SENT, "Projekte", ExpectedResult = false)]
+    [TestCase("Entwürfe", MailFolderSpecialUse.DRAFTS, "Projekte", ExpectedResult = false)]
+    [TestCase("Projekte/Gesendet", MailFolderSpecialUse.SENT, "Projekte", ExpectedResult = true)]
+    [TestCase("ProjekteAlt", MailFolderSpecialUse.SENT, "Projekte", ExpectedResult = false)]
+    [TestCase("projekte/Gesendet", MailFolderSpecialUse.SENT, "Projekte", ExpectedResult = false)]
+    [TestCase("INBOX.Gesendet", MailFolderSpecialUse.SENT, "inbox", ExpectedResult = true)]
+    [TestCase("Gesendet", MailFolderSpecialUse.SENT, "Gesendet", ExpectedResult = true)]
+    public bool AFolderOfTheIndexLiesWithinTheRootFolder(string folderPath, MailFolderSpecialUse specialUse, string rootFolder) => MailFolderSelection.IsWithinRoot(folderPath, specialUse, rootFolder);
+
     private static MailServerFolder Folder(string fullName, MailFolderSpecialUse specialUse = MailFolderSpecialUse.NONE, bool isInbox = false, bool canSelect = true, char separator = '/')
     {
         var separatorIndex = separator is '\0' ? -1 : fullName.LastIndexOf(separator);

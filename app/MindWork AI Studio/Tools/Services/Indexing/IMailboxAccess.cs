@@ -48,6 +48,13 @@ public interface IMailboxAccess
     public Task<MailboxLeaseResult<T>> ChangeMailboxAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken);
 
     /// <summary>
+    /// Asks for a sync of a mailbox, without waiting for it.
+    /// </summary>
+    /// <param name="mailboxId">The id of the mailbox.</param>
+    /// <returns>True when a sync is on its way; false when none may run, e.g., since the updates of the mailbox are paused.</returns>
+    public Task<bool> RequestMailboxSyncAsync(string mailboxId);
+
+    /// <summary>
     /// Syncs a mailbox, and waits until that sync is over.
     /// </summary>
     /// <remarks>

@@ -36,6 +36,11 @@ internal sealed class ScriptedMailFolder(string name, string attributes)
     public string PermanentFlags { get; set; } = @"\Answered \Flagged \Deleted \Seen \Draft \*";
 
     /// <summary>
+    /// Whether the server refuses to remove mails from the folder.
+    /// </summary>
+    public bool RefusesExpunge { get; set; }
+
+    /// <summary>
     /// Whether a mail stays in the folder although it was moved, as in the one for all mails at Gmail.
     /// </summary>
     public bool KeepsMovedMails { get; set; }
@@ -163,11 +168,12 @@ internal sealed class ScriptedMailFolder(string name, string attributes)
     /// </summary>
     /// <param name="mailName">The name of the mail. A mail of the same name in another folder is the same mail.</param>
     /// <param name="flags">Its flags, separated by spaces.</param>
-    public void Add(string mailName, string flags = @"\Seen")
+    /// <param name="receivedAt">When it arrived, cf. ScriptedMail.ReceivedAt.</param>
+    public void Add(string mailName, string flags = @"\Seen", DateTimeOffset? receivedAt = null)
     {
         lock (this.stateLock)
         {
-            this.mails.Add(new(mailName, this.UidNext++, flags));
+            this.mails.Add(new(mailName, this.UidNext++, flags) { ReceivedAt = receivedAt });
             this.highestModSeq++;
         }
     }
