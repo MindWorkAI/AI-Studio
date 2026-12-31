@@ -200,7 +200,7 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
     [Test]
     public void ASearchWhichBroughtNothingRequiresNothing()
     {
-        var (confidence, outboundData) = MailToolResults.GetRequirements([], OutboundDataRestriction.UNRESTRICTED);
+        var (confidence, outboundData) = MailToolResults.GetRequirements([], ConfidenceLevel.MEDIUM, OutboundDataRestriction.UNRESTRICTED);
 
         using (Assert.EnterMultipleScope())
         {
@@ -212,7 +212,7 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
     [Test]
     public void TheStrictestMailboxDecides()
     {
-        var (confidence, outboundData) = MailToolResults.GetRequirements([WORK, PRIVATE], OutboundDataRestriction.UNRESTRICTED);
+        var (confidence, outboundData) = MailToolResults.GetRequirements([WORK, PRIVATE], ConfidenceLevel.MEDIUM, OutboundDataRestriction.UNRESTRICTED);
 
         using (Assert.EnterMultipleScope())
         {
@@ -222,9 +222,17 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
     }
 
     [Test]
+    public void AMailboxWhichAsksForLessThanTheToolStillRaisesTheChatToTheTool()
+    {
+        var (confidence, _) = MailToolResults.GetRequirements([WORK with { ConfidenceLevel = ConfidenceLevel.VERY_LOW }], ConfidenceLevel.MEDIUM, OutboundDataRestriction.UNRESTRICTED);
+
+        Assert.That(confidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "Otherwise, the user could switch to a provider which may not search the mailboxes, and it would read the mails in the chat.");
+    }
+
+    [Test]
     public void OnATieTheFirstMailboxIsNamed()
     {
-        var (_, outboundData) = MailToolResults.GetRequirements([WORK, WORK with { Id = "1b5e9c3a-7d2f-4e6b-a8c1-0f4d6e2b9a75" }], OutboundDataRestriction.UNRESTRICTED);
+        var (_, outboundData) = MailToolResults.GetRequirements([WORK, WORK with { Id = "1b5e9c3a-7d2f-4e6b-a8c1-0f4d6e2b9a75" }], ConfidenceLevel.NONE, OutboundDataRestriction.UNRESTRICTED);
 
         Assert.That(outboundData.Reference, Is.EqualTo(WORK.Id), "Otherwise the chat would name another mailbox with every search.");
     }

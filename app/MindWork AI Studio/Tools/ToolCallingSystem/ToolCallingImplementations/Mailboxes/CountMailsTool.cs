@@ -200,7 +200,7 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
 
         // A number tells something about a mailbox as well, e.g., that a certain sender wrote:
         var contributingMailboxes = counts.Where((count, index) => count.Outcome.Count is not null || listedFolders[index] is { Count: > 0 }).Select(count => count.Mailbox).ToList();
-        var requirements = MailToolResults.GetRequirements(contributingMailboxes, settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
+        var requirements = MailToolResults.GetRequirements(contributingMailboxes, context.MinimumProviderConfidence, settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
 
         logger.LogInformation("Mail count finished. ToolCallId={ToolCallId}, MailboxCount={MailboxCount}, Grouping={Grouping}, CountedMailboxes={CountedMailboxes}, DraftSyncsRequested={DraftSyncsRequested}", context.ToolCallId, counts.Length, request.Grouping, contributingMailboxes.Count, counts.Count(count => count.DraftSync is MailDraftSyncDecision.SYNC_REQUESTED));
 

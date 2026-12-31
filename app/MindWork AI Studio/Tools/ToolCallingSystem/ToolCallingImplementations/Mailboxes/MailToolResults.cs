@@ -275,20 +275,26 @@ internal static class MailToolResults
     /// What the chat has to require from now on, because of the mailboxes whose content reached the model.
     /// </summary>
     /// <remarks>
-    /// A result which brought nothing of a mailbox into the chat requires nothing for it. Of several
+    /// A result which brought nothing of a mailbox into the chat requires nothing for it. Otherwise, the chat
+    /// requires the highest level of the mailboxes, and never less than the tool itself: the user could switch
+    /// to a provider which may not search the mailboxes, and it would read what another one found. Of several
     /// mailboxes, the strictest restriction wins; on a tie, the first one is named, so the chat does
     /// not name another mailbox with every search. A mailbox set to a less strict restriction than
     /// the organization allows counts with the least strict one allowed.
     /// </remarks>
     /// <param name="contributingMailboxes">The mailboxes whose content reached the model.</param>
+    /// <param name="minimumProviderConfidence">The provider confidence the tool needs, see ToolExecutionContext.MinimumProviderConfidence.</param>
     /// <param name="minimumOutboundDataRestriction">The least strict restriction the organization allows, see DataMailboxes.MinimumOutboundDataRestriction.</param>
     /// <returns>The provider confidence and the outbound data restriction the chat requires from now on.</returns>
-    public static (ConfidenceLevel Confidence, OutboundDataRequirement OutboundData) GetRequirements(IEnumerable<DataSourceMailbox> contributingMailboxes, OutboundDataRestriction minimumOutboundDataRestriction)
+    public static (ConfidenceLevel Confidence, OutboundDataRequirement OutboundData) GetRequirements(IEnumerable<DataSourceMailbox> contributingMailboxes, ConfidenceLevel minimumProviderConfidence, OutboundDataRestriction minimumOutboundDataRestriction)
     {
         var confidence = ConfidenceLevel.NONE;
         var outboundData = OutboundDataRequirement.NONE;
         foreach (var mailbox in contributingMailboxes)
         {
+            if (minimumProviderConfidence > confidence)
+                confidence = minimumProviderConfidence;
+
             if (mailbox.ConfidenceLevel > confidence)
                 confidence = mailbox.ConfidenceLevel;
 

@@ -263,7 +263,7 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
 
         // Only the mailboxes whose content reached the model count, the folders they list included:
         var contributingMailboxes = result.Outcomes.Where(outcome => outcome.Mails.Count > 0 || outcome.ListedFolders is { Count: > 0 }).Select(outcome => outcome.Search.Mailbox).ToList();
-        var requirements = MailToolResults.GetRequirements(contributingMailboxes, settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
+        var requirements = MailToolResults.GetRequirements(contributingMailboxes, context.MinimumProviderConfidence, settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
 
         logger.LogInformation(
             "Mail search finished. ToolCallId={ToolCallId}, MailboxCount={MailboxCount}, ByRelevance={ByRelevance}, Page={Page}, MailCount={MailCount}, LeftOutCount={LeftOutCount}, DraftSyncsRequested={DraftSyncsRequested}",

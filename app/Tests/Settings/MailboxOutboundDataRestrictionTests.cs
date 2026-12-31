@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
@@ -37,7 +38,7 @@ public sealed class MailboxOutboundDataRestrictionTests
     [Test]
     public void TheMinimumTightensALooserMailbox()
     {
-        var (_, outboundData) = MailToolResults.GetRequirements([OPEN], OutboundDataRestriction.ONLY_LINKS_FROM_CHAT);
+        var (_, outboundData) = MailToolResults.GetRequirements([OPEN], ConfidenceLevel.NONE, OutboundDataRestriction.ONLY_LINKS_FROM_CHAT);
 
         Assert.That(outboundData, Is.EqualTo(new OutboundDataRequirement(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT, OutboundDataOrigin.MAILBOX, OPEN.Id)), "The chat names the mailbox whose mails it read, even though the level comes from the organization.");
     }
@@ -45,7 +46,7 @@ public sealed class MailboxOutboundDataRestrictionTests
     [Test]
     public void TheMinimumNeverLoosensAStricterMailbox()
     {
-        var (_, outboundData) = MailToolResults.GetRequirements([CLOSED], OutboundDataRestriction.ONLY_LINKS_FROM_CHAT);
+        var (_, outboundData) = MailToolResults.GetRequirements([CLOSED], ConfidenceLevel.NONE, OutboundDataRestriction.ONLY_LINKS_FROM_CHAT);
 
         Assert.That(outboundData.Restriction, Is.EqualTo(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES));
     }
@@ -55,7 +56,7 @@ public sealed class MailboxOutboundDataRestrictionTests
     {
         var mailbox = JsonSerializer.Deserialize<DataSourceMailbox>("""{"Id": "3c7e1a9f-5d2b-4f8c-a6e3-9b1d4f7a2c56", "OutboundDataRestriction": "5"}""", SettingsManager.JSON_OPTIONS);
 
-        var (_, outboundData) = MailToolResults.GetRequirements([mailbox], OutboundDataRestriction.UNRESTRICTED);
+        var (_, outboundData) = MailToolResults.GetRequirements([mailbox], ConfidenceLevel.NONE, OutboundDataRestriction.UNRESTRICTED);
 
         Assert.That(outboundData, Is.EqualTo(new OutboundDataRequirement(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, OutboundDataOrigin.MAILBOX, mailbox.Id)), "Read and compared as it is, the number would rank above UNRESTRICTED.");
     }

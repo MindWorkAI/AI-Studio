@@ -215,7 +215,7 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
             lastPage,
             request.IncludeHeaders);
 
-        var requirements = MailToolResults.GetRequirements([reading.Mailbox], settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
+        var requirements = MailToolResults.GetRequirements([reading.Mailbox], context.MinimumProviderConfidence, settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
         return new ToolExecutionResult
         {
             JsonContent = description.Json,

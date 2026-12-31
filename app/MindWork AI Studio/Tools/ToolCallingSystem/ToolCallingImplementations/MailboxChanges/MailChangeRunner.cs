@@ -100,7 +100,7 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
             context.ConfirmedCall is not null);
 
         // How many mails of a sender or a folder there are tells something about a mailbox as well:
-        var requirements = MailToolResults.GetRequirements(prepared.Mailboxes.Select(change => change.Mailbox), settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
+        var requirements = MailToolResults.GetRequirements(prepared.Mailboxes.Select(change => change.Mailbox), context.MinimumProviderConfidence, settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
         return new ToolExecutionResult
         {
             JsonContent = MailChangeResults.Describe(call, prepared, outcomes, timeZone),
