@@ -2339,9 +2339,9 @@ CONFIG["SETTINGS"] = {}
 --                         its document with UNRESTRICTED, and with ONLY_LINKS_FROM_CHAT when its
 --                         address stood in the chat already.
 --                         The tool read_paper, see below, loads a paper as a PDF file when its
---                         database offers nothing better. Only OFF keeps it from doing so, even
---                         while read_web_page is switched off, and maxDocumentMegabytes holds as
---                         well.
+--                         database offers nothing better, or when the address of the PDF file was
+--                         named. Only OFF keeps it from doing so, even while read_web_page is
+--                         switched off, and maxDocumentMegabytes holds as well.
 --                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
 --   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
 --                         string, at most 200. Default: 50. The document lands in a temporary file
