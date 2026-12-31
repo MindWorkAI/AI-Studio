@@ -35,6 +35,37 @@ public sealed class ScholarlyDatabasesTests
         {
             Assert.That(this.databases.FindSearch(settings), Is.Null);
             Assert.That(this.databases.Validate(settings)?.IsConfigured, Is.False, "Without any database, the tools are of no use.");
+            Assert.That(this.databases.Validate(settings)?.MayBeSaved, Is.True, "Otherwise, nobody could switch off the only database.");
+            Assert.That(this.databases.GetWarnings(settings), Has.Count.EqualTo(1), "The user learns what this means before saving.");
+            Assert.That(this.databases.GetWarnings(NO_SETTINGS), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void AWrongValueIsNeverSavedAlongWithTheLastSwitch()
+    {
+        var settings = Settings(USE_SETTING, "OFF");
+        settings[ScholarlyDatabases.MAX_RESULTS_SETTING] = "many";
+
+        Assert.That(this.databases.Validate(settings)?.MayBeSaved, Is.False);
+    }
+
+    [Test]
+    public void TheHeaderOfADatabaseSwitchesItOnAndOff()
+    {
+        var backend = this.databases.FindBackend("paperbase")!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(backend.Name, Is.EqualTo("PaperBase"));
+            Assert.That(backend.SwitchField, Is.EqualTo(USE_SETTING));
+            Assert.That(backend.IsSwitchedOn(NO_SETTINGS), Is.True);
+            Assert.That(backend.IsSwitchedOn(Settings(USE_SETTING, backend.OnValue)), Is.True);
+            Assert.That(backend.IsSwitchedOn(Settings(USE_SETTING, backend.OffValue)), Is.False);
+            Assert.That(backend.IsSwitchedOn(Settings(USE_SETTING, "NO")), Is.False);
+            Assert.That(backend.FindValueToStore(NO_SETTINGS, this.databases.GetDefaultValue(USE_SETTING)!), Is.Null);
+            Assert.That(ToolSettingsOptionSources.GetValues(ToolSettingsOptionSources.SCHOLARLY_DATABASE_USE), Is.EquivalentTo(new[] { backend.OnValue, backend.OffValue }), "The label of the switch is the text of the option.");
+            Assert.That(this.databases.FindBackend(string.Empty), Is.Null, "The fields which belong to no database get no switch.");
         }
     }
 
@@ -47,6 +78,7 @@ public sealed class ScholarlyDatabasesTests
         {
             Assert.That(this.databases.FindSearch(settings), Is.Null, "Whoever wrote it may have meant to switch the database off.");
             Assert.That(this.databases.Validate(settings)?.Message, Does.Contain("'NO'").And.Contain($"'{USE_SETTING}'"));
+            Assert.That(this.databases.Validate(settings)?.MayBeSaved, Is.False);
         }
     }
 

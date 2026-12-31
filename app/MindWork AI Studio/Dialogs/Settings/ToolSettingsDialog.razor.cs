@@ -242,6 +242,26 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     private static IReadOnlyList<ToolSettingsGroupLink> GetGroupLinks(FieldGroup group) => group.Fields[0].Tool.Implementation.GetSettingsGroupLinks(group.Key);
 
     /// <summary>
+    /// Finds the switch of the service whose settings a group holds, which its header shows, see IToolBackendHost.
+    /// </summary>
+    /// <returns>The switch, or null when the group belongs to no service, and its fields all look alike.</returns>
+    private static BackendSwitch? FindBackendSwitch(FieldGroup group)
+    {
+        if (group.Fields[0].Tool.Implementation is not IToolBackendHost host || host.FindBackend(group.Key) is not { } backend)
+            return null;
+
+        var field = group.Fields.FirstOrDefault(field => field.Name == backend.SwitchField);
+        return field is null ? null : new(backend, field);
+    }
+
+    private string? FindOrganizationDefault(SectionField field) => this.ToolSettingsService.FindOrganizationDefault(field.Tool.Definition, field.Name);
+
+    /// <summary>
+    /// The value which applies to a switch while the user chose none: what the organization suggests, or the default of the tool.
+    /// </summary>
+    private string GetSwitchDefault(BackendSwitch backendSwitch) => this.FindOrganizationDefault(backendSwitch.Field) ?? GetFieldDefaultValue(backendSwitch.Field);
+
+    /// <summary>
     /// What the tools want to say about their settings as they stand right now.
     /// </summary>
     /// <remarks>
@@ -380,7 +400,9 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// saved: the user may fix the keyring, e.g., unlock it, and save again, or cancel.<br/><br/>
     /// Only the secrets the user changed are saved, see ToolSettingsService.LeaveOutUnchangedSecrets:
     /// a secret the keyring could not read when the dialog opened looks empty, and saving it empty
-    /// would remove it.
+    /// would remove it.<br/><br/>
+    /// A switch in the position of its default is not stored, see ToolBackend.FindValueToStore, also when the user did not
+    /// touch it. Otherwise, saving the dialog would turn the default into a choice of the user.
     /// </remarks>
     private async Task Save()
     {
@@ -404,7 +426,7 @@ public partial class ToolSettingsDialog : SettingsDialogBase
             foreach (var tool in section.Tools)
             {
                 var validationState = await this.ToolSettingsService.ValidateSettingsAsync(tool.Definition, section.Values, tool.Implementation);
-                if (validationState.IsConfigured)
+                if (validationState.IsConfigured || validationState.MayBeSaved)
                     continue;
 
                 this.validationMessage = !string.IsNullOrWhiteSpace(validationState.Message)
@@ -428,7 +450,16 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         {
             var definitions = section.Tools.Select(tool => tool.Definition).ToList();
             var changedValues = ToolSettingsService.LeaveOutUnchangedSecrets(definitions, section.Values, section.LoadedValues);
-            var result = await this.ToolSettingsService.SaveSettingsAsync(definitions, changedValues);
+            var fieldsFollowingDefault = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var backendSwitch in section.FieldGroups.Select(FindBackendSwitch).OfType<BackendSwitch>())
+            {
+                if (backendSwitch.Backend.FindValueToStore(section.Values, this.GetSwitchDefault(backendSwitch)) is { } switchValue)
+                    changedValues[backendSwitch.Field.Name] = switchValue;
+                else
+                    fieldsFollowingDefault.Add(backendSwitch.Field.Name);
+            }
+
+            var result = await this.ToolSettingsService.SaveSettingsAsync(definitions, changedValues, fieldsFollowingDefault);
             if (!result.IsSaved && string.IsNullOrEmpty(keyringIssue))
                 keyringIssue = this.DescribeKeyringIssue(section, result);
         }
@@ -480,4 +511,8 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// <param name="Key">The group's name from the schema, or empty for the ungrouped fields.</param>
     /// <param name="Fields">The fields of this group, in the order the tools declared them.</param>
     private sealed record FieldGroup(string Key, List<SectionField> Fields);
+
+    /// <param name="Backend">The service whose settings the group holds.</param>
+    /// <param name="Field">The field which holds the position of its switch.</param>
+    private sealed record BackendSwitch(ToolBackend Backend, SectionField Field);
 }

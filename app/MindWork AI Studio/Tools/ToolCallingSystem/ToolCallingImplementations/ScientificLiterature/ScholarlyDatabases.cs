@@ -105,6 +105,14 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     public IReadOnlyList<ToolSettingsGroupLink> GetGroupLinks(string groupKey) => this.FindByGroup(groupKey)?.GetLinks() ?? [];
 
     /// <summary>
+    /// The database whose settings a group holds, for the header of the group, see IToolBackendHost.
+    /// </summary>
+    /// <returns>The database, or null when the group belongs to none.</returns>
+    public ToolBackend? FindBackend(string groupKey) => this.FindByGroup(groupKey) is { } database
+        ? new(database.Name, GetUseSetting(database), nameof(ScholarlyDatabaseUse.ON), nameof(ScholarlyDatabaseUse.OFF), IsSwitchedOn)
+        : null;
+
+    /// <summary>
     /// The label of a field.
     /// </summary>
     public string GetLabel(string fieldName) => fieldName switch
@@ -144,33 +152,47 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
                 return new ToolConfigurationState { IsConfigured = false, Message = useError };
         }
 
-        if (this.databases.All(database => !IsEnabled(database, settingsValues)))
-            return new ToolConfigurationState { IsConfigured = false, Message = TA("All databases of scientific literature are switched off. Please switch on at least one of them.") };
-
         if (!ToolSettingsValueParser.TryReadBoundedOptionalPositiveInt(settingsValues, MAX_RESULTS_SETTING, MAX_RESULTS, TB("The setting '{0}' must be a positive integer."), TB("The setting '{0}' must be less than or equal to {1}."), out _, out var maxResultsError))
             return new ToolConfigurationState { IsConfigured = false, Message = maxResultsError };
+
+        // Last, since the user may save this, and nothing which is wrong must be saved along with it:
+        if (this.AreAllSwitchedOff(settingsValues))
+            return new ToolConfigurationState { IsConfigured = false, MayBeSaved = true, Message = TA("All databases of scientific literature are switched off. Please switch on at least one of them.") };
 
         return null;
     }
 
     /// <summary>
+    /// What the user should know about the settings although nothing is wrong with them.
+    /// </summary>
+    public IReadOnlyList<string> GetWarnings(IReadOnlyDictionary<string, string> settingsValues) =>
+        this.AreAllSwitchedOff(settingsValues) ? [TB("All databases of scientific literature are switched off. Until one of them is switched on, the AI can neither search for publications nor read papers.")] : [];
+
+    /// <summary>
     /// Whether the tools may ask a database.
+    /// </summary>
+    /// <param name="database">The database.</param>
+    /// <param name="settingsValues">The settings of the tools.</param>
+    public static bool IsEnabled(IScholarlyBackend database, IReadOnlyDictionary<string, string> settingsValues) => IsSwitchedOn(settingsValues.GetValueOrDefault(GetUseSetting(database)));
+
+    /// <summary>
+    /// Whether a value of the field which switches a database on or off switches it on.
     /// </summary>
     /// <remarks>
     /// A value which nobody knows switches the database off, since whoever wrote it may have meant just that. Validate says
     /// what is wrong with it.
     /// </remarks>
-    /// <param name="database">The database.</param>
-    /// <param name="settingsValues">The settings of the tools.</param>
-    public static bool IsEnabled(IScholarlyBackend database, IReadOnlyDictionary<string, string> settingsValues)
+    /// <param name="configuredUse">The value, or nothing for the default.</param>
+    private static bool IsSwitchedOn(string? configuredUse)
     {
-        var configuredUse = settingsValues.GetValueOrDefault(GetUseSetting(database));
         var use = DEFAULT_USE;
         if (!string.IsNullOrWhiteSpace(configuredUse) && !ScholarlyDatabaseUse.TryParseName(configuredUse, out use))
             use = ScholarlyDatabaseUse.OFF;
 
         return use is ScholarlyDatabaseUse.ON;
     }
+
+    private bool AreAllSwitchedOff(IReadOnlyDictionary<string, string> settingsValues) => this.databases.All(database => !IsEnabled(database, settingsValues));
 
     private static string GetUseSetting(IScholarlyBackend database) => $"{database.SettingsGroup}{USE_SETTING_SUFFIX}";
 

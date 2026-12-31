@@ -72,22 +72,17 @@
 
                 @foreach (var group in visibleGroups)
                 {
+                    var backendSwitch = FindBackendSwitch(group);
                     <MudPaper Class="pa-3 mb-4 border-dashed border rounded-lg">
-                    @if (ShowsGroupHeader(ownerSection, group))
+                    @if (backendSwitch is not null)
                     {
-                        <MudStack Row="@true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap" Class="mb-3">
-                            <MudText Typo="Typo.subtitle2">@this.GetGroupLabel(group)</MudText>
-                            <MudStack Row="@true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                                @foreach (var link in GetGroupLinks(group))
-                                {
-                                    <MudButton Variant="Variant.Filled" Size="Size.Small" StartIcon="@link.Icon" Href="@link.Url" Target="_blank">
-                                        @link.Label
-                                    </MudButton>
-                                }
-                            </MudStack>
-                        </MudStack>
+                        <ToolBackendHeader Backend="@backendSwitch.Backend" Links="@GetGroupLinks(group)" Description="@GetFieldDescriptionWithoutDefault(backendSwitch.Field)" Options="@backendSwitch.Field.Definition.GetOptions()" IsSwitchedOn="@backendSwitch.Backend.IsSwitchedOn(ownerSection.Values)" IsSwitchedOnChanged="@(isOn => this.UpdateValue(ownerSection, backendSwitch.Field.Name, backendSwitch.Backend.GetSwitchValue(isOn)))" IsLocked="@this.IsFieldDisabled(backendSwitch.Field)" IsSwitchedOnByDefault="@backendSwitch.Backend.ReadSwitch(this.GetSwitchDefault(backendSwitch))" IsDefaultOfOrganization="@(this.FindOrganizationDefault(backendSwitch.Field) is not null)" />
                     }
-                    @foreach (var field in group.Fields)
+                    else if (ShowsGroupHeader(ownerSection, group))
+                    {
+                        <ToolSettingsGroupTitle Label="@this.GetGroupLabel(group)" Links="@GetGroupLinks(group)" />
+                    }
+                    @foreach (var field in group.Fields.Where(field => field != backendSwitch?.Field))
                     {
                         var fieldOptions = field.Definition.GetOptions();
                         if (field.Definition.IsFileExclusionList)

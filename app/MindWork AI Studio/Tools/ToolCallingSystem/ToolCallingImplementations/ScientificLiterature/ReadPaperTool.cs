@@ -29,7 +29,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// <param name="contextWindowRoom">Measures how much fits into the context window of the model.</param>
 /// <param name="guardService">Filters what the databases return.</param>
 /// <param name="logger">The logger.</param>
-internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary library, SettingsManager settingsManager, ToolSettingsService toolSettingsService, RustService rustService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadPaperTool> logger) : IToolImplementation
+internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary library, SettingsManager settingsManager, ToolSettingsService toolSettingsService, RustService rustService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadPaperTool> logger) : IToolImplementation, IToolBackendHost
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ReadPaperTool).Namespace, nameof(ReadPaperTool));
 
@@ -107,6 +107,8 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
     public string GetSettingsGroupLabel(string groupKey) => databases.GetGroupLabel(groupKey);
 
     public IReadOnlyList<ToolSettingsGroupLink> GetSettingsGroupLinks(string groupKey) => databases.GetGroupLinks(groupKey);
+
+    public ToolBackend? FindBackend(string groupKey) => databases.FindBackend(groupKey);
 
     public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default) => Task.FromResult(databases.Validate(settingsValues));
 

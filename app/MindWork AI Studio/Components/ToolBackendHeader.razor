@@ -1,0 +1,16 @@
+@inherits MSGComponentBase
+
+<ToolSettingsGroupTitle Label="@this.Backend.Name" Links="@this.Links" />
+<MudStack Row="@true" AlignItems="AlignItems.Center" Justify="Justify.FlexStart" Wrap="Wrap.NoWrap" Spacing="0">
+    @if (this.IsLocked)
+    {
+        @* MudTooltip.RootStyle is set as a workaround for issue -> https://github.com/MudBlazor/MudBlazor/issues/10882 *@
+        <MudTooltip Text="@TA("This switch is managed by your organization.")" Arrow="@true" Placement="Placement.Right" RootStyle="display:inline-flex;">
+            <MudIcon Icon="@AppIcons.LOCK" Color="Color.Error" Size="Size.Small" Class="mr-1"/>
+        </MudTooltip>
+    }
+    <MudSwitch T="bool" Value="@this.IsSwitchedOn" ValueChanged="@this.IsSwitchedOnChanged" Disabled="@this.IsLocked" Color="Color.Primary" Label="@this.SwitchLabel" />
+</MudStack>
+<MudJustifiedText Typo="Typo.body2" Class="mt-2 mb-3">
+    @this.Description @this.GetDefaultNotice()
+</MudJustifiedText>
