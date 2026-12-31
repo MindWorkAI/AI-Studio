@@ -149,6 +149,24 @@ public sealed class AttachPaperTests
         }
     }
 
+    [TestCase(".md", 1, Description = "The attached text has no pages, and the user wants them.")]
+    [TestCase(".pdf", 0)]
+    public async Task OnlyAnAttachedPdfFileAnswersForThePdfFile(string extension, int expectedLoads)
+    {
+        var paper = FakePaperProvider.PAPER;
+        this.provider.DocumentText = "It works.";
+        var document = new ManagedWebDocumentAttachment($"{paper.Title}-0001{extension}", $"/data/attachments/web-documents/{paper.Title}-0001{extension}", 2_048, paper.Address, paper.Title, false) { ProvenanceId = Guid.NewGuid() };
+        var chat = new ChatThread
+        {
+            RuntimeComponent = AIStudio.Tools.Components.CHAT,
+            Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = "What does it say?", FileAttachments = [document] } }],
+        };
+
+        await this.ReadAsync(this.CreateTool(), """{"id":"https://paperbase.example.org/pdf/42v2"}""", chat, setting: "OFF");
+
+        Assert.That(this.provider.FullTextRequests, Is.EqualTo(expectedLoads));
+    }
+
     private static void AssertPart(ToolExecutionResult result)
     {
         using (Assert.EnterMultipleScope())

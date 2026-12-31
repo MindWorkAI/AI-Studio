@@ -65,6 +65,20 @@ public sealed class ArxivIdTests
     [TestCase("https://arxiv.org/abs/2305.06983%2F..%2Fadmin")]
     public void AnythingElseIsRefused(string text) => Assert.That(ArxivId.TryParse(text, out _), Is.False);
 
+    [TestCase("https://arxiv.org/pdf/2305.06983v2", true)]
+    [TestCase("http://www.arxiv.org/pdf/hep-th/9711200.pdf", true)]
+    [TestCase("https://arxiv.org/abs/2305.06983v2", false)]
+    [TestCase("https://arxiv.org/html/2305.06983v2", false)]
+    [TestCase("arxiv:2305.06983v2", false)]
+    [TestCase("2305.06983v2", false)]
+    [TestCase("https://arxiv.org/pdf/", false)]
+    public void OnlyItsAddressNamesThePdfFile(string text, bool expected)
+    {
+        ArxivId.TryParse(text, out _, out var namesPdfFile);
+
+        Assert.That(namesPdfFile, Is.EqualTo(expected));
+    }
+
     [Test]
     public void TheFormOfTheIdTellsWhetherItNamesAnArchive()
     {

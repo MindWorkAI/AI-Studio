@@ -124,5 +124,67 @@ public sealed class PaperLibraryTests
         }
     }
 
+    [Test]
+    public async Task WhoeverNamesThePdfFileGetsIt()
+    {
+        var provider = new FakePaperProvider(this.folder) { Text = "The web page.", DocumentText = "The PDF file." };
+        var page = await this.LoadAsync(provider, "paperbase:42v2");
+        var document = await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42v2");
+        var documentAgain = await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42");
+        var pageAgain = await this.LoadAsync(provider, "https://paperbase.example.org/abs/42v2");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await File.ReadAllTextAsync(page!.FilePath!), Is.EqualTo("The web page."));
+            Assert.That(await File.ReadAllTextAsync(document!.FilePath!), Is.EqualTo("The PDF file."));
+            Assert.That(documentAgain!.FilePath, Is.EqualTo(document.FilePath));
+            Assert.That(pageAgain!.FilePath, Is.EqualTo(page.FilePath));
+            Assert.That(provider.FullTextRequests, Is.EqualTo(2), "Each form is loaded once.");
+        }
+    }
+
+    [Test]
+    public async Task APaperWhichIsOnlyThereAsAPdfFileIsLoadedOnce()
+    {
+        var provider = new FakePaperProvider(this.folder) { FileExtension = ".pdf", DocumentText = "The PDF file." };
+        var paper = await this.LoadAsync(provider, "paperbase:42v2");
+        var document = await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42v2");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(document!.FilePath, Is.EqualTo(paper!.FilePath));
+            Assert.That(provider.FullTextRequests, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task WithoutDocumentsThePdfFileGivesWayToTheOtherForm()
+    {
+        var provider = new FakePaperProvider(this.folder) { Text = "The web page.", DocumentText = "The PDF file." };
+        await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42v2");
+        var paper = await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42v2", DOCUMENTS with { Access = DocumentAccess.OFF });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await File.ReadAllTextAsync(paper!.FilePath!), Is.EqualTo("The web page."));
+            Assert.That(paper.MissingBecause, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task APdfFileNobodyCouldReadLeavesTheOtherFormForEverybody()
+    {
+        var provider = new FakePaperProvider(this.folder) { Text = "The web page.", DocumentText = null };
+        var insteadOfTheDocument = await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42v2");
+        var paper = await this.LoadAsync(provider, "paperbase:42v2");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await File.ReadAllTextAsync(insteadOfTheDocument!.FilePath!), Is.EqualTo("The web page."));
+            Assert.That(paper!.FilePath, Is.EqualTo(insteadOfTheDocument.FilePath));
+            Assert.That(provider.FullTextRequests, Is.EqualTo(1));
+        }
+    }
+
     private Task<LoadedPaper?> LoadAsync(FakePaperProvider provider, string id, WebDocumentSettings? documents = null) => this.library.LoadAsync(provider.FindReference(id)!, documents ?? DOCUMENTS, _ => { }, CancellationToken.None);
 }

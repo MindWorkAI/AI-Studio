@@ -50,6 +50,7 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
         SystemPromptInstructions = """
                                    - Read a paper with `read_paper` before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
                                    - A call returns one part. Read on with the arguments in `next`, or start at a section with its `from` in `outline`. To find a passage in a long paper, pass `phrases`.
+                                   - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
                                    - Tell the user where a statement stands: the section, or the page of a PDF file. The lines only serve you to go on reading, so never name them.
                                    """,
         Function = new()
@@ -103,7 +104,7 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
     {
         var request = this.ReadRequest(arguments, context.SettingsValues);
         var database = ToolCallValue.Of(request.Paper.Provider.Name);
-        var address = ToolCallValue.OfAddress(request.Paper.Address);
+        var address = ToolCallValue.OfAddress(request.Paper.WantsDocument ? request.Paper.Provider.GetDocumentAddress(request.Paper.Id) : request.Paper.Address);
 
         List<ToolCallSentence> sentences =
         [
@@ -126,7 +127,7 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
         // The text of a paper which a message of the chat holds goes out with that message, with every request. Without a
         // version, nobody knows yet whether that is the latest one:
         //
-        if (request.Paper.NamesVersion && context.ChatThread.FindLoadedWebDocument(new(request.Paper.Address)) is { } attachedPaper)
+        if (request.Paper.NamesVersion && FindAttachedPaper(context.ChatThread, request.Paper.Address, !request.Paper.WantsDocument) is { } attachedPaper)
             return this.PointToAttachedPaper(context, request.Paper.Id, request.Paper.Address, attachedPaper);
 
         var room = await contextWindowRoom.MeasureAsync(context, token);
@@ -134,10 +135,10 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
             throw new ToolExecutionBlockedException(NoRoomMessage());
 
         var documents = await ReadWebPageTool.ReadStoredDocumentSettingsAsync(toolSettingsService);
-        logger.LogInformation("Starting to read a paper. ToolCallId={ToolCallId}, Database={Database}, DocumentAccess={DocumentAccess}, StartsAtTheBeginning={StartsAtTheBeginning}, PhraseCount={PhraseCount}", context.ToolCallId, request.Paper.Provider.Name, documents.Access, request.StartsAtTheBeginning, request.Phrases.Count);
+        logger.LogInformation("Starting to read a paper. ToolCallId={ToolCallId}, Database={Database}, DocumentAccess={DocumentAccess}, WantsDocument={WantsDocument}, StartsAtTheBeginning={StartsAtTheBeginning}, PhraseCount={PhraseCount}", context.ToolCallId, request.Paper.Provider.Name, documents.Access, request.Paper.WantsDocument, request.StartsAtTheBeginning, request.Phrases.Count);
 
         var paper = await library.LoadAsync(request.Paper, documents, context.ReportProgress, token) ?? throw new ArgumentException($"{request.Paper.Provider.Name} has no paper with the ID '{request.Paper.Id}'.");
-        if (context.ChatThread.FindLoadedWebDocument(new(paper.Publication.Address)) is { } attachedLatestPaper)
+        if (FindAttachedPaper(context.ChatThread, paper.Publication.Address, !request.Paper.WantsDocument || paper.FilePath is null || PaperLibrary.IsMarkdown(paper.FilePath)) is { } attachedLatestPaper)
             return this.PointToAttachedPaper(context, paper.Publication.Id, paper.Publication.Address, attachedLatestPaper);
 
         return await this.reading.ReadAsync(context, request, paper, room, ScholarlyDatabases.AttachesPapers(context.SettingsValues), token) ?? throw new ToolExecutionBlockedException(NoRoomMessage());
@@ -153,6 +154,15 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
             ? request
             : throw new ToolExecutionBlockedException(string.Format(TB("The settings do not allow using {0}."), request.Paper.Provider.Name));
     }
+
+    /// <summary>
+    /// Finds a paper which a message of the chat holds already.
+    /// </summary>
+    /// <param name="chatThread">The chat.</param>
+    /// <param name="address">The address of the paper.</param>
+    /// <param name="isMarkdownEnough">Whether the text which AI Studio converted from a web page will do, although it has no pages.</param>
+    private static ManagedWebDocumentAttachment? FindAttachedPaper(ChatThread chatThread, string address, bool isMarkdownEnough) =>
+        chatThread.FindLoadedWebDocument(new(address)) is { } paper && (isMarkdownEnough || !PaperLibrary.IsMarkdown(paper.FilePath)) ? paper : null;
 
     /// <summary>
     /// The result for a paper which a message of the chat holds already. Its title was filtered when it was attached.

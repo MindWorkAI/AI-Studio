@@ -23,6 +23,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// the next start of the app after its time, see UnusedFilesCleanupService, or earlier when the cache grows too large. A
 /// backup leaves the folder out, since AI Studio loads every paper again.<br/><br/>
 ///
+/// A paper takes two more files when somebody wanted its document, such as the PDF file, see PaperReference.WantsDocument.
+/// Everybody else goes on reading the other form.<br/><br/>
+///
 /// What the files hold passed no filter against prompt injections. The filter runs with every use instead: an improved
 /// filter then covers older files as well, and a file which somebody changed by hand does not get around it.
 /// </remarks>
@@ -98,12 +101,13 @@ internal sealed class ScholarlyDocumentCache
     /// Finds a paper.
     /// </summary>
     /// <param name="id">The ID of the paper, see Publication.Id.</param>
+    /// <param name="isWantedDocument">Whether the document is meant which somebody wanted instead of the form read otherwise.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The paper, or null when the cache does not hold it, or not anymore.</returns>
-    public async Task<CachedPaper?> TryFindAsync(string id, CancellationToken token)
+    public async Task<CachedPaper?> TryFindAsync(string id, bool isWantedDocument, CancellationToken token)
     {
         var directory = this.findDirectory();
-        var key = KeyOf(id);
+        var key = KeyOf(id, isWantedDocument);
         var description = new FileInfo(Path.Join(directory, key + DESCRIPTION_EXTENSION));
         if (!description.Exists || this.timeProvider.GetUtcNow().UtcDateTime - description.LastWriteTimeUtc > TimeSpan.FromDays(KEPT_DAYS))
             return null;
@@ -140,6 +144,7 @@ internal sealed class ScholarlyDocumentCache
     /// reading it already.
     /// </remarks>
     /// <param name="publication">What the database says about the paper, unfiltered.</param>
+    /// <param name="isWantedDocument">Whether the file is the document which somebody wanted instead of the form read otherwise.</param>
     /// <param name="license">The web address of the license, or null when the database does not say.</param>
     /// <param name="filePath">The file with the full text. It moves into the cache, so it is gone afterward.</param>
     /// <param name="fileExtension">The extension which names the format of the file, including the leading dot. Any but the one of the JSON files.</param>
@@ -147,7 +152,7 @@ internal sealed class ScholarlyDocumentCache
     /// <returns>The paper in the cache.</returns>
     /// <exception cref="ArgumentException">When the publication lacks its ID, or the extension is none.</exception>
     /// <exception cref="IOException">When the file cannot be moved, e.g., since the disk is full. It then stays where it is.</exception>
-    public async Task<CachedPaper> AddAsync(Publication publication, string? license, string filePath, string fileExtension, CancellationToken token)
+    public async Task<CachedPaper> AddAsync(Publication publication, bool isWantedDocument, string? license, string filePath, string fileExtension, CancellationToken token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(publication.Id);
         if (!IsExtension(fileExtension))
@@ -156,14 +161,14 @@ internal sealed class ScholarlyDocumentCache
         await this.changing.WaitAsync(token);
         try
         {
-            if (await this.TryFindAsync(publication.Id, token) is { } alreadyThere)
+            if (await this.TryFindAsync(publication.Id, isWantedDocument, token) is { } alreadyThere)
             {
                 File.Delete(filePath);
                 return alreadyThere;
             }
 
             var directory = this.findDirectory();
-            var key = KeyOf(publication.Id);
+            var key = KeyOf(publication.Id, isWantedDocument);
             var target = new FileInfo(Path.Join(directory, key + fileExtension));
 
             // Until its JSON file exists, nobody finds the paper. The one of an earlier copy, whose time is over, goes first:
@@ -253,7 +258,7 @@ internal sealed class ScholarlyDocumentCache
         && extension.Skip(1).All(char.IsAsciiLetterOrDigit)
         && !extension.Equals(DESCRIPTION_EXTENSION, StringComparison.OrdinalIgnoreCase);
 
-    private static string KeyOf(string id) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(id)));
+    private static string KeyOf(string id, bool isWantedDocument) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(isWantedDocument ? $"{id} (document)" : id)));
 
     /// <summary>
     /// Returns the folder of the cache below a data folder.

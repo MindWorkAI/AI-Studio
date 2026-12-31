@@ -10,7 +10,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// <remarks>
 /// The HTML version comes first: its formulas are LaTeX, its sections have headings, and it takes no reader for documents.
 /// Papers from before December 2023 often have none, and neither has a paper whose sources arXiv cannot convert, so the PDF
-/// file is the way out.
+/// file is the way out. Whoever names the PDF file gets that first, since only it has the pages.
 /// </remarks>
 /// <param name="retrieveAsync">Loads an address, see WebPageRetrievalService.RetrieveAsync.</param>
 /// <param name="gate">Keeps the requests within the limits of arXiv.</param>
@@ -30,20 +30,34 @@ internal sealed class ArxivFullTextClient(Func<Uri, WebPageRetrievalOptions, Can
     /// Loads the full text of a paper.
     /// </summary>
     /// <param name="id">The ID of the paper with its version.</param>
+    /// <param name="wantsPdfFile">Whether the PDF file comes first.</param>
     /// <param name="documents">Whether PDF files may be loaded, and how large they may be.</param>
     /// <param name="reportWaiting">Called when a request has to wait for its turn.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The file with the text, or why there is none.</returns>
     /// <exception cref="ScholarlyDatabaseException">arXiv did not answer, or not in a way which helps.</exception>
-    public async Task<PaperFullText> LoadAsync(ArxivId id, WebDocumentSettings documents, Action reportWaiting, CancellationToken token)
+    public async Task<PaperFullText> LoadAsync(ArxivId id, bool wantsPdfFile, WebDocumentSettings documents, Action reportWaiting, CancellationToken token)
     {
-        if (await this.LoadHtmlAsync(new Uri(id.HtmlAddress), reportWaiting, token) is { } paper)
-            return PaperFullText.Of(await WriteAsync(paper.Markdown, token), PaperLibrary.MARKDOWN_EXTENSION, paper.License);
+        if (!wantsPdfFile)
+            return await this.LoadHtmlVersionAsync(id, reportWaiting, token) ?? await this.LoadPdfFileAsync(id, documents, reportWaiting, token);
 
-        return documents.Access is DocumentAccess.OFF
-            ? PaperFullText.Missing(FullTextMissingReason.DOCUMENTS_SWITCHED_OFF)
-            : await this.LoadPdfAsync(new Uri(id.PdfAddress), documents.MaxBytes, reportWaiting, token);
+        var pdfFile = await this.LoadPdfFileAsync(id, documents, reportWaiting, token);
+        return pdfFile.FilePath is null && await this.LoadHtmlVersionAsync(id, reportWaiting, token) is { } htmlVersion ? htmlVersion : pdfFile;
     }
+
+    /// <summary>
+    /// Loads the HTML version into a file, or returns null when the paper has none which AI Studio can read.
+    /// </summary>
+    private async Task<PaperFullText?> LoadHtmlVersionAsync(ArxivId id, Action reportWaiting, CancellationToken token) => await this.LoadHtmlAsync(new Uri(id.HtmlAddress), reportWaiting, token) is { } paper
+        ? PaperFullText.Of(await WriteAsync(paper.Markdown, token), PaperLibrary.MARKDOWN_EXTENSION, paper.License)
+        : null;
+
+    /// <summary>
+    /// Loads the PDF file, unless the settings allow no documents.
+    /// </summary>
+    private async Task<PaperFullText> LoadPdfFileAsync(ArxivId id, WebDocumentSettings documents, Action reportWaiting, CancellationToken token) => documents.Access is DocumentAccess.OFF
+        ? PaperFullText.Missing(FullTextMissingReason.DOCUMENTS_SWITCHED_OFF)
+        : await this.LoadPdfAsync(new Uri(id.PdfAddress), documents.MaxBytes, reportWaiting, token);
 
     /// <summary>
     /// Loads the HTML version, or returns null when the paper has none which AI Studio can read.

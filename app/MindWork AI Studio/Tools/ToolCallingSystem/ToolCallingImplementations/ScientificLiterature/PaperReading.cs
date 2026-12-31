@@ -71,16 +71,18 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         var file = new FileToRead(filePath, PromptInjectionSource.WebContent(publication.Publication.Address), isMarkdown ? "markdown" : null) { IsProse = isMarkdown };
         // Whoever reads the paper needs no abstract next to it:
         var description = PublicationJson.Describe(publication with { Publication = publication.Publication with { Abstract = string.Empty } }, request.Paper.Provider.Name);
+        // The numbers of the pages count only in the document, so whoever reads on names the document:
+        var nextId = isMarkdown ? publication.Publication.Id : request.Paper.Provider.GetDocumentAddress(publication.Publication.Id);
         description["license"] = paper.License ?? $"Not known here; the page {publication.Publication.Address} names it.";
 
         // Whoever starts at a later place wants that part, or reads a paper on which did not fit:
-        if (attachesPapers && request is { Phrases.Count: 0, StartsAtTheBeginning: true } && await this.ReadWholeAsync(context, file, description, publication, paper.License, source, reportingScope, token) is { } wholePaper)
+        if (attachesPapers && request is { Phrases.Count: 0, StartsAtTheBeginning: true } && await this.ReadWholeAsync(context, file, description, publication, paper.License, source, nextId, reportingScope, token) is { } wholePaper)
             return wholePaper;
 
         var outline = await this.ReadOutlineAsync(file, reportingScope, token);
         return request.Phrases.Count > 0
-            ? await this.SearchAsync(context, request, file, outline, description, source, room, reportingScope, token)
-            : await this.ReadPartAsync(context, request, file, outline, description, source, room, reportingScope, token);
+            ? await this.SearchAsync(context, request, file, outline, description, source, nextId, room, reportingScope, token)
+            : await this.ReadPartAsync(context, request, file, outline, description, source, nextId, room, reportingScope, token);
     }
 
     /// <summary>
@@ -92,7 +94,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     /// so there are no passages.
     /// </remarks>
     /// <returns>The result of the tool, or null when the paper cannot be attached, so that the model gets a part of it.</returns>
-    private async Task<ToolExecutionResult?> ReadWholeAsync(ToolExecutionContext context, FileToRead file, JsonObject description, FilteredPublication publication, string? license, Source source, PromptInjectionReportingScope reportingScope, CancellationToken token)
+    private async Task<ToolExecutionResult?> ReadWholeAsync(ToolExecutionContext context, FileToRead file, JsonObject description, FilteredPublication publication, string? license, Source source, string nextId, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         var documentRoom = await documentAttacher.MeasureRoomAsync(context, token);
         if (documentRoom.Tokens is not { } roomTokens)
@@ -112,7 +114,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
             return NotAttached(DocumentNotAttachedReason.NOT_STORED);
 
         logger.LogInformation("A paper was attached to the chat. ToolCallId={ToolCallId}, CharacterCount={CharacterCount}", context.ToolCallId, text.Length);
-        FilePartJson.AddPart(description, part, NextArguments(description));
+        FilePartJson.AddPart(description, part, NextArguments(nextId));
         description[ATTACHED_FIELD] = true;
         return new ToolExecutionResult
         {
@@ -179,7 +181,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         return text.AppendLineLF().ToString();
     }
 
-    private async Task<ToolExecutionResult?> ReadPartAsync(ToolExecutionContext context, ReadPaperRequest request, FileToRead file, PaperOutline outline, JsonObject description, Source source, MeasuredRoom room, PromptInjectionReportingScope reportingScope, CancellationToken token)
+    private async Task<ToolExecutionResult?> ReadPartAsync(ToolExecutionContext context, ReadPaperRequest request, FileToRead file, PaperOutline outline, JsonObject description, Source source, string nextId, MeasuredRoom room, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         if (request.StartsAtTheBeginning && room.Tokens is null or >= LEAST_ROOM_FOR_OUTLINE_TOKENS)
             outline.AddTo(description);
@@ -189,7 +191,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         if (part is null)
             return null;
 
-        FilePartJson.AddPart(description, part, NextArguments(description));
+        FilePartJson.AddPart(description, part, NextArguments(nextId));
         return new ToolExecutionResult
         {
             JsonContent = description,
@@ -206,7 +208,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
             ? MeasuredRoom.Of(Math.Max(tokens - usedTokens, 0))
             : room;
 
-    private async Task<ToolExecutionResult?> SearchAsync(ToolExecutionContext context, ReadPaperRequest request, FileToRead file, PaperOutline outline, JsonObject description, Source source, MeasuredRoom room, PromptInjectionReportingScope reportingScope, CancellationToken token)
+    private async Task<ToolExecutionResult?> SearchAsync(ToolExecutionContext context, ReadPaperRequest request, FileToRead file, PaperOutline outline, JsonObject description, Source source, string nextId, MeasuredRoom room, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         var found = await this.searcher.SearchAsync(context, file, request.Phrases, request.Part, room, Describe, reportingScope, token);
         return found is null ? null : new ToolExecutionResult
@@ -219,7 +221,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         JsonObject Describe(FoundPhrases result)
         {
             var resultDescription = description.DeepClone().AsObject();
-            FilePartJson.AddHits(resultDescription, result, request.Phrases, NextArguments(description));
+            FilePartJson.AddHits(resultDescription, result, request.Phrases, NextArguments(nextId));
             if (!result.Facts.IsProse)
                 return resultDescription;
 
@@ -286,5 +288,5 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
 
     private static FilePartRange? RangeOf(FilePhraseHit hit) => hit.Unit is { } unit ? new FilePartRange(hit.Sheet, unit, unit) : null;
 
-    private static JsonObject NextArguments(JsonObject description) => new() { [ReadPaperArguments.ID_ARGUMENT] = description[PublicationJson.ID_FIELD]!.DeepClone() };
+    private static JsonObject NextArguments(string id) => new() { [ReadPaperArguments.ID_ARGUMENT] = id };
 }

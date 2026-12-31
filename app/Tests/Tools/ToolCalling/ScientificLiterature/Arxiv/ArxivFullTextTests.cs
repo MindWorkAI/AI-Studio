@@ -123,6 +123,34 @@ public sealed class ArxivFullTextTests
     }
 
     [Test]
+    public async Task WhoeverWantsThePdfFileGetsItWithoutAskingForTheHtmlVersion()
+    {
+        this.answers[PDF_ADDRESS] = this.PdfFile;
+        var fullText = await this.LoadAsync(this.CreateDatabase(), DOCUMENTS, true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fullText.FileExtension, Is.EqualTo(".pdf"));
+            Assert.That(this.requests, Is.EqualTo(new[] { PDF_ADDRESS }));
+        }
+    }
+
+    [Test]
+    public async Task APdfFileWhichIsTooLargeLeadsToTheHtmlVersion()
+    {
+        this.answers[PDF_ADDRESS] = () => throw new WebDocumentUnreadableException("The document is too large.");
+        this.answers[HTML_ADDRESS] = () => PageOf(LONG_PAGE);
+        var fullText = await this.LoadWithoutWaitingAsync(DOCUMENTS, true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fullText.FileExtension, Is.EqualTo(".md"));
+            Assert.That(fullText.MissingBecause, Is.Null);
+            Assert.That(this.requests, Is.EqualTo(new[] { PDF_ADDRESS, HTML_ADDRESS }));
+        }
+    }
+
+    [Test]
     public async Task WithoutDocumentsThePdfFileIsNotEvenAskedFor()
     {
         this.answers[HTML_ADDRESS] = () => throw ErrorOf(HttpStatusCode.NotFound);
@@ -219,18 +247,18 @@ public sealed class ArxivFullTextTests
 
     private Task<PaperFullText> LoadAsync(WebDocumentSettings documents) => this.LoadAsync(this.CreateDatabase(), documents);
 
-    private async Task<PaperFullText> LoadAsync(ArxivDatabase database, WebDocumentSettings documents)
+    private async Task<PaperFullText> LoadAsync(ArxivDatabase database, WebDocumentSettings documents, bool wantsDocument = false)
     {
-        var fullText = await database.LoadFullTextAsync(PAPER, documents, this.progress.Add, CancellationToken.None);
+        var fullText = await database.LoadFullTextAsync(PAPER, wantsDocument, documents, this.progress.Add, CancellationToken.None);
         if (fullText.FilePath is { } filePath && !this.files.Contains(filePath))
             this.files.Add(filePath);
 
         return fullText;
     }
 
-    private async Task<PaperFullText> LoadWithoutWaitingAsync(WebDocumentSettings documents)
+    private async Task<PaperFullText> LoadWithoutWaitingAsync(WebDocumentSettings documents, bool wantsDocument = false)
     {
-        var loading = this.LoadAsync(documents);
+        var loading = this.LoadAsync(this.CreateDatabase(), documents, wantsDocument);
         this.clock.WaitForTimer(TimeSpan.FromSeconds(3));
         this.clock.Advance(TimeSpan.FromSeconds(3));
         return await loading;

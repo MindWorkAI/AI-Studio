@@ -18,7 +18,7 @@ internal static class ReadPaperArguments
     /// Describes the arguments for the model.
     /// </summary>
     public static JsonElement BuildSchema() => ToolParameterSchemaBuilder.Create()
-        .RequiredString(ID_ARGUMENT, "The paper to read: its ID as search_literature returns it, such as arxiv:2305.06983v2, or its web address at arXiv. Without a version, the latest one is read.")
+        .RequiredString(ID_ARGUMENT, "The paper to read: its ID as search_literature returns it, such as arxiv:2305.06983v2, or its web address at arXiv. Without a version, the latest one is read. The address of its PDF file, such as https://arxiv.org/pdf/2305.06983v2, reads that file by its pages.")
         .OptionalInteger(FilePartArguments.FROM_ARGUMENT, "Optional: the line or page to start at, counted from 1, as outline, a hit, or next gives it. Leave it out to start at the beginning.")
         .OptionalInteger(FilePartArguments.SKIP_CHARACTERS_ARGUMENT, "Optional: the number of characters at the start of that line or page to leave out, as next or a hit gives it. Leave it out otherwise.")
         .OptionalStringArray(FilePartArguments.PHRASES_ARGUMENT, $"Optional: 1 to {SearchPhrases.MAX_PHRASES} words or phrases to find in the paper instead of reading it, each a single line of at most {SearchPhrases.MAX_PHRASE_CHARACTERS} characters. A hit holds any of them. Leave it out to read the text.")

@@ -73,9 +73,19 @@ internal sealed partial record ArxivId(string Number, int? Version)
     /// <param name="text">The ID, such as <c>arxiv:2305.06983v2</c> or <c>2305.06983v2</c>, or the address of the abstract, the PDF file, or the HTML version.</param>
     /// <param name="id">The ID, or null when the text is neither.</param>
     /// <returns>True when the text names a paper at arXiv.</returns>
-    public static bool TryParse(string text, [NotNullWhen(true)] out ArxivId? id)
+    public static bool TryParse(string text, [NotNullWhen(true)] out ArxivId? id) => TryParse(text, out id, out _);
+
+    /// <summary>
+    /// Reads an ID or an address like the other TryParse, and tells whether it was the address of the PDF file.
+    /// </summary>
+    /// <param name="text">The ID or the address.</param>
+    /// <param name="id">The ID, or null when the text is neither.</param>
+    /// <param name="namesPdfFile">Whether the text is the address of the PDF file, rather than one of the paper as a whole.</param>
+    /// <returns>True when the text names a paper at arXiv.</returns>
+    public static bool TryParse(string text, [NotNullWhen(true)] out ArxivId? id, out bool namesPdfFile)
     {
         id = null;
+        namesPdfFile = false;
         var trimmedText = text.Trim();
         if (trimmedText.StartsWith(PREFIX, StringComparison.OrdinalIgnoreCase))
             return TryParseNumber(trimmedText[PREFIX.Length..].Trim(), out id);
@@ -90,7 +100,11 @@ internal sealed partial record ArxivId(string Number, int? Version)
             return false;
 
         var path = PaperPathRegex().Match(address.AbsolutePath);
-        return path.Success && TryParseNumber(path.Groups["id"].Value, out id);
+        if (!path.Success || !TryParseNumber(path.Groups["id"].Value, out id))
+            return false;
+
+        namesPdfFile = path.Groups["form"].ValueSpan is "pdf";
+        return true;
     }
 
     private static bool TryParseNumber(string text, [NotNullWhen(true)] out ArxivId? id)
@@ -113,6 +127,6 @@ internal sealed partial record ArxivId(string Number, int? Version)
     [GeneratedRegex(@"\A(?:(?<newNumber>[0-9]{2}(?:0[1-9]|1[0-2])\.[0-9]{4,5})|(?<archive>[A-Za-z]{2,}(?:-[A-Za-z]{2,})?)(?:\.[A-Za-z-]{2,})?/(?<oldNumber>[0-9]{2}(?:0[1-9]|1[0-2])[0-9]{3}))(?:[vV](?<version>[1-9][0-9]{0,3}))?\z")]
     private static partial Regex NumberRegex();
 
-    [GeneratedRegex(@"\A/(?:abs|pdf|html)/(?<id>.+?)(?:\.pdf)?/?\z")]
+    [GeneratedRegex(@"\A/(?<form>abs|pdf|html)/(?<id>.+?)(?:\.pdf)?/?\z")]
     private static partial Regex PaperPathRegex();
 }

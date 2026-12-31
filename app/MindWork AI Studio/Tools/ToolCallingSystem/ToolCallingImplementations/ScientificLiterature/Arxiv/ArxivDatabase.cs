@@ -74,14 +74,16 @@ internal sealed class ArxivDatabase : IPublicationSearch, IPaperProvider
 
     #region Implementation of IPaperProvider
 
-    public PaperReference? FindReference(string text) => ArxivId.TryParse(text, out var id) ? new(this, id.ToString(), id.Version is not null, id.AbstractAddress, id.SharedAddresses) : null;
+    public PaperReference? FindReference(string text) => ArxivId.TryParse(text, out var id, out var namesPdfFile) ? new(this, id.ToString(), id.Version is not null, id.AbstractAddress, id.SharedAddresses, namesPdfFile) : null;
+
+    public string GetDocumentAddress(string id) => ReadId(id).PdfAddress;
 
     public Task<Publication?> FindPublicationAsync(PaperReference reference, Action<ToolProgress> reportProgress, CancellationToken token) => this.apiClient.FindPaperAsync(ReadId(reference.Id), () => ReportWaiting(reportProgress), token);
 
-    public Task<PaperFullText> LoadFullTextAsync(Publication publication, WebDocumentSettings documents, Action<ToolProgress> reportProgress, CancellationToken token)
+    public Task<PaperFullText> LoadFullTextAsync(Publication publication, bool wantsDocument, WebDocumentSettings documents, Action<ToolProgress> reportProgress, CancellationToken token)
     {
         reportProgress(new ToolProgress(TB("Loading the paper from arXiv")));
-        return this.fullTextClient.LoadAsync(ReadId(publication.Id), documents, () => ReportWaiting(reportProgress), token);
+        return this.fullTextClient.LoadAsync(ReadId(publication.Id), wantsDocument, documents, () => ReportWaiting(reportProgress), token);
     }
 
     #endregion

@@ -17,6 +17,16 @@ internal interface IPaperProvider : IScholarlyBackend
     public PaperReference? FindReference(string text);
 
     /// <summary>
+    /// Returns the address of the document of a paper, such as its PDF file.
+    /// </summary>
+    /// <remarks>
+    /// FindReference reads it as a wish for the document, see PaperReference.WantsDocument. So it also names a paper to the
+    /// tool whose pages somebody goes on reading.
+    /// </remarks>
+    /// <param name="id">The ID of the paper, see Publication.Id.</param>
+    public string GetDocumentAddress(string id);
+
+    /// <summary>
     /// Asks what the database says about a paper.
     /// </summary>
     /// <remarks>
@@ -33,11 +43,15 @@ internal interface IPaperProvider : IScholarlyBackend
     /// <summary>
     /// Loads the full text of a paper into a file.
     /// </summary>
+    /// <remarks>
+    /// Whichever form is wanted, the other one is better than none: the file tells which one it is.
+    /// </remarks>
     /// <param name="publication">The paper, see FindPublicationAsync.</param>
+    /// <param name="wantsDocument">Whether the document itself is wanted, see PaperReference.WantsDocument. Never true while the settings allow no documents.</param>
     /// <param name="documents">Whether documents such as PDF files may be loaded, and how large they may be.</param>
     /// <param name="reportProgress">Tells the user what the request waits for.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The file, or why there is none.</returns>
     /// <exception cref="ScholarlyDatabaseException">The database did not answer.</exception>
-    public Task<PaperFullText> LoadFullTextAsync(Publication publication, WebDocumentSettings documents, Action<ToolProgress> reportProgress, CancellationToken token);
+    public Task<PaperFullText> LoadFullTextAsync(Publication publication, bool wantsDocument, WebDocumentSettings documents, Action<ToolProgress> reportProgress, CancellationToken token);
 }

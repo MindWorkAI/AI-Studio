@@ -41,8 +41,8 @@ public sealed class ScholarlyDocumentCacheTests
         var publication = PaperOf(ID);
         var download = await this.DownloadAsync("The full text: ä ß € é ø ş ł ж 日本 한.");
 
-        var added = await this.cache.AddAsync(publication, LICENSE, download, ".pdf", CancellationToken.None);
-        var found = await this.cache.TryFindAsync(ID, CancellationToken.None);
+        var added = await this.cache.AddAsync(publication, false, LICENSE, download, ".pdf", CancellationToken.None);
+        var found = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -62,7 +62,24 @@ public sealed class ScholarlyDocumentCacheTests
     {
         await this.AddAsync(ID);
 
-        Assert.That(await this.cache.TryFindAsync("arxiv:hep-th/9711200v2", CancellationToken.None), Is.Null);
+        Assert.That(await this.cache.TryFindAsync("arxiv:hep-th/9711200v2", false, CancellationToken.None), Is.Null);
+    }
+
+    [Test]
+    public async Task ADocumentWhichSomebodyWantedLiesNextToTheOtherForm()
+    {
+        await this.AddAsync(ID, "The web page.", ".md");
+        var before = await this.cache.TryFindAsync(ID, true, CancellationToken.None);
+        await this.cache.AddAsync(PaperOf(ID), true, null, await this.DownloadAsync("The PDF file."), ".pdf", CancellationToken.None);
+        var page = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
+        var document = await this.cache.TryFindAsync(ID, true, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(before, Is.Null);
+            Assert.That(await File.ReadAllTextAsync(page!.FilePath), Is.EqualTo("The web page."));
+            Assert.That(await File.ReadAllTextAsync(document!.FilePath), Is.EqualTo("The PDF file."));
+        }
     }
 
     [Test]
@@ -71,9 +88,9 @@ public sealed class ScholarlyDocumentCacheTests
         await this.AddAsync(ID);
 
         this.clock.Advance(KEPT_FOR - TimeSpan.FromHours(1));
-        var shortlyBefore = await this.cache.TryFindAsync(ID, CancellationToken.None);
+        var shortlyBefore = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
         this.clock.Advance(TimeSpan.FromHours(2));
-        var shortlyAfter = await this.cache.TryFindAsync(ID, CancellationToken.None);
+        var shortlyAfter = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -89,7 +106,7 @@ public sealed class ScholarlyDocumentCacheTests
         this.clock.Advance(KEPT_FOR + TimeSpan.FromDays(1));
 
         await this.AddAsync(ID, "The new copy.", ".md");
-        var found = await this.cache.TryFindAsync(ID, CancellationToken.None);
+        var found = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -104,7 +121,7 @@ public sealed class ScholarlyDocumentCacheTests
         await this.AddAsync(ID, "The first copy.");
         var second = await this.DownloadAsync("The second copy.");
 
-        var added = await this.cache.AddAsync(PaperOf(ID), null, second, ".pdf", CancellationToken.None);
+        var added = await this.cache.AddAsync(PaperOf(ID), false, null, second, ".pdf", CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -126,9 +143,9 @@ public sealed class ScholarlyDocumentCacheTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await this.cache.TryFindAsync("arxiv:2305.00001v1", CancellationToken.None), Is.Null, "It came first, and four papers do not fit.");
+            Assert.That(await this.cache.TryFindAsync("arxiv:2305.00001v1", false, CancellationToken.None), Is.Null, "It came first, and four papers do not fit.");
             foreach (var number in Enumerable.Range(2, 3))
-                Assert.That(await this.cache.TryFindAsync($"arxiv:2305.0000{number}v1", CancellationToken.None), Is.Not.Null);
+                Assert.That(await this.cache.TryFindAsync($"arxiv:2305.0000{number}v1", false, CancellationToken.None), Is.Not.Null);
         }
     }
 
@@ -143,7 +160,7 @@ public sealed class ScholarlyDocumentCacheTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(File.Exists(large.FilePath), Is.True);
-            Assert.That(await this.cache.TryFindAsync("arxiv:2305.00001v1", CancellationToken.None), Is.Null);
+            Assert.That(await this.cache.TryFindAsync("arxiv:2305.00001v1", false, CancellationToken.None), Is.Null);
         }
     }
 
@@ -154,7 +171,7 @@ public sealed class ScholarlyDocumentCacheTests
         var paper = await this.AddAsync(ID, new string('x', 3_000));
         File.Delete(Path.ChangeExtension(paper.FilePath, ".json"));
 
-        var found = await this.cache.TryFindAsync(ID, CancellationToken.None);
+        var found = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
         this.clock.Advance(TimeSpan.FromMinutes(1));
         await this.AddAsync("arxiv:2305.00001v1", new string('x', 3_000));
 
@@ -171,7 +188,7 @@ public sealed class ScholarlyDocumentCacheTests
         var paper = await this.AddAsync(ID);
         File.Delete(paper.FilePath);
 
-        Assert.That(await this.cache.TryFindAsync(ID, CancellationToken.None), Is.Null);
+        Assert.That(await this.cache.TryFindAsync(ID, false, CancellationToken.None), Is.Null);
     }
 
     [TestCase("no JSON at all")]
@@ -191,7 +208,7 @@ public sealed class ScholarlyDocumentCacheTests
         await File.WriteAllTextAsync(descriptionPath, description);
         File.SetLastWriteTimeUtc(descriptionPath, this.clock.GetUtcNow().UtcDateTime);
 
-        Assert.That(await this.cache.TryFindAsync(ID, CancellationToken.None), Is.Null);
+        Assert.That(await this.cache.TryFindAsync(ID, false, CancellationToken.None), Is.Null);
     }
 
     [TestCase("pdf")]
@@ -204,7 +221,7 @@ public sealed class ScholarlyDocumentCacheTests
     {
         var download = await this.DownloadAsync("The full text.");
 
-        await Assert.ThrowsAsync<ArgumentException>(() => this.cache.AddAsync(PaperOf(ID), null, download, extension, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => this.cache.AddAsync(PaperOf(ID), false, null, download, extension, CancellationToken.None));
 
         Assert.That(File.Exists(download), Is.True);
     }
@@ -239,7 +256,7 @@ public sealed class ScholarlyDocumentCacheTests
     private ScholarlyDocumentCache CacheOf(long maxBytes) => new(NullLogger<ScholarlyDocumentCache>.Instance, this.clock, () => this.CacheFolder, maxBytes);
 
     private async Task<CachedPaper> AddAsync(string id, string text = "The full text.", string extension = ".pdf") =>
-        await this.cache.AddAsync(PaperOf(id), LICENSE, await this.DownloadAsync(text), extension, CancellationToken.None);
+        await this.cache.AddAsync(PaperOf(id), false, LICENSE, await this.DownloadAsync(text), extension, CancellationToken.None);
 
     private async Task<string> DownloadAsync(string text)
     {

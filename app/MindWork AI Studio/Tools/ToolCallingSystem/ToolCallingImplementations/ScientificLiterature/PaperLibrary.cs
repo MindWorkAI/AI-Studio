@@ -5,7 +5,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// </summary>
 /// <remarks>
 /// Every request counts against the limits of the database, so nothing is asked twice: a paper in the cache takes no request
-/// at all once its version is known, and several chats which want the same paper at once share the load.
+/// at all once its version is known, and several chats which want the same paper at once share the load. Only somebody who
+/// wants the document of a paper which was read as a web page before, or the other way around, loads it once more.
 /// </remarks>
 /// <param name="cache">Keeps the papers.</param>
 /// <param name="logger">The logger.</param>
@@ -29,19 +30,21 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
     /// <exception cref="ScholarlyDatabaseException">The database did not answer.</exception>
     public async Task<LoadedPaper?> LoadAsync(PaperReference reference, WebDocumentSettings documents, Action<ToolProgress> reportProgress, CancellationToken token)
     {
-        if (reference.NamesVersion && await cache.TryFindAsync(reference.Id, token) is { } keptPaper)
+        // Where the settings allow no documents, the other form is all there is:
+        var wantsDocument = reference.WantsDocument && documents.Access is not DocumentAccess.OFF;
+        if (reference.NamesVersion && await this.TryFindKeptAsync(reference.Id, wantsDocument, token) is { } keptPaper)
             return Describe(keptPaper, documents);
 
         if (await reference.Provider.FindPublicationAsync(reference, reportProgress, token) is not { } publication)
             return null;
 
-        return await this.loads.RunAsync(publication.Id, async loadToken =>
+        return await this.loads.RunAsync(wantsDocument ? reference.Provider.GetDocumentAddress(publication.Id) : publication.Id, async loadToken =>
         {
             // Without a version in the reference, or when another chat was faster, the cache may still have it:
-            if (await cache.TryFindAsync(publication.Id, loadToken) is { } paper)
+            if (await this.TryFindKeptAsync(publication.Id, wantsDocument, loadToken) is { } paper)
                 return Describe(paper, documents);
 
-            var fullText = await reference.Provider.LoadFullTextAsync(publication, documents, reportProgress, loadToken);
+            var fullText = await reference.Provider.LoadFullTextAsync(publication, wantsDocument, documents, reportProgress, loadToken);
             if (fullText.FilePath is not { } filePath)
             {
                 logger.LogInformation("A paper has no full text to read. Database={Database}, Reason={Reason}", reference.Provider.Name, fullText.MissingBecause);
@@ -50,7 +53,9 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
 
             try
             {
-                return Describe(await cache.AddAsync(publication, fullText.License, filePath, fullText.FileExtension, loadToken), documents);
+                // Whoever does not want the document goes on reading the other form, so the document stays apart:
+                var isWantedDocument = wantsDocument && !IsMarkdown(fullText.FileExtension);
+                return Describe(await cache.AddAsync(publication, isWantedDocument, fullText.License, filePath, fullText.FileExtension, loadToken), documents);
             }
             finally
             {
@@ -58,6 +63,18 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
                 File.Delete(filePath);
             }
         }, token);
+    }
+
+    /// <summary>
+    /// Finds a paper in the cache, in the wanted form.
+    /// </summary>
+    private async Task<CachedPaper?> TryFindKeptAsync(string id, bool wantsDocument, CancellationToken token)
+    {
+        // A paper which its database has only as a document is kept as one, whoever asked for it:
+        if (await cache.TryFindAsync(id, false, token) is { } paper && (!wantsDocument || !IsMarkdown(paper.FilePath)))
+            return paper;
+
+        return wantsDocument ? await cache.TryFindAsync(id, true, token) : null;
     }
 
     /// <summary>
@@ -70,6 +87,6 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
     /// <summary>
     /// Whether a file holds a text which AI Studio converted, rather than a document as its database hands it out.
     /// </summary>
-    /// <param name="filePath">The file.</param>
+    /// <param name="filePath">The file, or its extension alone.</param>
     public static bool IsMarkdown(string filePath) => Path.GetExtension(filePath).Equals(MARKDOWN_EXTENSION, StringComparison.OrdinalIgnoreCase);
 }

@@ -69,6 +69,7 @@ public sealed class ReadPaperToolTests
 
     [TestCase("""{"id":"paperbase:42v2"}""", "The AI wants to read a paper from [PaperBase]: [https://paperbase.example.org/abs/42v2].")]
     [TestCase("""{"id":"https://paperbase.example.org/abs/42","from":1,"phrases":null}""", "The AI wants to read a paper from [PaperBase]: [https://paperbase.example.org/abs/42].")]
+    [TestCase("""{"id":"https://paperbase.example.org/pdf/42v2"}""", "The AI wants to read a paper from [PaperBase]: [https://paperbase.example.org/pdf/42v2].", Description = "Whoever gave the address of the PDF file sees that one.")]
     [TestCase("""{"id":"paperbase:42v2","from":120}""", "The AI wants to read a paper from [PaperBase]: [https://paperbase.example.org/abs/42v2]. It does not start at the beginning of the paper, but at a later place.")]
     [TestCase("""{"id":"paperbase:42v2","phrases":["score","Größe"]}""", "The AI wants to search a paper from [PaperBase], [https://paperbase.example.org/abs/42v2], for: [score], [Größe].")]
     public async Task TheConfirmationNamesThePaper(string arguments, string expected) => Assert.That(Show(await this.CreateTool().DescribeCallAsync(Arguments(arguments), Context())), Is.EqualTo(expected));
@@ -170,6 +171,27 @@ public sealed class ReadPaperToolTests
             Assert.That(result.JsonContent!["content"]!.GetValue<string>(), Does.Contain("Method ä ß 日本").And.Not.Contain("Title"));
             Assert.That(passage.PageNumber, Is.EqualTo(2));
             Assert.That(passage.Section, Is.Null, "The page says enough, and the user finds it in the file.");
+        }
+    }
+
+    [Test]
+    public async Task WhoeverNamesThePdfFileReadsOnInIt()
+    {
+        this.files.Runtime.PageBreak = "\f";
+        this.provider.DocumentText = string.Join('\f', Enumerable.Range(1, 40).Select(page => $"Page {page} ä ß 日本: {new string('x', 2_000)}"));
+        var first = await this.ReadAsync("""{"id":"https://paperbase.example.org/pdf/42"}""");
+        var next = first.JsonContent!["next"]!.AsObject();
+        var second = await this.ReadAsync(next.ToJsonString());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.JsonContent["id"]!.GetValue<string>(), Is.EqualTo("paperbase:42v2"), "The ID names the paper, whichever form was read.");
+            Assert.That(first.JsonContent["unit"]!.GetValue<string>(), Is.EqualTo("page"));
+            Assert.That(next["id"]!.GetValue<string>(), Is.EqualTo("https://paperbase.example.org/pdf/42v2"), "By the ID, the next call would count the lines of the other form.");
+            Assert.That(second.JsonContent!["content"]!.GetValue<string>(), Does.Contain("Page 40 ä ß 日本"));
+            Assert.That(second.Passages[0].PageNumber, Is.EqualTo(next["from"]!.GetValue<int>()));
+            Assert.That(second.Sources.Single().URL, Is.EqualTo(FakePaperProvider.PAPER.Address), "The source leads to the page of the paper.");
+            Assert.That(this.provider.FullTextRequests, Is.EqualTo(1));
         }
     }
 

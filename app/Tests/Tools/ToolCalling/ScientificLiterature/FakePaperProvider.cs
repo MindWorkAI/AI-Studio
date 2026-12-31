@@ -35,6 +35,11 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
 
     public string FileExtension { get; set; } = ".md";
 
+    /// <summary>
+    /// The text of the PDF file for whoever wants that, or null when it cannot be read.
+    /// </summary>
+    public string? DocumentText { get; set; }
+
     public string? License { get; init; }
 
     /// <summary>
@@ -73,8 +78,11 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
         var version = match.Groups["version"].Value;
         var number = match.Groups["number"].Value;
         var address = $"https://paperbase.example.org/abs/{number}{version}";
-        return new(this, $"paperbase:{number}{version}", version.Length > 0, address, [new Uri(address)]);
+        var wantsDocument = match.Groups["form"].Value is "pdf";
+        return new(this, $"paperbase:{number}{version}", version.Length > 0, address, [new Uri(address)], wantsDocument);
     }
+
+    public string GetDocumentAddress(string id) => $"https://paperbase.example.org/pdf/{id["paperbase:".Length..]}";
 
     public Task<Publication?> FindPublicationAsync(PaperReference reference, Action<ToolProgress> reportProgress, CancellationToken token)
     {
@@ -82,18 +90,20 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
         return Task.FromResult(this.Paper.Id.StartsWith(reference.Id, StringComparison.Ordinal) ? this.Paper : null);
     }
 
-    public async Task<PaperFullText> LoadFullTextAsync(Publication publication, WebDocumentSettings documents, Action<ToolProgress> reportProgress, CancellationToken token)
+    public async Task<PaperFullText> LoadFullTextAsync(Publication publication, bool wantsDocument, WebDocumentSettings documents, Action<ToolProgress> reportProgress, CancellationToken token)
     {
         this.FullTextRequests++;
         await this.MayLoad.WaitAsync(token);
         if (this.MissingBecause is { } reason)
             return PaperFullText.Missing(reason);
 
-        var filePath = Path.Combine(folder, $"{Guid.NewGuid():N}{this.FileExtension}");
-        await File.WriteAllTextAsync(filePath, this.Text, token);
-        return PaperFullText.Of(filePath, this.FileExtension, this.License);
+        var document = wantsDocument ? this.DocumentText : null;
+        var fileExtension = document is null ? this.FileExtension : ".pdf";
+        var filePath = Path.Combine(folder, $"{Guid.NewGuid():N}{fileExtension}");
+        await File.WriteAllTextAsync(filePath, document ?? this.Text, token);
+        return PaperFullText.Of(filePath, fileExtension, this.License);
     }
 
-    [GeneratedRegex(@"\A(?:paperbase:|https://paperbase\.example\.org/abs/)(?<number>[0-9]+)(?<version>v[0-9]+)?\z")]
+    [GeneratedRegex(@"\A(?:paperbase:|https://paperbase\.example\.org/(?<form>abs|pdf)/)(?<number>[0-9]+)(?<version>v[0-9]+)?\z")]
     private static partial Regex PaperRegex();
 }
