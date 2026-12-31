@@ -273,7 +273,7 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
             request.Page,
             result.Sources.Count,
             result.Outcomes.Sum(outcome => outcome.LeftOutCount),
-            searches.Count(search => search.DraftSync is MailDraftSyncDecision.SYNC_REQUESTED));
+            searches.Count(search => search.DraftSync is MailSyncDecision.SYNC_REQUESTED));
 
         return new ToolExecutionResult
         {
@@ -561,14 +561,14 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
         {
             var coverage = (await retrievalService.GetCoverageAsync(providerConfidence, mailbox.Id, token))?.WithLastSync(embeddingService.GetLastSyncUtc(mailbox.Id));
             var filter = request.Conditions.ForMailbox(coverage?.Folders ?? []);
-            var draftSync = coverage is null ? MailDraftSyncDecision.NOT_NEEDED : await MailDraftSync.RequestIfNeededAsync(embeddingService, settingsManager, mailbox, request.Conditions, filter, coverage);
+            var draftSync = coverage is null ? MailSyncDecision.NOT_NEEDED : await MailDraftSync.RequestIfNeededAsync(embeddingService, settingsManager, mailbox, request.Conditions, filter, coverage);
             var folderIsMissing = coverage is not null && request.Conditions.NamesFolder && filter.FolderPaths is { Count: 0 };
             return new(mailbox, coverage, filter, folderIsMissing, draftSync);
         }
         catch (MailboxNotReadableException)
         {
             // It could be read when the call began, so it changed only a moment ago:
-            return new(mailbox, null, null, FolderIsMissing: false, MailDraftSyncDecision.NOT_NEEDED);
+            return new(mailbox, null, null, FolderIsMissing: false, MailSyncDecision.NOT_NEEDED);
         }
     }
 

@@ -16,4 +16,4 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 /// <param name="Filter">The conditions as they apply to this mailbox, or null when it could not be read any more, so that nothing is searched.</param>
 /// <param name="FolderIsMissing">Whether the mailbox has none of the folders the model named, so that nothing is searched.</param>
 /// <param name="DraftSync">What was done about drafts which may have changed since the last sync.</param>
-internal sealed record MailboxSearch(DataSourceMailbox Mailbox, MailboxCoverage? Coverage, MailFilter? Filter, bool FolderIsMissing, MailDraftSyncDecision DraftSync);
+internal sealed record MailboxSearch(DataSourceMailbox Mailbox, MailboxCoverage? Coverage, MailFilter? Filter, bool FolderIsMissing, MailSyncDecision DraftSync);

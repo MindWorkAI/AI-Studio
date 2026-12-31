@@ -192,6 +192,21 @@ public sealed class ListMailFoldersToolTests : ToolRegistryTestBase
         }
     }
 
+    /// <remarks>
+    /// Users often create a folder and ask right away to move mails there.
+    /// </remarks>
+    [Test]
+    public async Task ANewFolderMayBeMissingUntilTheRequestedSyncIsDone()
+    {
+        var description = await this.DescribeAsync(WORK, Coverage([Folder("INBOX")]), "{}", MailSyncDecision.SYNC_REQUESTED);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(description["sync_requested"]!.GetValue<bool>(), Is.True);
+            Assert.That(IssuesOf(description).Single(), Does.StartWith("Folders created, renamed, or moved since the last complete sync").And.Contain("AI Studio started a sync").And.EndWith("tell the user to ask again shortly."));
+        }
+    }
+
     [Test]
     public void TheFunctionOffersExactlyTheMailboxesGiven()
     {
@@ -221,8 +236,8 @@ public sealed class ListMailFoldersToolTests : ToolRegistryTestBase
     // Stating its definition needs none of the services the tool lists the folders with:
     private ListMailFoldersTool Tool() => new(this.SettingsManager, new MailboxRetrievalService(this.SettingsManager, null!, null!, NullLogger<MailboxRetrievalService>.Instance), null!, null!, NullLogger<ListMailFoldersTool>.Instance);
 
-    private async Task<JsonObject> DescribeAsync(DataSourceMailbox mailbox, MailboxCoverage? coverage, string json) =>
-        (await ListMailFoldersTool.DescribeAsync([new(mailbox, coverage, coverage is null ? MailFolderPage.EMPTY : Select(coverage.Folders, json))], this.guardService, null, TimeZoneInfo.Utc)).Single()!.AsObject();
+    private async Task<JsonObject> DescribeAsync(DataSourceMailbox mailbox, MailboxCoverage? coverage, string json, MailSyncDecision sync = MailSyncDecision.NOT_NEEDED) =>
+        (await ListMailFoldersTool.DescribeAsync([new(mailbox, coverage, coverage is null ? MailFolderPage.EMPTY : Select(coverage.Folders, json), sync)], this.guardService, null, TimeZoneInfo.Utc)).Single()!.AsObject();
 
     private static MailFolderPage Select(IReadOnlyList<MailFolderRecord> folders, string json)
     {

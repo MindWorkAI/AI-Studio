@@ -183,7 +183,7 @@ public sealed class SearchMailsToolPagingTests
     public async Task AMailboxWithoutTheFolderNamedListsItsFoldersInsteadOfSearching()
     {
         var coverage = new MailboxCoverage(null, null, null, null, null, [new MailFolderRecord("INBOX", MailFolderSpecialUse.NONE, 1, null, null, null, null, null), new MailFolderRecord("Archive", MailFolderSpecialUse.NONE, 1, null, null, null, null, null)]);
-        var search = new MailboxSearch(WORK, coverage, new MailFilter(), FolderIsMissing: true, MailDraftSyncDecision.NOT_NEEDED);
+        var search = new MailboxSearch(WORK, coverage, new MailFilter(), FolderIsMissing: true, MailSyncDecision.NOT_NEEDED);
 
         var result = await this.SearchAsync([search], 1, (_, _) => throw new AssertionException("A mailbox without the folder named is not searched."));
         var outcome = result.Outcomes.Single();
@@ -275,7 +275,7 @@ public sealed class SearchMailsToolPagingTests
         return await SearchMailsTool.SearchAsync(searches, page, retrievePage, this.guardService, reportingScope, TimeZoneInfo.Utc);
     }
 
-    private static MailboxSearch Search(DataSourceMailbox mailbox) => new(mailbox, null, new MailFilter(), FolderIsMissing: false, MailDraftSyncDecision.NOT_NEEDED);
+    private static MailboxSearch Search(DataSourceMailbox mailbox) => new(mailbox, null, new MailFilter(), FolderIsMissing: false, MailSyncDecision.NOT_NEEDED);
 
     /// <summary>
     /// Plays what a mailbox found, page by page: each page as given, and nothing after the last one.

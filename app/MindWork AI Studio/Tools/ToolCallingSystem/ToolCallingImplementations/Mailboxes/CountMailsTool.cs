@@ -202,7 +202,7 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
         var contributingMailboxes = counts.Where((count, index) => count.Outcome.Count is not null || listedFolders[index] is { Count: > 0 }).Select(count => count.Mailbox).ToList();
         var requirements = MailToolResults.GetRequirements(contributingMailboxes, context.MinimumProviderConfidence, settingsManager.ConfigurationData.MailboxSettings.MinimumOutboundDataRestriction);
 
-        logger.LogInformation("Mail count finished. ToolCallId={ToolCallId}, MailboxCount={MailboxCount}, Grouping={Grouping}, CountedMailboxes={CountedMailboxes}, DraftSyncsRequested={DraftSyncsRequested}", context.ToolCallId, counts.Length, request.Grouping, contributingMailboxes.Count, counts.Count(count => count.DraftSync is MailDraftSyncDecision.SYNC_REQUESTED));
+        logger.LogInformation("Mail count finished. ToolCallId={ToolCallId}, MailboxCount={MailboxCount}, Grouping={Grouping}, CountedMailboxes={CountedMailboxes}, DraftSyncsRequested={DraftSyncsRequested}", context.ToolCallId, counts.Length, request.Grouping, contributingMailboxes.Count, counts.Count(count => count.DraftSync is MailSyncDecision.SYNC_REQUESTED));
 
         return new ToolExecutionResult
         {
@@ -265,7 +265,7 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
         {
             var coverage = (await retrievalService.GetCoverageAsync(providerConfidence, mailbox.Id, token))?.WithLastSync(embeddingService.GetLastSyncUtc(mailbox.Id));
             var filter = request.Conditions.ForMailbox(coverage?.Folders ?? []);
-            var draftSync = coverage is null ? MailDraftSyncDecision.NOT_NEEDED : await MailDraftSync.RequestIfNeededAsync(embeddingService, settingsManager, mailbox, request.Conditions, filter, coverage);
+            var draftSync = coverage is null ? MailSyncDecision.NOT_NEEDED : await MailDraftSync.RequestIfNeededAsync(embeddingService, settingsManager, mailbox, request.Conditions, filter, coverage);
             if (coverage is not null && request.Conditions.NamesFolder && filter.FolderPaths is { Count: 0 })
                 return new(mailbox, coverage, new(null, []), filter.FolderPaths, FolderIsMissing: true, draftSync);
 
@@ -276,7 +276,7 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
         catch (MailboxNotReadableException)
         {
             // It could be read when the call began, so it changed only a moment ago:
-            return new(mailbox, null, new(null, [RetrievalGap.NOT_SEARCHED]), null, FolderIsMissing: false, MailDraftSyncDecision.NOT_NEEDED);
+            return new(mailbox, null, new(null, [RetrievalGap.NOT_SEARCHED]), null, FolderIsMissing: false, MailSyncDecision.NOT_NEEDED);
         }
     }
 
@@ -373,5 +373,5 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
     /// <param name="FolderPaths">The folders the count was restricted to, or null for all of them.</param>
     /// <param name="FolderIsMissing">Whether the mailbox has none of the folders the model named, so nothing was counted.</param>
     /// <param name="DraftSync">What was done about drafts which may have changed since the last sync.</param>
-    private sealed record MailboxCount(DataSourceMailbox Mailbox, MailboxCoverage? Coverage, MailCountOutcome Outcome, IReadOnlyCollection<string>? FolderPaths, bool FolderIsMissing, MailDraftSyncDecision DraftSync);
+    private sealed record MailboxCount(DataSourceMailbox Mailbox, MailboxCoverage? Coverage, MailCountOutcome Outcome, IReadOnlyCollection<string>? FolderPaths, bool FolderIsMissing, MailSyncDecision DraftSync);
 }
