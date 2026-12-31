@@ -113,6 +113,44 @@ public sealed class MailFolderSelectionTests
         }
     }
 
+    [TestCase('/', "Trash", MailFolderSpecialUse.TRASH)]
+    [TestCase('/', "Junk", MailFolderSpecialUse.JUNK)]
+    [TestCase('.', "INBOX.Trash", MailFolderSpecialUse.TRASH)]
+    [TestCase('/', "INBOX/Junk", MailFolderSpecialUse.JUNK)]
+    public void WhatLiesInsideTheTrashOrTheJunkFolderWasThrownAwayAsWell(char separator, string discardedFolder, MailFolderSpecialUse specialUse)
+    {
+        IReadOnlyList<MailServerFolder> serverFolders =
+        [
+            Folder("INBOX", isInbox: true, separator: separator),
+            Folder(discardedFolder, specialUse, separator: separator),
+            Folder($"{discardedFolder}{separator}Old", separator: separator),
+            Folder($"{discardedFolder}{separator}Old{separator}2024", separator: separator),
+            Folder($"{discardedFolder}{separator}Sent", MailFolderSpecialUse.SENT, separator: separator),
+            Folder($"{discardedFolder}ed", separator: separator),
+        ];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MailFolderSelection.Select(serverFolders, string.Empty, true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", $"{discardedFolder}ed" }), "A folder whose name merely starts the same is none of them.");
+            Assert.That(MailFolderSelection.Select(serverFolders, "INBOX", true).Folders.Select(folder => folder.FullName), Does.Not.Contain($"{discardedFolder}{separator}Sent"), "The folder for sent mails came along from the trash.");
+        }
+    }
+
+    [Test]
+    public void AFolderInsideTheTrashNeverCountsNotEvenAsRootFolder()
+    {
+        var selection = MailFolderSelection.Select([..SERVER_FOLDERS, Folder("Trash/Old")], "Trash/Old", false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(selection.Folders, Is.Empty);
+            Assert.That(selection.RootFolderFound, Is.True);
+        }
+    }
+
+    [Test]
+    public void ATrashTheServerDoesNotMarkIsAFolderLikeAnyOther() =>
+        Assert.That(MailFolderSelection.Select([Folder("INBOX", isInbox: true), Folder("Trash"), Folder("Trash/Old")], string.Empty, true).Folders.Select(folder => folder.FullName), Is.EqualTo(new[] { "INBOX", "Trash", "Trash/Old" }), "AI Studio guessed by the name.");
+
     [Test]
     public void ARootFolderTheServerNoLongerListsIsReported()
     {

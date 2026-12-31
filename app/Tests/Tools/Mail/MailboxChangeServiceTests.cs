@@ -169,6 +169,28 @@ public sealed class MailboxChangeServiceTests
     }
 
     /// <remarks>
+    /// The user deleted the folder in a mail program, which moved it into the trash, and the index of an earlier version of AI Studio still knows it there.
+    /// </remarks>
+    [Test]
+    public async Task AFolderInsideTheTrashIsNoTargetEvenWhenTheIndexKnowsIt()
+    {
+        await using var mailbox = await ChangeableMailbox.CreateAsync();
+        var unmarkedTrash = mailbox.Sync.Mailbox.AddFolder("Papierkorb");
+        mailbox.Sync.Mailbox.AddFolder("Papierkorb/Alt");
+        await mailbox.SyncAsync();
+        mailbox.Sync.Mailbox.DeleteFolder(unmarkedTrash);
+        mailbox.Sync.Mailbox.AddFolder("Papierkorb", @"\HasChildren \Trash");
+
+        var outcome = await mailbox.ChangeAsync(MailChangeAction.MoveTo("Papierkorb/Alt"), await mailbox.FindMailsAsync("offer"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await mailbox.Sync.GetStoredFoldersAsync()).Select(folder => folder.Path), Does.Contain("Papierkorb/Alt"));
+            Assert.That(outcome.Status, Is.EqualTo(MailboxChangeStatus.TARGET_NOT_AVAILABLE));
+            Assert.That(mailbox.Sync.Inbox.Mails, Has.Count.EqualTo(2));
+        }
+    }
+
+    /// <remarks>
     /// At Gmail, a mail out of the inbox still lies in the folder which holds all mails.
     /// </remarks>
     [Test]

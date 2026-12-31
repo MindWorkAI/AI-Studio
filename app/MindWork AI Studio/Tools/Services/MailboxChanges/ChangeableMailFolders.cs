@@ -59,7 +59,8 @@ internal sealed class ChangeableMailFolders
     /// Whether a mail can be sorted into a folder.
     /// </summary>
     /// <remarks>
-    /// The virtual folders only show what lies elsewhere. The trash and the junk folder are never among the folders at all.
+    /// The virtual folders only show what lies elsewhere. The trash, the junk folder, and the folders inside them are
+    /// never among the folders at all, once the server was asked.
     /// </remarks>
     /// <param name="folderPath">The full path of the folder.</param>
     public bool TakesMails(string folderPath) => this.Find(folderPath) is { } folder && !IsVirtual(folder);

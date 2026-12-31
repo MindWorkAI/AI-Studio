@@ -12,8 +12,8 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
     /// </summary>
     /// <remarks>
     /// Every folder which can hold mails, at or below the root folder when the mailbox has one. The
-    /// trash and the junk folder never count: what lies there was thrown away or never wanted, and
-    /// the root folder cannot be one of them either.
+    /// trash, the junk folder, and the folders inside them never count, cf. IsDiscarded, and the root
+    /// folder cannot be one of them either.
     ///
     /// The folders for sent mails and for drafts may come along from outside the root folder. Only
     /// the folders themselves, as the server marks them, without their subfolders. Their names
@@ -43,7 +43,7 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
         //
         var hasRootFolder = !string.IsNullOrEmpty(rootFolder);
         var folders = serverFolders
-            .Where(folder => folder is { CanSelect: true, SpecialUse: not (MailFolderSpecialUse.TRASH or MailFolderSpecialUse.JUNK) })
+            .Where(folder => folder.CanSelect && !IsDiscarded(folder, serverFolders))
             .Where(folder => !hasRootFolder || IsAtOrBelow(folder, rootFolder) || (includeSentAndDrafts && folder.SpecialUse is (MailFolderSpecialUse.SENT or MailFolderSpecialUse.DRAFTS)))
             .Where(folder => folder.SpecialUse is not (MailFolderSpecialUse.FLAGGED or MailFolderSpecialUse.IMPORTANT) || (hasRootFolder && IsRootFolder(folder, rootFolder)))
             .OrderBy(GetSyncRank)
@@ -53,6 +53,20 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
         var rootFolderFound = !hasRootFolder || serverFolders.Any(folder => IsRootFolder(folder, rootFolder));
         return new(folders, rootFolderFound);
     }
+
+    /// <summary>
+    /// Whether a folder holds what was thrown away or never wanted: the trash, the junk folder, or a folder inside one of them.
+    /// </summary>
+    /// <remarks>
+    /// The server marks only the trash itself. Many mail programs move a folder there when the user
+    /// deletes it, so its mails were thrown away just the same, and the server may remove them for
+    /// good any time. As for the sent mails and the drafts, a server which does not mark these folders
+    /// leaves nothing to tell them by.
+    /// </remarks>
+    /// <param name="folder">The folder.</param>
+    /// <param name="serverFolders">The folders as the server lists them.</param>
+    public static bool IsDiscarded(MailServerFolder folder, IReadOnlyList<MailServerFolder> serverFolders) =>
+        serverFolders.Any(otherFolder => otherFolder is { SpecialUse: MailFolderSpecialUse.TRASH or MailFolderSpecialUse.JUNK } && IsAtOrBelow(folder, otherFolder.FullName));
 
     /// <summary>
     /// Picks the folder whose changes matter most, since a server announces those of a single folder only.

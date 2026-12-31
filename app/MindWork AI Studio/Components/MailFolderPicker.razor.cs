@@ -9,8 +9,8 @@ namespace AIStudio.Components;
 /// </summary>
 /// <remarks>
 /// The whole mailbox is the root of the tree and stands for no folder at all, i.e., an empty full
-/// name. The trash and the junk folder cannot be picked: the synchronization leaves them out, so a
-/// mailbox restricted to one of them would never hold a mail.
+/// name. The trash, the junk folder, and the folders inside them cannot be picked: the
+/// synchronization leaves them out, so a mailbox restricted to one of them would never hold a mail.
 /// </remarks>
 public partial class MailFolderPicker : MSGComponentBase
 {
@@ -97,7 +97,7 @@ public partial class MailFolderPicker : MSGComponentBase
         if (fullName.Length == 0)
             return true;
 
-        return this.foldersByName.TryGetValue(fullName, out var folder) && CanBeSelected(folder);
+        return this.foldersByName.TryGetValue(fullName, out var folder) && CanBeSelected(folder, this.Folders);
     }
 
     private async Task SelectFolder(string? fullName)
@@ -134,7 +134,9 @@ public partial class MailFolderPicker : MSGComponentBase
     /// <summary>
     /// Whether a folder can be picked, cf. the remarks of this component.
     /// </summary>
-    internal static bool CanBeSelected(MailServerFolder folder) => folder.SpecialUse is not (MailFolderSpecialUse.TRASH or MailFolderSpecialUse.JUNK);
+    /// <param name="folder">The folder.</param>
+    /// <param name="folders">The folders as the server lists them.</param>
+    internal static bool CanBeSelected(MailServerFolder folder, IReadOnlyList<MailServerFolder> folders) => !MailFolderSelection.IsDiscarded(folder, folders);
 
     /// <summary>
     /// Builds the tree of folders below the whole mailbox, with the way to the picked folder expanded.

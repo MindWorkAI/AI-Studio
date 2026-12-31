@@ -131,6 +131,39 @@ public sealed class MailboxSyncTests
     }
 
     /// <remarks>
+    /// Many mail programs move a folder into the trash when the user deletes it. The server marks only the trash itself.
+    /// </remarks>
+    [Test]
+    public async Task AFolderMovedIntoTheTrashLeavesTheIndexUntilItComesBack()
+    {
+        await using var sync = await MailboxSync.CreateAsync(movedMailPeriod: TimeSpan.Zero);
+        sync.Mailbox.AddFolder("Papierkorb", @"\HasChildren \Trash");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        sync.Mailbox.DeleteFolder(sync.Projects);
+        var deletedFolder = sync.Mailbox.AddFolder("Papierkorb/Projekte");
+        deletedFolder.Add("schedule");
+
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        var openedFolders = sync.OpenedFolders;
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+        var foldersInBetween = (await sync.GetStoredFoldersAsync()).Select(folder => folder.Path).ToList();
+        var mailsInBetween = (await sync.GetManifestAsync()).Files.Count;
+
+        sync.Mailbox.DeleteFolder(deletedFolder);
+        sync.Mailbox.AddFolder("Projekte").Add("schedule");
+        await sync.RunAsync(DataSourceEmbeddingRefreshMode.INTERVAL_CHECK);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(openedFolders, Is.Empty, "The sync looked into the trash.");
+            Assert.That(foldersInBetween, Is.EqualTo(new[] { "INBOX" }));
+            Assert.That(mailsInBetween, Is.EqualTo(2));
+            Assert.That(await sync.StoredMailCountAsync("Projekte"), Is.EqualTo(1));
+            Assert.That((await sync.GetManifestAsync()).Files, Has.Count.EqualTo(3));
+        }
+    }
+
+    /// <remarks>
     /// A mail program may take a while to move a mail, and the next run may follow within a minute.
     /// </remarks>
     [Test]
