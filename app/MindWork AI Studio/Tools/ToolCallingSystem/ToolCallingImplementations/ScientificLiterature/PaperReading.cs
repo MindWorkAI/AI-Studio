@@ -1,5 +1,7 @@
+using System.Text;
 using System.Text.Json.Nodes;
 
+using AIStudio.Chat;
 using AIStudio.Tools.FileReading;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
@@ -17,9 +19,10 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// </remarks>
 /// <param name="rustService">Reads the file of the paper.</param>
 /// <param name="contextWindowRoom">Measures how much fits into the context window of the model.</param>
+/// <param name="documentAttacher">Keeps a whole paper in its chat.</param>
 /// <param name="guardService">Filters the details of the paper, and reports what the filter removed.</param>
 /// <param name="logger">The logger of the tool.</param>
-internal sealed class PaperReading(RustService rustService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger logger)
+internal sealed class PaperReading(RustService rustService, ContextWindowRoom contextWindowRoom, WebDocumentAttacher documentAttacher, PromptInjectionGuardService guardService, ILogger logger)
 {
     /// <summary>
     /// How many characters of a paper a call returns at most, as Read File does by default. A usual paper takes one or two calls.
@@ -30,6 +33,11 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     /// The room below which a part comes without the outline, which would take the place of the text.
     /// </summary>
     internal const int LEAST_ROOM_FOR_OUTLINE_TOKENS = 4_000;
+
+    /// <summary>
+    /// The field which tells that the chat keeps the whole text of the paper, named as in the results of Read Web Page.
+    /// </summary>
+    internal const string ATTACHED_FIELD = "attached_in_full";
 
     /// <summary>
     /// How many headings of a paper the sections of its passages are taken from.
@@ -46,11 +54,12 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     /// <param name="request">What to read.</param>
     /// <param name="paper">The paper, see PaperLibrary.</param>
     /// <param name="room">The room left in the context window.</param>
+    /// <param name="attachesPapers">Whether the chat keeps the paper when the whole text fits.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The result of the tool, or null when too little of it fits into the room.</returns>
     /// <exception cref="ArgumentException">The paper has no such part.</exception>
     /// <exception cref="FileUnreadableException">The file of the paper cannot be read.</exception>
-    public async Task<ToolExecutionResult?> ReadAsync(ToolExecutionContext context, ReadPaperRequest request, LoadedPaper paper, MeasuredRoom room, CancellationToken token)
+    public async Task<ToolExecutionResult?> ReadAsync(ToolExecutionContext context, ReadPaperRequest request, LoadedPaper paper, MeasuredRoom room, bool attachesPapers, CancellationToken token)
     {
         await using var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope);
         var publication = (await PublicationFilter.FilterAsync(guardService, [paper.Publication], reportingScope))[0];
@@ -60,15 +69,114 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
 
         var isMarkdown = PaperLibrary.IsMarkdown(filePath);
         var file = new FileToRead(filePath, PromptInjectionSource.WebContent(publication.Publication.Address), isMarkdown ? "markdown" : null) { IsProse = isMarkdown };
-        var outline = await this.ReadOutlineAsync(file, reportingScope, token);
-
         // Whoever reads the paper needs no abstract next to it:
         var description = PublicationJson.Describe(publication with { Publication = publication.Publication with { Abstract = string.Empty } }, request.Paper.Provider.Name);
         description["license"] = paper.License ?? $"Not known here; the page {publication.Publication.Address} names it.";
 
+        // Whoever starts at a later place wants that part, or reads a paper on which did not fit:
+        if (attachesPapers && request is { Phrases.Count: 0, StartsAtTheBeginning: true } && await this.ReadWholeAsync(context, file, description, publication, paper.License, source, reportingScope, token) is { } wholePaper)
+            return wholePaper;
+
+        var outline = await this.ReadOutlineAsync(file, reportingScope, token);
         return request.Phrases.Count > 0
             ? await this.SearchAsync(context, request, file, outline, description, source, room, reportingScope, token)
             : await this.ReadPartAsync(context, request, file, outline, description, source, room, reportingScope, token);
+    }
+
+    /// <summary>
+    /// Reads the whole paper and attaches it to the chat, when there is room for it.
+    /// </summary>
+    /// <remarks>
+    /// The chat keeps a copy of the file and the text as the model read it, below what the database says about the paper: a
+    /// later answer gets that text only, and has to cite the paper all the same. The attachment shows the text to the user,
+    /// so there are no passages.
+    /// </remarks>
+    /// <returns>The result of the tool, or null when the paper cannot be attached, so that the model gets a part of it.</returns>
+    private async Task<ToolExecutionResult?> ReadWholeAsync(ToolExecutionContext context, FileToRead file, JsonObject description, FilteredPublication publication, string? license, Source source, PromptInjectionReportingScope reportingScope, CancellationToken token)
+    {
+        var documentRoom = await documentAttacher.MeasureRoomAsync(context, token);
+        if (documentRoom.Tokens is not { } roomTokens)
+            return NotAttached(documentRoom.NotAttachedBecause);
+
+        // The reader cuts what does not fit, and tells where to read on:
+        var room = await this.LeaveRoomForAsync(context, description, MeasuredRoom.Of(roomTokens), token);
+        var part = await this.reader.ReadAsync(context, file, new FilePartRequest(), WebDocumentAttacher.MaxCharactersFor(roomTokens, MAX_CHARACTERS), room, reportingScope, token);
+        if (part is null or { Next: not null })
+            return NotAttached(DocumentNotAttachedReason.DOES_NOT_FIT);
+
+        if (string.IsNullOrWhiteSpace(part.Content))
+            return NotAttached(DocumentNotAttachedReason.EMPTY);
+
+        var text = WriteTitlePage(publication, license) + part.Content;
+        if (await this.AttachCopyAsync(file.Path, source, text, context.ChatThread.ChatId) is not { } attachment)
+            return NotAttached(DocumentNotAttachedReason.NOT_STORED);
+
+        logger.LogInformation("A paper was attached to the chat. ToolCallId={ToolCallId}, CharacterCount={CharacterCount}", context.ToolCallId, text.Length);
+        FilePartJson.AddPart(description, part, NextArguments(description));
+        description[ATTACHED_FIELD] = true;
+        return new ToolExecutionResult
+        {
+            JsonContent = description,
+            Sources = [source],
+            Attachments = [attachment],
+        };
+
+        ToolExecutionResult? NotAttached(DocumentNotAttachedReason? reason)
+        {
+            logger.LogInformation("A paper was not attached to the chat. ToolCallId={ToolCallId}, NotAttachedReason={NotAttachedReason}", context.ToolCallId, reason);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Attaches a copy of the file, since the cache of the papers keeps its own.
+    /// </summary>
+    private async Task<ManagedWebDocumentAttachment?> AttachCopyAsync(string filePath, Source source, string text, Guid chatId)
+    {
+        var extension = Path.GetExtension(filePath);
+        var copyPath = TemporaryFiles.GetFilePath(extension);
+        try
+        {
+            File.Copy(filePath, copyPath);
+            return await documentAttacher.AttachAsync(copyPath, extension, source.URL, source.Title, text, chatId);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(e, "A paper could not be copied for its chat.");
+            return null;
+        }
+        finally
+        {
+            // Gone already, unless the chat did not take it:
+            File.Delete(copyPath);
+        }
+    }
+
+    /// <summary>
+    /// Writes what the text of an attached paper starts with.
+    /// </summary>
+    private static string WriteTitlePage(FilteredPublication filteredPublication, string? license)
+    {
+        var publication = filteredPublication.Publication;
+        var text = new StringBuilder();
+        if (publication.Title.Length > 0)
+            text.AppendLineLF($"# {publication.Title}").AppendLineLF();
+
+        var authors = string.Join(", ", publication.Authors);
+        if (filteredPublication.AuthorCount > publication.Authors.Count)
+            authors += " et al.";
+
+        if (authors.Length > 0)
+            text.AppendLineLF($"- Authors: {authors}");
+
+        if (publication.Year is { } year)
+            text.AppendLineLF($"- Year: {year}");
+
+        text.AppendLineLF($"- Address: {publication.Address}");
+        if (license is not null)
+            text.AppendLineLF($"- License: {license}");
+
+        return text.AppendLineLF().ToString();
     }
 
     private async Task<ToolExecutionResult?> ReadPartAsync(ToolExecutionContext context, ReadPaperRequest request, FileToRead file, PaperOutline outline, JsonObject description, Source source, MeasuredRoom room, PromptInjectionReportingScope reportingScope, CancellationToken token)
@@ -76,10 +184,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         if (request.StartsAtTheBeginning && room.Tokens is null or >= LEAST_ROOM_FOR_OUTLINE_TOKENS)
             outline.AddTo(description);
 
-        // The reader counts the text only, so what stands in front of it leaves the room first:
-        if (room.Tokens is { } tokens && await contextWindowRoom.CountAsync(context, description.ToJsonString(), token) is { } usedTokens)
-            room = MeasuredRoom.Of(Math.Max(tokens - usedTokens, 0));
-
+        room = await this.LeaveRoomForAsync(context, description, room, token);
         var part = await this.reader.ReadAsync(context, file, request.Part, MAX_CHARACTERS, room, reportingScope, token);
         if (part is null)
             return null;
@@ -92,6 +197,14 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
             Passages = [..part.Sections.Select(section => PassageOf(source, part.Facts, outline, section.Range, section.Text))],
         };
     }
+
+    /// <summary>
+    /// Takes what stands in front of the text out of the room, since the reader counts the text only.
+    /// </summary>
+    private async Task<MeasuredRoom> LeaveRoomForAsync(ToolExecutionContext context, JsonObject description, MeasuredRoom room, CancellationToken token) =>
+        room.Tokens is { } tokens && await contextWindowRoom.CountAsync(context, description.ToJsonString(), token) is { } usedTokens
+            ? MeasuredRoom.Of(Math.Max(tokens - usedTokens, 0))
+            : room;
 
     private async Task<ToolExecutionResult?> SearchAsync(ToolExecutionContext context, ReadPaperRequest request, FileToRead file, PaperOutline outline, JsonObject description, Source source, MeasuredRoom room, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {

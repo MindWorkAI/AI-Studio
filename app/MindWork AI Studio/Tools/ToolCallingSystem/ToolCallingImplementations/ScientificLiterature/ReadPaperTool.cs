@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Settings;
@@ -27,13 +28,14 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// <param name="toolSettingsService">Reads the settings for documents.</param>
 /// <param name="rustService">Reads the files of the papers.</param>
 /// <param name="contextWindowRoom">Measures how much fits into the context window of the model.</param>
+/// <param name="documentAttacher">Keeps a whole paper in its chat, when the settings want it.</param>
 /// <param name="guardService">Filters what the databases return.</param>
 /// <param name="logger">The logger.</param>
-internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary library, SettingsManager settingsManager, ToolSettingsService toolSettingsService, RustService rustService, ContextWindowRoom contextWindowRoom, PromptInjectionGuardService guardService, ILogger<ReadPaperTool> logger) : IToolImplementation
+internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary library, SettingsManager settingsManager, ToolSettingsService toolSettingsService, RustService rustService, ContextWindowRoom contextWindowRoom, WebDocumentAttacher documentAttacher, PromptInjectionGuardService guardService, ILogger<ReadPaperTool> logger) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ReadPaperTool).Namespace, nameof(ReadPaperTool));
 
-    private readonly PaperReading reading = new(rustService, contextWindowRoom, guardService, logger);
+    private readonly PaperReading reading = new(rustService, contextWindowRoom, documentAttacher, guardService, logger);
 
     public string ImplementationKey => ToolSelectionRules.READ_PAPER_TOOL_ID;
 
@@ -119,6 +121,14 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var request = this.ReadRequest(arguments, context.SettingsValues);
+
+        //
+        // The text of a paper which a message of the chat holds goes out with that message, with every request. Without a
+        // version, nobody knows yet whether that is the latest one:
+        //
+        if (request.Paper.NamesVersion && context.ChatThread.FindLoadedWebDocument(new(request.Paper.Address)) is { } attachedPaper)
+            return this.PointToAttachedPaper(context, request.Paper.Id, request.Paper.Address, attachedPaper);
+
         var room = await contextWindowRoom.MeasureAsync(context, token);
         if (room.Tokens < FilePartReader.LEAST_ROOM_TOKENS)
             throw new ToolExecutionBlockedException(NoRoomMessage());
@@ -127,7 +137,10 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
         logger.LogInformation("Starting to read a paper. ToolCallId={ToolCallId}, Database={Database}, DocumentAccess={DocumentAccess}, StartsAtTheBeginning={StartsAtTheBeginning}, PhraseCount={PhraseCount}", context.ToolCallId, request.Paper.Provider.Name, documents.Access, request.StartsAtTheBeginning, request.Phrases.Count);
 
         var paper = await library.LoadAsync(request.Paper, documents, context.ReportProgress, token) ?? throw new ArgumentException($"{request.Paper.Provider.Name} has no paper with the ID '{request.Paper.Id}'.");
-        return await this.reading.ReadAsync(context, request, paper, room, token) ?? throw new ToolExecutionBlockedException(NoRoomMessage());
+        if (context.ChatThread.FindLoadedWebDocument(new(paper.Publication.Address)) is { } attachedLatestPaper)
+            return this.PointToAttachedPaper(context, paper.Publication.Id, paper.Publication.Address, attachedLatestPaper);
+
+        return await this.reading.ReadAsync(context, request, paper, room, ScholarlyDatabases.AttachesPapers(context.SettingsValues), token) ?? throw new ToolExecutionBlockedException(NoRoomMessage());
     }
 
     /// <summary>
@@ -139,6 +152,27 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
         return ScholarlyDatabases.IsEnabled(request.Paper.Provider, settingsValues)
             ? request
             : throw new ToolExecutionBlockedException(string.Format(TB("The settings do not allow using {0}."), request.Paper.Provider.Name));
+    }
+
+    /// <summary>
+    /// The result for a paper which a message of the chat holds already. Its title was filtered when it was attached.
+    /// </summary>
+    private ToolExecutionResult PointToAttachedPaper(ToolExecutionContext context, string id, string address, ManagedWebDocumentAttachment attachedPaper)
+    {
+        logger.LogInformation("The chat holds this paper already, so it is not read again. ToolCallId={ToolCallId}", context.ToolCallId);
+        return new()
+        {
+            JsonContent = new JsonObject
+            {
+                [PublicationJson.ID_FIELD] = id,
+                ["title"] = attachedPaper.Title,
+                ["url"] = address,
+                ["file_name"] = attachedPaper.FileName,
+                [PaperReading.ATTACHED_FIELD] = true,
+                ["note"] = "The whole text of this paper is attached to a message of the user in this conversation, as the file named here, so AI Studio did not read it again. Use the text there.",
+            },
+            Sources = [new Source(attachedPaper.Title, address, SourceOrigin.TOOL)],
+        };
     }
 
     private static string NoRoomMessage() => TB("The context window of the current AI model is nearly full, so AI Studio did not read the paper. A new chat has room for it.");

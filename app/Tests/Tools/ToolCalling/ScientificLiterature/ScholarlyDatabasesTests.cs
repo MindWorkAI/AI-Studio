@@ -68,6 +68,22 @@ public sealed class ScholarlyDatabasesTests
         Assert.That(this.databases.Validate(Settings(ScholarlyDatabases.MAX_RESULTS_SETTING, value)) is null, Is.EqualTo(isValid));
     }
 
+    [TestCase(null, false, true)]
+    [TestCase("OFF", false, true)]
+    [TestCase("ON", true, true)]
+    [TestCase("YES", false, false)]
+    public void PapersAreAttachedOnlyWhenSomebodyWantsThat(string? value, bool isAttached, bool isValid)
+    {
+        var settings = value is null ? NO_SETTINGS : Settings(ScholarlyDatabases.ATTACH_PAPERS_SETTING, value);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ScholarlyDatabases.AttachesPapers(settings), Is.EqualTo(isAttached));
+            Assert.That(this.databases.Validate(settings) is null, Is.EqualTo(isValid));
+            Assert.That(this.databases.GetDefaultValue(ScholarlyDatabases.ATTACH_PAPERS_SETTING), Is.EqualTo("OFF"));
+        }
+    }
+
     [Test]
     public void ASearchReturnsNoMoreThanALaterMessageCanName()
     {
@@ -81,7 +97,7 @@ public sealed class ScholarlyDatabasesTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(schema.Properties.Keys, Is.EquivalentTo(new[] { ScholarlyDatabases.MAX_RESULTS_SETTING, USE_SETTING }));
+            Assert.That(schema.Properties.Keys, Is.EquivalentTo(new[] { ScholarlyDatabases.MAX_RESULTS_SETTING, ScholarlyDatabases.ATTACH_PAPERS_SETTING, USE_SETTING }));
             Assert.That(schema.Properties[USE_SETTING].Group, Is.EqualTo("paperbase"));
             Assert.That(schema.Properties[ScholarlyDatabases.MAX_RESULTS_SETTING].Group, Is.Empty);
             Assert.That(this.databases.GetGroupLabel("paperbase"), Is.EqualTo("PaperBase"));

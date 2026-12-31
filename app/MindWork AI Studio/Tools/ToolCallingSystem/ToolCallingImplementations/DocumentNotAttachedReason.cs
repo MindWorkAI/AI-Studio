@@ -1,11 +1,11 @@
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 
 /// <summary>
-/// Why Read Web Page did not attach a document it read to the chat, see WebDocumentAttacher.
+/// Why Read Web Page or Read Paper did not attach a document it read to the chat, see WebDocumentAttacher.
 /// </summary>
 /// <remarks>
 /// Only the log names the reason. The model gets the document cut at the limit of the tool, as without attaching, and
-/// learns of a document which does not fit.
+/// learns of a document which does not fit. Read Paper returns a part of the paper then, and tells where to read on.
 /// </remarks>
 public enum DocumentNotAttachedReason
 {

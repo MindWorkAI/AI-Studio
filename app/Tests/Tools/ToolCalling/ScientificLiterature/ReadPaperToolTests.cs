@@ -2,13 +2,10 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.FileParts;
-using AIStudio.Tests.Tools.Web;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
-
-using Microsoft.Extensions.Logging.Abstractions;
 
 using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
 
@@ -274,13 +271,7 @@ public sealed class ReadPaperToolTests
         }
     }
 
-    private IToolImplementation CreateTool()
-    {
-        var cache = new ScholarlyDocumentCache(NullLogger<ScholarlyDocumentCache>.Instance, new ManualClock(), () => ScholarlyDocumentCache.DirectoryIn(this.folder), 1024 * 1024);
-        var library = new PaperLibrary(cache, NullLogger<PaperLibrary>.Instance);
-        var toolSettingsService = new ToolSettingsService(this.files.SettingsManager, this.files.RustService, NullLogger<ToolSettingsService>.Instance);
-        return new ReadPaperTool(new ScholarlyDatabases([this.provider]), library, this.files.SettingsManager, toolSettingsService, this.files.RustService, this.files.ContextWindowRoom, this.files.GuardService, NullLogger<ReadPaperTool>.Instance);
-    }
+    private IToolImplementation CreateTool() => ReadPaperTools.Create(this.files, this.folder, this.provider);
 
     private async Task<ToolExecutionResult> ReadAsync(string arguments, PromptInjectionReportingScope? reportingScope = null, ChatThread? chat = null, int? contextWindowTokens = null)
     {
@@ -290,20 +281,12 @@ public sealed class ReadPaperToolTests
             Definition = tool.GetDefinition(),
             ChatThread = chat ?? new ChatThread(),
             Provider = new NoProvider(),
-            ProviderSettings = contextWindowTokens is null ? AIStudio.Settings.Provider.NONE : KnownWindow(contextWindowTokens.Value),
+            ProviderSettings = contextWindowTokens is null ? AIStudio.Settings.Provider.NONE : ReadPaperTools.KnownWindow(contextWindowTokens.Value),
             SettingsManager = this.files.SettingsManager,
             SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
             PromptInjectionScope = reportingScope,
         });
     }
-
-    private static AIStudio.Settings.Provider KnownWindow(int contextWindowTokens) => AIStudio.Settings.Provider.NONE with
-    {
-        UsedLLMProvider = LLMProviders.SELF_HOSTED,
-        IsSelfHosted = true,
-        Model = new Model("model-of-a-test", "Model of a test"),
-        CapabilityOverrides = new() { ContextWindowTokens = contextWindowTokens },
-    };
 
     private static string Unix(string text) => text.ReplaceLineEndings("\n");
 }
