@@ -29167,17 +29167,41 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI count the mails in your mailboxes, e.g., the unread ones or those in a project folder.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T658629658::INFORMAL"] = "Lets the AI count the mails in your mailboxes, e.g., the unread ones or those in a project folder."
 
--- Lets the AI search, read, and count the mails in your mailboxes, including their attachments.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1374500312"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments."
+-- Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T1034987493"] = "Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there."
 
--- Lets the AI search, read, and count the mails in your mailboxes, including their attachments.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1374500312::INFORMAL"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments."
+-- Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T1034987493::INFORMAL"] = "Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there."
+
+-- The AI asks for page {0} of the folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T153080195"] = "The AI asks for page {0} of the folders."
+
+-- The AI wants to list folders of the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T2448576929"] = "The AI wants to list folders of the mailbox '{0}'."
+
+-- No mailbox can be read in this chat right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T3744431780"] = "No mailbox can be read in this chat right now."
+
+-- List Mail Folders
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T503708969"] = "List Mail Folders"
+
+-- The AI wants to list folders of the mailboxes {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T532249253"] = "The AI wants to list folders of the mailboxes {0}."
+
+-- The path of each folder has to contain all words of '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T604178289"] = "The path of each folder has to contain all words of '{0}'."
 
 -- Per mailbox
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2052634228"] = "Per mailbox"
 
 -- Mailboxes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2067506811"] = "Mailboxes"
+
+-- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders."
+
+-- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489::INFORMAL"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders."
 
 -- Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition; the higher one counts.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T4209126027"] = "Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition; the higher one counts."
