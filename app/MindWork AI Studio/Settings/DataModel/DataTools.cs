@@ -120,8 +120,8 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
     /// </summary>
     /// <remarks>
     /// When the ID of a collection and those of its tools carry different levels, the highest one
-    /// applies, see SettingsManager.GetMinimumProviderConfidenceResolution. A level below that of a collection which
-    /// this one is protected along with has no effect, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
+    /// applies, see SettingsManager.GetMinimumProviderConfidenceResolution. An entry for a collection which is
+    /// protected along with another one has no effect, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
     /// </remarks>
     public Dictionary<string, string> MinimumProviderConfidenceByToolId { get; set; } = ManagedConfiguration.Register(
         configSelection,

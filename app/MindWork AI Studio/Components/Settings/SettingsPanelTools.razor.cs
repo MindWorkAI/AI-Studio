@@ -161,11 +161,10 @@ public partial class SettingsPanelTools : SettingsPanelBase
     // Every provider has at least UNTRUSTED, so that minimum would keep out no provider, just as no minimum,
     // while it reads as if it kept out the untrusted ones. Where each source sets its own level, the first
     // entry of the menu restores that, and a level at or below the default of the tool would change nothing
-    // but the label, so only stricter ones are offered. The same goes for a level below that of a collection
-    // which this one is protected along with, see ToolCatalogItem.LowestMinimumProviderConfidence:
+    // but the label, so only stricter ones are offered:
     //
     private static IEnumerable<ConfidenceLevel> GetSelectableConfidenceLevels(ToolCatalogItem item) =>
-        Enum.GetValues<ConfidenceLevel>().OrderBy(x => x).Where(x => x is not (ConfidenceLevel.UNKNOWN or ConfidenceLevel.UNTRUSTED) && x >= item.LowestMinimumProviderConfidence && (item.PerSourceConfidence is null || x > item.DefaultMinimumProviderConfidence));
+        Enum.GetValues<ConfidenceLevel>().OrderBy(x => x).Where(x => x is not (ConfidenceLevel.UNKNOWN or ConfidenceLevel.UNTRUSTED) && (item.PerSourceConfidence is null || x > item.DefaultMinimumProviderConfidence));
 
     private string GetCurrentConfidenceLevelName(ToolCatalogItem item) => item is { IsConfidenceSetPerSource: true, PerSourceConfidence: { } perSourceConfidence }
         ? perSourceConfidence.Name
@@ -182,8 +181,16 @@ public partial class SettingsPanelTools : SettingsPanelBase
         ? string.Empty
         : $"background-color: {GetMinimumProviderConfidence(item).GetBackgroundColor(this.SettingsManager)};";
 
-    private bool IsToolConfidenceManaged() =>
-        ManagedConfiguration.TryGet(x => x.Tools, x => x.MinimumProviderConfidenceByToolId, out var meta) && meta.IsLocked;
+    private bool IsConfidenceMenuLocked(ToolCatalogItem item) => item.ConfidenceTakenOverFrom is not null
+        || ManagedConfiguration.TryGet(x => x.Tools, x => x.MinimumProviderConfidenceByToolId, out var meta) && meta.IsLocked;
+
+    private string? GetConfidenceTooltip(ToolCatalogItem item)
+    {
+        if (item.ConfidenceTakenOverFrom is { } otherName)
+            return string.Format(this.T("This tool always takes over the level of '{0}'."), otherName);
+
+        return item.IsConfidenceSetPerSource ? item.PerSourceConfidence?.Explanation : null;
+    }
 
     // The catalog already carries the resolved level, so there is nothing to look up again:
     private static ConfidenceLevel GetMinimumProviderConfidence(ToolCatalogItem item) => item.MinimumProviderConfidence;

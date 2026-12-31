@@ -1,4 +1,3 @@
-using AIStudio.Provider;
 using AIStudio.Tools.PluginSystem;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
@@ -10,8 +9,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxCha
 /// They are a collection of their own, since letting an AI read mails does not mean letting it change them. So the
 /// mailbox collection never brings this one along. The other way round it does, because without a search, the model
 /// knows no mail it could change, see ToolSelectionRules.COMPANION_TOOL_IDS. An organization which switches the mailbox
-/// collection off switches this one off as well, and this one never asks for less provider confidence than that one, see
-/// ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG. Only the mailboxes which the provider may read can be changed.
+/// collection off switches this one off as well, and this one always takes over the provider confidence of that one, so it
+/// declares none itself, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG. Only the mailboxes which the provider may
+/// read can be changed.
 /// </remarks>
 public sealed class MailboxChangeToolCollection : IToolCollection
 {
@@ -23,7 +23,6 @@ public sealed class MailboxChangeToolCollection : IToolCollection
     {
         Id = ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID,
         ToolIds = [ToolSelectionRules.MARK_MAILS_TOOL_ID, ToolSelectionRules.MOVE_MAILS_TOOL_ID],
-        MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
         DescriptionForLLM = "Mark mails in the mailboxes of the user as read, unread, or flagged, and move them into other folders. The user confirms the changes and can undo them.",
         SystemPromptInstructions = """
                                    These tools change real mails on the mail server of the user.

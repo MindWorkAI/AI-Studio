@@ -79,15 +79,15 @@ public static class ToolSelectionRules
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
-    /// The collections which are protected at least as well as another one, by their own ID.
+    /// The collections which are protected along with another one, by their own ID.
     /// </summary>
     /// <remarks>
     /// Whoever keeps the AI out of the mailboxes means changing them as well. Mark Mails and Move Mails pick their mails
     /// by conditions, so they would work without Search Mails, and a configuration written before they existed names only
-    /// the mailboxes. Hence an organization which switches the mailboxes off switches changing them off, too, and the
-    /// provider confidence the mailboxes need is the least which changing them needs. The other way round, the AI may
-    /// read mails which it must not change. Unlike COMPANION_TOOL_IDS, this is not about what a tool needs: Create Table
-    /// goes on without the Mathematics tools.
+    /// the mailboxes. Hence an organization which switches the mailboxes off switches changing them off, too, and changing
+    /// them always needs the provider confidence which reading them needs: one setting for both, so the two cannot drift
+    /// apart. The other way round, an organization may switch off changing the mailboxes alone. Unlike COMPANION_TOOL_IDS,
+    /// this is not about what a tool needs: Create Table goes on without the Mathematics tools.
     /// </remarks>
     public static readonly FrozenDictionary<string, string> COLLECTIONS_PROTECTED_ALONG = new Dictionary<string, string>(StringComparer.Ordinal)
     {

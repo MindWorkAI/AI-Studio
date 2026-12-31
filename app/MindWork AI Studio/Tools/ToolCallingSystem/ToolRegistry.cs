@@ -592,7 +592,8 @@ public sealed class ToolRegistry
 
     /// <summary>
     /// The provider confidence a tool needs: the minimum of its collection, unless the user or an
-    /// administrator raised or lowered it, and never less than a collection needs which it is protected along with.
+    /// administrator raised or lowered it. A collection which is protected along with another one needs what that one
+    /// needs, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
     /// </summary>
     /// <remarks>
     /// This is the place that knows both halves — the collection's own minimum and the stored
@@ -608,37 +609,35 @@ public sealed class ToolRegistry
     /// </summary>
     /// <remarks>
     /// Whatever tool of a collection the level is chosen for, it is stored for the collection, so
-    /// all of its tools need the same level afterward.
+    /// all of its tools need the same level afterward. The same goes for a collection which is protected
+    /// along with another one: the level is stored for that one, and both need it.
     /// </remarks>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
     /// <param name="confidenceLevel">The level the user chose. Choosing the collection's own minimum removes the override.</param>
     public void SetMinimumProviderConfidence(string toolOrCollectionId, ConfidenceLevel confidenceLevel)
     {
         var snapshot = this.currentSnapshot;
-        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        var collectionId = GetConfidenceCollectionId(snapshot, toolOrCollectionId);
         this.settingsManager.SetMinimumProviderConfidence(snapshot.GetSettingsIds(collectionId), confidenceLevel, snapshot.GetDefaultMinimumProviderConfidence(collectionId));
     }
 
     private SettingsManager.ToolMinimumProviderConfidenceResolution GetMinimumProviderConfidenceResolution(ToolRegistrySnapshot snapshot, string toolOrCollectionId)
     {
-        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
-        var ownResolution = this.settingsManager.GetMinimumProviderConfidenceResolution(snapshot.GetSettingsIds(collectionId), snapshot.GetDefaultMinimumProviderConfidence(collectionId));
-        if (!ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.TryGetValue(collectionId, out var otherCollectionId))
-            return ownResolution;
-
-        var otherResolution = this.GetMinimumProviderConfidenceResolution(snapshot, otherCollectionId);
-        return otherResolution.ConfidenceLevel > ownResolution.ConfidenceLevel ? otherResolution with { Source = $"{otherResolution.Source} of '{otherCollectionId}'" } : ownResolution;
+        var collectionId = GetConfidenceCollectionId(snapshot, toolOrCollectionId);
+        return this.settingsManager.GetMinimumProviderConfidenceResolution(snapshot.GetSettingsIds(collectionId), snapshot.GetDefaultMinimumProviderConfidence(collectionId));
     }
 
     /// <summary>
-    /// The least provider confidence which somebody may choose for a collection.
+    /// The collection whose provider confidence a tool needs: its own, or the one which that is protected along with.
     /// </summary>
     /// <param name="snapshot">The state of the registry which knows the tools of the collections.</param>
-    /// <param name="collectionId">The ID of the collection.</param>
-    /// <returns>What the collection needs which this one is protected along with, or NONE.</returns>
-    private ConfidenceLevel GetLowestMinimumProviderConfidence(ToolRegistrySnapshot snapshot, string collectionId) => ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.TryGetValue(collectionId, out var otherCollectionId)
-        ? this.GetMinimumProviderConfidenceResolution(snapshot, otherCollectionId).ConfidenceLevel
-        : ConfidenceLevel.NONE;
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    /// <returns>The ID of the collection, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.</returns>
+    private static string GetConfidenceCollectionId(ToolRegistrySnapshot snapshot, string toolOrCollectionId)
+    {
+        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        return ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.GetValueOrDefault(collectionId, collectionId);
+    }
 
     /// <summary>
     /// Whether the calls of the collection of a tool require confirmation, and who decided it.
@@ -1005,6 +1004,7 @@ public sealed class ToolRegistry
             tools = declaredCollection.Definition.ToolIds.Join(tools, toolId => toolId, tool => tool.Definition.Id, (_, tool) => tool).ToList();
 
         var firstTool = tools[0];
+        var confidenceCollectionId = GetConfidenceCollectionId(snapshot, collectionId);
         return new()
         {
             Id = collectionId,
@@ -1016,8 +1016,8 @@ public sealed class ToolRegistry
             ConfigurationState = tools.FirstOrDefault(tool => !tool.ConfigurationState.IsConfigured)?.ConfigurationState ?? new() { IsConfigured = true },
             SwitchOffReason = this.GetSwitchOffReason(snapshot, collectionId),
             MinimumProviderConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, collectionId).ConfidenceLevel,
-            DefaultMinimumProviderConfidence = snapshot.GetDefaultMinimumProviderConfidence(collectionId),
-            LowestMinimumProviderConfidence = this.GetLowestMinimumProviderConfidence(snapshot, collectionId),
+            DefaultMinimumProviderConfidence = snapshot.GetDefaultMinimumProviderConfidence(confidenceCollectionId),
+            ConfidenceTakenOverFrom = confidenceCollectionId == collectionId ? null : snapshot.CollectionsById.GetValueOrDefault(confidenceCollectionId)?.Collection.GetDisplayName() ?? confidenceCollectionId,
             PerSourceConfidence = declaredCollection is null ? firstTool.Implementation.GetPerSourceConfidence() : null,
             ApprovalNeed = this.ResolveApprovalNeed(snapshot, collectionId, this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId),
             MayRequireApproval = tools.Any(tool => ToolApprovalRules.MayRequireApproval(approvalPolicy, tool.Definition.Id, tool.Implementation)),

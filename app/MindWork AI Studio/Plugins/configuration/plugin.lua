@@ -2149,17 +2149,17 @@ CONFIG["SETTINGS"] = {}
 -- collections.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
 -- ask_about_attached_image, create_table
--- Collection IDs include: mailboxes, mailbox_changes, mathematics, files, create_files,
--- scientific_literature
+-- Collection IDs include: mailboxes, mathematics, files, create_files, scientific_literature
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
 -- semantic_search = NONE, ask_about_attached_image = NONE, create_table = MEDIUM,
--- mailboxes = MEDIUM, mailbox_changes = MEDIUM, mathematics = NONE, files = MEDIUM,
--- create_files = MEDIUM, scientific_literature = VERY_LOW
--- mailboxes and mailbox_changes offer a provider only the mailboxes whose own confidence level it
--- meets. Their minimum applies to all mailboxes in addition. Its default is MEDIUM for the same
--- reason as that of files, see below. mailbox_changes never needs less than mailboxes: a lower level
--- has no effect, a higher one does.
+-- mailboxes = MEDIUM, mathematics = NONE, files = MEDIUM, create_files = MEDIUM,
+-- scientific_literature = VERY_LOW
+-- mailboxes offers a provider only the mailboxes whose own confidence level it meets. The minimum
+-- applies to all mailboxes in addition. Its default is MEDIUM for the same reason as that of files,
+-- see below. mailbox_changes always takes over the minimum of mailboxes, so an entry of its own has
+-- no effect. To keep the AI from changing mailboxes which it may read, name mailbox_changes in
+-- DataTools.DisabledToolIds, see above.
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
@@ -2182,7 +2182,6 @@ CONFIG["SETTINGS"] = {}
 --     ["ask_about_attached_image"] = "NONE",
 --     ["create_table"] = "MEDIUM",
 --     ["mailboxes"] = "MEDIUM",
---     ["mailbox_changes"] = "MEDIUM",
 --     ["mathematics"] = "NONE",
 --     ["files"] = "MEDIUM",
 --     ["create_files"] = "MEDIUM",

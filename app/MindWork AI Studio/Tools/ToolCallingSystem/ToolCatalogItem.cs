@@ -62,12 +62,13 @@ public sealed class ToolCatalogItem
     public ConfidenceLevel DefaultMinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 
     /// <summary>
-    /// The least the user may choose as the minimum, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
+    /// The name of the collection whose minimum this one always takes over, or null when it has one of its own.
     /// </summary>
     /// <remarks>
-    /// A lower level would change nothing, so the settings do not offer it. NONE when any level may be chosen.
+    /// Then nobody chooses a level for this collection, neither the user nor the organization, see
+    /// ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
     /// </remarks>
-    public ConfidenceLevel LowestMinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
+    public string? ConfidenceTakenOverFrom { get; init; }
 
     /// <summary>
     /// Whether each source of the content sets the provider confidence it needs, see IToolImplementation.GetPerSourceConfidence.
