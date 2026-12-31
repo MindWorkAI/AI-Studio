@@ -19,6 +19,9 @@ public static class ToolSelectionRules
     public const string READ_MAIL_TOOL_ID = "read_mail";
     public const string COUNT_MAILS_TOOL_ID = "count_mails";
     public const string MAILBOXES_COLLECTION_ID = "mailboxes";
+    public const string MARK_MAILS_TOOL_ID = "mark_mails";
+    public const string MOVE_MAILS_TOOL_ID = "move_mails";
+    public const string MAILBOX_CHANGES_COLLECTION_ID = "mailbox_changes";
     public const string CALCULATE_TOOL_ID = "calculate";
     public const string COMPUTE_SYMBOLICALLY_TOOL_ID = "compute_symbolically";
     public const string LINEAR_ALGEBRA_TOOL_ID = "linear_algebra";
@@ -63,6 +66,7 @@ public static class ToolSelectionRules
     /// <remarks>
     /// Search Confluence only finds pages, which Read Web Page opens. Create Table writes the numbers of a table, which
     /// a model gets wrong when it works them out in its head, so the Mathematics tools come along to compute them. The
+    /// tools which change mails need Search Mails, without which the model knows no mail. The
     /// collection of the other tool is selected as a whole. No tool brings one along which brings yet another one, see
     /// ToolRegistry.NormalizeSelection.
     /// </remarks>
@@ -70,6 +74,8 @@ public static class ToolSelectionRules
     {
         [SEARCH_CONFLUENCE_TOOL_ID] = READ_WEB_PAGE_TOOL_ID,
         [CREATE_TABLE_TOOL_ID] = CALCULATE_TOOL_ID,
+        [MARK_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
+        [MOVE_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>

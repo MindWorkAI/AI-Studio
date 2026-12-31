@@ -227,6 +227,9 @@ public static class AppIcons
     /// <summary>Marks the changelog of AI Studio.</summary>
     public const string CHANGELOG = LucideIcons.FILE_CLOCK;
 
+    /// <summary>Marks the tools which change mails in the user's mailboxes.</summary>
+    public const string CHANGE_MAILBOXES = LucideIcons.MAIL_CHECK;
+
     /// <summary>Marks a chat, such as the chat page or a chat in a workspace.</summary>
     public const string CHAT = LucideIcons.MESSAGE_SQUARE_TEXT;
 
@@ -800,6 +803,9 @@ public static class AppIcons
     /// <summary>Lets you pick items by hand, such as the available data sources.</summary>
     public const string MANUAL_SELECTION = LucideIcons.MOUSE_POINTER_CLICK;
 
+    /// <summary>Marks the tool which marks mails as read or flagged.</summary>
+    public const string MARK_MAILS = LucideIcons.FLAG;
+
     /// <summary>Marks the mathematics tools, such as the calculator.</summary>
     public const string MATHEMATICS = LucideIcons.CALCULATOR;
 
@@ -829,6 +835,9 @@ public static class AppIcons
 
     /// <summary>Marks the motivation behind AI Studio on the information page.</summary>
     public const string MOTIVATION = LucideIcons.LIGHTBULB;
+
+    /// <summary>Marks the tool which moves mails into another folder.</summary>
+    public const string MOVE_MAILS = LucideIcons.FOLDER_INPUT;
 
     /// <summary>Moves a chat into a workspace.</summary>
     public const string MOVE_TO_WORKSPACE = LucideIcons.FOLDER_INPUT;

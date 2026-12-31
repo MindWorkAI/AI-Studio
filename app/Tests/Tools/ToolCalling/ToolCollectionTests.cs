@@ -3,6 +3,7 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
@@ -214,6 +215,27 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
             Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID }));
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW), "Each mailbox asks for its own level, and none may ask for less.");
             Assert.That(new MailboxToolCollection().GetPerSourceConfidence().Name, Is.EqualTo("Per mailbox"), "The tool settings name the mailboxes rather than a level which says nothing about who reads them.");
+        }
+    }
+
+    [Test]
+    public void TheToolsWhichChangeMailboxesFormACollectionOfTheirOwn()
+    {
+        var definition = new MailboxChangeToolCollection().GetDefinition();
+        var markMails = new MarkMailsTool(null!, null!, null!, NullLogger<MarkMailsTool>.Instance);
+        var moveMails = new MoveMailsTool(null!, null!, null!, NullLogger<MoveMailsTool>.Instance);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), "Letting an AI read mails does not mean letting it change them.");
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.MARK_MAILS_TOOL_ID, ToolSelectionRules.MOVE_MAILS_TOOL_ID }));
+            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW), "Each mailbox asks for its own level, and none may ask for less.");
+            foreach (var tool in new IToolImplementation[] { markMails, moveMails })
+            {
+                Assert.That(tool.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS), "No setting alone lets an AI change mails, but the user can undo every change.");
+                Assert.That(tool.OutboundData, Is.EqualTo(ToolOutboundData.CONFIGURED_SERVICE));
+                Assert.That(tool.GetDefinition().VisibleIn.AllowedComponents, Is.EqualTo(new[] { AIStudio.Tools.Components.CHAT }), "Only a chat lets the user undo a change.");
+            }
         }
     }
 

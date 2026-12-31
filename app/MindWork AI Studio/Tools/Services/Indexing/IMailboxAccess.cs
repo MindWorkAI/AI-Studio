@@ -48,6 +48,13 @@ public interface IMailboxAccess
     public Task<MailboxLeaseResult<T>> ChangeMailboxAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken);
 
     /// <summary>
+    /// When the index of a mailbox last held everything the server had.
+    /// </summary>
+    /// <param name="mailboxId">The id of the mailbox.</param>
+    /// <returns>The time, or null when nobody knows it.</returns>
+    public DateTimeOffset? GetLastSyncUtc(string mailboxId);
+
+    /// <summary>
     /// Asks for a sync of a mailbox, without waiting for it.
     /// </summary>
     /// <param name="mailboxId">The id of the mailbox.</param>

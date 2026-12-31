@@ -39,6 +39,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationRes
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
@@ -238,6 +239,9 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, ReadMailTool>();
         builder.Services.AddSingleton<IToolImplementation, CountMailsTool>();
         builder.Services.AddSingleton<IToolCollection, MailboxToolCollection>();
+        builder.Services.AddSingleton<IToolImplementation, MarkMailsTool>();
+        builder.Services.AddSingleton<IToolImplementation, MoveMailsTool>();
+        builder.Services.AddSingleton<IToolCollection, MailboxChangeToolCollection>();
         builder.Services.AddSingleton<MathComputationService>();
         builder.Services.AddSingleton<IToolImplementation, CalculateTool>();
         builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();

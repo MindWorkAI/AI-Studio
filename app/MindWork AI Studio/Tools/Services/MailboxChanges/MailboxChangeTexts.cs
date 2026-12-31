@@ -51,12 +51,22 @@ internal static class MailboxChangeTexts
     }
 
     /// <summary>
+    /// How far a change has got.
+    /// </summary>
+    /// <param name="progress">The progress.</param>
+    public static string DescribeProgress(MailboxChangeProgress progress) => progress switch
+    {
+        { IsWaiting: true } => DescribeWaiting(),
+        _ => string.Format(TB("Changing mails: {0} of {1}"), Number(progress.DoneCount), Number(progress.TotalCount)),
+    };
+
+    /// <summary>
     /// How far undoing a change has got.
     /// </summary>
     /// <param name="progress">The progress.</param>
     public static string DescribeUndoProgress(MailboxChangeProgress progress) => progress switch
     {
-        { IsWaiting: true } => TB("Waiting for the mailbox, which is in use, e.g., for an update of its index."),
+        { IsWaiting: true } => DescribeWaiting(),
         _ => string.Format(TB("Changing back: {0} of {1}"), Number(progress.DoneCount), Number(progress.TotalCount)),
     };
 
@@ -98,7 +108,7 @@ internal static class MailboxChangeTexts
     {
         string?[] sentences =
         [
-            DescribeEarlyEnd(outcome.Status),
+            outcome.Status is MailboxChangeStatus.STOPPED ? TB("Changing the mails back was stopped.") : DescribeFailure(outcome.Status),
             Left(TB("No longer where AI Studio had left them: {0}"), MailChangeResult.NOT_FOUND, MailChangeResult.FOLDER_MISSING, MailChangeResult.OUTSIDE_ROOT),
             Left(TB("Not changed by the mail server: {0}"), MailChangeResult.FOLDER_READ_ONLY, MailChangeResult.REFUSED),
             Left(TB("Copied back, but also left in the other folder by the mail server: {0}"), MailChangeResult.COPIED_ONLY),
@@ -112,10 +122,14 @@ internal static class MailboxChangeTexts
         string? Left(string text, params MailChangeResult[] results) => results.Sum(outcome.Count) is > 0 and var count ? string.Format(text, Number(count)) : null;
     }
 
-    private static string? DescribeEarlyEnd(MailboxChangeStatus status) => status switch
+    /// <summary>
+    /// What kept a change from its end.
+    /// </summary>
+    /// <param name="status">How the change ended.</param>
+    /// <returns>The reason, or null when nothing went wrong.</returns>
+    public static string? DescribeFailure(MailboxChangeStatus status) => status switch
     {
-        MailboxChangeStatus.DONE => null,
-        MailboxChangeStatus.STOPPED => TB("Changing the mails back was stopped."),
+        MailboxChangeStatus.DONE or MailboxChangeStatus.STOPPED => null,
         MailboxChangeStatus.BUSY => TB("The mailbox was in use for too long, e.g., for an update of its index or for a backup."),
         MailboxChangeStatus.NOT_UNDOABLE => TB("AI Studio could not note what it was about to do, so it did nothing."),
         MailboxChangeStatus.SERVER_NOT_ALLOWED => TB("The organization does not allow the mail server of this mailbox."),
@@ -123,9 +137,12 @@ internal static class MailboxChangeTexts
         MailboxChangeStatus.PASSWORD_UNREADABLE => TB("The password of the mailbox could not be read from the operating system."),
         MailboxChangeStatus.CONNECTION_FAILED => TB("The connection to the mail server failed."),
         MailboxChangeStatus.MOVING_NOT_SUPPORTED => TB("The mail server cannot move single mails safely."),
+        MailboxChangeStatus.TARGET_NOT_AVAILABLE => TB("The mails cannot be moved into this folder, e.g., because it no longer exists on the mail server."),
         MailboxChangeStatus.SERVER_REFUSED => TB("The mail server reported an error, e.g., because the mailbox is full."),
         _ => TB("The mailbox or its index cannot be reached right now."),
     };
+
+    private static string DescribeWaiting() => TB("Waiting for the mailbox, which is in use, e.g., for an update of its index.");
 
     private static string Number(int number) => number.ToString("N0", I18N.I.Culture);
 }

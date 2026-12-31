@@ -24,7 +24,7 @@ public sealed class MailboxToolCollection : IToolCollection
         Id = ToolSelectionRules.MAILBOXES_COLLECTION_ID,
         ToolIds = [ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID],
         MinimumProviderConfidence = ConfidenceLevel.VERY_LOW,
-        DescriptionForLLM = "Search, read, and count the mails in the mailboxes of the user, including their attachments. AI Studio keeps the mailboxes in a local index; nothing in a mailbox changes.",
+        DescriptionForLLM = "Search, read, and count the mails in the mailboxes of the user, including their attachments. These tools only read: they work with a local index of the mailboxes, and change nothing in them.",
     };
 
     public string Icon => AppIcons.MAILBOX;

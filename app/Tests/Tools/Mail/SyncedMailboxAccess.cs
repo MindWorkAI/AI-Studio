@@ -40,6 +40,8 @@ internal sealed class SyncedMailboxAccess(MailboxSync sync) : IMailboxAccess
         return this.Refusal is { } refusal ? new(refusal) : await sync.ChangeAsync(changeAsync, waitLimit, stopToken);
     }
 
+    public DateTimeOffset? GetLastSyncUtc(string mailboxId) => null;
+
     public Task<bool> RequestMailboxSyncAsync(string mailboxId)
     {
         this.RequestedSyncs += this.AllowsSync ? 1 : 0;

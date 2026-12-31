@@ -2105,13 +2105,15 @@ CONFIG["SETTINGS"] = {}
 -- whole collection or sets its confidence, and of several levels set for a collection and its
 -- tools, the highest applies.
 -- Collection IDs include: mailboxes (search_mails, read_mail, and count_mails; while the mailbox
--- preview is enabled), mathematics (calculate, compute_symbolically, and linear_algebra), files
--- (find_files, get_file_outline, search_in_file, read_file, read_image, and transcribe_media),
--- create_files (write_file and create_document), scientific_literature (search_literature and
--- read_paper; while the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)
--- Two tools bring others along wherever somebody selects them: search_confluence brings
--- read_web_page, which opens the pages found, and create_table brings mathematics, which computes
--- the numbers of a table. They work without them as well, e.g., when you disable mathematics.
+-- preview is enabled), mailbox_changes (mark_mails and move_mails; under the same condition),
+-- mathematics (calculate, compute_symbolically, and linear_algebra), files (find_files,
+-- get_file_outline, search_in_file, read_file, read_image, and transcribe_media), create_files
+-- (write_file and create_document), scientific_literature (search_literature and read_paper; while
+-- the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)
+-- Some tools bring others along wherever somebody selects them: search_confluence brings
+-- read_web_page, which opens the pages found, create_table brings mathematics, which computes the
+-- numbers of a table, and mailbox_changes brings mailboxes, which finds the mails to change. They
+-- work without them as well, e.g., when you disable mathematics.
 
 -- Disable individual tools or tool collections by their stable ID. The default is an empty set.
 -- Unknown IDs are safely ignored and can be deployed before a future tool is installed.
@@ -2134,6 +2136,8 @@ CONFIG["SETTINGS"] = {}
 -- show_result lets the model show such a long result below its answer again when somebody asks for it.
 -- Nobody selects it either: it offers itself under the same conditions as read_result. Disabling it
 -- changes nothing about the results below the answers which calculated them.
+-- Disable mailbox_changes when the AI may read the mailboxes of your users, but must not mark or
+-- move any mails there. Naming mailboxes alone does not switch it off.
 -- Disable both create_files and create_table when the AI must not write any files onto the computers
 -- of your users. They can still export answers themselves.
 -- Users can switch off further tools themselves in the tool settings, e.g., one they never need.
@@ -2144,12 +2148,15 @@ CONFIG["SETTINGS"] = {}
 -- collections.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
 -- ask_about_attached_image, create_table
--- Collection IDs include: mailboxes, mathematics, files, create_files, scientific_literature
+-- Collection IDs include: mailboxes, mailbox_changes, mathematics, files, create_files,
+-- scientific_literature
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
 -- semantic_search = NONE, ask_about_attached_image = NONE, create_table = MEDIUM,
--- mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM, create_files = MEDIUM,
--- scientific_literature = VERY_LOW
+-- mailboxes = VERY_LOW, mailbox_changes = VERY_LOW, mathematics = NONE, files = MEDIUM,
+-- create_files = MEDIUM, scientific_literature = VERY_LOW
+-- mailboxes and mailbox_changes offer a provider only the mailboxes whose own confidence level it
+-- meets, so their minimum is only the lowest level a mailbox may ask for.
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
@@ -2172,6 +2179,7 @@ CONFIG["SETTINGS"] = {}
 --     ["ask_about_attached_image"] = "NONE",
 --     ["create_table"] = "MEDIUM",
 --     ["mailboxes"] = "VERY_LOW",
+--     ["mailbox_changes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
 --     ["files"] = "MEDIUM",
 --     ["create_files"] = "MEDIUM",
@@ -2185,7 +2193,8 @@ CONFIG["SETTINGS"] = {}
 -- you run them yourself.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
 -- ask_about_attached_image, create_table
--- Collection IDs include: mailboxes, mathematics, files, create_files, scientific_literature
+-- Collection IDs include: mailboxes, mailbox_changes, mathematics, files, create_files,
+-- scientific_literature
 -- Allowed values are: REQUIRED, NOT_REQUIRED
 -- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, scientific_literature = REQUIRED,
 -- every other tool = NOT_REQUIRED
@@ -2193,8 +2202,8 @@ CONFIG["SETTINGS"] = {}
 -- or one a search returned, since such an address carries nothing the AI chose. The same goes for
 -- read_paper and the address of a paper.
 -- Tools which delete or change something may ask for every call, whatever is set here, and
--- create_table and the tools of files and create_files ask before every call on the computer of the
--- user, whatever is set here.
+-- create_table and the tools of files, create_files, and mailbox_changes ask before every call,
+-- whatever is set here.
 -- You decide only the tools you name: users decide the others themselves, in the settings of
 -- each tool. Without AllowUserOverride, users cannot change the tools you name.
 -- CONFIG["SETTINGS"]["DataTools.ToolApprovalByToolId"] = {

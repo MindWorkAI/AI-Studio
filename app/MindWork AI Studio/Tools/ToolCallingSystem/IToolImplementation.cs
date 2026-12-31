@@ -178,7 +178,8 @@ public interface IToolImplementation
     /// <remarks>
     /// BY_MODE for most tools: the user and the organization decide how much they are asked. A tool which acts in a
     /// way nobody should allow by a setting alone asks in every mode: a search of the computer of the user, say, with
-    /// ALWAYS, and a tool which only ever changes or deletes something with EVERY_CALL. Neither the user nor the
+    /// ALWAYS, and a tool which only ever changes or deletes something with EVERY_CALL. ALWAYS is enough for such a
+    /// tool, too, when the user can undo each of its changes in the app, as with Mark Mails. Neither the user nor the
     /// organization can switch that off. A tool whose calls differ, such as one which creates files and may also
     /// overwrite one, says ALWAYS here and raises the single call, see GetCallApprovalRequirementAsync. See
     /// ToolApprovalRequirement and ToolApprovalRules.

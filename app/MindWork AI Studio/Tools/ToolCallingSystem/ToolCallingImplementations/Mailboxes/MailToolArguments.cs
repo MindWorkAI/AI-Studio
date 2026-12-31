@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 
+using AIStudio.Chat;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Databases.IndexStore;
 using AIStudio.Tools.Mail;
@@ -43,7 +44,12 @@ internal static class MailToolArguments
     /// <summary>
     /// How long the path of a folder may be. Servers allow deep hierarchies, but rarely this deep.
     /// </summary>
-    private const int MAX_FOLDER_CHARACTERS = 500;
+    public const int MAX_FOLDER_CHARACTERS = 500;
+
+    /// <summary>
+    /// How much of a wrong ID a refusal repeats.
+    /// </summary>
+    private const int MAX_ID_ECHO_LENGTH = 40;
 
     private static readonly string[] IMPORTANCE_VALUES = ["low", "normal", "high"];
 
@@ -60,6 +66,13 @@ internal static class MailToolArguments
         /// <returns>The schema, for further arguments.</returns>
         public ToolParameterSchemaBuilder AddMailConditions(string toolAction, params string[] mailboxIds) => builder
             .OptionalStringArray(MAILBOX_IDS_ARGUMENT, $"Optional IDs of the mailboxes to {toolAction}, out of those listed in the description of this tool. Leave it out to {toolAction} all of them.", mailboxIds)
+            .AddMailConditions();
+
+        /// <summary>
+        /// Adds the conditions alone, for a tool which describes itself in which mailboxes it works.
+        /// </summary>
+        /// <returns>The schema, for further arguments.</returns>
+        public ToolParameterSchemaBuilder AddMailConditions() => builder
             .OptionalString(FROM_ARGUMENT, $"Optional part of the address or the name of the sender, such as 'alice@example.org', 'example.org', or 'Alice'. At most {MAX_ADDRESS_CHARACTERS} characters.")
             .OptionalString(TO_ARGUMENT, $"Optional part of the address or the name of a recipient in To, Cc, or Bcc. At most {MAX_ADDRESS_CHARACTERS} characters.")
             .OptionalString(AFTER_ARGUMENT, "Optional: only mails received at this point in time or later. A date such as 2026-09-01 stands for the beginning of that day in the time zone of the user. A date with a time of day such as 2026-09-01T14:30 is read in that time zone as well, unless it ends with an offset such as +02:00 or with Z.")
@@ -99,6 +112,20 @@ internal static class MailToolArguments
         MailFolderSpecialUse.DRAFTS => SPECIAL_FOLDER_DRAFTS,
         _ => null,
     };
+
+    /// <summary>
+    /// Reads the id of a mail as the index stores it.
+    /// </summary>
+    /// <remarks>
+    /// The index stores the id in lower case, and a model may well write it in upper case.
+    /// </remarks>
+    /// <param name="subject">What has to be an id, beginning the refusal, such as "Argument 'mail_id'".</param>
+    /// <param name="mailId">The id, as the model wrote it.</param>
+    /// <returns>The id.</returns>
+    /// <exception cref="ArgumentException">No mail can have this id, with a message for the model to correct it by.</exception>
+    public static string ParseMailId(string subject, string mailId) => Guid.TryParseExact(mailId, "D", out var parsedMailId)
+        ? parsedMailId.ToString("D")
+        : throw new ArgumentException($"{subject} must be the mail_id of a mail exactly as search_mails shows it, a GUID such as 3f9a1c7e-5b2d-4e8a-b1c6-9d0e7f2a4b58, but was '{mailId.Shorten(MAX_ID_ECHO_LENGTH)}'.");
 
     /// <summary>
     /// Reads which of the offered mailboxes the model asked for.

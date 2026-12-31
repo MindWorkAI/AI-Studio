@@ -55,8 +55,6 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     /// </summary>
     private const int MAX_LISTED_ADDRESSES = 50;
 
-    private const int MAX_ARGUMENT_ECHO_LENGTH = 40;
-
     public string ImplementationKey => ToolSelectionRules.READ_MAIL_TOOL_ID;
 
     public ToolDefinition GetDefinition() => new()
@@ -234,19 +232,11 @@ public sealed class ReadMailTool(SettingsManager settingsManager, MailboxRetriev
     /// <param name="arguments">The arguments the model passed.</param>
     /// <returns>The reading to do.</returns>
     /// <exception cref="ArgumentException">An argument is wrong, with a message for the model to correct it by.</exception>
-    internal static ReadMailRequest ReadRequest(JsonElement arguments)
-    {
-        var mailId = ToolArgumentReader.ReadRequiredString(arguments, MAIL_ID_ARGUMENT);
-        if (!Guid.TryParseExact(mailId, "D", out var parsedMailId))
-            throw new ArgumentException($"Argument '{MAIL_ID_ARGUMENT}' must be the mail_id of a mail exactly as search_mails shows it, a GUID such as 3f9a1c7e-5b2d-4e8a-b1c6-9d0e7f2a4b58, but was '{mailId.Shorten(MAX_ARGUMENT_ECHO_LENGTH)}'.");
-
-        return new(
-            // The index stores the id in lower case, and a model may well write it in upper case:
-            parsedMailId.ToString("D"),
-            ToolArgumentReader.ReadOptionalPositiveInt(arguments, ATTACHMENT_ARGUMENT, "to read the text of the mail"),
-            ToolArgumentReader.ReadOptionalBoolean(arguments, INCLUDE_HEADERS_ARGUMENT, "to read the mail without its complete header block") ?? false,
-            ToolArgumentReader.ReadOptionalPositiveInt(arguments, PAGE_ARGUMENT, "to get the first page") ?? 1);
-    }
+    internal static ReadMailRequest ReadRequest(JsonElement arguments) => new(
+        MailToolArguments.ParseMailId($"Argument '{MAIL_ID_ARGUMENT}'", ToolArgumentReader.ReadRequiredString(arguments, MAIL_ID_ARGUMENT)),
+        ToolArgumentReader.ReadOptionalPositiveInt(arguments, ATTACHMENT_ARGUMENT, "to read the text of the mail"),
+        ToolArgumentReader.ReadOptionalBoolean(arguments, INCLUDE_HEADERS_ARGUMENT, "to read the mail without its complete header block") ?? false,
+        ToolArgumentReader.ReadOptionalPositiveInt(arguments, PAGE_ARGUMENT, "to get the first page") ?? 1);
 
     /// <summary>
     /// The part of the mail to read: its text, or the attachment with the given number.

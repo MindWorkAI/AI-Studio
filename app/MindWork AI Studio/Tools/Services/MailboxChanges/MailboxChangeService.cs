@@ -73,17 +73,16 @@ public sealed partial class MailboxChangeService
 
         var folders = ChangeableMailFolders.FromIndex(await indexStore.GetMailFoldersAsync(mailbox.Id, token), mailbox.RootFolder);
         if (request.Action.TargetFolderPath is { } targetFolderPath && !folders.TakesMails(targetFolderPath))
-            return new(0, 0, 0, 0, false);
+            return new([], new Dictionary<string, MailChangeResult>(StringComparer.Ordinal), 0, false);
 
         var mailIds = request.MailIds.Distinct(StringComparer.Ordinal).ToList();
         var places = await indexStore.GetMailPlacesAsync(mailbox.Id, mailIds, token);
         var plan = MailChangePlan.Create(mailIds, places, request.Action, folders, request.SourceFolderPaths, mailbox.MaxAge.GetReceivedSince(DateTimeOffset.UtcNow));
-        var plannedMails = plan.Steps.SelectMany(step => step.Items).DistinctBy(item => item.MailId, StringComparer.Ordinal).ToList();
+        var unchanged = plan.AlreadyDoneMailIds.Select(mailId => new KeyValuePair<string, MailChangeResult>(mailId, MailChangeResult.ALREADY_DONE)).Concat(plan.Settled).ToDictionary(StringComparer.Ordinal);
         return new(
-            plannedMails.Count - plan.AlreadyDoneMailIds.Count,
-            plan.AlreadyDoneMailIds.Count + plan.Settled.Values.Count(result => result is MailChangeResult.ALREADY_DONE),
-            plan.Settled.Values.Count(result => result is MailChangeResult.OUTSIDE_ROOT),
-            plannedMails.Count(item => item.LeavesIndex),
+            mailIds.Where(mailId => !unchanged.ContainsKey(mailId)).ToList(),
+            unchanged,
+            plan.Steps.SelectMany(step => step.Items).DistinctBy(item => item.MailId, StringComparer.Ordinal).Count(item => item.LeavesIndex),
             true);
     }
 

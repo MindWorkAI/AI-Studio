@@ -36,7 +36,10 @@ public sealed class MailboxChangeServiceTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview, Is.EqualTo(new MailboxChangePreview(202, 0, 0, 0, true)));
+            Assert.That(preview.ChangeableMailIds, Is.EqualTo(mailIds));
+            Assert.That(preview.Unchanged, Is.Empty);
+            Assert.That(preview.LeavingIndexCount, Is.Zero);
+            Assert.That(preview.IsTargetAvailable, Is.True);
             Assert.That(outcome.Status, Is.EqualTo(MailboxChangeStatus.DONE));
             Assert.That(outcome.Count(MailChangeResult.CHANGED), Is.EqualTo(202));
             Assert.That(outcome.IsSyncRequested, Is.False);
@@ -135,7 +138,8 @@ public sealed class MailboxChangeServiceTests
         var moved = await mailbox.ChangeAsync(MailChangeAction.MoveTo("Gesendet"), await mailbox.FindMailsAsync("offer"));
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview.OutsideRootCount, Is.EqualTo(1));
+            Assert.That(preview.ChangeableMailIds, Is.Empty);
+            Assert.That(preview.Count(MailChangeResult.OUTSIDE_ROOT), Is.EqualTo(1));
             Assert.That(marked.Count(MailChangeResult.OUTSIDE_ROOT), Is.EqualTo(1));
             Assert.That(sent.Mails.Single().Flags, Is.Empty);
             Assert.That(moved.Status, Is.EqualTo(MailboxChangeStatus.TARGET_NOT_AVAILABLE));
@@ -405,7 +409,8 @@ public sealed class MailboxChangeServiceTests
         var placesAfterChange = await mailbox.Sync.Store.Client.GetMailPlacesAsync(MailboxSync.MAILBOX_ID, mailIds, TOKEN);
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview, Is.EqualTo(new MailboxChangePreview(2, 0, 0, 1, true)));
+            Assert.That(preview.ChangeableMailIds, Is.EqualTo(mailIds));
+            Assert.That(preview.LeavingIndexCount, Is.EqualTo(1));
             Assert.That(outcome.Count(MailChangeResult.CHANGED), Is.EqualTo(2));
             Assert.That(outcome.LeftIndexCount, Is.EqualTo(1));
             Assert.That(placesAfterChange.Select(mail => mail.MailId), Is.EqualTo(new[] { mailIds[1] }));
