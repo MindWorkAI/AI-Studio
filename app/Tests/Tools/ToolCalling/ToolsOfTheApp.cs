@@ -61,6 +61,7 @@ internal static class ToolsOfTheApp
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
             new LinearAlgebraTool(computationService, null!, null!, NullLogger<LinearAlgebraTool>.Instance),
+            new LookUpFormulaTool(computationService),
             new ReadResultTool(null!),
             new ShowResultTool(),
             new RenderChartTool(),

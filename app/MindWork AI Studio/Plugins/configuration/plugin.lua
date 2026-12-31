@@ -2106,10 +2106,10 @@ CONFIG["SETTINGS"] = {}
 -- tools, the highest applies.
 -- Collection IDs include: mailboxes (search_mails, read_mail, count_mails, and list_mail_folders;
 -- while the mailbox preview is enabled), mailbox_changes (mark_mails and move_mails; under the same
--- condition), mathematics (calculate, compute_symbolically, and linear_algebra), files (find_files,
--- get_file_outline, search_in_file, read_file, read_image, and transcribe_media), create_files
--- (write_file and create_document), scientific_literature (search_literature and read_paper; while
--- the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)
+-- condition), mathematics (calculate, compute_symbolically, linear_algebra, and look_up_formula),
+-- files (find_files, get_file_outline, search_in_file, read_file, read_image, and transcribe_media),
+-- create_files (write_file and create_document), scientific_literature (search_literature and
+-- read_paper; while the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)
 -- Some tools bring others along wherever somebody selects them: search_confluence brings
 -- read_web_page, which opens the pages found, create_table brings mathematics, which computes the
 -- numbers of a table, and mailbox_changes brings mailboxes, which finds the mails to change. The

@@ -17,6 +17,7 @@ public sealed class MathematicsToolTextsTests : ToolRegistryTestBase
     [TestCase(ToolSelectionRules.CALCULATE_TOOL_ID)]
     [TestCase(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID)]
     [TestCase(ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID)]
+    [TestCase(ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID)]
     public void NoToolNamesTheLibrary(string toolId)
     {
         var definition = ToolsOfTheApp.CreateTools(this.SettingsManager, this.CreateToolSettingsService()).Select(tool => tool.GetDefinition()).Single(definition => definition.Id == toolId);

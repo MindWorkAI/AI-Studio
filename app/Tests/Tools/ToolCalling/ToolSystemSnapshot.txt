@@ -270,6 +270,28 @@ Use `find_files` to find files on the computer of the user by their names, e.g.,
 - When `has_more` is true, a further page holds more files. Refine the patterns or the folder before you turn pages.
 - Finding files makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you search for files.
 
+### look_up_formula
+schema version: 1
+implementation key: look_up_formula
+collection: mathematics
+settings owner: look_up_formula
+activation: SELECTION
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[], denied=[]
+function: look_up_formula, strict=True
+function description: Look up formulas in a formula book, e.g., for the net present value or the payment of a loan: the LaTeX, what each variable stands for and in which unit, when the formula holds, how to compute with it, and its sources. The book covers finance (interest, annuities, loans, investments, and depreciation).
+function parameters: {"type":"object","properties":{"query":{"type":"string","description":"A few words in English or German on what the formula is for, e.g., \u0027monthly payment of a loan\u0027, or the IDs of formulas from an earlier result, separated by commas."}},"required":["query"],"additionalProperties":false}
+settings schema: type=object, required=[]
+result filtering: NONE, execution timeout: none
+outbound data: NONE, enforces outbound data restriction: False, approval requirement: BY_MODE
+rule before loading: Look up a formula with `look_up_formula` before you state it or compute with it, even when you know it by heart.
+system prompt instructions:
+Look up a formula with `look_up_formula` before you state it or compute with it, even when you know it by heart. This holds for the areas which the description of the tool names.
+- Compare the description, the `variables`, and the `conditions` with the task before you use a formula, e.g., whether payments are due at the beginning or at the end of a period, and whether a rate is one per year or per month.
+- To compute, put the numbers into `expression` and pass it to the tool which `compute_with` names. Write a sum over a list of values out term by term first, as `written_out_example` shows for three values.
+- When you show a formula, take it from `latex`, explain its variables, and name its `sources` as links in your answer. Never add a source of your own.
+- When the book does not hold a formula, say that it comes from your own knowledge.
+
 ### linear_algebra
 schema version: 1
 implementation key: linear_algebra
@@ -803,44 +825,44 @@ system prompt instructions:
 
 
 ## Definitions per component
-NONE: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-GRAMMAR_SPELLING_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-ICON_FINDER_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-REWRITE_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-PROMPT_OPTIMIZER_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-TRANSLATION_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AGENDA_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-CODING_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-TEXT_SUMMARIZER_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-SWOT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-EMAIL_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-LEGAL_CHECK_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-SYNONYMS_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-MY_TASKS_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-JOB_POSTING_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-BIAS_DAY_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-ERI_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-DOCUMENT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-SLIDE_BUILDER_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-META_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-I18N_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-CHAT: ask_about_attached_image, calculate, render_chart, compute_symbolically, count_mails, create_document, create_table, describe_document_template, get_file_outline, find_files, linear_algebra, list_mail_folders, mark_mails, move_mails, read_file, read_image, read_mail, read_paper, read_result, read_web_page, search_confluence, search_in_file, search_literature, search_mails, semantic_search, show_result, transcribe_media, web_search, write_file
-DYNAMIC_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-WRITER: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-APP_SETTINGS: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_TEXT_CONTENT_CLEANER: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_DATA_SOURCE_SELECTION: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_RETRIEVAL_CONTEXT_VALIDATION: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_ASSISTANT_PLUGIN_AUDIT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-LOG_VIEWER_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-VISUAL_BRIEFING_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-BATCH_PROCESSING_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-BEYOND_FACTS_LAB_ASSISTANT: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-MODEL_COMPARISON_ASSISTANT: ask_about_attached_image, calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, semantic_search, web_search
-AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_IMAGE_DESCRIPTION: calculate, compute_symbolically, count_mails, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+NONE: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+GRAMMAR_SPELLING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+ICON_FINDER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+REWRITE_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+PROMPT_OPTIMIZER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+TRANSLATION_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AGENDA_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+CODING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+TEXT_SUMMARIZER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+SWOT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+EMAIL_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+LEGAL_CHECK_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+SYNONYMS_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+MY_TASKS_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+JOB_POSTING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+BIAS_DAY_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+ERI_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+DOCUMENT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+SLIDE_BUILDER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+META_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+I18N_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+CHAT: ask_about_attached_image, calculate, render_chart, compute_symbolically, count_mails, create_document, create_table, describe_document_template, get_file_outline, find_files, look_up_formula, linear_algebra, list_mail_folders, mark_mails, move_mails, read_file, read_image, read_mail, read_paper, read_result, read_web_page, search_confluence, search_in_file, search_literature, search_mails, semantic_search, show_result, transcribe_media, web_search, write_file
+DYNAMIC_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+WRITER: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+APP_SETTINGS: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_TEXT_CONTENT_CLEANER: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_DATA_SOURCE_SELECTION: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_RETRIEVAL_CONTEXT_VALIDATION: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_ASSISTANT_PLUGIN_AUDIT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+LOG_VIEWER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+VISUAL_BRIEFING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+BATCH_PROCESSING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+BEYOND_FACTS_LAB_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+MODEL_COMPARISON_ASSISTANT: ask_about_attached_image, calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, semantic_search, web_search
+AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_IMAGE_DESCRIPTION: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
 
 ## Catalog of all definitions
 ### ask_about_attached_image
@@ -942,9 +964,9 @@ approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks i
 ### mathematics
 display name: Mathematics
 icon: lucide/
-description: Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
-description for the LLM: Calculate exactly or to a stated number of digits, work with formulas: simplify, factor, differentiate, integrate, take limits, solve equations and systems of equations, linear or not, and prove or refute that two formulas are equal, and compute with vectors and matrices, including determinants, inverses, eigenvalues, singular values, systems of linear equations, and least squares fits. Everything is computed locally, and each result is checked where possible.
-tools: calculate, compute_symbolically, linear_algebra
+description: Lets the AI calculate exactly, look formulas up instead of stating them from memory, and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
+description for the LLM: Calculate exactly or to a stated number of digits, work with formulas: simplify, factor, differentiate, integrate, take limits, solve equations and systems of equations, linear or not, and prove or refute that two formulas are equal, and compute with vectors and matrices, including determinants, inverses, eigenvalues, singular values, systems of linear equations, and least squares fits. Look up formulas with their variables, conditions, and sources. Everything is computed locally, and each result is checked where possible.
+tools: calculate, compute_symbolically, linear_algebra, look_up_formula
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: NONE
@@ -1212,6 +1234,13 @@ Use `transcribe_media` to learn what is said in an audio or video file on the co
 - Of a video, you learn what is said, not what the picture shows.
 - Name the recording which your answer draws on.
 - Transcribing recordings makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you transcribe recordings.
+
+## Tool `look_up_formula`
+Look up a formula with `look_up_formula` before you state it or compute with it, even when you know it by heart. This holds for the areas which the description of the tool names.
+- Compare the description, the `variables`, and the `conditions` with the task before you use a formula, e.g., whether payments are due at the beginning or at the end of a period, and whether a rate is one per year or per month.
+- To compute, put the numbers into `expression` and pass it to the tool which `compute_with` names. Write a sum over a list of values out term by term first, as `written_out_example` shows for three values.
+- When you show a formula, take it from `latex`, explain its variables, and name its `sources` as links in your answer. Never add a source of your own.
+- When the book does not hold a formula, say that it comes from your own knowledge.
 
 ## Tool `linear_algebra`
 Use `linear_algebra` for every computation with vectors or matrices, such as a dot product, an angle, a determinant, an inverse, a rank, or eigenvalues, and for a system of linear equations with its coefficients in a matrix. It also fits a line, a polynomial, or another linear model to data. Never compute the entries yourself.

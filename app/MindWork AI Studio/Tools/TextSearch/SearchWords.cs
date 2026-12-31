@@ -1,17 +1,18 @@
 using System.Collections.Frozen;
 using System.Text;
 
-namespace AIStudio.Tools.ToolCallingSystem.ToolSearch;
+namespace AIStudio.Tools.TextSearch;
 
 /// <summary>
-/// Splits texts into the words by which the tool search compares them.
+/// Splits texts into the words by which the word search compares them.
 /// </summary>
 /// <remarks>
-/// Good enough for the names and descriptions of tools in English and German, the languages of the app: it drops the
-/// words which say nothing about a tool, and cuts the common endings, so that "mails" finds "mail" and "Tabellen" finds
-/// "Tabelle". What remains is not always a word of the language, which does not matter, since both sides are cut alike.
+/// Good enough for short texts in English and German, the languages of the app, such as the names and descriptions of
+/// tools: it drops the words which say nothing about what somebody looks for, and cuts the common endings, so that
+/// "mails" finds "mail" and "Tabellen" finds "Tabelle". What remains is not always a word of the language, which does
+/// not matter, since both sides are cut alike.
 /// </remarks>
-public static class ToolSearchWords
+public static class SearchWords
 {
     /// <summary>
     /// How many letters have to remain once an ending is cut, so that short words keep their meaning.
@@ -24,7 +25,7 @@ public static class ToolSearchWords
     private static readonly string[] ENDINGS = ["ing", "en", "er", "e", "n"];
 
     /// <summary>
-    /// Words which say nothing about a tool.
+    /// Words which say nothing about what somebody looks for.
     /// </summary>
     private static readonly FrozenSet<string> IGNORED_WORDS = FrozenSet.ToFrozenSet(
     [

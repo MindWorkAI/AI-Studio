@@ -52,6 +52,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
             new LinearAlgebraTool(computationService, null!, null!, NullLogger<LinearAlgebraTool>.Instance),
+            new LookUpFormulaTool(computationService),
             new SearchToolsTool(),
         ];
 
@@ -79,7 +80,7 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(this.registry.NormalizeSelection([CREATE_TABLE]), Is.EquivalentTo(new[] { CREATE_TABLE, MATHEMATICS }), "The user sees what runs.");
-            Assert.That(offered.Select(definition => definition.Id), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID }));
+            Assert.That(offered.Select(definition => definition.Id), Is.EquivalentTo(new[] { CREATE_TABLE, ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID }));
             Assert.That(ToolSelectionRules.BuildToolPolicyPrompt(offered), Does.Contain("Take every other number you work out, also one for the `inputs` or for your answer, from `calculate`"));
         }
     }
@@ -181,8 +182,15 @@ public sealed class FileWritingInstructionsTests : ToolRegistryTestBase
     }
 
     /// <summary>
-    /// The tools which a request offers for a selection.
+    /// The tools which a request offers for a selection, all of them right away.
     /// </summary>
-    private async Task<List<ToolDefinition>> OfferAsync(params string[] selection) =>
-        [..(await this.registry.GetRunnableToolsAsync(this.ContextFor(ToolCapableProvider()), selection, mayRunTools: true)).Select(tool => tool.Definition)];
+    /// <remarks>
+    /// Together, these tools are long enough for the model to search them. What it reads then is another matter, see
+    /// CreateTableBringsTheSharedRulesItselfWhenTheModelSearchesItsTools.
+    /// </remarks>
+    private async Task<List<ToolDefinition>> OfferAsync(params string[] selection)
+    {
+        this.SettingsManager.ConfigurationData.Tools.UseToolSearch = false;
+        return [..(await this.registry.GetRunnableToolsAsync(this.ContextFor(ToolCapableProvider()), selection, mayRunTools: true)).Select(tool => tool.Definition)];
+    }
 }

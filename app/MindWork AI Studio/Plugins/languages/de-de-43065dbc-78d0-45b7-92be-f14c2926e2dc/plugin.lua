@@ -29553,11 +29553,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to calculate the eigenvectors of the matrix '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T993180460"] = "Die KI möchte die Eigenvektoren der Matrix „{0}“ berechnen."
 
--- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T1371877992"] = "Ermöglicht der KI, exakt zu rechnen und mit Formeln, Vektoren und Matrizen zu arbeiten, etwa Gleichungen zu lösen, ein Integral zu prüfen, den Winkel zwischen zwei Vektoren oder die Inverse einer Matrix zu bestimmen oder eine Gerade an Messwerte anzupassen, direkt auf Ihrem Rechner."
+-- The AI wants to look up '{0}' in the formula book.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LOOKUPFORMULATOOL::T1190668091"] = "Die KI möchte „{0}“ im Formelbuch nachschlagen."
 
--- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T1371877992::INFORMAL"] = "Ermöglicht der KI, exakt zu rechnen und mit Formeln, Vektoren und Matrizen zu arbeiten, etwa Gleichungen zu lösen, ein Integral zu prüfen, den Winkel zwischen zwei Vektoren oder die Inverse einer Matrix zu bestimmen oder eine Gerade an Messwerte anzupassen, direkt auf deinem Rechner."
+-- Formula Book
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LOOKUPFORMULATOOL::T780510546"] = "Formelbuch"
+
+-- Lets the AI look up formulas instead of stating them from memory, e.g., for the net present value or the payment of a loan. Each formula comes with the meaning of its variables, the conditions under which it holds, and its sources. The formula book is part of AI Studio, so nothing is searched on the web.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LOOKUPFORMULATOOL::T929385542"] = "Ermöglicht der KI, Formeln nachzuschlagen, statt sie aus dem Gedächtnis zu nennen, etwa für den Kapitalwert oder die Rate eines Kredits. Zu jeder Formel gehören die Bedeutung ihrer Variablen, die Bedingungen, unter denen sie gilt, und ihre Quellen. Das Formelbuch ist Teil von AI Studio, es wird also nichts im Internet gesucht."
+
+-- Lets the AI calculate exactly, look formulas up instead of stating them from memory, and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T2400017039"] = "Ermöglicht der KI, exakt zu rechnen, Formeln nachzuschlagen, statt sie aus dem Gedächtnis zu nennen, und mit Formeln, Vektoren und Matrizen zu arbeiten, etwa Gleichungen zu lösen, ein Integral zu prüfen, den Winkel zwischen zwei Vektoren oder die Inverse einer Matrix zu bestimmen oder eine Gerade an Messwerte anzupassen, direkt auf Ihrem Rechner."
+
+-- Lets the AI calculate exactly, look formulas up instead of stating them from memory, and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T2400017039::INFORMAL"] = "Ermöglicht der KI, exakt zu rechnen, Formeln nachzuschlagen, statt sie aus dem Gedächtnis zu nennen, und mit Formeln, Vektoren und Matrizen zu arbeiten, etwa Gleichungen zu lösen, ein Integral zu prüfen, den Winkel zwischen zwei Vektoren oder die Inverse einer Matrix zu bestimmen oder eine Gerade an Messwerte anzupassen, direkt auf deinem Rechner."
 
 -- Mathematics
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3403411261"] = "Mathematik"
