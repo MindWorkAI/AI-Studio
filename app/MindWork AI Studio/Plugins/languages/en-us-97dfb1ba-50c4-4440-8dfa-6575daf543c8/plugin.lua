@@ -9711,9 +9711,6 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2979110360"] = "Your plugin
 -- Your plugins, such as the assistants you built, apart from the folders listed below.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T2979110360::INFORMAL"] = "Your plugins, such as the assistants you built, apart from the folders listed below."
 
--- Scientific papers which the AI read. AI Studio removes a paper 7 days after loading it, and loads it again when the AI needs it.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T309009078"] = "Scientific papers which the AI read. AI Studio removes a paper 7 days after loading it, and loads it again when the AI needs it."
-
 -- Your organization deployed some plugins among your own ones, for example, with a device management. Their folders do not show this, so the list above names them one by one.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3156743605"] = "Your organization deployed some plugins among your own ones, for example, with a device management. Their folders do not show this, so the list above names them one by one."
 
@@ -9746,6 +9743,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3596708716"] = "AI Studio k
 
 -- AI Studio keeps your data in two folders on this computer. When you back up your computer with a tool of your own, such as [Restic](https://restic.net), [Borg](https://www.borgbackup.org), or [Time Machine](https://support.apple.com/en-us/104984), this shows which of their contents belong in the backup and which it can leave out. Click a path to copy it to the clipboard, or use the folder button to open it in your file manager.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3596708716::INFORMAL"] = "AI Studio keeps your data in two folders on this computer. When you back up your computer with a tool of your own, such as [Restic](https://restic.net), [Borg](https://www.borgbackup.org), or [Time Machine](https://support.apple.com/en-us/104984), this shows which of their contents belong in the backup and which it can leave out. Click a path to copy it to the clipboard, or use the folder button to open it in your file manager."
+
+-- Scientific papers which the AI read. AI Studio removes a paper which nobody used for 30 days, and loads it again when the AI needs it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3618598309"] = "Scientific papers which the AI read. AI Studio removes a paper which nobody used for 30 days, and loads it again when the AI needs it."
 
 -- Back up the indexes of your data sources only while AI Studio is closed. AI Studio writes to them while it runs, so a copy made meanwhile may not fit together, and AI Studio would have to embed your data sources anew.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3655837348"] = "Back up the indexes of your data sources only while AI Studio is closed. AI Studio writes to them while it runs, so a copy made meanwhile may not fit together, and AI Studio would have to embed your data sources anew."
@@ -29424,6 +29424,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T68683294::INFORMAL"] = "The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."
 
+-- The address leads to a scientific paper from {0}. The tool Read Paper, {1}, reads such papers, so AI Studio did not load it as a web page.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T866553818"] = "The address leads to a scientific paper from {0}. The tool Read Paper, {1}, reads such papers, so AI Studio did not load it as a web page."
+
 -- Loading the paper from arXiv
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::ARXIV::ARXIVDATABASE::T1540385040"] = "Loading the paper from arXiv"
 
@@ -29493,12 +29496,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The setting '{0}' must be less than or equal to {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T1391527409"] = "The setting '{0}' must be less than or equal to {1}."
 
--- (Optional) Whether AI Studio attaches a paper the AI read to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the paper being loaded again, but it takes up a part of the context window with every message. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI reads the paper part by part, for the current answer only. The chat keeps a copy of each attached paper in its folder. By default, AI Studio attaches no papers.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T200024324"] = "(Optional) Whether AI Studio attaches a paper the AI read to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the paper being loaded again, but it takes up a part of the context window with every message. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI reads the paper part by part, for the current answer only. The chat keeps a copy of each attached paper in its folder. By default, AI Studio attaches no papers."
-
--- (Optional) Whether AI Studio attaches a paper the AI read to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the paper being loaded again, but it takes up a part of the context window with every message. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI reads the paper part by part, for the current answer only. The chat keeps a copy of each attached paper in its folder. By default, AI Studio attaches no papers.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T200024324::INFORMAL"] = "(Optional) Whether AI Studio attaches a paper the AI read to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the paper being loaded again, but it takes up a part of the context window with every message. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI reads the paper part by part, for the current answer only. The chat keeps a copy of each attached paper in its folder. By default, AI Studio attaches no papers."
-
 -- Use of {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T2116750211"] = "Use of {0}"
 
@@ -29507,9 +29504,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- All databases of scientific literature are switched off. Please switch on at least one of them.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T2825208103::INFORMAL"] = "All databases of scientific literature are switched off. Please switch on at least one of them."
-
--- Attach Papers to the Chat
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T2941055411"] = "Attach Papers to the Chat"
 
 -- (Optional) How many publications a search returns at most, up to {0}. More publications give the AI more to choose from, but take up more of the context window.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T3852058150"] = "(Optional) How many publications a search returns at most, up to {0}. More publications give the AI more to choose from, but take up more of the context window."
@@ -29958,14 +29952,8 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- On: the AI uses this database
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2699520158"] = "On: the AI uses this database"
 
--- On: papers which fit the context window
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2704370189"] = "On: papers which fit the context window"
-
 -- Only documents from public addresses
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3169922088"] = "Only documents from public addresses"
-
--- Off: the AI reads papers part by part, for the current answer only
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3793263241"] = "Off: the AI reads papers part by part, for the current answer only"
 
 -- Only the folders chosen in the chat
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3835385927"] = "Only the folders chosen in the chat"
