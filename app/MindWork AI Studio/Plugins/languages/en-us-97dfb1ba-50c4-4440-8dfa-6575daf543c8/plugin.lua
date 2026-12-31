@@ -10833,6 +10833,24 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::HALLUZINATIONREMINDER::T3528806904::INFOR
 -- Issues
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::ISSUES::T3229841001"] = "Issues"
 
+-- Stop
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILBOXCHANGEENTRY::T1266644741"] = "Stop"
+
+-- Undo
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILBOXCHANGEENTRY::T1912425167"] = "Undo"
+
+-- The mails cannot be changed back right now, because the index of the mailbox cannot be reached.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILBOXCHANGEENTRY::T3445259010"] = "The mails cannot be changed back right now, because the index of the mailbox cannot be reached."
+
+-- Undo Change
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILBOXCHANGEENTRY::T3689291605"] = "Undo Change"
+
+-- No answer of this chat lists these changes, e.g., because the answer was removed or AI Studio was closed while the AI was working.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILBOXCHANGESLIST::T1111131404"] = "No answer of this chat lists these changes, e.g., because the answer was removed or AI Studio was closed while the AI was working."
+
+-- Changes the AI made in mailboxes
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILBOXCHANGESLIST::T1445685605"] = "Changes the AI made in mailboxes"
+
 -- To
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::MAILDETAILS::T1106613828"] = "To"
 
@@ -12602,6 +12620,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T671311234"
 
 -- Confirm tool calls
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T681692566"] = "Confirm tool calls"
+
+-- This tool always takes over the level of '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T807912382"] = "This tool always takes over the level of '{0}'."
 
 -- No transcription provider configured yet.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTRANSCRIPTION::T1079350363"] = "No transcription provider configured yet."
@@ -15543,6 +15564,12 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3242265813"] = "Pl
 -- Please enter 0 or a positive overlap length.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3242265813::INFORMAL"] = "Please enter 0 or a positive overlap length."
 
+-- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, it changes only those in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3328225830"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, it changes only those in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder."
+
+-- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, it changes only those in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder.
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3328225830::INFORMAL"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, it changes only those in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder."
+
 -- Include sent mails and drafts?
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3344811555"] = "Include sent mails and drafts?"
 
@@ -15599,12 +15626,6 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T676827166"] = "Whi
 
 -- While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T676827166::INFORMAL"] = "While the updates are paused, AI Studio does not sync this mailbox, and the mails already in its index stay searchable. When you resume the updates, AI Studio syncs the mailbox right away."
-
--- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. Without a folder, AI Studio indexes the whole mailbox, apart from the trash and the junk folder.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T692644454"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. Without a folder, AI Studio indexes the whole mailbox, apart from the trash and the junk folder."
-
--- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. Without a folder, AI Studio indexes the whole mailbox, apart from the trash and the junk folder.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T692644454::INFORMAL"] = "Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. Without a folder, AI Studio indexes the whole mailbox, apart from the trash and the junk folder."
 
 -- AI Studio indexes the newest mails first. Flagged mails and drafts are always indexed, however old they are.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T739381248"] = "AI Studio indexes the newest mails first. Flagged mails and drafts are always indexed, however old they are."
@@ -26904,6 +26925,120 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T59210871::
 -- The data source '{0}' was left out of the answer because searching it failed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T934856625"] = "The data source '{0}' was left out of the answer because searching it failed."
 
+-- Marked as read, and the flag removed
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1163108153"] = "Marked as read, and the flag removed"
+
+-- Changing the mails back was stopped.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1235832558"] = "Changing the mails back was stopped."
+
+-- The password of the mailbox could not be read from the operating system.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1402776547"] = "The password of the mailbox could not be read from the operating system."
+
+-- No longer where AI Studio had left them: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T143037856"] = "No longer where AI Studio had left them: {0}"
+
+-- Mails: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1541870073"] = "Mails: {0}"
+
+-- Unclear, since AI Studio was interrupted: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1548407976"] = "Unclear, since AI Studio was interrupted: {0}"
+
+-- Waiting for the mailbox, which is in use, e.g., for an update of its index.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1609480385"] = "Waiting for the mailbox, which is in use, e.g., for an update of its index."
+
+-- Changed back: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1906563294"] = "Changed back: {0}"
+
+-- Marked as unread, and the flag removed
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1927437878"] = "Marked as unread, and the flag removed"
+
+-- Flag removed
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1968779371"] = "Flag removed"
+
+-- The organization does not allow the mail server of this mailbox.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2013898740"] = "The organization does not allow the mail server of this mailbox."
+
+-- Marked as read
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2145950157"] = "Marked as read"
+
+-- AI Studio could not note what it was about to do, so it did nothing.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2230260807"] = "AI Studio could not note what it was about to do, so it did nothing."
+
+-- Not changed back yet: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2260777341"] = "Not changed back yet: {0}"
+
+-- The mailbox or its index cannot be reached right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2299315523"] = "The mailbox or its index cannot be reached right now."
+
+-- Impossible to tell apart before the next update of the index: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2357726390"] = "Impossible to tell apart before the next update of the index: {0}"
+
+-- The mail server cannot move single mails safely.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2535344402"] = "The mail server cannot move single mails safely."
+
+-- Meanwhile in another folder, where they stay: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2809737049"] = "Meanwhile in another folder, where they stay: {0}"
+
+-- The mails cannot be moved into this folder, e.g., because it no longer exists on the mail server.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2945319946"] = "The mails cannot be moved into this folder, e.g., because it no longer exists on the mail server."
+
+-- Moved into the folder '{0}'
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T2994567385"] = "Moved into the folder '{0}'"
+
+-- No longer in the index: {0}. AI Studio embeds these mails again afterward, which takes a while and may cost money, depending on the embedding provider.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3049941052"] = "No longer in the index: {0}. AI Studio embeds these mails again afterward, which takes a while and may cost money, depending on the embedding provider."
+
+-- Changing back: {0} of {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3120519639"] = "Changing back: {0} of {1}"
+
+-- The mailbox was in use for too long, e.g., for an update of its index or for a backup.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3270956873"] = "The mailbox was in use for too long, e.g., for an update of its index or for a backup."
+
+-- The mailbox is no longer configured.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3535173590"] = "The mailbox is no longer configured."
+
+-- The mail server reported an error, e.g., because the mailbox is full.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3595433504"] = "The mail server reported an error, e.g., because the mailbox is full."
+
+-- Not changed by the mail server: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3598309110"] = "Not changed by the mail server: {0}"
+
+-- The connection to the mail server failed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3647140469"] = "The connection to the mail server failed."
+
+-- The mail server rejected the username or the password.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T367217820"] = "The mail server rejected the username or the password."
+
+-- Changing mails: {0} of {1}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T3835202808"] = "Changing mails: {0} of {1}"
+
+-- Marked as unread
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4084063738"] = "Marked as unread"
+
+-- Unclear, since the connection broke: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4104508467"] = "Unclear, since the connection broke: {0}"
+
+-- Mailbox: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4190382125"] = "Mailbox: {0}"
+
+-- Should AI Studio move these mails back into the folders they came from?
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T61403960"] = "Should AI Studio move these mails back into the folders they came from?"
+
+-- Should AI Studio mark these mails again the way they were before?
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T620876975"] = "Should AI Studio mark these mails again the way they were before?"
+
+-- Marked as unread and flagged
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T638966081"] = "Marked as unread and flagged"
+
+-- Copied back, but also left in the other folder by the mail server: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T735441413"] = "Copied back, but also left in the other folder by the mail server: {0}"
+
+-- Flagged
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T829804209"] = "Flagged"
+
+-- Marked as read and flagged
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T883248910"] = "Marked as read and flagged"
+
 -- The configured transcription provider could not be created.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MEDIATRANSCRIPTIONSERVICE::T1235984176"] = "The configured transcription provider could not be created."
 
@@ -28905,6 +29040,111 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Write File
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::WRITEFILETOOL::T3452951298"] = "Write File"
 
+-- Lets the AI mark mails in your mailboxes as read or flagged, and move them into other folders. You confirm the changes and can undo each of them below the answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T3345417627"] = "Lets the AI mark mails in your mailboxes as read or flagged, and move them into other folders. You confirm the changes and can undo each of them below the answer."
+
+-- Lets the AI mark mails in your mailboxes as read or flagged, and move them into other folders. You confirm the changes and can undo each of them below the answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T3345417627::INFORMAL"] = "Lets the AI mark mails in your mailboxes as read or flagged, and move them into other folders. You confirm the changes and can undo each of them below the answer."
+
+-- Change Mailboxes
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T3902468053"] = "Change Mailboxes"
+
+-- These mails are already marked this way, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T1230503828"] = "These mails are already marked this way, so nothing changed."
+
+-- These mails already lie in this folder, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T171958536"] = "These mails already lie in this folder, so nothing changed."
+
+-- None of these mails can be changed: they are already as requested, or they lie outside the folder in which AI Studio may change mails.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T2143898158"] = "None of these mails can be changed: they are already as requested, or they lie outside the folder in which AI Studio may change mails."
+
+-- None of the confirmed mails is still there to be changed this way, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3215398110"] = "None of the confirmed mails is still there to be changed this way, so nothing changed."
+
+-- No mailbox can be changed in this chat right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3238021146"] = "No mailbox can be changed in this chat right now."
+
+-- No mail in the index of AI Studio meets these conditions, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3940352270"] = "No mail in the index of AI Studio meets these conditions, so nothing changed."
+
+-- The index of the mailboxes cannot be read right now, so nobody can tell which mails to change.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T4094979882"] = "The index of the mailboxes cannot be read right now, so nobody can tell which mails to change."
+
+-- AI Studio could not find out beforehand which mails this changes, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T4132619201"] = "AI Studio could not find out beforehand which mails this changes, so nothing changed."
+
+-- These mails lie outside the folder in which AI Studio may change mails, so nothing changed.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T707509154"] = "These mails lie outside the folder in which AI Studio may change mails, so nothing changed."
+
+-- Mails which the AI asked for, but which no longer exist: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T1252499673"] = "Mails which the AI asked for, but which no longer exist: {0}."
+
+-- Mails which AI Studio cannot find any more afterward, because they are older than the period it searches: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T1512688005"] = "Mails which AI Studio cannot find any more afterward, because they are older than the period it searches: {0}."
+
+-- Number of mails which change: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2179199366"] = "Number of mails which change: {0}."
+
+-- The AI wants to move mails of the mailbox '{0}' into the folder '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2750777523"] = "The AI wants to move mails of the mailbox '{0}' into the folder '{1}'."
+
+-- These mails: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2808488938"] = "These mails: {0}."
+
+-- The mails get flagged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2906529988"] = "The mails get flagged."
+
+-- Mails outside the folder in which AI Studio may change mails, so that they stay as they are: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T295919218"] = "Mails outside the folder in which AI Studio may change mails, so that they stay as they are: {0}."
+
+-- The AI wants to mark mails in the mailboxes {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T3077202619"] = "The AI wants to mark mails in the mailboxes {0}."
+
+-- The change can be undone below the answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T3335654524"] = "The change can be undone below the answer."
+
+-- Mails which are already as requested: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T3448037010"] = "Mails which are already as requested: {0}."
+
+-- The mails get marked as read.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T352222986"] = "The mails get marked as read."
+
+-- The mails lose their flag.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T362120789"] = "The mails lose their flag."
+
+-- (no subject)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T3626204175"] = "(no subject)"
+
+-- The mails get marked as unread.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T3737236647"] = "The mails get marked as unread."
+
+-- The AI wants to mark mails in the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T383059139"] = "The AI wants to mark mails in the mailbox '{0}'."
+
+-- Some of these mails: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T688468455"] = "Some of these mails: {0}."
+
+-- Allowing this for the whole chat covers every later change of this kind, even of many mails at once.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T771194531"] = "Allowing this for the whole chat covers every later change of this kind, even of many mails at once."
+
+-- Mark Mails
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MARKMAILSTOOL::T2488665468"] = "Mark Mails"
+
+-- Lets the AI mark mails in your mailboxes as read or unread, and flag them or remove their flag.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MARKMAILSTOOL::T3997245241"] = "Lets the AI mark mails in your mailboxes as read or unread, and flag them or remove their flag."
+
+-- Lets the AI mark mails in your mailboxes as read or unread, and flag them or remove their flag.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MARKMAILSTOOL::T3997245241::INFORMAL"] = "Lets the AI mark mails in your mailboxes as read or unread, and flag them or remove their flag."
+
+-- Move Mails
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MOVEMAILSTOOL::T3203698608"] = "Move Mails"
+
+-- Lets the AI move mails into another folder of the same mailbox.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MOVEMAILSTOOL::T3907336850"] = "Lets the AI move mails into another folder of the same mailbox."
+
+-- Lets the AI move mails into another folder of the same mailbox.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MOVEMAILSTOOL::T3907336850::INFORMAL"] = "Lets the AI move mails into another folder of the same mailbox."
+
 -- No mailbox can be counted in this chat right now.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T117512288"] = "No mailbox can be counted in this chat right now."
 
@@ -28929,20 +29169,44 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- Lets the AI count the mails in your mailboxes, e.g., the unread ones or those in a project folder.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T658629658::INFORMAL"] = "Lets the AI count the mails in your mailboxes, e.g., the unread ones or those in a project folder."
 
--- Lets the AI search, read, and count the mails in your mailboxes, including their attachments.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1374500312"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments."
+-- Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T1034987493"] = "Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there."
 
--- Lets the AI search, read, and count the mails in your mailboxes, including their attachments.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1374500312::INFORMAL"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments."
+-- Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T1034987493::INFORMAL"] = "Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there."
 
--- Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T1589202194"] = "Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition."
+-- The AI asks for page {0} of the folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T153080195"] = "The AI asks for page {0} of the folders."
+
+-- The AI wants to list folders of the mailbox '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T2448576929"] = "The AI wants to list folders of the mailbox '{0}'."
+
+-- No mailbox can be read in this chat right now.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T3744431780"] = "No mailbox can be read in this chat right now."
+
+-- List Mail Folders
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T503708969"] = "List Mail Folders"
+
+-- The AI wants to list folders of the mailboxes {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T532249253"] = "The AI wants to list folders of the mailboxes {0}."
+
+-- The path of each folder has to contain all words of '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T604178289"] = "The path of each folder has to contain all words of '{0}'."
 
 -- Per mailbox
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2052634228"] = "Per mailbox"
 
 -- Mailboxes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2067506811"] = "Mailboxes"
+
+-- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders."
+
+-- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489::INFORMAL"] = "Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders."
+
+-- Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition; the higher one counts.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T4209126027"] = "Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition; the higher one counts."
 
 -- The mails have to be received before {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1397712114"] = "The mails have to be received before {0}."

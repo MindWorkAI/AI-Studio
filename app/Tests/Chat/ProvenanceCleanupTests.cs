@@ -220,6 +220,34 @@ public sealed class ProvenanceCleanupTests
         }
     }
 
+    /// <remarks>
+    /// The chats changed mails, but received nothing which the store keeps.
+    /// </remarks>
+    [Test]
+    public async Task TheChangesInMailboxesGoWithTheirChatOnly()
+    {
+        await using var store = await TemporaryProvenanceStore.CreateAsync();
+        var now = DateTimeOffset.UtcNow;
+        var keptChange = ChangeOf(Guid.NewGuid(), now);
+        var changeOfThisRun = ChangeOf(Guid.NewGuid(), now.AddMinutes(2));
+        foreach (var change in new[] { keptChange, ChangeOf(Guid.NewGuid(), now), changeOfThisRun })
+            await store.Client.BeginMailboxChangeAsync(change, TOKEN);
+
+        var reads = new List<Guid>();
+        var result = await CleanUpAsync(store, Locations(keptChange.OwnerId), LoaderOf(ChatWith(passageId: null, attachmentId: null), reads), now.AddMinutes(1));
+        var owners = await store.Client.GetMailboxChangeOwnerIdsAsync(TOKEN);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(owners, Is.EquivalentTo(new[] { keptChange.OwnerId, changeOfThisRun.OwnerId }), "The chat of this run may not be on the disk yet.");
+            Assert.That(result.OrphanedMailboxChanges, Is.EqualTo(1));
+            Assert.That(reads, Is.Empty);
+        }
+
+        return;
+
+        static MailboxChange ChangeOf(Guid chatId, DateTimeOffset createdAtUtc) => new(Guid.NewGuid(), chatId, "3e7a1c94-5b2d-4f8e-a6c0-9d1b2e3f4a5c", MailChangeAction.Mark(true, null), createdAtUtc);
+    }
+
     private static ChatThread ChatWith(Guid? passageId, Guid? attachmentId, Guid? chatId = null) => new()
     {
         ChatId = chatId ?? Guid.NewGuid(),

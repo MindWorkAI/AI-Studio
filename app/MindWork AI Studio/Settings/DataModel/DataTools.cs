@@ -94,7 +94,8 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
     /// The IDs are those of tool collections. A tool outside of a declared collection forms one of
     /// its own under its own ID, which is why the names of this and the other settings still speak
     /// of tools. The ID of a tool inside a declared collection stands for its whole collection, see
-    /// ToolRegistry.GetCollectionId.
+    /// ToolRegistry.GetCollectionId. Naming the mailboxes also switches off changing them, see
+    /// ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
     /// </remarks>
     public HashSet<string> DisabledToolIds { get; set; } = ManagedConfiguration.Register(
         configSelection,
@@ -119,7 +120,8 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
     /// </summary>
     /// <remarks>
     /// When the ID of a collection and those of its tools carry different levels, the highest one
-    /// applies, see SettingsManager.GetMinimumProviderConfidenceResolution.
+    /// applies, see SettingsManager.GetMinimumProviderConfidenceResolution. An entry for a collection which is
+    /// protected along with another one has no effect, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
     /// </remarks>
     public Dictionary<string, string> MinimumProviderConfidenceByToolId { get; set; } = ManagedConfiguration.Register(
         configSelection,

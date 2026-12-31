@@ -1,0 +1,23 @@
+@inherits MSGComponentBase
+
+@if (this.changes.Count > 0)
+{
+    @* Looks like the list of the files the AI wrote, see WrittenFilesList. *@
+    <MudPaper Elevation="0" Outlined="@this.ShowsRemaining" Class="@(this.ShowsRemaining ? "mud-markdown-body my-2 pa-4 rounded-lg" : "mud-markdown-body")">
+        <MudText Typo="Typo.h5">
+            @T("Changes the AI made in mailboxes")
+        </MudText>
+        @if (this.ShowsRemaining)
+        {
+            <MudText Typo="Typo.body2">
+                @T("No answer of this chat lists these changes, e.g., because the answer was removed or AI Studio was closed while the AI was working.")
+            </MudText>
+        }
+        <ul>
+            @foreach (var overview in this.changes)
+            {
+                <MailboxChangeEntry @key="@overview.Change.Id" Overview="@overview" Undone="@this.LoadAsync"/>
+            }
+        </ul>
+    </MudPaper>
+}

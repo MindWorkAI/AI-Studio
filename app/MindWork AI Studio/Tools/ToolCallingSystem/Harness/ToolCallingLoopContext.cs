@@ -108,7 +108,7 @@ public sealed class ToolCallingLoopContext
         if (isToolAllowed && ToolApprovalRules.MayApproveForWholeChat(this.ToolApproval, requirement))
         {
             await this.ShowApprovedToolAsync(implementation, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT);
-            return ToolCallApproval.Allowed(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, requirement);
+            return ToolCallApproval.AllowedForWholeChat(requirement);
         }
 
         if (this.CurrentAssistantContent is null || !this.ChatThread.RuntimeAsksForToolApproval)
@@ -149,7 +149,7 @@ public sealed class ToolCallingLoopContext
 
         // The answer counts for the call as the user saw it last, changed or not:
         var confirmedCall = request.Call;
-        var changedArgumentsJson = request.WasAdjusted ? confirmedCall.ArgumentsJson : null;
+        var wasAdjusted = request.WasAdjusted;
         switch (decision)
         {
             case ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT:
@@ -157,11 +157,11 @@ public sealed class ToolCallingLoopContext
                     this.AllowForWholeChat(definition.Id, collectionId, implementation);
 
                 await this.ShowApprovedToolAsync(implementation, decision);
-                return ToolCallApproval.Allowed(decision, confirmedCall.Requirement, changedArgumentsJson);
+                return ToolCallApproval.Confirmed(decision, confirmedCall, wasAdjusted);
 
             case ToolApprovalDecision.RUN:
                 await this.ShowApprovedToolAsync(implementation, decision);
-                return ToolCallApproval.Allowed(decision, confirmedCall.Requirement, changedArgumentsJson);
+                return ToolCallApproval.Confirmed(decision, confirmedCall, wasAdjusted);
 
             default:
                 return ToolCallApproval.DECLINED_BY_USER;

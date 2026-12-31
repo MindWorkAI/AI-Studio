@@ -178,7 +178,8 @@ public interface IToolImplementation
     /// <remarks>
     /// BY_MODE for most tools: the user and the organization decide how much they are asked. A tool which acts in a
     /// way nobody should allow by a setting alone asks in every mode: a search of the computer of the user, say, with
-    /// ALWAYS, and a tool which only ever changes or deletes something with EVERY_CALL. Neither the user nor the
+    /// ALWAYS, and a tool which only ever changes or deletes something with EVERY_CALL. ALWAYS is enough for such a
+    /// tool, too, when the user can undo each of its changes in the app, as with Mark Mails. Neither the user nor the
     /// organization can switch that off. A tool whose calls differ, such as one which creates files and may also
     /// overwrite one, says ALWAYS here and raises the single call, see GetCallApprovalRequirementAsync. See
     /// ToolApprovalRequirement and ToolApprovalRules.
@@ -224,6 +225,9 @@ public interface IToolImplementation
     /// refuse here whatever the tool can tell beforehand, except what costs much to find out, such as asking a server. The
     /// model learns the reason without anybody confirming it, so it must not tell what the call was to be confirmed for,
     /// such as the content of a file.<br/><br/>
+    /// A call may name what it works on in general, such as every mail which fits a condition. When it changes or deletes
+    /// something, put what fits right now into ToolCallDescription.Scope, and have ExecuteAsync keep to it, see
+    /// ToolExecutionContext.ConfirmedCall: more may fit by the time the user answers.<br/><br/>
     /// A tool which describes nothing returns null, and the confirmation lists the arguments as the model sent them, with
     /// those masked which SensitiveTraceArgumentNames names. The description of a tool shows what the user needs to decide,
     /// also an argument the trace masks: the request of a confirmation is never stored.<br/><br/>

@@ -192,6 +192,36 @@ public sealed class ChatThreadSystemPromptTests
         }
     }
 
+    /// <remarks>
+    /// The name of a chat repeats what the user wrote first, e.g., the sender or the folder of a mail.
+    /// </remarks>
+    [Test]
+    public void TheLogNamesTheThreadByItsIdOnly([Values] bool usesChatTemplate, [Values] bool usesProfile)
+    {
+        const string NAME = "Move the mail of the tax office into the folder Authorities";
+
+        using var rustService = new RustService("1", "unused");
+        var settings = Settings(rustService, allowProfileUsage: true);
+        var thread = Thread();
+        thread.ChatId = Guid.NewGuid();
+        thread.Name = NAME;
+        if (usesChatTemplate)
+            thread.SelectedChatTemplate = TEMPLATE_ID;
+
+        if (usesProfile)
+            thread.SelectedProfile = PROFILE_ID;
+
+        var explanation = thread.BuildSystemPrompt(settings).Explanation;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(explanation, Does.Not.Contain(NAME));
+            Assert.That(explanation, Does.Contain(thread.ChatId.ToString()));
+            Assert.That(explanation.Contains("Legal review", StringComparison.Ordinal), Is.EqualTo(usesChatTemplate));
+            Assert.That(explanation.Contains("Developer", StringComparison.Ordinal), Is.EqualTo(usesProfile));
+        }
+    }
+
     private static ChatThread Thread() => new() { SystemPrompt = BASE_PROMPT };
 
     private static ToolDefinition Tool(string name, string instructions) => new()

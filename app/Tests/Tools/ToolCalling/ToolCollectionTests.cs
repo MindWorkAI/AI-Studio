@@ -1,10 +1,16 @@
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+
+using Lua;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -158,6 +164,157 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         }
     }
 
+    [TestCase(ToolSelectionRules.MAILBOXES_COLLECTION_ID)]
+    [TestCase(ToolSelectionRules.SEARCH_MAILS_TOOL_ID)]
+    public async Task AnOrganizationWhichSwitchesOffTheMailboxesAlsoSwitchesOffChangingThem(string disabledId)
+    {
+        var registry = this.CreateMailboxRegistry();
+        this.SettingsManager.ConfigurationData.Tools.DisabledToolIds.Add(disabledId);
+
+        var reason = await registry.GetOfferBlockReasonAsync(ToolSelectionRules.MOVE_MAILS_TOOL_ID, ToolCapableProvider(), AIStudio.Tools.Components.CHAT);
+        var runnableTools = await registry.GetRunnableToolsAsync(this.ContextFor(ToolCapableProvider()), [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID], mayRunTools: true);
+        var counted = registry.FilterToolIdsForProvider(ToolCapableProvider(), [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID], OutboundDataRestriction.UNRESTRICTED);
+        var catalog = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reason, Is.EqualTo(ToolOfferBlockReason.TOOL_SWITCHED_OFF), "A model which may not search the mailboxes could still move all mails which meet a condition.");
+            Assert.That(runnableTools, Is.Empty);
+            Assert.That(counted, Is.Empty);
+            Assert.That(catalog.Select(item => item.SwitchOffReason), Is.All.EqualTo(ToolOfferBlockReason.TOOL_SWITCHED_OFF), "Both entries are shown locked, so the user learns why they do not work.");
+        }
+    }
+
+    [Test]
+    public void AnOrganizationMayLetTheAIReadMailsWithoutChangingThem()
+    {
+        var registry = this.CreateMailboxRegistry();
+        this.SettingsManager.ConfigurationData.Tools.DisabledToolIds.Add(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.IsToolActive(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), Is.False);
+            Assert.That(registry.IsToolActive(ToolSelectionRules.MAILBOXES_COLLECTION_ID), Is.True);
+        }
+    }
+
+    [Test]
+    public void TheUserSwitchesEachOfTheMailboxCollectionsOnItsOwn()
+    {
+        var registry = this.CreateMailboxRegistry();
+        registry.SetSwitchedOffByUser(ToolSelectionRules.MAILBOXES_COLLECTION_ID, true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.IsToolActive(ToolSelectionRules.MAILBOXES_COLLECTION_ID), Is.False);
+            Assert.That(registry.IsToolActive(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), Is.True, "Its own switch in the tool settings would do nothing otherwise.");
+        }
+    }
+
+    [Test]
+    public async Task ChangingMailboxesTakesOverTheConfidenceOfReadingThem()
+    {
+        var registry = this.CreateMailboxRegistry();
+        var byDefault = await registry.GetCatalogAsync(registry.GetAllDefinitions());
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, ConfidenceLevel.HIGH);
+        var raised = await registry.GetCatalogAsync(registry.GetAllDefinitions());
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, ConfidenceLevel.VERY_LOW);
+        var restored = await registry.GetCatalogAsync(registry.GetAllDefinitions());
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, ConfidenceLevel.HIGH);
+
+        var reason = await registry.GetOfferBlockReasonAsync(ToolSelectionRules.MOVE_MAILS_TOOL_ID, LessTrustedProvider(), AIStudio.Tools.Components.CHAT);
+        var counted = registry.FilterToolIdsForProvider(LessTrustedProvider(), [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID], OutboundDataRestriction.UNRESTRICTED);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(byDefault.Select(item => item.PerSourceConfidence?.Name), Is.EqualTo(new[] { "Per mailbox", "Per mailbox" }));
+            Assert.That(byDefault.Select(item => item.IsConfidenceSetPerSource), Is.All.True, "As long as nobody chose a level, each mailbox decides for both.");
+            Assert.That(raised.Select(item => item.MinimumProviderConfidence), Is.All.EqualTo(ConfidenceLevel.HIGH), "The settings show the level which applies for both.");
+            Assert.That(raised.Select(item => item.IsConfidenceSetPerSource), Is.All.False);
+            Assert.That(restored.Select(item => item.IsConfidenceSetPerSource), Is.All.True);
+            Assert.That(raised.Single(item => item.Id is ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID).ConfidenceTakenOverFrom, Is.EqualTo("Mailboxes"), "The settings lock the level and say where it comes from.");
+            Assert.That(raised.Single(item => item.Id is ToolSelectionRules.MAILBOXES_COLLECTION_ID).ConfidenceTakenOverFrom, Is.Null);
+            Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.MARK_MAILS_TOOL_ID), Is.EqualTo(ConfidenceLevel.HIGH));
+            Assert.That(reason, Is.EqualTo(ToolOfferBlockReason.PROVIDER_CONFIDENCE_TOO_LOW), "A provider which may not read the mails could still move all mails which meet a condition.");
+            Assert.That(counted, Is.Empty);
+        }
+    }
+
+    [TestCase(ConfidenceLevel.HIGH, ConfidenceLevel.LOW, ConfidenceLevel.HIGH)]
+    [TestCase(ConfidenceLevel.LOW, ConfidenceLevel.HIGH, ConfidenceLevel.HIGH)]
+    [TestCase(ConfidenceLevel.MEDIUM, null, ConfidenceLevel.MEDIUM)]
+    public void TheHigherLevelOfTheMailboxAndTheToolsCounts(ConfidenceLevel mailboxLevel, ConfidenceLevel? toolLevel, ConfidenceLevel expectedLevel)
+    {
+        var registry = this.CreateMailboxRegistry();
+        if (toolLevel is { } level)
+            registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, level);
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var toolId in new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.MOVE_MAILS_TOOL_ID })
+            {
+                var admittedLevels = Enum.GetValues<ConfidenceLevel>()
+                    .Where(providerLevel => ToolSelectionRules.IsProviderConfidenceAllowed(providerLevel, registry.GetMinimumProviderConfidence(toolId)))
+                    .Where(providerLevel => MailboxRetrievalService.IsReadable(mailboxLevel, providerLevel, ConfidenceLevel.HIGH));
+
+                Assert.That(admittedLevels.Min(), Is.EqualTo(expectedLevel), "A level chosen for the tools never replaces that of a mailbox.");
+            }
+        }
+    }
+
+    [TestCase(ConfidenceLevel.LOW)]
+    [TestCase(ConfidenceLevel.HIGH)]
+    public void AnEntryOfItsOwnForChangingMailboxesHasNoEffect(ConfidenceLevel storedLevel)
+    {
+        var registry = this.CreateMailboxRegistry();
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, ConfidenceLevel.MODERATE);
+        this.StoredLevels[ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID] = storedLevel.ToString();
+        this.StoredLevels[ToolSelectionRules.MOVE_MAILS_TOOL_ID] = storedLevel.ToString();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), Is.EqualTo(ConfidenceLevel.MODERATE), "There is one setting for both.");
+            Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.MOVE_MAILS_TOOL_ID), Is.EqualTo(ConfidenceLevel.MODERATE));
+        }
+    }
+
+    [Test]
+    public void ALevelChosenForChangingMailboxesIsStoredForReadingThem()
+    {
+        var registry = this.CreateMailboxRegistry();
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MOVE_MAILS_TOOL_ID, ConfidenceLevel.HIGH);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.StoredLevels.Keys, Is.EqualTo(new[] { ToolSelectionRules.MAILBOXES_COLLECTION_ID }), "An entry nobody reads would look as if it protected something.");
+            Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.SEARCH_MAILS_TOOL_ID), Is.EqualTo(ConfidenceLevel.HIGH));
+        }
+    }
+
+    [Test]
+    public void AnOrganizationLearnsThatALevelForChangingMailboxesHasNoEffect()
+    {
+        const string SETTING_NAME = "DataTools.MinimumProviderConfidenceByToolId";
+        var withoutEntry = new LuaTable { [SETTING_NAME] = new LuaTable { [ToolSelectionRules.MAILBOXES_COLLECTION_ID] = "HIGH" } };
+        var withEntry = new LuaTable { [SETTING_NAME] = new LuaTable { [ToolSelectionRules.MAILBOXES_COLLECTION_ID] = "LOW", [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID] = "HIGH" } };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PluginConfiguration.GetCollectionIdsWithoutOwnMinimumProviderConfidence(new()), Is.Empty);
+            Assert.That(PluginConfiguration.GetCollectionIdsWithoutOwnMinimumProviderConfidence(withoutEntry), Is.Empty);
+            Assert.That(PluginConfiguration.GetCollectionIdsWithoutOwnMinimumProviderConfidence(withEntry), Is.EqualTo(new[] { ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID }), "It asked for a stricter level than the one which applies.");
+        }
+    }
+
+    [Test]
+    public void SwitchingOffACompanionLeavesTheOtherToolsOn()
+    {
+        var registry = this.CreateRegistry([new MathematicsToolCollection()], new TestTool(Definition(ToolSelectionRules.CREATE_TABLE_TOOL_ID)), new TestTool(Definition(ToolSelectionRules.CALCULATE_TOOL_ID)));
+        this.SettingsManager.ConfigurationData.Tools.DisabledToolIds.Add(ToolSelectionRules.MATHEMATICS_COLLECTION_ID);
+
+        Assert.That(registry.IsToolActive(ToolSelectionRules.CREATE_TABLE_TOOL_ID), Is.True, "A table still gets its numbers from formulas, and no access of the AI depends on it.");
+    }
+
     [Test]
     public void ACollectionCannotTakeTheIdOfATool()
     {
@@ -211,9 +368,30 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOXES_COLLECTION_ID));
-            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID }));
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID, ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID }));
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW), "Each mailbox asks for its own level, and none may ask for less.");
             Assert.That(new MailboxToolCollection().GetPerSourceConfidence().Name, Is.EqualTo("Per mailbox"), "The tool settings name the mailboxes rather than a level which says nothing about who reads them.");
+        }
+    }
+
+    [Test]
+    public void TheToolsWhichChangeMailboxesFormACollectionOfTheirOwn()
+    {
+        var definition = new MailboxChangeToolCollection().GetDefinition();
+        var markMails = new MarkMailsTool(null!, null!, null!, NullLogger<MarkMailsTool>.Instance);
+        var moveMails = new MoveMailsTool(null!, null!, null!, NullLogger<MoveMailsTool>.Instance);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), "Letting an AI read mails does not mean letting it change them.");
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.MARK_MAILS_TOOL_ID, ToolSelectionRules.MOVE_MAILS_TOOL_ID }));
+            Assert.That(ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG[definition.Id], Is.EqualTo(ToolSelectionRules.MAILBOXES_COLLECTION_ID), "Whoever may not read the mails must not change them either.");
+            foreach (var tool in new IToolImplementation[] { markMails, moveMails })
+            {
+                Assert.That(tool.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS), "No setting alone lets an AI change mails, but the user can undo every change.");
+                Assert.That(tool.OutboundData, Is.EqualTo(ToolOutboundData.CONFIGURED_SERVICE));
+                Assert.That(tool.GetDefinition().VisibleIn.AllowedComponents, Is.EqualTo(new[] { AIStudio.Tools.Components.CHAT }), "Only a chat lets the user undo a change.");
+            }
         }
     }
 
@@ -333,4 +511,16 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         [new TestCollection(COLLECTION_ID, collectionConfidence, SEARCH_TOOL_ID, READ_TOOL_ID)],
         new TestTool(Definition(SEARCH_TOOL_ID, ConfidenceLevel.HIGH)),
         new TestTool(Definition(READ_TOOL_ID)));
+
+    /// <summary>
+    /// The tools which read mailboxes and those which change them, in the collections of the app.
+    /// </summary>
+    private ToolRegistry CreateMailboxRegistry() => this.CreateRegistry(
+        [new MailboxToolCollection(), new MailboxChangeToolCollection()],
+        new TestTool(Definition(ToolSelectionRules.SEARCH_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.READ_MAIL_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.COUNT_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.MARK_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.MOVE_MAILS_TOOL_ID)));
 }

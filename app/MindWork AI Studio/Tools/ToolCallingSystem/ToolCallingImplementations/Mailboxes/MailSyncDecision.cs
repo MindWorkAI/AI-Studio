@@ -1,17 +1,17 @@
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 
 /// <summary>
-/// What a mail tool does about drafts which may have changed since the last sync of a mailbox.
+/// What a mail tool does about something which may have changed in a mailbox since its last sync.
 /// </summary>
-public enum MailDraftSyncDecision
+public enum MailSyncDecision
 {
     /// <summary>
-    /// Nothing: the tool does not ask for drafts, the last sync is recent, or the mailbox waits for the user to sign in again or to resume its updates.
+    /// Nothing: the tool does not depend on the latest changes, the last sync is recent, or the mailbox waits for the user to sign in again or to resume its updates.
     /// </summary>
     NOT_NEEDED,
 
     /// <summary>
-    /// A sync of the mailbox is due, and the tool requests it. The result says that the drafts may be outdated until it is done.
+    /// A sync of the mailbox is due, and the tool requests it. The result says what may be outdated until it is done.
     /// </summary>
     SYNC_REQUESTED,
 

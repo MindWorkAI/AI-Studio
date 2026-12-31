@@ -15,6 +15,8 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(PluginConfiguration).Namespace, nameof(PluginConfiguration));
     private static readonly ILogger LOG = Program.LOGGER_FACTORY.CreateLogger(nameof(PluginConfiguration));
 
+    private const string MINIMUM_PROVIDER_CONFIDENCE_SETTING = "DataTools.MinimumProviderConfidenceByToolId";
+
     private List<PluginConfigurationObject> configObjects = [];
     private List<DataMandatoryInfo> mandatoryInfos = [];
     private List<DataIntroduction> introductions = [];
@@ -390,6 +392,11 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
 
         // Config: minimum provider confidence per tool collection; a tool outside of one forms its own
         ManagedConfiguration.TryProcessConfiguration(x => x.Tools, x => x.MinimumProviderConfidenceByToolId, this.Id, settingsTable, dryRun);
+        if (!dryRun)
+        {
+            foreach (var collectionId in GetCollectionIdsWithoutOwnMinimumProviderConfidence(settingsTable))
+                LOG.LogWarning("The configuration plugin '{PluginName}' sets a minimum provider confidence for '{CollectionId}', which always takes over that of '{OtherCollectionId}'. Ignoring it.", this.Name, collectionId, ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG[collectionId]);
+        }
 
         //
         // Config: settings of the individual tools, keyed by tool and field. Two tables rather
@@ -916,16 +923,32 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
         return null;
     }
 
+    /// <summary>
+    /// Finds the collections for which a plugin sets a minimum provider confidence although it has no effect.
+    /// </summary>
+    /// <remarks>
+    /// The organization may have meant a stricter level than the one which applies, so it has to learn about it, see
+    /// ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
+    /// </remarks>
+    /// <param name="settingsTable">The table of settings of the plugin.</param>
+    /// <returns>The IDs of the collections, none for most plugins.</returns>
+    internal static IReadOnlyList<string> GetCollectionIdsWithoutOwnMinimumProviderConfidence(LuaTable settingsTable)
+    {
+        if (!settingsTable.TryGetValue(MINIMUM_PROVIDER_CONFIDENCE_SETTING, out var configuredValue) || !configuredValue.TryRead<LuaTable>(out var configuredTable))
+            return [];
+
+        return ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.Keys.Where(collectionId => configuredTable.ContainsKey(collectionId)).ToList();
+    }
+
     private static bool TryValidateMinimumProviderConfidenceConfiguration(LuaTable settingsTable, out string message)
     {
-        const string SETTING_NAME = "DataTools.MinimumProviderConfidenceByToolId";
         message = string.Empty;
-        if (!settingsTable.TryGetValue(SETTING_NAME, out var configuredValue))
+        if (!settingsTable.TryGetValue(MINIMUM_PROVIDER_CONFIDENCE_SETTING, out var configuredValue))
             return true;
 
         if (configuredValue.Type is not LuaValueType.Table || !configuredValue.TryRead<LuaTable>(out var configuredTable))
         {
-            message = $"The setting '{SETTING_NAME}' must be a table of tool or collection IDs and confidence levels.";
+            message = $"The setting '{MINIMUM_PROVIDER_CONFIDENCE_SETTING}' must be a table of tool or collection IDs and confidence levels.";
             return false;
         }
 
@@ -939,7 +962,7 @@ public sealed class PluginConfiguration(bool isInternal, LuaState state, PluginT
                 !Enum.IsDefined(confidenceLevel) ||
                 confidenceLevel is ConfidenceLevel.UNKNOWN)
             {
-                message = $"The setting '{SETTING_NAME}' contains an invalid tool or collection ID or confidence level. Allowed confidence levels are NONE, UNTRUSTED, VERY_LOW, LOW, MODERATE, MEDIUM, and HIGH.";
+                message = $"The setting '{MINIMUM_PROVIDER_CONFIDENCE_SETTING}' contains an invalid tool or collection ID or confidence level. Allowed confidence levels are NONE, UNTRUSTED, VERY_LOW, LOW, MODERATE, MEDIUM, and HIGH.";
                 return false;
             }
         }

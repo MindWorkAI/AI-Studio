@@ -24,7 +24,8 @@ public enum ToolApprovalRequirement
     /// </summary>
     /// <remarks>
     /// Where the organization permits it, the user may still allow the tool for the whole chat, or once before an
-    /// assistant runs it out of sight.
+    /// assistant runs it out of sight. So a tool which changes something may only stay here when the user can undo
+    /// each change in the app, see MailboxChangeService.
     /// </remarks>
     ALWAYS,
 

@@ -199,15 +199,24 @@ Rules which are easy to break:
   hands none back. A connection which breaks ends the watch, and a run follows after a growing delay. After three
   connections in a row which lasted less than one interval, the watch gives up until a restart, a refresh by the user,
   or saved settings, so no network can make AI Studio sign in more often than without a watch.
-- **Whoever needs a mail server outside a run borrows the connection.** Showing a mail, or writing one, goes through
-  `DataSourceEmbeddingService.UseMailboxConnectionAsync`, which knows the password, the refused sign-ins, the allowed
-  servers, and the pause of a backup, so nobody else has to. A lease holds the gate for at most a minute from the ready
-  connection (`MailboxIndexer.LeaseLimit`), since a run which waits for it keeps every other data source waiting. Hand
-  `MailboxLease.CommandToken` to every command and nothing else: a command which is cut off costs the connection, and
-  the next one needs a sign-in. Whoever loses interest ends the work between two commands, with `ThrowIfStopped`. The
-  watch gets the connection back with everything it knew (`TakenMailboxConnection`), so that no sync follows; a
-  connection a lease signed in with is closed, since only a run knows how the folders stand. A lease writes nothing to
-  the index: what it found out, e.g., that a mail is gone, reaches the index with the next run.
+- **Whoever needs a mail server outside a run borrows the connection.** Showing a mail goes through
+  `DataSourceEmbeddingService.UseMailboxConnectionAsync`, changing mails through `ChangeMailboxAsync`. Both know the
+  password, the refused sign-ins, the allowed servers, and the pause of a backup, so nobody else has to. A lease
+  holds the gate for at most a minute from the ready connection (`MailboxIndexer.LeaseLimit`), since a run which
+  waits for it keeps every other data source waiting. Hand `MailboxLease.CommandToken` to every command and nothing
+  else: a command which is cut off costs the connection, and the next one needs a sign-in. Whoever loses interest
+  ends the work between two commands, with `ThrowIfStopped`. The watch gets the connection back with everything it
+  knew (`TakenMailboxConnection`), so that no sync follows; a connection a lease signed in with is closed, since only
+  a run knows how the folders stand. A lease which reads writes nothing to the index: what it found out, e.g., that a
+  mail is gone, reaches the index with the next run.
+- **Whoever changes mails lets the index follow within the same lease.** A run which waits for the connection begins
+  right afterward and reads the index only then. Were the index behind, the run would take every moved mail for a
+  deleted one and hold a large move back as a mass removal (`IndexRemovalGuard`); a mailbox whose updates are paused
+  gets no run at all. So after each step, change the index through `MailboxChangeLease.IndexStore`, without any
+  token, before the next step. Such a lease counts as somebody who writes to the stores, so a backup waits for it,
+  and it waits for a backup (`IndexingPauses.TryBeginWriting`). Ask `MailboxChangeLease.ShouldEnd` before each step,
+  and carry on with another lease when it says so. A command which fails or takes too long leaves open whether the
+  server carried it out: never repeat it, but look how the folders stand.
 - **The comparison decides whether a mailbox changed, never the announcement.** Servers announce late, forget to, or
   announce what is none, and they announce only the changes of the one open folder. So the watch closes the folder
   after every wait and compares how the folders stand with `MailboxBaseline`: all of them when the server tells
@@ -229,17 +238,18 @@ Rules which are easy to break:
   Keep its words true when AI Studio starts to use a capability. The names are the only text of a server which goes
   into the log; otherwise, a line names the mailbox by its id, and a folder by its number in the run.
 - **Test a sync with `ScriptedMailbox`, never with an account.** It is a mailbox with folders and mails on a
-  `ScriptedImapServer`, which speaks IMAP with the real client in memory. `MailboxSyncTests` syncs one several
-  times, changes it in between, and checks what each run asked the server; `MailboxWatchTests` lets the server
-  announce changes, `MailboxLeaseTests` borrows the connection, and `MailFolderWaitTests` lets it misbehave while the
-  client waits. The watch works in the background in the tests as well: wait for what it does with
-  `ScriptedImapServer.WaitUntilAsync`, never for a fixed time.
-- **Every run passes the pause.** A backup pauses the indexing with `PauseIndexingAsync` while it copies the
-  stores. Runs wait for the end of a pause in `ProcessDataSourceRunAsync`, in front of the run gate, so start
-  every run there. A run which starts any other way writes to the stores while they are copied, and the backup
-  holds two stores which do not fit together. Discarding the stored index of a data source, when it is deleted
-  or repaired, waits for the end of a pause as well (`WaitWhilePausedAsync`); the user interface asks
-  `IsIndexingPaused` first and tells the user instead of waiting.
+  `ScriptedImapServer`, which speaks IMAP with the real client in memory. `MailboxSyncTests` syncs one several times,
+  changes it in between, and checks what each run asked the server; `MailboxWatchTests` lets the server announce
+  changes, `MailboxLeaseTests` and `MailboxChangeLeaseTests` borrow the connection, and `MailFolderWaitTests` lets it
+  misbehave while the client waits. The watch works in the background in the tests as well: wait for what it does
+  with `ScriptedImapServer.WaitUntilAsync`, never for a fixed time.
+- **Every run and every change passes the pause.** A backup pauses the indexing with `PauseIndexingAsync` while it
+  copies the stores. Runs wait for the end of a pause in `ProcessDataSourceRunAsync`, in front of the run gate, so
+  start every run there. A run which starts any other way writes to the stores while they are copied, and the backup
+  holds two stores which do not fit together. A lease which changes mails asks the pause behind the gate of its
+  mailbox. Discarding the stored index of a data source, when it is deleted or repaired, waits for the end of a pause
+  as well (`WaitWhilePausedAsync`); the user interface asks `IsIndexingPaused` first and tells the user instead of
+  waiting.
 - **The pause between steps lies behind the run gate.** `ProcessDataSourceRunAsync` waits for it right after
   `runGate.WaitAsync`, before the run resolves anything: only one run waits, its token ends the wait, and its
   data source still shows as queued. Never wait for it in an indexer, where the run would hold its signature and

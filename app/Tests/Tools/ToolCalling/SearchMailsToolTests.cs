@@ -200,7 +200,7 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
     [Test]
     public void ASearchWhichBroughtNothingRequiresNothing()
     {
-        var (confidence, outboundData) = MailToolResults.GetRequirements([], OutboundDataRestriction.UNRESTRICTED);
+        var (confidence, outboundData) = MailToolResults.GetRequirements([], ConfidenceLevel.MEDIUM, OutboundDataRestriction.UNRESTRICTED);
 
         using (Assert.EnterMultipleScope())
         {
@@ -212,7 +212,7 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
     [Test]
     public void TheStrictestMailboxDecides()
     {
-        var (confidence, outboundData) = MailToolResults.GetRequirements([WORK, PRIVATE], OutboundDataRestriction.UNRESTRICTED);
+        var (confidence, outboundData) = MailToolResults.GetRequirements([WORK, PRIVATE], ConfidenceLevel.MEDIUM, OutboundDataRestriction.UNRESTRICTED);
 
         using (Assert.EnterMultipleScope())
         {
@@ -222,9 +222,17 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
     }
 
     [Test]
+    public void AMailboxWhichAsksForLessThanTheToolStillRaisesTheChatToTheTool()
+    {
+        var (confidence, _) = MailToolResults.GetRequirements([WORK with { ConfidenceLevel = ConfidenceLevel.VERY_LOW }], ConfidenceLevel.MEDIUM, OutboundDataRestriction.UNRESTRICTED);
+
+        Assert.That(confidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "Otherwise, the user could switch to a provider which may not search the mailboxes, and it would read the mails in the chat.");
+    }
+
+    [Test]
     public void OnATieTheFirstMailboxIsNamed()
     {
-        var (_, outboundData) = MailToolResults.GetRequirements([WORK, WORK with { Id = "1b5e9c3a-7d2f-4e6b-a8c1-0f4d6e2b9a75" }], OutboundDataRestriction.UNRESTRICTED);
+        var (_, outboundData) = MailToolResults.GetRequirements([WORK, WORK with { Id = "1b5e9c3a-7d2f-4e6b-a8c1-0f4d6e2b9a75" }], ConfidenceLevel.NONE, OutboundDataRestriction.UNRESTRICTED);
 
         Assert.That(outboundData.Reference, Is.EqualTo(WORK.Id), "Otherwise the chat would name another mailbox with every search.");
     }
@@ -296,7 +304,37 @@ public sealed class SearchMailsToolTests : ToolRegistryTestBase
 
         MailToolResults.DescribeMissingFolder(new JsonObject(), issues, null, ["INBOX", "Archive"], 120);
 
-        Assert.That(issues.Single()!.GetValue<string>(), Does.Contain("no folder with the path given in 'folder'").And.Contain("The first 2 of its 120 folders").And.Not.Contain("special_folder"));
+        Assert.That(issues.Single()!.GetValue<string>(), Does.Contain("no folder with the path given in 'folder'").And.Contain("2 of its 120 folders are listed in 'folders', those with a similar name first.").And.Contain("list_mail_folders finds the others").And.Not.Contain("special_folder"));
+    }
+
+    /// <remarks>
+    /// The user said "TEST", and the model guessed where the folder lies.
+    /// </remarks>
+    [TestCase("TEST", new[] { "INBOX/Test", "Projekte/Testreihen", "Archive", "INBOX" })]
+    [TestCase("INBOX/Projekte/Test", new[] { "INBOX/Test", "Projekte/Testreihen", "Archive", "INBOX" })]
+    [TestCase("INBOX.Test", new[] { "INBOX/Test", "Projekte/Testreihen", "Archive", "INBOX" })]
+    [TestCase("Travel", new[] { "Archive", "INBOX", "INBOX/Test", "Projekte/Testreihen" })]
+    [TestCase("/", new[] { "Archive", "INBOX", "INBOX/Test", "Projekte/Testreihen" })]
+    [TestCase(null, new[] { "Archive", "INBOX", "INBOX/Test", "Projekte/Testreihen" })]
+    public void TheFoldersWithASimilarNameComeFirst(string? missingFolder, string[] expected)
+    {
+        IReadOnlyList<MailFolderRecord> folders = [Folder("Archive"), Folder("INBOX"), Folder("INBOX/Test"), Folder("Projekte/Testreihen")];
+
+        Assert.That(MailToolResults.OrderBySimilarity(folders, missingFolder).Select(folder => folder.Path), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ASimilarFolderIsListedHoweverManyOthersThereAre()
+    {
+        var folders = Enumerable.Range(1, 349).Select(number => Folder($"INBOX/Project {number:000}")).Append(Folder("Older/Travel")).ToList();
+
+        var listed = MailToolResults.RegisterFolderList(new(null, null, null, null, null, folders), new DataSourceMailbox { Id = "mailbox", Name = "Mailbox" }, "INBOX/Travel", new MailTexts());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(listed, Has.Count.EqualTo(MailToolResults.MAX_LISTED_FOLDERS));
+            Assert.That(MailToolResults.OrderBySimilarity(folders, "INBOX/Travel").First().Path, Is.EqualTo("Older/Travel"));
+        }
     }
 
     /// <remarks>

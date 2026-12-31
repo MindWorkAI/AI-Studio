@@ -82,6 +82,30 @@ public sealed class MailboxLeaseServiceTests
         Assert.That(result.Status, Is.EqualTo(MailboxLeaseStatus.BUSY), "A refused sign-in would write to the index store while it is copied.");
     }
 
+    /// <remarks>
+    /// The mailbox has a refused sign-in on record, so nobody asks a server either way.
+    /// </remarks>
+    [Test]
+    public async Task ABackupKeepsAChangeWaiting()
+    {
+        await this.store.Client.UpsertMailboxAuthFailureAsync(MAILBOX_ID, new MailboxAuthFailure(DateTimeOffset.UtcNow, "Kennwort abgelehnt"), CancellationToken.None);
+        MailboxLeaseResult<bool> resultDuringPause;
+        await using (await this.service.PauseIndexingAsync(CancellationToken.None))
+            resultDuringPause = await ChangeAsync();
+
+        var resultAfterPause = await ChangeAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(resultDuringPause.Status, Is.EqualTo(MailboxLeaseStatus.BUSY));
+            Assert.That(resultAfterPause.Status, Is.EqualTo(MailboxLeaseStatus.SIGN_IN_REFUSED));
+            Assert.That(this.Queue.TryDequeue(out _), Is.True, "The row of the mailbox says so, as after a lease which only reads.");
+        }
+
+        return;
+
+        Task<MailboxLeaseResult<bool>> ChangeAsync() => this.service.ChangeMailboxAsync<bool>(MAILBOX_ID, TimeSpan.FromMilliseconds(50), _ => throw new AssertionException("Nobody may get a connection."), CancellationToken.None);
+    }
+
     [Test]
     public async Task AMailboxNobodyConfiguredIsNotAvailable()
     {

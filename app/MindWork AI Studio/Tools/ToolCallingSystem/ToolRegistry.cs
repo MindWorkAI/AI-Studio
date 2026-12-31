@@ -507,7 +507,8 @@ public sealed class ToolRegistry
     /// everywhere without a check of its own.<br/><br/>
     /// A collection is switched off by its ID or by the ID of any of its tools. A single tool of a
     /// collection cannot be switched off: the others would stop making sense, and an administrator
-    /// who names one tool would rather lose the collection than keep the tool.
+    /// who names one tool would rather lose the collection than keep the tool. An organization also
+    /// switches a collection off with another one, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
     /// </remarks>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
     /// <returns>True when the tool may be used.</returns>
@@ -564,19 +565,35 @@ public sealed class ToolRegistry
         if (!this.settingsManager.AreToolsEnabled())
             return ToolOfferBlockReason.TOOLS_SWITCHED_OFF;
 
-        var settingsIds = snapshot.GetSettingsIds(snapshot.GetCollectionId(toolOrCollectionId));
-        if (settingsIds.Any(this.settingsManager.ConfigurationData.Tools.DisabledToolIds.Contains))
+        if (this.IsSwitchedOffByOrganization(snapshot, snapshot.GetCollectionId(toolOrCollectionId)))
             return ToolOfferBlockReason.TOOL_SWITCHED_OFF;
 
-        if (settingsIds.Any(this.settingsManager.ConfigurationData.Tools.UserDisabledToolIds.Contains))
-            return ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER;
+        return this.IsSwitchedOffByUser(snapshot, toolOrCollectionId) ? ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER : ToolOfferBlockReason.NONE;
+    }
 
-        return ToolOfferBlockReason.NONE;
+    /// <summary>
+    /// Whether the organization switched a collection off, by naming it or the one it goes along with.
+    /// </summary>
+    /// <remarks>
+    /// Only the organization switches a collection off along with another one. The user switches off what they never
+    /// need, each collection with its own switch in the tool settings.
+    /// </remarks>
+    /// <param name="snapshot">The state of the registry which knows the tools of the collections.</param>
+    /// <param name="collectionId">The ID of the collection.</param>
+    /// <returns>True when nobody may use the collection.</returns>
+    private bool IsSwitchedOffByOrganization(ToolRegistrySnapshot snapshot, string collectionId)
+    {
+        var disabledIds = this.settingsManager.ConfigurationData.Tools.DisabledToolIds;
+        if (snapshot.GetSettingsIds(collectionId).Any(disabledIds.Contains))
+            return true;
+
+        return ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.TryGetValue(collectionId, out var otherCollectionId) && this.IsSwitchedOffByOrganization(snapshot, otherCollectionId);
     }
 
     /// <summary>
     /// The provider confidence a tool needs: the minimum of its collection, unless the user or an
-    /// administrator raised or lowered it.
+    /// administrator raised or lowered it. A collection which is protected along with another one needs what that one
+    /// needs, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.
     /// </summary>
     /// <remarks>
     /// This is the place that knows both halves — the collection's own minimum and the stored
@@ -592,21 +609,34 @@ public sealed class ToolRegistry
     /// </summary>
     /// <remarks>
     /// Whatever tool of a collection the level is chosen for, it is stored for the collection, so
-    /// all of its tools need the same level afterward.
+    /// all of its tools need the same level afterward. The same goes for a collection which is protected
+    /// along with another one: the level is stored for that one, and both need it.
     /// </remarks>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
     /// <param name="confidenceLevel">The level the user chose. Choosing the collection's own minimum removes the override.</param>
     public void SetMinimumProviderConfidence(string toolOrCollectionId, ConfidenceLevel confidenceLevel)
     {
         var snapshot = this.currentSnapshot;
-        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        var collectionId = GetConfidenceCollectionId(snapshot, toolOrCollectionId);
         this.settingsManager.SetMinimumProviderConfidence(snapshot.GetSettingsIds(collectionId), confidenceLevel, snapshot.GetDefaultMinimumProviderConfidence(collectionId));
     }
 
     private SettingsManager.ToolMinimumProviderConfidenceResolution GetMinimumProviderConfidenceResolution(ToolRegistrySnapshot snapshot, string toolOrCollectionId)
     {
-        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        var collectionId = GetConfidenceCollectionId(snapshot, toolOrCollectionId);
         return this.settingsManager.GetMinimumProviderConfidenceResolution(snapshot.GetSettingsIds(collectionId), snapshot.GetDefaultMinimumProviderConfidence(collectionId));
+    }
+
+    /// <summary>
+    /// The collection whose provider confidence a tool needs: its own, or the one which that is protected along with.
+    /// </summary>
+    /// <param name="snapshot">The state of the registry which knows the tools of the collections.</param>
+    /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
+    /// <returns>The ID of the collection, see ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.</returns>
+    private static string GetConfidenceCollectionId(ToolRegistrySnapshot snapshot, string toolOrCollectionId)
+    {
+        var collectionId = snapshot.GetCollectionId(toolOrCollectionId);
+        return ToolSelectionRules.COLLECTIONS_PROTECTED_ALONG.GetValueOrDefault(collectionId, collectionId);
     }
 
     /// <summary>
@@ -974,6 +1004,8 @@ public sealed class ToolRegistry
             tools = declaredCollection.Definition.ToolIds.Join(tools, toolId => toolId, tool => tool.Definition.Id, (_, tool) => tool).ToList();
 
         var firstTool = tools[0];
+        var confidenceCollectionId = GetConfidenceCollectionId(snapshot, collectionId);
+        var confidenceCollection = snapshot.CollectionsById.GetValueOrDefault(confidenceCollectionId)?.Collection;
         return new()
         {
             Id = collectionId,
@@ -985,8 +1017,9 @@ public sealed class ToolRegistry
             ConfigurationState = tools.FirstOrDefault(tool => !tool.ConfigurationState.IsConfigured)?.ConfigurationState ?? new() { IsConfigured = true },
             SwitchOffReason = this.GetSwitchOffReason(snapshot, collectionId),
             MinimumProviderConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, collectionId).ConfidenceLevel,
-            DefaultMinimumProviderConfidence = snapshot.GetDefaultMinimumProviderConfidence(collectionId),
-            PerSourceConfidence = declaredCollection is not null ? declaredCollection.Collection.GetPerSourceConfidence() : firstTool.Implementation.GetPerSourceConfidence(),
+            DefaultMinimumProviderConfidence = snapshot.GetDefaultMinimumProviderConfidence(confidenceCollectionId),
+            ConfidenceTakenOverFrom = confidenceCollectionId == collectionId ? null : confidenceCollection?.GetDisplayName() ?? confidenceCollectionId,
+            PerSourceConfidence = confidenceCollection is not null ? confidenceCollection.GetPerSourceConfidence() : firstTool.Implementation.GetPerSourceConfidence(),
             ApprovalNeed = this.ResolveApprovalNeed(snapshot, collectionId, this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId),
             MayRequireApproval = tools.Any(tool => ToolApprovalRules.MayRequireApproval(approvalPolicy, tool.Definition.Id, tool.Implementation)),
             AsksInEveryMode = tools.Any(tool => ToolApprovalRules.AsksInEveryMode(tool.Implementation)),

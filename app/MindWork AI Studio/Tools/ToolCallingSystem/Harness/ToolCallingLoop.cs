@@ -428,6 +428,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                             context.CurrentAssistantContent,
                             approval.ConfirmedRequirement,
                             context.KnownFileContents,
+                            approval.ConfirmedCall,
                             token);
                     }
 

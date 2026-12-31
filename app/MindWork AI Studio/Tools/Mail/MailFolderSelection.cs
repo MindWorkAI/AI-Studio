@@ -12,8 +12,8 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
     /// </summary>
     /// <remarks>
     /// Every folder which can hold mails, at or below the root folder when the mailbox has one. The
-    /// trash and the junk folder never count: what lies there was thrown away or never wanted, and
-    /// the root folder cannot be one of them either.
+    /// trash, the junk folder, and the folders inside them never count, cf. IsDiscarded, and the root
+    /// folder cannot be one of them either.
     ///
     /// The folders for sent mails and for drafts may come along from outside the root folder. Only
     /// the folders themselves, as the server marks them, without their subfolders. Their names
@@ -43,7 +43,7 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
         //
         var hasRootFolder = !string.IsNullOrEmpty(rootFolder);
         var folders = serverFolders
-            .Where(folder => folder is { CanSelect: true, SpecialUse: not (MailFolderSpecialUse.TRASH or MailFolderSpecialUse.JUNK) })
+            .Where(folder => folder.CanSelect && !IsDiscarded(folder, serverFolders))
             .Where(folder => !hasRootFolder || IsAtOrBelow(folder, rootFolder) || (includeSentAndDrafts && folder.SpecialUse is (MailFolderSpecialUse.SENT or MailFolderSpecialUse.DRAFTS)))
             .Where(folder => folder.SpecialUse is not (MailFolderSpecialUse.FLAGGED or MailFolderSpecialUse.IMPORTANT) || (hasRootFolder && IsRootFolder(folder, rootFolder)))
             .OrderBy(GetSyncRank)
@@ -53,6 +53,20 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
         var rootFolderFound = !hasRootFolder || serverFolders.Any(folder => IsRootFolder(folder, rootFolder));
         return new(folders, rootFolderFound);
     }
+
+    /// <summary>
+    /// Whether a folder holds what was thrown away or never wanted: the trash, the junk folder, or a folder inside one of them.
+    /// </summary>
+    /// <remarks>
+    /// The server marks only the trash itself. Many mail programs move a folder there when the user
+    /// deletes it, so its mails were thrown away just the same, and the server may remove them for
+    /// good any time. As for the sent mails and the drafts, a server which does not mark these folders
+    /// leaves nothing to tell them by.
+    /// </remarks>
+    /// <param name="folder">The folder.</param>
+    /// <param name="serverFolders">The folders as the server lists them.</param>
+    public static bool IsDiscarded(MailServerFolder folder, IReadOnlyList<MailServerFolder> serverFolders) =>
+        serverFolders.Any(otherFolder => otherFolder is { SpecialUse: MailFolderSpecialUse.TRASH or MailFolderSpecialUse.JUNK } && IsAtOrBelow(folder, otherFolder.FullName));
 
     /// <summary>
     /// Picks the folder whose changes matter most, since a server announces those of a single folder only.
@@ -76,7 +90,32 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
     /// <param name="folder">The folder.</param>
     /// <param name="receivedSince">The first day of the period of the mailbox, or null for all mails.</param>
     /// <returns>The first day for this folder, or null for all of its mails.</returns>
-    public static DateTimeOffset? GetReceivedSince(MailServerFolder folder, DateTimeOffset? receivedSince) => folder.SpecialUse is MailFolderSpecialUse.DRAFTS ? null : receivedSince;
+    public static DateTimeOffset? GetReceivedSince(MailServerFolder folder, DateTimeOffset? receivedSince) => GetReceivedSince(folder.SpecialUse, receivedSince);
+
+    /// <inheritdoc cref="GetReceivedSince(MailServerFolder, DateTimeOffset?)"/>
+    /// <param name="specialUse">What the folder is for.</param>
+    /// <param name="receivedSince">The first day of the period of the mailbox, or null for all mails.</param>
+    public static DateTimeOffset? GetReceivedSince(MailFolderSpecialUse specialUse, DateTimeOffset? receivedSince) => specialUse is MailFolderSpecialUse.DRAFTS ? null : receivedSince;
+
+    /// <summary>
+    /// Whether a folder of the index lies at or below the root folder.
+    /// </summary>
+    /// <remarks>
+    /// The index holds no other folders, except for those for sent mails and for drafts, cf. Select. It
+    /// does not keep the hierarchy delimiter of the server, so the usual ones have to do. Ask the server
+    /// before changing anything.
+    /// </remarks>
+    /// <param name="folderPath">The full path of the folder.</param>
+    /// <param name="specialUse">What the folder is for.</param>
+    /// <param name="rootFolder">The full name of the root folder, or empty for the whole mailbox.</param>
+    public static bool IsWithinRoot(string folderPath, MailFolderSpecialUse specialUse, string rootFolder)
+    {
+        if (string.IsNullOrEmpty(rootFolder) || specialUse is not (MailFolderSpecialUse.SENT or MailFolderSpecialUse.DRAFTS))
+            return true;
+
+        var comparison = rootFolder.Equals("INBOX", StringComparison.OrdinalIgnoreCase) ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return folderPath.StartsWith(rootFolder, comparison) && (folderPath.Length == rootFolder.Length || folderPath[rootFolder.Length] is '/' or '.' or '\\');
+    }
 
     /// <summary>
     /// Where a folder comes in the order the sync works through them.

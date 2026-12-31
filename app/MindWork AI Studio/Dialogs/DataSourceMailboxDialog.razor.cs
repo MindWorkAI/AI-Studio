@@ -71,6 +71,15 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
     private MailServerCapabilitiesLog CapabilitiesLog => field ??= new(this.Logger);
 
     /// <summary>
+    /// The confidence level a new mailbox starts with, which the user may change.
+    /// </summary>
+    /// <remarks>
+    /// Mails are highly confidential. The default scheme gives every cloud provider this level, so everybody can use a new
+    /// mailbox right away, while a scheme which trusts a provider less keeps the mails from it.
+    /// </remarks>
+    internal const ConfidenceLevel NEW_MAILBOX_CONFIDENCE_LEVEL = ConfidenceLevel.MEDIUM;
+
+    /// <summary>
     /// How long a connection test may take, signing in and listing the folders included.
     /// </summary>
     private static readonly TimeSpan CONNECTION_TEST_TIMEOUT = TimeSpan.FromMinutes(2);
@@ -109,7 +118,7 @@ public partial class DataSourceMailboxDialog : MSGComponentBase
     private int dataMaxChunkTokenLength;
     private int dataChunkOverlapTokenLength = DataSourceEmbeddingService.DEFAULT_CHUNK_OVERLAP_TOKEN_LENGTH;
     private ushort dataMaxMatches = 10;
-    private ConfidenceLevel dataConfidenceLevel = ConfidenceLevel.NONE;
+    private ConfidenceLevel dataConfidenceLevel = NEW_MAILBOX_CONFIDENCE_LEVEL;
     private DateTimeOffset? dataUpdatesPausedSinceUtc;
     private bool showExpertSettings;
     private bool showServerDetails;

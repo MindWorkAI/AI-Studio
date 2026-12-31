@@ -10,6 +10,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationRes
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
@@ -54,6 +55,9 @@ internal static class ToolsOfTheApp
             new SearchMailsTool(settingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),
             new ReadMailTool(settingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance),
             new CountMailsTool(settingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
+            new ListMailFoldersTool(settingsManager, retrievalService, null!, null!, NullLogger<ListMailFoldersTool>.Instance),
+            new MarkMailsTool(settingsManager, retrievalService, null!, NullLogger<MarkMailsTool>.Instance),
+            new MoveMailsTool(settingsManager, retrievalService, null!, NullLogger<MoveMailsTool>.Instance),
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
             new LinearAlgebraTool(computationService, null!, null!, NullLogger<LinearAlgebraTool>.Instance),
@@ -79,5 +83,5 @@ internal static class ToolsOfTheApp
     /// <summary>
     /// The collections of the app, as Program.cs registers them.
     /// </summary>
-    public static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection(), new FileWritingToolCollection(), new ScientificLiteratureToolCollection()];
+    public static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MailboxChangeToolCollection(), new MathematicsToolCollection(), new FilesToolCollection(), new FileWritingToolCollection(), new ScientificLiteratureToolCollection()];
 }

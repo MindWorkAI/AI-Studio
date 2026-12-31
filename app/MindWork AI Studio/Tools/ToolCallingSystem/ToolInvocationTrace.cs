@@ -61,6 +61,15 @@ public sealed class ToolInvocationTrace
     public List<WrittenFile> WrittenFiles { get; set; } = [];
 
     /// <summary>
+    /// The changes which the call made in mailboxes, see ToolExecutionResult.MailboxChangeIds.
+    /// </summary>
+    /// <remarks>
+    /// Stored with the answer, which lists them below itself. The journal knows for which chat a change was made, so the
+    /// copy of a chat, which has the same ids, lists none.
+    /// </remarks>
+    public List<Guid> MailboxChangeIds { get; set; } = [];
+
+    /// <summary>
     /// How many formulas of a table AI Studio computed for the call, see ToolExecutionResult.ComputedFormulas.
     /// </summary>
     /// <remarks>

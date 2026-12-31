@@ -18,7 +18,11 @@ public static class ToolSelectionRules
     public const string SEARCH_MAILS_TOOL_ID = "search_mails";
     public const string READ_MAIL_TOOL_ID = "read_mail";
     public const string COUNT_MAILS_TOOL_ID = "count_mails";
+    public const string LIST_MAIL_FOLDERS_TOOL_ID = "list_mail_folders";
     public const string MAILBOXES_COLLECTION_ID = "mailboxes";
+    public const string MARK_MAILS_TOOL_ID = "mark_mails";
+    public const string MOVE_MAILS_TOOL_ID = "move_mails";
+    public const string MAILBOX_CHANGES_COLLECTION_ID = "mailbox_changes";
     public const string CALCULATE_TOOL_ID = "calculate";
     public const string COMPUTE_SYMBOLICALLY_TOOL_ID = "compute_symbolically";
     public const string LINEAR_ALGEBRA_TOOL_ID = "linear_algebra";
@@ -63,6 +67,7 @@ public static class ToolSelectionRules
     /// <remarks>
     /// Search Confluence only finds pages, which Read Web Page opens. Create Table writes the numbers of a table, which
     /// a model gets wrong when it works them out in its head, so the Mathematics tools come along to compute them. The
+    /// tools which change mails need Search Mails, without which the model knows no mail. The
     /// collection of the other tool is selected as a whole. No tool brings one along which brings yet another one, see
     /// ToolRegistry.NormalizeSelection.
     /// </remarks>
@@ -70,6 +75,24 @@ public static class ToolSelectionRules
     {
         [SEARCH_CONFLUENCE_TOOL_ID] = READ_WEB_PAGE_TOOL_ID,
         [CREATE_TABLE_TOOL_ID] = CALCULATE_TOOL_ID,
+        [MARK_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
+        [MOVE_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The collections which are protected along with another one, by their own ID.
+    /// </summary>
+    /// <remarks>
+    /// Whoever keeps the AI out of the mailboxes means changing them as well. Mark Mails and Move Mails pick their mails
+    /// by conditions, so they would work without Search Mails, and a configuration written before they existed names only
+    /// the mailboxes. Hence an organization which switches the mailboxes off switches changing them off, too, and changing
+    /// them always needs the provider confidence which reading them needs: one setting for both, so the two cannot drift
+    /// apart. The other way round, an organization may switch off changing the mailboxes alone. Unlike COMPANION_TOOL_IDS,
+    /// this is not about what a tool needs: Create Table goes on without the Mathematics tools.
+    /// </remarks>
+    public static readonly FrozenDictionary<string, string> COLLECTIONS_PROTECTED_ALONG = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [MAILBOX_CHANGES_COLLECTION_ID] = MAILBOXES_COLLECTION_ID,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
@@ -86,17 +109,19 @@ public static class ToolSelectionRules
         .ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
-    /// The tools which a model soon needs together with another one of the same collection, by the ID of that other tool.
+    /// The tools which a model soon needs together with another one, by the ID of that other tool.
     /// </summary>
     /// <remarks>
-    /// Whoever finds a paper goes on to read it, and a paper names others to look for. Both tools are selected as one
-    /// collection anyway, so this only saves the model a second search for tools, and changes no selection as
-    /// COMPANION_TOOL_IDS does.
+    /// Whoever finds a paper goes on to read it, and a paper names others to look for. Whoever moves mails needs the full
+    /// path of a folder, while the user named only its last part. Wherever the one tool is selected, the other one is as
+    /// well, as part of the same collection or of the one which comes along. So this only saves the model a second search
+    /// for tools, and changes no selection as COMPANION_TOOL_IDS does.
     /// </remarks>
     private static readonly FrozenDictionary<string, string> TOOLS_LOADED_TOGETHER = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [SEARCH_LITERATURE_TOOL_ID] = READ_PAPER_TOOL_ID,
         [READ_PAPER_TOOL_ID] = SEARCH_LITERATURE_TOOL_ID,
+        [MOVE_MAILS_TOOL_ID] = LIST_MAIL_FOLDERS_TOOL_ID,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>

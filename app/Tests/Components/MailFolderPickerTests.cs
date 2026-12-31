@@ -100,7 +100,22 @@ public sealed class MailFolderPickerTests
     [TestCase(MailFolderSpecialUse.ALL, ExpectedResult = true)]
     [TestCase(MailFolderSpecialUse.TRASH, ExpectedResult = false)]
     [TestCase(MailFolderSpecialUse.JUNK, ExpectedResult = false)]
-    public bool TheTrashAndTheJunkFolderCannotBePicked(MailFolderSpecialUse specialUse) => MailFolderPicker.CanBeSelected(Folder("Folder", specialUse: specialUse));
+    public bool TheTrashAndTheJunkFolderCannotBePicked(MailFolderSpecialUse specialUse)
+    {
+        var folder = Folder("Folder", specialUse: specialUse);
+        return MailFolderPicker.CanBeSelected(folder, [folder]);
+    }
+
+    [Test]
+    public void AFolderInsideTheTrashCannotBePicked()
+    {
+        var deletedFolder = Folder("Trash/Old", "Trash");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MailFolderPicker.CanBeSelected(deletedFolder, [Folder("Trash", specialUse: MailFolderSpecialUse.TRASH), deletedFolder]), Is.False);
+            Assert.That(MailFolderPicker.CanBeSelected(deletedFolder, [Folder("Trash"), deletedFolder]), Is.True, "Without the mark of the server, nothing tells the trash from any other folder.");
+        }
+    }
 
     private static MailServerFolder Folder(string fullName, string parentFullName = "", char separator = '/', MailFolderSpecialUse specialUse = MailFolderSpecialUse.NONE, bool isInbox = false)
     {

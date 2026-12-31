@@ -177,6 +177,15 @@ public partial class ContentBlockComponent : MSGComponentBase
     [Parameter]
     public Func<CalculationResultStore?>? ResultStoreFunc { get; set; }
 
+    /// <summary>
+    /// The chat this block belongs to, so that the user can undo what its answer changed in mailboxes.
+    /// </summary>
+    /// <remarks>
+    /// Null hides these changes: only a chat makes any, and the thread of an assistant is none.
+    /// </remarks>
+    [Parameter]
+    public Guid? ChatId { get; set; }
+
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
 

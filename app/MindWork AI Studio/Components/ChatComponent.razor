@@ -1,5 +1,6 @@
 @using AIStudio.Settings.DataModel
 @using AIStudio.Chat
+@using AIStudio.Tools.Services.MailboxChanges
 
 @inherits MSGComponentBase
 
@@ -36,8 +37,15 @@
                         SendToFunc="@this.SendBlockToAsync"
                         SendToDestinations="@sendToDestinations"
                         ExportSourceFunc="@this.ExportSourceOfChat"
-                        ResultStoreFunc="@this.GetResultStore"/>
+                        ResultStoreFunc="@this.GetResultStore"
+                        ChatId="@this.ChatThread.ChatId"/>
                 }
+            }
+
+            @* While an answer is being written, its changes are not among those it lists yet: *@
+            @if (!this.IsCurrentChatStreaming)
+            {
+                <MailboxChangesList ChatId="@this.ChatThread.ChatId" ChangeIds="@this.ChatThread.CollectShownMailboxChangeIds()" ShowsRemaining="@true"/>
             }
         }
     </ChildContent>

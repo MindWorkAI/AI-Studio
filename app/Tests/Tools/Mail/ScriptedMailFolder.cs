@@ -25,6 +25,26 @@ internal sealed class ScriptedMailFolder(string name, string attributes)
 
     public long UidNext { get; private set; } = 1;
 
+    /// <summary>
+    /// Whether the server lets nobody change the folder, such as one which somebody else shares.
+    /// </summary>
+    public bool IsReadOnly { get; set; }
+
+    /// <summary>
+    /// The flags the server keeps beyond the connection, separated by spaces.
+    /// </summary>
+    public string PermanentFlags { get; set; } = @"\Answered \Flagged \Deleted \Seen \Draft \*";
+
+    /// <summary>
+    /// Whether the server refuses to remove mails from the folder.
+    /// </summary>
+    public bool RefusesExpunge { get; set; }
+
+    /// <summary>
+    /// Whether a mail stays in the folder although it was moved, as in the one for all mails at Gmail.
+    /// </summary>
+    public bool KeepsMovedMails { get; set; }
+
     public IReadOnlyList<ScriptedMail> Mails
     {
         get
@@ -68,15 +88,92 @@ internal sealed class ScriptedMailFolder(string name, string attributes)
     }
 
     /// <summary>
+    /// The answer to SELECT.
+    /// </summary>
+    /// <param name="tracksChanges">Whether the server has CONDSTORE.</param>
+    public IReadOnlyList<string> Select(bool tracksChanges) =>
+    [
+        ..this.Examine(tracksChanges).SkipLast(1),
+        $"* OK [PERMANENTFLAGS ({this.PermanentFlags})] Limited",
+        this.IsReadOnly ? "OK [READ-ONLY] Done" : "OK [READ-WRITE] Done",
+    ];
+
+    /// <summary>
+    /// Adds a flag to mails, or takes it away (STORE).
+    /// </summary>
+    /// <param name="uids">The UIDs of the mails. Those which are gone are left out, as a server does.</param>
+    /// <param name="flags">The flags to add or to take away.</param>
+    /// <param name="isAdded">Whether to add them.</param>
+    public void Store(IReadOnlyCollection<long> uids, IReadOnlyCollection<string> flags, bool isAdded)
+    {
+        lock (this.stateLock)
+        {
+            for (var index = 0; index < this.mails.Count; index++)
+            {
+                if (!uids.Contains(this.mails[index].Uid))
+                    continue;
+
+                var otherFlags = this.mails[index].Flags.Split(' ', StringSplitOptions.RemoveEmptyEntries).Except(flags);
+                this.mails[index] = this.mails[index] with { Flags = string.Join(' ', isAdded ? otherFlags.Concat(flags) : otherFlags) };
+            }
+
+            this.highestModSeq++;
+        }
+    }
+
+    /// <summary>
+    /// Copies mails into another folder, with their flags (COPY).
+    /// </summary>
+    /// <param name="uids">The UIDs of the mails. Those which are gone are left out, as a server does.</param>
+    /// <param name="target">The other folder.</param>
+    /// <returns>The new UID of each copied mail, by its old one.</returns>
+    public IReadOnlyDictionary<long, long> CopyTo(IReadOnlyCollection<long> uids, ScriptedMailFolder target) => this.Mails.Where(mail => uids.Contains(mail.Uid)).ToDictionary(mail => mail.Uid, target.Receive);
+
+    /// <summary>
+    /// Removes mails for good (EXPUNGE).
+    /// </summary>
+    /// <param name="uids">The UIDs of the mails.</param>
+    /// <returns>What the server announces about it.</returns>
+    public IReadOnlyList<string> Expunge(IReadOnlyCollection<long> uids)
+    {
+        lock (this.stateLock)
+        {
+            var announcements = new List<string>();
+            for (var index = this.mails.Count - 1; index >= 0; index--)
+            {
+                if (!uids.Contains(this.mails[index].Uid))
+                    continue;
+
+                this.mails.RemoveAt(index);
+                announcements.Add($"* {index + 1} EXPUNGE");
+            }
+
+            this.highestModSeq++;
+            return announcements;
+        }
+    }
+
+    private long Receive(ScriptedMail mail)
+    {
+        lock (this.stateLock)
+        {
+            this.highestModSeq++;
+            this.mails.Add(mail with { Uid = this.UidNext });
+            return this.UidNext++;
+        }
+    }
+
+    /// <summary>
     /// Puts a mail into the folder.
     /// </summary>
     /// <param name="mailName">The name of the mail. A mail of the same name in another folder is the same mail.</param>
     /// <param name="flags">Its flags, separated by spaces.</param>
-    public void Add(string mailName, string flags = @"\Seen")
+    /// <param name="receivedAt">When it arrived, cf. ScriptedMail.ReceivedAt.</param>
+    public void Add(string mailName, string flags = @"\Seen", DateTimeOffset? receivedAt = null)
     {
         lock (this.stateLock)
         {
-            this.mails.Add(new(mailName, this.UidNext++, flags));
+            this.mails.Add(new(mailName, this.UidNext++, flags) { ReceivedAt = receivedAt });
             this.highestModSeq++;
         }
     }

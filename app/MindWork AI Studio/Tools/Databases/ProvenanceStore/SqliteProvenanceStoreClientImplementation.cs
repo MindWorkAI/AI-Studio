@@ -21,7 +21,7 @@ namespace AIStudio.Tools.Databases.ProvenanceStore;
 /// a whole document, a web page, or a mail. Many callers sit in the user interface, e.g., a preview
 /// which keeps its text, or a click which deletes a chat, and would freeze the window meanwhile.
 /// </remarks>
-public sealed class SqliteProvenanceStoreClientImplementation(string name, string databasePath, string basePath, string version) : ProvenanceStoreClient(name, basePath)
+public sealed partial class SqliteProvenanceStoreClientImplementation(string name, string databasePath, string basePath, string version) : ProvenanceStoreClient(name, basePath)
 {
     private const string DATABASE_NAME = "SQLite";
 

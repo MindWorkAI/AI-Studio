@@ -19,9 +19,11 @@ namespace AIStudio.Tools.Mail;
 /// <param name="SupportsNotify">Whether the server reports changes of all folders on its own (NOTIFY).</param>
 /// <param name="SupportsChangeTracking">Whether the server tells which mails changed since a point it handed out before (CONDSTORE).</param>
 /// <param name="SupportsListStatus">Whether the server lists all folders together with how they stand (LIST-STATUS).</param>
+/// <param name="SupportsSafeMoving">Whether the server can move single mails and tells where they went (UIDPLUS), cf. ImapMailboxConnector.MovesMailsSafely.</param>
+/// <param name="SupportsMove">Whether the server moves mails in a single step (MOVE).</param>
 /// <param name="Names">The names of everything the server offers, sorted, those AI Studio does not know included.</param>
 /// <param name="OmittedNames">How many names are not among them, since they look like no capability or there are too many.</param>
-internal sealed record MailServerCapabilities(bool AcceptsPassword, bool SupportsIdle, bool SupportsNotify, bool SupportsChangeTracking, bool SupportsListStatus, IReadOnlyList<string> Names, int OmittedNames)
+internal sealed record MailServerCapabilities(bool AcceptsPassword, bool SupportsIdle, bool SupportsNotify, bool SupportsChangeTracking, bool SupportsListStatus, bool SupportsSafeMoving, bool SupportsMove, IReadOnlyList<string> Names, int OmittedNames)
 {
     /// <summary>
     /// The longest name which is kept. The longest known ones have about 30 characters.
@@ -58,6 +60,8 @@ internal sealed record MailServerCapabilities(bool AcceptsPassword, bool Support
             capabilities.Contains(ImapCapability.Notify),
             capabilities.Contains(ImapCapability.CondStore),
             capabilities.Contains(ImapCapability.ListStatus),
+            capabilities.Contains(ImapCapability.UidPlus),
+            capabilities.Contains(ImapCapability.Move),
             names,
             capabilities.Names.Distinct(StringComparer.OrdinalIgnoreCase).Count() - names.Count);
     }
@@ -98,6 +102,18 @@ internal sealed record MailServerCapabilities(bool AcceptsPassword, bool Support
                 abilities.Add("announce changes in all folders right away (NOTIFY), which AI Studio does not use yet");
             else
                 limits.Add("announce changes in all folders right away (NOTIFY)");
+
+            if (this.SupportsSafeMoving)
+                abilities.Add("move single mails without touching any other one (UIDPLUS)");
+            else
+                limits.Add("move single mails without touching any other one (UIDPLUS), so AI Studio moves no mails on this server");
+
+            if (this.SupportsMove)
+                abilities.Add("move mails in a single step (MOVE)");
+            else if (this.SupportsSafeMoving)
+                limits.Add("move mails in a single step (MOVE), so AI Studio copies them into the other folder first and then removes just these from the old one");
+            else
+                limits.Add("move mails in a single step (MOVE)");
 
             List<string> sentences = [];
             if (abilities.Count > 0)

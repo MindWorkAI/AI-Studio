@@ -9,10 +9,13 @@ namespace AIStudio.Tests.Tools.Mail;
 /// </summary>
 /// <remarks>
 /// It answers what a sync asks: which folders there are, how they stand, which mails belong into the
-/// index, and their contents. The search finds every mail, whatever the period. The mailbox outlasts
-/// the servers, since each sync connects anew.
+/// index, and their contents. The search leaves out a mail only when the test says when it arrived. The
+/// mailbox outlasts the servers, since each sync connects anew.<br/><br/>
+/// It also carries out changes: flags, and moving mails with the commands its capabilities allow. It
+/// knows neither CLOSE nor EXPUNGE without UIDs, since both remove mails nobody named, and AI Studio
+/// must never send them.
 /// </remarks>
-/// <param name="capabilities">What its server offers, separated by spaces. LIST-STATUS and CONDSTORE decide what it tells about the folders.</param>
+/// <param name="capabilities">What its server offers, separated by spaces. LIST-STATUS and CONDSTORE decide what it tells about the folders, MOVE and UIDPLUS how it moves mails.</param>
 internal sealed partial class ScriptedMailbox(string capabilities)
 {
     private const string NO_SUCH_FOLDER = "NO [NONEXISTENT] No such folder";
@@ -21,6 +24,30 @@ internal sealed partial class ScriptedMailbox(string capabilities)
     private volatile IReadOnlyList<ScriptedMailFolder> folders = [];
 
     private readonly bool tracksChanges = capabilities.Contains("CONDSTORE", StringComparison.Ordinal);
+
+    private readonly bool knowsMove = capabilities.Split(' ').Contains("MOVE");
+
+    private readonly bool knowsUidPlus = capabilities.Split(' ').Contains("UIDPLUS");
+
+    /// <summary>
+    /// Whether the server tells the new UIDs of moved mails (COPYUID). It need not for every folder.
+    /// </summary>
+    public bool TellsNewUids { get; set; } = true;
+
+    /// <summary>
+    /// Whether nobody who wants to change mails reaches the server. A sync still does.
+    /// </summary>
+    public bool RefusesConnections { get; set; }
+
+    /// <summary>
+    /// What happens before the server carries out a command which changes mails. An IOException stands for a connection which breaks before the command arrives.
+    /// </summary>
+    public Action<string>? BeforeChange { get; set; }
+
+    /// <summary>
+    /// What happens once the server carried out such a command, but before it says so. An IOException stands for a connection which breaks in between.
+    /// </summary>
+    public Action<string>? AfterChange { get; set; }
 
     /// <summary>
     /// Adds a folder.
@@ -52,6 +79,8 @@ internal sealed partial class ScriptedMailbox(string capabilities)
         var server = new ScriptedImapServer(capabilities);
         ScriptedMailFolder? openFolder = null;
 
+        // A client which does not know a folder yet asks for it by its name:
+        server.Answer("LIST \"\" ", command => this.folders.Where(folder => folder.Name == command.Split(' ')[2].Trim('"')).Select(List).ToList());
         server.Answer("LIST \"\" \"*\"", command => this.folders
             .SelectMany(folder => command.Contains("STATUS (", StringComparison.Ordinal) ? [List(folder), folder.Status(this.tracksChanges)] : new[] { List(folder) })
             .ToList());
@@ -72,15 +101,65 @@ internal sealed partial class ScriptedMailbox(string capabilities)
             return openFolder.Examine(this.tracksChanges);
         });
 
-        server.Answer("UID SEARCH ", _ => [$"* SEARCH {string.Join(' ', openFolder!.Mails.Select(mail => mail.Uid))}"]);
+        server.Answer("SELECT ", command =>
+        {
+            openFolder = this.Find(command);
+            return openFolder?.Select(this.tracksChanges) ?? [NO_SUCH_FOLDER];
+        });
+
+        server.Answer("UID SEARCH ", command => [$"* SEARCH {string.Join(' ', openFolder!.Mails.Where(mail => IsFound(mail, command)).Select(mail => mail.Uid))}"]);
         server.Answer("UID FETCH ", command => openFolder!.Mails
             .Select((mail, index) => (Mail: mail, Number: index + 1))
             .Where(entry => IsAskedFor(entry.Mail.Uid, command.Split(' ')[2]))
             .Select(entry => $"* {entry.Number} FETCH ({string.Join(' ', Fetch(entry.Mail, command))})")
             .ToList());
 
+        this.AnswerChanges(server, () => openFolder!);
         return server;
     }
+
+    /// <summary>
+    /// Lets the server carry out the commands which change mails, as far as its capabilities name them.
+    /// </summary>
+    private void AnswerChanges(ScriptedImapServer server, Func<ScriptedMailFolder> getOpenFolder)
+    {
+        AnswerChange("UID STORE ", (folder, uids, words) =>
+        {
+            var flags = string.Join(' ', words.Skip(4)).Trim('(', ')').Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            folder.Store(uids, flags, words[3].StartsWith('+'));
+            return [];
+        });
+
+        if (this.knowsUidPlus)
+            AnswerChange("UID EXPUNGE ", (folder, uids, _) => folder.RefusesExpunge ? ["NO [NOPERM] Not allowed"] : folder.Expunge(folder.Mails.Where(mail => uids.Contains(mail.Uid) && mail.Flags.Contains(@"\Deleted", StringComparison.Ordinal)).Select(mail => mail.Uid).ToList()));
+
+        AnswerChange("UID COPY ", (folder, uids, words) => this.FindTarget(words) is { } target
+            ? [$"OK {this.DescribeCopies(folder.CopyTo(uids, target), target)}Copied"]
+            : [NO_SUCH_FOLDER]);
+
+        if (this.knowsMove)
+            AnswerChange("UID MOVE ", (folder, uids, words) => this.FindTarget(words) is { } target
+                ? [$"* OK {this.DescribeCopies(folder.CopyTo(uids, target), target)}Moved", ..folder.KeepsMovedMails ? [] : folder.Expunge(uids)]
+                : [NO_SUCH_FOLDER]);
+
+        return;
+
+        void AnswerChange(string commandStart, Func<ScriptedMailFolder, IReadOnlyCollection<long>, string[], IReadOnlyList<string>> change) => server.Answer(commandStart, command =>
+        {
+            this.BeforeChange?.Invoke(command);
+            var words = command.Split(' ');
+            var folder = getOpenFolder();
+            var lines = change(folder, folder.Mails.Select(mail => mail.Uid).Where(uid => IsAskedFor(uid, words[2])).ToList(), words);
+            this.AfterChange?.Invoke(command);
+            return lines;
+        });
+    }
+
+    private ScriptedMailFolder? FindTarget(string[] words) => this.folders.SingleOrDefault(folder => folder.Name == words[3].Trim('"'));
+
+    private string DescribeCopies(IReadOnlyDictionary<long, long> newUids, ScriptedMailFolder target) => this.TellsNewUids && this.knowsUidPlus && newUids.Count > 0
+        ? $"[COPYUID {target.UidValidity} {string.Join(',', newUids.Keys)} {string.Join(',', newUids.Values)}] "
+        : string.Empty;
 
     private static string List(ScriptedMailFolder folder) => $"""* LIST ({folder.Attributes}) "/" {folder.Name}""";
 
@@ -90,6 +169,15 @@ internal sealed partial class ScriptedMailbox(string capabilities)
         .Select(range => range.Split(':').Select(bound => long.Parse(bound, CultureInfo.InvariantCulture)).ToList())
         .Any(bounds => uid >= bounds.Min() && uid <= bounds.Max());
 
+    /// <summary>
+    /// Whether a mail arrived since the day the search names, or is flagged.
+    /// </summary>
+    private static bool IsFound(ScriptedMail mail, string command) =>
+        mail.ReceivedAt is not { } receivedAt
+        || mail.Flags.Contains(@"\Flagged", StringComparison.Ordinal)
+        || SearchedDay().Match(command) is not { Success: true } match
+        || receivedAt.UtcDateTime.Date >= DateTime.Parse(match.Groups["day"].Value, CultureInfo.InvariantCulture);
+
     private static IEnumerable<string> Fetch(ScriptedMail mail, string command)
     {
         yield return $"UID {mail.Uid}";
@@ -97,7 +185,7 @@ internal sealed partial class ScriptedMailbox(string capabilities)
             yield return $"FLAGS ({mail.Flags})";
 
         if (command.Contains("INTERNALDATE", StringComparison.Ordinal))
-            yield return "INTERNALDATE \"29-Dec-2026 09:00:05 +0100\"";
+            yield return $"INTERNALDATE \"{mail.ReceivedAt?.ToString("dd-MMM-yyyy HH:mm:ss +0000", CultureInfo.InvariantCulture) ?? "29-Dec-2026 09:00:05 +0100"}\"";
 
         if (command.Contains("RFC822.SIZE", StringComparison.Ordinal))
             yield return $"RFC822.SIZE {mail.Headers.Length + mail.Body.Length}";
@@ -122,6 +210,9 @@ internal sealed partial class ScriptedMailbox(string capabilities)
 
     [GeneratedRegex(@"BODY\.PEEK\[(?<section>[^\]]*)\](?:<(?<offset>\d+)\.(?<length>\d+)>)?")]
     private static partial Regex SectionRequest();
+
+    [GeneratedRegex(@"SINCE (?<day>\S+)")]
+    private static partial Regex SearchedDay();
 
     private static string Literal(string text) => $"{{{Encoding.UTF8.GetByteCount(text)}}}\r\n{text}";
 }

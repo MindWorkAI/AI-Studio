@@ -38,7 +38,7 @@ public static class ProvenanceCleanup
     private static readonly TimeSpan WRITE_TIME_TOLERANCE = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Removes the entries of chats which no longer exist, and those their chat no longer refers to.
+    /// Removes the entries and changes in mailboxes of chats which no longer exist, and the entries their chat no longer refers to.
     /// </summary>
     /// <remarks>
     /// Chats lie in more than one place, e.g., in a workspace or in a preparation of the BeyondFacts Lab, so the
@@ -91,6 +91,13 @@ public static class ProvenanceCleanup
 
         // The chats which no longer exist all at once, since there may be many of them after a long time without a start:
         var orphaned = await store.DeleteChatsAsync(orphanedChats, token, createdBefore);
-        return new(orphaned, unreferenced, skipped, unreadable);
+
+        //
+        // Asked separately, since a chat may have changed mails without receiving anything. As long as a
+        // chat exists, it keeps all of its changes, even those no answer names, e.g., after a crash:
+        //
+        var ownersWithoutChat = (await store.GetMailboxChangeOwnerIdsAsync(token)).Where(ownerId => !chatLocations.ContainsKey(ownerId)).ToList();
+        var orphanedChanges = await store.DeleteMailboxChangesAsync(ownersWithoutChat, token, createdBefore);
+        return new(orphaned, unreferenced, orphanedChanges, skipped, unreadable);
     }
 }

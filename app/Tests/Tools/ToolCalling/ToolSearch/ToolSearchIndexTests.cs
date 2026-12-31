@@ -29,6 +29,9 @@ public sealed class ToolSearchIndexTests
         ["find_files"] = "Dateien finden",
         ["get_file_outline"] = "Gliederung einer Datei",
         ["linear_algebra"] = "Lineare Algebra",
+        ["list_mail_folders"] = "E-Mail-Ordner auflisten",
+        ["mark_mails"] = "E-Mails markieren",
+        ["move_mails"] = "E-Mails verschieben",
         ["read_file"] = "Datei lesen",
         ["read_image"] = "Bild lesen",
         ["read_mail"] = "E-Mails lesen",
@@ -85,6 +88,11 @@ public sealed class ToolSearchIndexTests
     [TestCase("current news on the internet", "web_search")]
     [TestCase("open a URL", "read_web_page")]
     [TestCase("how many unread emails", "count_mails")]
+    [TestCase("mark mails as read", "mark_mails")]
+    [TestCase("flag an email", "mark_mails")]
+    [TestCase("move mails into another folder", "move_mails")]
+    [TestCase("list mail folders", "list_mail_folders")]
+    [TestCase("which folders does my mailbox have", "list_mail_folders")]
     [TestCase("create an Excel spreadsheet", "create_table")]
     [TestCase("solve an equation", "compute_symbolically")]
     [TestCase("prove that two formulas are equal", "compute_symbolically")]
@@ -157,6 +165,9 @@ public sealed class ToolSearchIndexTests
     [TestCase("Websuche", "web_search")]
     [TestCase("E-Mails durchsuchen", "search_mails")]
     [TestCase("ungelesene Mails zählen", "count_mails")]
+    [TestCase("E-Mails markieren", "mark_mails")]
+    [TestCase("Mails verschieben", "move_mails")]
+    [TestCase("Ordner im Postfach auflisten", "list_mail_folders")]
     [TestCase("eine Tabelle erstellen", "create_table")]
     [TestCase("Webseiten lesen", "read_web_page")]
     [TestCase("Dokumente erstellen", "create_document")]

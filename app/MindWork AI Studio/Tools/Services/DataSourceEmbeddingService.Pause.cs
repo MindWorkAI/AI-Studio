@@ -18,13 +18,14 @@ public sealed partial class DataSourceEmbeddingService
     /// <remarks>
     /// Every run stops, and the pause waits until they have, since a run may be about to write to
     /// both stores. A document a run embedded completely stays stored, and its fingerprint keeps the
-    /// next run from embedding it once more. Every run asked for during the pause waits for its end,
+    /// next run from embedding it once more. Whoever changes mails right now ends after the current step
+    /// as well, cf. MailboxChangeLease, and carries on after the pause. Every run asked for during the pause waits for its end,
     /// the next sync of a mailbox among them. Ending the pause queues every data source whose run it
     /// stopped, for the same reason that run was asked for.<br/><br/>
     ///
     /// Pauses may overlap. The indexing goes on once the last one ended.
     /// </remarks>
-    /// <param name="token">Stops waiting for the runs to stop, which ends the pause as well.</param>
+    /// <param name="token">Stops waiting for the runs and changes to stop, which ends the pause as well.</param>
     /// <returns>The pause. Disposing it ends the pause.</returns>
     public async Task<IAsyncDisposable> PauseIndexingAsync(CancellationToken token)
     {
@@ -48,6 +49,7 @@ public sealed partial class DataSourceEmbeddingService
         try
         {
             await Task.WhenAll(stoppedRuns).WaitAsync(token);
+            await this.pauses.WaitForWritersAsync(token);
         }
         catch
         {

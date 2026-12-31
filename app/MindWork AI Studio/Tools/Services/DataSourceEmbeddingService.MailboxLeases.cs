@@ -5,7 +5,7 @@ namespace AIStudio.Tools.Services;
 
 /// <remarks>
 /// The one way to a mail server for everybody outside the indexing, e.g., for showing a mail as it is
-/// on the server. Nobody else needs to know the password, whether a sign-in was refused, or that
+/// on the server, or for moving it. Nobody else needs to know the password, whether a sign-in was refused, or that
 /// something waits for new mails over the same connection.
 /// </remarks>
 public sealed partial class DataSourceEmbeddingService : IMailboxAccess
@@ -47,6 +47,24 @@ public sealed partial class DataSourceEmbeddingService : IMailboxAccess
         }
 
         var result = await this.MailboxIndexer.LeaseAsync(indexStore, mailboxId, () => this.FindMailbox(mailboxId), waitLimit, useAsync, stopToken);
+        if (result.Status is MailboxLeaseStatus.SIGN_IN_REFUSED)
+            await this.ShowRefusedSignInAsync(mailboxId);
+
+        return result;
+    }
+
+    /// <inheritdoc/>
+    public async Task<MailboxLeaseResult<T>> ChangeMailboxAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken)
+    {
+        if (this.FindMailbox(mailboxId) is null)
+            return new(MailboxLeaseStatus.NOT_AVAILABLE);
+
+        // Without it, the index could not follow, and the next sync would take the moved mails for deleted ones:
+        var indexStore = await databaseClientProvider.GetIndexStoreAsync(stopToken);
+        if (!indexStore.IsAvailable)
+            return new(MailboxLeaseStatus.NOT_AVAILABLE);
+
+        var result = await this.MailboxIndexer.ChangeAsync(indexStore, mailboxId, () => this.FindMailbox(mailboxId), waitLimit, this.pauses, changeAsync, stopToken);
         if (result.Status is MailboxLeaseStatus.SIGN_IN_REFUSED)
             await this.ShowRefusedSignInAsync(mailboxId);
 

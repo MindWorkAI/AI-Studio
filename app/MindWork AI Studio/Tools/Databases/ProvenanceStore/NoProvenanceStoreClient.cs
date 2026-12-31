@@ -9,7 +9,7 @@ namespace AIStudio.Tools.Databases.ProvenanceStore;
 /// <remarks>
 /// Storing answers with no id, which tells the caller to keep the content in the chat itself.
 /// </remarks>
-public sealed class NoProvenanceStoreClient(string name, string? unavailableReason, DatabaseClientStatus status = DatabaseClientStatus.UNAVAILABLE) : ProvenanceStoreClient(name, string.Empty)
+public sealed partial class NoProvenanceStoreClient(string name, string? unavailableReason, DatabaseClientStatus status = DatabaseClientStatus.UNAVAILABLE) : ProvenanceStoreClient(name, string.Empty)
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(NoProvenanceStoreClient).Namespace, nameof(NoProvenanceStoreClient));
 

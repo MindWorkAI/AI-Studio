@@ -409,6 +409,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
         IPromptInjectionRecorder? recordInto = null,
         ToolApprovalRequirement confirmedRequirement = ToolApprovalRequirement.BY_MODE,
         KnownFileContents? knownFileContents = null,
+        ProposedToolCall? confirmedCall = null,
         CancellationToken token = default)
     {
         var runnableTool = offer.Find(toolName);
@@ -494,6 +495,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 ProviderConfidence = provider.Provider.GetConfidence(settingsManager).Level,
                 MinimumProviderConfidence = toolRegistry.GetMinimumProviderConfidence(definition),
                 ConfirmedRequirement = confirmedRequirement,
+                ConfirmedCall = confirmedCall,
                 ReportProgress = reportProgress ?? (_ => { }),
                 PromptInjectionScope = reportingScope,
             }, token);
@@ -521,6 +523,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 Arguments = formattedArguments,
                 ArgumentsJson = traceArgumentsJson,
                 WrittenFiles = [..result.WrittenFiles],
+                MailboxChangeIds = [..result.MailboxChangeIds],
                 ComputedFormulas = result.ComputedFormulas,
                 Result = result.TextContent ?? string.Empty,
                 JsonResult = result.JsonContent,

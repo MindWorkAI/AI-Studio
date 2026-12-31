@@ -88,6 +88,9 @@ public partial class ToolSettingsExportDialog : SettingsDialogBase
             this.areas = ToolSettingsService.GetExportAreas(this.item.Tools);
             this.selectedAreaIds = this.areas.Select(area => area.Id).ToHashSet(StringComparer.Ordinal);
 
+            // An entry for a collection which takes over the level of another one would have no effect:
+            this.includeMinimumProviderConfidence = this.item.ConfidenceTakenOverFrom is null;
+
             // Preselected once somebody decided it, since only then is there a choice worth handing on:
             this.includeApprovalNeed = this.item.ApprovalNeed.Source is not ToolApprovalNeedSource.DEFAULT;
 

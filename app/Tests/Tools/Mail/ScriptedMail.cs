@@ -14,6 +14,11 @@ internal sealed record ScriptedMail(string Name, long Uid, string Flags, MimeMes
     private readonly ScriptedMimeParts? parts = Message is null ? null : new(Message);
 
     /// <summary>
+    /// When the mail arrived, or null for one which counts as recent whatever the period of the mailbox.
+    /// </summary>
+    public DateTimeOffset? ReceivedAt { get; init; }
+
+    /// <summary>
     /// The text of the mail, ending with a line break, as every mail does.
     /// </summary>
     public string Body => this.parts?.GetSection("TEXT") ?? $"The text of {this.Name}.\r\n";

@@ -181,8 +181,16 @@ public partial class SettingsPanelTools : SettingsPanelBase
         ? string.Empty
         : $"background-color: {GetMinimumProviderConfidence(item).GetBackgroundColor(this.SettingsManager)};";
 
-    private bool IsToolConfidenceManaged() =>
-        ManagedConfiguration.TryGet(x => x.Tools, x => x.MinimumProviderConfidenceByToolId, out var meta) && meta.IsLocked;
+    private bool IsConfidenceMenuLocked(ToolCatalogItem item) => item.ConfidenceTakenOverFrom is not null
+        || ManagedConfiguration.TryGet(x => x.Tools, x => x.MinimumProviderConfidenceByToolId, out var meta) && meta.IsLocked;
+
+    private string? GetConfidenceTooltip(ToolCatalogItem item)
+    {
+        if (item.ConfidenceTakenOverFrom is { } otherName)
+            return string.Format(this.T("This tool always takes over the level of '{0}'."), otherName);
+
+        return item.IsConfidenceSetPerSource ? item.PerSourceConfidence?.Explanation : null;
+    }
 
     // The catalog already carries the resolved level, so there is nothing to look up again:
     private static ConfidenceLevel GetMinimumProviderConfidence(ToolCatalogItem item) => item.MinimumProviderConfidence;

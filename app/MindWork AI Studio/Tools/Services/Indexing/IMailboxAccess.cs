@@ -9,7 +9,7 @@ namespace AIStudio.Tools.Services.Indexing;
 public interface IMailboxAccess
 {
     /// <summary>
-    /// Works with the connection of a mailbox, once nobody else does.
+    /// Works with the connection of a mailbox, once nobody else does. Use it to read, and ChangeMailboxAsync to change mails.
     /// </summary>
     /// <remarks>
     /// Usually, a connection is there already, which a sync signed in with. When there is none, e.g.,
@@ -17,7 +17,8 @@ public interface IMailboxAccess
     /// after a refused one. During a sync, it is the turn of the work after the current step, which
     /// takes a few minutes at most.<br/><br/>
     /// A sync waits until the work is done, so keep it short: after a minute, the connection is closed.
-    /// Write to the index only after this returned, and never while the indexing is paused.
+    /// The work writes nothing to the index, which a backup may copy meanwhile: what it found out, e.g.,
+    /// that a mail is gone, reaches the index with the next sync.
     /// </remarks>
     /// <param name="mailboxId">The id of the mailbox.</param>
     /// <param name="waitLimit">How long to wait at most until it is the turn of the work, or Timeout.InfiniteTimeSpan.</param>
@@ -27,6 +28,38 @@ public interface IMailboxAccess
     /// <returns>What came of it. Whether the work is done tells the status.</returns>
     /// <exception cref="OperationCanceledException">The caller lost interest.</exception>
     public Task<MailboxLeaseResult<T>> UseMailboxConnectionAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxLease, Task<T>> useAsync, CancellationToken stopToken);
+
+    /// <summary>
+    /// Changes mails with the connection of a mailbox, once nobody else works with it, and lets the index follow.
+    /// </summary>
+    /// <remarks>
+    /// The connection comes about as with UseMailboxConnectionAsync. Neither a sync nor a backup reads the
+    /// index before the work is done. Therefore, change the index before the work returns, and end it
+    /// when MailboxChangeLease.ShouldEnd says so, even in the middle of a large change: carry on with
+    /// another call then, which waits its turn.
+    /// </remarks>
+    /// <param name="mailboxId">The id of the mailbox.</param>
+    /// <param name="waitLimit">How long to wait at most until it is the turn of the work, or Timeout.InfiniteTimeSpan.</param>
+    /// <param name="changeAsync">The work. It hands MailboxChangeLease.CommandToken to every command. When an exception leaves the work, the connection is closed. After MailboxLeaseStatus.TIMED_OUT and CONNECTION_FAILED, nobody knows whether the server carried out the last command.</param>
+    /// <param name="stopToken">Tells that the user stopped the change. It ends the waiting right away; the work asks MailboxChangeLease.ShouldEnd.</param>
+    /// <typeparam name="T">What the work returns.</typeparam>
+    /// <returns>What came of it. Whether the work is done tells the status.</returns>
+    /// <exception cref="OperationCanceledException">The user stopped the change before it was the turn of the work.</exception>
+    public Task<MailboxLeaseResult<T>> ChangeMailboxAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken);
+
+    /// <summary>
+    /// When the index of a mailbox last held everything the server had.
+    /// </summary>
+    /// <param name="mailboxId">The id of the mailbox.</param>
+    /// <returns>The time, or null when nobody knows it.</returns>
+    public DateTimeOffset? GetLastSyncUtc(string mailboxId);
+
+    /// <summary>
+    /// Asks for a sync of a mailbox, without waiting for it.
+    /// </summary>
+    /// <param name="mailboxId">The id of the mailbox.</param>
+    /// <returns>True when a sync is on its way; false when none may run, e.g., since the updates of the mailbox are paused.</returns>
+    public Task<bool> RequestMailboxSyncAsync(string mailboxId);
 
     /// <summary>
     /// Syncs a mailbox, and waits until that sync is over.

@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
@@ -26,7 +27,9 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     private const string SEARCH_MAILS = ToolSelectionRules.SEARCH_MAILS_TOOL_ID;
     private const string READ_MAIL = ToolSelectionRules.READ_MAIL_TOOL_ID;
     private const string COUNT_MAILS = ToolSelectionRules.COUNT_MAILS_TOOL_ID;
+    private const string LIST_MAIL_FOLDERS = ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID;
     private const string MAILBOXES = ToolSelectionRules.MAILBOXES_COLLECTION_ID;
+    private const string MAILBOX_CHANGES = ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID;
     private const string CREATE_TABLE = ToolSelectionRules.CREATE_TABLE_TOOL_ID;
     private const string MATHEMATICS = ToolSelectionRules.MATHEMATICS_COLLECTION_ID;
 
@@ -48,6 +51,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     [TestCase(SEARCH_MAILS)]
     [TestCase(READ_MAIL)]
     [TestCase(COUNT_MAILS)]
+    [TestCase(LIST_MAIL_FOLDERS)]
     public void AToolOfACollectionSelectsTheWholeCollection(string toolId)
     {
         var registry = this.CreateAppRegistry();
@@ -55,7 +59,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(registry.NormalizeSelection([toolId]), Is.EquivalentTo(new[] { MAILBOXES }), "A selection stored before the tool joined its collection selects the whole collection.");
-            Assert.That(registry.ExpandSelection([toolId]), Is.EquivalentTo(new[] { SEARCH_MAILS, READ_MAIL, COUNT_MAILS }), "The model sees each tool of the collection on its own.");
+            Assert.That(registry.ExpandSelection([toolId]), Is.EquivalentTo(new[] { SEARCH_MAILS, READ_MAIL, COUNT_MAILS, LIST_MAIL_FOLDERS }), "The model sees each tool of the collection on its own.");
         }
     }
 
@@ -88,9 +92,23 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         }
     }
 
+    [Test]
+    public void ChangingMailsBringsTheToolsAlongWhichFindThem()
+    {
+        var registry = this.CreateAppRegistry();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.NormalizeSelection([MAILBOX_CHANGES]), Is.EquivalentTo(new[] { MAILBOX_CHANGES, MAILBOXES }), "Without a search, the model knows no mail it could change.");
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.MOVE_MAILS_TOOL_ID), Does.Contain(SEARCH_MAILS).And.Contain(LIST_MAIL_FOLDERS), "A user names a folder by its last part, and moving needs its full path.");
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.MARK_MAILS_TOOL_ID), Does.Contain(SEARCH_MAILS).And.Not.Contain(LIST_MAIL_FOLDERS));
+        }
+    }
+
     [TestCase(READ_WEB_PAGE)]
     [TestCase(WEB_SEARCH)]
     [TestCase(MATHEMATICS)]
+    [TestCase(MAILBOXES, Description = "Letting an AI read mails does not mean letting it change them.")]
     public void OtherToolsBringNothingAlong(string toolId)
     {
         Assert.That(this.CreateAppRegistry().NormalizeSelection([toolId]), Is.EquivalentTo(new[] { toolId }), "The dependency goes one way only: the reader does not pull a search in, and nobody who computes has to write a table.");
@@ -160,8 +178,8 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(catalog.Select(item => item.Id), Is.EquivalentTo(new[] { MAILBOXES, WEB_SEARCH, READ_WEB_PAGE, SEARCH_CONFLUENCE, CREATE_TABLE, MATHEMATICS }), "Semantic Search is nobody's to select, and the mail tools are one entry.");
-            Assert.That(mailboxes.Tools.Select(tool => tool.Definition.Id), Is.EqualTo(new[] { SEARCH_MAILS, READ_MAIL, COUNT_MAILS }), "In the order the collection lists them.");
+            Assert.That(catalog.Select(item => item.Id), Is.EquivalentTo(new[] { MAILBOXES, MAILBOX_CHANGES, WEB_SEARCH, READ_WEB_PAGE, SEARCH_CONFLUENCE, CREATE_TABLE, MATHEMATICS }), "Semantic Search is nobody's to select, and the tools of a collection are one entry.");
+            Assert.That(mailboxes.Tools.Select(tool => tool.Definition.Id), Is.EqualTo(new[] { SEARCH_MAILS, READ_MAIL, COUNT_MAILS, LIST_MAIL_FOLDERS }), "In the order the collection lists them.");
         }
     }
 
@@ -176,7 +194,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     {
         var counted = this.CreateAppRegistry().FilterToolIdsForProvider(ToolCapableProvider(), [MAILBOXES], OutboundDataRestriction.UNRESTRICTED);
 
-        Assert.That(counted, Is.EquivalentTo(new[] { SEARCH_MAILS, READ_MAIL, COUNT_MAILS }), "The model is offered each tool on its own, and each costs tokens.");
+        Assert.That(counted, Is.EquivalentTo(new[] { SEARCH_MAILS, READ_MAIL, COUNT_MAILS, LIST_MAIL_FOLDERS }), "The model is offered each tool on its own, and each costs tokens.");
     }
 
     [Test]
@@ -260,7 +278,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     /// The tools of the app as far as selecting them goes, with the mailbox and the Mathematics collection.
     /// </summary>
     private ToolRegistry CreateAppRegistry() => this.CreateRegistry(
-        [new MailboxToolCollection(), new MathematicsToolCollection()],
+        [new MailboxToolCollection(), new MailboxChangeToolCollection(), new MathematicsToolCollection()],
         new TestTool(Definition(CREATE_TABLE)),
         new TestTool(Definition(ToolSelectionRules.CALCULATE_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID)),
@@ -271,5 +289,8 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         new TestTool(Definition(SEMANTIC_SEARCH, activation: ToolActivation.CONTEXT)),
         new TestTool(Definition(SEARCH_MAILS)),
         new TestTool(Definition(READ_MAIL)),
-        new TestTool(Definition(COUNT_MAILS)));
+        new TestTool(Definition(COUNT_MAILS)),
+        new TestTool(Definition(LIST_MAIL_FOLDERS)),
+        new TestTool(Definition(ToolSelectionRules.MARK_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.MOVE_MAILS_TOOL_ID)));
 }

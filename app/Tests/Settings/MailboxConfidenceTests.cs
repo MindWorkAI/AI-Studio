@@ -1,8 +1,12 @@
+using AIStudio.Dialogs;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Validation;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Settings;
 
@@ -64,6 +68,32 @@ public sealed class MailboxConfidenceTests
     {
         var directory = new DataSourceLocalDirectory { ConfidenceLevel = ConfidenceLevel.NONE };
         Assert.That(DataSourceEmbeddingService.AllowsEmbedding(directory, ConfidenceLevel.UNTRUSTED), Is.True, "The stricter rule of the mailboxes reached the other data sources.");
+    }
+
+    [Test]
+    public void EveryProviderMeetsTheLevelOfANewMailboxByDefault()
+    {
+        var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
+        settingsManager.ConfigurationData.Confidence.ConfidenceScheme = ConfidenceSchemes.TRUST_ALL;
+        var closedProviders = Enum.GetValues<LLMProviders>()
+            .Where(provider => provider is not LLMProviders.NONE)
+            .Where(provider => !settingsManager.GetConfiguredConfidenceLevel(provider).AllowsMailboxConfidenceLevel(DataSourceMailboxDialog.NEW_MAILBOX_CONFIDENCE_LEVEL));
+
+        Assert.That(closedProviders, Is.Empty, "A user who never touched the confidence settings could not use the mailbox.");
+    }
+
+    [Test]
+    public void ALessTrustedProviderDoesNotMeetTheLevelOfANewMailbox()
+    {
+        var settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, null!);
+        settingsManager.ConfigurationData.Confidence.ConfidenceScheme = ConfidenceSchemes.TRUST_USA;
+        Assert.That(settingsManager.GetConfiguredConfidenceLevel(LLMProviders.MISTRAL).AllowsMailboxConfidenceLevel(DataSourceMailboxDialog.NEW_MAILBOX_CONFIDENCE_LEVEL), Is.False, "Whoever trusts only some providers means their mails as well.");
+    }
+
+    [Test]
+    public void AMailboxWithoutAStoredLevelStaysClosed()
+    {
+        Assert.That(new DataSourceMailbox().ConfidenceLevel, Is.EqualTo(ConfidenceLevel.NONE), "What the dialog suggests must not open a mailbox whose level got lost.");
     }
 
     [TestCaseSource(nameof(FORBIDDEN_LEVELS))]

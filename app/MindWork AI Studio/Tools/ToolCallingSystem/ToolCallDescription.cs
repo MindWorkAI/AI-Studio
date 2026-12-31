@@ -19,4 +19,9 @@ public sealed record ToolCallDescription(IReadOnlyList<ToolCallSentence> Sentenc
     /// this empty: its sentences already name every argument which counts.
     /// </remarks>
     public IReadOnlyDictionary<string, string> Details { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// What the call would work on, for a tool which has to keep to it once the user confirmed the call, or null.
+    /// </summary>
+    public IToolCallScope? Scope { get; init; }
 }
