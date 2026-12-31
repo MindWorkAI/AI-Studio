@@ -51,9 +51,11 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
         if (wantedPaper?.FindFile(wantsDocument) is { } keptFile)
             return this.ReadKept(provider, wantedPaper, keptFile, documents);
 
+        var publication = wantedPaper?.Publication;
         try
         {
-            if ((wantedPaper?.Publication ?? await provider.FindPublicationAsync(reference, reportProgress, token)) is not { } publication)
+            publication ??= await provider.FindPublicationAsync(reference, reportProgress, token);
+            if (publication is null)
                 return null;
 
             var paper = await this.LoadFullTextAsync(provider, publication, wantsDocument, documents, reportProgress, token);
@@ -64,8 +66,10 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
         }
         catch (ScholarlyDatabaseException exception) when (keptPaper is not null && FindSubstitute(keptPaper, wantsDocument, documents) is { } substitute)
         {
-            logger.LogInformation("A database did not answer, so a paper which is there already has to do. Database={Database}, Failure={Failure}, MayBeOutdated={MayBeOutdated}", provider.Name, exception.Failure, wantedPaper is null);
-            return this.ReadKept(provider, keptPaper, substitute, documents) with { MayBeOutdated = wantedPaper is null };
+            // The database may have named the latest version before it failed to hand out the text:
+            var mayBeOutdated = publication?.Id != keptPaper.Publication.Id;
+            logger.LogInformation("A database did not answer, so a paper which is there already has to do. Database={Database}, Failure={Failure}, MayBeOutdated={MayBeOutdated}", provider.Name, exception.Failure, mayBeOutdated);
+            return this.ReadKept(provider, keptPaper, substitute, documents) with { MayBeOutdated = mayBeOutdated };
         }
     }
 

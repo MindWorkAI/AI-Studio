@@ -54,6 +54,11 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
     public ScholarlyDatabaseFailure? Failure { get; set; }
 
     /// <summary>
+    /// Why the database hands out no text although it answers about the paper, or null when it does.
+    /// </summary>
+    public ScholarlyDatabaseFailure? FullTextFailure { get; set; }
+
+    /// <summary>
     /// Ends once a load may go on.
     /// </summary>
     public Task MayLoad { get; init; } = Task.CompletedTask;
@@ -93,7 +98,7 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
     public Task<Publication?> FindPublicationAsync(PaperReference reference, Action<ToolProgress> reportProgress, CancellationToken token)
     {
         this.PublicationRequests++;
-        this.ThrowOnFailure();
+        this.ThrowOn(this.Failure);
         return Task.FromResult(this.Paper.Id.StartsWith(reference.Id, StringComparison.Ordinal) ? this.Paper : null);
     }
 
@@ -101,7 +106,7 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
     {
         this.FullTextRequests++;
         await this.MayLoad.WaitAsync(token);
-        this.ThrowOnFailure();
+        this.ThrowOn(this.Failure ?? this.FullTextFailure);
         if (this.MissingBecause is { } reason)
             return PaperFullText.Missing(reason);
 
@@ -112,10 +117,10 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
         return PaperFullText.Of(filePath, fileExtension, this.License);
     }
 
-    private void ThrowOnFailure()
+    private void ThrowOn(ScholarlyDatabaseFailure? failure)
     {
-        if (this.Failure is { } failure)
-            throw new ScholarlyDatabaseException(failure, this.Name);
+        if (failure is { } reason)
+            throw new ScholarlyDatabaseException(reason, this.Name);
     }
 
     [GeneratedRegex(@"\A(?:paperbase:|https://paperbase\.example\.org/(?<form>abs|pdf)/)(?<number>[0-9]+)(?<version>v[0-9]+)?\z")]

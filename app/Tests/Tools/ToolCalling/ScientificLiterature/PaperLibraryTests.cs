@@ -161,6 +161,25 @@ public sealed class PaperLibraryTests
     }
 
     [Test]
+    public async Task AVersionIsOnlyOutdatedWhenTheDatabaseNamedNoneOrANewerOne()
+    {
+        var provider = new FakePaperProvider(this.folder) { Text = "The web page.", DocumentText = "The PDF file." };
+        await this.LoadAsync(provider, "paperbase:42v2");
+        provider.FullTextFailure = ScholarlyDatabaseFailure.TIMED_OUT;
+        var latest = await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42");
+        provider.Paper = PaperOf("42v3");
+        var outdated = await this.LoadAsync(provider, "paperbase:42");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await File.ReadAllTextAsync(latest!.FilePath!), Is.EqualTo("The web page."));
+            Assert.That(latest.MayBeOutdated, Is.False, "The database just named this version.");
+            Assert.That(outdated!.Publication.Id, Is.EqualTo("paperbase:42v2"));
+            Assert.That(outdated.MayBeOutdated, Is.True);
+        }
+    }
+
+    [Test]
     public async Task WithoutDocumentsAPdfFileIsNoWayOut()
     {
         var provider = new FakePaperProvider(this.folder) { DocumentText = "The PDF file." };

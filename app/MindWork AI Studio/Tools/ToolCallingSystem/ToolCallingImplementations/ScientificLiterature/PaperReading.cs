@@ -75,7 +75,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
             : DescribeAbstract(publication, source, databaseName, paper.MissingBecause);
 
         if (paper.MayBeOutdated && result?.JsonContent is JsonObject description)
-            AddIssue(description, $"{databaseName} could not be asked which version of this paper is the latest one, so this is the latest of those which AI Studio loaded before. There may be a newer one.");
+            AddIssue(description, $"{databaseName} did not answer, so this is the latest version of the paper which AI Studio loaded before. There may be a newer one.");
 
         return result;
     }

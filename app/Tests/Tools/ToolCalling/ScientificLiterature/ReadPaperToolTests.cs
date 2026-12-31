@@ -249,7 +249,7 @@ public sealed class ReadPaperToolTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.JsonContent!["id"]!.GetValue<string>(), Is.EqualTo("paperbase:42v2"));
-            Assert.That(result.JsonContent!["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Has.One.EqualTo("PaperBase could not be asked which version of this paper is the latest one, so this is the latest of those which AI Studio loaded before. There may be a newer one."));
+            Assert.That(result.JsonContent!["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Has.One.EqualTo("PaperBase did not answer, so this is the latest version of the paper which AI Studio loaded before. There may be a newer one."));
         }
     }
 
