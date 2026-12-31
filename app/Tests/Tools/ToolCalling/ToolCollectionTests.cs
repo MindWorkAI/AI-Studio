@@ -270,8 +270,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         {
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOXES_COLLECTION_ID));
             Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID }));
-            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW), "Each mailbox asks for its own level, and none may ask for less.");
-            Assert.That(new MailboxToolCollection().GetPerSourceConfidence().Name, Is.EqualTo("Per mailbox"), "The tool settings name the mailboxes rather than a level which says nothing about who reads them.");
+            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "The level the default scheme gives every cloud provider, so a scheme which trusts a provider less keeps the mails from it, whatever level a mailbox asks for.");
         }
     }
 
@@ -286,7 +285,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         {
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), "Letting an AI read mails does not mean letting it change them.");
             Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.MARK_MAILS_TOOL_ID, ToolSelectionRules.MOVE_MAILS_TOOL_ID }));
-            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW), "Each mailbox asks for its own level, and none may ask for less.");
+            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "Whoever may not read the mails must not change them either.");
             foreach (var tool in new IToolImplementation[] { markMails, moveMails })
             {
                 Assert.That(tool.ApprovalRequirement, Is.EqualTo(ToolApprovalRequirement.ALWAYS), "No setting alone lets an AI change mails, but the user can undo every change.");
@@ -380,22 +379,19 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     [Test]
     public async Task TheLevelsOfTheSourcesShowUntilSomebodyRaisesTheMinimum()
     {
-        var registry = this.CreateRegistry(
-            [new TestCollection(COLLECTION_ID, ConfidenceLevel.VERY_LOW, SEARCH_TOOL_ID, READ_TOOL_ID) { PerSourceConfidence = new("Per source", "Each source sets its own level.") }],
-            new TestTool(Definition(SEARCH_TOOL_ID)),
-            new TestTool(Definition(READ_TOOL_ID)));
+        var registry = this.CreateRegistry(new TestTool(Definition(minimumConfidence: ConfidenceLevel.VERY_LOW)) { PerSourceConfidence = new("Per source", "Each source sets its own level.") });
 
         var byDefault = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
-        registry.SetMinimumProviderConfidence(COLLECTION_ID, ConfidenceLevel.MEDIUM);
+        registry.SetMinimumProviderConfidence(TOOL_ID, ConfidenceLevel.MEDIUM);
         var raised = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
-        registry.SetMinimumProviderConfidence(COLLECTION_ID, ConfidenceLevel.VERY_LOW);
+        registry.SetMinimumProviderConfidence(TOOL_ID, ConfidenceLevel.VERY_LOW);
         var restored = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(byDefault.PerSourceConfidence?.Name, Is.EqualTo("Per source"));
             Assert.That(byDefault.DefaultMinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW));
-            Assert.That(byDefault.IsConfidenceSetPerSource, Is.True, "Below the levels of the sources, the minimum of the collection says nothing about who reads the content.");
+            Assert.That(byDefault.IsConfidenceSetPerSource, Is.True, "Below the levels of the sources, the minimum of the tool says nothing about who reads the content.");
             Assert.That(raised.IsConfidenceSetPerSource, Is.False, "A raised minimum applies to every source, so the settings show it as a level.");
             Assert.That(raised.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
             Assert.That(restored.IsConfidenceSetPerSource, Is.True, "Choosing the default again removes the override.");

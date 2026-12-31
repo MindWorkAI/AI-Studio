@@ -11,7 +11,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxCha
 /// mailbox collection never brings this one along. The other way round it does, because without a search, the model
 /// knows no mail it could change, see ToolSelectionRules.COMPANION_TOOL_IDS. An organization which switches the mailbox
 /// collection off switches this one off as well, see ToolSelectionRules.COLLECTIONS_SWITCHED_OFF_ALONG. Only the mailboxes
-/// which the provider may read can be changed, so the collection needs the same level, see MailboxToolCollection.
+/// which the provider may read can be changed, and the collection asks for the same level, see MailboxToolCollection.
 /// </remarks>
 public sealed class MailboxChangeToolCollection : IToolCollection
 {
@@ -23,7 +23,7 @@ public sealed class MailboxChangeToolCollection : IToolCollection
     {
         Id = ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID,
         ToolIds = [ToolSelectionRules.MARK_MAILS_TOOL_ID, ToolSelectionRules.MOVE_MAILS_TOOL_ID],
-        MinimumProviderConfidence = ConfidenceLevel.VERY_LOW,
+        MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
         DescriptionForLLM = "Mark mails in the mailboxes of the user as read, unread, or flagged, and move them into other folders. The user confirms the changes and can undo them.",
         SystemPromptInstructions = """
                                    These tools change real mails on the mail server of the user.
@@ -42,9 +42,4 @@ public sealed class MailboxChangeToolCollection : IToolCollection
     public string GetDisplayName() => TB("Change Mailboxes");
 
     public string GetDescription() => TA("Lets the AI mark mails in your mailboxes as read or flagged, and move them into other folders. You confirm the changes and can undo each of them below the answer.");
-
-    // The level of the collection is only the lowest a mailbox may ask for, see MailboxToolCollection:
-    public PerSourceConfidence GetPerSourceConfidence() => new(
-        TB("Per mailbox"),
-        TB("Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. The AI changes only mailboxes which it may read. A level chosen here applies to all mailboxes in addition."));
 }

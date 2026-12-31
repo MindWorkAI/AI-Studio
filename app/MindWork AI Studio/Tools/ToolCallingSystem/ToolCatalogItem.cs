@@ -62,7 +62,7 @@ public sealed class ToolCatalogItem
     public ConfidenceLevel DefaultMinimumProviderConfidence { get; init; } = ConfidenceLevel.NONE;
 
     /// <summary>
-    /// Whether each source of the content sets the provider confidence it needs, see IToolCollection.GetPerSourceConfidence.
+    /// Whether each source of the content sets the provider confidence it needs, see IToolImplementation.GetPerSourceConfidence.
     /// </summary>
     public PerSourceConfidence? PerSourceConfidence { get; init; }
 

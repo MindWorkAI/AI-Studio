@@ -2154,10 +2154,11 @@ CONFIG["SETTINGS"] = {}
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
 -- semantic_search = NONE, ask_about_attached_image = NONE, create_table = MEDIUM,
--- mailboxes = VERY_LOW, mailbox_changes = VERY_LOW, mathematics = NONE, files = MEDIUM,
+-- mailboxes = MEDIUM, mailbox_changes = MEDIUM, mathematics = NONE, files = MEDIUM,
 -- create_files = MEDIUM, scientific_literature = VERY_LOW
 -- mailboxes and mailbox_changes offer a provider only the mailboxes whose own confidence level it
--- meets, so their minimum is only the lowest level a mailbox may ask for.
+-- meets. Their minimum applies to all mailboxes in addition. Its default is MEDIUM for the same
+-- reason as that of files, see below.
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
@@ -2179,8 +2180,8 @@ CONFIG["SETTINGS"] = {}
 --     ["semantic_search"] = "NONE",
 --     ["ask_about_attached_image"] = "NONE",
 --     ["create_table"] = "MEDIUM",
---     ["mailboxes"] = "VERY_LOW",
---     ["mailbox_changes"] = "VERY_LOW",
+--     ["mailboxes"] = "MEDIUM",
+--     ["mailbox_changes"] = "MEDIUM",
 --     ["mathematics"] = "NONE",
 --     ["files"] = "MEDIUM",
 --     ["create_files"] = "MEDIUM",
