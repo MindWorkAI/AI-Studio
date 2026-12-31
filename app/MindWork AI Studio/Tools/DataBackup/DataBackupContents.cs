@@ -3,6 +3,7 @@ using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 
 namespace AIStudio.Tools.DataBackup;
 
@@ -72,6 +73,7 @@ public static class DataBackupContents
         new(DataBackupLocation.DATA_DIRECTORY, DataRestoreFormat.PREVIOUS_DIRECTORY, DataBackupEntryKind.TEMPORARY_FILES),
         new(DataBackupLocation.CONFIG_DIRECTORY, DataRestoreFormat.PREVIOUS_DIRECTORY, DataBackupEntryKind.TEMPORARY_FILES),
         new(DataBackupLocation.DATA_DIRECTORY, DataRestoreFormat.RESULT_FILE_NAME, DataBackupEntryKind.TEMPORARY_FILES),
+        new(DataBackupLocation.DATA_DIRECTORY, $"{ScholarlyDocumentCache.DIRECTORY}/", DataBackupEntryKind.SCIENTIFIC_PAPERS),
         new(DataBackupLocation.DATA_DIRECTORY, "pandoc/", DataBackupEntryKind.DOWNLOADED_TOOLS),
         new(DataBackupLocation.DATA_DIRECTORY, "data-protection-keys/", DataBackupEntryKind.INTERFACE_KEYS),
         new(DataBackupLocation.DATA_DIRECTORY, NewestInstalledVersion.FILENAME, DataBackupEntryKind.NEWEST_INSTALLED_VERSION),

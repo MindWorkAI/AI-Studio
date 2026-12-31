@@ -14,6 +14,7 @@ using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.DataBackup;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.ImageDescriptions;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 
 namespace AIStudio.Tests.Serialization;
 
@@ -97,6 +98,9 @@ public static partial class JsonTestRoots
         // The descriptions of the images which users attached or the AI read in their folders, and the answers about them:
         yield return Case(new(typeof(StoredImageDescription), ImageDescriptionStore.OPTIONS));
         yield return Case(new(typeof(StoredImageAnswer), ImageDescriptionStore.OPTIONS));
+
+        // What the cache notes about the scientific papers it holds:
+        yield return Case(new(typeof(StoredPaper), ScholarlyDocumentCache.OPTIONS));
 
         // The files of the calculation results which a chat keeps, whose header and rows are read apart from each other:
         yield return Case(new(typeof(CalculationResultHeader), CalculationResultFile.HEADER_OPTIONS));

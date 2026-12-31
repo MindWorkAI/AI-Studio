@@ -1,6 +1,7 @@
 using AIStudio.Settings;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 
 namespace AIStudio.Tools.Services;
 
@@ -43,5 +44,10 @@ public sealed class UnusedFilesCleanupService(ILogger<UnusedFilesCleanupService>
         removed = UnusedFiles.Remove(FileTranscriptStore.DirectoryIn(dataDirectory), TimeSpan.FromDays(FileTranscriptStore.UNUSED_DAYS), DateTimeOffset.UtcNow, logger, token);
         if (removed > 0)
             logger.LogInformation("Removed {Count} transcripts of recordings which nobody used for {Days} days.", removed, FileTranscriptStore.UNUSED_DAYS);
+
+        // A paper goes some time after AI Studio loaded it, whether anybody used it since or not:
+        removed = UnusedFiles.Remove(ScholarlyDocumentCache.DirectoryIn(dataDirectory), TimeSpan.FromDays(ScholarlyDocumentCache.KEPT_DAYS), DateTimeOffset.UtcNow, logger, token);
+        if (removed > 0)
+            logger.LogInformation("Removed {Count} files of papers which AI Studio loaded more than {Days} days ago.", removed, ScholarlyDocumentCache.KEPT_DAYS);
     }
 }
