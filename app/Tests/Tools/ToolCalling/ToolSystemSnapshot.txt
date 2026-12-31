@@ -399,7 +399,7 @@ activation: SELECTION
 minimum provider confidence: NONE
 visible in: chat=True, assistants=True, allowed=[], denied=[]
 function: read_paper, strict=True
-function description: Read the full text of a scientific paper, by the ID which search_literature returned or by its address at arXiv. Returns a part of the text with its formulas, the outline of the paper, its license, and where to read on, or finds phrases in the paper.
+function description: Read the full text of a scientific paper, by the ID which search_literature returned or by its web address at arXiv, also by that of its PDF file. Returns a part of the text with its formulas, the outline of the paper, its license, and where to read on, or finds phrases in the paper.
 function parameters: {"type":"object","properties":{"id":{"type":"string","description":"The paper to read: its ID as search_literature returns it, such as arxiv:2305.06983v2, or its web address at arXiv. Without a version, the latest one is read. The address of its PDF file, such as https://arxiv.org/pdf/2305.06983v2, reads that file by its pages."},"from":{"type":"integer","description":"Optional: the line or page to start at, counted from 1, as outline, a hit, or next gives it. Leave it out to start at the beginning."},"skip_characters":{"type":"integer","description":"Optional: the number of characters at the start of that line or page to leave out, as next or a hit gives it. Leave it out otherwise."},"phrases":{"type":"array","description":"Optional: 1 to 5 words or phrases to find in the paper instead of reading it, each a single line of at most 200 characters. A hit holds any of them. Leave it out to read the text.","items":{"type":"string"}}},"required":["id"],"additionalProperties":false}
 settings schema: type=object, required=[]
 - arxiv.enabled: type=string, title=, group=arxiv, secret=False, api key=False, exclusion list=False, folder list=False, folder=False, option source=scholarly_database_use, enum=[], description=
@@ -407,8 +407,10 @@ settings schema: type=object, required=[]
 - maxResults: type=string, title=, group=, secret=False, api key=False, exclusion list=False, folder list=False, folder=False, option source=, enum=[], description=
 result filtering: BY_TOOL, execution timeout: none
 outbound data: THIRD_PARTY_QUERIES, enforces outbound data restriction: False, approval requirement: BY_MODE
+rule before loading: Read scientific papers from databases such as arXiv with `read_paper`, also when the user gives you the web address of a paper or the link to its PDF file.
 system prompt instructions:
-- Read a paper with `read_paper` before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
+Read scientific papers from databases such as arXiv with `read_paper`, also when the user gives you the web address of a paper or the link to its PDF file.
+- Read a paper before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
 - A call returns one part. Read on with the arguments in `next`, or start at a section with its `from` in `outline`. To find a passage in a long paper, pass `phrases`.
 - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
 - `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.
@@ -1179,7 +1181,8 @@ Whenever an answer is to name scientific publications or to rest on them, find t
 - Search several times with different words before you say that there is nothing about a topic.
 
 ## Tool `read_paper`
-- Read a paper with `read_paper` before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
+Read scientific papers from databases such as arXiv with `read_paper`, also when the user gives you the web address of a paper or the link to its PDF file.
+- Read a paper before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
 - A call returns one part. Read on with the arguments in `next`, or start at a section with its `from` in `outline`. To find a passage in a long paper, pass `phrases`.
 - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
 - `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.

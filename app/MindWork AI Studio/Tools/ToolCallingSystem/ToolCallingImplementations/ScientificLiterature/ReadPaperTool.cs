@@ -37,6 +37,12 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
 
     private readonly PaperReading reading = new(rustService, contextWindowRoom, documentAttacher, guardService, logger);
 
+    /// <summary>
+    /// When to use the tool, which the model has to know even before it loaded the tool. Otherwise, it takes the link to a
+    /// paper for a web page.
+    /// </summary>
+    private const string USAGE_RULE = "Read scientific papers from databases such as arXiv with `read_paper`, also when the user gives you the web address of a paper or the link to its PDF file.";
+
     public string ImplementationKey => ToolSelectionRules.READ_PAPER_TOOL_ID;
 
     public ToolDefinition GetDefinition() => new()
@@ -47,17 +53,19 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
         // No minimum confidence of its own: the collection states it, see ScientificLiteratureToolCollection.
         SettingsOwnerId = ScholarlyDatabases.OWNER_ID,
         SettingsSchema = databases.AddSettings(ToolSettingsSchemaBuilder.Create()).Build(),
-        SystemPromptInstructions = """
-                                   - Read a paper with `read_paper` before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
-                                   - A call returns one part. Read on with the arguments in `next`, or start at a section with its `from` in `outline`. To find a passage in a long paper, pass `phrases`.
-                                   - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
-                                   - `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.
-                                   - Tell the user where a statement stands: the section, or the page of a PDF file. The lines only serve you to go on reading, so never name them.
-                                   """,
+        RuleBeforeLoading = USAGE_RULE,
+        SystemPromptInstructions = $"""
+                                    {USAGE_RULE}
+                                    - Read a paper before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
+                                    - A call returns one part. Read on with the arguments in `next`, or start at a section with its `from` in `outline`. To find a passage in a long paper, pass `phrases`.
+                                    - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
+                                    - `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.
+                                    - Tell the user where a statement stands: the section, or the page of a PDF file. The lines only serve you to go on reading, so never name them.
+                                    """,
         Function = new()
         {
             Name = ToolSelectionRules.READ_PAPER_TOOL_ID,
-            DescriptionForLLM = "Read the full text of a scientific paper, by the ID which search_literature returned or by its address at arXiv. Returns a part of the text with its formulas, the outline of the paper, its license, and where to read on, or finds phrases in the paper.",
+            DescriptionForLLM = "Read the full text of a scientific paper, by the ID which search_literature returned or by its web address at arXiv, also by that of its PDF file. Returns a part of the text with its formulas, the outline of the paper, its license, and where to read on, or finds phrases in the paper.",
             Parameters = ReadPaperArguments.BuildSchema(),
         },
     };

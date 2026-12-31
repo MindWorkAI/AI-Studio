@@ -35,7 +35,8 @@ internal static class DescribedToolCall
     /// <param name="settingsManager">The settings of the app; when left out, those of a new installation.</param>
     /// <param name="knownFileContents">What the AI knows of the files in its answer; when left out, nothing.</param>
     /// <param name="calculationResults">The calculation results of the chat; when left out, the chat keeps none.</param>
-    public static ToolCallDescriptionContext Context(IReadOnlyDictionary<string, string>? settingsValues = null, ChatThread? chatThread = null, ConfidenceLevel confidence = ConfidenceLevel.HIGH, SettingsManager? settingsManager = null, KnownFileContents? knownFileContents = null, CalculationResultStore? calculationResults = null) => new()
+    /// <param name="offeredToolDefinitions">The tools of the request; when left out, none.</param>
+    public static ToolCallDescriptionContext Context(IReadOnlyDictionary<string, string>? settingsValues = null, ChatThread? chatThread = null, ConfidenceLevel confidence = ConfidenceLevel.HIGH, SettingsManager? settingsManager = null, KnownFileContents? knownFileContents = null, CalculationResultStore? calculationResults = null, IReadOnlyList<ToolDefinition>? offeredToolDefinitions = null) => new()
     {
         SettingsManager = settingsManager ?? new SettingsManager(NullLogger<SettingsManager>.Instance, null!),
         ChatThread = chatThread ?? new ChatThread(),
@@ -45,6 +46,7 @@ internal static class DescribedToolCall
         TimeZone = TimeZoneInfo.Utc,
         KnownFileContents = knownFileContents ?? new KnownFileContents(),
         CalculationResults = calculationResults,
+        OfferedToolDefinitions = offeredToolDefinitions ?? [],
     };
 
     /// <summary>

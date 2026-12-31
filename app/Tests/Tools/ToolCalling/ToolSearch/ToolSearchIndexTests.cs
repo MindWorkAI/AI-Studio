@@ -122,6 +122,8 @@ public sealed class ToolSearchIndexTests
     [TestCase("literature review on a topic", "search_literature")]
     [TestCase("read a paper", "read_paper")]
     [TestCase("full text of a scientific paper", "read_paper")]
+    [TestCase("read arXiv PDF", "read_paper")]
+    [TestCase("read the PDF file of a paper from its link", "read_paper")]
     public void TheBestToolForAnEnglishQueryComesFirst(string query, string expectedToolId)
     {
         Assert.That(this.index.Search(query).FirstOrDefault(), Is.EqualTo(expectedToolId), string.Join(", ", this.index.Search(query)));
@@ -144,6 +146,8 @@ public sealed class ToolSearchIndexTests
     [TestCase("find scientific papers", "search_literature")]
     [TestCase("arXiv", "search_literature")]
     [TestCase("arXiv", "read_paper")]
+    [TestCase("open an arXiv link", "read_paper")]
+    [TestCase("PDF von arXiv lesen", "read_paper")]
     [TestCase("wissenschaftliche Paper", "search_literature")]
     public void TheRightToolIsAmongThoseFound(string query, string expectedToolId)
     {
@@ -176,6 +180,7 @@ public sealed class ToolSearchIndexTests
     [TestCase("wissenschaftliche Literatur suchen", "search_literature")]
     [TestCase("ein Paper lesen", "read_paper")]
     [TestCase("Volltext eines Papers", "read_paper")]
+    [TestCase("PDF eines Papers von arXiv lesen", "read_paper")]
     [TestCase("Eigenvektoren einer Matrix", "linear_algebra")]
     [TestCase("Singulärwerte", "linear_algebra")]
     [TestCase("Ausgleichsgerade", "linear_algebra")]
