@@ -29,6 +29,12 @@ internal sealed class SyncedMailboxAccess(MailboxSync sync) : IMailboxAccess
         return this.Refusal is { } refusal ? new(refusal) : await sync.LeaseAsync(useAsync, waitLimit, stopToken);
     }
 
+    public async Task<MailboxLeaseResult<T>> ChangeMailboxAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken)
+    {
+        this.Leases++;
+        return this.Refusal is { } refusal ? new(refusal) : await sync.ChangeAsync(changeAsync, waitLimit, stopToken);
+    }
+
     public async Task<bool> SyncMailboxAsync(string mailboxId, CancellationToken token)
     {
         if (!this.AllowsSync)

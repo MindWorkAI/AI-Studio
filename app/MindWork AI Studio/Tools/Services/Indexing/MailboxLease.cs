@@ -33,6 +33,11 @@ public sealed class MailboxLease
     public CancellationToken CommandToken { get; }
 
     /// <summary>
+    /// Whether the caller lost interest.
+    /// </summary>
+    internal bool IsStopped => this.stopToken.IsCancellationRequested;
+
+    /// <summary>
     /// Ends the work when the caller lost interest. Call it between two commands, where it does no harm to the connection.
     /// </summary>
     /// <exception cref="OperationCanceledException">The caller lost interest.</exception>

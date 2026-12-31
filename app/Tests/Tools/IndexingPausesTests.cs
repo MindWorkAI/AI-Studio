@@ -94,6 +94,40 @@ public sealed class IndexingPausesTests
     }
 
     [Test]
+    public async Task APauseWaitsForWhoeverWrites()
+    {
+        var pauses = new IndexingPauses();
+        var firstWriter = pauses.TryBeginWriting();
+        var secondWriter = pauses.TryBeginWriting();
+        pauses.Begin();
+
+        var waiting = pauses.WaitForWritersAsync(CancellationToken.None);
+        firstWriter?.Dispose();
+        firstWriter?.Dispose();
+        await Task.Delay(50);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(secondWriter, Is.Not.Null);
+            Assert.That(waiting.IsCompleted, Is.False, "Somebody still writes to the indexes, whoever says twice that it is done.");
+            Assert.That(pauses.TryBeginWriting(), Is.Null, "Nobody starts anew, or the backup would wait forever.");
+        }
+
+        secondWriter?.Dispose();
+        await waiting;
+    }
+
+    [Test]
+    public void WithoutAPauseAnybodyMayWriteAgain()
+    {
+        var pauses = new IndexingPauses();
+        pauses.Begin();
+        pauses.End();
+        using var writer = pauses.TryBeginWriting();
+
+        Assert.That(writer, Is.Not.Null);
+    }
+
+    [Test]
     public void AStoppedRunStopsWaiting()
     {
         var pauses = new IndexingPauses();
