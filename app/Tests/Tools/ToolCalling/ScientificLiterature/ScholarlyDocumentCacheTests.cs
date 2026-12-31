@@ -1,5 +1,4 @@
 using AIStudio.Tests.Tools.Web;
-using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -7,16 +6,18 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace AIStudio.Tests.Tools.ToolCalling.ScientificLiterature;
 
 /// <summary>
-/// Checks that the cache hands out the papers it took in for a while, and never more or something else.
+/// Checks that the cache hands out the papers it took in as long as somebody uses them, and never something else.
 /// </summary>
 [TestFixture]
 public sealed class ScholarlyDocumentCacheTests
 {
+    private const string DATABASE = "arxiv";
+
     private const string ID = "arxiv:hep-th/9711200v3";
 
     private const string LICENSE = "https://creativecommons.org/licenses/by/4.0/";
 
-    private static readonly TimeSpan KEPT_FOR = TimeSpan.FromDays(ScholarlyDocumentCache.KEPT_DAYS);
+    private static readonly TimeSpan UNUSED = TimeSpan.FromDays(ScholarlyDocumentCache.UNUSED_DAYS);
 
     private string folder = null!;
     private ManualClock clock = null!;
@@ -41,16 +42,18 @@ public sealed class ScholarlyDocumentCacheTests
         var publication = PaperOf(ID);
         var download = await this.DownloadAsync("The full text: ä ß € é ø ş ł ж 日本 한.");
 
-        var added = await this.cache.AddAsync(publication, false, LICENSE, download, ".pdf", CancellationToken.None);
-        var found = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
+        var added = await this.cache.AddAsync(DATABASE, publication, LICENSE, download, ".pdf", true, CancellationToken.None);
+        var found = await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(File.Exists(download), Is.False, "The file moved into the cache.");
             Assert.That(found, Is.Not.Null);
-            Assert.That(found!.FilePath, Is.EqualTo(added.FilePath));
-            Assert.That(Path.GetExtension(found.FilePath), Is.EqualTo(".pdf"), "The extension tells the runtime what to read.");
-            Assert.That(await File.ReadAllTextAsync(found.FilePath), Is.EqualTo("The full text: ä ß € é ø ş ł ж 日本 한."));
+            Assert.That(found!.DocumentPath, Is.EqualTo(added.DocumentPath));
+            Assert.That(Path.GetExtension(found.DocumentPath), Is.EqualTo(".pdf"), "The extension tells the runtime what to read.");
+            Assert.That(await File.ReadAllTextAsync(found.DocumentPath!), Is.EqualTo("The full text: ä ß € é ø ş ł ж 日本 한."));
+            Assert.That(found.WebVersionPath, Is.Null);
+            Assert.That(found.HasNoWebVersion, Is.True);
             Assert.That(found.License, Is.EqualTo(LICENSE));
             Assert.That(found.Publication with { Authors = [] }, Is.EqualTo(publication with { Authors = [] }));
             Assert.That(found.Publication.Authors, Is.EqualTo(publication.Authors));
@@ -62,58 +65,114 @@ public sealed class ScholarlyDocumentCacheTests
     {
         await this.AddAsync(ID);
 
-        Assert.That(await this.cache.TryFindAsync("arxiv:hep-th/9711200v2", false, CancellationToken.None), Is.Null);
+        Assert.That(await this.cache.TryFindAsync(DATABASE, "arxiv:hep-th/9711200v2", CancellationToken.None), Is.Null);
+    }
+
+    [TestCase("arxiv", ID, "arxiv/hep-th_9711200v3")]
+    [TestCase("arxiv", "arxiv:2305.06983v2", "arxiv/2305.06983v2")]
+    [TestCase("paperbase", "paperbase:10.1000/x:y<z>|ä..\\..v1", "paperbase/10.1000_x_y_z___.._..v1", Description = "No sign leads to another folder, nor to a name which a file system refuses.")]
+    public async Task WhoeverLooksIntoTheFolderFindsThePaper(string databaseKey, string id, string expectedPath)
+    {
+        await this.cache.AddAsync(databaseKey, PaperOf(id), null, await this.DownloadAsync("The web page."), ".md", false, CancellationToken.None);
+        await this.cache.AddAsync(databaseKey, PaperOf(id), null, await this.DownloadAsync("The PDF file."), ".pdf", false, CancellationToken.None);
+
+        var names = Directory.GetFiles(this.CacheFolder, "*", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(this.CacheFolder, path).Replace('\\', '/'));
+        Assert.That(names, Is.EquivalentTo(new[] { $"{expectedPath}.json", $"{expectedPath}.md", $"{expectedPath}.pdf" }));
     }
 
     [Test]
-    public async Task ADocumentWhichSomebodyWantedLiesNextToTheOtherForm()
+    public async Task TwoIdsWithTheSameNameAreNotMixedUp()
+    {
+        await this.AddAsync("arxiv:hep-th/9711200v3");
+
+        Assert.That(await this.cache.TryFindAsync(DATABASE, "arxiv:hep-th_9711200v3", CancellationToken.None), Is.Null);
+    }
+
+    [Test]
+    public async Task APdfFileLiesNextToTheWebVersion()
     {
         await this.AddAsync(ID, "The web page.", ".md");
-        var before = await this.cache.TryFindAsync(ID, true, CancellationToken.None);
-        await this.cache.AddAsync(PaperOf(ID), true, null, await this.DownloadAsync("The PDF file."), ".pdf", CancellationToken.None);
-        var page = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
-        var document = await this.cache.TryFindAsync(ID, true, CancellationToken.None);
+        var before = await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None);
+        await this.cache.AddAsync(DATABASE, PaperOf(ID), null, await this.DownloadAsync("The PDF file."), ".pdf", false, CancellationToken.None);
+        var paper = await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(before, Is.Null);
-            Assert.That(await File.ReadAllTextAsync(page!.FilePath), Is.EqualTo("The web page."));
-            Assert.That(await File.ReadAllTextAsync(document!.FilePath), Is.EqualTo("The PDF file."));
+            Assert.That(before!.FindFile(wantsDocument: true), Is.Null);
+            Assert.That(await File.ReadAllTextAsync(paper!.FindFile(wantsDocument: false)!), Is.EqualTo("The web page."));
+            Assert.That(await File.ReadAllTextAsync(paper.FindFile(wantsDocument: true)!), Is.EqualTo("The PDF file."));
+            Assert.That(paper.License, Is.EqualTo(LICENSE), "The PDF file does not say, but the web page did.");
+        }
+    }
+
+    [TestCase(false, false)]
+    [TestCase(true, true, Description = "Nobody has to ask for the web version again.")]
+    public async Task APdfFileServesEverybodyOnceThereIsNoWebVersion(bool hasNoWebVersion, bool expectedToServe)
+    {
+        await this.cache.AddAsync(DATABASE, PaperOf(ID), null, await this.DownloadAsync("The PDF file."), ".pdf", false, CancellationToken.None);
+        await this.cache.AddAsync(DATABASE, PaperOf(ID), null, await this.DownloadAsync("The PDF file."), ".pdf", hasNoWebVersion, CancellationToken.None);
+        var paper = await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(paper!.FindFile(wantsDocument: true), Is.Not.Null);
+            Assert.That(paper.FindFile(wantsDocument: false) is not null, Is.EqualTo(expectedToServe));
         }
     }
 
     [Test]
-    public async Task APaperGoesSomeDaysAfterItWasLoadedAlthoughSomebodyReadsIt()
+    public async Task APaperStaysAsLongAsSomebodyReadsIt()
+    {
+        var paper = await this.AddAsync(ID);
+        await this.AddAsync("arxiv:2305.00001v1");
+        this.clock.Advance(UNUSED - TimeSpan.FromHours(1));
+        this.cache.MarkAsUsed(paper.DocumentPath!);
+        this.clock.Advance(TimeSpan.FromHours(2));
+
+        var removed = this.RemoveUnused();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(removed, Is.EqualTo(2), "The full text and what is known about it.");
+            Assert.That((await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None))!.DocumentPath, Is.Not.Null);
+            Assert.That(await this.cache.TryFindAsync(DATABASE, "arxiv:2305.00001v1", CancellationToken.None), Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task AFormWhichNobodyReadsGoesAlone()
     {
         await this.AddAsync(ID);
+        var paper = await this.AddAsync(ID, "The web page.", ".md");
+        this.clock.Advance(UNUSED + TimeSpan.FromHours(1));
+        this.cache.MarkAsUsed(paper.WebVersionPath!);
 
-        this.clock.Advance(KEPT_FOR - TimeSpan.FromHours(1));
-        var shortlyBefore = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
-        this.clock.Advance(TimeSpan.FromHours(2));
-        var shortlyAfter = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
+        this.RemoveUnused();
+        var found = await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(shortlyBefore, Is.Not.Null);
-            Assert.That(shortlyAfter, Is.Null);
+            Assert.That(found!.WebVersionPath, Is.Not.Null);
+            Assert.That(found.DocumentPath, Is.Null);
         }
     }
 
     [Test]
-    public async Task APaperWhoseTimeIsOverComesInAgain()
+    public async Task WhatLiesNextToTheFoldersOfTheDatabasesGoesAsWell()
     {
-        await this.AddAsync(ID, "The old copy.");
-        this.clock.Advance(KEPT_FOR + TimeSpan.FromDays(1));
+        await this.AddAsync(ID);
+        var stray = Path.Combine(this.CacheFolder, "stray.pdf");
+        await File.WriteAllTextAsync(stray, "Nobody knows whose file this is.");
+        File.SetLastWriteTimeUtc(stray, this.clock.GetUtcNow().UtcDateTime);
+        this.clock.Advance(UNUSED + TimeSpan.FromHours(1));
 
-        await this.AddAsync(ID, "The new copy.", ".md");
-        var found = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
+        this.RemoveUnused();
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(await File.ReadAllTextAsync(found!.FilePath), Is.EqualTo("The new copy."));
-            Assert.That(Directory.GetFiles(this.CacheFolder), Has.Length.EqualTo(2), "The old copy in another format is gone.");
-        }
+        Assert.That(Directory.GetFiles(this.CacheFolder, "*", SearchOption.AllDirectories), Is.Empty);
     }
+
+    [Test]
+    public void WithoutAFolderNothingGoes() => Assert.That(this.RemoveUnused(), Is.Zero);
 
     [Test]
     public async Task WhoeverLoadsAPaperSecondGetsTheFileOfTheFirst()
@@ -121,31 +180,38 @@ public sealed class ScholarlyDocumentCacheTests
         await this.AddAsync(ID, "The first copy.");
         var second = await this.DownloadAsync("The second copy.");
 
-        var added = await this.cache.AddAsync(PaperOf(ID), false, null, second, ".pdf", CancellationToken.None);
+        var added = await this.cache.AddAsync(DATABASE, PaperOf(ID), null, second, ".pdf", false, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await File.ReadAllTextAsync(added.FilePath), Is.EqualTo("The first copy."), "Somebody may be reading the file.");
+            Assert.That(await File.ReadAllTextAsync(added.DocumentPath!), Is.EqualTo("The first copy."), "Somebody may be reading the file.");
             Assert.That(added.License, Is.EqualTo(LICENSE));
             Assert.That(File.Exists(second), Is.False);
         }
     }
 
     [Test]
-    public async Task ThePapersLoadedFirstMakeRoom()
+    public async Task ThePapersUnusedForTheLongestTimeMakeRoomInAllDatabases()
     {
         this.cache = this.CacheOf(30_000);
-        foreach (var number in Enumerable.Range(1, 4))
+        var first = await this.cache.AddAsync("paperbase", PaperOf("paperbase:1"), null, await this.DownloadAsync(new string('x', 9_000)), ".md", false, CancellationToken.None);
+        foreach (var number in Enumerable.Range(2, 2))
         {
-            await this.AddAsync($"arxiv:2305.0000{number}v1", new string('x', 9_000));
             this.clock.Advance(TimeSpan.FromMinutes(1));
+            await this.AddAsync($"arxiv:2305.0000{number}v1", new string('x', 9_000));
         }
+
+        this.clock.Advance(TimeSpan.FromMinutes(1));
+        this.cache.MarkAsUsed(first.WebVersionPath!);
+        this.clock.Advance(TimeSpan.FromMinutes(1));
+        await this.AddAsync("arxiv:2305.00004v1", new string('x', 9_000));
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await this.cache.TryFindAsync("arxiv:2305.00001v1", false, CancellationToken.None), Is.Null, "It came first, and four papers do not fit.");
-            foreach (var number in Enumerable.Range(2, 3))
-                Assert.That(await this.cache.TryFindAsync($"arxiv:2305.0000{number}v1", false, CancellationToken.None), Is.Not.Null);
+            Assert.That(await this.cache.TryFindAsync("paperbase", "paperbase:1", CancellationToken.None), Is.Not.Null, "It came first, but somebody read it since.");
+            Assert.That(await this.cache.TryFindAsync(DATABASE, "arxiv:2305.00002v1", CancellationToken.None), Is.Null, "Four papers do not fit.");
+            Assert.That(await this.cache.TryFindAsync(DATABASE, "arxiv:2305.00003v1", CancellationToken.None), Is.Not.Null);
+            Assert.That(await this.cache.TryFindAsync(DATABASE, "arxiv:2305.00004v1", CancellationToken.None), Is.Not.Null);
         }
     }
 
@@ -159,8 +225,8 @@ public sealed class ScholarlyDocumentCacheTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(File.Exists(large.FilePath), Is.True);
-            Assert.That(await this.cache.TryFindAsync("arxiv:2305.00001v1", false, CancellationToken.None), Is.Null);
+            Assert.That(File.Exists(large.DocumentPath), Is.True);
+            Assert.That(await this.cache.TryFindAsync(DATABASE, "arxiv:2305.00001v1", CancellationToken.None), Is.Null);
         }
     }
 
@@ -169,16 +235,16 @@ public sealed class ScholarlyDocumentCacheTests
     {
         this.cache = this.CacheOf(5_000);
         var paper = await this.AddAsync(ID, new string('x', 3_000));
-        File.Delete(Path.ChangeExtension(paper.FilePath, ".json"));
+        File.Delete(Path.ChangeExtension(paper.DocumentPath!, ".json"));
 
-        var found = await this.cache.TryFindAsync(ID, false, CancellationToken.None);
+        var found = await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None);
         this.clock.Advance(TimeSpan.FromMinutes(1));
         await this.AddAsync("arxiv:2305.00001v1", new string('x', 3_000));
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(found, Is.Null, "Without the JSON file, nobody knows whether the full text is complete.");
-            Assert.That(File.Exists(paper.FilePath), Is.False);
+            Assert.That(found, Is.Null, "Without the JSON file, nobody knows what the full text belongs to.");
+            Assert.That(File.Exists(paper.DocumentPath), Is.False);
         }
     }
 
@@ -186,29 +252,30 @@ public sealed class ScholarlyDocumentCacheTests
     public async Task APaperWhoseTextIsGoneIsLoadedAgain()
     {
         var paper = await this.AddAsync(ID);
-        File.Delete(paper.FilePath);
+        File.Delete(paper.DocumentPath!);
+        var before = await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None);
+        var after = await this.AddAsync(ID, "The new copy.");
 
-        Assert.That(await this.cache.TryFindAsync(ID, false, CancellationToken.None), Is.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(before!.FindFile(wantsDocument: true), Is.Null);
+            Assert.That(await File.ReadAllTextAsync(after.DocumentPath!), Is.EqualTo("The new copy."));
+        }
     }
 
     [TestCase("no JSON at all")]
     [TestCase("null")]
     [TestCase("{}")]
-    [TestCase("""{"publication":null,"fileExtension":".pdf"}""")]
-    [TestCase("""{"publication":{"id":"arxiv:hep-th/9711200v3","title":"T","address":"https://arxiv.org/abs/hep-th/9711200v3","abstract":"A","authors":null},"fileExtension":".pdf"}""")]
-    [TestCase("""{"publication":{"id":"arxiv:hep-th/9711200v3","title":"T","address":"https://arxiv.org/abs/hep-th/9711200v3","abstract":"A","authors":[null]},"fileExtension":".pdf"}""")]
-    [TestCase("""{"publication":{"id":"arxiv:2305.06983v2","title":"T","address":"https://arxiv.org/abs/2305.06983v2","abstract":"A","authors":[]},"fileExtension":".pdf"}""")]
-    [TestCase("""{"publication":{"id":"arxiv:hep-th/9711200v3","title":"T","address":"https://arxiv.org/abs/hep-th/9711200v3","abstract":"A","authors":[]},"fileExtension":"/../../settings.pdf"}""")]
-    [TestCase("""{"publication":{"id":"arxiv:hep-th/9711200v3","title":"T","address":"https://arxiv.org/abs/hep-th/9711200v3","abstract":"A","authors":[]},"fileExtension":".json"}""")]
-    [TestCase("""{"publication":{"id":"arxiv:hep-th/9711200v3","title":"T","address":"https://arxiv.org/abs/hep-th/9711200v3","abstract":"A","authors":[]}}""")]
+    [TestCase("""{"publication":null}""")]
+    [TestCase("""{"publication":{"id":"arxiv:hep-th/9711200v3","title":"T","address":"https://arxiv.org/abs/hep-th/9711200v3","abstract":"A","authors":null}}""")]
+    [TestCase("""{"publication":{"id":"arxiv:hep-th/9711200v3","title":"T","address":"https://arxiv.org/abs/hep-th/9711200v3","abstract":"A","authors":[null]}}""")]
+    [TestCase("""{"publication":{"id":"arxiv:2305.06983v2","title":"T","address":"https://arxiv.org/abs/2305.06983v2","abstract":"A","authors":[]}}""")]
     public async Task ADescriptionSomebodyChangedByHandIsNoPaper(string description)
     {
         var paper = await this.AddAsync(ID);
-        var descriptionPath = Path.ChangeExtension(paper.FilePath, ".json");
-        await File.WriteAllTextAsync(descriptionPath, description);
-        File.SetLastWriteTimeUtc(descriptionPath, this.clock.GetUtcNow().UtcDateTime);
+        await File.WriteAllTextAsync(Path.ChangeExtension(paper.DocumentPath!, ".json"), description);
 
-        Assert.That(await this.cache.TryFindAsync(ID, false, CancellationToken.None), Is.Null);
+        Assert.That(await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None), Is.Null);
     }
 
     [TestCase("pdf")]
@@ -221,29 +288,15 @@ public sealed class ScholarlyDocumentCacheTests
     {
         var download = await this.DownloadAsync("The full text.");
 
-        await Assert.ThrowsAsync<ArgumentException>(() => this.cache.AddAsync(PaperOf(ID), false, null, download, extension, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => this.cache.AddAsync(DATABASE, PaperOf(ID), null, download, extension, false, CancellationToken.None));
 
         Assert.That(File.Exists(download), Is.True);
-    }
-
-    [Test]
-    public async Task ThePapersGoWithTheCleanupOfTheApp()
-    {
-        await this.AddAsync(ID);
-
-        var removed = UnusedFiles.Remove(this.CacheFolder, KEPT_FOR, this.clock.GetUtcNow() + KEPT_FOR + TimeSpan.FromHours(1), NullLogger.Instance, CancellationToken.None);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(removed, Is.EqualTo(2), "The full text and what is known about it.");
-            Assert.That(Directory.GetFiles(this.CacheFolder), Is.Empty);
-        }
     }
 
     private static Publication PaperOf(string id) => new()
     {
         Id = id,
-        Address = $"https://arxiv.org/abs/{id["arxiv:".Length..]}",
+        Address = $"https://papers.example.org/{Uri.EscapeDataString(id)}",
         Title = "The Large N Limit of Superconformal Field Theories and Supergravity",
         Authors = ["Juan Maldacena", "Jürgen Müller", "山田 太郎"],
         Year = 1997,
@@ -256,7 +309,9 @@ public sealed class ScholarlyDocumentCacheTests
     private ScholarlyDocumentCache CacheOf(long maxBytes) => new(NullLogger<ScholarlyDocumentCache>.Instance, this.clock, () => this.CacheFolder, maxBytes);
 
     private async Task<CachedPaper> AddAsync(string id, string text = "The full text.", string extension = ".pdf") =>
-        await this.cache.AddAsync(PaperOf(id), false, LICENSE, await this.DownloadAsync(text), extension, CancellationToken.None);
+        await this.cache.AddAsync(DATABASE, PaperOf(id), LICENSE, await this.DownloadAsync(text), extension, false, CancellationToken.None);
+
+    private int RemoveUnused() => ScholarlyDocumentCache.RemoveUnused(this.CacheFolder, this.clock.GetUtcNow(), NullLogger.Instance, CancellationToken.None);
 
     private async Task<string> DownloadAsync(string text)
     {

@@ -45,9 +45,8 @@ public sealed class UnusedFilesCleanupService(ILogger<UnusedFilesCleanupService>
         if (removed > 0)
             logger.LogInformation("Removed {Count} transcripts of recordings which nobody used for {Days} days.", removed, FileTranscriptStore.UNUSED_DAYS);
 
-        // A paper goes some time after AI Studio loaded it, whether anybody used it since or not:
-        removed = UnusedFiles.Remove(ScholarlyDocumentCache.DirectoryIn(dataDirectory), TimeSpan.FromDays(ScholarlyDocumentCache.KEPT_DAYS), DateTimeOffset.UtcNow, logger, token);
+        removed = ScholarlyDocumentCache.RemoveUnused(ScholarlyDocumentCache.DirectoryIn(dataDirectory), DateTimeOffset.UtcNow, logger, token);
         if (removed > 0)
-            logger.LogInformation("Removed {Count} files of papers which AI Studio loaded more than {Days} days ago.", removed, ScholarlyDocumentCache.KEPT_DAYS);
+            logger.LogInformation("Removed {Count} files of papers which nobody used for {Days} days.", removed, ScholarlyDocumentCache.UNUSED_DAYS);
     }
 }

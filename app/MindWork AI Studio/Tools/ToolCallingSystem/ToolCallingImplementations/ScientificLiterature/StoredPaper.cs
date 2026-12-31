@@ -1,7 +1,7 @@
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 
 /// <summary>
-/// What the cache notes about a paper, in a file next to the one with its full text.
+/// What the cache notes about a paper, in a file next to those with its full text.
 /// </summary>
 internal sealed record StoredPaper
 {
@@ -16,7 +16,7 @@ internal sealed record StoredPaper
     public string? License { get; set; }
 
     /// <summary>
-    /// The extension of the file with the full text, including the leading dot, e.g., <c>.pdf</c>.
+    /// Whether the database has the paper only as a document, such as a PDF file. Nobody then asks for its web version again.
     /// </summary>
-    public string FileExtension { get; set; } = string.Empty;
+    public bool HasNoWebVersion { get; set; }
 }

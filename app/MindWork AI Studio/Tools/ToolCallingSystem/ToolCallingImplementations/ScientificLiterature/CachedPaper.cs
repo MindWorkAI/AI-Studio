@@ -1,9 +1,19 @@
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 
 /// <summary>
-/// A paper whose full text lies in the cache.
+/// A paper in the cache, with the forms in which somebody loaded it.
 /// </summary>
 /// <param name="Publication">What its database says about it, unfiltered.</param>
 /// <param name="License">The web address of its license, or null when its database does not say.</param>
-/// <param name="FilePath">The file with the full text, whose extension names the format.</param>
-internal sealed record CachedPaper(Publication Publication, string? License, string FilePath);
+/// <param name="HasNoWebVersion">Whether its database has it only as a document.</param>
+/// <param name="WebVersionPath">The file with the text of its web version, or null when it is not there.</param>
+/// <param name="DocumentPath">The document, such as the PDF file, or null when it is not there.</param>
+internal sealed record CachedPaper(Publication Publication, string? License, bool HasNoWebVersion, string? WebVersionPath, string? DocumentPath)
+{
+    /// <summary>
+    /// Finds the file for whoever wants to read the paper.
+    /// </summary>
+    /// <param name="wantsDocument">Whether the document is wanted, see PaperReference.WantsDocument.</param>
+    /// <returns>The file, or null when the wanted form has to be loaded first.</returns>
+    public string? FindFile(bool wantsDocument) => wantsDocument || this.HasNoWebVersion ? this.DocumentPath : this.WebVersionPath;
+}

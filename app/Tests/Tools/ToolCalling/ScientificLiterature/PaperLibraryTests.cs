@@ -158,6 +158,21 @@ public sealed class PaperLibraryTests
     }
 
     [Test]
+    public async Task TheWebVersionIsAskedForOnlyUntilThereTurnsOutToBeNone()
+    {
+        var provider = new FakePaperProvider(this.folder) { FileExtension = ".pdf", DocumentText = "The PDF file." };
+        var document = await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42v2");
+        await this.LoadAsync(provider, "paperbase:42v2");
+        var paper = await this.LoadAsync(provider, "paperbase:42v2");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(paper!.FilePath, Is.EqualTo(document!.FilePath));
+            Assert.That(provider.FullTextRequests, Is.EqualTo(2));
+        }
+    }
+
+    [Test]
     public async Task WithoutDocumentsThePdfFileGivesWayToTheOtherForm()
     {
         var provider = new FakePaperProvider(this.folder) { Text = "The web page.", DocumentText = "The PDF file." };

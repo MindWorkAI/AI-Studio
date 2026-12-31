@@ -39,8 +39,8 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
     {
         // Where the settings allow no documents, the other form is all there is:
         var wantsDocument = reference.WantsDocument && documents.Access is not DocumentAccess.OFF;
-        if (reference.NamesVersion && await this.TryFindKeptAsync(reference.Id, wantsDocument, token) is { } keptPaper)
-            return Describe(keptPaper, documents);
+        if (reference.NamesVersion && await this.TryReadKeptAsync(reference.Provider, reference.Id, wantsDocument, documents, token) is { } keptPaper)
+            return keptPaper;
 
         if (await reference.Provider.FindPublicationAsync(reference, reportProgress, token) is not { } publication)
             return null;
@@ -48,8 +48,8 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
         return await this.loads.RunAsync(wantsDocument ? reference.Provider.GetDocumentAddress(publication.Id) : publication.Id, async loadToken =>
         {
             // Without a version in the reference, or when another chat was faster, the cache may still have it:
-            if (await this.TryFindKeptAsync(publication.Id, wantsDocument, loadToken) is { } paper)
-                return Describe(paper, documents);
+            if (await this.TryReadKeptAsync(reference.Provider, publication.Id, wantsDocument, documents, loadToken) is { } paper)
+                return paper;
 
             var fullText = await reference.Provider.LoadFullTextAsync(publication, wantsDocument, documents, reportProgress, loadToken);
             if (fullText.FilePath is not { } filePath)
@@ -60,9 +60,11 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
 
             try
             {
-                // Whoever does not want the document goes on reading the other form, so the document stays apart:
-                var isWantedDocument = wantsDocument && !IsMarkdown(fullText.FileExtension);
-                return Describe(await cache.AddAsync(publication, isWantedDocument, fullText.License, filePath, fullText.FileExtension, loadToken), documents);
+                // A document which nobody asked for tells that there is no other form:
+                var isDocument = !IsMarkdown(fullText.FileExtension);
+                var addedPaper = await cache.AddAsync(reference.Provider.SettingsGroup, publication, fullText.License, filePath, fullText.FileExtension, isDocument && !wantsDocument, loadToken);
+                logger.LogInformation("A paper was loaded from its database. Database={Database}, IsDocument={IsDocument}", reference.Provider.Name, isDocument);
+                return Describe(addedPaper, isDocument ? addedPaper.DocumentPath : addedPaper.WebVersionPath, documents);
             }
             finally
             {
@@ -73,23 +75,24 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
     }
 
     /// <summary>
-    /// Finds a paper in the cache, in the wanted form.
+    /// Reads a paper out of the cache, or returns null when the wanted form is not there.
     /// </summary>
-    private async Task<CachedPaper?> TryFindKeptAsync(string id, bool wantsDocument, CancellationToken token)
+    private async Task<LoadedPaper?> TryReadKeptAsync(IPaperProvider provider, string id, bool wantsDocument, WebDocumentSettings documents, CancellationToken token)
     {
-        // A paper which its database has only as a document is kept as one, whoever asked for it:
-        if (await cache.TryFindAsync(id, false, token) is { } paper && (!wantsDocument || !IsMarkdown(paper.FilePath)))
-            return paper;
+        if (await cache.TryFindAsync(provider.SettingsGroup, id, token) is not { } paper || paper.FindFile(wantsDocument) is not { } filePath)
+            return null;
 
-        return wantsDocument ? await cache.TryFindAsync(id, true, token) : null;
+        cache.MarkAsUsed(filePath);
+        logger.LogInformation("A paper was there already, so its database is not asked for it. Database={Database}, IsDocument={IsDocument}", provider.Name, !IsMarkdown(filePath));
+        return Describe(paper, filePath, documents);
     }
 
     /// <summary>
     /// Describes a paper of the cache, whose file may be a document loaded before the settings ruled documents out.
     /// </summary>
-    private static LoadedPaper Describe(CachedPaper paper, WebDocumentSettings documents) => documents.Access is DocumentAccess.OFF && !IsMarkdown(paper.FilePath)
+    private static LoadedPaper Describe(CachedPaper paper, string? filePath, WebDocumentSettings documents) => documents.Access is DocumentAccess.OFF && filePath is not null && !IsMarkdown(filePath)
         ? new(paper.Publication, paper.License, null, FullTextMissingReason.DOCUMENTS_SWITCHED_OFF)
-        : new(paper.Publication, paper.License, paper.FilePath, null);
+        : new(paper.Publication, paper.License, filePath, null);
 
     /// <summary>
     /// Whether a file holds a text which AI Studio converted, rather than a document as its database hands it out.

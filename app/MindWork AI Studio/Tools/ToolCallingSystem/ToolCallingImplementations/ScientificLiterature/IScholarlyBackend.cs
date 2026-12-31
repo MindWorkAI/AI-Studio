@@ -19,7 +19,8 @@ internal interface IScholarlyBackend
     /// The group of the settings which belong to this database, and the first part of the names of its fields.
     /// </summary>
     /// <remarks>
-    /// An organization addresses the fields by it, so it must never change.
+    /// An organization addresses the fields by it, so it must never change. The folder with the papers of the database bears
+    /// the same name, see ScholarlyDocumentCache, so it consists of letters, digits, and hyphens.
     /// </remarks>
     public string SettingsGroup { get; }
 
