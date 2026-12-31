@@ -14,6 +14,8 @@ public sealed class FormulaExampleTests
     private static readonly IReadOnlyList<FormulaExample> EXAMPLES =
     [
         ..InterestExamples.ALL,
+        ..AnnuityExamples.ALL,
+        ..LoanExamples.ALL,
         ..InvestmentExamples.ALL,
     ];
 
@@ -64,6 +66,21 @@ public sealed class FormulaExampleTests
         return;
 
         Entity? ValueOfVariable(string name) => values.SingleValues.FirstOrDefault(pair => pair.Key.Symbol == name).Value;
+    }
+
+    [Test]
+    public void TheBalancesGiveThePrincipalRepaidWithinAYear()
+    {
+        // The documentation of Excel states it for payments 13 to 24, see LoanExamples:
+        var repaid = BalanceAfter(12) - BalanceAfter(24);
+        Assert.That(repaid, Is.EqualTo(934.1071234).Within(0.00000005));
+        return;
+
+        static double BalanceAfter(int payments)
+        {
+            var values = LoanExamples.OUTSTANDING_BALANCE.ReadValues().Set(LoanFormulas.PAYMENTS_MADE, payments);
+            return ValueOf(FormulaExpression.Read(LoanFormulas.OUTSTANDING_BALANCE).With(values).Right);
+        }
     }
 
     private static double ValueOf(Entity expression) => NumericEvaluator.Evaluate(expression, 15, CancellationToken.None).Value.RealPart.EDecimal.ToDouble();

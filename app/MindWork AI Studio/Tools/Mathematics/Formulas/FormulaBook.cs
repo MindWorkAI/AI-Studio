@@ -17,6 +17,8 @@ public static class FormulaBook
     public static readonly IReadOnlyList<Formula> ALL =
     [
         ..InterestFormulas.ALL,
+        ..AnnuityFormulas.ALL,
+        ..LoanFormulas.ALL,
         ..InvestmentFormulas.ALL,
     ];
 

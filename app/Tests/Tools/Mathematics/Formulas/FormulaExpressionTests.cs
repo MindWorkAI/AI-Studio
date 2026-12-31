@@ -22,6 +22,7 @@ public sealed class FormulaExpressionTests
         {
             Assert.That(FormulaExpression.Read(InterestFormulas.COMPOUND_INTEREST).ToLatex(), Is.EqualTo(@"\mathrm{FV} = \mathrm{PV} {\left(1+r\right)}^{n}"));
             Assert.That(FormulaExpression.Read(InterestFormulas.PRESENT_VALUE).ToLatex(), Is.EqualTo(@"\mathrm{PV} = \frac{\mathrm{FV}}{{\left(1+r\right)}^{n}}"));
+            Assert.That(FormulaExpression.Read(InterestFormulas.EFFECTIVE_ANNUAL_RATE).ToLatex(), Is.EqualTo(@"r_{\mathrm{eff}} = {\left(1+\frac{r_{\mathrm{nom}}}{m}\right)}^{m}-1"));
             Assert.That(FormulaExpression.Read(InvestmentFormulas.NET_PRESENT_VALUE).ToLatex(), Is.EqualTo(@"\mathrm{NPV} = \sum_{t=0}^{n}\frac{\mathrm{CF}_{t}}{{\left(1+r\right)}^{t}}"));
         }
     }

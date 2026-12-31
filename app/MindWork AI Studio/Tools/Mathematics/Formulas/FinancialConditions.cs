@@ -9,4 +9,9 @@ public static class FinancialConditions
     {
         Relation = "r > -1",
     };
+
+    public static readonly FormulaCondition RATE_NOT_ZERO = new("the rate is not 0; without interest, the payments simply add up to A*n")
+    {
+        Relation = "r <> 0",
+    };
 }
