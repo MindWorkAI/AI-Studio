@@ -64,6 +64,14 @@ public sealed class ChatCalculationResultReferencesTests
     }
 
     [Test]
+    public void TheUserFindsEachResultOfAnAnswerOnceBelowIt()
+    {
+        var answer = Answer("r2", "../../settings", "r1", "r2");
+
+        Assert.That(answer.FindStoredResults().Select(result => result.Id), Is.EqualTo(new[] { "r2", "r1" }));
+    }
+
+    [Test]
     public void AStoredChatKeepsItsResults()
     {
         var chat = Chat(Answer("r2"));

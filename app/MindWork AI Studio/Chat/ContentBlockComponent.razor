@@ -202,10 +202,10 @@
                                                 <MudText Typo="Typo.body2">
                                                     @storedResult.Description
                                                 </MudText>
-                                                @if (this.ShowStoredResultFunc is not null)
+                                                @if (this.ResultStoreFunc is not null)
                                                 {
                                                     <MudTooltip Text="@T("Show this result")" Placement="Placement.Top" ShowOnFocus="@false">
-                                                        <MudIconButton Icon="@AppIcons.SHOW_STORED_RESULT" Class="stored-result-button" OnClick="@(() => this.ShowStoredResultFunc(storedResult))" aria-label="@T("Show this result")"/>
+                                                        <MudIconButton Icon="@AppIcons.SHOW_STORED_RESULT" Class="stored-result-button" OnClick="@(() => this.ShowStoredResultAsync(storedResult))" aria-label="@T("Show this result")"/>
                                                     </MudTooltip>
                                                 }
                                             </div>
@@ -320,6 +320,11 @@
                                 @if (textContent.Sources.Count > 0)
                                 {
                                     <SourcesList @ref="this.sourcesList" Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
+                                }
+
+                                @if (this.ResultStoreFunc is { } resultStoreFunc && this.StoredResults is { Count: > 0 } storedResults)
+                                {
+                                    <StoredResultsList Results="@storedResults" StoreFunc="@resultStoreFunc"/>
                                 }
 
                                 @if (this.Role is ChatRole.AI && textContent.ToolInvocations.CollectWrittenFiles() is { Count: > 0 } writtenFiles)

@@ -1,7 +1,6 @@
 using AIStudio.Components;
 using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Services;
-using AIStudio.Tools.Tables;
 
 using Microsoft.AspNetCore.Components;
 
@@ -41,7 +40,7 @@ public partial class StoredResultDialog : MSGComponentBase
     /// <summary>
     /// Why the result cannot go into an Excel file; null when it can.
     /// </summary>
-    private string? WhyNoWorkbook => WorkbookCells.HasRoomFor(this.Result.RowCount, this.Result.ColumnCount) ? null : StoredResultExport.TooLargeForWorkbookText;
+    private string? WhyNoWorkbook => StoredResultExport.FitsIntoWorkbook(this.Result) ? null : StoredResultExport.TooLargeForWorkbookText;
 
     private async Task ExportAsync(FileExportFormat format)
     {

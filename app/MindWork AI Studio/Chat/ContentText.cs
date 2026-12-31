@@ -203,6 +203,18 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     }
 
     /// <summary>
+    /// Finds the calculation results which the user can look at below this answer, each of them once.
+    /// </summary>
+    /// <remarks>
+    /// An ID which is none, as only a chat from elsewhere may hold, is left out, see ChatThread.FindCalculationResults.
+    /// </remarks>
+    /// <returns>The results, in the order the tools stored them.</returns>
+    public IReadOnlyList<StoredCalculationResult> FindStoredResults() => this.StoredResults
+        .Where(result => CalculationResultId.TryGetNumber(result.Id, out _))
+        .DistinctBy(result => result.Id, StringComparer.Ordinal)
+        .ToList();
+
+    /// <summary>
     /// Finds the calculation results which one tool call of this answer stored.
     /// </summary>
     /// <remarks>

@@ -44,6 +44,15 @@ internal static class StoredResultExport
     public static string TooLargeForWorkbookText => TB("This result has more rows or columns than an Excel file can hold.");
 
     /// <summary>
+    /// Whether an Excel file has room for a result, as far as its reference tells.
+    /// </summary>
+    /// <remarks>
+    /// Complex numbers take two columns each, which shows only in the file of the result, see StoredResultContent.
+    /// </remarks>
+    /// <param name="result">The reference of the result.</param>
+    public static bool FitsIntoWorkbook(StoredCalculationResult result) => WorkbookCells.HasRoomFor(result.RowCount, result.ColumnCount);
+
+    /// <summary>
     /// Lets the user choose a file and writes the result into it.
     /// </summary>
     /// <param name="rustService">The Rust service, used for the save dialog.</param>

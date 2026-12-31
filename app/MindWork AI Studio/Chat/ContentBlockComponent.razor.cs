@@ -168,14 +168,14 @@ public partial class ContentBlockComponent : MSGComponentBase
     public Func<DocumentExportSource>? ExportSourceFunc { get; set; }
 
     /// <summary>
-    /// Shows a stored result which a tool computed for this answer.
+    /// Gives the calculation results which tools stored with the chat, so that the user can look at those of this answer.
     /// </summary>
     /// <remarks>
-    /// Null hides the button for it: only a chat has a folder with the files of such results, while the thread of an
-    /// assistant keeps none.
+    /// Null hides everything which shows or exports them: only a chat has a folder with the files of such results, while
+    /// the thread of an assistant keeps none.
     /// </remarks>
     [Parameter]
-    public Func<StoredCalculationResult, Task>? ShowStoredResultFunc { get; set; }
+    public Func<CalculationResultStore?>? ResultStoreFunc { get; set; }
 
     [Inject]
     private IDialogService DialogService { get; init; } = null!;
@@ -314,6 +314,20 @@ public partial class ContentBlockComponent : MSGComponentBase
     /// menu. The button saves the very file the menu offers for the block, under the same name.
     /// </remarks>
     private IReadOnlyList<MessageFile> FilesWithSaveButton => this.CanSaveCodeBlocks ? this.MessageFiles : [];
+
+    /// <summary>
+    /// The long results which the user can look at and export below this answer; none where nobody keeps their files.
+    /// </summary>
+    private IReadOnlyList<StoredCalculationResult> StoredResults => this.Role is ChatRole.AI && this.ResultStoreFunc is not null && this.Content is ContentText text ? text.FindStoredResults() : [];
+
+    /// <summary>
+    /// Shows a stored result of this answer.
+    /// </summary>
+    private async Task ShowStoredResultAsync(StoredCalculationResult result)
+    {
+        if (this.ResultStoreFunc?.Invoke() is { } store)
+            await StoredResultDialog.OpenDialogAsync(this.DialogService, result, store);
+    }
 
     /// <summary>
     /// Names the button which saves a file at its code block, e.g., "Save as Python (.py)".

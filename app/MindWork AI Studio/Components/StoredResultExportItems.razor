@@ -1,0 +1,6 @@
+@inherits MSGComponentBase
+
+@foreach (var format in this.Formats)
+{
+    <MudMenuItem @key="@format" OnClick="@(() => this.ExportAsync(format))" Icon="@format.Icon" Label="@format.Name"/>
+}

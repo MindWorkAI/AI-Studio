@@ -2951,13 +2951,12 @@ public partial class ChatComponent : MSGComponentBase
     private DocumentExportSource ExportSourceOfChat() => DocumentExportSource.OfChat(this.ChatThread, this.Provider, this.SettingsManager.GetMinimumConfidenceLevel(Tools.Components.CHAT));
 
     /// <summary>
-    /// Shows a result which a tool stored in the folder of this chat.
+    /// The results which tools stored in the folder of this chat, or null without a chat.
     /// </summary>
-    private async Task ShowStoredResultAsync(StoredCalculationResult result)
+    private CalculationResultStore? GetResultStore()
     {
         // Not ChatCalculationResults.For: a chat which was only opened does not know its component until something is sent.
-        if (this.ChatThread is { } chat)
-            await StoredResultDialog.OpenDialogAsync(this.DialogService, result, new(new ChatCalculationResults(chat), this.Logger));
+        return this.ChatThread is { } chat ? new(new ChatCalculationResults(chat), this.Logger) : null;
     }
 
     /// <summary>
