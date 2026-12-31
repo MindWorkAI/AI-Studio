@@ -1304,6 +1304,9 @@ public static class AppIcons
     /// <summary>Marks a tool whose calls the user confirms before they run, such as in the tool settings.</summary>
     public const string TOOL_REQUIRES_CONFIRMATION = LucideIcons.HAND;
 
+    /// <summary>Marks the tool that shows stored results of calculations again.</summary>
+    public const string TOOL_SHOW_RESULT = LucideIcons.TABLE_2;
+
     /// <summary>Marks the tool that computes mathematical expressions symbolically.</summary>
     public const string TOOL_SYMBOLIC_MATH = LucideIcons.SQUARE_FUNCTION;
 

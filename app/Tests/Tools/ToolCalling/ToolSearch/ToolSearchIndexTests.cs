@@ -39,6 +39,7 @@ public sealed class ToolSearchIndexTests
         ["search_in_file"] = "In Datei suchen",
         ["search_mails"] = "E-Mails durchsuchen",
         ["semantic_search"] = "Semantische Suche",
+        ["show_result"] = "Gespeichertes Ergebnis zeigen",
         ["transcribe_media"] = "Audio und Video transkribieren",
         ["web_search"] = "Websuche",
         ["write_file"] = "Datei schreiben",

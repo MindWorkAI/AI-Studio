@@ -2130,6 +2130,9 @@ CONFIG["SETTINGS"] = {}
 -- chat. Nobody selects it either: it offers itself whenever a chat offers mathematics or holds such a
 -- result. Disabling it leaves the model with the rounded values; it can still compute with the
 -- stored ones.
+-- show_result lets the model show such a long result below its answer again when somebody asks for it.
+-- Nobody selects it either: it offers itself under the same conditions as read_result. Disabling it
+-- changes nothing about the results below the answers which calculated them.
 -- Disable both create_files and create_table when the AI must not write any files onto the computers
 -- of your users. They can still export answers themselves.
 -- Users can switch off further tools themselves in the tool settings, e.g., one they never need.

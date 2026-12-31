@@ -142,7 +142,8 @@ public sealed class ToolExecutionResult
     public int ComputedFormulas { get; init; }
 
     /// <summary>
-    /// The calculation results which the call stored with the chat, see ToolExecutionContext.CalculationResults.
+    /// The calculation results which the call stored with the chat, see ToolExecutionContext.CalculationResults, or which it
+    /// shows to the user again, see ShowResultTool.
     /// </summary>
     /// <remarks>
     /// The answer keeps the references, so that later calls find the results by their IDs, see

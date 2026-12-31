@@ -116,7 +116,7 @@ public sealed class ReadResultTool(PromptInjectionGuardService guardService) : I
     /// so that a new one leaves the beginning of the next request as it was.
     /// </remarks>
     public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
-        ValueTask.FromResult(ToolSelectionRules.TOOLS_STORING_RESULTS.Any(context.MayOffer) || context.ChatThread.FindCalculationResults().Count > 0 ? definition.Function : null);
+        ValueTask.FromResult(ToolSelectionRules.MayHaveStoredResults(context) ? definition.Function : null);
 
     public string Icon => AppIcons.TOOL_READ_RESULT;
 

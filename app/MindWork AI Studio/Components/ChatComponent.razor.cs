@@ -3266,8 +3266,8 @@ public partial class ChatComponent : MSGComponentBase
             toolIdsFromContext.Add(ToolSelectionRules.ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID);
 
         var requestedToolIds = this.GetSelectedToolIdsForRequest(thread);
-        if (this.ToolRegistry.IsToolActive(ToolSelectionRules.READ_RESULT_TOOL_ID) && (requestedToolIds.Overlaps(ToolSelectionRules.TOOLS_STORING_RESULTS) || thread.FindCalculationResults().Count > 0))
-            toolIdsFromContext.Add(ToolSelectionRules.READ_RESULT_TOOL_ID);
+        if (requestedToolIds.Overlaps(ToolSelectionRules.TOOLS_STORING_RESULTS) || thread.FindCalculationResults().Count > 0)
+            toolIdsFromContext.AddRange(ToolSelectionRules.TOOLS_USING_STORED_RESULTS.Where(this.ToolRegistry.IsToolActive));
 
         return this.ToolRegistry.EstimateToolsAtStart(this.Provider, requestedToolIds, toolIdsFromContext, thread);
     }
