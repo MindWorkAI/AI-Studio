@@ -1,6 +1,7 @@
 @using AIStudio.Tools
 @using AIStudio.Tools.CalculationResults
 @using AIStudio.Tools.FileWriting
+@using AIStudio.Tools.Services.MailboxChanges
 @using AIStudio.Tools.ToolCallingSystem
 @using MudBlazor
 @using AIStudio.Components
@@ -335,6 +336,11 @@
                                 @if (this.Role is ChatRole.AI && textContent.ToolInvocations.CollectWrittenFiles() is { Count: > 0 } writtenFiles)
                                 {
                                     <WrittenFilesList Files="@writtenFiles"/>
+                                }
+
+                                @if (this.Role is ChatRole.AI && this.ChatId is { } chatId && textContent.ToolInvocations.CollectMailboxChangeIds() is { Count: > 0 } mailboxChangeIds)
+                                {
+                                    <MailboxChangesList ChatId="@chatId" ChangeIds="@mailboxChangeIds"/>
                                 }
 
                                 @if (textContent.PromptInjections.Count > 0 && this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers)

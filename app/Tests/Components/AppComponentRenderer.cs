@@ -9,6 +9,7 @@ using AIStudio.Tools.Databases;
 using AIStudio.Tools.Mail;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Services.MailboxChanges;
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -34,13 +35,14 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
 
     /// <param name="webImages">Loads the images of mails from the web, or null for the one of the app, which refuses the server of a test.</param>
     /// <param name="mailMarkings">Reads how mails are marked, or null for the one of the app, which finds no index in a test.</param>
-    public AppComponentRenderer(MailWebImages? webImages = null, MailMarkingReader? mailMarkings = null)
+    /// <param name="mailboxChanges">Changes mailboxes, or null for a test whose components show no such change.</param>
+    public AppComponentRenderer(MailWebImages? webImages = null, MailMarkingReader? mailMarkings = null, MailboxChangeService? mailboxChanges = null)
     {
         this.rustService = new RustService(this.runtime);
         this.Settings = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
         this.Settings.ConfigurationData.App.LanguageBehavior = LangBehavior.MANUAL;
 
-        this.services = new ServiceCollection()
+        var serviceCollection = new ServiceCollection()
             .AddLogging()
             .AddSingleton(this.rustService)
             .AddSingleton(typeof(RuntimeInfoResponse), new RuntimeInfoResponse())
@@ -55,9 +57,12 @@ internal sealed partial class AppComponentRenderer : IAsyncDisposable
             .AddSingleton<NavigationManager, NoNavigation>()
             .AddSingleton<IComponentActivator>(this.recorder)
             .AddMudServices(configuration => configuration.PopoverOptions.CheckForPopoverProvider = false)
-            .AddMudMarkdownServices()
-            .BuildServiceProvider();
+            .AddMudMarkdownServices();
 
+        if (mailboxChanges is not null)
+            serviceCollection.AddSingleton(mailboxChanges);
+
+        this.services = serviceCollection.BuildServiceProvider();
         this.renderer = new HtmlRenderer(this.services, NullLoggerFactory.Instance);
     }
 

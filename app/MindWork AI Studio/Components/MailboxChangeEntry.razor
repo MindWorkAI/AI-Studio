@@ -1,0 +1,47 @@
+@using AIStudio.Tools.Services.MailboxChanges
+@inherits MSGComponentBase
+
+@{
+    var state = this.MailboxChangeService.GetUndoState(this.Overview.Change.Id);
+}
+
+<li class="source-entry">
+    <div class="source-entry-title">
+        <MudText Typo="Typo.body1">
+            @MailboxChangeTexts.DescribeAction(this.Overview.Change.Action)
+        </MudText>
+        <MudText Typo="Typo.body2">
+            @string.Join(" · ", MailboxChangeTexts.DescribeMails(this.Overview, this.MailboxName))
+        </MudText>
+        @if (state is { IsRunning: true })
+        {
+            <MudText Typo="Typo.body2">
+                @MailboxChangeTexts.DescribeUndoProgress(state.Progress)
+            </MudText>
+            <MudProgressLinear Color="Color.Primary" Size="Size.Small" Max="@Math.Max(1, state.Progress.TotalCount)" Value="@state.Progress.DoneCount" Indeterminate="@state.Progress.IsWaiting"/>
+        }
+        else if (state?.Outcome is { } outcome && MailboxChangeTexts.DescribeUndoOutcome(outcome) is { Count: > 0 } sentences)
+        {
+            <MudAlert Dense="@true" Severity="Severity.Warning" Variant="Variant.Outlined" Class="my-2">
+                @foreach (var sentence in sentences)
+                {
+                    <div>@sentence</div>
+                }
+            </MudAlert>
+        }
+    </div>
+    <div class="source-entry-actions">
+        @if (state is { IsRunning: true })
+        {
+            <MudButton Size="Size.Small" StartIcon="@AppIcons.STOP" OnClick="@this.Stop" Disabled="@this.isStopping">
+                @T("Stop")
+            </MudButton>
+        }
+        else if (this.CanBeUndone)
+        {
+            <MudButton Size="Size.Small" StartIcon="@AppIcons.UNDO" OnClick="@this.UndoAsync" Disabled="@this.isAsking">
+                @T("Undo")
+            </MudButton>
+        }
+    </div>
+</li>

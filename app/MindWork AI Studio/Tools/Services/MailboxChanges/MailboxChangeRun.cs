@@ -105,6 +105,8 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     public async Task<bool> WorkAsync(MailboxChangeLease lease)
     {
         this.HadConnection = true;
+        // The wait is over, but the first batch may take its time:
+        tally.Report(isWaiting: false);
         var workplace = await MailChangeWorkplace.EnterAsync(lease);
         if (this.unsettledChange is { } unsettled)
         {

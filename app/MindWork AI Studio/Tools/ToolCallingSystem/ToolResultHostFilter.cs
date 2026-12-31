@@ -86,6 +86,7 @@ internal static class ToolResultHostFilter
             RequiredOutboundDataRestriction = result.RequiredOutboundDataRestriction,
             WebAddressesCountAsGiven = result.WebAddressesCountAsGiven,
             WrittenFiles = result.WrittenFiles,
+            MailboxChangeIds = result.MailboxChangeIds,
             KnownFileContents = result.KnownFileContents,
             ComputedFormulas = result.ComputedFormulas,
             StoredResults = result.StoredResults,

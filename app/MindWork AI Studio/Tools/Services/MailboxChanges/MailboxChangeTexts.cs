@@ -1,0 +1,131 @@
+using AIStudio.Tools.Databases.ProvenanceStore;
+using AIStudio.Tools.PluginSystem;
+
+namespace AIStudio.Tools.Services.MailboxChanges;
+
+/// <summary>
+/// Tells the user what the AI changed in a mailbox, and what came of undoing it.
+/// </summary>
+/// <remarks>
+/// The numbers stand behind a colon rather than within a sentence, so that no language needs a text of its own for a
+/// single mail.
+/// </remarks>
+internal static class MailboxChangeTexts
+{
+    private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(MailboxChangeTexts).Namespace, nameof(MailboxChangeTexts));
+
+    /// <summary>
+    /// What became of the mails.
+    /// </summary>
+    /// <param name="action">What the AI did.</param>
+    public static string DescribeAction(MailChangeAction action) => action switch
+    {
+        { TargetFolderPath: { } folderPath } => string.Format(TB("Moved into the folder '{0}'"), folderPath),
+        { SetSeen: true, SetFlagged: true } => TB("Marked as read and flagged"),
+        { SetSeen: true, SetFlagged: false } => TB("Marked as read, and the flag removed"),
+        { SetSeen: false, SetFlagged: true } => TB("Marked as unread and flagged"),
+        { SetSeen: false, SetFlagged: false } => TB("Marked as unread, and the flag removed"),
+        { SetSeen: true } => TB("Marked as read"),
+        { SetSeen: false } => TB("Marked as unread"),
+        { SetFlagged: true } => TB("Flagged"),
+        _ => TB("Flag removed"),
+    };
+
+    /// <summary>
+    /// In which mailbox how many mails changed, and how many of them changed back since.
+    /// </summary>
+    /// <param name="overview">The change.</param>
+    /// <param name="mailboxName">The name of the mailbox, or null when it is no longer configured.</param>
+    public static IEnumerable<string> DescribeMails(MailboxChangeOverview overview, string? mailboxName)
+    {
+        yield return mailboxName is null
+            ? TB("The mailbox is no longer configured.")
+            : string.Format(TB("Mailbox: {0}"), mailboxName);
+
+        yield return string.Format(TB("Mails: {0}"), Number(overview.UndoableCount + overview.Count(MailChangeState.UNDONE)));
+        if (overview.Count(MailChangeState.UNDONE) is > 0 and var undoneCount)
+            yield return string.Format(TB("Changed back: {0}"), Number(undoneCount));
+
+        if (overview.Count(MailChangeState.PENDING) is > 0 and var pendingCount)
+            yield return string.Format(TB("Unclear, since AI Studio was interrupted: {0}"), Number(pendingCount));
+    }
+
+    /// <summary>
+    /// How far undoing a change has got.
+    /// </summary>
+    /// <param name="progress">The progress.</param>
+    public static string DescribeUndoProgress(MailboxChangeProgress progress) => progress switch
+    {
+        { IsWaiting: true } => TB("Waiting for the mailbox, which is in use, e.g., for an update of its index."),
+        _ => string.Format(TB("Changing back: {0} of {1}"), Number(progress.DoneCount), Number(progress.TotalCount)),
+    };
+
+    /// <summary>
+    /// Asks the user whether to undo a change.
+    /// </summary>
+    /// <param name="action">What the AI did.</param>
+    /// <param name="preview">What undoing it would do.</param>
+    /// <returns>The question and the numbers, as Markdown. It holds no text of others.</returns>
+    public static string AskToUndo(MailChangeAction action, MailboxUndoPreview preview)
+    {
+        var lines = new List<string>
+        {
+            action.TargetFolderPath is null
+                ? TB("Should AI Studio mark these mails again the way they were before?")
+                : TB("Should AI Studio move these mails back into the folders they came from?"),
+            string.Empty,
+            $"- {string.Format(TB("Mails: {0}"), Number(preview.MailCount))}",
+        };
+
+        if (preview.MovedOnCount > 0)
+            lines.Add($"- {string.Format(TB("Meanwhile in another folder, where they stay: {0}"), Number(preview.MovedOnCount))}");
+
+        if (preview.ForgottenCount > 0)
+            lines.Add($"- {string.Format(TB("No longer in the index: {0}. AI Studio embeds these mails again afterward, which takes a while and may cost money, depending on the embedding provider."), Number(preview.ForgottenCount))}");
+
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>
+    /// What came of undoing a change, unless every mail is back.
+    /// </summary>
+    /// <remarks>
+    /// A mail which was as before already counts as changed back.
+    /// </remarks>
+    /// <param name="outcome">The outcome.</param>
+    /// <returns>Why it ended early, if it did, and which mails did not change back. Empty when there is nothing to say.</returns>
+    public static IReadOnlyList<string> DescribeUndoOutcome(MailboxChangeOutcome outcome)
+    {
+        string?[] sentences =
+        [
+            DescribeEarlyEnd(outcome.Status),
+            Left(TB("No longer where AI Studio had left them: {0}"), MailChangeResult.NOT_FOUND, MailChangeResult.FOLDER_MISSING, MailChangeResult.OUTSIDE_ROOT),
+            Left(TB("Not changed by the mail server: {0}"), MailChangeResult.FOLDER_READ_ONLY, MailChangeResult.REFUSED),
+            Left(TB("Copied back, but also left in the other folder by the mail server: {0}"), MailChangeResult.COPIED_ONLY),
+            Left(TB("Impossible to tell apart before the next update of the index: {0}"), MailChangeResult.INDEX_OUTDATED),
+            Left(TB("Unclear, since the connection broke: {0}"), MailChangeResult.UNCERTAIN),
+            Left(TB("Not changed back yet: {0}"), MailChangeResult.NOT_REACHED),
+        ];
+
+        return sentences.OfType<string>().ToList();
+
+        string? Left(string text, params MailChangeResult[] results) => results.Sum(outcome.Count) is > 0 and var count ? string.Format(text, Number(count)) : null;
+    }
+
+    private static string? DescribeEarlyEnd(MailboxChangeStatus status) => status switch
+    {
+        MailboxChangeStatus.DONE => null,
+        MailboxChangeStatus.STOPPED => TB("Changing the mails back was stopped."),
+        MailboxChangeStatus.BUSY => TB("The mailbox was in use for too long, e.g., for an update of its index or for a backup."),
+        MailboxChangeStatus.NOT_UNDOABLE => TB("AI Studio could not note what it was about to do, so it did nothing."),
+        MailboxChangeStatus.SERVER_NOT_ALLOWED => TB("The organization does not allow the mail server of this mailbox."),
+        MailboxChangeStatus.SIGN_IN_REFUSED => TB("The mail server rejected the username or the password."),
+        MailboxChangeStatus.PASSWORD_UNREADABLE => TB("The password of the mailbox could not be read from the operating system."),
+        MailboxChangeStatus.CONNECTION_FAILED => TB("The connection to the mail server failed."),
+        MailboxChangeStatus.MOVING_NOT_SUPPORTED => TB("The mail server cannot move single mails safely."),
+        MailboxChangeStatus.SERVER_REFUSED => TB("The mail server reported an error, e.g., because the mailbox is full."),
+        _ => TB("The mailbox or its index cannot be reached right now."),
+    };
+
+    private static string Number(int number) => number.ToString("N0", I18N.I.Culture);
+}

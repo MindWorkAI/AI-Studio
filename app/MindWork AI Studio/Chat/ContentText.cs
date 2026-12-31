@@ -918,6 +918,7 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
             Arguments = new Dictionary<string, string>(x.Arguments, StringComparer.Ordinal),
             ArgumentsJson = x.ArgumentsJson,
             WrittenFiles = [..x.WrittenFiles],
+            MailboxChangeIds = [..x.MailboxChangeIds],
             ComputedFormulas = x.ComputedFormulas,
             Result = x.Result,
             JsonResult = x.JsonResult?.DeepClone(),

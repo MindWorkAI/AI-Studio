@@ -1337,6 +1337,9 @@ public static class AppIcons
     /// <summary>Marks the UI framework of AI Studio, such as its version.</summary>
     public const string UI_FRAMEWORK = LucideIcons.BLOCKS;
 
+    /// <summary>Undoes what the AI did, such as moving mails into another folder.</summary>
+    public const string UNDO = LucideIcons.UNDO_2;
+
     /// <summary>Marks something unknown, such as an unknown chat role, file format, audit result, or check result.</summary>
     public const string UNKNOWN = LucideIcons.BADGE_QUESTION_MARK;
 

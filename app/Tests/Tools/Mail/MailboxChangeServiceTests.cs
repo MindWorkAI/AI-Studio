@@ -256,7 +256,7 @@ public sealed class MailboxChangeServiceTests
             Assert.That(outcome.Count(MailChangeResult.CHANGED), Is.EqualTo(202));
             Assert.That(mailbox.Access.Leases, Is.GreaterThanOrEqualTo(3));
             Assert.That(progress[0], Is.EqualTo(new MailboxChangeProgress(0, 202, true)));
-            Assert.That(progress.Where(step => !step.IsWaiting).Select(step => step.DoneCount), Is.EqualTo(new[] { 90, 180, 202 }));
+            Assert.That(progress.Where(step => !step.IsWaiting).Select(step => step.DoneCount).Distinct(), Is.EqualTo(new[] { 0, 90, 180, 202 }));
             await mailbox.AssertIndexFitsAsync(mailbox.Sync.Inbox, mailbox.Sync.Projects);
         }
     }

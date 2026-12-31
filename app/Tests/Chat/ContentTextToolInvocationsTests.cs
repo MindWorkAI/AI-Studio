@@ -33,6 +33,7 @@ public sealed class ContentTextToolInvocationsTests
             Arguments = new() { ["path"] = "Projekte/Größe 日本.md" },
             ArgumentsJson = """{"path":"Projekte/Größe 日本.md"}""",
             WrittenFiles = [new() { Path = "/home/user/Projekte/Größe 日本.md", SizeBytes = 5, IsByAIAlone = true }],
+            MailboxChangeIds = [Guid.Parse("5b0f2c5e-8f0e-4c59-9b1a-6f6a3d1f7a10")],
             ComputedFormulas = 67,
             Result = "Größe",
             JsonResult = new JsonObject { ["bytes"] = 5 },

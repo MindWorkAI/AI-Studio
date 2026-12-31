@@ -318,7 +318,7 @@ public sealed class MailboxUndoTests
             Assert.That(await Task.WhenAll(attempts), Is.All.Null);
             Assert.That(attempts, Has.Count.EqualTo(2));
             Assert.That(listedCount, Is.EqualTo(1), "A change which is being undone stays in the list, so that its progress shows.");
-            Assert.That(states.Where(state => state is { IsRunning: true, Progress.IsWaiting: false }).Select(state => state.Progress), Is.EqualTo(new[] { new MailboxChangeProgress(90, 102, false), new MailboxChangeProgress(102, 102, false) }));
+            Assert.That(states.Where(state => state is { IsRunning: true, Progress.IsWaiting: false }).Select(state => state.Progress).Distinct(), Is.EqualTo(new[] { new MailboxChangeProgress(0, 102, false), new MailboxChangeProgress(90, 102, false), new MailboxChangeProgress(102, 102, false) }));
             Assert.That(states[^1].Outcome, Is.SameAs(undone));
             Assert.That(states[^1].IsRunning, Is.False);
         }

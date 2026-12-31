@@ -523,6 +523,7 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
                 Arguments = formattedArguments,
                 ArgumentsJson = traceArgumentsJson,
                 WrittenFiles = [..result.WrittenFiles],
+                MailboxChangeIds = [..result.MailboxChangeIds],
                 ComputedFormulas = result.ComputedFormulas,
                 Result = result.TextContent ?? string.Empty,
                 JsonResult = result.JsonContent,

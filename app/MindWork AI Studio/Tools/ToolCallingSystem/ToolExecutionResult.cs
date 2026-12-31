@@ -124,6 +124,15 @@ public sealed class ToolExecutionResult
     public IReadOnlyList<WrittenFile> WrittenFiles { get; init; } = [];
 
     /// <summary>
+    /// The changes which the call made in mailboxes, by the ids under which the user can undo them.
+    /// </summary>
+    /// <remarks>
+    /// The trace of the call keeps them, and the answer lists them, see ToolInvocationTrace.MailboxChangeIds. The journal
+    /// holds the changes themselves, see MailboxChangeService.
+    /// </remarks>
+    public IReadOnlyList<Guid> MailboxChangeIds { get; init; } = [];
+
+    /// <summary>
     /// What the call lets the model know of the files of the user, because it read or wrote them.
     /// </summary>
     /// <remarks>
