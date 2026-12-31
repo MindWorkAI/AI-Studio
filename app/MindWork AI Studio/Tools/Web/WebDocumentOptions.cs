@@ -23,7 +23,8 @@ public sealed class WebDocumentOptions
     public required long MaxBytes { get; init; }
 
     /// <summary>
-    /// How many characters of its text are kept at most, see FileExtractionResult.IsShortened.
+    /// How many characters of its text are kept at most, see FileExtractionResult.IsShortened. Means nothing when the
+    /// document is only downloaded.
     /// </summary>
     public required int MaxCharacters { get; init; }
 
@@ -42,6 +43,16 @@ public sealed class WebDocumentOptions
     /// the same. Only Read Web Page keeps documents, see ReadWebPageTool; the searches which read their hits never do.
     /// </remarks>
     public bool KeepFile { get; init; }
+
+    /// <summary>
+    /// Whether the document is only downloaded, without reading its text.
+    /// </summary>
+    /// <remarks>
+    /// For a caller which reads the document in parts later on, see FilePartReader. It gets the file in
+    /// RetrievedWebPage.DocumentPath, as with KeepFile, and an empty text. Nothing looked into the file yet, so it may
+    /// hold something else than the server said, and nothing filtered it.
+    /// </remarks>
+    public bool OnlyDownload { get; init; }
 
     /// <summary>
     /// Whether the download of the document goes on beyond the timeout of the request as long as its data keeps arriving.

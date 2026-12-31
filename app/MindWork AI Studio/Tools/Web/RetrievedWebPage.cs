@@ -54,8 +54,8 @@ public sealed class RetrievedWebPage
     public bool HasUnreadableParts { get; init; }
 
     /// <summary>
-    /// For a document whose file the caller asked to keep, see WebDocumentOptions.KeepFile: the file it was downloaded
-    /// to, in the temporary folder of AI Studio and without an extension. Null otherwise.
+    /// For a document whose file the caller asked to keep, see WebDocumentOptions.KeepFile and OnlyDownload: the file it
+    /// was downloaded to, in the temporary folder of AI Studio and without an extension. Null otherwise.
     /// </summary>
     /// <remarks>
     /// The caller owns the file and has to delete it once it does not keep it.
