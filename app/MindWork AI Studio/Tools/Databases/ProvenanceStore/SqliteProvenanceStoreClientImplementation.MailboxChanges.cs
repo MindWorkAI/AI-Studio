@@ -100,7 +100,7 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
                 .Join(earlierBatches, mail => mail.BatchId, earlierBatchKey => earlierBatchKey, (mail, _) => mail)
                 .ToListAsync(token);
 
-            var newUids = undoneMails.ToDictionary(mail => mail.UndoesUid!.Value, mail => mail.NewUid);
+            var newUids = undoneMails.GroupBy(mail => mail.UndoesUid!.Value).ToDictionary(mails => mails.Key, mails => mails.First().NewUid);
             foreach (var mail in movedMails)
                 mail.NewUid = newUids[mail.NewUid!.Value] ?? mail.NewUid;
 
@@ -126,9 +126,9 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
         var changeKeys = changes.Select(change => change.Id).ToList();
         var counts = (await context.MailChangeBatches
                 .Where(batch => changeKeys.Contains(batch.ChangeId))
-                .Join(context.MailChangeEntries, batch => batch.Id, mail => mail.BatchId, (batch, mail) => new { batch.ChangeId, mail.State })
+                .Join(context.MailChangeEntries, batch => batch.Id, mail => mail.BatchId, (batch, mail) => new { batch.ChangeId, mail.State, mail.MailId })
                 .GroupBy(mail => new { mail.ChangeId, mail.State })
-                .Select(group => new { group.Key.ChangeId, group.Key.State, Count = group.Count() })
+                .Select(group => new { group.Key.ChangeId, group.Key.State, Count = group.Select(mail => mail.MailId).Distinct().Count() })
                 .ToListAsync(token))
             .ToLookup(count => count.ChangeId, StringComparer.Ordinal);
 

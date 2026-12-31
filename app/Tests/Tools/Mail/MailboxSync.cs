@@ -221,7 +221,9 @@ internal sealed class MailboxSync : IAsyncDisposable
         this.EmbeddedTexts = this.embeddings.Texts.ToList();
     }
 
-    private async Task<MailboxSignInResult> SignInForLeaseAsync(DataSourceMailbox mailbox, CancellationToken token) => MailboxSignInResult.SignedIn(await this.SignInAsync(null, null));
+    private async Task<MailboxSignInResult> SignInForLeaseAsync(DataSourceMailbox mailbox, CancellationToken token) => this.Mailbox.RefusesConnections
+        ? MailboxSignInResult.Failed(MailboxConnectionFailure.NETWORK_UNAVAILABLE)
+        : MailboxSignInResult.SignedIn(await this.SignInAsync(null, null));
 
     private async Task<ImapMailboxConnector> SignInAsync(ScriptedMailFolder? folderToWaitFor, Action? beforeOpening)
     {

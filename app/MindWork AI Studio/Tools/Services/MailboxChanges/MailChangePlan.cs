@@ -68,7 +68,8 @@ internal sealed record MailChangePlan(IReadOnlyList<MailChangeStep> Steps, IRead
             }
         }
 
-        var steps = itemsByFolder.Select(folder => new MailChangeStep(folder.Key, folders.Find(folder.Key)!.UidValidity, action, folder.Value)).ToList();
+        // In the order of the folder, so that moved mails keep it, and since a command names a range of mails in a few characters:
+        var steps = itemsByFolder.Select(folder => new MailChangeStep(folder.Key, folders.Find(folder.Key)!.UidValidity, action, folder.Value.OrderBy(item => item.Uid).ToList())).ToList();
         return new(steps, settled, alreadyDoneMailIds);
     }
 

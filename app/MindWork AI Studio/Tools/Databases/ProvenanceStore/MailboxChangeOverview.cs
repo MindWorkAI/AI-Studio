@@ -4,7 +4,7 @@ namespace AIStudio.Tools.Databases.ProvenanceStore;
 /// A change in a mailbox, and what became of its mails.
 /// </summary>
 /// <param name="Change">The change.</param>
-/// <param name="MailCounts">How many mails there are in each state. A state without any mail is missing.</param>
+/// <param name="MailCounts">How many mails there are in each state. A mail which changed in several folders counts once. A state without any mail is missing.</param>
 public sealed record MailboxChangeOverview(MailboxChange Change, IReadOnlyDictionary<MailChangeState, int> MailCounts)
 {
     /// <summary>

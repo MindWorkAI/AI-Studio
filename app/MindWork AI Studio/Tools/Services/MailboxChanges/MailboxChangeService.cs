@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 using AIStudio.Settings.DataModel;
@@ -18,7 +19,7 @@ namespace AIStudio.Tools.Services.MailboxChanges;
 /// long, and it can be stopped at any time.<br/><br/>
 /// The log names a mailbox and counts mails, but never tells a subject, an address, or a folder.
 /// </remarks>
-public sealed class MailboxChangeService
+public sealed partial class MailboxChangeService
 {
     /// <summary>
     /// How long a change waits at most each time it lines up for the connection.
@@ -32,6 +33,11 @@ public sealed class MailboxChangeService
     private readonly Func<CancellationToken, Task<IndexStoreClient>> getIndexStore;
     private readonly Func<CancellationToken, Task<ProvenanceStoreClient?>> getJournal;
     private readonly ILogger<MailboxChangeService> logger;
+
+    /// <summary>
+    /// The changes the AI makes right now, by their ids.
+    /// </summary>
+    private readonly ConcurrentDictionary<Guid, Guid> runningChangeIds = new();
 
     public MailboxChangeService(DataSourceEmbeddingService embeddingService, DatabaseClientProvider databaseClientProvider, ILogger<MailboxChangeService> logger)
         : this(embeddingService, databaseClientProvider.GetIndexStoreAsync, databaseClientProvider.TryGetProvenanceStoreAsync, logger)
@@ -103,20 +109,38 @@ public sealed class MailboxChangeService
         if (journal is null)
             return CreateUntouched(MailboxChangeStatus.NOT_UNDOABLE);
 
-        var startedAt = Stopwatch.GetTimestamp();
         var change = new MailboxChange(Guid.NewGuid(), request.OwnerId, request.MailboxId, request.Action, DateTimeOffset.UtcNow);
-        var run = new RequestedMailboxChange(journal, change, request, reportProgress, this.logger);
-        var status = await this.CarryOutAsync(run, run.ReportWaiting, stopToken);
+        this.runningChangeIds.TryAdd(change.Id, change.Id);
+        try
+        {
+            return await this.CarryOutAsync(new RequestedMailboxChange(journal, change, request, reportProgress, this.logger), stopToken);
+        }
+        finally
+        {
+            this.runningChangeIds.TryRemove(change.Id, out _);
+        }
 
-        var isSyncRequested = run.NeedsSync && await this.mailboxAccess.RequestMailboxSyncAsync(request.MailboxId);
+        MailboxChangeOutcome CreateUntouched(MailboxChangeStatus reason) => new(reason, null, request.MailIds.Distinct(StringComparer.Ordinal).ToDictionary(mailId => mailId, _ => MailChangeResult.NOT_REACHED, StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Carries out a change from its first lease to its last, and writes a line to the log about it.
+    /// </summary>
+    private async Task<MailboxChangeOutcome> CarryOutAsync(MailboxChangeRun run, CancellationToken stopToken)
+    {
+        var change = run.Change;
+        var startedAt = Stopwatch.GetTimestamp();
+        var status = await this.WorkThroughLeasesAsync(run, stopToken);
+        var isSyncRequested = run.NeedsSync && await this.mailboxAccess.RequestMailboxSyncAsync(change.MailboxId);
         var outcome = new MailboxChangeOutcome(status, run.IsNoted ? change.Id : null, run.GetResults(), run.LeftIndexCount, run.ElsewhereCount, isSyncRequested);
         this.logger.LogInformation(
-            "Change {ChangeId} in mailbox '{MailboxId}' ended with {Status} after {Seconds:F1} seconds. IsMove={IsMove}, Mails={MailCount}, Changed={ChangedCount}, AlreadyDone={AlreadyDoneCount}, NotReached={NotReachedCount}, Uncertain={UncertainCount}, LeftIndex={LeftIndexCount}.",
+            "Change {ChangeId} in mailbox '{MailboxId}' ended with {Status} after {Seconds:F1} seconds. IsUndo={IsUndo}, IsMove={IsMove}, Mails={MailCount}, Changed={ChangedCount}, AlreadyDone={AlreadyDoneCount}, NotReached={NotReachedCount}, Uncertain={UncertainCount}, LeftIndex={LeftIndexCount}.",
             change.Id,
-            request.MailboxId,
+            change.MailboxId,
             status,
             Stopwatch.GetElapsedTime(startedAt).TotalSeconds,
-            request.Action.TargetFolderPath is not null,
+            change.UndoesChangeId is not null,
+            change.Action.TargetFolderPath is not null,
             outcome.Results.Count,
             outcome.Count(MailChangeResult.CHANGED),
             outcome.Count(MailChangeResult.ALREADY_DONE),
@@ -125,8 +149,6 @@ public sealed class MailboxChangeService
             outcome.LeftIndexCount);
 
         return outcome;
-
-        MailboxChangeOutcome CreateUntouched(MailboxChangeStatus reason) => new(reason, null, request.MailIds.Distinct(StringComparer.Ordinal).ToDictionary(mailId => mailId, _ => MailChangeResult.NOT_REACHED, StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -136,12 +158,12 @@ public sealed class MailboxChangeService
     /// When the connection breaks, one more attempt finds out what became of the last batch, and goes on
     /// from there. A server which breaks the connection twice is left alone.
     /// </remarks>
-    private async Task<MailboxChangeStatus> CarryOutAsync(MailboxChangeRun run, Action reportWaiting, CancellationToken stopToken)
+    private async Task<MailboxChangeStatus> WorkThroughLeasesAsync(MailboxChangeRun run, CancellationToken stopToken)
     {
         var hasReconnected = false;
         while (true)
         {
-            reportWaiting();
+            run.ReportWaiting();
             run.HadConnection = false;
             MailboxLeaseStatus leaseStatus;
             try

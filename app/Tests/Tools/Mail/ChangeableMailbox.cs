@@ -67,9 +67,10 @@ internal sealed class ChangeableMailbox : IAsyncDisposable
     /// <param name="capabilities">What the server offers.</param>
     /// <param name="mailCount">How many mails lie in the inbox besides the two which are always there. They are unread, and their names are "mail 0" and so on.</param>
     /// <param name="changeShare">After which time a change gives the connection back, or null for the time the app grants.</param>
-    public static async Task<ChangeableMailbox> CreateAsync(string capabilities = WITH_MOVE, int mailCount = 0, TimeSpan? changeShare = null)
+    /// <param name="movedMailPeriod">For how long the index remembers a mail which lies nowhere, or null for the time of the app.</param>
+    public static async Task<ChangeableMailbox> CreateAsync(string capabilities = WITH_MOVE, int mailCount = 0, TimeSpan? changeShare = null, TimeSpan? movedMailPeriod = null)
     {
-        var sync = await MailboxSync.CreateAsync(capabilities, changeShare: changeShare);
+        var sync = await MailboxSync.CreateAsync(capabilities, movedMailPeriod, changeShare: changeShare);
         sync.Configured = sync.Configured!.Value with { MaxAge = MailboxMaxAge.ALL };
         for (var number = 0; number < mailCount; number++)
             sync.Inbox.Add($"mail {number}", string.Empty);
@@ -107,6 +108,19 @@ internal sealed class ChangeableMailbox : IAsyncDisposable
     /// <param name="sourceFolderPaths">The folders they were picked from, or null.</param>
     public async Task<MailboxChangePreview> PreviewAsync(MailChangeAction action, IReadOnlyList<string> mailIds, IReadOnlyCollection<string>? sourceFolderPaths = null) =>
         await this.Service.PreviewAsync(this.Sync.Configured!.Value, this.Request(action, mailIds, sourceFolderPaths), TOKEN) ?? throw new AssertionException("The index is not there.");
+
+    /// <summary>
+    /// Finds a change of the chat which the user can undo.
+    /// </summary>
+    /// <param name="outcome">What came of the change.</param>
+    public async Task<MailboxChangeOverview> GetOverviewAsync(MailboxChangeOutcome outcome) => (await this.Service.GetChangesAsync(this.ChatId, TOKEN)).Single(overview => overview.Change.Id == outcome.ChangeId);
+
+    /// <summary>
+    /// Undoes a change.
+    /// </summary>
+    /// <param name="outcome">What came of the change.</param>
+    public async Task<MailboxChangeOutcome> UndoAsync(MailboxChangeOutcome outcome) =>
+        await this.Service.UndoAsync((await this.GetOverviewAsync(outcome)).Change) ?? throw new AssertionException("The change is being undone already.");
 
     private MailboxChangeRequest Request(MailChangeAction action, IReadOnlyList<string> mailIds, IReadOnlyCollection<string>? sourceFolderPaths) => new(this.ChatId, MailboxSync.MAILBOX_ID, action, mailIds, sourceFolderPaths);
 

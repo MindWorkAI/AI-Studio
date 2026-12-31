@@ -35,6 +35,11 @@ internal sealed partial class ScriptedMailbox(string capabilities)
     public bool TellsNewUids { get; set; } = true;
 
     /// <summary>
+    /// Whether nobody who wants to change mails reaches the server. A sync still does.
+    /// </summary>
+    public bool RefusesConnections { get; set; }
+
+    /// <summary>
     /// What happens before the server carries out a command which changes mails. An IOException stands for a connection which breaks before the command arrives.
     /// </summary>
     public Action<string>? BeforeChange { get; set; }

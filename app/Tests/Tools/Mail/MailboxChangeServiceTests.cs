@@ -28,6 +28,7 @@ public sealed class MailboxChangeServiceTests
         await mailbox.SyncAsync();
         mailbox.Sync.Mailbox.TellsNewUids = tellsNewUids || capabilities == ChangeableMailbox.WITHOUT_MOVE;
 
+        var namesBefore = mailbox.Sync.Inbox.Mails.Select(mail => mail.Name).ToList();
         var mailIds = await mailbox.GetMailIdsInAsync("INBOX");
         var preview = await mailbox.PreviewAsync(TO_PROJECTS, mailIds);
         var outcome = await mailbox.ChangeAsync(TO_PROJECTS, mailIds);
@@ -40,7 +41,7 @@ public sealed class MailboxChangeServiceTests
             Assert.That(outcome.Count(MailChangeResult.CHANGED), Is.EqualTo(202));
             Assert.That(outcome.IsSyncRequested, Is.False);
             Assert.That(mailbox.Sync.Inbox.Mails, Is.Empty);
-            Assert.That(mailbox.Sync.Projects.Mails, Has.Count.EqualTo(203));
+            Assert.That(mailbox.Sync.Projects.Mails.Select(mail => mail.Name), Is.EqualTo(namesBefore.Prepend("schedule")));
             Assert.That(batches.Select(batch => batch.Mails.Count), Is.EqualTo(new[] { 90, 90, 22 }));
             Assert.That(batches.SelectMany(batch => batch.Mails).Select(mail => mail.NewUid), Is.EquivalentTo(mailbox.Sync.Projects.Mails.Skip(1).Select(mail => mail.Uid)));
             await mailbox.AssertIndexFitsAsync(mailbox.Sync.Inbox, mailbox.Sync.Projects);

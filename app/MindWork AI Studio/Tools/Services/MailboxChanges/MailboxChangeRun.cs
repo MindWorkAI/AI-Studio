@@ -18,8 +18,9 @@ namespace AIStudio.Tools.Services.MailboxChanges;
 /// </remarks>
 /// <param name="journal">Where to note the change.</param>
 /// <param name="change">The change.</param>
+/// <param name="tally">Keeps count of what became of the mails.</param>
 /// <param name="logger">The log. It never learns the name of a folder.</param>
-internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxChange change, ILogger logger)
+internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxChange change, MailChangeTally tally, ILogger logger)
 {
     /// <summary>
     /// How many mails change at once.
@@ -29,6 +30,14 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     /// Whatever goes wrong between the server and the index, a single batch never brings up that question.
     /// </remarks>
     internal const int MAX_MAILS_PER_BATCH = 90;
+
+    /// <summary>
+    /// For how many mails at once the index tells where they lie.
+    /// </summary>
+    /// <remarks>
+    /// About as many as change before the connection goes back. Whatever happens to the other mails until then is thus known when it is their turn.
+    /// </remarks>
+    protected const int MAX_MAILS_PER_PLAN = 20 * MAX_MAILS_PER_BATCH;
 
     /// <summary>
     /// For how many mails at once the server tells what is needed to recognize them.
@@ -77,10 +86,17 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     /// </summary>
     public int ElsewhereCount => this.elsewhereMailIds.Count;
 
+    protected MailChangeTally Tally => tally;
+
     /// <summary>
-    /// The mails of the batch of which nobody knows what became of them.
+    /// Tells what became of the mails so far.
     /// </summary>
-    protected IEnumerable<MailChangeItem> UncertainItems => this.unsettledChange?.Items ?? [];
+    public IReadOnlyDictionary<string, MailChangeResult> GetResults() => tally.GetResults((this.unsettledChange?.Items ?? []).Select(item => item.MailId));
+
+    /// <summary>
+    /// Tells that the change waits for its turn.
+    /// </summary>
+    public void ReportWaiting() => tally.Report(true);
 
     /// <summary>
     /// Changes mails until the lease should end, or nothing is left to do.
@@ -115,11 +131,6 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
     /// <param name="item">The mail.</param>
     /// <param name="result">What became of it.</param>
     protected abstract void Record(MailChangeStep step, MailChangeItem item, MailChangeResult result);
-
-    /// <summary>
-    /// Tells how far the change has got.
-    /// </summary>
-    protected abstract void ReportProgress();
 
     /// <summary>
     /// Looks what became of a batch which was sent over another connection, maybe before a crash.
@@ -278,7 +289,7 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
 
         await this.SettleAsync(unsettled, workplace, newUids, isConfirmed, true);
         this.unsettledChange = null;
-        this.ReportProgress();
+        tally.Report(false);
     }
 
     /// <summary>
@@ -491,14 +502,14 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
                 if (belongsIntoIndex && item.IsIndexed && !staysInFolder)
                     newUids[item.Uid] = newUid;
                 else if (belongsIntoIndex)
-                    await workplace.Index.AddMailLocationAsync(workplace.MailboxId, item.MailId, new(folder.Path, newUid, flags), CancellationToken.None);
+                    await this.LinkInIndexAsync(item.MailId, new(folder.Path, newUid, flags), workplace);
                 else if (!staysInFolder)
                     gonePlaces.Add(item.Uid);
             }
             else if (!staysInFolder || !belongsIntoIndex)
                 gonePlaces.Add(item.Uid);
             else if (!item.IsIndexed)
-                await workplace.Index.AddMailLocationAsync(workplace.MailboxId, item.MailId, new(folder.Path, item.Uid, flags), CancellationToken.None);
+                await this.LinkInIndexAsync(item.MailId, new(folder.Path, item.Uid, flags), workplace);
         }
 
         await workplace.Index.UpdateMailFlagsAsync(workplace.MailboxId, batch.FolderPath, knownFlags, CancellationToken.None);
@@ -507,6 +518,15 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
 
         if (gonePlaces.Count > 0)
             await workplace.Index.RemoveMailLocationsAsync(workplace.MailboxId, batch.FolderPath, gonePlaces, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Tells the index a place of a mail it did not know. When it has forgotten the mail altogether, the next sync has to embed it again.
+    /// </summary>
+    private async Task LinkInIndexAsync(string mailId, MailLocationRecord location, MailChangeWorkplace workplace)
+    {
+        if (!await workplace.Index.AddMailLocationAsync(workplace.MailboxId, mailId, location, CancellationToken.None))
+            this.NeedsSync = true;
     }
 
     /// <summary>
@@ -536,7 +556,7 @@ internal abstract class MailboxChangeRun(ProvenanceStoreClient journal, MailboxC
         foreach (var item in items)
             this.Record(step, item, result);
 
-        this.ReportProgress();
+        tally.Report(false);
     }
 
     private static bool CanCarryOut(MailChangeAction action, MailFolderForChanges folder) => action.TargetFolderPath is null
