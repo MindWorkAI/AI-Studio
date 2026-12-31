@@ -100,6 +100,17 @@ public sealed class ToolExecutionContext
     public ToolApprovalRequirement ConfirmedRequirement { get; init; } = ToolApprovalRequirement.BY_MODE;
 
     /// <summary>
+    /// The call as the user saw it when confirming it, or null when nobody was asked about this call.
+    /// </summary>
+    /// <remarks>
+    /// For a tool whose arguments may fit more by now than the user was told, such as mails which arrived since: it keeps
+    /// to the scope of the description, see ToolCallDescription.Scope. When the user was asked, but the scope is
+    /// missing, the tool could not find out what the call would do, and the user allowed something they knew nothing about.
+    /// Then the tool refuses the call. Null also when the user had allowed the tool for the rest of the chat.
+    /// </remarks>
+    public ProposedToolCall? ConfirmedCall { get; init; }
+
+    /// <summary>
     /// The action of this call, which reports what the filter removes and lists it below the answer.
     /// </summary>
     /// <remarks>

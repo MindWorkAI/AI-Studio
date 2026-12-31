@@ -8,7 +8,8 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// <param name="ConfirmedRequirement">The requirement of the call the user allowed, see ToolExecutionContext.ConfirmedRequirement; BY_MODE when nobody was asked.</param>
 /// <param name="ChangedArgumentsJson">The arguments the call runs with when the user changed them before allowing it, otherwise null, see ToolApprovalRequest.AdjustAsync.</param>
 /// <param name="Refusal">Why the tool refuses the call, which the user was therefore not asked about, otherwise null. Such a call may not run.</param>
-public readonly record struct ToolCallApproval(ToolApprovalDecision Decision, string? DeclinedMessage, ToolApprovalRequirement ConfirmedRequirement = ToolApprovalRequirement.BY_MODE, string? ChangedArgumentsJson = null, ToolCallRefusal? Refusal = null)
+/// <param name="ConfirmedCall">The call as the user saw it when allowing it, see ToolExecutionContext.ConfirmedCall; null when nobody was asked about this call.</param>
+public readonly record struct ToolCallApproval(ToolApprovalDecision Decision, string? DeclinedMessage, ToolApprovalRequirement ConfirmedRequirement = ToolApprovalRequirement.BY_MODE, string? ChangedArgumentsJson = null, ToolCallRefusal? Refusal = null, ProposedToolCall? ConfirmedCall = null)
 {
     /// <summary>
     /// A call which needs no confirmation.
@@ -31,12 +32,18 @@ public readonly record struct ToolCallApproval(ToolApprovalDecision Decision, st
     public static readonly ToolCallApproval NOBODY_TO_CONFIRM_THIS_CALL = new(ToolApprovalDecision.NONE, ToolApprovalRules.NOBODY_TO_CONFIRM_THIS_CALL);
 
     /// <summary>
-    /// A call the user allowed.
+    /// A call which runs without a question, since the user allowed its tool for the rest of the chat.
+    /// </summary>
+    /// <param name="requirement">The requirement of the call, which the allowance covers.</param>
+    public static ToolCallApproval AllowedForWholeChat(ToolApprovalRequirement requirement) => new(ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, null, requirement);
+
+    /// <summary>
+    /// A call the user was asked about, and allowed.
     /// </summary>
     /// <param name="decision">How the user allowed it.</param>
-    /// <param name="requirement">The requirement of the call as the user allowed it.</param>
-    /// <param name="changedArgumentsJson">The arguments the user changed the call to before allowing it, or null when the call runs as the model sent it.</param>
-    public static ToolCallApproval Allowed(ToolApprovalDecision decision, ToolApprovalRequirement requirement, string? changedArgumentsJson = null) => new(decision, null, requirement, changedArgumentsJson);
+    /// <param name="call">The call as the user saw it last.</param>
+    /// <param name="wasAdjusted">Whether the user changed the call before allowing it. Then, it runs with the arguments of the changed call.</param>
+    public static ToolCallApproval Confirmed(ToolApprovalDecision decision, ProposedToolCall call, bool wasAdjusted) => new(decision, null, call.Requirement, wasAdjusted ? call.ArgumentsJson : null, ConfirmedCall: call);
 
     /// <summary>
     /// A call the tool refuses, so that there was nothing to ask the user. Nobody decided, hence NONE.

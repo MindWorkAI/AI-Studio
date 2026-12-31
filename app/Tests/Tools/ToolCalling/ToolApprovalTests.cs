@@ -672,6 +672,53 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         }
     }
 
+    /// <remarks>
+    /// More may fit the arguments by the time the user answers, so the tool keeps to what it found when describing the call.
+    /// </remarks>
+    [Test]
+    public async Task TheRunLearnsWhatTheUserConfirmed([Values] bool wasAdjusted)
+    {
+        const string CHANGED = """{"query":"chosen by the user"}""";
+        var calls = new List<ProposedToolCall?>();
+        var (tool, _) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, describe: DescribeWithScope, adjust: (_, _) => Adjustment(ToolCallAdjustmentResult.Adjusted(CHANGED)), confirmedCalls: calls);
+        var run = await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1, adjustTo: wasAdjusted ? "another folder" : null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(calls.Single()?.Description, Is.SameAs(run.Descriptions.Single()));
+            Assert.That((calls.Single()?.Description.Scope as QueryScope)?.ArgumentsJson, Is.EqualTo(wasAdjusted ? CHANGED : "{}"));
+        }
+    }
+
+    [Test]
+    public async Task ARunNobodyWasAskedAboutKnowsOfNoConfirmation()
+    {
+        var calls = new List<ProposedToolCall?>();
+        var (askedOnce, _) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, ToolApprovalRequirement.ALWAYS, describe: DescribeWithScope, confirmedCalls: calls);
+        await this.RunAsync(askedOnce, ToolApprovalDecision.RUN_ALWAYS_IN_THIS_CHAT, calls: 2);
+        var (neverAsked, _) = CountingTool(ToolOutboundData.NONE, describe: DescribeWithScope, confirmedCalls: calls);
+        await this.RunAsync(neverAsked, ToolApprovalDecision.RUN, calls: 1);
+
+        Assert.That(calls.Select(call => call is not null), Is.EqualTo(new[] { true, false, false }), "Only the first call was shown to the user. The allowance for the chat covers the second one, and the last tool follows the mode.");
+    }
+
+    /// <remarks>
+    /// The user then saw nothing but the arguments, which a tool can tell by the missing scope.
+    /// </remarks>
+    [Test]
+    public async Task ACallItsToolCouldNotDescribeHasNoScope()
+    {
+        var calls = new List<ProposedToolCall?>();
+        var (tool, _) = CountingTool(ToolOutboundData.THIRD_PARTY_QUERIES, describe: (_, _) => throw new InvalidOperationException("The index does not answer."), confirmedCalls: calls);
+        await this.RunAsync(tool, ToolApprovalDecision.RUN, calls: 1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(calls.Single(), Is.Not.Null);
+            Assert.That(calls.Single()?.Description.Scope, Is.Null);
+        }
+    }
+
     [Test]
     public void ReadWebPageExemptsOnlyAnAddressTheModelWasGiven()
     {
@@ -808,6 +855,13 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
     }
 
     /// <summary>
+    /// What a call works on: here, simply its arguments.
+    /// </summary>
+    private sealed record QueryScope(string ArgumentsJson) : IToolCallScope;
+
+    private static ToolCallDescription DescribeWithScope(JsonElement arguments, ToolCallDescriptionContext context) => DescribeQuery(arguments, context) with { Scope = new QueryScope(arguments.GetRawText()) };
+
+    /// <summary>
     /// Describes a call by its query, so that a test can tell which call the user confirmed.
     /// </summary>
     private static ToolCallDescription DescribeQuery(JsonElement arguments, ToolCallDescriptionContext _) =>
@@ -822,13 +876,14 @@ public sealed class ToolApprovalTests : ToolRegistryTestBase
         ApplyAsync = _ => Task.FromResult(result),
     };
 
-    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE, bool exemptsEveryCall = false, Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? describe = null, Func<JsonElement, ToolCallDescriptionContext, ToolCallAdjustment?>? adjust = null, Func<JsonElement, ToolCallDescriptionContext, ToolApprovalRequirement>? requireForCall = null, List<ToolApprovalRequirement>? confirmed = null)
+    private static (TestTool Tool, Func<int> Ran) CountingTool(ToolOutboundData outboundData, ToolApprovalRequirement requirement = ToolApprovalRequirement.BY_MODE, bool exemptsEveryCall = false, Func<JsonElement, ToolCallDescriptionContext, ToolCallDescription?>? describe = null, Func<JsonElement, ToolCallDescriptionContext, ToolCallAdjustment?>? adjust = null, Func<JsonElement, ToolCallDescriptionContext, ToolApprovalRequirement>? requireForCall = null, List<ToolApprovalRequirement>? confirmed = null, List<ProposedToolCall?>? confirmedCalls = null)
     {
         var count = 0;
         var tool = new TestTool(Definition(), execute: context =>
         {
             count++;
             confirmed?.Add(context.ConfirmedRequirement);
+            confirmedCalls?.Add(context.ConfirmedCall);
             return new ToolExecutionResult { TextContent = RESULT };
         })
         {

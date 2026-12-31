@@ -224,6 +224,9 @@ public interface IToolImplementation
     /// refuse here whatever the tool can tell beforehand, except what costs much to find out, such as asking a server. The
     /// model learns the reason without anybody confirming it, so it must not tell what the call was to be confirmed for,
     /// such as the content of a file.<br/><br/>
+    /// A call may name what it works on in general, such as every mail which fits a condition. When it changes or deletes
+    /// something, put what fits right now into ToolCallDescription.Scope, and have ExecuteAsync keep to it, see
+    /// ToolExecutionContext.ConfirmedCall: more may fit by the time the user answers.<br/><br/>
     /// A tool which describes nothing returns null, and the confirmation lists the arguments as the model sent them, with
     /// those masked which SensitiveTraceArgumentNames names. The description of a tool shows what the user needs to decide,
     /// also an argument the trace masks: the request of a confirmation is never stored.<br/><br/>
