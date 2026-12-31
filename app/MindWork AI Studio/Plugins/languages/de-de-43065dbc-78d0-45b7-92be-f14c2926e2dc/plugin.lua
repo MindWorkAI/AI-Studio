@@ -29170,25 +29170,25 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::COUNTMAILSTOOL::T658629658::INFORMAL"] = "Ermöglicht der KI, die E-Mails in deinen Postfächern zu zählen, etwa die ungelesenen oder die in einem Projektordner."
 
 -- Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T1034987493"] = "Ermöglicht der KI, Ordner in Ihren Postfächern anhand ihrer Namen zu finden, z. B. wenn Sie sie bitten, einen davon zu durchsuchen oder E-Mails dorthin zu verschieben."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T1034987493"] = "Ermöglicht der KI, Ordner in Ihren Postfächern anhand ihrer Namen zu finden, z. B. wenn sie einen davon durchsuchen oder E-Mails dorthin verschieben soll."
 
 -- Lets the AI find folders in your mailboxes by their names, e.g., when you want it to look into one of them or to move mails there.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T1034987493::INFORMAL"] = "Ermöglicht der KI, Ordner in deinen Postfächern anhand ihrer Namen zu finden, z. B. wenn du sie bittest, einen davon zu durchsuchen oder E-Mails dorthin zu verschieben."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T1034987493::INFORMAL"] = "Ermöglicht der KI, Ordner in deinen Postfächern anhand ihrer Namen zu finden, z. B. wenn sie einen davon durchsuchen oder E-Mails dorthin verschieben soll."
 
 -- The AI asks for page {0} of the folders.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T153080195"] = "Die KI fragt nach Seite {0} der Ordner."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T153080195"] = "Die KI fordert Seite {0} der Ordner an."
 
 -- The AI wants to list folders of the mailbox '{0}'.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T2448576929"] = "Die KI möchte die Ordner des Postfachs „{0}“ auflisten."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T2448576929"] = "Die KI möchte Ordner des Postfachs „{0}“ auflisten."
 
 -- No mailbox can be read in this chat right now.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T3744431780"] = "In diesem Chat kann momentan kein Postfach gelesen werden."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T3744431780"] = "In diesem Chat kann derzeit kein Postfach gelesen werden."
 
 -- List Mail Folders
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T503708969"] = "E-Mail-Ordner auflisten"
 
 -- The AI wants to list folders of the mailboxes {0}.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T532249253"] = "Die KI möchte die Ordner der Postfächer {0} auflisten."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T532249253"] = "Die KI möchte Ordner der Postfächer {0} auflisten."
 
 -- The path of each folder has to contain all words of '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::LISTMAILFOLDERSTOOL::T604178289"] = "Der Pfad jedes Ordners muss alle Wörter aus „{0}“ enthalten."
@@ -29200,10 +29200,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2067506811"] = "Postfächer"
 
 -- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489"] = "Ermöglicht der KI, E-Mails in Ihren Postfächern einschließlich ihrer Anhänge zu suchen, zu lesen und zu zählen sowie Ihre E-Mail-Ordner zu finden."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489"] = "Ermöglicht der KI, die E-Mails in Ihren Postfächern einschließlich ihrer Anhänge zu durchsuchen, zu lesen und zu zählen sowie Ihre E-Mail-Ordner zu finden."
 
 -- Lets the AI search, read, and count the mails in your mailboxes, including their attachments, and find your mail folders.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489::INFORMAL"] = "Ermöglicht der KI, E-Mails in deinen Postfächern einschließlich ihrer Anhänge zu suchen, zu lesen und zu zählen sowie deine E-Mail-Ordner zu finden."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T3732002489::INFORMAL"] = "Ermöglicht der KI, die E-Mails in deinen Postfächern einschließlich ihrer Anhänge zu durchsuchen, zu lesen und zu zählen sowie deine E-Mail-Ordner zu finden."
 
 -- Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition; the higher one counts.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T4209126027"] = "Jedes Postfach legt in seinen Einstellungen fest, welches Vertrauensniveau der Chat-Anbieter und der Einbettungsanbieter benötigen, um es zu lesen. Ohne Vertrauensniveau liest es niemand. Ein hier gewähltes Vertrauensniveau gilt zusätzlich für alle Postfächer; das höhere zählt."
