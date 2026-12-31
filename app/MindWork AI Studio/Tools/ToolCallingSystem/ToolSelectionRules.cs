@@ -38,6 +38,9 @@ public static class ToolSelectionRules
     public const string DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID = "describe_document_template";
     public const string READ_RESULT_TOOL_ID = "read_result";
     public const string SHOW_RESULT_TOOL_ID = "show_result";
+    public const string SEARCH_LITERATURE_TOOL_ID = "search_literature";
+    public const string READ_PAPER_TOOL_ID = "read_paper";
+    public const string SCIENTIFIC_LITERATURE_COLLECTION_ID = "scientific_literature";
     public const string SEARCH_TOOLS_TOOL_ID = "search_tools";
 
     /// <summary>
@@ -83,6 +86,20 @@ public static class ToolSelectionRules
         .ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
+    /// The tools which a model soon needs together with another one of the same collection, by the ID of that other tool.
+    /// </summary>
+    /// <remarks>
+    /// Whoever finds a paper goes on to read it, and a paper names others to look for. Both tools are selected as one
+    /// collection anyway, so this only saves the model a second search for tools, and changes no selection as
+    /// COMPANION_TOOL_IDS does.
+    /// </remarks>
+    private static readonly FrozenDictionary<string, string> TOOLS_LOADED_TOGETHER = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [SEARCH_LITERATURE_TOOL_ID] = READ_PAPER_TOOL_ID,
+        [READ_PAPER_TOOL_ID] = SEARCH_LITERATURE_TOOL_ID,
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>
     /// The tools which a tool brings along when the model loads it, see ToolLoad.
     /// </summary>
     /// <param name="toolId">The tool the model loads.</param>
@@ -91,6 +108,9 @@ public static class ToolSelectionRules
     {
         if (COMPANION_TOOL_IDS.TryGetValue(toolId, out var companionToolId))
             yield return companionToolId;
+
+        if (TOOLS_LOADED_TOGETHER.TryGetValue(toolId, out var otherToolId))
+            yield return otherToolId;
 
         if (!TOOLS_SERVING_ANOTHER_ONE.TryGetValue(toolId, out var servingToolIds))
             yield break;

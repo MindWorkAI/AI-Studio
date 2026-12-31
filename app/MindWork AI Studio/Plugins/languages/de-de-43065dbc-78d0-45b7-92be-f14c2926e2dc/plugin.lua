@@ -9744,6 +9744,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3596708716"] = "AI Studio s
 -- AI Studio keeps your data in two folders on this computer. When you back up your computer with a tool of your own, such as [Restic](https://restic.net), [Borg](https://www.borgbackup.org), or [Time Machine](https://support.apple.com/en-us/104984), this shows which of their contents belong in the backup and which it can leave out. Click a path to copy it to the clipboard, or use the folder button to open it in your file manager.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3596708716::INFORMAL"] = "AI Studio speichert deine Daten in zwei Ordnern auf diesem Rechner. Wenn du deinen Rechner mit einem eigenen Programm sicherst, etwa mit [Restic](https://restic.net), [Borg](https://www.borgbackup.org) oder [Time Machine](https://support.apple.com/de-de/104984), siehst du hier, welche Inhalte dieser Ordner in die Sicherung gehören und welche sie auslassen kann. Klicke auf einen Pfad, um ihn in die Zwischenablage zu kopieren, oder auf das Ordnersymbol, um ihn in deinem Dateimanager zu öffnen."
 
+-- Scientific papers which the AI read. AI Studio removes a paper which nobody used for 30 days, and loads it again when the AI needs it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3618598309"] = "Wissenschaftliche Paper, die die KI gelesen hat. AI Studio löscht ein Paper, wenn es 30 Tage lang nicht verwendet wurde, und lädt es erneut, wenn die KI es braucht."
+
 -- Back up the indexes of your data sources only while AI Studio is closed. AI Studio writes to them while it runs, so a copy made meanwhile may not fit together, and AI Studio would have to embed your data sources anew.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::DATAFOLDERS::T3655837348"] = "Sichern Sie die Indexe Ihrer Datenquellen nur, wenn AI Studio geschlossen ist. Während AI Studio läuft, schreibt es in diese Indexe. Eine Kopie, die währenddessen entsteht, passt deshalb womöglich nicht zusammen, und AI Studio müsste Ihre Datenquellen neu einbetten."
 
@@ -22575,6 +22578,12 @@ UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2708
 -- Unknown preview feature
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T2722827307"] = "Unbekannte Vorschaufunktion"
 
+-- Scientific Literature: Let the AI search for scientific papers and read them for you
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T4093900223"] = "Wissenschaftliche Literatur: Die KI wissenschaftliche Paper suchen und für Sie lesen lassen"
+
+-- Scientific Literature: Let the AI search for scientific papers and read them for you
+UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T4093900223::INFORMAL"] = "Wissenschaftliche Literatur: Die KI wissenschaftliche Paper suchen und für dich lesen lassen"
+
 -- Transcription: Convert recordings and audio files into text
 UI_TEXT_CONTENT["AISTUDIO::SETTINGS::DATAMODEL::PREVIEWFEATURESEXTENSIONS::T4247148645"] = "Transkription: Aufnahmen und Audiodateien in Text umwandeln"
 
@@ -26064,17 +26073,29 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::RAGPROCESSES::AISRCSELWITHRETCTXVAL::T377
 -- Pages {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T1095604049"] = "Seiten {0}"
 
+-- Web version
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T129886941"] = "Webfassung"
+
 -- {0}: rows {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T1424805945"] = "{0}: Zeilen {1}"
 
 -- {0}: row {1}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T1620414946"] = "{0}: Zeile {1}"
 
+-- Web version: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T1755752907"] = "Webfassung: {0}"
+
+-- PDF: {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T1987470947"] = "PDF: {0}"
+
 -- Rows {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T2222697074"] = "Zeilen {0}"
 
 -- Line {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T278321977"] = "Zeile {0}"
+
+-- PDF
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T2919528565"] = "PDF"
 
 -- {0} passages
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::RAG::SOURCEPASSAGEEXTENSIONS::T344316214"] = "{0} Textstellen"
@@ -29403,6 +29424,138 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T68683294::INFORMAL"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wähle einen der angebotenen Werte aus."
 
+-- The address leads to a scientific paper from {0}. The tool Read Paper, {1}, reads such papers, so AI Studio did not load it as a web page.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::READWEBPAGETOOL::T866553818"] = "Die Adresse führt zu einem wissenschaftlichen Paper von {0}. Solche Paper liest das Werkzeug „Paper lesen“ ({1}). Deshalb hat AI Studio die Adresse nicht als Webseite geladen."
+
+-- Loading the paper from arXiv
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::ARXIV::ARXIVDATABASE::T1540385040"] = "Paper von arXiv wird geladen"
+
+-- An open archive with papers from physics, mathematics, computer science, and related fields, most of them preprints. No account is needed. arXiv receives the words of each search and the IP address of the computer, and it allows one request every three seconds. AI Studio is not affiliated with arXiv. Thank you to arXiv for use of its open access interoperability.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::ARXIV::ARXIVDATABASE::T1654738808"] = "Ein offenes Archiv für Paper aus Physik, Mathematik, Informatik und verwandten Fachgebieten, meist Preprints. Ein Konto ist nicht erforderlich. arXiv erhält die Wörter jeder Suche und die IP-Adresse des Rechners und erlaubt nur eine Anfrage alle drei Sekunden. AI Studio steht in keiner Verbindung zu arXiv. Vielen Dank an arXiv, dass wir seine offenen Schnittstellen nutzen dürfen."
+
+-- An open archive with papers from physics, mathematics, computer science, and related fields, most of them preprints. No account is needed. arXiv receives the words of each search and the IP address of the computer, and it allows one request every three seconds. AI Studio is not affiliated with arXiv. Thank you to arXiv for use of its open access interoperability.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::ARXIV::ARXIVDATABASE::T1654738808::INFORMAL"] = "Ein offenes Archiv für Paper aus Physik, Mathematik, Informatik und verwandten Fachgebieten, meist Preprints. Ein Konto ist nicht erforderlich. arXiv erhält die Wörter jeder Suche und die IP-Adresse des Rechners und erlaubt nur eine Anfrage alle drei Sekunden. AI Studio steht in keiner Verbindung zu arXiv. Vielen Dank an arXiv, dass wir seine offenen Schnittstellen nutzen dürfen."
+
+-- Waiting, since arXiv allows only one request every three seconds
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::ARXIV::ARXIVDATABASE::T219288139"] = "Warten, da arXiv nur eine Anfrage alle drei Sekunden erlaubt"
+
+-- Terms of use
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::ARXIV::ARXIVDATABASE::T2503854214"] = "Nutzungsbedingungen"
+
+-- About arXiv
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::ARXIV::ARXIVDATABASE::T3835935512"] = "Über arXiv"
+
+-- The AI wants to read a paper from {0}: {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::READPAPERTOOL::T1338412242"] = "Die KI möchte ein Paper von {0} lesen: {1}."
+
+-- The AI wants to search a paper from {0}, {1}, for: {2}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::READPAPERTOOL::T147110621"] = "Die KI möchte ein Paper von {0}, {1}, nach folgenden Begriffen durchsuchen: {2}."
+
+-- Read Paper
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::READPAPERTOOL::T2411797755"] = "Paper lesen"
+
+-- Reads the full text of scientific papers from databases such as arXiv.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::READPAPERTOOL::T2954636975"] = "Liest den Volltext wissenschaftlicher Paper aus Datenbanken wie arXiv."
+
+-- It does not start at the beginning of the paper, but at a later place.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::READPAPERTOOL::T3396069585"] = "Die KI beginnt nicht am Anfang des Papers, sondern an einer späteren Stelle."
+
+-- The context window of the current AI model is nearly full, so AI Studio did not read the paper. A new chat has room for it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::READPAPERTOOL::T755657566"] = "Das Kontextfenster des aktuellen KI-Modells ist fast voll, daher hat AI Studio das Paper nicht gelesen. Ein neuer Chat hat dafür Platz."
+
+-- The settings do not allow using {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::READPAPERTOOL::T904612074"] = "Die Einstellungen erlauben die Verwendung von {0} nicht."
+
+-- {0} refused access. AI Studio sends no further requests there until {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASEEXCEPTION::T1802680772"] = "{0} hat den Zugriff verweigert. AI Studio sendet bis {1} keine weiteren Anfragen dorthin."
+
+-- {0} did not answer in time.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASEEXCEPTION::T1864751409"] = "{0} hat nicht rechtzeitig geantwortet."
+
+-- Too many requests are already waiting for {0}, so this one was not sent.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASEEXCEPTION::T2151808804"] = "Für {0} warten bereits zu viele Anfragen, daher hat AI Studio diese nicht gesendet."
+
+-- {0} refused access.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASEEXCEPTION::T2275559605"] = "{0} hat den Zugriff verweigert."
+
+-- {0} accepts no further requests until {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASEEXCEPTION::T2412260656"] = "{0} nimmt bis {1} keine weiteren Anfragen an."
+
+-- {0} could not process the request.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASEEXCEPTION::T3707573568"] = "{0} konnte die Anfrage nicht verarbeiten."
+
+-- {0} could not be reached.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASEEXCEPTION::T3912863390"] = "{0} konnte nicht erreicht werden."
+
+-- {0} accepts no further requests at the moment.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASEEXCEPTION::T704649095"] = "{0} nimmt derzeit keine weiteren Anfragen an."
+
+-- Maximum Results
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T1273024715"] = "Maximale Anzahl an Ergebnissen"
+
+-- The setting '{0}' must be less than or equal to {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T1391527409"] = "Die Einstellung „{0}“ muss kleiner oder gleich {1} sein."
+
+-- Use of {0}
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T2116750211"] = "Verwendung von {0}"
+
+-- All databases of scientific literature are switched off. Please switch on at least one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T2825208103"] = "Alle Datenbanken für wissenschaftliche Literatur sind deaktiviert. Bitte aktivieren Sie mindestens eine davon."
+
+-- All databases of scientific literature are switched off. Please switch on at least one of them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T2825208103::INFORMAL"] = "Alle Datenbanken für wissenschaftliche Literatur sind deaktiviert. Bitte aktiviere mindestens eine davon."
+
+-- (Optional) How many publications a search returns at most, up to {0}. More publications give the AI more to choose from, but take up more of the context window.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T3852058150"] = "(Optional) Wie viele Veröffentlichungen eine Suche höchstens liefert, bis zu {0}. Mehr Veröffentlichungen geben der KI mehr Auswahl, belegen aber mehr Platz im Kontextfenster."
+
+-- The setting '{0}' must be a positive integer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T4199432074"] = "Die Einstellung „{0}“ muss eine positive ganze Zahl sein."
+
+-- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T68683294"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wählen Sie einen der angebotenen Werte aus."
+
+-- The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T68683294::INFORMAL"] = "Die Einstellung „{0}“ hat den Wert „{1}“, der nicht zu den verfügbaren Optionen gehört. Bitte wähle einen der angebotenen Werte aus."
+
+-- Scientific literature
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCIENTIFICLITERATURETOOLCOLLECTION::T1147436483"] = "Wissenschaftliche Literatur"
+
+-- Lets the AI search for scientific papers in databases such as arXiv, read them, and name them with their source.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCIENTIFICLITERATURETOOLCOLLECTION::T810210586"] = "Ermöglicht der KI, wissenschaftliche Paper in Datenbanken wie arXiv zu suchen, sie zu lesen und mit ihrer Quelle zu nennen."
+
+-- The AI wants to search {0} for scientific literature with the query '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T1290563439"] = "Die KI möchte in {0} mit der Suchanfrage „{1}“ nach wissenschaftlicher Literatur suchen."
+
+-- All databases of scientific literature are switched off.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T1702866363"] = "Alle Datenbanken für wissenschaftliche Literatur sind deaktiviert."
+
+-- The publications should be from the years {0} to {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T1851327070"] = "Die Veröffentlichungen sollen aus den Jahren {0} bis {1} stammen."
+
+-- Search Literature
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T1962821200"] = "Literatur durchsuchen"
+
+-- Searches databases of scientific literature, such as arXiv, for papers and other publications.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T2304039725"] = "Findet Paper und andere Veröffentlichungen in Datenbanken für wissenschaftliche Literatur wie arXiv."
+
+-- The publications should be from the year {0} or earlier.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T2441308096"] = "Die Veröffentlichungen sollen aus dem Jahr {0} oder früher stammen."
+
+-- The publications should be from the year {0} or later.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T2642223970"] = "Die Veröffentlichungen sollen aus dem Jahr {0} oder später stammen."
+
+-- The newest publications come first.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T3030017145"] = "Die neuesten Veröffentlichungen stehen zuerst."
+
+-- The publications should be from the year {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T3339524557"] = "Die Veröffentlichungen sollen aus dem Jahr {0} stammen."
+
+-- The AI asks for page {0} of the search results.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T492701298"] = "Die KI fordert Seite {0} der Suchergebnisse an."
+
+-- The search looks for publications of the author '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SEARCHLITERATURETOOL::T76729561"] = "Gesucht werden Veröffentlichungen von „{0}“."
+
 -- Lets the AI search the data sources of your chat itself, whenever a question calls for it.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SEMANTICSEARCH::SEMANTICSEARCHTOOL::T1093293142"] = "Ermöglicht der KI, die Datenquellen Ihres Chats selbst zu durchsuchen, wann immer eine Frage es erfordert."
 
@@ -29775,6 +29928,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 -- Moderate
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T177463328"] = "Mäßig"
 
+-- Off: the AI does not use this database
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T1802951283"] = "Aus: Die KI nutzt diese Datenbank nicht"
+
 -- Strict
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T1834358932"] = "Streng"
 
@@ -29792,6 +29948,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::
 
 -- All of them at once, results combined
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2615378810"] = "Alle gleichzeitig, Ergebnisse kombiniert"
+
+-- On: the AI uses this database
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T2699520158"] = "An: Die KI nutzt diese Datenbank"
 
 -- Only documents from public addresses
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLSETTINGSOPTIONSOURCES::T3169922088"] = "Nur Dokumente von öffentlichen Adressen"

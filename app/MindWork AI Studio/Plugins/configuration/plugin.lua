@@ -2107,7 +2107,8 @@ CONFIG["SETTINGS"] = {}
 -- Collection IDs include: mailboxes (search_mails, read_mail, and count_mails; while the mailbox
 -- preview is enabled), mathematics (calculate, compute_symbolically, and linear_algebra), files
 -- (find_files, get_file_outline, search_in_file, read_file, read_image, and transcribe_media),
--- create_files (write_file and create_document)
+-- create_files (write_file and create_document), scientific_literature (search_literature and
+-- read_paper; while the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)
 -- Two tools bring others along wherever somebody selects them: search_confluence brings
 -- read_web_page, which opens the pages found, and create_table brings mathematics, which computes
 -- the numbers of a table. They work without them as well, e.g., when you disable mathematics.
@@ -2143,11 +2144,12 @@ CONFIG["SETTINGS"] = {}
 -- collections.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
 -- ask_about_attached_image, create_table
--- Collection IDs include: mailboxes, mathematics, files, create_files
+-- Collection IDs include: mailboxes, mathematics, files, create_files, scientific_literature
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
 -- semantic_search = NONE, ask_about_attached_image = NONE, create_table = MEDIUM,
--- mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM, create_files = MEDIUM
+-- mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM, create_files = MEDIUM,
+-- scientific_literature = VERY_LOW
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
@@ -2172,7 +2174,8 @@ CONFIG["SETTINGS"] = {}
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
 --     ["files"] = "MEDIUM",
---     ["create_files"] = "MEDIUM"
+--     ["create_files"] = "MEDIUM",
+--     ["scientific_literature"] = "VERY_LOW"
 -- }
 
 -- Configure which tools or tool collections require confirmation. This counts while
@@ -2182,11 +2185,13 @@ CONFIG["SETTINGS"] = {}
 -- you run them yourself.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
 -- ask_about_attached_image, create_table
--- Collection IDs include: mailboxes, mathematics, files, create_files
+-- Collection IDs include: mailboxes, mathematics, files, create_files, scientific_literature
 -- Allowed values are: REQUIRED, NOT_REQUIRED
--- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, every other tool = NOT_REQUIRED
+-- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, scientific_literature = REQUIRED,
+-- every other tool = NOT_REQUIRED
 -- read_web_page never asks for a web address which stands in the chat, such as one the user wrote
--- or one a search returned, since such an address carries nothing the AI chose.
+-- or one a search returned, since such an address carries nothing the AI chose. The same goes for
+-- read_paper and the address of a paper.
 -- Tools which delete or change something may ask for every call, whatever is set here, and
 -- create_table and the tools of files and create_files ask before every call on the computer of the
 -- user, whatever is set here.
@@ -2333,6 +2338,10 @@ CONFIG["SETTINGS"] = {}
 --                         on. A result of web_search lies on a public address, so web_search reads
 --                         its document with UNRESTRICTED, and with ONLY_LINKS_FROM_CHAT when its
 --                         address stood in the chat already.
+--                         The tool read_paper, see below, loads a paper as a PDF file when its
+--                         database offers nothing better, or when the address of the PDF file was
+--                         named. Only OFF keeps it from doing so, even while read_web_page is
+--                         switched off, and maxDocumentMegabytes holds as well.
 --                         Requires AI Studio v26.12.1 or newer; older versions ignore it.
 --   maxDocumentMegabytes  The largest document the AI may download, in megabytes, as an integer
 --                         string, at most 200. Default: 50. The document lands in a temporary file
@@ -2492,6 +2501,25 @@ CONFIG["SETTINGS"] = {}
 --                 How large a file may become which the AI writes, in megabytes, from 1 to 1000.
 --                 Default: 50. A value outside of this range keeps the tools from running.
 --
+-- Field names of the tools for scientific literature, which share them under the name
+-- scientific_literature. Search Literature, search_literature, searches databases of scientific
+-- papers, and Read Paper, read_paper, reads the full text of a paper. The databases receive the
+-- words of each search and the IP address of the computer, or of your organization. They allow only
+-- few requests: when many of your users share one IP address, a database may refuse requests for a
+-- while. AI Studio keeps the papers it loaded in the folder scholarlyCache of the data directory, with
+-- a folder for each database. It removes a paper which nobody used for 30 days, and all papers together
+-- take up at most 2 GB. Papers are never attached to a chat. While a chat offers Read Paper, Read Web
+-- Page does not load the papers of these databases.
+-- The tools are part of a preview feature: enable PRE_SCIENTIFIC_LITERATURE_2027 through
+-- DataApp.EnabledPreviewFeatures, see above.
+-- Requires AI Studio v26.12.2 or newer; older versions ignore these fields.
+--   arxiv.enabled  Whether the tools ask arXiv, an open archive with papers from physics,
+--                  mathematics, computer science, and related fields. It needs no account. Allowed
+--                  values are: ON, OFF. Default: ON. While no database is switched on, the tools
+--                  cannot be used. A misspelled value keeps the tools from running.
+--   maxResults     How many publications a search returns at most, as an integer string from 1 to
+--                  20. Default: 10. A value outside of this range keeps the tools from running.
+--
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
 --     ["web_search.defaultLanguage"] = "de-DE",
@@ -2518,7 +2546,9 @@ CONFIG["SETTINGS"] = {}
 --     ["search_confluence.timeoutSeconds"] = "30",
 --     ["files.fixedFolders"] = "C:\\_Data; %USERPROFILE%\\Documents",
 --     ["files.maxCharactersPerRead"] = "30000",
---     ["files.writeFolder"] = "%USERPROFILE%\\Documents\\AI Results"
+--     ["files.writeFolder"] = "%USERPROFILE%\\Documents\\AI Results",
+--     ["scientific_literature.arxiv.enabled"] = "ON",
+--     ["scientific_literature.maxResults"] = "15"
 -- }
 
 -- Configure the tool selection of each assistant.

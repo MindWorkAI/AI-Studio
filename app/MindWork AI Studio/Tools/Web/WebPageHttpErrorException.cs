@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 
 namespace AIStudio.Tools.Web;
 
@@ -14,10 +15,16 @@ namespace AIStudio.Tools.Web;
 /// <param name="message">What went wrong, with the status code and the address.</param>
 /// <param name="statusCode">The status code the server answered with.</param>
 /// <param name="innerException">The exception of the request.</param>
-public sealed class WebPageHttpErrorException(string message, HttpStatusCode statusCode, Exception innerException) : InvalidOperationException(message, innerException)
+/// <param name="retryAfter">When the server wants to be asked again, or null when it did not say so.</param>
+public sealed class WebPageHttpErrorException(string message, HttpStatusCode statusCode, Exception innerException, RetryConditionHeaderValue? retryAfter = null) : InvalidOperationException(message, innerException)
 {
     /// <summary>
     /// The status code the server answered with.
     /// </summary>
     public HttpStatusCode StatusCode { get; } = statusCode;
+
+    /// <summary>
+    /// When the server wants to be asked again, or null when it did not say so.
+    /// </summary>
+    public RetryConditionHeaderValue? RetryAfter { get; } = retryAfter;
 }

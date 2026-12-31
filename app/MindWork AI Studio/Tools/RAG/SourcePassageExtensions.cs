@@ -47,7 +47,7 @@ public static class SourcePassageExtensions
         public bool HoldsTextsToStore => passage.ProvenanceId is null && (passage.Text.Length > 0 || passage.SurroundingContent.Count > 0);
 
         /// <summary>
-        /// Names where the passage is in its document, e.g., "Page 4", "Pages 4–5", "Slide 7", "Budget: rows 3–9", "Lines 40–85", or "Part 3".
+        /// Names where the passage is in its document, e.g., "Page 4", "Pages 4–5", "Slide 7", "Budget: rows 3–9", "Web version: 3.2 Methods", "Lines 40–85", or "Part 3".
         /// </summary>
         /// <returns>The location, or an empty string when the data source does not say.</returns>
         public string GetLocationLabel() => GetLocationLabel([passage]);
@@ -88,6 +88,27 @@ public static class SourcePassageExtensions
         };
 
         /// <summary>
+        /// Makes the passage of a scientific publication which a tool found or read for the AI, so that the
+        /// user can read under the source of the publication what the AI received of it.
+        /// </summary>
+        /// <remarks>
+        /// Listed and named like the passage of a web page, see ToWebPagePassage.
+        /// </remarks>
+        /// <param name="content">What the model received of the publication, such as its abstract, filtered for prompt injections.</param>
+        /// <param name="form">The form in which the model read the full text, or NONE for anything else, such as the abstract.</param>
+        /// <returns>The passage of the publication.</returns>
+        public SourcePassage ToPaperPassage(string content, PaperForm form = PaperForm.NONE) => new()
+        {
+            SourceUrl = source.URL,
+            DataSourceName = source.Title,
+            Path = source.URL,
+            Category = RetrievalContentCategory.TEXT,
+            Type = RetrievalContentType.TEXT_PAPER,
+            Text = content,
+            PaperForm = form,
+        };
+
+        /// <summary>
         /// Makes the passage of a mail which a tool handed to the AI, so that the user can read under
         /// the source of the mail what the AI received of it.
         /// </summary>
@@ -108,22 +129,55 @@ public static class SourcePassageExtensions
     }
 
     /// <summary>
-    /// What stands between the sheets of a spreadsheet in a location, e.g., "Budget: rows 3–9 · Summary: row 2".
+    /// What stands between the sheets of a spreadsheet or the sections of a paper in a location, e.g., "Budget: rows 3–9 · Summary: row 2".
     /// </summary>
-    private const string SHEET_SEPARATOR = " · ";
+    private const string PLACE_SEPARATOR = " · ";
+
+    /// <summary>
+    /// What stands between the forms of a paper which the AI read in both of them.
+    /// </summary>
+    private const string FORM_SEPARATOR = "; ";
+
+    /// <summary>
+    /// How many sections a location names. More of them say less than the number of passages does.
+    /// </summary>
+    private const int MAX_NAMED_SECTIONS = 3;
 
     /// <param name="passages">The passages.</param>
     extension(IEnumerable<SourcePassage> passages)
     {
         /// <summary>
-        /// Names where several passages are in their document, e.g., "Pages 1, 11", "Budget: rows 3–9 · Summary: row 2", "Lines 40–85, 120" or "Parts 2, 5".
+        /// Names where several passages are in their document, e.g., "Pages 1, 11", "Budget: rows 3–9 · Summary: row 2", "Web version: 2 Data · 3.2 Methods", "Lines 40–85, 120" or "Parts 2, 5".
         /// </summary>
-        /// <returns>The location, or an empty string when the data source does not say.</returns>
+        /// <remarks>
+        /// The places of a paper come with its form. Its abstract then goes unmentioned, since the paper holds it.
+        /// </remarks>
+        /// <returns>The location, or an empty string when the data source does not say, or when the passages are from too many sections to name them.</returns>
         public string GetLocationLabel()
+        {
+            var passagesOfDocument = passages.ToList();
+            var forms = passagesOfDocument
+                .Where(passage => passage.PaperForm is not PaperForm.NONE)
+                .GroupBy(passage => passage.PaperForm)
+                .OrderBy(form => form.Key)
+                .Select(form => GetFormLabel(form.Key, [..form]))
+                .ToList();
+
+            return forms.Count > 0 ? string.Join(FORM_SEPARATOR, forms) : passagesOfDocument.GetPlaceLabel();
+        }
+
+        /// <summary>
+        /// Names the places of passages, without the form of a paper.
+        /// </summary>
+        private string GetPlaceLabel()
         {
             var passagesOfDocument = passages.ToList();
             if (passagesOfDocument.All(passage => passage.PageNumber is not > 0) && GetSheetsLabel(passagesOfDocument) is { } sheets)
                 return sheets;
+
+            var sections = passagesOfDocument.OrderBy(passage => passage.StartLine).Select(passage => passage.Section).OfType<string>().Where(section => section.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+            if (sections.Count > 0)
+                return sections.Count <= MAX_NAMED_SECTIONS ? string.Join(PLACE_SEPARATOR, sections) : string.Empty;
 
             return passagesOfDocument.GetLocation()?.ToString() ?? string.Empty;
         }
@@ -208,6 +262,26 @@ public static class SourcePassageExtensions
     }
 
     /// <summary>
+    /// Names a form of a paper and where the passages are in it, e.g., "Web version: 2 Data" or "PDF: Pages 1, 11".
+    /// </summary>
+    /// <param name="form">The form, any but NONE.</param>
+    /// <param name="passages">The passages the AI read in this form.</param>
+    /// <returns>The form with the places, with the number of the passages when there are too many places to name, or alone when nothing is known about the only passage.</returns>
+    private static string GetFormLabel(PaperForm form, IReadOnlyList<SourcePassage> passages)
+    {
+        var place = passages.GetPlaceLabel();
+        if (place.Length is 0 && passages.Count > 1)
+            place = CountPassages(passages.Count);
+
+        if (place.Length is 0)
+            return form is PaperForm.PDF_FILE ? TB("PDF") : TB("Web version");
+
+        return string.Format(form is PaperForm.PDF_FILE ? TB("PDF: {0}") : TB("Web version: {0}"), place);
+    }
+
+    private static string CountPassages(int count) => string.Format(TB("{0} passages"), count.CompactCount());
+
+    /// <summary>
     /// Names the rows of passages from the sheets of a spreadsheet, sheet by sheet, e.g., "Budget: rows 3–9, 20 · Summary: row 2".
     /// </summary>
     /// <remarks>
@@ -225,7 +299,7 @@ public static class SourcePassageExtensions
             .Select(sheet => GetSheetLabel(sheet.Key, sheet.Select(passage => RangeOf(passage.StartRow!.Value, passage.EndRow))))
             .ToList();
 
-        return sheets.Count > 0 ? string.Join(SHEET_SEPARATOR, sheets) : null;
+        return sheets.Count > 0 ? string.Join(PLACE_SEPARATOR, sheets) : null;
     }
 
     private static string GetSheetLabel(string sheetName, IEnumerable<LocationRange> rows)
@@ -312,7 +386,7 @@ public static class SourcePassageExtensions
 
                 var location = passagesOfSource.GetLocationLabel();
                 if (location.Length is 0 && passagesOfSource.Count > 1)
-                    location = string.Format(TB("{0} passages"), passagesOfSource.Count.CompactCount());
+                    location = CountPassages(passagesOfSource.Count);
 
                 if (location.Length is 0)
                     continue;

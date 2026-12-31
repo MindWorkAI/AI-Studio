@@ -118,6 +118,24 @@ public sealed record SourcePassage
     public int? EndLine { get; set; }
 
     /// <summary>
+    /// The section the passage is from, as the document names it, e.g., "3.2 Methods" or, for a passage of several ones,
+    /// "1 Introduction – 3.2 Methods", or null.
+    /// </summary>
+    /// <remarks>
+    /// For a text which AI Studio converted itself, such as a paper: the user knows its sections, but not the lines of the
+    /// converted text, which only put the passages in order. The text is from the document, so whoever sets it takes
+    /// the title which the prompt injection filter left.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Section { get; set; }
+
+    /// <summary>
+    /// The form in which the AI read the paper the passage is from. NONE for every other passage, also for the abstract of a paper.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public PaperForm PaperForm { get; set; }
+
+    /// <summary>
     /// The slide the passage starts on, counted from one, for a presentation, or null.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

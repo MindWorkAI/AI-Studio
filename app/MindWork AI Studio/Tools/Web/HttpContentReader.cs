@@ -43,7 +43,7 @@ public static class HttpContentReader
     public static async Task<byte[]> ReadAsBytesWithLimitAsync(HttpContent content, long maxResponseBytes, CancellationToken token)
     {
         if (content.Headers.ContentLength is { } contentLength && contentLength > maxResponseBytes)
-            throw new HttpRequestException($"The response body is too large. Maximum allowed size is {maxResponseBytes} bytes.");
+            throw CreateTooLargeException(maxResponseBytes);
 
         await using var stream = await content.ReadAsStreamAsync(token);
         await using var buffer = new MemoryStream();
@@ -55,7 +55,7 @@ public static class HttpContentReader
                 break;
 
             if (buffer.Length + read > maxResponseBytes)
-                throw new HttpRequestException($"The response body is too large. Maximum allowed size is {maxResponseBytes} bytes.");
+                throw CreateTooLargeException(maxResponseBytes);
 
             buffer.Write(chunk, 0, read);
         }
@@ -114,6 +114,11 @@ public static class HttpContentReader
             await file.WriteAsync(chunk.AsMemory(0, read), token);
         }
     }
+
+    /// <summary>
+    /// Refuses a body beyond the limit, with an error which code can tell from a failed connection.
+    /// </summary>
+    private static HttpRequestException CreateTooLargeException(long maxResponseBytes) => new(HttpRequestError.ConfigurationLimitExceeded, $"The response body is too large. Maximum allowed size is {maxResponseBytes} bytes.");
 
     private static Encoding? TryGetContentEncoding(HttpContent content)
     {

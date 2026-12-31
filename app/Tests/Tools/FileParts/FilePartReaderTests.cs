@@ -54,6 +54,23 @@ public sealed class FilePartReaderTests
     }
 
     [Test]
+    public async Task AProseTextComesAsItWasWrittenWithItsEmptyLines()
+    {
+        var file = await this.files.StoreAsync("# Übersicht\n\nDie Formel $x_1$ gilt\nauch für 日本.\n\n\n| a | b |\n|---|---|");
+
+        var part = await this.ReadAsync(file with { FormatName = "markdown", IsProse = true }, new FilePartRequest(), UNKNOWN_ROOM);
+        var fromTheMiddle = await this.ReadAsync(file with { IsProse = true }, new FilePartRequest(4), UNKNOWN_ROOM);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(part!.Content, Is.EqualTo("# Übersicht\n\nDie Formel $x_1$ gilt\nauch für 日本.\n\n| a | b |\n|---|---|"), "A paragraph and a table end where they did, and neither numbers nor a code block get in the way of a formula.");
+            Assert.That(part.Facts.Format, Is.EqualTo("markdown"));
+            Assert.That(part.Ranges.Single(), Is.EqualTo(new FilePartRange(null, 1, 8)), "The lines still tell where to read on.");
+            Assert.That(fromTheMiddle!.Content, Does.StartWith("auch für 日本."));
+        }
+    }
+
+    [Test]
     public async Task ARemovedPassageIsReportedUnderTheAddressOfTheFile()
     {
         var file = await this.files.StoreAsync($"eins\n{DownloadedFiles.SUSPICIOUS_PASSAGE}\ndrei");

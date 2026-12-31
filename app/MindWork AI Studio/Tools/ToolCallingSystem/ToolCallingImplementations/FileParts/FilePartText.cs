@@ -14,7 +14,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 /// of them and read on at it. The fence is longer than every run of backticks in the content, so that no content closes
 /// it. Each sheet of a workbook gets a heading with its name, and each page or slide one with its number, as an attached
 /// document in the chat does, see ContentStreamSseHandler. A unit which goes on behind characters that an earlier part
-/// held is marked as continued. A file without units, such as a web page, comes as it is.
+/// held is marked as continued. A file without units, such as a web page, comes as it is, and so do the lines of flowing
+/// text, see FileFacts.IsProse.
 /// </remarks>
 internal static class FilePartText
 {
@@ -37,6 +38,7 @@ internal static class FilePartText
 
         return facts.Unit switch
         {
+            FileReadUnit.LINE when facts.IsProse => WriteProse(segments),
             FileReadUnit.LINE => WriteNumbered(facts, segments, request, facts.Format is "csv" or "tsv" ? facts.Format : string.Empty),
             FileReadUnit.ROW => WriteSheets(facts, segments, request),
             FileReadUnit.PAGE or FileReadUnit.ESTIMATED_PAGE or FileReadUnit.SLIDE => WriteSections(facts, segments, request),
@@ -281,6 +283,27 @@ internal static class FilePartText
         }
 
         return text.Append(fence).ToString();
+    }
+
+    /// <summary>
+    /// The lines of flowing text, without their numbers.
+    /// </summary>
+    /// <remarks>
+    /// The segments leave out blank lines, see RustService.ReadFilePartAsync, but in Markdown, a blank line ends a paragraph
+    /// or a table. So one stands wherever the numbers of two lines tell that lines are missing between them.
+    /// </remarks>
+    private static string WriteProse(IReadOnlyList<FilePartSegment> segments)
+    {
+        var text = new StringBuilder();
+        for (var index = 0; index < segments.Count; index++)
+        {
+            if (index > 0)
+                text.Append(segments[index].Unit - segments[index - 1].Unit > 1 ? "\n\n" : "\n");
+
+            text.Append(segments[index].Content);
+        }
+
+        return text.ToString();
     }
 
     /// <summary>

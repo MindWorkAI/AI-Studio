@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Reading Before Answering</title>
+<meta content="text/html; charset=utf-8" http-equiv="content-type">
+</head>
+<body>
+<div class="ltx_page_main">
+<div id="infobox" class="infobox">
+  <a id="license-tr" href="https://creativecommons.org/licenses/by/4.0/">
+    License: CC BY 4.0
+  </a>
+  <div id="watermark-tr">
+arXiv:2401.01234v2 [cs.CL] 02 Jan 2024</div>
+</div><div class="ltx_page_content">
+<article class="ltx_document ltx_authors_1line">
+<h1 class="ltx_title ltx_title_document">Reading Before Answering</h1>
+<div class="ltx_authors">
+<span class="ltx_creator ltx_role_author">
+<span class="ltx_personname">Ada Example</span><span class="ltx_author_notes"><span class="ltx_author_notes_content">
+<span class="ltx_contact ltx_role_affiliation">Example University</span>
+<span class="ltx_contact ltx_role_email"><a href="mailto:ada@example.org">ada@example.org</a></span></span></span></span>
+</div>
+<div class="ltx_abstract">
+<h6 class="ltx_title ltx_title_abstract">Abstract</h6>
+<p id="id1.id1" class="ltx_p">A model which reads a paper before it answers makes fewer mistakes than one which remembers its title.</p>
+</div>
+<section id="S1" class="ltx_section">
+<h2 class="ltx_title ltx_title_section"><span class="ltx_tag ltx_tag_section">1 </span>Introduction</h2>
+<div id="S1.p1" class="ltx_para">
+<p id="S1.p1.1" class="ltx_p">Names such as <cite class="ltx_cite ltx_citemacro_citep">(Łukasiewicz et al., <a href="#bib.bib1" title="" class="ltx_ref">2020</a>)</cite> stay in the text, and so do ä ß € é ø ş ł ж 日本 한. The setup is shown in Figure <a href="#S2.F1" title="Figure 1" class="ltx_ref"><span class="ltx_text ltx_ref_tag">1</span></a>, and the code is <a href="https://example.org/code" title="" class="ltx_ref ltx_href">online</a>.<span id="footnote1" class="ltx_note ltx_role_footnote"><sup class="ltx_note_mark">1</sup><span class="ltx_note_outer"><span class="ltx_note_content"><sup class="ltx_note_mark">1</sup> <span class="ltx_tag ltx_tag_note">1</span> Since <math id="footnote1.m1.1" class="ltx_Math" alttext="n>1" display="inline"><semantics><mrow><mi>n</mi><mo>&gt;</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">n&gt;1</annotation></semantics></math>.</span></span></span> It is short.<span id="footnotex1" class="ltx_note ltx_role_footnotemark"><sup class="ltx_note_mark">1</sup><span class="ltx_note_outer"><span class="ltx_note_content"><sup class="ltx_note_mark">1</sup><span class="ltx_note_type">footnotemark: </span></span></span></span></p>
+</div>
+</section>
+<section id="S2" class="ltx_section">
+<h2 class="ltx_title ltx_title_section"><span class="ltx_tag ltx_tag_section">2 </span>Method</h2>
+<section id="S2.SS1" class="ltx_subsection">
+<h3 class="ltx_title ltx_title_subsection"><span class="ltx_tag ltx_tag_subsection">2.1 </span>Score</h3>
+<div id="S2.SS1.p1" class="ltx_para">
+<p id="S2.SS1.p1.1" class="ltx_p">Each answer <math id="S2.SS1.p1.1.m1.1" class="ltx_Math" alttext="y_{t}" display="inline"><semantics><msub><mi>y</mi><mi>t</mi></msub><annotation encoding="application/x-tex">y_{t}</annotation></semantics></math> gets a score:</p>
+<table id="S2.E1" class="ltx_equation ltx_eqn_table">
+<tbody><tr class="ltx_equation ltx_eqn_row ltx_align_baseline">
+<td class="ltx_eqn_cell ltx_eqn_center_padleft"></td>
+<td class="ltx_eqn_cell ltx_align_center"><math id="S2.E1.m1.1" class="ltx_Math" alttext="s=\frac{a}{b}" display="block"><semantics><mrow><mi>s</mi><mo>=</mo><mfrac><mi>a</mi><mi>b</mi></mfrac></mrow><annotation encoding="application/x-tex">s=\frac{a}{b}</annotation></semantics></math></td>
+<td class="ltx_eqn_cell ltx_eqn_center_padright"></td>
+<td class="ltx_eqn_cell ltx_eqn_eqno ltx_align_middle ltx_align_right"><span class="ltx_tag ltx_tag_equation ltx_align_right">(1)</span></td>
+</tr></tbody>
+</table>
+</div>
+<figure id="S2.F1" class="ltx_figure"><img src="x1.png" id="S2.F1.g1" class="ltx_graphics" width="400" height="200" alt="Refer to caption">
+<figcaption class="ltx_caption"><span class="ltx_tag ltx_tag_figure">Figure 1: </span>The setup of the experiment.</figcaption>
+</figure>
+<div id="S2.SS1.p2" class="ltx_para ltx_noindent"><span class="ltx_inline-block"><svg id="S2.SS1.p2.pic1" class="ltx_picture" height="90" version="1.1" width="650"><g fill="#000000"><path d="M 0 5 L 0 84 Z"></path><g><foreignObject height="12" width="636"><span class="ltx_foreignobject_container"><span class="ltx_foreignobject_content"><span class="ltx_inline-block ltx_minipage"><span class="ltx_p">Prompt 1: reading first</span></span></span></span></foreignObject></g><g><foreignObject height="46" width="636"><span class="ltx_foreignobject_container"><span class="ltx_foreignobject_content"><span class="ltx_inline-block ltx_minipage"><span class="ltx_p">Read the paper below before you answer. Say which section a statement is from, and say so when the paper does not answer the question.</span></span></span></span></foreignObject></g></g></svg></span></div>
+<figure id="S2.F2" class="ltx_figure"><svg id="S2.F2.pic1" class="ltx_picture" height="90" version="1.1" width="650"><g><foreignObject height="12" width="60"><span class="ltx_text">Encoder</span></foreignObject></g><g><foreignObject height="12" width="60"><span class="ltx_text">Decoder</span></foreignObject></g></svg>
+<figcaption class="ltx_caption"><span class="ltx_tag ltx_tag_figure">Figure 2: </span>The parts of the model.</figcaption>
+</figure>
+</section>
+</section>
+<section id="bib" class="ltx_bibliography">
+<h2 class="ltx_title ltx_title_bibliography">References</h2>
+<ul class="ltx_biblist">
+<li id="bib.bib1" class="ltx_bibitem"><span class="ltx_bibblock">Jan Łukasiewicz. 2020. <a href="https://example.org/logic" title="" class="ltx_ref ltx_href">On logic</a>.</span></li>
+</ul>
+</section>
+</article>
+</div>
+</div>
+</body>
+</html>

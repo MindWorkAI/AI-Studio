@@ -99,6 +99,11 @@ public enum DataBackupEntryKind
     TEMPORARY_FILES,
 
     /// <summary>
+    /// The scientific papers which the AI read. They stay for a few days only, and AI Studio loads them again.
+    /// </summary>
+    SCIENTIFIC_PAPERS,
+
+    /// <summary>
     /// Tools AI Studio downloaded, which depend on the OS, such as Pandoc.
     /// </summary>
     DOWNLOADED_TOOLS,

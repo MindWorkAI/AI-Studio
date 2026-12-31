@@ -39,6 +39,26 @@ public sealed class WebPageHttpErrorTests : ToolRegistryTestBase
             Assert.That(exception.Message, Does.StartWith("Loading the web page failed:"));
             Assert.That(exception.Message, Does.Contain("404"));
             Assert.That(exception, Is.InstanceOf<InvalidOperationException>(), "Whatever handles every failed page alike keeps doing so.");
+            Assert.That(exception.RetryAfter, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task AServerWhichWantsFewerRequestsSaysWhenToComeBack()
+    {
+        using var server = new LoopbackWebServer();
+        var service = new WebPageRetrievalService(new HTMLParser());
+
+        var exception = await Assert.ThrowsAsync<WebPageHttpErrorException>(() => service.RetrieveAsync(server.Address("/busy"), new WebPageRetrievalOptions
+        {
+            TimeoutSeconds = 10,
+            TargetChosenByUser = true,
+        }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception!.StatusCode, Is.EqualTo(HttpStatusCode.TooManyRequests));
+            Assert.That(exception.RetryAfter?.Delta, Is.EqualTo(TimeSpan.FromMinutes(2)));
         }
     }
 

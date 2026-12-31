@@ -27,7 +27,8 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
     /// decides by its content.<br/><br/>
     /// A caller which asks to keep the file, see WebDocumentOptions.KeepFile, gets it with the
     /// document and deletes it itself. Only a document which was read is handed over: a failed or
-    /// cancelled retrieval deletes its file here.
+    /// cancelled retrieval deletes its file here. With WebDocumentOptions.OnlyDownload, the document is
+    /// handed over right after its download, and nobody read it yet.
     /// </remarks>
     public async Task<RetrievedWebPage> RetrieveAsync(
         Uri url,
@@ -124,7 +125,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
 
             // The server answered, but not with the page, e.g., because it is gone:
             if (exception.StatusCode is { } statusCode)
-                throw new WebPageHttpErrorException($"Loading the web page failed: {exception.Message}", statusCode, exception);
+                throw new WebPageHttpErrorException($"Loading the web page failed: {exception.Message}", statusCode, exception, (exception as HttpErrorResponseException)?.RetryAfter);
 
             // The server could not be reached, or it closed the connection before it answered:
             throw new WebPageUnreachableException($"Loading the web page failed: {exception.Message}", exception);
@@ -138,7 +139,11 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         }
 
         if (page.DocumentPath is { } downloadedPath && documentReader is not null && options.Documents is not null)
-            return await ReadDocumentAsync(documentReader, page, downloadedPath, options.Documents, options.TimeoutSeconds, requiredProviderConfidence, lastAddressIsNonPublic, token);
+        {
+            return options.Documents.OnlyDownload
+                ? HandOverDocument(page, downloadedPath, requiredProviderConfidence, lastAddressIsNonPublic)
+                : await ReadDocumentAsync(documentReader, page, downloadedPath, options.Documents, options.TimeoutSeconds, requiredProviderConfidence, lastAddressIsNonPublic, token);
+        }
 
         return new RetrievedWebPage
         {
@@ -146,6 +151,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
             ContentKind = contentKind,
             ExtractedPage = contentKind switch
             {
+                _ when options.OnlySource => DescribeDocument(page, string.Empty),
                 WebContentKind.TEXT_DOCUMENT => WebTextContentExtractor.Extract(page.Body, page.ContentType, page.FinalUrl),
                 _ => WebPageContentExtractor.Extract(ParseHtml(page.Body), page.FinalUrl),
             },
@@ -179,19 +185,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
         {
             Page = page,
             ContentKind = WebContentKind.DOCUMENT,
-            ExtractedPage = new ExtractedWebPage
-            {
-                Title = page.FileName ?? GetFileName(page.FinalUrl),
-                Description = string.Empty,
-                Authors = [],
-                PublishedTime = string.Empty,
-                ModifiedTime = string.Empty,
-                Language = string.Empty,
-                SiteName = string.Empty,
-                CanonicalUrl = null,
-                Markdown = extraction.Content.Replace("\r\n", "\n", StringComparison.Ordinal).Trim(),
-                Outline = [],
-            },
+            ExtractedPage = DescribeDocument(page, extraction.Content.Replace("\r\n", "\n", StringComparison.Ordinal).Trim()),
             RetrievedAtUtc = DateTimeOffset.UtcNow,
             RequiredProviderConfidence = requiredProviderConfidence,
             ReachedNonPublicAddress = reachedNonPublicAddress,
@@ -200,6 +194,38 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
             DocumentPath = documents.KeepFile ? path : null,
         };
     }
+
+    /// <summary>
+    /// Hands a downloaded document over without reading it.
+    /// </summary>
+    private static RetrievedWebPage HandOverDocument(HTMLParserWebPage page, string path, ConfidenceLevel requiredProviderConfidence, bool reachedNonPublicAddress) => new()
+    {
+        Page = page,
+        ContentKind = WebContentKind.DOCUMENT,
+        ExtractedPage = DescribeDocument(page, string.Empty),
+        RetrievedAtUtc = DateTimeOffset.UtcNow,
+        RequiredProviderConfidence = requiredProviderConfidence,
+        ReachedNonPublicAddress = reachedNonPublicAddress,
+        DocumentPath = path,
+    };
+
+    /// <summary>
+    /// What is known of a document: the name of its file and, once it was read, its text. The same goes for a page whose
+    /// content the caller reads itself, see WebPageRetrievalOptions.OnlySource.
+    /// </summary>
+    private static ExtractedWebPage DescribeDocument(HTMLParserWebPage page, string text) => new()
+    {
+        Title = page.FileName ?? GetFileName(page.FinalUrl),
+        Description = string.Empty,
+        Authors = [],
+        PublishedTime = string.Empty,
+        ModifiedTime = string.Empty,
+        Language = string.Empty,
+        SiteName = string.Empty,
+        CanonicalUrl = null,
+        Markdown = text,
+        Outline = [],
+    };
 
     private static string GetFileName(Uri url)
     {

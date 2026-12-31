@@ -1,4 +1,5 @@
 using AIStudio.Settings;
+using AIStudio.Tools;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Rust;
@@ -11,12 +12,15 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature.Arxiv;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.SearXNG;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.Staan;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.Tavily;
 using AIStudio.Tools.ToolCallingSystem.ToolSearch;
+using AIStudio.Tools.Web;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -39,6 +43,7 @@ internal static class ToolsOfTheApp
     {
         var retrievalService = new MailboxRetrievalService(settingsManager, null!, null!, NullLogger<MailboxRetrievalService>.Instance);
         var computationService = new MathComputationService(NullLogger<MathComputationService>.Instance);
+        var scholarlyDatabases = new ScholarlyDatabases([new ArxivDatabase(new WebPageRetrievalService(new HTMLParser()), NullLogger<ArxivDatabase>.Instance)]);
         return
         [
             new ReadWebPageTool(null!, null!, toolSettingsService, NullLogger<ReadWebPageTool>.Instance),
@@ -65,6 +70,8 @@ internal static class ToolsOfTheApp
             new CreateDocumentTool(null!, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, null!, NullLogger<CreateDocumentTool>.Instance),
             new CreateTableTool(settingsManager, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new DescribeDocumentTemplateTool(settingsManager, null!, NullLogger<DescribeDocumentTemplateTool>.Instance),
+            new SearchLiteratureTool(scholarlyDatabases, settingsManager, null!, NullLogger<SearchLiteratureTool>.Instance),
+            new ReadPaperTool(scholarlyDatabases, null!, settingsManager, toolSettingsService, null!, null!, null!, NullLogger<ReadPaperTool>.Instance),
             new SearchToolsTool(),
         ];
     }
@@ -72,5 +79,5 @@ internal static class ToolsOfTheApp
     /// <summary>
     /// The collections of the app, as Program.cs registers them.
     /// </summary>
-    public static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection(), new FileWritingToolCollection()];
+    public static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection(), new FileWritingToolCollection(), new ScientificLiteratureToolCollection()];
 }

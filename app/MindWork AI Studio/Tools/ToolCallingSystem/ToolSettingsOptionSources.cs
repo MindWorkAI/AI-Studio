@@ -2,6 +2,7 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -93,7 +94,12 @@ public static class ToolSettingsOptionSources
     /// </summary>
     public const string FILE_SEARCH_SCOPE = "file_search_scope";
 
-    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION or DOCUMENT_ACCESS or ATTACHED_DOCUMENTS or FILE_SEARCH_SCOPE;
+    /// <summary>
+    /// Whether the AI uses a database of scientific literature.
+    /// </summary>
+    public const string SCHOLARLY_DATABASE_USE = "scholarly_database_use";
+
+    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION or DOCUMENT_ACCESS or ATTACHED_DOCUMENTS or FILE_SEARCH_SCOPE or SCHOLARLY_DATABASE_USE;
 
     /// <summary>
     /// Resolves one option source to its current values and names.
@@ -152,6 +158,12 @@ public static class ToolSettingsOptionSources
         [
             new(nameof(FileSearchScope.FIXED_FOLDERS_AND_CHAT_FOLDERS), TB("Fixed folders and the folders chosen in the chat")),
             new(nameof(FileSearchScope.CHAT_FOLDERS_ONLY), TB("Only the folders chosen in the chat")),
+        ],
+
+        SCHOLARLY_DATABASE_USE =>
+        [
+            new(nameof(ScholarlyDatabaseUse.OFF), TB("Off: the AI does not use this database")),
+            new(nameof(ScholarlyDatabaseUse.ON), TB("On: the AI uses this database")),
         ],
 
         _ => [],

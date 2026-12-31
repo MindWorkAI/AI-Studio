@@ -234,6 +234,63 @@ public sealed class SourcePassageTests
         }
     }
 
+    [Test]
+    public void APassageOfAPaperNamesItsSectionInsteadOfItsLines()
+    {
+        var method = Passage("https://arxiv.org/abs/2401.01234v2", "The score is s.") with { Section = "2.1 Größen", StartLine = 8, EndLine = 9 };
+        var results = method with { Text = "It works.", Section = "3 Results", StartLine = 40, EndLine = null };
+        SourcePassage[] manySections = [method, results, results with { Section = "4 Discussion" }, results with { Section = "5 Conclusion" }];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(method.GetLocationLabel(), Is.EqualTo("2.1 Größen"), "Nobody sees the lines of a paper.");
+            Assert.That(new[] { results, method, method with { StartLine = 12, EndLine = 14 } }.GetLocationLabel(), Is.EqualTo("2.1 Größen · 3 Results"), "The sections follow the order of the paper, each named once.");
+            Assert.That(manySections.GetLocationLabel(), Is.Empty, "So many sections say less than the number of the passages.");
+        }
+    }
+
+    [Test]
+    public void ThePassagesOfAPaperNameTheFormTheAIRead()
+    {
+        const string ADDRESS = "https://arxiv.org/abs/2401.01234v2";
+        var found = Passage(ADDRESS, "The abstract.");
+        var section = Passage(ADDRESS, "The score is s.") with { Section = "2.1 Größen", StartLine = 8, PaperForm = PaperForm.WEB_VERSION };
+        var page = Passage(ADDRESS, "The score is s, on paper.") with { PageNumber = 4, EndPageNumber = 6, PaperForm = PaperForm.PDF_FILE };
+        var preface = Passage(ADDRESS, "We thank everybody.") with { PaperForm = PaperForm.WEB_VERSION };
+        var withoutAForm = page with { PaperForm = PaperForm.NONE };
+        SourcePassage[] manySections = [found, ..Enumerable.Range(1, 5).Select(number => section with { Section = $"{number} Größen", StartLine = number })];
+        IList<Source> sources = [new("Reading Before Answering", ADDRESS, SourceOrigin.TOOL)];
+        sources.NamePassagesInTitles([section]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(section.GetLocationLabel(), Does.EndWith("2.1 Größen").And.Not.EqualTo("2.1 Größen"));
+            Assert.That(page.GetLocationLabel(), Does.Contain("4–6").And.Not.EqualTo(withoutAForm.GetLocationLabel()));
+            Assert.That(preface.GetLocationLabel(), Is.Not.Empty, "The form is known, although the place is not.");
+            Assert.That(manySections.GetLocationLabel(), Does.Contain("5").And.Not.Contain("Größen"), "So many sections are counted, without the abstract.");
+            Assert.That(new[] { page, found, section }.GetLocationLabel(), Is.EqualTo($"{section.GetLocationLabel()}; {page.GetLocationLabel()}"));
+            Assert.That(sources[0].Title, Is.EqualTo($"Handbooks ({section.GetLocationLabel()})"));
+        }
+    }
+
+    [Test]
+    public void OnlyAPassageWithASectionStoresOne()
+    {
+        var passage = Passage(HANDBOOK_URL, "The mixing console.");
+        var stored = JsonSerializer.Serialize(passage, WorkspaceBehaviour.JSON_OPTIONS);
+        var storedWithSection = JsonSerializer.Serialize(passage with { Section = "2.1 Größen", PaperForm = PaperForm.PDF_FILE }, WorkspaceBehaviour.JSON_OPTIONS);
+        var storedByANewerVersion = storedWithSection.Replace(nameof(PaperForm.PDF_FILE), "AUDIO_VERSION");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stored, Does.Not.Contain(nameof(SourcePassage.Section)), "Every other chat stays as it was.");
+            Assert.That(stored, Does.Not.Contain(nameof(SourcePassage.PaperForm)));
+            Assert.That(JsonSerializer.Deserialize<SourcePassage>(storedWithSection, WorkspaceBehaviour.JSON_OPTIONS)!.Section, Is.EqualTo("2.1 Größen"));
+            Assert.That(JsonSerializer.Deserialize<SourcePassage>(storedWithSection, WorkspaceBehaviour.JSON_OPTIONS)!.PaperForm, Is.EqualTo(PaperForm.PDF_FILE));
+            Assert.That(JsonSerializer.Deserialize<SourcePassage>(storedByANewerVersion, WorkspaceBehaviour.JSON_OPTIONS)!.PaperForm, Is.EqualTo(PaperForm.NONE));
+        }
+    }
+
     /// <remarks>
     /// Rows start anew in every sheet, so each sheet is named with its rows. The AI receives the
     /// passages in any order; the sheets follow the order of the document, which is the order of

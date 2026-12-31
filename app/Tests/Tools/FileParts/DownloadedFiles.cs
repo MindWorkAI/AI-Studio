@@ -28,32 +28,37 @@ internal sealed class DownloadedFiles : IDisposable
     private static readonly Model CHAT_MODEL = new("model-of-a-test", "Model of a test");
 
     private readonly string testRoot = Directory.CreateTempSubdirectory("ai-studio-downloaded-files-").FullName;
-    private readonly RustService rustService;
-    private readonly SettingsManager settingsManager;
-    private readonly PromptInjectionGuardService guardService;
     private readonly PromptInjectionAlertCollector alerts;
     private readonly ServiceProvider serviceProvider;
     private readonly IServiceProvider previousServiceProvider = Program.SERVICE_PROVIDER;
 
     public DownloadedFiles()
     {
-        this.rustService = new RustService(this.Runtime);
-        this.settingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, this.rustService);
-        this.guardService = new PromptInjectionGuardService(this.rustService, this.settingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
-        this.serviceProvider = new ServiceCollection().AddSingleton(this.guardService).BuildServiceProvider();
+        this.RustService = new RustService(this.Runtime);
+        this.SettingsManager = new SettingsManager(NullLogger<SettingsManager>.Instance, this.RustService);
+        this.GuardService = new PromptInjectionGuardService(this.RustService, this.SettingsManager, NullLogger<PromptInjectionGuardService>.Instance, NullLoggerFactory.Instance);
+        this.serviceProvider = new ServiceCollection().AddSingleton(this.GuardService).BuildServiceProvider();
         Program.SERVICE_PROVIDER = this.serviceProvider;
 
-        var tokenCounter = new ConversationTokenCounter(this.rustService, new DatabaseClientProvider(this.rustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
-        var contextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
+        var tokenCounter = new ConversationTokenCounter(this.RustService, new DatabaseClientProvider(this.RustService, NullLoggerFactory.Instance), NullLogger<ConversationTokenCounter>.Instance);
+        this.ContextWindowRoom = new ContextWindowRoom(tokenCounter, NullLogger<ContextWindowRoom>.Instance);
 
         this.Address = $"https://example.org/{Guid.NewGuid():N}/Übersicht-日本.pdf";
         this.alerts = new PromptInjectionAlertCollector(this.Address);
         this.alerts.Register();
-        this.Reader = new FilePartReader(this.rustService, contextWindowRoom, NullLogger.Instance);
-        this.Searcher = new FilePhraseSearcher(this.rustService, contextWindowRoom, NullLogger.Instance);
+        this.Reader = new FilePartReader(this.RustService, this.ContextWindowRoom, NullLogger.Instance);
+        this.Searcher = new FilePhraseSearcher(this.RustService, this.ContextWindowRoom, NullLogger.Instance);
     }
 
     public FakeRuntime Runtime { get; } = new(SUSPICIOUS_PASSAGE);
+
+    public RustService RustService { get; }
+
+    public SettingsManager SettingsManager { get; }
+
+    public PromptInjectionGuardService GuardService { get; }
+
+    public ContextWindowRoom ContextWindowRoom { get; }
 
     /// <summary>
     /// The web address the file came from.
@@ -84,7 +89,7 @@ internal sealed class DownloadedFiles : IDisposable
     /// <summary>
     /// Begins the action of a call, which reports what was removed once it ends.
     /// </summary>
-    public PromptInjectionReportingScope BeginCall() => this.guardService.BeginAction();
+    public PromptInjectionReportingScope BeginCall() => this.GuardService.BeginAction();
 
     /// <summary>
     /// The context of a call for a model whose tokens can be counted, or for one whose tokens nobody counts.
@@ -96,7 +101,7 @@ internal sealed class DownloadedFiles : IDisposable
         ChatThread = new ChatThread(),
         Provider = new NoProvider(),
         ProviderSettings = canCountTokens ? AIStudio.Settings.Provider.NONE with { UsedLLMProvider = LLMProviders.SELF_HOSTED, IsSelfHosted = true, Model = CHAT_MODEL } : AIStudio.Settings.Provider.NONE,
-        SettingsManager = this.settingsManager,
+        SettingsManager = this.SettingsManager,
         SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal)
     };
 
@@ -105,7 +110,7 @@ internal sealed class DownloadedFiles : IDisposable
         this.alerts.Unregister();
         Program.SERVICE_PROVIDER = this.previousServiceProvider;
         this.serviceProvider.Dispose();
-        this.rustService.Dispose();
+        this.RustService.Dispose();
         this.Runtime.Dispose();
         Directory.Delete(this.testRoot, true);
     }

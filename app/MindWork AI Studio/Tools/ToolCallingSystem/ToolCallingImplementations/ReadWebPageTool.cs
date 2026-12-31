@@ -7,6 +7,7 @@ using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
@@ -19,7 +20,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 /// <param name="toolSettingsService">Reads the settings of this tool and of Search Confluence.</param>
 /// <param name="logger">The logger.</param>
 /// <param name="documentAttacher">Keeps a document the model read whole in its chat, or null where none is kept, such as in a test.</param>
-public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalService, PromptInjectionGuardService promptInjectionGuardService, ToolSettingsService toolSettingsService, ILogger<ReadWebPageTool> logger, WebDocumentAttacher? documentAttacher = null) : IToolImplementation
+/// <param name="scholarlyDatabases">Know the addresses of the papers which Read Paper reads instead, or null where no such tool exists, such as in a test.</param>
+internal sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalService, PromptInjectionGuardService promptInjectionGuardService, ToolSettingsService toolSettingsService, ILogger<ReadWebPageTool> logger, WebDocumentAttacher? documentAttacher = null, ScholarlyDatabases? scholarlyDatabases = null) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ReadWebPageTool).Namespace, nameof(ReadWebPageTool));
 
@@ -116,6 +118,17 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         var maxDocumentMegabytes = Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(settingsValues, MAX_DOCUMENT_MEGABYTES_SETTING) ?? DEFAULT_MAX_DOCUMENT_MEGABYTES, MAX_DOCUMENT_MEGABYTES);
         return new(ReadDocumentAccess(settingsValues.GetValueOrDefault(DOCUMENT_ACCESS_SETTING)), maxDocumentMegabytes * 1024L * 1024L);
     }
+
+    /// <summary>
+    /// Reads from the stored settings of this tool whether and how large documents may be read, for another tool which reads
+    /// documents from an address of its own.
+    /// </summary>
+    /// <remarks>
+    /// Applies whether or not this tool is switched on. The other tool decides from where it reads, so of the access, only OFF
+    /// means something to it: that no documents are wanted at all.
+    /// </remarks>
+    /// <param name="toolSettingsService">Reads the stored settings.</param>
+    internal static async Task<WebDocumentSettings> ReadStoredDocumentSettingsAsync(ToolSettingsService toolSettingsService) => ReadDocumentSettings(await toolSettingsService.GetSettingsAsync(CreateDefinition()));
 
     private static ToolDefinition CreateDefinition() => new()
     {
@@ -688,12 +701,37 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default)
     {
         var url = ReadUrl(arguments);
+        await this.RefusePaperAsync(url, context.OfferedToolDefinitions);
         _ = await this.CheckAddressAsync(url, context.SettingsValues, context.ChatThread);
         return new ToolCallDescription(
         [
             new(TB("The AI wants to read the web page '{0}'."), [ToolCallValue.OfAddress(url.OriginalString)]),
             new(TB("To do so, AI Studio contacts the server '{0}'."), [ToolCallValue.Of(url.IdnHost)])
         ]);
+    }
+
+    /// <summary>
+    /// Refuses the address of a scientific paper when the request offers Read Paper, which reads it.
+    /// </summary>
+    /// <remarks>
+    /// Read Paper keeps each paper, so that nobody loads it twice, reads only the part which a question needs, and asks a
+    /// database no more often than the database allows. Read here, a paper would be loaded anew by every chat, and many of
+    /// them within a minute may get the computer, or a whole organization, banned from the database.<br/><br/>
+    /// Without Read Paper, or with the database switched off, a paper is a page like any other.
+    /// </remarks>
+    /// <param name="url">The address the model asked for.</param>
+    /// <param name="offeredToolDefinitions">The tools of the request.</param>
+    /// <exception cref="ToolExecutionBlockedException">The address is that of such a paper.</exception>
+    private async Task RefusePaperAsync(Uri url, IReadOnlyList<ToolDefinition> offeredToolDefinitions)
+    {
+        if (offeredToolDefinitions.FirstOrDefault(definition => definition.Id is ToolSelectionRules.READ_PAPER_TOOL_ID) is not { } readPaper)
+            return;
+
+        if (scholarlyDatabases?.FindPaper(url.OriginalString) is not { } paper || !ScholarlyDatabases.IsEnabled(paper.Provider, await toolSettingsService.GetSettingsAsync(readPaper)))
+            return;
+
+        logger.LogInformation("Refused a web page because it is a scientific paper, which another tool reads. Database={Database}", paper.Provider.Name);
+        throw new ToolExecutionBlockedException(string.Format(TB("The address leads to a scientific paper from {0}. The tool Read Paper, {1}, reads such papers, so AI Studio did not load it as a web page."), paper.Provider.Name, ToolSelectionRules.READ_PAPER_TOOL_ID));
     }
 
     /// <summary>
@@ -744,6 +782,7 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var url = ReadUrl(arguments);
+        await this.RefusePaperAsync(url, context.OfferedToolDefinitions);
         var permission = await this.CheckAddressAsync(url, context.SettingsValues, context.ChatThread);
 
         //

@@ -79,7 +79,7 @@ public sealed class WebDocumentRetrievalTests
 
     private static LoopbackDocument Pdf(string text, string? fileName = null) => new("application/pdf", Encoding.UTF8.GetBytes(text), fileName);
 
-    private static WebPageRetrievalOptions Options(Func<Uri, bool, bool>? isAllowed = null, long maxBytes = 1024 * 1024, int maxCharacters = 10_000, int timeoutSeconds = 10, bool keepFile = false, bool waitWhileDataArrives = false) => new()
+    private static WebPageRetrievalOptions Options(Func<Uri, bool, bool>? isAllowed = null, long maxBytes = 1024 * 1024, int maxCharacters = 10_000, int timeoutSeconds = 10, bool keepFile = false, bool waitWhileDataArrives = false, bool onlyDownload = false) => new()
     {
         TimeoutSeconds = timeoutSeconds,
         TargetChosenByUser = true,
@@ -89,6 +89,7 @@ public sealed class WebDocumentRetrievalTests
             MaxBytes = maxBytes,
             MaxCharacters = maxCharacters,
             KeepFile = keepFile,
+            OnlyDownload = onlyDownload,
             WaitWhileDataArrives = waitWhileDataArrives,
         },
     };
@@ -404,6 +405,64 @@ public sealed class WebDocumentRetrievalTests
         await Assert.ThrowsAsync<WebPageTimeoutException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(timeoutSeconds: 1, keepFile: true)));
 
         Assert.That(this.LeftAFileBehind(), Is.False, "Only a document which was read is handed over; nobody else would delete the file.");
+    }
+
+    [Test]
+    public async Task ADocumentWhichIsOnlyDownloadedIsHandedOverUnread()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(DOCUMENT_TEXT));
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/document"), Options(onlyDownload: true, maxCharacters: 0));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.DOCUMENT));
+            Assert.That(retrieved.DocumentPath, Is.Not.Null);
+            Assert.That(await File.ReadAllTextAsync(retrieved.DocumentPath!), Is.EqualTo(DOCUMENT_TEXT), "The caller gets the file as the server sent it.");
+            Assert.That(retrieved.ExtractedPage.Markdown, Is.Empty);
+            Assert.That(this.runtime.ReadFiles, Is.Empty, "Reading the text here would do the work of the caller twice.");
+        }
+    }
+
+    [Test]
+    public async Task APageOfWhichOnlyTheSourceIsWantedComesAsItsServerSentIt()
+    {
+        using var server = new LoopbackWebServer();
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/page"), new() { TimeoutSeconds = 10, TargetChosenByUser = true, OnlySource = true });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.HTML_PAGE));
+            Assert.That(retrieved.Page.Body, Does.Contain("<main><p>The travel policy of the intranet.</p></main>"));
+            Assert.That(retrieved.ExtractedPage.Markdown, Is.Empty, "The caller knows the page better.");
+        }
+    }
+
+    [Test]
+    public async Task APageBeyondTheLimitIsToldApartFromAServerOutOfReach()
+    {
+        using var tooLarge = new LoopbackWebServer(document: new("text/html", new byte[5 * 1024 * 1024 + 1]));
+        using var broken = new LoopbackWebServer();
+
+        var failure = await Assert.ThrowsAsync<WebPageUnreachableException>(() => this.service.RetrieveAsync(tooLarge.Address("/document"), Options()));
+        var otherFailure = await Assert.ThrowsAsync<WebPageUnreachableException>(() => this.service.RetrieveAsync(broken.Address("/hangup"), Options()));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failure!.IsTooLarge, Is.True);
+            Assert.That(otherFailure!.IsTooLarge, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task ADownloadWhichFailsLeavesNoFileBehind()
+    {
+        using var server = new LoopbackWebServer(document: Pdf(new string('x', 2048)));
+
+        await Assert.ThrowsAsync<WebDocumentUnreadableException>(() => this.service.RetrieveAsync(server.Address("/document"), Options(maxBytes: 1024, onlyDownload: true)));
+
+        Assert.That(this.LeftAFileBehind(), Is.False);
     }
 
     [Test]

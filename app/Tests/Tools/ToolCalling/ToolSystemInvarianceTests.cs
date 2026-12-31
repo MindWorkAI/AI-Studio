@@ -107,7 +107,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(definitions.Select(definition => definition.Id), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, ToolSelectionRules.RENDER_CHART_TOOL_ID, ToolSelectionRules.WEB_SEARCH_TOOL_ID }), "Each rule costs context in every request which searches its tools.");
+            Assert.That(definitions.Select(definition => definition.Id), Is.EquivalentTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, ToolSelectionRules.READ_PAPER_TOOL_ID, ToolSelectionRules.RENDER_CHART_TOOL_ID, ToolSelectionRules.SEARCH_LITERATURE_TOOL_ID, ToolSelectionRules.WEB_SEARCH_TOOL_ID }), "Each rule costs context in every request which searches its tools.");
             Assert.That(definitions.Where(definition => !definition.SystemPromptInstructions.StartsWith(definition.RuleBeforeLoading, StringComparison.Ordinal)).Select(definition => definition.Id), Is.Empty, "The model must not read two versions of one rule.");
         }
     }
@@ -286,6 +286,7 @@ public sealed class ToolSystemInvarianceTests : ToolRegistryTestBase
         var enabledPreviewFeatures = this.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures;
         enabledPreviewFeatures.Add(PreviewFeatures.PRE_RAG_2024);
         enabledPreviewFeatures.Add(PreviewFeatures.PRE_MAILBOXES_2026);
+        enabledPreviewFeatures.Add(PreviewFeatures.PRE_SCIENTIFIC_LITERATURE_2027);
 
         //
         // The runtime of the test answers every question about a secret with "not found", as for

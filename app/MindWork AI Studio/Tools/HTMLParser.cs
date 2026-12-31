@@ -113,7 +113,7 @@ public sealed class HTMLParser
             {
                 var statusCode = (int)response.StatusCode;
                 var reasonPhrase = string.IsNullOrWhiteSpace(response.ReasonPhrase) ? "Unknown" : response.ReasonPhrase;
-                throw new HttpRequestException($"The server returned HTTP {statusCode} ({reasonPhrase}) for '{currentUrl}'.", null, response.StatusCode);
+                throw new HttpErrorResponseException($"The server returned HTTP {statusCode} ({reasonPhrase}) for '{currentUrl}'.", response.StatusCode, response.Headers.RetryAfter);
             }
 
             var mediaType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;

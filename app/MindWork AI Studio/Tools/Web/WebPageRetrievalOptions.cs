@@ -53,6 +53,15 @@ public sealed class WebPageRetrievalOptions
     public Func<Uri, ConfidenceLevel, Task>? OnPrivateHostProviderBlockAsync { get; init; }
 
     /// <summary>
+    /// Whether a page comes as its server sent it, see HTMLParserWebPage.Body, without its content being extracted.
+    /// </summary>
+    /// <remarks>
+    /// For a caller which knows how the pages of a site are built and reads them itself. Extracting the content of a long
+    /// page takes a while, which would be spent twice otherwise.
+    /// </remarks>
+    public bool OnlySource { get; init; }
+
+    /// <summary>
     /// Whether and from where documents such as PDFs are read, or null to refuse them all, as
     /// before documents could be read at all.
     /// </summary>
