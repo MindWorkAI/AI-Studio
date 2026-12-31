@@ -507,7 +507,8 @@ public sealed class ToolRegistry
     /// everywhere without a check of its own.<br/><br/>
     /// A collection is switched off by its ID or by the ID of any of its tools. A single tool of a
     /// collection cannot be switched off: the others would stop making sense, and an administrator
-    /// who names one tool would rather lose the collection than keep the tool.
+    /// who names one tool would rather lose the collection than keep the tool. An organization also
+    /// switches a collection off with another one, see ToolSelectionRules.COLLECTIONS_SWITCHED_OFF_ALONG.
     /// </remarks>
     /// <param name="toolOrCollectionId">The ID of a tool, or of a collection.</param>
     /// <returns>True when the tool may be used.</returns>
@@ -564,14 +565,29 @@ public sealed class ToolRegistry
         if (!this.settingsManager.AreToolsEnabled())
             return ToolOfferBlockReason.TOOLS_SWITCHED_OFF;
 
-        var settingsIds = snapshot.GetSettingsIds(snapshot.GetCollectionId(toolOrCollectionId));
-        if (settingsIds.Any(this.settingsManager.ConfigurationData.Tools.DisabledToolIds.Contains))
+        if (this.IsSwitchedOffByOrganization(snapshot, snapshot.GetCollectionId(toolOrCollectionId)))
             return ToolOfferBlockReason.TOOL_SWITCHED_OFF;
 
-        if (settingsIds.Any(this.settingsManager.ConfigurationData.Tools.UserDisabledToolIds.Contains))
-            return ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER;
+        return this.IsSwitchedOffByUser(snapshot, toolOrCollectionId) ? ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER : ToolOfferBlockReason.NONE;
+    }
 
-        return ToolOfferBlockReason.NONE;
+    /// <summary>
+    /// Whether the organization switched a collection off, by naming it or the one it goes along with.
+    /// </summary>
+    /// <remarks>
+    /// Only the organization switches a collection off along with another one. The user switches off what they never
+    /// need, each collection with its own switch in the tool settings.
+    /// </remarks>
+    /// <param name="snapshot">The state of the registry which knows the tools of the collections.</param>
+    /// <param name="collectionId">The ID of the collection.</param>
+    /// <returns>True when nobody may use the collection.</returns>
+    private bool IsSwitchedOffByOrganization(ToolRegistrySnapshot snapshot, string collectionId)
+    {
+        var disabledIds = this.settingsManager.ConfigurationData.Tools.DisabledToolIds;
+        if (snapshot.GetSettingsIds(collectionId).Any(disabledIds.Contains))
+            return true;
+
+        return ToolSelectionRules.COLLECTIONS_SWITCHED_OFF_ALONG.TryGetValue(collectionId, out var otherCollectionId) && snapshot.GetSettingsIds(otherCollectionId).Any(disabledIds.Contains);
     }
 
     /// <summary>

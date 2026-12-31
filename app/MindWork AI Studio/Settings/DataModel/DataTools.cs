@@ -94,7 +94,8 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
     /// The IDs are those of tool collections. A tool outside of a declared collection forms one of
     /// its own under its own ID, which is why the names of this and the other settings still speak
     /// of tools. The ID of a tool inside a declared collection stands for its whole collection, see
-    /// ToolRegistry.GetCollectionId.
+    /// ToolRegistry.GetCollectionId. Naming the mailboxes also switches off changing them, see
+    /// ToolSelectionRules.COLLECTIONS_SWITCHED_OFF_ALONG.
     /// </remarks>
     public HashSet<string> DisabledToolIds { get; set; } = ManagedConfiguration.Register(
         configSelection,

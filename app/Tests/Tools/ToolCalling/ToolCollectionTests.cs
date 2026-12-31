@@ -1,4 +1,5 @@
 using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
@@ -157,6 +158,62 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
             Assert.That(runnableTools, Is.Empty, "An administrator who names one tool would rather lose the collection than keep the others.");
             Assert.That(registry.IsToolActive(COLLECTION_ID), Is.False);
         }
+    }
+
+    [TestCase(ToolSelectionRules.MAILBOXES_COLLECTION_ID)]
+    [TestCase(ToolSelectionRules.SEARCH_MAILS_TOOL_ID)]
+    public async Task AnOrganizationWhichSwitchesOffTheMailboxesAlsoSwitchesOffChangingThem(string disabledId)
+    {
+        var registry = this.CreateMailboxRegistry();
+        this.SettingsManager.ConfigurationData.Tools.DisabledToolIds.Add(disabledId);
+
+        var reason = await registry.GetOfferBlockReasonAsync(ToolSelectionRules.MOVE_MAILS_TOOL_ID, ToolCapableProvider(), AIStudio.Tools.Components.CHAT);
+        var runnableTools = await registry.GetRunnableToolsAsync(this.ContextFor(ToolCapableProvider()), [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID], mayRunTools: true);
+        var counted = registry.FilterToolIdsForProvider(ToolCapableProvider(), [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID], OutboundDataRestriction.UNRESTRICTED);
+        var catalog = await registry.GetCatalogAsync(AIStudio.Tools.Components.CHAT);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reason, Is.EqualTo(ToolOfferBlockReason.TOOL_SWITCHED_OFF), "A model which may not search the mailboxes could still move all mails which meet a condition.");
+            Assert.That(runnableTools, Is.Empty);
+            Assert.That(counted, Is.Empty);
+            Assert.That(catalog.Select(item => item.SwitchOffReason), Is.All.EqualTo(ToolOfferBlockReason.TOOL_SWITCHED_OFF), "Both entries are shown locked, so the user learns why they do not work.");
+        }
+    }
+
+    [Test]
+    public void AnOrganizationMayLetTheAIReadMailsWithoutChangingThem()
+    {
+        var registry = this.CreateMailboxRegistry();
+        this.SettingsManager.ConfigurationData.Tools.DisabledToolIds.Add(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.IsToolActive(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), Is.False);
+            Assert.That(registry.IsToolActive(ToolSelectionRules.MAILBOXES_COLLECTION_ID), Is.True);
+        }
+    }
+
+    [Test]
+    public void TheUserSwitchesEachOfTheMailboxCollectionsOnItsOwn()
+    {
+        var registry = this.CreateMailboxRegistry();
+        registry.SetSwitchedOffByUser(ToolSelectionRules.MAILBOXES_COLLECTION_ID, true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.IsToolActive(ToolSelectionRules.MAILBOXES_COLLECTION_ID), Is.False);
+            Assert.That(registry.IsToolActive(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), Is.True, "Its own switch in the tool settings would do nothing otherwise.");
+        }
+    }
+
+    [Test]
+    public void SwitchingOffACompanionLeavesTheOtherToolsOn()
+    {
+        var registry = this.CreateRegistry([new MathematicsToolCollection()], new TestTool(Definition(ToolSelectionRules.CREATE_TABLE_TOOL_ID)), new TestTool(Definition(ToolSelectionRules.CALCULATE_TOOL_ID)));
+        this.SettingsManager.ConfigurationData.Tools.DisabledToolIds.Add(ToolSelectionRules.MATHEMATICS_COLLECTION_ID);
+
+        Assert.That(registry.IsToolActive(ToolSelectionRules.CREATE_TABLE_TOOL_ID), Is.True, "A table still gets its numbers from formulas, and no access of the AI depends on it.");
     }
 
     [Test]
@@ -355,4 +412,15 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         [new TestCollection(COLLECTION_ID, collectionConfidence, SEARCH_TOOL_ID, READ_TOOL_ID)],
         new TestTool(Definition(SEARCH_TOOL_ID, ConfidenceLevel.HIGH)),
         new TestTool(Definition(READ_TOOL_ID)));
+
+    /// <summary>
+    /// The tools which read mailboxes and those which change them, in the collections of the app.
+    /// </summary>
+    private ToolRegistry CreateMailboxRegistry() => this.CreateRegistry(
+        [new MailboxToolCollection(), new MailboxChangeToolCollection()],
+        new TestTool(Definition(ToolSelectionRules.SEARCH_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.READ_MAIL_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.COUNT_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.MARK_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.MOVE_MAILS_TOOL_ID)));
 }

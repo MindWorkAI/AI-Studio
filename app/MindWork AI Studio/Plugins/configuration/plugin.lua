@@ -2112,8 +2112,8 @@ CONFIG["SETTINGS"] = {}
 -- the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)
 -- Some tools bring others along wherever somebody selects them: search_confluence brings
 -- read_web_page, which opens the pages found, create_table brings mathematics, which computes the
--- numbers of a table, and mailbox_changes brings mailboxes, which finds the mails to change. They
--- work without them as well, e.g., when you disable mathematics.
+-- numbers of a table, and mailbox_changes brings mailboxes, which finds the mails to change. The
+-- first two work without them as well, e.g., when you disable mathematics.
 
 -- Disable individual tools or tool collections by their stable ID. The default is an empty set.
 -- Unknown IDs are safely ignored and can be deployed before a future tool is installed.
@@ -2137,7 +2137,8 @@ CONFIG["SETTINGS"] = {}
 -- Nobody selects it either: it offers itself under the same conditions as read_result. Disabling it
 -- changes nothing about the results below the answers which calculated them.
 -- Disable mailbox_changes when the AI may read the mailboxes of your users, but must not mark or
--- move any mails there. Naming mailboxes alone does not switch it off.
+-- move any mails there. Disabling mailboxes keeps the AI out of them altogether and disables
+-- mailbox_changes along with it.
 -- Disable both create_files and create_table when the AI must not write any files onto the computers
 -- of your users. They can still export answers themselves.
 -- Users can switch off further tools themselves in the tool settings, e.g., one they never need.

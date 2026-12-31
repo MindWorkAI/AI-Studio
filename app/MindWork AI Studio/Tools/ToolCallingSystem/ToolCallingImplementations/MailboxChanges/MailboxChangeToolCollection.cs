@@ -9,8 +9,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxCha
 /// <remarks>
 /// They are a collection of their own, since letting an AI read mails does not mean letting it change them. So the
 /// mailbox collection never brings this one along. The other way round it does, because without a search, the model
-/// knows no mail it could change, see ToolSelectionRules.COMPANION_TOOL_IDS. Only the mailboxes which the provider may
-/// read can be changed, so the collection needs the same level, see MailboxToolCollection.
+/// knows no mail it could change, see ToolSelectionRules.COMPANION_TOOL_IDS. An organization which switches the mailbox
+/// collection off switches this one off as well, see ToolSelectionRules.COLLECTIONS_SWITCHED_OFF_ALONG. Only the mailboxes
+/// which the provider may read can be changed, so the collection needs the same level, see MailboxToolCollection.
 /// </remarks>
 public sealed class MailboxChangeToolCollection : IToolCollection
 {
