@@ -12720,6 +12720,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T2556408625"] = "Die {0} Tex
 -- Show the passage the AI received from this source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T3350418006"] = "Die Textstelle anzeigen, die die KI aus dieser Quelle erhalten hat"
 
+-- Stored results ({0})
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTEXPORTMENUS::T848654721"] = "Gespeicherte Ergebnisse ({0})"
+
 -- Go to row
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T1056387796"] = "Zu Zeile gehen"
 
@@ -12743,6 +12746,15 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T543109786"] = "Zu Spa
 
 -- Show the next rows
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T555667933"] = "Nächste Zeilen anzeigen"
+
+-- Show this result
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTSLIST::T1413606249"] = "Dieses Ergebnis anzeigen"
+
+-- Stored results
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTSLIST::T1987879408"] = "Gespeicherte Ergebnisse"
+
+-- Export this result
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTSLIST::T2751983038"] = "Dieses Ergebnis exportieren"
 
 -- The AI received a summary of this result and can look up its values.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTVIEWER::T1569004999"] = "Die KI hat eine Zusammenfassung dieses Ergebnisses erhalten und kann seine Werte nachschlagen."
@@ -22719,11 +22731,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXT
 -- Stored result {0}: {1} × {2} matrix
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T2132880628"] = "Gespeichertes Ergebnis {0}: {1} × {2}-Matrix"
 
+-- {0}: table with {1} rows and {2} columns
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3165822971"] = "{0}: Tabelle mit {1} Zeilen und {2} Spalten"
+
 -- Stored result {0}: vector with {1} entries
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3357038567"] = "Gespeichertes Ergebnis {0}: Vektor mit {1} Einträgen"
 
+-- {0}: vector with {1} entries
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3681610739"] = "{0}: Vektor mit {1} Einträgen"
+
 -- Stored result {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T4009985741"] = "Gespeichertes Ergebnis {0}"
+
+-- {0}: {1} × {2} matrix
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T834521704"] = "{0}: {1} × {2}-Matrix"
 
 -- The export failed. Please check that the file is not open in another program and that there is enough free space on the disk.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T1139218919"] = "Der Export ist fehlgeschlagen. Bitte stellen Sie sicher, dass die Datei nicht in einem anderen Programm geöffnet ist und auf dem Datenträger genügend Speicherplatz verfügbar ist."
@@ -22739,12 +22760,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T23768
 
 -- This result has more rows or columns than an Excel file can hold.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T488462760"] = "Dieses Ergebnis enthält mehr Zeilen oder Spalten, als in eine Excel-Datei passen."
-
--- Decimal numbers
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T729306898"] = "Dezimalzahlen"
-
--- Exact values
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T805316738"] = "Exakte Werte"
 
 -- {0} (imaginary part)
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTROWS::T1514627578"] = "{0} (Imaginärteil)"
@@ -22793,6 +22808,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::
 
 -- The values were computed numerically. Each of them is off by at most {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T443304669"] = "Die Werte wurden numerisch berechnet. Jeder Wert weicht um höchstens {0} ab."
+
+-- Decimal numbers
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTWRITER::T729306898"] = "Dezimalzahlen"
+
+-- Exact values
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTWRITER::T805316738"] = "Exakte Werte"
 
 -- Unexpected error: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CHATARCHIVE::CHATARCHIVEIMPORTER::T2350673880"] = "Unerwarteter Fehler: {0}"
@@ -28014,6 +28035,21 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to find the entries of the stored result '{0}' which are greater than '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T500827107"] = "Die KI möchte im gespeicherten Ergebnis „{0}“ die Einträge finden, die größer als „{1}“ sind."
 
+-- Show Stored Result
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T1856065384"] = "Gespeichertes Ergebnis anzeigen"
+
+-- Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722"] = "Ermöglicht der KI, Ihnen umfangreiche Berechnungsergebnisse, die AI Studio zusammen mit Ihrem Chat speichert, erneut anzuzeigen. Diese erscheinen dann unter der neuen Antwort und können dort geöffnet und exportiert werden."
+
+-- Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722::INFORMAL"] = "Ermöglicht der KI, dir umfangreiche Berechnungsergebnisse, die AI Studio zusammen mit deinem Chat speichert, erneut anzuzeigen. Diese erscheinen dann unter der neuen Antwort und können dort geöffnet und exportiert werden."
+
+-- The AI wants to show these stored results below its answer: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2714125302"] = "Die KI möchte die folgenden gespeicherten Ergebnisse unter ihrer Antwort anzeigen: {0}."
+
+-- The AI wants to show the stored result '{0}' below its answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T3563192769"] = "Die KI möchte das gespeicherte Ergebnis „{0}“ unter ihrer Antwort anzeigen."
+
 -- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt."
 
@@ -28832,6 +28868,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Create & Export Files
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCOLLECTION::T3755352104"] = "Dateien erstellen & exportieren"
+
+-- The number of rows of this result is {0}, and the number of its columns is {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::STOREDRESULTTABLES::T3245556813"] = "Dieses Ergebnis umfasst {0} Zeilen und {1} Spalten."
+
+-- The file will hold the stored result '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::STOREDRESULTTABLES::T3373189128"] = "Die Datei wird das gespeicherte Ergebnis „{0}“ enthalten."
 
 -- Lets the AI save a text as a file on your computer, e.g., source code, Markdown, or LaTeX. You confirm every new file and, each time, every change to an existing one.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::WRITEFILETOOL::T2097229166"] = "Ermöglicht der KI, einen Text als Datei auf Ihrem Rechner zu speichern, z. B. Quellcode, Markdown oder LaTeX. Sie bestätigen jede neue Datei und jedes Mal auch jede Änderung an einer vorhandenen Datei."

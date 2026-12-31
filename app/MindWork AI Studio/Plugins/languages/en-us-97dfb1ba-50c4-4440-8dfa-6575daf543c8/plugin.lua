@@ -12720,6 +12720,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T2556408625"] = "Show the {0
 -- Show the passage the AI received from this source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T3350418006"] = "Show the passage the AI received from this source"
 
+-- Stored results ({0})
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTEXPORTMENUS::T848654721"] = "Stored results ({0})"
+
 -- Go to row
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T1056387796"] = "Go to row"
 
@@ -12743,6 +12746,15 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T543109786"] = "Go to 
 
 -- Show the next rows
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T555667933"] = "Show the next rows"
+
+-- Show this result
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTSLIST::T1413606249"] = "Show this result"
+
+-- Stored results
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTSLIST::T1987879408"] = "Stored results"
+
+-- Export this result
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTSLIST::T2751983038"] = "Export this result"
 
 -- The AI received a summary of this result and can look up its values.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTVIEWER::T1569004999"] = "The AI received a summary of this result and can look up its values."
@@ -22719,11 +22731,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXT
 -- Stored result {0}: {1} × {2} matrix
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T2132880628"] = "Stored result {0}: {1} × {2} matrix"
 
+-- {0}: table with {1} rows and {2} columns
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3165822971"] = "{0}: table with {1} rows and {2} columns"
+
 -- Stored result {0}: vector with {1} entries
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3357038567"] = "Stored result {0}: vector with {1} entries"
 
+-- {0}: vector with {1} entries
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3681610739"] = "{0}: vector with {1} entries"
+
 -- Stored result {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T4009985741"] = "Stored result {0}"
+
+-- {0}: {1} × {2} matrix
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T834521704"] = "{0}: {1} × {2} matrix"
 
 -- The export failed. Please check that the file is not open in another program and that there is enough free space on the disk.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T1139218919"] = "The export failed. Please check that the file is not open in another program and that there is enough free space on the disk."
@@ -22739,12 +22760,6 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T23768
 
 -- This result has more rows or columns than an Excel file can hold.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T488462760"] = "This result has more rows or columns than an Excel file can hold."
-
--- Decimal numbers
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T729306898"] = "Decimal numbers"
-
--- Exact values
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T805316738"] = "Exact values"
 
 -- {0} (imaginary part)
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTROWS::T1514627578"] = "{0} (imaginary part)"
@@ -22793,6 +22808,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::
 
 -- The values were computed numerically. Each of them is off by at most {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T443304669"] = "The values were computed numerically. Each of them is off by at most {0}."
+
+-- Decimal numbers
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTWRITER::T729306898"] = "Decimal numbers"
+
+-- Exact values
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTWRITER::T805316738"] = "Exact values"
 
 -- Unexpected error: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CHATARCHIVE::CHATARCHIVEIMPORTER::T2350673880"] = "Unexpected error: {0}"
@@ -28014,6 +28035,21 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to find the entries of the stored result '{0}' which are greater than '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T500827107"] = "The AI wants to find the entries of the stored result '{0}' which are greater than '{1}'."
 
+-- Show Stored Result
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T1856065384"] = "Show Stored Result"
+
+-- Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722"] = "Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them."
+
+-- Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722::INFORMAL"] = "Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them."
+
+-- The AI wants to show these stored results below its answer: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2714125302"] = "The AI wants to show these stored results below its answer: {0}."
+
+-- The AI wants to show the stored result '{0}' below its answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T3563192769"] = "The AI wants to show the stored result '{0}' below its answer."
+
 -- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396"] = "Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer."
 
@@ -28832,6 +28868,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Create & Export Files
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCOLLECTION::T3755352104"] = "Create & Export Files"
+
+-- The number of rows of this result is {0}, and the number of its columns is {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::STOREDRESULTTABLES::T3245556813"] = "The number of rows of this result is {0}, and the number of its columns is {1}."
+
+-- The file will hold the stored result '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::STOREDRESULTTABLES::T3373189128"] = "The file will hold the stored result '{0}'."
 
 -- Lets the AI save a text as a file on your computer, e.g., source code, Markdown, or LaTeX. You confirm every new file and, each time, every change to an existing one.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::WRITEFILETOOL::T2097229166"] = "Lets the AI save a text as a file on your computer, e.g., source code, Markdown, or LaTeX. You confirm every new file and, each time, every change to an existing one."
