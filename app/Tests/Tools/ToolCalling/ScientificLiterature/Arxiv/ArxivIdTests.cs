@@ -14,6 +14,9 @@ public sealed class ArxivIdTests
     [TestCase("arxiv:2305.06983v2", "arxiv:2305.06983v2", "https://arxiv.org/abs/2305.06983v2")]
     [TestCase("arXiv:2305.06983", "arxiv:2305.06983", "https://arxiv.org/abs/2305.06983")]
     [TestCase(" arxiv: 0704.0001V1 ", "arxiv:0704.0001v1", "https://arxiv.org/abs/0704.0001v1")]
+    [TestCase("2305.06983", "arxiv:2305.06983", "https://arxiv.org/abs/2305.06983")]
+    [TestCase(" 2612.46421v1", "arxiv:2612.46421v1", "https://arxiv.org/abs/2612.46421v1")]
+    [TestCase("hep-th/9711200", "arxiv:hep-th/9711200", "https://arxiv.org/abs/hep-th/9711200")]
     [TestCase("arxiv:hep-th/9711200v3", "arxiv:hep-th/9711200v3", "https://arxiv.org/abs/hep-th/9711200v3")]
     [TestCase("arxiv:Hep-Th/9711200", "arxiv:hep-th/9711200", "https://arxiv.org/abs/hep-th/9711200")]
     [TestCase("arxiv:math.GT/0309136", "arxiv:math/0309136", "https://arxiv.org/abs/math/0309136")]
@@ -36,7 +39,12 @@ public sealed class ArxivIdTests
     }
 
     [TestCase("")]
-    [TestCase("2305.06983")]
+    [TestCase("2305")]
+    [TestCase("2305.069831")]
+    [TestCase("12345678")]
+    [TestCase("10.1145/3292500")]
+    [TestCase("PMC1234567")]
+    [TestCase("paper 2305.06983")]
     [TestCase("arxiv:")]
     [TestCase("arxiv:2313.06983")]
     [TestCase("arxiv:2305.069831")]

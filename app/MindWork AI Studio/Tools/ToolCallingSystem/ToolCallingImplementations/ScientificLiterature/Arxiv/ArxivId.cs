@@ -64,9 +64,13 @@ internal sealed partial record ArxivId(string Number, int? Version)
     public override string ToString() => $"{PREFIX}{this.NumberAndVersion}";
 
     /// <summary>
-    /// Reads an ID with its prefix, or the address of a paper at arXiv.
+    /// Reads an ID with or without its prefix, or the address of a paper at arXiv.
     /// </summary>
-    /// <param name="text">The ID, such as <c>arxiv:2305.06983v2</c>, or the address of the abstract, the PDF file, or the HTML version.</param>
+    /// <remarks>
+    /// People and models often leave out the prefix. The IDs of arXiv have a form which no other database uses, so they
+    /// name a paper all the same. Whatever the tools write themselves has the prefix.
+    /// </remarks>
+    /// <param name="text">The ID, such as <c>arxiv:2305.06983v2</c> or <c>2305.06983v2</c>, or the address of the abstract, the PDF file, or the HTML version.</param>
     /// <param name="id">The ID, or null when the text is neither.</param>
     /// <returns>True when the text names a paper at arXiv.</returns>
     public static bool TryParse(string text, [NotNullWhen(true)] out ArxivId? id)
@@ -75,6 +79,9 @@ internal sealed partial record ArxivId(string Number, int? Version)
         var trimmedText = text.Trim();
         if (trimmedText.StartsWith(PREFIX, StringComparison.OrdinalIgnoreCase))
             return TryParseNumber(trimmedText[PREFIX.Length..].Trim(), out id);
+
+        if (TryParseNumber(trimmedText, out id))
+            return true;
 
         if (!Uri.TryCreate(trimmedText, UriKind.Absolute, out var address) || !address.IsDefaultPort || address.Scheme != Uri.UriSchemeHttps && address.Scheme != Uri.UriSchemeHttp)
             return false;
