@@ -54,6 +54,9 @@ public static class ChatProvenance
     /// <summary>
     /// Deletes what the given chats received from the provenance store, for chats which were deleted.
     /// </summary>
+    /// <remarks>
+    /// What AI Studio changed in mailboxes for these chats goes as well. The mails stay as they are, but nobody can undo it any more.
+    /// </remarks>
     /// <param name="chatIds">The deleted chats.</param>
     public static async Task ForgetChatsAsync(IReadOnlyCollection<Guid> chatIds)
     {
@@ -70,11 +73,25 @@ public static class ChatProvenance
         {
             LOGGER.LogWarning(exception, "Failed to delete the provenance entries of {ChatCount} deleted chats. The next start removes them.", chatIds.Count);
         }
+
+        try
+        {
+            var deletedChanges = await store.DeleteMailboxChangesAsync(chatIds, CancellationToken.None);
+            if (deletedChanges > 0)
+                LOGGER.LogInformation("Deleted the notes about {Count} changes in mailboxes, which belonged to {ChatCount} deleted chats.", deletedChanges, chatIds.Count);
+        }
+        catch (Exception exception)
+        {
+            LOGGER.LogWarning(exception, "Failed to delete the notes about changes in mailboxes, which belonged to {ChatCount} deleted chats. The next start removes them.", chatIds.Count);
+        }
     }
 
     /// <summary>
     /// Copies what a chat received to its copy, which refers to the same entries.
     /// </summary>
+    /// <remarks>
+    /// The changes in mailboxes stay with the original alone: only one of both can undo them.
+    /// </remarks>
     /// <param name="sourceChatId">The chat which was copied.</param>
     /// <param name="targetChatId">The copy.</param>
     public static async Task CopyChatAsync(Guid sourceChatId, Guid targetChatId)

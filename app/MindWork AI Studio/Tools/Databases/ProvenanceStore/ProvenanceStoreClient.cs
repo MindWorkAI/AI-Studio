@@ -13,9 +13,11 @@ namespace AIStudio.Tools.Databases.ProvenanceStore;
 /// received cannot be rebuilt, since the files, pages and mails may have changed since.<br/><br/>
 ///
 /// Every entry belongs to one chat. The same id may stand for an entry of several chats, after a
-/// chat was copied, and then it holds the same content in each.
+/// chat was copied, and then it holds the same content in each.<br/><br/>
+///
+/// It also keeps what AI Studio changed in mailboxes on behalf of a chat, cf. BeginMailboxChangeAsync.
 /// </remarks>
-public abstract class ProvenanceStoreClient(string name, string path) : DatabaseClient(name, path)
+public abstract partial class ProvenanceStoreClient(string name, string path) : DatabaseClient(name, path)
 {
     /// <summary>
     /// Stores one piece of content a chat received.

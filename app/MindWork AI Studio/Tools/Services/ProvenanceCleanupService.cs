@@ -75,7 +75,7 @@ public sealed class ProvenanceCleanupService(DatabaseClientProvider databaseClie
                 lastCleanup,
                 stoppingToken), stoppingToken);
 
-            logger.LogInformation("The provenance startup cleanup removed {OrphanedCount} entries of chats which no longer exist and {UnreferencedCount} entries their chats no longer refer to. It skipped {SkippedCount} unchanged chats.", result.Orphaned, result.Unreferenced, result.Skipped);
+            logger.LogInformation("The provenance startup cleanup removed {OrphanedCount} entries of chats which no longer exist and {UnreferencedCount} entries their chats no longer refer to, together with the notes about {ChangeCount} changes in mailboxes. It skipped {SkippedCount} unchanged chats.", result.Orphaned, result.Unreferenced, result.OrphanedMailboxChanges, result.Skipped);
 
             // A chat which could not be read is read again at the next start, as long as the time of this cleanup is not noted:
             if (result.Unreadable is 0)
