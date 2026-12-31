@@ -29,6 +29,8 @@ internal sealed class FakeLiteratureDatabase(params IReadOnlyList<Publication> p
 
     public IReadOnlyList<ToolSettingsGroupLink> GetLinks() => [new("Terms", "https://paperbase.example.org/terms")];
 
+    public Task<ToolBackendTestResult> TestAsync(IReadOnlyDictionary<string, string> settingsValues, Action<ToolProgress> reportProgress, CancellationToken token) => throw new AssertionException("Nobody asked for a test.");
+
     public Task<PublicationSearchResult> SearchAsync(PublicationQuery query, Action<ToolProgress> reportProgress, CancellationToken token)
     {
         this.queries.Add(query);

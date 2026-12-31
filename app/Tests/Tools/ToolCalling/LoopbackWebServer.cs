@@ -14,7 +14,8 @@ namespace AIStudio.Tests.Tools.ToolCalling;
 /// /document, also with a file extension such as /document.pdf, answers with the document the test
 /// hands in, /missing answers with HTTP 404, /busy with HTTP 429 and
 /// the request to come back after two minutes, /hangup closes the connection without an answer, /cut
-/// closes it in the middle of the page, and every other path answers with a small HTML page.
+/// closes it in the middle of the page, and every other path answers with a small HTML page. A HEAD request
+/// gets the head of the same answer; for /document, that is the one of the HTML page.
 /// </remarks>
 internal sealed class LoopbackWebServer : IDisposable
 {
@@ -68,6 +69,10 @@ internal sealed class LoopbackWebServer : IDisposable
                 if (request.StartsWith("GET /hangup ", StringComparison.Ordinal))
                     continue;
 
+                var isHeadRequest = request.StartsWith("HEAD ", StringComparison.Ordinal);
+                if (isHeadRequest)
+                    request = $"GET {request["HEAD ".Length..]}";
+
                 var response = request switch
                 {
                     _ when request.StartsWith("GET /cut ", StringComparison.Ordinal) => "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 1000\r\nConnection: close\r\n\r\n<html><body><p>The travel",
@@ -76,6 +81,9 @@ internal sealed class LoopbackWebServer : IDisposable
                     _ when request.StartsWith("GET /busy ", StringComparison.Ordinal) => "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 120\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                     _ => Page("<html><head><title>Travel</title></head><body><main><p>The travel policy of the intranet.</p></main></body></html>"),
                 };
+
+                if (isHeadRequest)
+                    response = response[..(response.IndexOf("\r\n\r\n", StringComparison.Ordinal) + 4)];
 
                 await stream.WriteAsync(Encoding.UTF8.GetBytes(response), this.stop.Token);
             }

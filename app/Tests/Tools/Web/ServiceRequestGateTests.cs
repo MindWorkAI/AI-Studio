@@ -241,6 +241,22 @@ public sealed class ServiceRequestGateTests
         }
     }
 
+    [Test]
+    public async Task WhoeverReportsAStatusLearnsWhenThePauseEnds()
+    {
+        using var turn = await this.EnterAsync();
+        var pause = turn.ReportStatus(HttpStatusCode.Forbidden, null);
+        var shorterPause = turn.ReportStatus(HttpStatusCode.TooManyRequests, null);
+        var noPause = turn.ReportStatus(HttpStatusCode.NotFound, null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(pause, Is.EqualTo(this.clock.GetUtcNow() + ServiceRequestGate.PAUSE_AFTER_FORBIDDEN));
+            Assert.That(shorterPause, Is.EqualTo(pause), "A shorter pause does not end the longer one.");
+            Assert.That(noPause, Is.Null);
+        }
+    }
+
     [TestCase(HttpStatusCode.BadRequest)]
     [TestCase(HttpStatusCode.NotFound)]
     [TestCase(HttpStatusCode.InternalServerError)]

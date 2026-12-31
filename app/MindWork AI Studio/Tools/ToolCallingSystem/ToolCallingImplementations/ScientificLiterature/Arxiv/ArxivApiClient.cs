@@ -19,7 +19,14 @@ internal sealed class ArxivApiClient(Func<HttpClient> createHttpClient, ServiceR
     /// <summary>
     /// The host which arXiv provides for programs.
     /// </summary>
-    private const string API_ADDRESS = "https://export.arxiv.org/api/query";
+    internal const string SERVER = "export.arxiv.org";
+
+    private const string API_ADDRESS = $"https://{SERVER}/api/query";
+
+    /// <summary>
+    /// What a test asks for: one paper by an author of whom arXiv holds some. The answer is small, and nothing in the request comes from the user.
+    /// </summary>
+    private const string TEST_PARAMETERS = "search_query=au:einstein&max_results=1";
 
     /// <summary>
     /// The largest answer to read. Papers of large collaborations name thousands of authors, so even a short list may take a few megabytes.
@@ -74,6 +81,24 @@ internal sealed class ArxivApiClient(Func<HttpClient> createHttpClient, ServiceR
         return answer.Publications.Select(publication => InVersionOf(id, publication)).FirstOrDefault(publication => publication is not null);
     }
 
+    /// <summary>
+    /// Finds out whether the API answers.
+    /// </summary>
+    /// <remarks>
+    /// Always sends a request: an answer kept from before, or one shared with a search which runs right now, says little
+    /// about the connection.
+    /// </remarks>
+    /// <param name="timeout">How long arXiv may take for the answer.</param>
+    /// <param name="reportWaiting">Called when the request has to wait for its turn.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <exception cref="ScholarlyDatabaseException">arXiv did not answer, or not with a paper.</exception>
+    public async Task TestAsync(TimeSpan timeout, Action reportWaiting, CancellationToken token)
+    {
+        var answer = await this.SendAsync(TEST_PARAMETERS, timeout, reportWaiting, token);
+        if (answer.Publications.Count is 0)
+            throw new ScholarlyDatabaseException(ScholarlyDatabaseFailure.ERROR, ArxivDatabase.NAME);
+    }
+
     private async Task<PublicationSearchResult> QueryAsync(string parameters, bool holdsLatestVersions, Action reportWaiting, CancellationToken token)
     {
         if (this.FindAnswer(parameters) is { } keptAnswer)
@@ -81,18 +106,18 @@ internal sealed class ArxivApiClient(Func<HttpClient> createHttpClient, ServiceR
 
         return await this.requests.RunAsync(parameters, async requestToken =>
         {
-            var answer = await this.SendAsync(parameters, reportWaiting, requestToken);
+            var answer = await this.SendAsync(parameters, TIMEOUT, reportWaiting, requestToken);
             this.KeepAnswer(parameters, answer, holdsLatestVersions);
             return answer;
         }, token);
     }
 
-    private async Task<PublicationSearchResult> SendAsync(string parameters, Action reportWaiting, CancellationToken token)
+    private async Task<PublicationSearchResult> SendAsync(string parameters, TimeSpan requestTimeout, Action reportWaiting, CancellationToken token)
     {
         try
         {
             using var turn = await gate.EnterAsync(reportWaiting, token);
-            return await this.SendInTurnAsync(parameters, turn, token);
+            return await this.SendInTurnAsync(parameters, requestTimeout, turn, token);
         }
         catch (ServiceRequestRefusedException refusal)
         {
@@ -100,10 +125,10 @@ internal sealed class ArxivApiClient(Func<HttpClient> createHttpClient, ServiceR
         }
     }
 
-    private async Task<PublicationSearchResult> SendInTurnAsync(string parameters, ServiceRequestTurn turn, CancellationToken token)
+    private async Task<PublicationSearchResult> SendInTurnAsync(string parameters, TimeSpan requestTimeout, ServiceRequestTurn turn, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TIMEOUT);
+        timeout.CancelAfter(requestTimeout);
 
         try
         {
@@ -116,9 +141,9 @@ internal sealed class ArxivApiClient(Func<HttpClient> createHttpClient, ServiceR
             using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             if (!response.IsSuccessStatusCode)
             {
-                turn.ReportStatus(response.StatusCode, response.Headers.RetryAfter);
+                var availableAt = turn.ReportStatus(response.StatusCode, response.Headers.RetryAfter);
                 logger.LogWarning("The API of arXiv answered with an error. StatusCode={StatusCode}", (int)response.StatusCode);
-                throw ScholarlyDatabaseException.Of(response.StatusCode, ArxivDatabase.NAME);
+                throw ScholarlyDatabaseException.Of(response.StatusCode, ArxivDatabase.NAME, availableAt);
             }
 
             return ArxivFeedReader.Read(await HttpContentReader.ReadAsStringWithLimitAsync(response.Content, MAX_ANSWER_BYTES, timeout.Token));

@@ -104,20 +104,17 @@ public sealed class ServiceRequestGate(TimeSpan interval, TimeProvider timeProvi
     /// </summary>
     /// <param name="statusCode">The status of the response.</param>
     /// <param name="retryAfter">When the service wants to be asked again, or null when it did not say so.</param>
-    internal void PauseAfter(HttpStatusCode statusCode, RetryConditionHeaderValue? retryAfter)
+    /// <returns>When the pause ends, or null when the status asks for none.</returns>
+    internal DateTimeOffset? PauseAfter(HttpStatusCode statusCode, RetryConditionHeaderValue? retryAfter)
     {
         var requestedPause = this.GetRequestedPause(retryAfter);
-        switch (statusCode)
+        return statusCode switch
         {
-            case HttpStatusCode.Forbidden:
-                this.Pause(requestedPause > PAUSE_AFTER_FORBIDDEN ? requestedPause.Value : PAUSE_AFTER_FORBIDDEN, ServiceRequestRefusal.SERVICE_REFUSED_ACCESS);
-                break;
+            HttpStatusCode.Forbidden => this.Pause(requestedPause > PAUSE_AFTER_FORBIDDEN ? requestedPause.Value : PAUSE_AFTER_FORBIDDEN, ServiceRequestRefusal.SERVICE_REFUSED_ACCESS),
+            HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable => this.Pause(requestedPause ?? DEFAULT_PAUSE, ServiceRequestRefusal.SERVICE_ASKED_TO_WAIT),
 
-            case HttpStatusCode.TooManyRequests:
-            case HttpStatusCode.ServiceUnavailable:
-                this.Pause(requestedPause ?? DEFAULT_PAUSE, ServiceRequestRefusal.SERVICE_ASKED_TO_WAIT);
-                break;
-        }
+            _ => null,
+        };
     }
 
     /// <summary>
@@ -161,22 +158,33 @@ public sealed class ServiceRequestGate(TimeSpan interval, TimeProvider timeProvi
         lock (this.stateLock)
         {
             if (this.pausedUntil >= waitUntil)
-                throw new ServiceRequestRefusedException(this.pauseReason, timeProvider.GetUtcNow() + (this.pausedUntil - this.Now));
+                throw new ServiceRequestRefusedException(this.pauseReason, this.GetEndOfPause());
         }
     }
 
-    private void Pause(TimeSpan pause, ServiceRequestRefusal reason)
+    /// <summary>
+    /// Leaves the service alone for a while, unless it is left alone for longer already.
+    /// </summary>
+    /// <returns>When the pause ends.</returns>
+    private DateTimeOffset Pause(TimeSpan pause, ServiceRequestRefusal reason)
     {
         lock (this.stateLock)
         {
             var until = this.Now + pause;
-            if (until <= this.pausedUntil)
-                return;
+            if (until > this.pausedUntil)
+            {
+                this.pausedUntil = until;
+                this.pauseReason = reason;
+            }
 
-            this.pausedUntil = until;
-            this.pauseReason = reason;
+            return this.GetEndOfPause();
         }
     }
+
+    /// <summary>
+    /// When the pause ends, on the clock of the user. Call it only while holding the lock.
+    /// </summary>
+    private DateTimeOffset GetEndOfPause() => timeProvider.GetUtcNow() + (this.pausedUntil - this.Now);
 
     /// <summary>
     /// How long the service asks to be left alone, or null when it names no time ahead.

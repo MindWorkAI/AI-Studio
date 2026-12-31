@@ -76,6 +76,11 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     private bool IsSwitchedOffByUser => this.item?.SwitchOffReason is ToolOfferBlockReason.TOOL_SWITCHED_OFF_BY_USER;
 
     /// <summary>
+    /// Whether the organization switched this tool off, whatever the user chose.
+    /// </summary>
+    private bool IsSwitchedOffByOrganization => this.item is not null && !this.IsSwitchedOffByUser && !this.ToolRegistry.IsToolActive(this.item.Id);
+
+    /// <summary>
     /// Whether each section is headed by the names of its tools.
     /// </summary>
     /// <remarks>

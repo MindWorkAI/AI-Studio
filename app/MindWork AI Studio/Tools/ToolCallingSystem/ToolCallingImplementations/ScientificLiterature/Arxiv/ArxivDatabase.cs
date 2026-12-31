@@ -27,6 +27,8 @@ internal sealed class ArxivDatabase : IPublicationSearch, IPaperProvider
     /// </summary>
     private static readonly TimeSpan REQUEST_INTERVAL = TimeSpan.FromSeconds(3);
 
+    private readonly TimeProvider timeProvider;
+    private readonly ILogger<ArxivDatabase> logger;
     private readonly ArxivApiClient apiClient;
     private readonly ArxivFullTextClient fullTextClient;
 
@@ -44,6 +46,9 @@ internal sealed class ArxivDatabase : IPublicationSearch, IPaperProvider
     /// </summary>
     internal ArxivDatabase(Func<HttpClient> createHttpClient, Func<Uri, WebPageRetrievalOptions, CancellationToken, Task<RetrievedWebPage>> retrieveAsync, TimeProvider timeProvider, ILogger<ArxivDatabase> logger)
     {
+        this.timeProvider = timeProvider;
+        this.logger = logger;
+
         // The limits count for the API and the full texts together:
         var gate = new ServiceRequestGate(REQUEST_INTERVAL, timeProvider);
         this.apiClient = new ArxivApiClient(createHttpClient, gate, timeProvider, logger);
@@ -63,6 +68,12 @@ internal sealed class ArxivDatabase : IPublicationSearch, IPaperProvider
         new(TB("About arXiv"), "https://info.arxiv.org/about/index.html"),
         new(TB("Terms of use"), "https://info.arxiv.org/help/api/tou.html"),
     ];
+
+    public Task<ToolBackendTestResult> TestAsync(IReadOnlyDictionary<string, string> settingsValues, Action<ToolProgress> reportProgress, CancellationToken token) => ScholarlyBackendTest.RunAsync(NAME,
+    [
+        new(ToolBackendPart.SEARCH, ArxivApiClient.SERVER, requestToken => this.apiClient.TestAsync(ScholarlyBackendTest.REQUEST_TIMEOUT, () => ReportWaiting(reportProgress), requestToken)),
+        new(ToolBackendPart.FULL_TEXTS, ArxivFullTextClient.SERVER, requestToken => this.fullTextClient.TestAsync(ScholarlyBackendTest.REQUEST_TIMEOUT, () => ReportWaiting(reportProgress), requestToken)),
+    ], this.timeProvider, this.logger, token);
 
     #endregion
 

@@ -6,11 +6,12 @@ namespace AIStudio.Components;
 
 /// <summary>
 /// The header of the settings of one service which a tool asks, such as a database: its name and links, the switch which
-/// decides whether the AI uses it, and what the user should know about it.
+/// decides whether the AI uses it, a test whether it answers, and what the user should know about it.
 /// </summary>
 /// <remarks>
 /// It reads and stores no settings itself. The settings dialog keeps the position of the switch among the other values and
-/// saves all of them together, see ToolBackend.FindValueToStore.
+/// saves all of them together, see ToolBackend.FindValueToStore.<br/><br/>
+/// A test ends with the dialog: whoever closes it no longer waits for the result.
 /// </remarks>
 public partial class ToolBackendHeader : MSGComponentBase
 {
@@ -62,6 +63,50 @@ public partial class ToolBackendHeader : MSGComponentBase
     [Parameter]
     public bool IsDefaultOfOrganization { get; set; }
 
+    /// <summary>
+    /// Whether the organization switched off the whole tool.
+    /// </summary>
+    [Parameter]
+    public bool IsToolSwitchedOffByOrganization { get; set; }
+
+    /// <summary>
+    /// The settings of the tool as they stand in the dialog, which the test uses.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, string> SettingsValues { get; set; } = new Dictionary<string, string>();
+
+    private readonly CancellationTokenSource testCancellation = new();
+
+    private IReadOnlyList<ToolBackendCheck> checks = [];
+    private string postponedBecause = string.Empty;
+    private string progressText = string.Empty;
+    private bool isTesting;
+
+    #region Overrides of MSGComponentBase
+
+    protected override void DisposeResources()
+    {
+        this.testCancellation.Cancel();
+        this.testCancellation.Dispose();
+        base.DisposeResources();
+    }
+
+    #endregion
+
+    /// <summary>
+    /// Whether the user may test the service.
+    /// </summary>
+    /// <remarks>
+    /// Also one which the user switched off, to find out whether switching it on is worth it. When the organization
+    /// switched it off, or the whole tool, nothing is to be sent there, not even a test.
+    /// </remarks>
+    private bool MayTest => !this.IsToolSwitchedOffByOrganization && (!this.IsLocked || this.IsSwitchedOn);
+
+    /// <summary>
+    /// Whether a server did not answer as expected. A network which blocks a server may also answer in its place.
+    /// </summary>
+    private bool HasFailedCheck => this.checks.Any(check => check.Outcome is ToolBackendCheckOutcome.UNREACHABLE or ToolBackendCheckOutcome.TIMED_OUT or ToolBackendCheckOutcome.ERROR);
+
     private string SwitchLabel => this.Options.FirstOrDefault(option => option.Value == this.Backend.GetSwitchValue(this.IsSwitchedOn))?.Label ?? this.Backend.Name;
 
     /// <summary>
@@ -74,5 +119,79 @@ public partial class ToolBackendHeader : MSGComponentBase
         (_, true, false) => TA("Your organization suggests keeping this switch off. You can change it."),
         (_, false, true) => T("By default, this switch is on."),
         (_, false, false) => T("By default, this switch is off."),
+    };
+
+    private async Task TestAsync()
+    {
+        if (this.isTesting)
+            return;
+
+        // Taken before the test runs, since a source which was disposed meanwhile hands out no token:
+        var token = this.testCancellation.Token;
+        this.isTesting = true;
+        this.postponedBecause = string.Empty;
+        this.progressText = T("Waiting for an answer");
+        try
+        {
+            var result = await this.Backend.TestAsync(this.SettingsValues, this.ShowProgress, token);
+
+            // A test which had to wait says nothing about the connection, so the earlier result stays:
+            this.postponedBecause = result.PostponedBecause;
+            if (result.Checks.Count > 0)
+                this.checks = result.Checks;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The dialog was closed, so nobody waits for the result.
+        }
+        finally
+        {
+            this.isTesting = false;
+        }
+    }
+
+    private void ShowProgress(ToolProgress progress) => this.InvokeAsync(() =>
+    {
+        this.progressText = progress.Phase;
+        this.StateHasChanged();
+    }).Observe($"{nameof(ToolBackendHeader)}: showing the progress of a test");
+
+    private string Describe(ToolBackendCheck check)
+    {
+        var part = check.Part switch
+        {
+            ToolBackendPart.SEARCH => T("Search"),
+            ToolBackendPart.FULL_TEXTS => T("Full texts"),
+
+            _ => T("Other content"),
+        };
+
+        var outcome = check.Outcome switch
+        {
+            ToolBackendCheckOutcome.AVAILABLE => T("available"),
+            ToolBackendCheckOutcome.UNREACHABLE => T("could not be reached"),
+            ToolBackendCheckOutcome.TIMED_OUT => T("did not answer in time"),
+            ToolBackendCheckOutcome.ERROR => T("gave an unexpected answer"),
+
+            _ => T("unknown result"),
+        };
+
+        return $"{part} ({check.Server}): {outcome}";
+    }
+
+    private static string GetIcon(ToolBackendCheckOutcome outcome) => outcome switch
+    {
+        ToolBackendCheckOutcome.AVAILABLE => AppIcons.SUCCESS,
+        ToolBackendCheckOutcome.UNKNOWN => AppIcons.WARNING,
+
+        _ => AppIcons.ERROR,
+    };
+
+    private static Color GetColor(ToolBackendCheckOutcome outcome) => outcome switch
+    {
+        ToolBackendCheckOutcome.AVAILABLE => Color.Success,
+        ToolBackendCheckOutcome.UNKNOWN => Color.Warning,
+
+        _ => Color.Error,
     };
 }

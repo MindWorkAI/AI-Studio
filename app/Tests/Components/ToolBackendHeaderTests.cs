@@ -12,7 +12,7 @@ using static AIStudio.Tests.Components.AppComponentRenderer;
 namespace AIStudio.Tests.Components;
 
 /// <summary>
-/// Checks what the header of a service in the tool settings shows, and what its switch tells the dialog.
+/// Checks what the header of a service in the tool settings shows, what its switch tells the dialog, and what becomes of a test.
 /// </summary>
 [TestFixture]
 public sealed class ToolBackendHeaderTests
@@ -20,12 +20,21 @@ public sealed class ToolBackendHeaderTests
     private const string ON_LABEL = "On: the AI uses this database";
     private const string OFF_LABEL = "Off: the AI does not use this database";
 
-    private static readonly ToolBackend BACKEND = new("PaperBase", "paperbase.enabled", "ON", "OFF", value => value is not "OFF");
+    private const string NOT_TESTED = "Not tested yet.";
 
     private AppComponentRenderer renderer = null!;
+    private Func<Action<ToolProgress>, CancellationToken, Task<ToolBackendTestResult>> testAsync = null!;
+    private IReadOnlyDictionary<string, string>? testedSettings;
 
     [OneTimeSetUp]
     public void CreateRenderer() => this.renderer = new();
+
+    [SetUp]
+    public void ExpectNoTest()
+    {
+        this.testAsync = (_, _) => throw new AssertionException("Nobody asked for a test.");
+        this.testedSettings = null;
+    }
 
     [OneTimeTearDown]
     public async Task DisposeRendererAsync() => await this.renderer.DisposeAsync();
@@ -86,13 +95,144 @@ public sealed class ToolBackendHeaderTests
         Assert.That(positions, Is.EqualTo(new[] { false }));
     }
 
+    [TestCase(false, true, false, true, TestName = "A database in use can be tested")]
+    [TestCase(false, false, false, true, TestName = "A database which the user switched off can be tested")]
+    [TestCase(true, true, false, true, TestName = "A database which the organization switched on can be tested")]
+    [TestCase(true, false, false, false, TestName = "A database which the organization switched off gets no request")]
+    [TestCase(false, true, true, false, TestName = "A tool which the organization switched off sends no request")]
+    public async Task OnlyTheOrganizationKeepsFromTesting(bool isLocked, bool isSwitchedOn, bool isToolSwitchedOffByOrganization, bool mayTest)
+    {
+        var text = TextOf(await this.RenderAsync(new()
+        {
+            [nameof(ToolBackendHeader.IsLocked)] = isLocked,
+            [nameof(ToolBackendHeader.IsSwitchedOn)] = isSwitchedOn,
+            [nameof(ToolBackendHeader.IsToolSwitchedOffByOrganization)] = isToolSwitchedOffByOrganization,
+        }));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.TestButtons, Has.Count.EqualTo(mayTest ? 1 : 0));
+            Assert.That(text.Contains(NOT_TESTED, StringComparison.Ordinal), Is.EqualTo(mayTest));
+        }
+    }
+
+    [Test]
+    public async Task ATestNamesEachServerAndUsesTheSettingsOfTheDialog()
+    {
+        var settings = new Dictionary<string, string> { ["paperbase.key"] = "not saved yet" };
+        this.testAsync = (_, _) => Task.FromResult(ResultOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.UNREACHABLE));
+        var html = await this.RenderAsync(new() { [nameof(ToolBackendHeader.SettingsValues)] = settings }, this.PressTestAsync);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(html), Does.Contain("Search (api.paperbase.example.org): available").And.Contain("Full texts (paperbase.example.org): could not be reached"));
+            Assert.That(TextOf(html), Does.Contain("ask your IT department to allow the access").And.Not.Contain(NOT_TESTED));
+            Assert.That(ShowsIcon(html, AppIcons.SUCCESS), Is.True);
+            Assert.That(ShowsIcon(html, AppIcons.ERROR), Is.True);
+            Assert.That(this.testedSettings, Is.SameAs(settings));
+        }
+    }
+
+    [Test]
+    public async Task WhenEverythingAnswersNobodyHasToAskAnyone()
+    {
+        this.testAsync = (_, _) => Task.FromResult(ResultOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.AVAILABLE));
+        var html = await this.RenderAsync([], this.PressTestAsync);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(html), Does.Not.Contain("IT department"));
+            Assert.That(ShowsIcon(html, AppIcons.ERROR), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task APostponedTestLeavesTheEarlierResult()
+    {
+        var results = new Queue<ToolBackendTestResult>([ResultOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.AVAILABLE), ToolBackendTestResult.Postponed("PaperBase refused access.")]);
+        this.testAsync = (_, _) => Task.FromResult(results.Dequeue());
+        var text = TextOf(await this.RenderAsync([], async () =>
+        {
+            await this.PressTestAsync();
+            await this.PressTestAsync();
+        }));
+
+        Assert.That(text, Does.Contain("The test could not be completed. PaperBase refused access.").And.Contain("Search (api.paperbase.example.org): available"));
+    }
+
+    [Test]
+    public async Task WhoeverWaitsReadsWhatForAndCannotStartASecondTest()
+    {
+        var answer = new TaskCompletionSource<ToolBackendTestResult>();
+        this.testAsync = (reportProgress, _) =>
+        {
+            reportProgress(new("Waiting for PaperBase"));
+            return answer.Task;
+        };
+
+        Task? test = null;
+        var text = TextOf(await this.RenderAsync([], () =>
+        {
+            test = this.PressTestAsync();
+            return Task.CompletedTask;
+        }));
+
+        var isDisabled = this.TestButtons.Single().Disabled;
+        answer.SetResult(ResultOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.AVAILABLE));
+        await test!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(text, Does.Contain("Waiting for PaperBase"));
+            Assert.That(isDisabled, Is.True);
+        }
+    }
+
+    [Test]
+    public async Task ClosingTheDialogEndsTheTest()
+    {
+        this.testAsync = async (_, token) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return ResultOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.AVAILABLE);
+        };
+
+        Task? test = null;
+        await this.RenderAsync([], () =>
+        {
+            test = this.PressTestAsync();
+            this.renderer.Find<ToolBackendHeader>().Single().Dispose();
+            return Task.CompletedTask;
+        });
+
+        await test!.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(test.IsCompletedSuccessfully, Is.True, "Nobody is told about a test which nobody waits for.");
+    }
+
+    private static ToolBackendTestResult ResultOf(ToolBackendCheckOutcome search, ToolBackendCheckOutcome fullTexts) => ToolBackendTestResult.Of(
+    [
+        new() { Part = ToolBackendPart.SEARCH, Server = "api.paperbase.example.org", Outcome = search },
+        new() { Part = ToolBackendPart.FULL_TEXTS, Server = "paperbase.example.org", Outcome = fullTexts },
+    ]);
+
+    /// <summary>
+    /// The button which starts a test, if there is one. The links of the database are buttons as well.
+    /// </summary>
+    private List<MudButton> TestButtons => this.renderer.Find<MudButton>().Where(button => button.Href is null).ToList();
+
+    private Task PressTestAsync() => this.TestButtons.Single().OnClick.InvokeAsync();
+
     private MudSwitch<bool> Switch => this.renderer.Find<MudSwitch<bool>>().Single();
 
     private Task<string> RenderAsync(Dictionary<string, object?> parameters) => this.RenderAsync(parameters, () => Task.CompletedTask);
 
     private Task<string> RenderAsync(Dictionary<string, object?> parameters, Func<Task> useAsync)
     {
-        parameters[nameof(ToolBackendHeader.Backend)] = BACKEND;
+        parameters[nameof(ToolBackendHeader.Backend)] = new ToolBackend("PaperBase", "paperbase.enabled", "ON", "OFF", value => value is not "OFF", (settingsValues, reportProgress, token) =>
+        {
+            this.testedSettings = settingsValues;
+            return this.testAsync(reportProgress, token);
+        });
         parameters[nameof(ToolBackendHeader.Description)] = "What the database learns.";
         parameters[nameof(ToolBackendHeader.Links)] = new List<ToolSettingsGroupLink> { new("Terms", "https://paperbase.example.org/terms") };
         parameters[nameof(ToolBackendHeader.Options)] = new List<ToolSettingsOption> { new("OFF", OFF_LABEL), new("ON", ON_LABEL) };

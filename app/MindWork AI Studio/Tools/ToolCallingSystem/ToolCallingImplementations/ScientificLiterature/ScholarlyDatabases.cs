@@ -109,7 +109,7 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     /// </summary>
     /// <returns>The database, or null when the group belongs to none.</returns>
     public ToolBackend? FindBackend(string groupKey) => this.FindByGroup(groupKey) is { } database
-        ? new(database.Name, GetUseSetting(database), nameof(ScholarlyDatabaseUse.ON), nameof(ScholarlyDatabaseUse.OFF), IsSwitchedOn)
+        ? new(database.Name, GetUseSetting(database), nameof(ScholarlyDatabaseUse.ON), nameof(ScholarlyDatabaseUse.OFF), IsSwitchedOn, database.TestAsync)
         : null;
 
     /// <summary>

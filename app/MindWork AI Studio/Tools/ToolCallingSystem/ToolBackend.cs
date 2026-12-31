@@ -12,7 +12,12 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// <param name="OnValue">What the field holds while the switch is on.</param>
 /// <param name="OffValue">What the field holds while the switch is off.</param>
 /// <param name="ReadSwitch">Tells whether a value of the field switches the service on. An empty value stands for the default of the tool.</param>
-public sealed record ToolBackend(string Name, string SwitchField, string OnValue, string OffValue, Func<string?, bool> ReadSwitch)
+/// <param name="TestAsync">
+/// Finds out whether the service answers, with the settings of the tool as they stand in the dialog, also those not saved
+/// yet. It sends a fixed request, never anything of the user, keeps to the limits of the operator, and reports what it waits
+/// for. It throws only when it is cancelled.
+/// </param>
+public sealed record ToolBackend(string Name, string SwitchField, string OnValue, string OffValue, Func<string?, bool> ReadSwitch, Func<IReadOnlyDictionary<string, string>, Action<ToolProgress>, CancellationToken, Task<ToolBackendTestResult>> TestAsync)
 {
     /// <summary>
     /// Whether the switch is on.

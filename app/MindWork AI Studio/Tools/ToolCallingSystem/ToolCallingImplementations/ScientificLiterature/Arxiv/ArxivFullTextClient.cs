@@ -22,6 +22,16 @@ internal sealed class ArxivFullTextClient(Func<Uri, WebPageRetrievalOptions, Can
     /// </summary>
     internal const int LEAST_CHARACTERS = 2_000;
 
+    /// <summary>
+    /// The host which holds the full texts. It is not the one of the API, so a network may block only one of them.
+    /// </summary>
+    internal const string SERVER = "arxiv.org";
+
+    /// <summary>
+    /// What a test asks for: the HTML version of a paper which has one, see TestAsync.
+    /// </summary>
+    private const string TEST_ADDRESS = $"https://{SERVER}/html/2305.06983v2";
+
     private const int TIMEOUT_SECONDS = 60;
 
     /// <summary>
@@ -41,6 +51,30 @@ internal sealed class ArxivFullTextClient(Func<Uri, WebPageRetrievalOptions, Can
 
         var pdfFile = await this.LoadPdfFileAsync(id, documents, reportWaiting, token);
         return pdfFile.FilePath is null && await this.LoadHtmlVersionAsync(id, reportWaiting, token) is { } htmlVersion ? htmlVersion : pdfFile;
+    }
+
+    /// <summary>
+    /// Finds out whether the server of the full texts answers.
+    /// </summary>
+    /// <remarks>
+    /// Asks for the headers of a paper only, which arXiv answers without sending the paper. The request takes the same way
+    /// as that for a whole paper: it goes around the proxy of the system, for instance, which those to the API do not. The
+    /// PDF files are on the same server, so nothing else has to be asked, whatever the settings say about documents.
+    /// </remarks>
+    /// <param name="timeout">How long arXiv may take for the answer.</param>
+    /// <param name="reportWaiting">Called when the request has to wait for its turn.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <exception cref="ScholarlyDatabaseException">arXiv did not answer, or not as expected.</exception>
+    public async Task TestAsync(TimeSpan timeout, Action reportWaiting, CancellationToken token)
+    {
+        try
+        {
+            await this.RetrieveAsync(new Uri(TEST_ADDRESS), new() { TimeoutSeconds = (int)timeout.TotalSeconds, IsTargetAllowed = IsAtArxiv, OnlySource = true, OnlyHeaders = true }, reportWaiting, token);
+        }
+        catch (Exception exception) when (exception is WebPageHttpErrorException or WebPageUnsupportedContentTypeException)
+        {
+            throw new ScholarlyDatabaseException(ScholarlyDatabaseFailure.ERROR, ArxivDatabase.NAME, innerException: exception);
+        }
     }
 
     /// <summary>
@@ -138,9 +172,9 @@ internal sealed class ArxivFullTextClient(Func<Uri, WebPageRetrievalOptions, Can
             }
             catch (WebPageHttpErrorException exception) when (!IsNotThere(exception.StatusCode))
             {
-                turn.ReportStatus(exception.StatusCode, exception.RetryAfter);
+                var availableAt = turn.ReportStatus(exception.StatusCode, exception.RetryAfter);
                 logger.LogWarning("arXiv answered the request for the full text of a paper with an error. StatusCode={StatusCode}", (int)exception.StatusCode);
-                throw ScholarlyDatabaseException.Of(exception.StatusCode, ArxivDatabase.NAME);
+                throw ScholarlyDatabaseException.Of(exception.StatusCode, ArxivDatabase.NAME, availableAt);
             }
         }
         catch (ServiceRequestRefusedException refusal)
@@ -179,5 +213,5 @@ internal sealed class ArxivFullTextClient(Func<Uri, WebPageRetrievalOptions, Can
     private static bool IsNotThere(HttpStatusCode statusCode) => statusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone;
 
     // A redirect must not lead a request elsewhere:
-    private static bool IsAtArxiv(Uri address) => address.Scheme == Uri.UriSchemeHttps && address.Host is "arxiv.org" or "www.arxiv.org";
+    private static bool IsAtArxiv(Uri address) => address.Scheme == Uri.UriSchemeHttps && address.Host is SERVER or $"www.{SERVER}";
 }

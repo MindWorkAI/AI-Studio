@@ -43,13 +43,14 @@ internal sealed class ScholarlyDatabaseException(ScholarlyDatabaseFailure failur
     /// </summary>
     /// <param name="statusCode">The status of the answer.</param>
     /// <param name="databaseName">The name of the database.</param>
-    public static ScholarlyDatabaseException Of(HttpStatusCode statusCode, string databaseName) => new(statusCode switch
+    /// <param name="availableAt">When the database may be asked again, see ServiceRequestTurn.ReportStatus, or null when nothing keeps from it.</param>
+    public static ScholarlyDatabaseException Of(HttpStatusCode statusCode, string databaseName, DateTimeOffset? availableAt) => new(statusCode switch
     {
         HttpStatusCode.Forbidden => ScholarlyDatabaseFailure.ACCESS_REFUSED,
         HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable => ScholarlyDatabaseFailure.ASKED_TO_WAIT,
 
         _ => ScholarlyDatabaseFailure.ERROR,
-    }, databaseName);
+    }, databaseName, availableAt);
 
     private static string GetMessage(ScholarlyDatabaseFailure failure, string databaseName, DateTimeOffset? availableAt)
     {

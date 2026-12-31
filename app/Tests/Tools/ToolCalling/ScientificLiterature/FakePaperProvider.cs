@@ -81,6 +81,8 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
 
     public IReadOnlyList<ToolSettingsGroupLink> GetLinks() => [];
 
+    public Task<ToolBackendTestResult> TestAsync(IReadOnlyDictionary<string, string> settingsValues, Action<ToolProgress> reportProgress, CancellationToken token) => throw new AssertionException("Nobody asked for a test.");
+
     public PaperReference? FindReference(string text)
     {
         if (PaperRegex().Match(text) is not { Success: true } match)
