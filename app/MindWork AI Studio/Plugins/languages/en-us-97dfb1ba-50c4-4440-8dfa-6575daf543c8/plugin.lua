@@ -12879,6 +12879,84 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOKENIZERHINT::T924854143"] = "This model
 -- This model uses the tokenizer of {0}. Download its tokenizer.json file and select it below to count exactly instead of estimating.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOKENIZERHINT::T924854143::INFORMAL"] = "This model uses the tokenizer of {0}. Download its tokenizer.json file and select it below to count exactly instead of estimating."
 
+-- Full texts
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T1028860656"] = "Full texts"
+
+-- did not answer in time
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T1106162323"] = "did not answer in time"
+
+-- AI Studio keeps this result once you save.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T1157090747"] = "AI Studio keeps this result once you save."
+
+-- AI Studio keeps this result once you save.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T1157090747::INFORMAL"] = "AI Studio keeps this result once you save."
+
+-- Other content
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T1419549304"] = "Other content"
+
+-- Waiting for an answer
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T1619847876"] = "Waiting for an answer"
+
+-- Not tested yet. A test sends a fixed example request, never anything of yours.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T1654547242"] = "Not tested yet. A test sends a fixed example request, never anything of yours."
+
+-- Not tested yet. A test sends a fixed example request, never anything of yours.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T1654547242::INFORMAL"] = "Not tested yet. A test sends a fixed example request, never anything of yours."
+
+-- available
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T1727918744"] = "available"
+
+-- could not be reached
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T2131834122"] = "could not be reached"
+
+-- Your organization suggests keeping this switch off. You can change it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T238205198"] = "Your organization suggests keeping this switch off. You can change it."
+
+-- Your organization suggests keeping this switch off. You can change it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T238205198::INFORMAL"] = "Your organization suggests keeping this switch off. You can change it."
+
+-- Tested on {0}.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T2400680999"] = "Tested on {0}."
+
+-- gave an unexpected answer
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T2860544320"] = "gave an unexpected answer"
+
+-- By default, this switch is off.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T3295163298"] = "By default, this switch is off."
+
+-- Search
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T3326517961"] = "Search"
+
+-- Please check your internet connection first, and test again later. The network of an organization may also block single servers. In this case, ask your IT department to allow the access.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T3459362170"] = "Please check your internet connection first, and test again later. The network of an organization may also block single servers. In this case, ask your IT department to allow the access."
+
+-- Please check your internet connection first, and test again later. The network of an organization may also block single servers. In this case, ask your IT department to allow the access.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T3459362170::INFORMAL"] = "Please check your internet connection first, and test again later. The network of an organization may also block single servers. In this case, ask your IT department to allow the access."
+
+-- The test could not be completed.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T3643308678"] = "The test could not be completed."
+
+-- By default, this switch is on.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T4050762504"] = "By default, this switch is on."
+
+-- Your organization suggests keeping this switch on. You can change it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T4223795468"] = "Your organization suggests keeping this switch on. You can change it."
+
+-- Your organization suggests keeping this switch on. You can change it.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T4223795468::INFORMAL"] = "Your organization suggests keeping this switch on. You can change it."
+
+-- unknown result
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T647168306"] = "unknown result"
+
+-- Test
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T805092869"] = "Test"
+
+-- This switch is managed by your organization.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T88017719"] = "This switch is managed by your organization."
+
+-- This switch is managed by your organization.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLBACKENDHEADER::T88017719::INFORMAL"] = "This switch is managed by your organization."
+
 -- Decline
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TOOLCALLAPPROVAL::T1491791673"] = "Decline"
 
@@ -29739,6 +29817,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The settings do not allow using {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::READPAPERTOOL::T904612074"] = "The settings do not allow using {0}."
 
+-- There are two possible reasons: too many requests came from your network, or a filter in your network blocks the access. If it happens again later, ask your IT department.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYBACKENDTEST::T499174838"] = "There are two possible reasons: too many requests came from your network, or a filter in your network blocks the access. If it happens again later, ask your IT department."
+
+-- There are two possible reasons: too many requests came from your network, or a filter in your network blocks the access. If it happens again later, ask your IT department.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYBACKENDTEST::T499174838::INFORMAL"] = "There are two possible reasons: too many requests came from your network, or a filter in your network blocks the access. If it happens again later, ask your IT department."
+
 -- {0} refused access. AI Studio sends no further requests there until {1}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASEEXCEPTION::T1802680772"] = "{0} refused access. AI Studio sends no further requests there until {1}."
 
@@ -29771,6 +29855,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Use of {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T2116750211"] = "Use of {0}"
+
+-- All databases of scientific literature are switched off. Until one of them is switched on, the AI can neither search for publications nor read papers.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T2145849846"] = "All databases of scientific literature are switched off. Until one of them is switched on, the AI can neither search for publications nor read papers."
 
 -- All databases of scientific literature are switched off. Please switch on at least one of them.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::SCIENTIFICLITERATURE::SCHOLARLYDATABASES::T2825208103"] = "All databases of scientific literature are switched off. Please switch on at least one of them."
