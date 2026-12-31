@@ -1,14 +1,14 @@
 using System.Text;
 
-using AIStudio.Tools.ToolCallingSystem.ToolSearch;
+using AIStudio.Tools.TextSearch;
 
-namespace AIStudio.Tests.Tools.ToolCalling.ToolSearch;
+namespace AIStudio.Tests.Tools.TextSearch;
 
 /// <summary>
-/// Checks that the words of a query and those of a tool meet, however each side writes them.
+/// Checks that the words of a query and those of an entry meet, however each side writes them.
 /// </summary>
 [TestFixture]
-public sealed class ToolSearchWordsTests
+public sealed class SearchWordsTests
 {
     [TestCase("mails", "mail")]
     [TestCase("mailboxes", "mailbox")]
@@ -24,7 +24,7 @@ public sealed class ToolSearchWordsTests
     [TestCase("E-Mails", "mail")]
     public void TwoFormsOfAWordMeet(string oneForm, string otherForm)
     {
-        Assert.That(ToolSearchWords.Split(oneForm), Is.EqualTo(ToolSearchWords.Split(otherForm)));
+        Assert.That(SearchWords.Split(oneForm), Is.EqualTo(SearchWords.Split(otherForm)));
     }
 
     [TestCase("address")]
@@ -34,7 +34,7 @@ public sealed class ToolSearchWordsTests
     [TestCase("data")]
     public void AWordWhichIsNoPluralStaysAsItIs(string word)
     {
-        Assert.That(ToolSearchWords.Split(word), Is.EqualTo(new[] { word }));
+        Assert.That(SearchWords.Split(word), Is.EqualTo(new[] { word }));
     }
 
     [Test]
@@ -42,8 +42,8 @@ public sealed class ToolSearchWordsTests
     {
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(ToolSearchWords.Split("read_web_page"), Is.EqualTo(new[] { "read", "web", "page" }));
-            Assert.That(ToolSearchWords.Split("mailKey"), Is.EqualTo(new[] { "mail", "key" }));
+            Assert.That(SearchWords.Split("read_web_page"), Is.EqualTo(new[] { "read", "web", "page" }));
+            Assert.That(SearchWords.Split("mailKey"), Is.EqualTo(new[] { "mail", "key" }));
         }
     }
 
@@ -54,13 +54,13 @@ public sealed class ToolSearchWordsTests
         var decomposed = composed.Normalize(NormalizationForm.FormD);
 
         Assert.That(decomposed, Is.Not.EqualTo(composed), "Otherwise the test shows nothing.");
-        Assert.That(ToolSearchWords.Split(decomposed), Is.EqualTo(ToolSearchWords.Split(composed)));
+        Assert.That(SearchWords.Split(decomposed), Is.EqualTo(SearchWords.Split(composed)));
     }
 
     [Test]
-    public void WordsWhichSayNothingAboutAToolDisappear()
+    public void WordsWhichSayNothingAboutTheQuestionDisappear()
     {
-        Assert.That(ToolSearchWords.Split("Ich möchte mit dem Tool eine Datei lesen, please use the tool"), Is.EqualTo(ToolSearchWords.Split("möchte Datei lesen")));
+        Assert.That(SearchWords.Split("Ich möchte mit dem Tool eine Datei lesen, please use the tool"), Is.EqualTo(SearchWords.Split("möchte Datei lesen")));
     }
 
     [TestCase("")]
@@ -68,6 +68,6 @@ public sealed class ToolSearchWordsTests
     [TestCase("?! - _")]
     public void ATextWithoutWordsHasNone(string text)
     {
-        Assert.That(ToolSearchWords.Split(text), Is.Empty);
+        Assert.That(SearchWords.Split(text), Is.Empty);
     }
 }
