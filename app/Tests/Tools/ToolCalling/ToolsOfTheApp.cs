@@ -12,6 +12,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature.Arxiv;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.SearXNG;
@@ -66,7 +67,7 @@ internal static class ToolsOfTheApp
             new CreateDocumentTool(null!, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, null!, NullLogger<CreateDocumentTool>.Instance),
             new CreateTableTool(settingsManager, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new DescribeDocumentTemplateTool(settingsManager, null!, NullLogger<DescribeDocumentTemplateTool>.Instance),
-            new SearchLiteratureTool(new ScholarlyDatabases([]), settingsManager, null!, NullLogger<SearchLiteratureTool>.Instance),
+            new SearchLiteratureTool(new ScholarlyDatabases([new ArxivDatabase(NullLogger<ArxivDatabase>.Instance)]), settingsManager, null!, NullLogger<SearchLiteratureTool>.Instance),
             new SearchToolsTool(),
         ];
     }

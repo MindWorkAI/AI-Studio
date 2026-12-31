@@ -13,6 +13,7 @@ using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Tools.ToolCallingSystem;
@@ -570,6 +571,10 @@ public sealed class ToolExecutor(ToolSettingsService toolSettingsService, ToolRe
             // And a server which cannot be reached or closes the connection, such as a wiki without the VPN:
             else if (exception is WebPageUnreachableException unreachable)
                 logger.LogWarning("Tool execution failed, because a web page could not be reached. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, unreachable.Reason);
+
+            // And a database of scientific literature which is down or wants fewer requests:
+            else if (exception is ScholarlyDatabaseException)
+                logger.LogWarning("Tool execution failed, because a database of scientific literature did not answer. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}, Reason={Reason}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR, exception.Message);
             else
                 logger.LogError(exception, "Tool execution failed. ToolName={ToolName}, ToolCallId={ToolCallId}, DurationMs={DurationMs}, Status={Status}", toolName, toolCallId, stopwatch.ElapsedMilliseconds, ToolInvocationTraceStatus.ERROR);
 

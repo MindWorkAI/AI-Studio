@@ -53,7 +53,7 @@ internal sealed record Publication
     public string? Doi { get; set; }
 
     /// <summary>
-    /// Whether this is a preprint, i.e., a version which no journal has reviewed.
+    /// Whether this is a preprint, i.e., a version of the authors for which the database names no journal.
     /// </summary>
     public bool IsPreprint { get; set; }
 
