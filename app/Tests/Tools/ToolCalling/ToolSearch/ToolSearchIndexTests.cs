@@ -30,6 +30,7 @@ public sealed class ToolSearchIndexTests
         ["get_file_outline"] = "Gliederung einer Datei",
         ["linear_algebra"] = "Lineare Algebra",
         ["list_mail_folders"] = "E-Mail-Ordner auflisten",
+        ["look_up_formula"] = "Formelbuch",
         ["mark_mails"] = "E-Mails markieren",
         ["move_mails"] = "E-Mails verschieben",
         ["read_file"] = "Datei lesen",
@@ -57,6 +58,7 @@ public sealed class ToolSearchIndexTests
     {
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen, Gleichungen und Gleichungssysteme zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, geprüft, direkt auf Ihrem Rechner.",
         ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner. Bei Messwerten und großen Matrizen erhält die KI Näherungswerte, etwa für eine Ausgleichsgerade oder für Singulärwerte, und erfährt, wie genau diese sind.",
+        ["look_up_formula"] = "Ermöglicht der KI, Formeln nachzuschlagen, statt sie aus dem Gedächtnis zu nennen, etwa für den Kapitalwert oder die Rate eines Kredits. Zu jeder Formel gehören die Bedeutung ihrer Variablen, die Bedingungen, unter denen sie gilt, und ihre Quellen. Das Formelbuch ist Teil von AI Studio, es wird also nichts im Internet gesucht.",
         ["read_paper"] = "Liest den Volltext wissenschaftlicher Paper aus Datenbanken wie arXiv.",
         ["render_chart"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt.",
         ["search_literature"] = "Durchsucht Datenbanken mit wissenschaftlicher Literatur, etwa arXiv, nach Papern und anderen Veröffentlichungen.",
@@ -116,6 +118,10 @@ public sealed class ToolSearchIndexTests
     [TestCase("least squares", "linear_algebra")]
     [TestCase("linear regression", "linear_algebra")]
     [TestCase("solve a system of linear equations", "linear_algebra")]
+    [TestCase("look up a formula", "look_up_formula")]
+    [TestCase("formula for the net present value", "look_up_formula")]
+    [TestCase("monthly payment of a loan", "look_up_formula")]
+    [TestCase("what does each variable of a formula mean", "look_up_formula")]
     [TestCase("transcribe an interview", "transcribe_media")]
     [TestCase("find files by name", "find_files")]
     [TestCase("look at a photo", "read_image")]
@@ -197,6 +203,10 @@ public sealed class ToolSearchIndexTests
     [TestCase("Ausgleichsgerade", "linear_algebra")]
     [TestCase("Ausgleichsgerade durch Messwerte", "linear_algebra")]
     [TestCase("nichtlineares Gleichungssystem", "compute_symbolically")]
+    [TestCase("Formelbuch", "look_up_formula")]
+    [TestCase("eine Formel nachschlagen", "look_up_formula")]
+    [TestCase("Formel für den Kapitalwert", "look_up_formula")]
+    [TestCase("Kreditrate", "look_up_formula")]
     public void TheBestToolForAGermanQueryComesFirst(string query, string expectedToolId)
     {
         using (Assert.EnterMultipleScope())

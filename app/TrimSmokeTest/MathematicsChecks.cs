@@ -311,8 +311,19 @@ public static class MathematicsChecks
             ["verification"] = "passed",
         });
 
+        //
+        // The formula book: a sum as LaTeX, and written out term by term:
+        //
+        Expect(failures, "look up the net present value", Formula("net_present_value"), new()
+        {
+            ["formulas/0/latex"] = @"\mathrm{NPV} = \sum_{t=0}^{n}\frac{\mathrm{CF}_{t}}{{\left(1+r\right)}^{t}}",
+            ["formulas/0/written_out_example"] = "CF_0 / (1 + r) ^ 0 + CF_1 / (1 + r) ^ 1 + CF_2 / (1 + r) ^ 2",
+        });
+
         return failures;
     }
+
+    private static Func<JsonObject> Formula(string query) => () => SERVICE.ComputeAsync(_ => LookUpFormulaTool.LookUp(query)).GetAwaiter().GetResult();
 
     private static Func<JsonObject> Calculation(string expression, int digits) => () => SERVICE.ComputeAsync(token => CalculateTool.Calculate(expression, digits, token)).GetAwaiter().GetResult();
 

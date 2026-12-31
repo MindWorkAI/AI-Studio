@@ -102,7 +102,7 @@ public static class AnnuityFormulas
         Area = FormulaArea.FINANCE,
         Name = "Present value of a growing perpetuity",
         Description = "What payments without an end which grow by a constant rate are worth one period before the first one. Known as the Gordon growth model for shares, where the payments are the dividends, and used for the terminal value of a company.",
-        SearchWords = ["Gordon growth model", "dividend discount model", "terminal value", "stock valuation", "wachsende ewige Rente", "ewige Rente mit Wachstum", "Gordon-Wachstumsmodell", "Dividendendiskontierungsmodell", "Unternehmensbewertung", "Aktienbewertung"],
+        SearchWords = ["Gordon growth model", "dividend discount model", "terminal value", "stock valuation", "wachsende ewige Rente", "Gordon-Wachstumsmodell", "Dividendendiskontierungsmodell", "Unternehmensbewertung", "Aktienbewertung"],
         Left = "PV",
         Right = "A/(r - g)",
         SolvesFor = FinancialVariables.PRESENT_VALUE,

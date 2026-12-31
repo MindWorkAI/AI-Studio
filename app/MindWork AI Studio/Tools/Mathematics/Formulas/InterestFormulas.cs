@@ -66,7 +66,7 @@ public static class InterestFormulas
         Area = FormulaArea.FINANCE,
         Name = "Present value of a single sum",
         Description = "What a single sum due in the future is worth today: the sum which grows to it with compound interest.",
-        SearchWords = ["PV", "discounting", "discounted value", "Barwert", "Gegenwartswert", "abzinsen", "Abzinsung", "diskontieren", "Diskontierung", "Anfangskapital"],
+        SearchWords = ["PV", "time value of money", "discounting", "discounted value", "Barwert", "Gegenwartswert", "abzinsen", "Abzinsung", "diskontieren", "Diskontierung", "Anfangskapital"],
         Left = "PV",
         Right = "FV/(1 + r)^n",
         SolvesFor = FinancialVariables.PRESENT_VALUE,

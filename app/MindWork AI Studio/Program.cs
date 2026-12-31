@@ -247,6 +247,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, CalculateTool>();
         builder.Services.AddSingleton<IToolImplementation, ComputeSymbolicallyTool>();
         builder.Services.AddSingleton<IToolImplementation, LinearAlgebraTool>();
+        builder.Services.AddSingleton<IToolImplementation, LookUpFormulaTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, ReadResultTool>();
         builder.Services.AddSingleton<IToolImplementation, ShowResultTool>();

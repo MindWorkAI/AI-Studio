@@ -26,6 +26,7 @@ public static class ToolSelectionRules
     public const string CALCULATE_TOOL_ID = "calculate";
     public const string COMPUTE_SYMBOLICALLY_TOOL_ID = "compute_symbolically";
     public const string LINEAR_ALGEBRA_TOOL_ID = "linear_algebra";
+    public const string LOOK_UP_FORMULA_TOOL_ID = "look_up_formula";
     public const string MATHEMATICS_COLLECTION_ID = "mathematics";
     public const string RENDER_CHART_TOOL_ID = "render_chart";
     public const string FIND_FILES_TOOL_ID = "find_files";
@@ -113,7 +114,8 @@ public static class ToolSelectionRules
     /// </summary>
     /// <remarks>
     /// Whoever finds a paper goes on to read it, and a paper names others to look for. Whoever moves mails needs the full
-    /// path of a folder, while the user named only its last part. Wherever the one tool is selected, the other one is as
+    /// path of a folder, while the user named only its last part. Whoever looks up a formula mostly puts numbers into it,
+    /// while a calculation needs no formula from the book. Wherever the one tool is selected, the other one is as
     /// well, as part of the same collection or of the one which comes along. So this only saves the model a second search
     /// for tools, and changes no selection as COMPANION_TOOL_IDS does.
     /// </remarks>
@@ -122,6 +124,7 @@ public static class ToolSelectionRules
         [SEARCH_LITERATURE_TOOL_ID] = READ_PAPER_TOOL_ID,
         [READ_PAPER_TOOL_ID] = SEARCH_LITERATURE_TOOL_ID,
         [MOVE_MAILS_TOOL_ID] = LIST_MAIL_FOLDERS_TOOL_ID,
+        [LOOK_UP_FORMULA_TOOL_ID] = CALCULATE_TOOL_ID,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>

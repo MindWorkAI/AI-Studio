@@ -21,6 +21,7 @@ public sealed class MathematicsCallDescriptionTests
     private static readonly CalculateTool CALCULATE = new(SERVICE);
     private static readonly ComputeSymbolicallyTool COMPUTE_SYMBOLICALLY = new(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance);
     private static readonly LinearAlgebraTool LINEAR_ALGEBRA = new(SERVICE, null!, null!, NullLogger<LinearAlgebraTool>.Instance);
+    private static readonly LookUpFormulaTool LOOK_UP_FORMULA = new(SERVICE);
 
     [TestCase("""{"expression":"547 / 57576"}""", "The AI wants to calculate '[547 / 57576]' to [20] significant digits.")]
     [TestCase("""{"expression":"integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15","digits":50}""", "The AI wants to calculate '[integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15]' to [50] significant digits.")]
@@ -112,4 +113,16 @@ public sealed class MathematicsCallDescriptionTests
     [TestCase("""{"operation":"inverse","vectors":[]}""")]
     public void VectorsAndMatricesWhichDoNotFitAreRefusedHereAsWell(string argumentsJson) =>
         Assert.That(async () => await LINEAR_ALGEBRA.DescribeCallAsync(Arguments(argumentsJson), Context()), Throws.ArgumentException);
+
+    [Test]
+    public async Task LookingUpAFormulaNamesWhatTheModelLooksFor()
+    {
+        var description = await LOOK_UP_FORMULA.DescribeCallAsync(Arguments("""{"query":"monthly payment of a loan"}"""), Context());
+
+        Assert.That(Show(description), Is.EqualTo("The AI wants to look up '[monthly payment of a loan]' in the formula book."));
+    }
+
+    [Test]
+    public void AQueryWhichIsTooLongIsRefusedHereAsWell() =>
+        Assert.That(async () => await LOOK_UP_FORMULA.DescribeCallAsync(Arguments($$"""{"query":"{{new string('a', 1_001)}}"}"""), Context()), Throws.ArgumentException);
 }

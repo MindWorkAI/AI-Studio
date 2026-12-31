@@ -35,6 +35,9 @@ public sealed record Formula
     /// <summary>
     /// Other names and abbreviations by which somebody may look for the formula, in English and German.
     /// </summary>
+    /// <remarks>
+    /// A search knows a formula by its name and by these words alone, see FormulaSearch.
+    /// </remarks>
     public required IReadOnlyList<string> SearchWords { get; init; }
 
     /// <summary>
