@@ -42,6 +42,14 @@ public sealed class ShowResultTool : IToolImplementation
         - Never write out the values of a stored result instead. Tell the user in one sentence that the result comes with your answer, and do not describe where in the window it appears.
         """;
 
+    /// <summary>
+    /// What the instructions add once the model can write such a result into a file itself.
+    /// </summary>
+    private const string CREATE_TABLE_INSTRUCTIONS =
+        """
+        - When the user wants a file, e.g., to export `r1` to Excel, write it with `create_table` and its argument `stored_result` instead.
+        """;
+
     public string ImplementationKey => ToolSelectionRules.SHOW_RESULT_TOOL_ID;
 
     public ToolDefinition GetDefinition() => new()
@@ -74,6 +82,13 @@ public sealed class ShowResultTool : IToolImplementation
     /// <inheritdoc />
     public ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
         ValueTask.FromResult(ToolSelectionRules.MayHaveStoredResults(context) ? definition.Function : null);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Without Create Table, which the user may not have selected, the export of the shown result is the way to a file.
+    /// </remarks>
+    public ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
+        ValueTask.FromResult(context.MayOffer(ToolSelectionRules.CREATE_TABLE_TOOL_ID) ? $"{definition.SystemPromptInstructions}\n{CREATE_TABLE_INSTRUCTIONS}" : definition.SystemPromptInstructions);
 
     public string Icon => AppIcons.TOOL_SHOW_RESULT;
 

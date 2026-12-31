@@ -96,6 +96,27 @@ public sealed class ShowResultToolTests
         Assert.That(function, isOffered ? Is.SameAs(definition.Function) : Is.Null);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ItNamesTheOtherWayToAFileOnlyWhenTheModelHasIt(bool offersCreateTable)
+    {
+        var definition = this.tool.GetDefinition();
+        var instructions = await this.tool.ResolveSystemPromptInstructionsAsync(definition, new()
+        {
+            Provider = AIStudio.Settings.Provider.NONE,
+            Component = AIStudio.Tools.Components.CHAT,
+            ProviderConfidence = ConfidenceLevel.HIGH,
+            ChatThread = new ChatThread(),
+            CandidateToolIds = new HashSet<string>(StringComparer.Ordinal) { offersCreateTable ? ToolSelectionRules.CREATE_TABLE_TOOL_ID : ToolSelectionRules.CALCULATE_TOOL_ID },
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(instructions, Does.StartWith(definition.SystemPromptInstructions));
+            Assert.That(instructions, offersCreateTable ? Does.Contain("`create_table`") : Does.Not.Contain("`create_table`"));
+        }
+    }
+
     private async Task AddVectorsAsync(int count)
     {
         for (var number = 0; number < count; number++)

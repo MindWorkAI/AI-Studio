@@ -14,9 +14,14 @@ namespace AIStudio.Tools.CalculationResults;
 internal sealed record StoredResultContent(CalculationResultStore Store, StoredCalculationResult Result, CalculationResultHeader Header, bool HasBothForms, bool HasComplexNumbers)
 {
     /// <summary>
+    /// How many columns the decimals take in a file: two for each column of complex numbers, see StoredResultRows.
+    /// </summary>
+    public long DecimalColumnCount => this.Header.ColumnCount * (this.HasComplexNumbers ? 2L : 1L);
+
+    /// <summary>
     /// Whether an Excel file has room for all rows and columns.
     /// </summary>
-    public bool FitsIntoWorkbook => WorkbookCells.HasRoomFor(this.Header.RowCount, this.Header.ColumnCount * (this.HasComplexNumbers ? 2L : 1L));
+    public bool FitsIntoWorkbook => WorkbookCells.HasRoomFor(this.Header.RowCount, this.DecimalColumnCount);
 
     /// <summary>
     /// Looks through a result, up to its first complex number.
