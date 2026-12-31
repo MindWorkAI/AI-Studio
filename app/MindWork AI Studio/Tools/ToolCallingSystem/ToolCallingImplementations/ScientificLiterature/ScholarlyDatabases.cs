@@ -71,6 +71,41 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     public PaperReference? FindPaper(string text) => this.databases.OfType<IPaperProvider>().Select(database => database.FindReference(text)).FirstOrDefault(reference => reference is not null);
 
     /// <summary>
+    /// Finds the papers among the addresses which another tool is about to load as web pages, so that it leaves them to Read
+    /// Paper.
+    /// </summary>
+    /// <remarks>
+    /// Read Paper keeps each paper, so that nobody loads it twice, reads only the part which a question needs, and asks a
+    /// database no more often than the database allows. Loaded as a web page, a paper would be loaded anew by every chat, and
+    /// many of them within a minute may get the computer, or a whole organization, banned from the database.<br/><br/>
+    /// Without Read Paper, or with the database switched off, a paper is a page like any other. So is one to which only a
+    /// redirect leads, since the address of the other server names no paper.
+    /// </remarks>
+    /// <param name="addresses">The addresses which the other tool is about to load.</param>
+    /// <param name="offeredToolDefinitions">The tools of the request.</param>
+    /// <param name="toolSettingsService">Reads the settings of Read Paper.</param>
+    /// <returns>The papers by their addresses. An address which is missing here is a page for the other tool.</returns>
+    public async Task<IReadOnlyDictionary<Uri, PaperReference>> FindPapersForReadPaperAsync(IEnumerable<Uri> addresses, IReadOnlyList<ToolDefinition> offeredToolDefinitions, ToolSettingsService toolSettingsService)
+    {
+        var papers = new Dictionary<Uri, PaperReference>();
+        if (offeredToolDefinitions.FirstOrDefault(definition => definition.Id is ToolSelectionRules.READ_PAPER_TOOL_ID) is not { } readPaper)
+            return papers;
+
+        foreach (var address in addresses)
+        {
+            if (this.FindPaper(address.OriginalString) is { } paper)
+                papers[address] = paper;
+        }
+
+        if (papers.Count is 0)
+            return papers;
+
+        // Read once for all addresses, and only when one of them is a paper at all:
+        var settingsValues = await toolSettingsService.GetSettingsAsync(readPaper);
+        return papers.Where(entry => IsEnabled(entry.Value.Provider, settingsValues)).ToDictionary();
+    }
+
+    /// <summary>
     /// How many publications a search returns at most.
     /// </summary>
     /// <param name="settingsValues">The settings of the tools.</param>
