@@ -117,6 +117,17 @@ public sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalServ
         return new(ReadDocumentAccess(settingsValues.GetValueOrDefault(DOCUMENT_ACCESS_SETTING)), maxDocumentMegabytes * 1024L * 1024L);
     }
 
+    /// <summary>
+    /// Reads from the stored settings of this tool whether and how large documents may be read, for another tool which reads
+    /// documents from an address of its own.
+    /// </summary>
+    /// <remarks>
+    /// Applies whether or not this tool is switched on. The other tool decides from where it reads, so of the access, only OFF
+    /// means something to it: that no documents are wanted at all.
+    /// </remarks>
+    /// <param name="toolSettingsService">Reads the stored settings.</param>
+    internal static async Task<WebDocumentSettings> ReadStoredDocumentSettingsAsync(ToolSettingsService toolSettingsService) => ReadDocumentSettings(await toolSettingsService.GetSettingsAsync(CreateDefinition()));
+
     private static ToolDefinition CreateDefinition() => new()
     {
         Id = ToolSelectionRules.READ_WEB_PAGE_TOOL_ID,

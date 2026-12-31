@@ -64,6 +64,13 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     public IPublicationSearch? FindSearch(IReadOnlyDictionary<string, string> settingsValues) => this.databases.OfType<IPublicationSearch>().FirstOrDefault(database => IsEnabled(database, settingsValues));
 
     /// <summary>
+    /// Finds out which paper a text names, whether or not its database is switched on, see IsEnabled.
+    /// </summary>
+    /// <param name="text">The ID or the web address of a paper.</param>
+    /// <returns>The paper, or null when no database knows such an ID or address.</returns>
+    public PaperReference? FindPaper(string text) => this.databases.OfType<IPaperProvider>().Select(database => database.FindReference(text)).FirstOrDefault(reference => reference is not null);
+
+    /// <summary>
     /// How many publications a search returns at most.
     /// </summary>
     /// <param name="settingsValues">The settings of the tools.</param>
@@ -153,7 +160,9 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     /// A value which nobody knows switches the database off, since whoever wrote it may have meant just that. Validate says
     /// what is wrong with it.
     /// </remarks>
-    private static bool IsEnabled(IScholarlyBackend database, IReadOnlyDictionary<string, string> settingsValues)
+    /// <param name="database">The database.</param>
+    /// <param name="settingsValues">The settings of the tools.</param>
+    public static bool IsEnabled(IScholarlyBackend database, IReadOnlyDictionary<string, string> settingsValues)
     {
         var configuredUse = settingsValues.GetValueOrDefault(GetUseSetting(database));
         var use = DEFAULT_USE;

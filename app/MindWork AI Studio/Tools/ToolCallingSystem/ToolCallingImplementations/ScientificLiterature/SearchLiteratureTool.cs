@@ -129,7 +129,7 @@ internal sealed class SearchLiteratureTool(ScholarlyDatabases databases, Setting
             results.Add(PublicationJson.Describe(filteredPublication, database.Name));
 
             var publication = filteredPublication.Publication;
-            var source = new Source(publication.Title.Length > 0 ? publication.Title : publication.Address, publication.Address, SourceOrigin.TOOL);
+            var source = filteredPublication.ToSource();
             sources.Add(source);
 
             // What the model read of the publication, so that the user can read it under its source:

@@ -12,8 +12,18 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileParts;
 internal sealed record FileToRead(string Path, PromptInjectionSource ReportAs, string? FormatName = null)
 {
     /// <summary>
+    /// Whether the lines of the file are flowing text in Markdown, which the model reads as such: without a number in front
+    /// of each line, and without a code fence around them.
+    /// </summary>
+    /// <remarks>
+    /// For a text which AI Studio converted itself, such as a paper. Nobody knows its lines by their numbers, and within a
+    /// code fence, neither formulas nor tables would show below the answer.
+    /// </remarks>
+    public bool IsProse { get; init; }
+
+    /// <summary>
     /// The facts about the file to go on with, under the format to name to the model.
     /// </summary>
     /// <param name="facts">The facts of the runtime about what it read.</param>
-    public FileFacts FactsOf(FileFacts facts) => this.FormatName is { } formatName ? facts with { Format = formatName } : facts;
+    public FileFacts FactsOf(FileFacts facts) => facts with { Format = this.FormatName ?? facts.Format, IsProse = this.IsProse };
 }

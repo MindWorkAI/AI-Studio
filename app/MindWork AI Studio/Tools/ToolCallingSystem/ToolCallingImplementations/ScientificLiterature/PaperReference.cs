@@ -1,0 +1,11 @@
+namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
+
+/// <summary>
+/// A paper which a model asks for, as far as its ID or its address tells.
+/// </summary>
+/// <param name="Provider">The database of the paper.</param>
+/// <param name="Id">The ID, in the form of Publication.Id.</param>
+/// <param name="NamesVersion">Whether the ID names a certain version, whose text never changes. Without one, the latest version is meant, which only the database knows.</param>
+/// <param name="Address">The web address which the user sees, built from the ID.</param>
+/// <param name="SharedAddresses">All addresses under which people pass the paper on, such as those of its abstract and of its PDF file.</param>
+internal sealed record PaperReference(IPaperProvider Provider, string Id, bool NamesVersion, string Address, IReadOnlyList<Uri> SharedAddresses);

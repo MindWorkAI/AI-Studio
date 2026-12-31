@@ -17,5 +17,6 @@ internal interface IPublicationSearch : IScholarlyBackend
     /// <param name="reportProgress">Tells the user what the search waits for.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The publications of the page asked for.</returns>
+    /// <exception cref="ScholarlyDatabaseException">The database did not answer.</exception>
     public Task<PublicationSearchResult> SearchAsync(PublicationQuery query, Action<ToolProgress> reportProgress, CancellationToken token);
 }

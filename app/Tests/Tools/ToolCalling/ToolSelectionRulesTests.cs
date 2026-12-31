@@ -60,6 +60,17 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     }
 
     [Test]
+    public void WhoeverFindsPapersMayReadThemRightAway()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.SEARCH_LITERATURE_TOOL_ID), Is.EqualTo(new[] { ToolSelectionRules.READ_PAPER_TOOL_ID }));
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.READ_PAPER_TOOL_ID), Is.EqualTo(new[] { ToolSelectionRules.SEARCH_LITERATURE_TOOL_ID }));
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(WEB_SEARCH), Has.None.EqualTo(ToolSelectionRules.READ_PAPER_TOOL_ID));
+        }
+    }
+
+    [Test]
     public void SearchConfluenceBringsReadWebPageAlong()
     {
         Assert.That(this.CreateAppRegistry().NormalizeSelection([SEARCH_CONFLUENCE]), Is.EquivalentTo(new[] { SEARCH_CONFLUENCE, READ_WEB_PAGE }), "The search only finds pages; without Read Web Page the model could not open a single result.");

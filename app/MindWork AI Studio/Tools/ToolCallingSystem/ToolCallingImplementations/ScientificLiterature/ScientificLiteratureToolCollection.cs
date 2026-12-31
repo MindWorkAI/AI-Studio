@@ -17,9 +17,9 @@ public sealed class ScientificLiteratureToolCollection : IToolCollection
     public ToolCollectionDefinition GetDefinition() => new()
     {
         Id = ToolSelectionRules.SCIENTIFIC_LITERATURE_COLLECTION_ID,
-        ToolIds = [ToolSelectionRules.SEARCH_LITERATURE_TOOL_ID],
+        ToolIds = [ToolSelectionRules.SEARCH_LITERATURE_TOOL_ID, ToolSelectionRules.READ_PAPER_TOOL_ID],
         MinimumProviderConfidence = ConfidenceLevel.VERY_LOW,
-        DescriptionForLLM = "Search databases of scientific literature, such as arXiv, for papers and other publications.",
+        DescriptionForLLM = "Search databases of scientific literature, such as arXiv, for papers and other publications, and read their full texts.",
         SystemPromptInstructions = """
                                    These tools reach databases of scientific literature.
                                    - Name only publications which a tool returned or which the user gave you, never one from memory: titles, authors, years, and DOIs made up from memory look real, but are often wrong. When no publication fits, say so.
@@ -33,5 +33,5 @@ public sealed class ScientificLiteratureToolCollection : IToolCollection
 
     public string GetDisplayName() => TB("Scientific literature");
 
-    public string GetDescription() => TB("Lets the AI search for scientific papers in databases such as arXiv, and name them with their source.");
+    public string GetDescription() => TB("Lets the AI search for scientific papers in databases such as arXiv, read them, and name them with their source.");
 }

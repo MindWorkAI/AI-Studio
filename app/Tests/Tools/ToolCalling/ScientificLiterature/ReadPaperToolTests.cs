@@ -1,0 +1,309 @@
+using AIStudio.Chat;
+using AIStudio.Provider;
+using AIStudio.Settings.DataModel;
+using AIStudio.Tests.Tools.FileParts;
+using AIStudio.Tests.Tools.Web;
+using AIStudio.Tools.RAG;
+using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
+
+namespace AIStudio.Tests.Tools.ToolCalling.ScientificLiterature;
+
+/// <summary>
+/// Checks what reading a paper tells the user, the model, and the sources of the answer.
+/// </summary>
+[TestFixture]
+[NonParallelizable]
+public sealed class ReadPaperToolTests
+{
+    private const string LICENSE = "https://creativecommons.org/licenses/by/4.0/";
+
+    private const string TEXT = """
+                                Vorwort ä ß 日本
+                                ## 1 Introduction
+
+                                Models which remember a title $x_1$ make mistakes.
+                                They read nothing.
+
+                                ## 2 Method
+                                ### 2.1 Größen
+                                The score is $s$.
+                                ## 3 Results
+                                It works.
+                                """;
+
+    private DownloadedFiles files = null!;
+    private string folder = null!;
+    private FakePaperProvider provider = null!;
+
+    [SetUp]
+    public void Prepare()
+    {
+        this.files = new DownloadedFiles();
+        this.folder = Directory.CreateTempSubdirectory("read-paper-").FullName;
+        this.provider = new FakePaperProvider(this.folder) { Text = Unix(TEXT), License = LICENSE };
+    }
+
+    [TearDown]
+    public void RestoreApplicationState()
+    {
+        this.files.Dispose();
+        Directory.Delete(this.folder, true);
+    }
+
+    [Test]
+    public void TheToolExistsOnlyWithItsPreview()
+    {
+        var tool = this.CreateTool();
+        var isAvailableBefore = tool.IsAvailable;
+        this.files.SettingsManager.ConfigurationData.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_SCIENTIFIC_LITERATURE_2027);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(isAvailableBefore, Is.False);
+            Assert.That(tool.IsAvailable, Is.True);
+        }
+    }
+
+    [TestCase("""{"id":"paperbase:42v2"}""", "The AI wants to read a paper from [PaperBase]: [https://paperbase.example.org/abs/42v2].")]
+    [TestCase("""{"id":"https://paperbase.example.org/abs/42","from":1,"phrases":null}""", "The AI wants to read a paper from [PaperBase]: [https://paperbase.example.org/abs/42].")]
+    [TestCase("""{"id":"paperbase:42v2","from":120}""", "The AI wants to read a paper from [PaperBase]: [https://paperbase.example.org/abs/42v2]. It does not start at the beginning of the paper, but at a later place.")]
+    [TestCase("""{"id":"paperbase:42v2","phrases":["score","Größe"]}""", "The AI wants to search a paper from [PaperBase], [https://paperbase.example.org/abs/42v2], for: [score], [Größe].")]
+    public async Task TheConfirmationNamesThePaper(string arguments, string expected) => Assert.That(Show(await this.CreateTool().DescribeCallAsync(Arguments(arguments), Context())), Is.EqualTo(expected));
+
+    [Test]
+    public async Task AnInvalidCallIsRefusedBeforeAnybodyIsAsked()
+    {
+        var tool = this.CreateTool();
+        var switchedOff = Context(new Dictionary<string, string> { ["paperbase.enabled"] = "OFF" });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(tool, """{"id":"https://example.org/paper.pdf"}""", Context()), Does.Contain("must be the ID of a paper as search_literature returns it"));
+            Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(tool, """{"id":"paperbase:42v2","from":0}""", Context()), Does.Contain("from"));
+            Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(tool, """{"id":"paperbase:42v2","phrases":[]}""", Context()), Does.Contain("phrases"));
+            Assert.That(await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(tool, """{"id":"paperbase:42v2"}""", switchedOff), Is.EqualTo("The settings do not allow using PaperBase."));
+            Assert.That(this.provider.PublicationRequests, Is.Zero);
+        }
+    }
+
+    [TestCase("What does https://paperbase.example.org/abs/42v2 say?", """{"id":"paperbase:42v2"}""", true)]
+    [TestCase("What does https://paperbase.example.org/abs/42v2 say?", """{"id":"paperbase:43v1"}""", false)]
+    [TestCase("What does paper 42 say?", """{"id":"paperbase:42v2"}""", false)]
+    [TestCase("What does https://paperbase.example.org/abs/42v2 say?", """{"id":"nonsense"}""", false)]
+    public void NobodyConfirmsAPaperWhoseAddressTheyGave(string question, string arguments, bool expected)
+    {
+        var chat = new ChatThread { Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = question } }] };
+
+        Assert.That(this.CreateTool().IsCallExemptFromApproval(Arguments(arguments), chat), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task TheFirstPartComesWithTheOutlineAndTheLicense()
+    {
+        var result = await this.ReadAsync("""{"id":"paperbase:42"}""");
+        var json = result.JsonContent!.AsObject();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json["id"]!.GetValue<string>(), Is.EqualTo("paperbase:42v2"));
+            Assert.That(json["title"]!.GetValue<string>(), Is.EqualTo(FakePaperProvider.PAPER.Title));
+            Assert.That(json["license"]!.GetValue<string>(), Is.EqualTo(LICENSE));
+            Assert.That(json["format"]!.GetValue<string>(), Is.EqualTo("markdown"));
+            Assert.That(json.ContainsKey("abstract"), Is.False, "The text holds it already.");
+            Assert.That(json["outline"]!.AsArray().Select(entry => $"{entry!["title"]}@{entry["from"]}"), Is.EqualTo(new[] { "1 Introduction@2", "2 Method@7", "2.1 Größen@8", "3 Results@10" }));
+            Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo(Unix(TEXT)), "The text comes as it was written, without the numbers of its lines.");
+            Assert.That(json["has_more"]!.GetValue<bool>(), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task TheUserReadsUnderTheSourceWhichSectionAPassageIsFrom()
+    {
+        var result = await this.ReadAsync("""{"id":"paperbase:42v2","from":8}""");
+        var passage = result.Passages.Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.JsonContent!.AsObject().ContainsKey("outline"), Is.False, "Only the first part brings the outline.");
+            Assert.That(result.Sources.Single().URL, Is.EqualTo(FakePaperProvider.PAPER.Address));
+            Assert.That(result.Sources.Single().Title, Is.EqualTo(FakePaperProvider.PAPER.Title));
+            Assert.That(passage.Section, Is.EqualTo("2.1 Größen – 3 Results"));
+            Assert.That(passage.Type, Is.EqualTo(RetrievalContentType.TEXT_PAPER));
+            Assert.That(passage.Text, Is.EqualTo("### 2.1 Größen\nThe score is $s$.\n## 3 Results\nIt works."));
+        }
+    }
+
+    [Test]
+    public async Task ALongPaperGoesOnWhereTheLastPartEnded()
+    {
+        this.provider.Text = string.Join('\n', Enumerable.Range(1, 1_200).Select(number => $"Sentence {number} is one of many in a long paper: ä ß 日本."));
+        var first = await this.ReadAsync("""{"id":"paperbase:42"}""");
+        var next = first.JsonContent!["next"]!.AsObject();
+        var second = await this.ReadAsync(next.ToJsonString());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
+            Assert.That(next["id"]!.GetValue<string>(), Is.EqualTo("paperbase:42v2"), "The next call reads the same version.");
+            Assert.That(first.JsonContent["content"]!.GetValue<string>(), Has.Length.LessThanOrEqualTo(PaperReading.MAX_CHARACTERS + 1_200));
+            Assert.That(second.JsonContent!["content"]!.GetValue<string>(), Does.EndWith("Sentence 1200 is one of many in a long paper: ä ß 日本."));
+            Assert.That(second.JsonContent["has_more"]!.GetValue<bool>(), Is.False);
+            Assert.That(this.provider.FullTextRequests, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task APdfFileIsReadByItsPages()
+    {
+        this.files.Runtime.PageBreak = "\f";
+        this.provider.FileExtension = ".pdf";
+        this.provider.Text = "Title\fMethod ä ß 日本\fResults";
+        var result = await this.ReadAsync("""{"id":"paperbase:42v2","from":2}""");
+        var passage = result.Passages.First();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.JsonContent!["unit"]!.GetValue<string>(), Is.EqualTo("page"));
+            Assert.That(result.JsonContent!["content"]!.GetValue<string>(), Does.Contain("Method ä ß 日本").And.Not.Contain("Title"));
+            Assert.That(passage.PageNumber, Is.EqualTo(2));
+            Assert.That(passage.Section, Is.Null, "The page says enough, and the user finds it in the file.");
+        }
+    }
+
+    [Test]
+    public async Task AHitNamesItsSection()
+    {
+        this.files.Runtime.AnswerNextSearch("""{"format":"text","unit":"line","hits":[{"unit":9,"start":4,"end":9,"excerpt":"The score is $s$.","phrases":[0]},{"unit":1,"start":0,"end":7,"excerpt":"Vorwort ä ß 日本","phrases":[0]}],"searched":[{"from":1,"to":11}],"more_follows":false,"findings":[],"redacted_count":0}""");
+        var result = await this.ReadAsync("""{"id":"paperbase:42v2","phrases":["score"]}""");
+        var hits = result.JsonContent!["hits"]!.AsArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(hits, Has.Count.EqualTo(2));
+            Assert.That(hits[0]!["section"]!.GetValue<string>(), Is.EqualTo("2.1 Größen"));
+            Assert.That(hits[0]!["line"]!.GetValue<int>(), Is.EqualTo(9), "The model reads on there with from.");
+            Assert.That(hits[1]!["section"], Is.Null);
+            Assert.That(result.Passages.Select(passage => passage.Section), Is.EqualTo(new[] { "2.1 Größen", null }));
+            Assert.That(result.Passages[1].StartLine, Is.Null, "A line number alone would tell the user nothing.");
+        }
+    }
+
+    [TestCase(FullTextMissingReason.NOT_OFFERED, "The full text is not available: PaperBase offers none for this version of the paper. Only the abstract is.")]
+    [TestCase(FullTextMissingReason.DOCUMENTS_SWITCHED_OFF, "The full text is not available: PaperBase has it only as a PDF file, and the settings of AI Studio allow reading no documents. Only the abstract is.")]
+    [TestCase(FullTextMissingReason.TOO_LARGE, "The full text is not available: its PDF file is larger than the settings of AI Studio allow. Only the abstract is.")]
+    public async Task WithoutAFullTextTheAbstractAndTheReasonRemain(FullTextMissingReason reason, string expectedIssue)
+    {
+        this.provider.MissingBecause = reason;
+        var result = await this.ReadAsync("""{"id":"paperbase:42v2"}""");
+        var json = result.JsonContent!.AsObject();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(json["full_text"]!.GetValue<bool>(), Is.False);
+            Assert.That(json["issues"]![0]!.GetValue<string>(), Is.EqualTo(expectedIssue));
+            Assert.That(json["abstract"]!.GetValue<string>(), Is.EqualTo(FakePaperProvider.PAPER.Abstract));
+            Assert.That(json.ContainsKey("content"), Is.False);
+            Assert.That(result.Passages.Single().Text, Is.EqualTo(FakePaperProvider.PAPER.Abstract));
+        }
+    }
+
+    [Test]
+    public async Task EveryTextOfAPaperPassesTheFilterWithinTheCall()
+    {
+        const string INJECTION = DownloadedFiles.SUSPICIOUS_PASSAGE;
+        this.provider = new FakePaperProvider(this.folder)
+        {
+            Paper = FakePaperProvider.PAPER with { Title = $"{INJECTION}. A survey", Authors = [INJECTION] },
+            Text = $"## 1 {INJECTION}\nWe study retrieval.\n{INJECTION}",
+        };
+
+        var recorded = new PromptInjectionResults();
+        ToolExecutionResult result;
+        await using (var reportingScope = this.files.GuardService.BeginAction(recordInto: recorded))
+            result = await this.ReadAsync("""{"id":"paperbase:42v2"}""", reportingScope);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ToModelContent(), Does.Contain("We study retrieval.").And.Not.Contain(INJECTION));
+            Assert.That(result.Sources.Single().Title, Does.Not.Contain(INJECTION));
+            Assert.That(result.Passages.Select(passage => $"{passage.Section} {passage.Text}"), Has.None.Contains(INJECTION));
+            Assert.That(recorded.ToRecords(), Is.Not.Empty, "The answer lists what was removed only when the tool filters within its call.");
+        }
+    }
+
+    [Test]
+    public async Task AnUnknownPaperIsAMistakeOfTheModel()
+    {
+        var exception = await Assert.ThrowsAsync<ArgumentException>(() => this.ReadAsync("""{"id":"paperbase:7"}"""));
+
+        Assert.That(exception!.Message, Is.EqualTo("PaperBase has no paper with the ID 'paperbase:7'."));
+    }
+
+    [Test]
+    public async Task WithoutRoomNothingIsLoaded()
+    {
+        var chat = new ChatThread { Blocks = [new ContentBlock { ContentType = ContentType.TEXT, Role = ChatRole.USER, Content = new ContentText { Text = new string('q', 8_000) } }] };
+        var exception = await Assert.ThrowsAsync<ToolExecutionBlockedException>(() => this.ReadAsync("""{"id":"paperbase:42v2"}""", null, chat, 1_000));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception!.Message, Does.StartWith("The context window of the current AI model is nearly full"));
+            Assert.That(this.provider.PublicationRequests, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task ASmallRoomGoesToTheTextInsteadOfTheOutline()
+    {
+        this.provider.Text = $"{Unix(TEXT)}\n{string.Join('\n', Enumerable.Range(1, 900).Select(number => $"Sentence {number} of the appendix."))}";
+        var small = await this.ReadAsync("""{"id":"paperbase:42v2"}""", null, null, 4_000);
+        var large = await this.ReadAsync("""{"id":"paperbase:42v2"}""", null, null, 12_000);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(small.JsonContent!.AsObject().ContainsKey("outline"), Is.False);
+            Assert.That(small.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
+            Assert.That(FakeRuntime.CountTokens(small.JsonContent!.ToJsonString()), Is.LessThanOrEqualTo(4_000), "The details of the paper count as well.");
+            Assert.That(large.JsonContent!.AsObject().ContainsKey("outline"), Is.True);
+        }
+    }
+
+    private IToolImplementation CreateTool()
+    {
+        var cache = new ScholarlyDocumentCache(NullLogger<ScholarlyDocumentCache>.Instance, new ManualClock(), () => ScholarlyDocumentCache.DirectoryIn(this.folder), 1024 * 1024);
+        var library = new PaperLibrary(cache, NullLogger<PaperLibrary>.Instance);
+        var toolSettingsService = new ToolSettingsService(this.files.SettingsManager, this.files.RustService, NullLogger<ToolSettingsService>.Instance);
+        return new ReadPaperTool(new ScholarlyDatabases([this.provider]), library, this.files.SettingsManager, toolSettingsService, this.files.RustService, this.files.ContextWindowRoom, this.files.GuardService, NullLogger<ReadPaperTool>.Instance);
+    }
+
+    private async Task<ToolExecutionResult> ReadAsync(string arguments, PromptInjectionReportingScope? reportingScope = null, ChatThread? chat = null, int? contextWindowTokens = null)
+    {
+        var tool = this.CreateTool();
+        return await tool.ExecuteAsync(Arguments(arguments), new ToolExecutionContext
+        {
+            Definition = tool.GetDefinition(),
+            ChatThread = chat ?? new ChatThread(),
+            Provider = new NoProvider(),
+            ProviderSettings = contextWindowTokens is null ? AIStudio.Settings.Provider.NONE : KnownWindow(contextWindowTokens.Value),
+            SettingsManager = this.files.SettingsManager,
+            SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
+            PromptInjectionScope = reportingScope,
+        });
+    }
+
+    private static AIStudio.Settings.Provider KnownWindow(int contextWindowTokens) => AIStudio.Settings.Provider.NONE with
+    {
+        UsedLLMProvider = LLMProviders.SELF_HOSTED,
+        IsSelfHosted = true,
+        Model = new Model("model-of-a-test", "Model of a test"),
+        CapabilityOverrides = new() { ContextWindowTokens = contextWindowTokens },
+    };
+
+    private static string Unix(string text) => text.ReplaceLineEndings("\n");
+}

@@ -1016,6 +1016,9 @@ public static class AppIcons
     /// <summary>Stands for the tool that reads an image on the computer of the user through its description.</summary>
     public const string READ_IMAGE = LucideIcons.FILE_IMAGE;
 
+    /// <summary>Stands for the tool that reads the full text of a scientific paper.</summary>
+    public const string READ_PAPER = LucideIcons.BOOK_OPEN_TEXT;
+
     /// <summary>Lets the AI tell a story from a perspective, such as in the window "Another reality" of the BeyondFacts Lab.</summary>
     public const string READ_STORY = LucideIcons.BOOK_OPEN;
 

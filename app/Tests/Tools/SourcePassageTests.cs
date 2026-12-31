@@ -234,6 +234,35 @@ public sealed class SourcePassageTests
         }
     }
 
+    [Test]
+    public void APassageOfAPaperNamesItsSectionInsteadOfItsLines()
+    {
+        var method = Passage("https://arxiv.org/abs/2401.01234v2", "The score is s.") with { Section = "2.1 Größen", StartLine = 8, EndLine = 9 };
+        var results = method with { Text = "It works.", Section = "3 Results", StartLine = 40, EndLine = null };
+        SourcePassage[] manySections = [method, results, results with { Section = "4 Discussion" }, results with { Section = "5 Conclusion" }];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(method.GetLocationLabel(), Is.EqualTo("2.1 Größen"), "Nobody sees the lines of a paper.");
+            Assert.That(new[] { results, method, method with { StartLine = 12, EndLine = 14 } }.GetLocationLabel(), Is.EqualTo("2.1 Größen · 3 Results"), "The sections follow the order of the paper, each named once.");
+            Assert.That(manySections.GetLocationLabel(), Is.Empty, "So many sections say less than the number of the passages.");
+        }
+    }
+
+    [Test]
+    public void OnlyAPassageWithASectionStoresOne()
+    {
+        var passage = Passage(HANDBOOK_URL, "The mixing console.");
+        var stored = JsonSerializer.Serialize(passage, WorkspaceBehaviour.JSON_OPTIONS);
+        var storedWithSection = JsonSerializer.Serialize(passage with { Section = "2.1 Größen" }, WorkspaceBehaviour.JSON_OPTIONS);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stored, Does.Not.Contain(nameof(SourcePassage.Section)), "Every other chat stays as it was.");
+            Assert.That(JsonSerializer.Deserialize<SourcePassage>(storedWithSection, WorkspaceBehaviour.JSON_OPTIONS)!.Section, Is.EqualTo("2.1 Größen"));
+        }
+    }
+
     /// <remarks>
     /// Rows start anew in every sheet, so each sheet is named with its rows. The AI receives the
     /// passages in any order; the sheets follow the order of the document, which is the order of

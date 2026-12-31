@@ -22,4 +22,9 @@ public sealed class WebPageUnreachableException(string message, Exception? inner
     /// The message of the request alone often says no more than that an error occurred while sending it.
     /// </remarks>
     public string Reason => this.GetBaseException().Message;
+
+    /// <summary>
+    /// Whether the server did answer, but with more than AI Studio reads of a page, see HttpContentReader.
+    /// </summary>
+    public bool IsTooLarge => this.InnerException is HttpRequestException { HttpRequestError: HttpRequestError.ConfigurationLimitExceeded };
 }

@@ -8,6 +8,11 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 internal static class PublicationJson
 {
     /// <summary>
+    /// The field with the ID, which names the publication to the tools.
+    /// </summary>
+    public const string ID_FIELD = "id";
+
+    /// <summary>
     /// Everybody may read the full text.
     /// </summary>
     private const string ACCESS_OPEN = "open";
@@ -25,7 +30,7 @@ internal static class PublicationJson
         var publication = filteredPublication.Publication;
         var json = new JsonObject
         {
-            ["id"] = publication.Id,
+            [ID_FIELD] = publication.Id,
             ["title"] = publication.Title,
             ["authors"] = CreateArray(publication.Authors),
         };

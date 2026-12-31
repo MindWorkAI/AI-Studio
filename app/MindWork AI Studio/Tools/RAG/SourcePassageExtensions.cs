@@ -47,7 +47,7 @@ public static class SourcePassageExtensions
         public bool HoldsTextsToStore => passage.ProvenanceId is null && (passage.Text.Length > 0 || passage.SurroundingContent.Count > 0);
 
         /// <summary>
-        /// Names where the passage is in its document, e.g., "Page 4", "Pages 4–5", "Slide 7", "Budget: rows 3–9", "Lines 40–85", or "Part 3".
+        /// Names where the passage is in its document, e.g., "Page 4", "Pages 4–5", "Slide 7", "Budget: rows 3–9", "3.2 Methods", "Lines 40–85", or "Part 3".
         /// </summary>
         /// <returns>The location, or an empty string when the data source does not say.</returns>
         public string GetLocationLabel() => GetLocationLabel([passage]);
@@ -127,22 +127,31 @@ public static class SourcePassageExtensions
     }
 
     /// <summary>
-    /// What stands between the sheets of a spreadsheet in a location, e.g., "Budget: rows 3–9 · Summary: row 2".
+    /// What stands between the sheets of a spreadsheet or the sections of a paper in a location, e.g., "Budget: rows 3–9 · Summary: row 2".
     /// </summary>
-    private const string SHEET_SEPARATOR = " · ";
+    private const string PLACE_SEPARATOR = " · ";
+
+    /// <summary>
+    /// How many sections a location names. More of them say less than the number of passages does.
+    /// </summary>
+    private const int MAX_NAMED_SECTIONS = 3;
 
     /// <param name="passages">The passages.</param>
     extension(IEnumerable<SourcePassage> passages)
     {
         /// <summary>
-        /// Names where several passages are in their document, e.g., "Pages 1, 11", "Budget: rows 3–9 · Summary: row 2", "Lines 40–85, 120" or "Parts 2, 5".
+        /// Names where several passages are in their document, e.g., "Pages 1, 11", "Budget: rows 3–9 · Summary: row 2", "2 Data · 3.2 Methods", "Lines 40–85, 120" or "Parts 2, 5".
         /// </summary>
-        /// <returns>The location, or an empty string when the data source does not say.</returns>
+        /// <returns>The location, or an empty string when the data source does not say, or when the passages are from too many sections to name them.</returns>
         public string GetLocationLabel()
         {
             var passagesOfDocument = passages.ToList();
             if (passagesOfDocument.All(passage => passage.PageNumber is not > 0) && GetSheetsLabel(passagesOfDocument) is { } sheets)
                 return sheets;
+
+            var sections = passagesOfDocument.OrderBy(passage => passage.StartLine).Select(passage => passage.Section).OfType<string>().Where(section => section.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+            if (sections.Count > 0)
+                return sections.Count <= MAX_NAMED_SECTIONS ? string.Join(PLACE_SEPARATOR, sections) : string.Empty;
 
             return passagesOfDocument.GetLocation()?.ToString() ?? string.Empty;
         }
@@ -244,7 +253,7 @@ public static class SourcePassageExtensions
             .Select(sheet => GetSheetLabel(sheet.Key, sheet.Select(passage => RangeOf(passage.StartRow!.Value, passage.EndRow))))
             .ToList();
 
-        return sheets.Count > 0 ? string.Join(SHEET_SEPARATOR, sheets) : null;
+        return sheets.Count > 0 ? string.Join(PLACE_SEPARATOR, sheets) : null;
     }
 
     private static string GetSheetLabel(string sheetName, IEnumerable<LocationRange> rows)

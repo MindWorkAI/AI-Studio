@@ -260,7 +260,10 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, DescribeDocumentTemplateTool>();
         builder.Services.AddSingleton<IScholarlyBackend, ArxivDatabase>();
         builder.Services.AddSingleton<ScholarlyDatabases>();
+        builder.Services.AddSingleton<ScholarlyDocumentCache>();
+        builder.Services.AddSingleton<PaperLibrary>();
         builder.Services.AddSingleton<IToolImplementation, SearchLiteratureTool>();
+        builder.Services.AddSingleton<IToolImplementation, ReadPaperTool>();
         builder.Services.AddSingleton<IToolCollection, ScientificLiteratureToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, SearchToolsTool>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();

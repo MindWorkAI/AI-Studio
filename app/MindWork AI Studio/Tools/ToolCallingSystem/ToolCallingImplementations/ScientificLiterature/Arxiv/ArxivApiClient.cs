@@ -43,14 +43,38 @@ internal sealed class ArxivApiClient(Func<HttpClient> createHttpClient, ServiceR
     private readonly Dictionary<string, KeptAnswer> answers = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Asks for papers.
+    /// Searches for papers.
     /// </summary>
-    /// <param name="parameters">The parameters, as they stand behind the question mark of the address.</param>
+    /// <param name="query">What to search for.</param>
     /// <param name="reportWaiting">Called when the request has to wait for its turn.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>The papers, and how many match the request.</returns>
+    /// <returns>The papers, each in its latest version, and how many match the query.</returns>
     /// <exception cref="ScholarlyDatabaseException">arXiv did not answer, or not in a way which helps.</exception>
-    public async Task<PublicationSearchResult> QueryAsync(string parameters, Action reportWaiting, CancellationToken token)
+    public Task<PublicationSearchResult> SearchAsync(PublicationQuery query, Action reportWaiting, CancellationToken token) => this.QueryAsync(ArxivQuery.Build(query), holdsLatestVersions: true, reportWaiting, token);
+
+    /// <summary>
+    /// Finds a single paper.
+    /// </summary>
+    /// <remarks>
+    /// A model usually reads a paper which a search found a moment before, so the answers kept are asked first.
+    /// </remarks>
+    /// <param name="id">The ID of the paper. Without a version, the latest one is found.</param>
+    /// <param name="reportWaiting">Called when the request has to wait for its turn.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The paper in the version asked for, or null when arXiv does not have it.</returns>
+    /// <exception cref="ScholarlyDatabaseException">arXiv did not answer, or not in a way which helps.</exception>
+    public async Task<Publication?> FindPaperAsync(ArxivId id, Action reportWaiting, CancellationToken token)
+    {
+        if (this.FindKeptPaper(id) is { } keptPaper)
+            return keptPaper;
+
+        // The API answers an ID from before April 2007 with an error once it names a version:
+        var askedId = id.HasArchive ? id with { Version = null } : id;
+        var answer = await this.QueryAsync($"id_list={askedId.NumberAndVersion}&max_results=1", askedId.Version is null, reportWaiting, token);
+        return answer.Publications.Select(publication => InVersionOf(id, publication)).FirstOrDefault(publication => publication is not null);
+    }
+
+    private async Task<PublicationSearchResult> QueryAsync(string parameters, bool holdsLatestVersions, Action reportWaiting, CancellationToken token)
     {
         if (this.FindAnswer(parameters) is { } keptAnswer)
             return keptAnswer;
@@ -58,7 +82,7 @@ internal sealed class ArxivApiClient(Func<HttpClient> createHttpClient, ServiceR
         return await this.requests.RunAsync(parameters, async requestToken =>
         {
             var answer = await this.SendAsync(parameters, reportWaiting, requestToken);
-            this.KeepAnswer(parameters, answer);
+            this.KeepAnswer(parameters, answer, holdsLatestVersions);
             return answer;
         }, token);
     }
@@ -120,14 +144,47 @@ internal sealed class ArxivApiClient(Func<HttpClient> createHttpClient, ServiceR
             return this.answers.TryGetValue(parameters, out var answer) && this.IsFresh(answer) ? answer.Result : null;
     }
 
-    private void KeepAnswer(string parameters, PublicationSearchResult result)
+    /// <summary>
+    /// Looks for a paper in the answers kept. An answer to a question for a certain version does not tell which one is the latest.
+    /// </summary>
+    private Publication? FindKeptPaper(ArxivId id)
+    {
+        lock (this.answersLock)
+        {
+            return this.answers.Values
+                .Where(answer => this.IsFresh(answer) && (answer.HoldsLatestVersions || id.Version is not null))
+                .SelectMany(answer => answer.Result.Publications)
+                .Select(publication => InVersionOf(id, publication))
+                .FirstOrDefault(publication => publication is not null);
+        }
+    }
+
+    /// <summary>
+    /// The paper in the version asked for, or null when the answer describes another paper or another version.
+    /// </summary>
+    /// <remarks>
+    /// Of a paper from before April 2007, the API describes the latest version only. Its earlier versions are taken to have
+    /// the same title, authors, and abstract, since nothing else is to be had.
+    /// </remarks>
+    private static Publication? InVersionOf(ArxivId id, Publication publication)
+    {
+        if (!ArxivId.TryParse(publication.Id, out var foundId) || foundId.Number != id.Number)
+            return null;
+
+        if (id.Version is null || id.Version == foundId.Version)
+            return publication;
+
+        return id.HasArchive && id.Version < foundId.Version ? publication with { Id = id.ToString(), Address = id.AbstractAddress } : null;
+    }
+
+    private void KeepAnswer(string parameters, PublicationSearchResult result, bool holdsLatestVersions)
     {
         lock (this.answersLock)
         {
             foreach (var outdatedParameters in this.answers.Where(answer => !this.IsFresh(answer.Value)).Select(answer => answer.Key).ToList())
                 this.answers.Remove(outdatedParameters);
 
-            this.answers[parameters] = new KeptAnswer(result, timeProvider.GetTimestamp());
+            this.answers[parameters] = new KeptAnswer(result, timeProvider.GetTimestamp(), holdsLatestVersions);
             if (this.answers.Count > MAX_KEPT_ANSWERS)
                 this.answers.Remove(this.answers.MinBy(answer => answer.Value.ReceivedAt).Key);
         }
@@ -140,5 +197,6 @@ internal sealed class ArxivApiClient(Func<HttpClient> createHttpClient, ServiceR
     /// </summary>
     /// <param name="Result">The papers, and how many match the request.</param>
     /// <param name="ReceivedAt">When the answer came, as a timestamp of the clock.</param>
-    private sealed record KeptAnswer(PublicationSearchResult Result, long ReceivedAt);
+    /// <param name="HoldsLatestVersions">Whether it describes each paper in its latest version, since the request named none.</param>
+    private sealed record KeptAnswer(PublicationSearchResult Result, long ReceivedAt, bool HoldsLatestVersions);
 }

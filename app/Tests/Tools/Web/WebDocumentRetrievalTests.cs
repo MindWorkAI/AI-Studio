@@ -425,6 +425,37 @@ public sealed class WebDocumentRetrievalTests
     }
 
     [Test]
+    public async Task APageOfWhichOnlyTheSourceIsWantedComesAsItsServerSentIt()
+    {
+        using var server = new LoopbackWebServer();
+
+        var retrieved = await this.service.RetrieveAsync(server.Address("/page"), new() { TimeoutSeconds = 10, TargetChosenByUser = true, OnlySource = true });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(retrieved.ContentKind, Is.EqualTo(WebContentKind.HTML_PAGE));
+            Assert.That(retrieved.Page.Body, Does.Contain("<main><p>The travel policy of the intranet.</p></main>"));
+            Assert.That(retrieved.ExtractedPage.Markdown, Is.Empty, "The caller knows the page better.");
+        }
+    }
+
+    [Test]
+    public async Task APageBeyondTheLimitIsToldApartFromAServerOutOfReach()
+    {
+        using var tooLarge = new LoopbackWebServer(document: new("text/html", new byte[5 * 1024 * 1024 + 1]));
+        using var broken = new LoopbackWebServer();
+
+        var failure = await Assert.ThrowsAsync<WebPageUnreachableException>(() => this.service.RetrieveAsync(tooLarge.Address("/document"), Options()));
+        var otherFailure = await Assert.ThrowsAsync<WebPageUnreachableException>(() => this.service.RetrieveAsync(broken.Address("/hangup"), Options()));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failure!.IsTooLarge, Is.True);
+            Assert.That(otherFailure!.IsTooLarge, Is.False);
+        }
+    }
+
+    [Test]
     public async Task ADownloadWhichFailsLeavesNoFileBehind()
     {
         using var server = new LoopbackWebServer(document: Pdf(new string('x', 2048)));

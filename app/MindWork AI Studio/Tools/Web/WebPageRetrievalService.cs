@@ -151,6 +151,7 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
             ContentKind = contentKind,
             ExtractedPage = contentKind switch
             {
+                _ when options.OnlySource => DescribeDocument(page, string.Empty),
                 WebContentKind.TEXT_DOCUMENT => WebTextContentExtractor.Extract(page.Body, page.ContentType, page.FinalUrl),
                 _ => WebPageContentExtractor.Extract(ParseHtml(page.Body), page.FinalUrl),
             },
@@ -209,7 +210,8 @@ public sealed class WebPageRetrievalService(HTMLParser htmlParser, WebDocumentRe
     };
 
     /// <summary>
-    /// What is known of a document: the name of its file and, once it was read, its text.
+    /// What is known of a document: the name of its file and, once it was read, its text. The same goes for a page whose
+    /// content the caller reads itself, see WebPageRetrievalOptions.OnlySource.
     /// </summary>
     private static ExtractedWebPage DescribeDocument(HTMLParserWebPage page, string text) => new()
     {

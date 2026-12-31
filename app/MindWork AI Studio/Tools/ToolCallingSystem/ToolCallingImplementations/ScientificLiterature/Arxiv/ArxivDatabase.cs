@@ -11,7 +11,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// connection, for everything a user runs together. So the whole app shares this one object with its gate. They also ask for
 /// the thank-you in the description, and nothing may read as if arXiv supported or recommended AI Studio.
 /// </remarks>
-internal sealed class ArxivDatabase : IPublicationSearch
+internal sealed class ArxivDatabase : IPublicationSearch, IPaperProvider
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(ArxivDatabase).Namespace, nameof(ArxivDatabase));
 
@@ -28,21 +28,26 @@ internal sealed class ArxivDatabase : IPublicationSearch
     private static readonly TimeSpan REQUEST_INTERVAL = TimeSpan.FromSeconds(3);
 
     private readonly ArxivApiClient apiClient;
+    private readonly ArxivFullTextClient fullTextClient;
 
     /// <summary>
     /// Creates the database of the app.
     /// </summary>
+    /// <param name="retrievalService">Loads the full texts.</param>
     /// <param name="logger">The logger.</param>
-    public ArxivDatabase(ILogger<ArxivDatabase> logger) : this(() => ExternalHttpClientTimeout.CreateHttpClient(ExternalHttpTrustPolicy.SYSTEM_TRUST_ONLY), TimeProvider.System, logger)
+    public ArxivDatabase(WebPageRetrievalService retrievalService, ILogger<ArxivDatabase> logger) : this(() => ExternalHttpClientTimeout.CreateHttpClient(ExternalHttpTrustPolicy.SYSTEM_TRUST_ONLY), retrievalService.RetrieveAsync, TimeProvider.System, logger)
     {
     }
 
     /// <summary>
-    /// Creates a database with a connection and a clock of the caller, for tests.
+    /// Creates a database with connections and a clock of the caller, for tests.
     /// </summary>
-    internal ArxivDatabase(Func<HttpClient> createHttpClient, TimeProvider timeProvider, ILogger<ArxivDatabase> logger)
+    internal ArxivDatabase(Func<HttpClient> createHttpClient, Func<Uri, WebPageRetrievalOptions, CancellationToken, Task<RetrievedWebPage>> retrieveAsync, TimeProvider timeProvider, ILogger<ArxivDatabase> logger)
     {
-        this.apiClient = new ArxivApiClient(createHttpClient, new ServiceRequestGate(REQUEST_INTERVAL, timeProvider), timeProvider, logger);
+        // The limits count for the API and the full texts together:
+        var gate = new ServiceRequestGate(REQUEST_INTERVAL, timeProvider);
+        this.apiClient = new ArxivApiClient(createHttpClient, gate, timeProvider, logger);
+        this.fullTextClient = new ArxivFullTextClient(retrieveAsync, gate, logger);
     }
 
     #region Implementation of IScholarlyBackend
@@ -63,7 +68,25 @@ internal sealed class ArxivDatabase : IPublicationSearch
 
     #region Implementation of IPublicationSearch
 
-    public Task<PublicationSearchResult> SearchAsync(PublicationQuery query, Action<ToolProgress> reportProgress, CancellationToken token) => this.apiClient.QueryAsync(ArxivQuery.Build(query), () => reportProgress(new ToolProgress(TB("Waiting, since arXiv allows only one request every three seconds"))), token);
+    public Task<PublicationSearchResult> SearchAsync(PublicationQuery query, Action<ToolProgress> reportProgress, CancellationToken token) => this.apiClient.SearchAsync(query, () => ReportWaiting(reportProgress), token);
 
     #endregion
+
+    #region Implementation of IPaperProvider
+
+    public PaperReference? FindReference(string text) => ArxivId.TryParse(text, out var id) ? new(this, id.ToString(), id.Version is not null, id.AbstractAddress, id.SharedAddresses) : null;
+
+    public Task<Publication?> FindPublicationAsync(PaperReference reference, Action<ToolProgress> reportProgress, CancellationToken token) => this.apiClient.FindPaperAsync(ReadId(reference.Id), () => ReportWaiting(reportProgress), token);
+
+    public Task<PaperFullText> LoadFullTextAsync(Publication publication, WebDocumentSettings documents, Action<ToolProgress> reportProgress, CancellationToken token)
+    {
+        reportProgress(new ToolProgress(TB("Loading the paper from arXiv")));
+        return this.fullTextClient.LoadAsync(ReadId(publication.Id), documents, () => ReportWaiting(reportProgress), token);
+    }
+
+    #endregion
+
+    private static ArxivId ReadId(string text) => ArxivId.TryParse(text, out var id) ? id : throw new ArgumentException($"'{text}' is no ID of a paper at arXiv.", nameof(text));
+
+    private static void ReportWaiting(Action<ToolProgress> reportProgress) => reportProgress(new ToolProgress(TB("Waiting, since arXiv allows only one request every three seconds")));
 }

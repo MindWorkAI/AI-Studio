@@ -30,7 +30,33 @@ internal sealed partial record ArxivId(string Number, int? Version)
     /// </summary>
     public string AbstractAddress => $"https://arxiv.org/abs/{this.NumberAndVersion}";
 
-    private string NumberAndVersion => this.Version is { } version ? string.Create(CultureInfo.InvariantCulture, $"{this.Number}v{version}") : this.Number;
+    /// <summary>
+    /// The version of the paper as a web page, which not every paper has.
+    /// </summary>
+    public string HtmlAddress => $"https://arxiv.org/html/{this.NumberAndVersion}";
+
+    /// <summary>
+    /// The PDF file.
+    /// </summary>
+    public string PdfAddress => $"https://arxiv.org/pdf/{this.NumberAndVersion}";
+
+    /// <summary>
+    /// The addresses under which people pass the paper on: of its abstract, its PDF file, and its HTML version, each with the
+    /// version this ID names and without one.
+    /// </summary>
+    public IReadOnlyList<Uri> SharedAddresses
+    {
+        get
+        {
+            List<ArxivId> ids = this.Version is null ? [this] : [this, this with { Version = null }];
+            return [..ids.SelectMany(id => new[] { id.AbstractAddress, id.PdfAddress, $"{id.PdfAddress}.pdf", id.HtmlAddress }).Select(address => new Uri(address))];
+        }
+    }
+
+    /// <summary>
+    /// The ID without the prefix, as arXiv writes it into its addresses.
+    /// </summary>
+    public string NumberAndVersion => this.Version is { } version ? string.Create(CultureInfo.InvariantCulture, $"{this.Number}v{version}") : this.Number;
 
     /// <summary>
     /// The ID as the tools name it.
