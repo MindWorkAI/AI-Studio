@@ -20,6 +20,7 @@ public static class FormulaBook
         ..AnnuityFormulas.ALL,
         ..LoanFormulas.ALL,
         ..InvestmentFormulas.ALL,
+        ..DepreciationFormulas.ALL,
     ];
 
     private static readonly FrozenDictionary<string, Formula> BY_ID = ALL.ToFrozenDictionary(formula => formula.Id, StringComparer.Ordinal);

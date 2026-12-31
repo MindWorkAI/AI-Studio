@@ -1,7 +1,13 @@
+using System.Globalization;
+
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Mathematics.Formulas;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using AngouriMath;
+using AngouriMath.Core;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AIStudio.Tests.Tools.Mathematics.Formulas;
 
@@ -17,6 +23,7 @@ public sealed class FormulaExampleTests
         ..AnnuityExamples.ALL,
         ..LoanExamples.ALL,
         ..InvestmentExamples.ALL,
+        ..DepreciationExamples.ALL,
     ];
 
     [Test]
@@ -53,7 +60,8 @@ public sealed class FormulaExampleTests
     [TestCaseSource(nameof(EXAMPLES))]
     public void TheExampleMeetsTheConditions(FormulaExample example)
     {
-        var values = example.ReadValues();
+        // A condition may also name the variable the formula is for, such as the rate of an equation:
+        var values = example.ReadValues().Set(example.Formula.SolvesFor, example.Expected);
         using (Assert.EnterMultipleScope())
         {
             foreach (var relation in example.Formula.Conditions.Select(condition => condition.Relation).OfType<string>())
@@ -81,6 +89,34 @@ public sealed class FormulaExampleTests
             var values = LoanExamples.OUTSTANDING_BALANCE.ReadValues().Set(LoanFormulas.PAYMENTS_MADE, payments);
             return ValueOf(FormulaExpression.Read(LoanFormulas.OUTSTANDING_BALANCE).With(values).Right);
         }
+    }
+
+    /// <summary>
+    /// The formula names Compute Symbolically as the tool for it, and tells which of the solutions to take.
+    /// </summary>
+    /// <param name="flows">Cash flows which change their sign once, so there is one rate of return.</param>
+    [TestCase("-123400", "36200", "54800", "48100")]
+    [TestCase("-10000.50", "1200.25", "3400.75", "2800", "4100.1", "5000")]
+    [TestCase("-100000", "10000", "10000", "10000", "10000", "10000", "10000", "10000", "10000", "10000", "10000", "10000", "10000")]
+    public void ComputeSymbolicallyFindsTheInternalRateOfReturn(params string[] flows)
+    {
+        var cashFlows = flows.Select(flow => MathExpressionReader.Read(flow, "flow")).ToList();
+        var equation = FormulaExpression.Read(InvestmentFormulas.INTERNAL_RATE_OF_RETURN).With(new FormulaValues().SetList(FinancialVariables.CASH_FLOW, cashFlows)).ToText();
+        var answer = ComputeSymbolicallyTool.Compute(new SymbolicRequest(SymbolicOperation.SOLVE, equation, null, 1, null, null, null, ApproachFrom.BothSides, null), NullLogger.Instance, CancellationToken.None);
+
+        // Solutions with a closed form have a decimal each, the others share a list of decimals:
+        var decimals = answer["solutions"]!.AsArray().SelectMany(solution => solution!["decimals"]?.AsArray() ?? [solution["decimal"]!.DeepClone()]).Select(value => value!.GetValue<string>());
+        var rates = decimals.Where(text => !text.Contains('i')).Select(text => double.Parse(text, CultureInfo.InvariantCulture)).Where(rate => rate > -1).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer["complete"]!.GetValue<bool>(), Is.True);
+            Assert.That(rates, Has.Count.EqualTo(1));
+            Assert.That(NetPresentValueAt(rates[0]), Is.Zero.Within(0.000001));
+        }
+
+        return;
+
+        double NetPresentValueAt(double rate) => ValueOf(FormulaExpression.Read(InvestmentFormulas.NET_PRESENT_VALUE).With(new FormulaValues().SetList(FinancialVariables.CASH_FLOW, cashFlows).Set(InvestmentFormulas.DISCOUNT_RATE, rate)).Right);
     }
 
     private static double ValueOf(Entity expression) => NumericEvaluator.Evaluate(expression, 15, CancellationToken.None).Value.RealPart.EDecimal.ToDouble();

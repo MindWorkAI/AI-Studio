@@ -31,7 +31,7 @@ public sealed class FormulaExpressionTests
     public void ASumOverAListIsWrittenOut()
     {
         var writtenOut = FormulaExpression.Read(InvestmentFormulas.NET_PRESENT_VALUE).WriteOut(2);
-        Assert.That(writtenOut.RightToText(), Is.EqualTo("CF_0 / (1 + r) ^ 0 + CF_1 / (1 + r) ^ 1 + CF_2 / (1 + r) ^ 2"));
+        Assert.That(writtenOut.ToText(), Is.EqualTo("CF_0 / (1 + r) ^ 0 + CF_1 / (1 + r) ^ 1 + CF_2 / (1 + r) ^ 2"));
     }
 
     [Test]
@@ -39,7 +39,7 @@ public sealed class FormulaExpressionTests
     {
         var values = new FormulaValues().SetList(CASH_FLOW, [-100, 60, 70]);
         var computed = FormulaExpression.Read(InvestmentFormulas.NET_PRESENT_VALUE).With(values);
-        Assert.That(computed.RightToText(), Is.EqualTo("(-100) / (1 + r) ^ 0 + 60 / (1 + r) ^ 1 + 70 / (1 + r) ^ 2"));
+        Assert.That(computed.ToText(), Is.EqualTo("(-100) / (1 + r) ^ 0 + 60 / (1 + r) ^ 1 + 70 / (1 + r) ^ 2"));
     }
 
     [Test]
@@ -47,7 +47,7 @@ public sealed class FormulaExpressionTests
     {
         var values = new FormulaValues().Set(FinancialVariables.PRESENT_VALUE, Parse("n*r")).Set(FinancialVariables.RATE, Parse("PV"));
         var computed = FormulaExpression.Read(InterestFormulas.COMPOUND_INTEREST).With(values);
-        Assert.That(computed.RightToText(), Is.EqualTo("n * r * (1 + PV) ^ n"), "Replaced one after the other, the rate within the first value would be replaced as well.");
+        Assert.That(computed.ToText(), Is.EqualTo("n * r * (1 + PV) ^ n"), "Replaced one after the other, the rate within the first value would be replaced as well.");
     }
 
     [Test]

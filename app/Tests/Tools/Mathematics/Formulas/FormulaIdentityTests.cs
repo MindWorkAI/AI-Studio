@@ -118,6 +118,16 @@ public sealed class FormulaIdentityTests
     }
 
     [Test]
+    public void TheDecliningBalanceRateLeadsToTheResidualValue()
+    {
+        var values = new FormulaValues()
+            .Set(DepreciationFormulas.YEARS, NUMBER_OF_PERIODS)
+            .Set(DepreciationFormulas.DEPRECIATION_RATE, RightOf(DepreciationFormulas.DECLINING_BALANCE_RATE, new FormulaValues().Set(DepreciationFormulas.USEFUL_LIFE, NUMBER_OF_PERIODS)));
+
+        AssertEqual(RightOf(DepreciationFormulas.DECLINING_BALANCE, values), MathS.Var("S"));
+    }
+
+    [Test]
     public void AWrongFormulaIsNotProved()
     {
         var proof = new IdentityProver(Domain.Real, true, NullLogger.Instance).Prove(RightOf(AnnuityFormulas.PRESENT_VALUE), RightOf(AnnuityFormulas.DUE_PRESENT_VALUE));

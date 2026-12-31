@@ -64,6 +64,11 @@ public sealed record Formula
     public IReadOnlyList<FormulaCondition> Conditions { get; init; } = [];
 
     /// <summary>
+    /// The ID of the tool which computes with the formula, or null when calculate does, which needs nothing but the right side.
+    /// </summary>
+    public string? ComputedBy { get; init; }
+
+    /// <summary>
     /// The IDs of formulas which somebody may confuse with this one, or need next.
     /// </summary>
     public IReadOnlyList<string> Related { get; init; } = [];

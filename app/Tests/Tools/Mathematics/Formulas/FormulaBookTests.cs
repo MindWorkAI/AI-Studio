@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Mathematics.Formulas;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using AngouriMath;
 
@@ -54,6 +55,15 @@ public sealed partial class FormulaBookTests
             Assert.That(NamesIn(expression.Right), Does.Not.Contain(formula.SolvesFor.Symbol));
         else
             Assert.That(NamesIn(expression.Left).Concat(NamesIn(expression.Right)), Does.Contain(formula.SolvesFor.Symbol));
+    }
+
+    [TestCaseSource(nameof(FORMULAS))]
+    public void SomeMathematicsToolComputesWithIt(Formula formula)
+    {
+        if (formula.ComputedBy is { } toolId)
+            Assert.That(new MathematicsToolCollection().GetDefinition().ToolIds, Does.Contain(toolId));
+        else
+            Assert.That(formula.IsExplicit, Is.True, "Calculate takes an expression, not an equation.");
     }
 
     [TestCaseSource(nameof(FORMULAS))]

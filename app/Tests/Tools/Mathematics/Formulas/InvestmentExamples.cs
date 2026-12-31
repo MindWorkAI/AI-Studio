@@ -26,5 +26,16 @@ public static class InvestmentExamples
             // The page rounds the present value of each of the twelve years to cents before it adds them up:
             Tolerance = 0.06,
         },
+        new()
+        {
+            Formula = InvestmentFormulas.INTERNAL_RATE_OF_RETURN,
+            Origin = "https://en.wikipedia.org/wiki/Internal_rate_of_return",
+            Lists = new Dictionary<FormulaVariable, IReadOnlyList<string>>
+            {
+                [FinancialVariables.CASH_FLOW] = ["-123400", "36200", "54800", "48100"],
+            },
+            Expected = 0.0596,
+            Tolerance = 0.00005,
+        },
     ];
 }

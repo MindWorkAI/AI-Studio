@@ -85,10 +85,10 @@ public sealed class FormulaExpression
     public string ToLatex() => MathFormatting.ToLatex(new Entity.Equalsf(this.Left, this.Right), "The formula");
 
     /// <summary>
-    /// The right side in the plain syntax of the Mathematics tools.
+    /// What a Mathematics tool computes with, in the plain syntax of these tools.
     /// </summary>
-    /// <returns>The text.</returns>
-    public string RightToText() => MathFormatting.ToText(this.Right, "The formula");
+    /// <returns>The right side of a formula which gives its variable directly, otherwise the whole equation.</returns>
+    public string ToText() => MathFormatting.ToText(this.formula.IsExplicit ? this.Right : new Entity.Equalsf(this.Left, this.Right), "The formula");
 
     private FormulaExpression Replace(Dictionary<string, Entity> replacements) => new(this.formula, ReplaceIn(this.Left, replacements), ReplaceIn(this.Right, replacements));
 
