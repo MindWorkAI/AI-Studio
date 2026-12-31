@@ -52,8 +52,6 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
 
     private const string WITHOUT_VALUES = "when the call fills no placeholder of a document template";
 
-    private const int BUFFER_SIZE = 64 * 1024;
-
     /// <summary>
     /// What the instructions add once there is a template to fill.
     /// </summary>
@@ -236,12 +234,7 @@ public sealed class CreateDocumentTool(SettingsManager settingsManager, ToolSett
         var target = Plan(request, template, access).Target;
         var format = FormatOf(request.Path);
         using var document = await this.CreateAsync(request, template, format, target, context, token);
-        var bytes = new FileInfo(document.FilePath).Length;
-        var outcome = await FileWriter.WriteAsync(access, target, request.Mode, context.ConfirmedRequirement, bytes, async (_, stream, writeToken) =>
-        {
-            await using var file = new FileStream(document.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER_SIZE, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await file.CopyToAsync(stream, BUFFER_SIZE, writeToken);
-        }, logger, token);
+        var outcome = await FileWriter.WriteAsync(access, target, request.Mode, context.ConfirmedRequirement, document.FilePath, logger, token);
 
         logger.LogInformation("Created a document for the AI. ToolCallId={ToolCallId}, Format={Format}, HasTemplate={HasTemplate}, Action={Action}, Bytes={Bytes}, IssueCount={IssueCount}", context.ToolCallId, format, template is not null, outcome.Plan.Action, outcome.File.SizeBytes, document.Issues.Count);
         var result = FileWritingToolCalls.DescribeResult(outcome);

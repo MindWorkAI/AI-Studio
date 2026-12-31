@@ -39,3 +39,7 @@ The notices for third-party media components which ship with the app are in [run
 ## Third-party mathematics
 
 The notices for the third-party components of the Mathematics tools which ship with the app are in [runtime/resources/notices/THIRD_PARTY_MATHEMATICS_NOTICES.md](runtime/resources/notices/THIRD_PARTY_MATHEMATICS_NOTICES.md).
+
+## Third-party documents and tables
+
+The notices for the third-party components which read documents and compute tables and ship with the app are in [runtime/resources/notices/THIRD_PARTY_DOCUMENT_NOTICES.md](runtime/resources/notices/THIRD_PARTY_DOCUMENT_NOTICES.md).

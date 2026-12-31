@@ -207,7 +207,7 @@ public sealed class ChatCalculationResultFilesTests
     {
         var chat = await CreateChatWithAnswersAsync(2);
         await StoreAsync(chat);
-        var writtenByNewerVersion = ReplaceFirst(await ReadThreadAsync(chat), "\"kind\": \"VECTOR\"", "\"kind\": \"TABLE\"");
+        var writtenByNewerVersion = ReplaceFirst(await ReadThreadAsync(chat), "\"kind\": \"VECTOR\"", "\"kind\": \"HOLOGRAM\"");
         await File.WriteAllTextAsync(ThreadPathOf(chat), writtenByNewerVersion);
 
         var loaded = await WorkspaceBehaviour.LoadChatAsync(new(chat.WorkspaceId, chat.ChatId));
@@ -217,7 +217,7 @@ public sealed class ChatCalculationResultFilesTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await ReadThreadAsync(chat), Does.Contain("\"kind\": \"TABLE\""), "The newer version has to know the result again.");
+            Assert.That(await ReadThreadAsync(chat), Does.Contain("\"kind\": \"HOLOGRAM\""), "The newer version has to know the result again.");
             Assert.That(FilesOf(chat), Is.EqualTo(new[] { "r1.json", "r2.json" }));
             Assert.That(await CanBeReadAsync(loaded, "r2"), Is.True);
         }

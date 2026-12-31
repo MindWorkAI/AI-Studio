@@ -56,6 +56,19 @@ internal static class WorkbookCells
     private static readonly DateOnly DAY_ZERO = new(1899, 12, 30);
 
     /// <summary>
+    /// Finds out whether a sheet has room for a table.
+    /// </summary>
+    /// <param name="rowCount">How many rows the table has below its header.</param>
+    /// <param name="columnCount">How many columns it has.</param>
+    public static bool HasRoomFor(long rowCount, long columnCount) => rowCount < MAX_ROWS && columnCount <= MAX_COLUMNS;
+
+    /// <summary>
+    /// Finds out whether a cell can hold the name of a column.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    public static bool HoldsName(string name) => name.Length <= MAX_CHARACTERS;
+
+    /// <summary>
     /// Finds out whether an Excel file can hold a cell as it is.
     /// </summary>
     /// <param name="type">The type of its column.</param>

@@ -37,6 +37,12 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
         if (result.Verification is SymbolicVerification.FAILED)
             throw new InvalidOperationException($"A calculation result of the tool '{result.ToolId}' failed its check and must not be stored.");
 
+        if (result.Kind is CalculationResultKind.TABLE && result.ColumnCount > CalculationResultLimits.MAX_TABLE_COLUMNS)
+        {
+            logger.LogWarning("A table of the tool '{ToolId}' with {ColumnCount} columns is not stored, since it has too many of them.", result.ToolId, result.ColumnCount);
+            return CalculationResultReceipt.NotStored(NotStoredReason.TOO_MANY_COLUMNS);
+        }
+
         try
         {
             var highestNumber = this.FindHighestNumber();
@@ -61,6 +67,8 @@ public sealed class CalculationResultStore(ICalculationResultPlace place, ILogge
                 Kind = result.Kind,
                 RowCount = result.RowCount,
                 ColumnCount = result.ColumnCount,
+                Columns = result.Columns is null ? null : [..result.Columns.Select(CalculationResultColumn.Of)],
+                FullRowCount = result.FullRowCount,
                 Digits = result.Digits,
                 Error = result.Error,
                 Condition = result.Condition,

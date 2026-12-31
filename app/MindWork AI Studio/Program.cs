@@ -241,6 +241,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, LinearAlgebraTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, ReadResultTool>();
+        builder.Services.AddSingleton<IToolImplementation, ShowResultTool>();
         builder.Services.AddSingleton<IToolImplementation, RenderChartTool>();
         builder.Services.AddSingleton<IToolImplementation, FindFilesTool>();
         builder.Services.AddSingleton<IToolImplementation, GetFileOutlineTool>();

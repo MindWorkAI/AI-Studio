@@ -1,0 +1,23 @@
+@using AIStudio.Tools.CalculationResults
+@inherits MSGComponentBase
+
+@if (this.Results.Count > MAX_RESULTS_WITHOUT_SUBMENU)
+{
+    <MudMenu StartIcon="@AppIcons.SHOW_STORED_RESULT" Label="@string.Format(T("Stored results ({0})"), this.Results.Count.CompactCount())" MaxHeight="@MenuDefaults.MAX_HEIGHT">
+        @foreach (var result in this.Results)
+        {
+            <MudMenu @key="@result.Id" StartIcon="@AppIcons.SHOW_STORED_RESULT" Label="@result.ShortDescription" MaxHeight="@MenuDefaults.MAX_HEIGHT">
+                <StoredResultExportItems Result="@result" StoreFunc="@this.StoreFunc"/>
+            </MudMenu>
+        }
+    </MudMenu>
+}
+else
+{
+    @foreach (var result in this.Results)
+    {
+        <MudMenu @key="@result.Id" StartIcon="@AppIcons.SHOW_STORED_RESULT" Label="@result.Description" MaxHeight="@MenuDefaults.MAX_HEIGHT">
+            <StoredResultExportItems Result="@result" StoreFunc="@this.StoreFunc"/>
+        </MudMenu>
+    }
+}

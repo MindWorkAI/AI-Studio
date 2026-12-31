@@ -1,0 +1,35 @@
+@using AIStudio.Tools.CalculationResults
+@inherits MSGComponentBase
+
+@* Looks like the list of the files the AI wrote below it, see WrittenFilesList. *@
+<div class="mud-markdown-body">
+    <MudText Typo="Typo.h5">
+        @T("Stored results")
+    </MudText>
+    <ul>
+        @foreach (var result in this.Results)
+        {
+            <li @key="@result.Id" class="source-entry">
+                <div class="source-entry-title">
+                    <MudTooltip Text="@T("Show this result")" Placement="Placement.Top" RootClass="d-inline" ShowOnFocus="@false">
+                        <MudLink Typo="Typo.body1" OnClick="@(() => this.ShowAsync(result))">
+                            @result.ShortDescription
+                        </MudLink>
+                    </MudTooltip>
+                </div>
+                <div class="source-entry-actions">
+                    <MudTooltip Text="@T("Export this result")" Placement="Placement.Left" ShowOnFocus="@false">
+                        <MudMenu MaxHeight="@MenuDefaults.MAX_HEIGHT">
+                            <ActivatorContent>
+                                <MudIconButton Icon="@AppIcons.EXPORT" Size="Size.Small" Class="icon-button-compact" OnClick="@context.ToggleAsync" aria-label="@T("Export this result")"/>
+                            </ActivatorContent>
+                            <ChildContent>
+                                <StoredResultExportItems Result="@result" StoreFunc="@this.StoreFunc"/>
+                            </ChildContent>
+                        </MudMenu>
+                    </MudTooltip>
+                </div>
+            </li>
+        }
+    </ul>
+</div>

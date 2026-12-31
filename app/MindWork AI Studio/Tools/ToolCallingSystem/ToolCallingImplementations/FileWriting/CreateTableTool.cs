@@ -30,7 +30,10 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 ///
 /// Rows go only into a table with the same columns. When they differ, the model learns the names of those in the file, or
 /// it could not go on. They are the only thing a tool which writes files tells about the content of one, so they pass the
-/// filter for prompt injections, and stay unsaid for a file in a local data source.
+/// filter for prompt injections, and stay unsaid for a file in a local data source.<br/><br/>
+///
+/// In place of a table, the model can name a stored result of the chat, whose values it would otherwise have to write out
+/// one by one, see StoredResultTables.
 /// </remarks>
 public sealed class CreateTableTool(SettingsManager settingsManager, ToolSettingsService toolSettingsService, DefaultWriteFolder defaultWriteFolder, RustService rustService, AIGeneratedContentDisclosureService disclosureService, PromptInjectionGuardService guardService, ILogger<CreateTableTool> logger) : IToolImplementation
 {
@@ -40,6 +43,24 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     /// What leaving that argument out does, completing "Leave it out ...".
     /// </summary>
     private const string WITHOUT_SHEET = "to name the sheet after the file";
+
+    /// <summary>
+    /// What leaving out the ID of a stored result does, completing "Leave it out ...".
+    /// </summary>
+    private const string WITHOUT_STORED_RESULT = "to write the table of the other arguments";
+
+    /// <summary>
+    /// How long the ID of a stored result may be. The longest one an answer can hold is much shorter.
+    /// </summary>
+    private const int MAX_RESULT_ID_LENGTH = 40;
+
+    /// <summary>
+    /// What the instructions add once the chat may hold stored results.
+    /// </summary>
+    private const string STORED_RESULT_INSTRUCTIONS =
+        """
+        - To save a stored result, i.e., one which has an ID such as `r1`, pass its ID in `stored_result`, and empty lists as `columns` and `rows`. The tool then writes all of its values itself, so never write them out as `rows`. An Excel file holds the decimals, and the exact values on a second sheet when there are any. A CSV or TSV file holds the decimals only.
+        """;
 
     /// <summary>
     /// How long counting what a replaced Excel file holds may keep the user waiting for the confirmation.
@@ -71,31 +92,47 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         // Those of a chat which offers no other tool for files, but the Mathematics tools, as when the user selects this
         // tool alone. A request gets the ones which fit the tools it offers, see ResolveSystemPromptInstructionsAsync,
         // while the token count below the message field reads these:
-        SystemPromptInstructions = BuildSystemPromptInstructions(bringsSharedRules: true, offersMathematics: true, offersReadFile: false),
-        Function = new()
-        {
-            Name = ToolSelectionRules.CREATE_TABLE_TOOL_ID,
-            DescriptionForLLM = "Create a table as an Excel file (.xlsx), a CSV file (.csv), or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells, which may be formulas. It can also add rows to an existing CSV or TSV file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file, and the results of the formulas.",
-            Parameters = TableArguments.AddTo(ToolParameterSchemaBuilder.Create()
-                    .RequiredString(FileWritingToolCalls.PATH_ARGUMENT, "The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the extension .xlsx, .csv, or .tsv, e.g., Reports/2026/Sales.xlsx for the folder Reports."))
-                .OptionalString(SHEET_ARGUMENT, $"Optional: the name of the sheet, only for an Excel file. It has at most {WorkbookSheetName.MAX_CHARACTERS} characters. Without it, the sheet is named after the file.")
-                .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces it as a whole, which cannot be undone, and works only after you read the file as it is now; {FileWritingToolCalls.APPEND} adds the rows to the end of a CSV or TSV file, for which its columns have to be the same in the same order.", FileWritingToolCalls.GROWING_FILE_VALUES)
-                .Build(),
-        },
+        SystemPromptInstructions = $"{BuildSystemPromptInstructions(bringsSharedRules: true, offersMathematics: true, offersReadFile: false)}\n{STORED_RESULT_INSTRUCTIONS}",
+        Function = CreateFunction(takesStoredResults: true),
     };
 
     /// <summary>
-    /// Offers exactly the folders this chat may write into.
+    /// Describes the function.
+    /// </summary>
+    /// <param name="takesStoredResults">Whether the chat may hold stored results. Without any, the function says nothing about them.</param>
+    private static ToolFunctionDefinition CreateFunction(bool takesStoredResults)
+    {
+        var parameters = TableArguments.AddTo(ToolParameterSchemaBuilder.Create()
+                .RequiredString(FileWritingToolCalls.PATH_ARGUMENT, "The path of the file: the label of a folder listed in the description of this tool, followed by the path inside that folder, with / between the names and with the extension .xlsx, .csv, or .tsv, e.g., Reports/2026/Sales.xlsx for the folder Reports."))
+            .OptionalString(SHEET_ARGUMENT, $"Optional: the name of the sheet, only for an Excel file. It has at most {WorkbookSheetName.MAX_CHARACTERS} characters. Without it, the sheet is named after the file.")
+            .OptionalEnum(FileWritingToolCalls.IF_EXISTS_ARGUMENT, $"Optional: what to do when the file exists. {FileWritingToolCalls.REFUSE}, the default, leaves it as it is and reports an error; {FileWritingToolCalls.OVERWRITE} replaces it as a whole, which cannot be undone, and works only after you read the file as it is now; {FileWritingToolCalls.APPEND} adds the rows to the end of a CSV or TSV file, for which its columns have to be the same in the same order.", FileWritingToolCalls.GROWING_FILE_VALUES);
+
+        if (takesStoredResults)
+            parameters.OptionalString(StoredResultTables.STORED_RESULT_ARGUMENT, $"Optional: the ID of a stored calculation result, e.g., r1, to save all of its values in place of a table which you pass. The columns and the rows are empty lists then. A stored result takes no inputs and no sheet, and it becomes a file of its own, so {FileWritingToolCalls.APPEND} does not work for it.");
+
+        return new()
+        {
+            Name = ToolSelectionRules.CREATE_TABLE_TOOL_ID,
+            DescriptionForLLM = $"Create a table as an Excel file (.xlsx), a CSV file (.csv), or a TSV file (.tsv) on the computer of the user from columns with types and rows of cells, which may be formulas{(takesStoredResults ? ", or from a stored calculation result" : string.Empty)}. It can also add rows to an existing CSV or TSV file with the same columns, or replace an existing file. Missing subfolders are created. Returns the path and the size of the file, and the results of the formulas.",
+            Parameters = parameters.Build(),
+        };
+    }
+
+    /// <summary>
+    /// Offers exactly the folders this chat may write into, and stored results only when the chat may hold some.
     /// </summary>
     public async ValueTask<ToolFunctionDefinition?> ResolveFunctionAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
     {
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context.ChatThread, defaultWriteFolder);
-        return FileWritingToolCalls.DescribeFolders(definition.Function, access.Roots);
+        return FileWritingToolCalls.DescribeFolders(CreateFunction(ToolSelectionRules.MayHaveStoredResults(context)), access.Roots);
     }
 
     /// <inheritdoc />
-    public ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default) =>
-        ValueTask.FromResult(BuildSystemPromptInstructions(!FileWritingInstructions.ComeWithTheCollection(context), context.MayOffer(ToolSelectionRules.CALCULATE_TOOL_ID) && context.MayOffer(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID), context.MayOffer(ToolSelectionRules.READ_FILE_TOOL_ID)));
+    public ValueTask<string> ResolveSystemPromptInstructionsAsync(ToolDefinition definition, ToolResolutionContext context, CancellationToken token = default)
+    {
+        var instructions = BuildSystemPromptInstructions(!FileWritingInstructions.ComeWithTheCollection(context), context.MayOffer(ToolSelectionRules.CALCULATE_TOOL_ID) && context.MayOffer(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID), context.MayOffer(ToolSelectionRules.READ_FILE_TOOL_ID));
+        return ValueTask.FromResult(ToolSelectionRules.MayHaveStoredResults(context) ? $"{instructions}\n{STORED_RESULT_INSTRUCTIONS}" : instructions);
+    }
 
     /// <summary>
     /// Words the rules the model follows when it creates a table.
@@ -188,7 +225,9 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     {
         var request = ReadRequest(arguments);
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
-        return await this.DescribeRequestAsync(request, access, I18N.I.Culture.Name, context.PromptInjectionScope, token);
+        return request.StoredResultId is null
+            ? await this.DescribeRequestAsync(request, access, I18N.I.Culture.Name, context.PromptInjectionScope, token)
+            : await this.DescribeStoredResultAsync(await StoredResultTables.PlanAsync(request, ResolveTarget(request, access), access, context.CalculationResults, token), token);
     }
 
     /// <inheritdoc />
@@ -204,6 +243,9 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
         var request = ReadRequest(arguments);
         var access = await FileWritingToolCalls.LoadAccessAsync(toolSettingsService, context, defaultWriteFolder);
         var target = ResolveTarget(request, access);
+        if (request.StoredResultId is not null)
+            return await StoredResultTables.SaveAsync(await StoredResultTables.PlanAsync(request, target, access, context.CalculationResults, token), request.Mode, access, I18N.I.Culture.Name, context, logger, token);
+
         var table = await this.ComputeAsync(request, target, access, I18N.I.Culture.Name, token);
         if (TableFileFormat.OfPath(request.Path) is TableFileFormat.XLSX)
             return await this.CreateWorkbookAsync(request, table, target, access, context, token);
@@ -213,12 +255,7 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
             throw await this.RefuseOtherColumnsAsync(request, target, otherColumns, context.PromptInjectionScope);
 
         var outcome = await TextTables.WriteAsync(plan, request.Mode, access, context.ConfirmedRequirement, logger, token);
-        var details = new JsonObject
-        {
-            ["separator"] = plan.Format.Separator is TableTextFormat.TAB ? "tab" : plan.Format.Separator.ToString(),
-            ["decimal_mark"] = plan.Format.DecimalMark.ToString(),
-        };
-
+        var details = TextTables.DescribeFormat(plan.Format);
         if (table.InputNames.Count > 0)
             details["inputs_not_in_file"] = new JsonArray([..table.InputNames.Select(name => JsonValue.Create(name))]);
 
@@ -234,6 +271,9 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
     {
         var path = FileWritingAccess.ReadPath(arguments, FileWritingToolCalls.PATH_ARGUMENT);
         var mode = FileWritingToolCalls.ReadGrowingFileMode(arguments);
+        if (ToolArgumentReader.ReadOptionalLine(arguments, StoredResultTables.STORED_RESULT_ARGUMENT, MAX_RESULT_ID_LENGTH, WITHOUT_STORED_RESULT) is { } storedResultId)
+            return ReadStoredResultRequest(arguments, path, mode, storedResultId);
+
         var table = TableArguments.Read(arguments);
         if (mode is FileWriteMode.APPEND && table.Rows.Count == 0)
             throw new ArgumentException($"Argument '{TableArguments.ROWS_ARGUMENT}' is empty, so there is nothing to append.");
@@ -261,6 +301,27 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
             Workbooks.Check(table);
 
         return new(path, table, mode, sheet);
+    }
+
+    /// <summary>
+    /// Reads a call which saves a stored result.
+    /// </summary>
+    /// <remarks>
+    /// Whatever belongs to a table is refused next to it rather than ignored: the user would confirm a file which holds
+    /// something else than the model meant to write.
+    /// </remarks>
+    private static CreateTableRequest ReadStoredResultRequest(JsonElement arguments, string path, FileWriteMode mode, string id)
+    {
+        List<string> others = [..TableArguments.FindFilled(arguments)];
+        if (ToolArgumentReader.ReadOptionalLine(arguments, SHEET_ARGUMENT, WorkbookSheetName.MAX_CHARACTERS, WITHOUT_SHEET) is not null)
+            others.Add(SHEET_ARGUMENT);
+
+        if (others.Count > 0)
+            throw new ArgumentException($"A stored result is saved with its own columns, rows, and sheets, but argument '{StoredResultTables.STORED_RESULT_ARGUMENT}' was '{TableCellReport.Echo(id)}', and these arguments had values as well: {string.Join(", ", others.Select(name => $"'{name}'"))}.");
+
+        return mode is not FileWriteMode.APPEND
+            ? new(path, new([], []), mode, Sheet: null) { StoredResultId = id }
+            : throw new ArgumentException($"A stored result becomes a file of its own, but argument '{FileWritingToolCalls.IF_EXISTS_ARGUMENT}' was '{FileWritingToolCalls.APPEND}', and argument '{StoredResultTables.STORED_RESULT_ARGUMENT}' was '{TableCellReport.Echo(id)}'.");
     }
 
     /// <summary>
@@ -338,6 +399,20 @@ public sealed class CreateTableTool(SettingsManager settingsManager, ToolSetting
 
         var filePlan = access.Plan(target, request.Mode, plan.Bytes);
         return new([..FileWritingToolCalls.Describe(filePlan, plan.Bytes), ..DescribeTable(request.Table, isAppended: plan.FollowedBytes > 0, isWorkbook: false)]);
+    }
+
+    /// <summary>
+    /// Says that a call is about to save a stored result, for the user who confirms it.
+    /// </summary>
+    /// <remarks>
+    /// How large the file becomes shows only once it is complete, also for a CSV or TSV file.
+    /// </remarks>
+    /// <param name="plan">How the result goes into its file.</param>
+    /// <param name="token">The cancellation token of the call.</param>
+    private async Task<ToolCallDescription> DescribeStoredResultAsync(StoredResultTablePlan plan, CancellationToken token)
+    {
+        var losses = plan.Format is TableFileFormat.XLSX ? await this.DescribeReplacedWorkbookAsync(plan.FilePlan, token) : [];
+        return new([..FileWritingToolCalls.DescribeWithoutSize(plan.FilePlan), ..losses, ..StoredResultTables.Describe(plan)]);
     }
 
     /// <summary>

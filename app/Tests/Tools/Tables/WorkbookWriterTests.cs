@@ -310,6 +310,81 @@ public sealed class WorkbookWriterTests
         Assert.That(archive.Entries[0].FullName, Is.EqualTo("[Content_Types].xml"), "Some programs recognize the type of the file by its first entry.");
     }
 
+    [Test]
+    public void SeveralTablesStandOnSheetsOfTheirOwn()
+    {
+        var money = FormatOf("#,##0.00 €");
+        using var file = Write(
+            new WorkbookSheet("Werte", ComputedTable.WithoutFormulas(Table([new("1", TableColumnType.NUMBER, money)], ["1.5"], ["-2"]))),
+            new WorkbookSheet("Exakt", ComputedTable.WithoutFormulas(Table([new("1", TableColumnType.TEXT)], ["3/2"], ["-2"]))));
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        var workbook = document.WorkbookPart!;
+        var sheets = workbook.Workbook!.Descendants<Sheet>().ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(sheets.Select(sheet => sheet.Name?.Value), Is.EqualTo(new[] { "Werte", "Exakt" }));
+            Assert.That(sheets.Select(sheet => string.Join(' ', SheetOf(workbook, sheet).Descendants<Cell>().Select(cell => cell.InnerText))), Is.EqualTo(new[] { "1 1.5 -2", "1 3/2 -2" }));
+            Assert.That(CodeOf(workbook.WorkbookStylesPart!.Stylesheet!, SheetOf(workbook, sheets[0]).Descendants<Cell>().Last()), Is.EqualTo(money.Code));
+            Assert.That(sheets.Select(sheet => SheetOf(workbook, sheet).Descendants<SheetView>().Single().TabSelected?.Value), Is.EqualTo(new bool?[] { true, null }));
+        }
+    }
+
+    [Test]
+    public void OnlyTheMeasuredRowsMakeAColumnWider()
+    {
+        var table = ComputedTable.WithoutFormulas(Table([new("Text", TableColumnType.TEXT)], [new string('a', 20)], [new string('b', 40)]));
+
+        using var measured = Write(new WorkbookSheet("Text", table) { MeasuredRowCount = 1 });
+        using var complete = Write(new WorkbookSheet("Text", table));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(WidthIn(measured), Is.EqualTo(22));
+            Assert.That(WidthIn(complete), Is.EqualTo(42));
+        }
+
+        return;
+
+        static double? WidthIn(MemoryStream file)
+        {
+            using var document = SpreadsheetDocument.Open(file, isEditable: false);
+            return document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<Column>().Single().Width?.Value;
+        }
+    }
+
+    [Test]
+    public void ManyColumnsOfTextsAreNamedInSeveralEntries()
+    {
+        const int COLUMN_COUNT = 1_001;
+        using var file = Write(Table([..Enumerable.Range(1, COLUMN_COUNT).Select(number => new TableColumn($"c{number}", TableColumnType.TEXT))], [..Enumerable.Repeat("007", COLUMN_COUNT)]));
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        var entries = document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<IgnoredError>().Select(entry => entry.SequenceOfReferences?.InnerText).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(entries, Has.Count.EqualTo(2));
+            Assert.That(entries[0], Does.StartWith("A2:A2 B2:B2 "));
+            Assert.That(entries[1], Is.EqualTo("ALM2:ALM2"));
+        }
+    }
+
+    [TestCase("2026", new[] { "A1:B1", "B2:B2" })]
+    [TestCase("Jahr", new[] { "B2:B2" })]
+    public void ANumberAsTheNameOfAColumnIsNoMistake(string name, string[] expectedRanges)
+    {
+        using var file = Write(Table([new(name, TableColumnType.NUMBER), new("ID", TableColumnType.TEXT)], ["1", "007"]));
+
+        using var document = SpreadsheetDocument.Open(file, isEditable: false);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<IgnoredError>().Single().SequenceOfReferences?.InnerText, Is.EqualTo(string.Join(' ', expectedRanges)));
+        }
+    }
+
     private static TableData Table(IReadOnlyList<TableColumn> columns, params IReadOnlyList<string>[] rows) => new(columns, rows);
 
     private static FormulaResult Result(int row, int column, string formula, SpreadsheetCell value) => new(new(row, column), formula, value);
@@ -323,6 +398,16 @@ public sealed class WorkbookWriterTests
         file.Position = 0;
         return file;
     }
+
+    private static MemoryStream Write(params IReadOnlyList<WorkbookSheet> sheets)
+    {
+        var file = new MemoryStream();
+        WorkbookWriter.Write(file, sheets, string.Empty, CREATED, CancellationToken.None);
+        file.Position = 0;
+        return file;
+    }
+
+    private static Worksheet SheetOf(WorkbookPart workbook, Sheet sheet) => ((WorksheetPart)workbook.GetPartById(sheet.Id!.Value!)).Worksheet!;
 
     private static List<Row> RowsOf(SpreadsheetDocument document) => [..document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<Row>()];
 

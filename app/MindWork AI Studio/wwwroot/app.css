@@ -853,6 +853,47 @@ tr:has(> .provider-group-header) .mud-icon-button {
     overflow-wrap: anywhere;
 }
 
+/*
+ * The values of a stored result, see StoredResultViewer. Numbers stand at the right, with digits of the same width, so
+ * that the digits of a column stand below each other. The numbers of the rows stay in sight while the columns scroll.
+ * The table is as wide as its values: in a vector, a value would otherwise stand far away from the number of its row.
+ */
+.mud-simple-table.stored-result-table table {
+    width: auto;
+}
+
+.stored-result-table td,
+.stored-result-table th {
+    white-space: nowrap;
+}
+
+.stored-result-table .stored-result-number {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+.mud-simple-table.stored-result-table tr > th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    font-weight: var(--mud-typography-body2-weight);
+}
+
+.mud-simple-table.stored-result-table thead tr > th:first-child {
+    z-index: 2;
+}
+
+/* The button next to a stored result in the trace of the tools: 32 px high, with an icon as in the rows around it. */
+.mud-icon-button.stored-result-button {
+    padding: 6px;
+}
+
+.mud-icon-button.stored-result-button .mud-icon-root {
+    font-size: 20px;
+}
+
 /* The title of a dialog about one file, see FileDialogTitle. */
 .file-dialog-title {
     display: flex;

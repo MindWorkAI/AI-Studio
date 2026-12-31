@@ -72,6 +72,7 @@ public static class FileExportFormatExtensions
             FileExportFormat.LATEX => TB("LaTeX (.tex)"),
             FileExportFormat.MARKDOWN => TB("Markdown (.md)"),
             FileExportFormat.HTML => TB("Webpage (.html)"),
+            FileExportFormat.MICROSOFT_EXCEL => TB("Microsoft Excel (.xlsx)"),
             FileExportFormat.CSV => TB("Table (.csv)"),
             FileExportFormat.TSV => TB("Table (.tsv)"),
             FileExportFormat.SOURCE_CODE => TB("Source code"),
@@ -90,6 +91,7 @@ public static class FileExportFormatExtensions
             FileExportFormat.LATEX => AppIcons.FILE_FORMAT_LATEX,
             FileExportFormat.MARKDOWN => AppIcons.FILE_FORMAT_MARKDOWN,
             FileExportFormat.HTML => AppIcons.FILE_FORMAT_HTML,
+            FileExportFormat.MICROSOFT_EXCEL => AppIcons.FILE_FORMAT_EXCEL,
             FileExportFormat.CSV or FileExportFormat.TSV => AppIcons.FILE_FORMAT_TABLE,
             FileExportFormat.SOURCE_CODE => AppIcons.CODE,
 
@@ -108,6 +110,7 @@ public static class FileExportFormatExtensions
             FileExportFormat.LATEX => ".tex",
             FileExportFormat.MARKDOWN => ".md",
             FileExportFormat.HTML => ".html",
+            FileExportFormat.MICROSOFT_EXCEL => ".xlsx",
             FileExportFormat.CSV => ".csv",
             FileExportFormat.TSV => ".tsv",
 
@@ -118,7 +121,7 @@ public static class FileExportFormatExtensions
         /// Determines whether the format holds a table rather than a text.
         /// </summary>
         /// <value>True for the formats a spreadsheet opens.</value>
-        public bool IsTabular => format is FileExportFormat.CSV or FileExportFormat.TSV;
+        public bool IsTabular => format is FileExportFormat.MICROSOFT_EXCEL or FileExportFormat.CSV or FileExportFormat.TSV;
 
         /// <summary>
         /// Determines whether a file of the format is plain text, which AI Studio writes as it is.
@@ -126,9 +129,8 @@ public static class FileExportFormatExtensions
         /// <remarks>
         /// That holds for a web page and a LaTeX document as well, even though an entire answer needs
         /// Pandoc to become one: the answer is Markdown, whereas a page the model wrote is a finished
-        /// file already. A Word or an OpenDocument file is an archive, and only Pandoc produces one. The
-        /// list is spelled out on purpose, so a format added later counts as plain text only once
-        /// somebody says so.
+        /// file already. A Word, an OpenDocument, or an Excel file is an archive. The list is spelled
+        /// out on purpose, so a format added later counts as plain text only once somebody says so.
         /// </remarks>
         /// <value>True, when a text written as it is makes a valid file of the format.</value>
         public bool IsPlainText => format is FileExportFormat.LATEX or FileExportFormat.MARKDOWN or FileExportFormat.HTML or FileExportFormat.CSV or FileExportFormat.TSV or FileExportFormat.SOURCE_CODE;
@@ -158,6 +160,7 @@ public static class FileExportFormatExtensions
             FileExportFormat.LATEX => FileTypes.TEX,
             FileExportFormat.MARKDOWN => FileTypes.MARKDOWN,
             FileExportFormat.HTML => FileTypes.HTML_DOCUMENT,
+            FileExportFormat.MICROSOFT_EXCEL => FileTypes.MS_EXCEL,
             FileExportFormat.CSV => FileTypes.CSV,
             FileExportFormat.TSV => FileTypes.TSV,
 

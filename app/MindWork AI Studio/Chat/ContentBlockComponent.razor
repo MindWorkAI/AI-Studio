@@ -113,6 +113,11 @@
                                     <MudMenuItem OnClick="@(() => this.ExportFile(messageFile))" Icon="@messageFile.ToIcon()" Label="@this.ExportLabel(messageFile)"/>
                                 }
                             }
+                            @if (this.ResultStoreFunc is { } exportStoreFunc && this.StoredResults is { Count: > 0 } resultsToExport)
+                            {
+                                <MudDivider/>
+                                <StoredResultExportMenus Results="@resultsToExport" StoreFunc="@exportStoreFunc"/>
+                            }
                             <MudDivider/>
                             @foreach (var textFormat in FileExportFormat.TextFormats)
                             {
@@ -198,9 +203,17 @@
 
                                         @foreach (var storedResult in textContent.FindStoredResults(invocation.ToolCallId))
                                         {
-                                            <MudText Typo="Typo.body2" Class="mt-1">
-                                                @storedResult.Description
-                                            </MudText>
+                                            <div class="d-flex align-center gap-1 mt-1">
+                                                <MudText Typo="Typo.body2">
+                                                    @storedResult.Description
+                                                </MudText>
+                                                @if (this.ResultStoreFunc is not null)
+                                                {
+                                                    <MudTooltip Text="@T("Show this result")" Placement="Placement.Top" ShowOnFocus="@false">
+                                                        <MudIconButton Icon="@AppIcons.SHOW_STORED_RESULT" Class="stored-result-button" OnClick="@(() => this.ShowStoredResultAsync(storedResult))" aria-label="@T("Show this result")"/>
+                                                    </MudTooltip>
+                                                }
+                                            </div>
                                         }
 
                                         @if (this.IsToolInvocationExpanded(invocation.Order))
@@ -312,6 +325,11 @@
                                 @if (textContent.Sources.Count > 0)
                                 {
                                     <SourcesList @ref="this.sourcesList" Sources="@textContent.Sources" Passages="@textContent.SourcePassages"/>
+                                }
+
+                                @if (this.ResultStoreFunc is { } resultStoreFunc && this.StoredResults is { Count: > 0 } storedResults)
+                                {
+                                    <StoredResultsList Results="@storedResults" StoreFunc="@resultStoreFunc"/>
                                 }
 
                                 @if (this.Role is ChatRole.AI && textContent.ToolInvocations.CollectWrittenFiles() is { Count: > 0 } writtenFiles)

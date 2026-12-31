@@ -9,6 +9,7 @@ using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
+using AIStudio.Tools.Tables;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 
@@ -72,6 +73,173 @@ public sealed class ReadResultToolTests
             Assert.That(answer["column_count"]!.GetValue<int>(), Is.EqualTo(3));
             Assert.That(answer.ContainsKey("entry_count"), Is.False);
             Assert.That(answer["entries"]!.ToJsonString(), Is.EqualTo("""[{"row":1,"column":3,"exact":"3","decimal":"3"},{"row":2,"column":1,"exact":"-4","decimal":"-4"},{"row":2,"column":2,"exact":"5","decimal":"5"},{"row":2,"column":3,"exact":"6","decimal":"6"}]"""));
+        }
+    }
+
+    [Test]
+    public async Task ATableComesWithItsColumnsAndWholeRows()
+    {
+        await this.AddTableAsync();
+
+        var answer = await this.ReadAsync("r1", "all");
+
+        Assert.That(answer.ToJsonString(), Is.EqualTo("""{"id":"r1","kind":"table","row_count":5,"column_count":4,"name":"schedule","computed_by":"finance","operation":"amortize","verification":"passed","columns":[{"column":1,"name":"Due","type":"date"},{"column":2,"name":"Balance","type":"number"},{"column":3,"name":"Note","type":"text"},{"column":4,"name":"Note","type":"text"}],"rows":[{"row":1,"cells":["2027-01-31","900.5","first",null]},{"row":2,"cells":["2027-02-28","1000",null,"extra"]},{"row":3,"cells":["2027-03-31",null,"pause",null]},{"row":4,"cells":["2027-04-30","-5","last rate",null]},{"row":5,"cells":["2027-05-31","1e3",null,null]}],"has_more":false}"""));
+    }
+
+    [Test]
+    public async Task ASingleRowOrColumnOfATableIsRead()
+    {
+        await this.AddTableAsync();
+
+        var row = await this.ReadAsync("r1", "row", "4");
+        var byName = await this.ReadAsync("r1", "column", "Balance", from: 2);
+        var byNumber = await this.ReadAsync("r1", "column", "2", from: 2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(row["rows"]!.ToJsonString(), Is.EqualTo("""[{"row":4,"cells":["2027-04-30","-5","last rate",null]}]"""));
+            Assert.That(row["columns"]!.AsArray(), Has.Count.EqualTo(4));
+            Assert.That(byName["columns"]!.ToJsonString(), Is.EqualTo("""[{"column":2,"name":"Balance","type":"number"}]"""));
+            Assert.That(byName["rows"]!.ToJsonString(), Is.EqualTo("""[{"row":2,"cells":["1000"]},{"row":3,"cells":[null]},{"row":4,"cells":["-5"]},{"row":5,"cells":["1e3"]}]"""));
+            Assert.That(byNumber.ToJsonString(), Is.EqualTo(byName.ToJsonString()));
+        }
+    }
+
+    [Test]
+    public async Task RowsOfATableAreFoundByASingleColumn()
+    {
+        await this.AddTableAsync();
+
+        var greater = await this.ReadAsync("r1", "greater_than", "900", column: "Balance");
+        var less = await this.ReadAsync("r1", "less_than", "0", column: "2");
+        var largest = await this.ReadAsync("r1", "largest", column: "Balance");
+        var smallest = await this.ReadAsync("r1", "smallest", column: "Balance", from: 2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Rows(greater), Is.EqualTo(new[] { 1, 2, 5 }));
+            Assert.That(greater["match_count"]!.GetValue<int>(), Is.EqualTo(3));
+            Assert.That(greater["issues"]!.ToJsonString(), Is.EqualTo("""["1 row has no number in this column, and was not compared."]"""));
+            Assert.That(greater["rows"]![0]!["cells"]!.AsArray(), Has.Count.EqualTo(4), "The other cells of the row tell what the number belongs to.");
+            Assert.That(Rows(less), Is.EqualTo(new[] { 4 }));
+            Assert.That(Rows(largest), Is.EqualTo(new[] { 2, 5, 1, 4 }), "The first of two equal numbers goes first.");
+            Assert.That(Rows(smallest), Is.EqualTo(new[] { 4, 2, 5 }));
+        }
+    }
+
+    [Test]
+    public async Task ATextIsFoundInAnyColumnOfATableOrInASingleOne()
+    {
+        await this.AddTableAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Rows(await this.ReadAsync("r1", "text", "a")), Is.EqualTo(new[] { 2, 3, 4 }));
+            Assert.That(Rows(await this.ReadAsync("r1", "text", "a", column: "3")), Is.EqualTo(new[] { 3, 4 }));
+            Assert.That(Rows(await this.ReadAsync("r1", "text", "lastrate")), Is.EqualTo(new[] { 4 }));
+            Assert.That(Rows(await this.ReadAsync("r1", "text", "2027-05")), Is.EqualTo(new[] { 5 }));
+        }
+    }
+
+    [TestCase("all", "", null)]
+    [TestCase("column", "Text", null)]
+    [TestCase("text", "x", null)]
+    [TestCase("text", "x", "Text")]
+    [TestCase("greater_than", "0", "Number")]
+    public async Task ALongTableComesInPagesWithoutGapsOrRepeats(string find, string value, string? column)
+    {
+        const int ROW_COUNT = 90;
+        await this.place.AddAsync(NewTable([new("Number", TableColumnType.NUMBER), new("Text", TableColumnType.TEXT)], ROW_COUNT, Enumerable.Range(1, ROW_COUNT).Select(number => new[] { Text(number), new('x', 900) })));
+
+        List<int> read = [];
+        List<int> lengths = [];
+        var arguments = Arguments("r1", find, value, 1, column);
+        JsonObject answer;
+        do
+        {
+            answer = await this.RunAsync(arguments);
+            lengths.Add(answer.ToJsonString().Length);
+            read.AddRange(Rows(answer));
+            arguments = answer["next"]?.DeepClone().AsObject() ?? [];
+        }
+        while (answer["has_more"]!.GetValue<bool>());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(read, Is.EqualTo(Enumerable.Range(1, ROW_COUNT)));
+            Assert.That(lengths, Has.Count.EqualTo(5).And.All.LessThan(20_600));
+        }
+    }
+
+    [Test]
+    public async Task ATableWhichWasShortenedSaysSo()
+    {
+        await this.AddTableAsync();
+        var text = await File.ReadAllTextAsync(this.place.PathOf("r1"));
+        await File.WriteAllTextAsync(this.place.PathOf("r1"), text.Replace("\"verification\"", "\"fullRowCount\": 2000000,\n  \"verification\"", StringComparison.Ordinal));
+
+        Assert.That((await this.ReadAsync("r1", "row", "1"))["issues"]!.ToJsonString(), Is.EqualTo("""["The table had 2000000 rows when it was computed, and only the first 5 of them were stored."]"""));
+    }
+
+    [Test]
+    public async Task TextForTheModelInATableIsRemoved()
+    {
+        await this.place.AddAsync(NewTable([new($"Name {SUSPICIOUS_PASSAGE}", TableColumnType.TEXT), new("Number", TableColumnType.NUMBER)], 1, [[$"cell {SUSPICIOUS_PASSAGE}", "1"]]));
+
+        var answer = await this.ReadAsync("r1", "all");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.ToJsonString(), Does.Not.Contain(SUSPICIOUS_PASSAGE));
+            Assert.That(answer["columns"]![0]!["name"]!.GetValue<string>(), Is.EqualTo($"Name {FakeRuntime.REDACTION_MARKER}"));
+            Assert.That(answer["rows"]!.ToJsonString(), Is.EqualTo(new JsonArray(new JsonObject { ["row"] = 1, ["cells"] = new JsonArray($"cell {FakeRuntime.REDACTION_MARKER}", "1") }).ToJsonString()));
+        }
+    }
+
+    [TestCase("all", "", 1, null, "The AI wants to read the rows of the stored result '[r1]'.")]
+    [TestCase("all", "", 5, null, "The AI wants to read the rows of the stored result '[r1]'. The AI wants to begin with row [5].")]
+    [TestCase("row", "2", 1, null, "The AI wants to read row [2] of the stored result '[r1]'.")]
+    [TestCase("column", "Balance", 1, null, "The AI wants to read column [Balance] of the stored result '[r1]'.")]
+    [TestCase("text", "rate", 1, null, "The AI wants to find the rows of the stored result '[r1]' which contain '[rate]'.")]
+    [TestCase("text", "rate", 1, "3", "The AI wants to find the rows of the stored result '[r1]' which contain '[rate]' in the column '[3]'.")]
+    [TestCase("greater_than", "2.5", 1, "Balance", "The AI wants to find the rows of the stored result '[r1]' with a number greater than '[2.5]' in the column '[Balance]'.")]
+    [TestCase("less_than", "2.5", 1, "Balance", "The AI wants to find the rows of the stored result '[r1]' with a number less than '[2.5]' in the column '[Balance]'.")]
+    [TestCase("largest", "", 1, "Balance", "The AI wants to find the rows of the stored result '[r1]' with the largest numbers in the column '[Balance]'.")]
+    [TestCase("smallest", "", 1, "Balance", "The AI wants to find the rows of the stored result '[r1]' with the smallest numbers in the column '[Balance]'.")]
+    public async Task TheConfirmationSaysWhichRowsTheAIWants(string find, string value, int from, string? column, string expected)
+    {
+        await this.AddTableAsync();
+
+        var description = await this.tool.DescribeCallAsync(DescribedToolCall.Arguments(Arguments("r1", find, value, from, column).ToJsonString()), this.Context());
+
+        Assert.That(DescribedToolCall.Show(description), Is.EqualTo(expected));
+    }
+
+    [TestCase("all", "", 6, null, "Argument 'from' is 6, but the stored result r1 (table with 5 rows and 4 columns) has 5 rows only.")]
+    [TestCase("all", "", 1, "Balance", "Argument 'column' is 'Balance', but 'find' is 'all', which does not use it.")]
+    [TestCase("column", "", 1, null, "Argument 'value' must be the number or the name of a column when 'find' is 'column', but was ''.")]
+    [TestCase("column", "balance", 1, null, "Argument 'value' is 'balance', but no column of the stored result r1 (table with 5 rows and 4 columns) has exactly this name.")]
+    [TestCase("column", "2027", 1, null, "Argument 'value' is '2027', which counts as a number, but the columns of the stored result r1 (table with 5 rows and 4 columns) have the numbers 1 to 4.")]
+    [TestCase("column", "0", 1, null, "Argument 'value' is '0', which counts as a number, but the columns of the stored result r1 (table with 5 rows and 4 columns) have the numbers 1 to 4.")]
+    [TestCase("text", "rate", 1, "Note", "Argument 'column' is 'Note', but several columns of the stored result r1 (table with 5 rows and 4 columns) have this name, those with the numbers 3, 4.")]
+    [TestCase("largest", "", 1, null, "Argument 'column' is missing, but 'find' is 'largest', which compares the numbers of a single column of the stored result r1 (table with 5 rows and 4 columns).")]
+    [TestCase("greater_than", "1", 1, "Due", "Argument 'column' is 'Due', but this column of the stored result r1 (table with 5 rows and 4 columns) holds no numbers to compare.")]
+    public async Task ACallWhichDoesNotFitATableIsRefusedBeforehand(string find, string value, int from, string? column, string expected)
+    {
+        await this.AddTableAsync();
+
+        Assert.That(await this.RefusalAsync("r1", find, value, from, column), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task OnlyATableHasNamedColumns()
+    {
+        await this.AddMatrixAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await this.RefusalAsync("r1", "largest", string.Empty, 1, "2"), Is.EqualTo("Argument 'column' is '2', but the stored result r1 (2 x 3 matrix) is no table."));
+            Assert.That(await this.RefusalAsync("r1", "column", "Balance", 1), Is.EqualTo("Argument 'value' must be the number of a column, counted from 1, when 'find' is 'column', but was 'Balance'."));
         }
     }
 
@@ -233,6 +401,25 @@ public sealed class ReadResultToolTests
         }
     }
 
+    [TestCase("all", "")]
+    [TestCase("column", "1")]
+    [TestCase("row", "80")]
+    public async Task NothingIsReadBeforeTheRowToBeginWith(string find, string value)
+    {
+        await this.place.AddAsync(NewVector(15, [..Enumerable.Range(1, 90).Select(number => Row(Text(number), "1"))]));
+        var lines = await File.ReadAllLinesAsync(this.place.PathOf("r1"));
+        lines[^70] = "    no JSON";
+        await File.WriteAllLinesAsync(this.place.PathOf("r1"), lines);
+
+        var answer = await this.ReadAsync("r1", find, value, from: 80);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ExactEntries(answer), Is.EqualTo(find is "row" ? ["80"] : Enumerable.Range(80, 11).Select(Text)));
+            Assert.That(Positions(answer).First(), Is.EqualTo(80));
+        }
+    }
+
     [Test]
     public async Task ASingleLongEntryIsStillReturned()
     {
@@ -338,7 +525,7 @@ public sealed class ReadResultToolTests
     public async Task AResultOfAnUnknownKindIsRefusedAsOneOfANewerVersion(int from)
     {
         await this.AddMatrixAsync();
-        this.place.Results[0] = this.place.Results[0] with { KindName = "TABLE" };
+        this.place.Results[0] = this.place.Results[0] with { KindName = "HOLOGRAM" };
 
         Assert.That(await this.RefusalAsync("r1", "all", string.Empty, from), Is.EqualTo("The stored result r1 comes from a newer version of AI Studio, whose files this version cannot read. The stored results of this conversation: r1."));
     }
@@ -347,7 +534,7 @@ public sealed class ReadResultToolTests
     public async Task AFileOfAnUnknownKindIsRefusedAsOneOfANewerVersion()
     {
         await this.AddMatrixAsync();
-        await File.WriteAllTextAsync(this.place.PathOf("r1"), (await File.ReadAllTextAsync(this.place.PathOf("r1"))).Replace("\"kind\": \"matrix\"", "\"kind\": \"table\"", StringComparison.Ordinal));
+        await File.WriteAllTextAsync(this.place.PathOf("r1"), (await File.ReadAllTextAsync(this.place.PathOf("r1"))).Replace("\"kind\": \"matrix\"", "\"kind\": \"hologram\"", StringComparison.Ordinal));
 
         Assert.That(await this.RefusalAsync("r1", "all", string.Empty, 1), Does.StartWith("The stored result r1 (2 x 3 matrix) comes from a newer version of AI Studio, whose files this version cannot read. "));
     }
@@ -400,13 +587,25 @@ public sealed class ReadResultToolTests
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 
-    private static JsonObject Arguments(string id, string find, string value, int from) => new()
+    private static JsonObject Arguments(string id, string find, string value, int from, string? column = null)
     {
-        ["id"] = id,
-        ["find"] = find,
-        ["value"] = value,
-        ["from"] = from,
-    };
+        var arguments = new JsonObject
+        {
+            ["id"] = id,
+            ["find"] = find,
+            ["value"] = value,
+            ["from"] = from,
+        };
+
+        if (column is not null)
+            arguments["column"] = column;
+
+        return arguments;
+    }
+
+    private static IEnumerable<int> Rows(JsonObject answer) => answer["rows"]!.AsArray().Select(row => row!["row"]!.GetValue<int>());
+
+    private static NewCalculationResult NewTable(IReadOnlyList<TableColumn> columns, int rowCount, IEnumerable<IReadOnlyList<string?>> rows) => NewCalculationResult.OfTable("call-1", "finance", "amortize", "schedule", columns, rowCount, SymbolicVerification.PASSED, rows);
 
     private static IEnumerable<int> Positions(JsonObject answer) => answer["entries"]!.AsArray().Select(entry => entry!["entry"]!.GetValue<int>());
 
@@ -414,11 +613,20 @@ public sealed class ReadResultToolTests
 
     private Task AddMatrixAsync() => this.place.AddAsync(new("call-1", "linear_algebra", "invert", "result", CalculationResultKind.MATRIX, 2, 3, 15, null, SymbolicVerification.PROVED, [new() { Exact = ["1", "2", "3"], Decimals = ["1", "2", "3"] }, new() { Exact = ["-4", "5", "6"], Decimals = ["-4", "5", "6"] }]));
 
+    private Task AddTableAsync() => this.place.AddAsync(NewTable([new("Due", TableColumnType.DATE), new("Balance", TableColumnType.NUMBER), new("Note", TableColumnType.TEXT), new("Note", TableColumnType.TEXT)], 5,
+    [
+        ["2027-01-31", "900.5", "first", null],
+        ["2027-02-28", "1000", null, "extra"],
+        ["2027-03-31", null, "pause", null],
+        ["2027-04-30", "-5", "last rate", null],
+        ["2027-05-31", "1e3", null, null],
+    ]));
+
     private ToolCallDescriptionContext Context() => DescribedToolCall.Context(calculationResults: this.place.Store);
 
-    private Task<string> RefusalAsync(string id, string find, string value, int from) => DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, Arguments(id, find, value, from).ToJsonString(), this.Context());
+    private Task<string> RefusalAsync(string id, string find, string value, int from, string? column = null) => DescribedToolCall.RefusalBeforehandAndInTheRun<ArgumentException>(this.tool, Arguments(id, find, value, from, column).ToJsonString(), this.Context());
 
-    private Task<JsonObject> ReadAsync(string id, string find, string value = "", int from = 1) => this.RunAsync(Arguments(id, find, value, from));
+    private Task<JsonObject> ReadAsync(string id, string find, string value = "", int from = 1, string? column = null) => this.RunAsync(Arguments(id, find, value, from, column));
 
     private async Task<JsonObject> RunAsync(JsonObject arguments)
     {

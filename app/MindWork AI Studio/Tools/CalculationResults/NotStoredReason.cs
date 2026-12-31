@@ -21,6 +21,11 @@ public enum NotStoredReason
     NO_ROOM_LEFT,
 
     /// <summary>
+    /// It is a table with more columns than CalculationResultLimits.MAX_TABLE_COLUMNS.
+    /// </summary>
+    TOO_MANY_COLUMNS,
+
+    /// <summary>
     /// The file could not be written, e.g., since the disk is full.
     /// </summary>
     NOT_WRITABLE,

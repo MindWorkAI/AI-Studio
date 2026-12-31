@@ -115,7 +115,7 @@ public static class CalculationResultFile
         var rowCount = 0;
         foreach (var row in rows)
         {
-            if (!Fits(row, header.ColumnCount))
+            if (!Fits(row, header))
                 throw new InvalidOperationException($"The row {rowCount + 1} of a calculation result has no values, not as many as the result has columns, or one which is too long.");
 
             size += await WriteTextAsync(stream, $"{(rowCount is 0 ? string.Empty : ",")}\n{ROW_INDENT}{JsonSerializer.Serialize(row, ROW_OPTIONS)}", writeToken);
@@ -135,15 +135,22 @@ public static class CalculationResultFile
     /// <summary>
     /// Whether no text of a header is longer than CalculationResultLimits.MAX_TEXT_LENGTH.
     /// </summary>
-    internal static bool HasPossibleTexts(CalculationResultHeader header) => ArePossible([header.Id, header.Name, header.Tool, header.Operation, header.Condition, header.VerificationName]);
+    internal static bool HasPossibleTexts(CalculationResultHeader header) =>
+        ArePossible([header.Id, header.Name, header.Tool, header.Operation, header.Condition, header.VerificationName])
+        && (header.Columns ?? []).All(column => ArePossible([column?.Name, column?.TypeName]));
 
     /// <summary>
-    /// Whether a row has values, one for each column, and none which is longer than CalculationResultLimits.MAX_TEXT_LENGTH.
+    /// Whether a row has the values of its kind of result, one for each column, and none which is longer than CalculationResultLimits.MAX_TEXT_LENGTH.
     /// </summary>
-    internal static bool Fits(CalculationResultRow row, int columnCount) =>
-        (row.Exact is not null || row.Decimals is not null)
-        && (row.Exact is null || row.Exact.Count == columnCount && ArePossible(row.Exact))
-        && (row.Decimals is null || row.Decimals.Count == columnCount && ArePossible(row.Decimals));
+    internal static bool Fits(CalculationResultRow row, CalculationResultHeader header)
+    {
+        return (header.Kind is CalculationResultKind.TABLE ? row.Cells is not null : row.Exact is not null || row.Decimals is not null)
+               && AreMissingOrFit(row.Exact)
+               && AreMissingOrFit(row.Decimals)
+               && AreMissingOrFit(row.Cells);
+
+        bool AreMissingOrFit(List<string?>? values) => values is null || values.Count == header.ColumnCount && ArePossible(values);
+    }
 
     private static bool ArePossible(IReadOnlyList<string?> texts) => texts.All(text => text is null || text.Length <= CalculationResultLimits.MAX_TEXT_LENGTH);
 

@@ -231,7 +231,8 @@ public sealed class ToolLoadingCallsTests : ToolRegistryTestBase
         var describeTemplate = new TestTool(Definition(ToolSelectionRules.DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID, activation: ToolActivation.CONTEXT));
         var linearAlgebra = new TestTool(Definition(ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID));
         var readResult = new TestTool(Definition(ToolSelectionRules.READ_RESULT_TOOL_ID, activation: ToolActivation.CONTEXT));
-        var offer = await this.OfferAsync(new ChatThread(), createTable, calculate, createDocument, describeTemplate, linearAlgebra, readResult, this.WeatherTool());
+        var showResult = new TestTool(Definition(ToolSelectionRules.SHOW_RESULT_TOOL_ID, activation: ToolActivation.CONTEXT));
+        var offer = await this.OfferAsync(new ChatThread(), createTable, calculate, createDocument, describeTemplate, linearAlgebra, readResult, showResult, this.WeatherTool());
 
         var bySearch = ToolLoad.Prepare(offer, new ChatThread(), [ToolSelectionRules.CREATE_TABLE_TOOL_ID, ToolSelectionRules.CREATE_DOCUMENT_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID]);
 
@@ -243,6 +244,7 @@ public sealed class ToolLoadingCallsTests : ToolRegistryTestBase
             ToolSelectionRules.DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID,
             ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID,
             ToolSelectionRules.READ_RESULT_TOOL_ID,
+            ToolSelectionRules.SHOW_RESULT_TOOL_ID,
         }));
     }
 

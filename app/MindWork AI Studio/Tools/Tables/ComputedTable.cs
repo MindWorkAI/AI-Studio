@@ -11,7 +11,7 @@ namespace AIStudio.Tools.Tables;
 /// Every formula has its result. A file with a formula alone would be complete only for a program which computes: any
 /// other one, such as our own reader, would find an empty cell.
 /// </remarks>
-internal sealed partial class ComputedTable
+internal sealed partial class ComputedTable : ITableRows
 {
     private readonly Dictionary<SpreadsheetPosition, FormulaResult> results;
 
@@ -45,6 +45,12 @@ internal sealed partial class ComputedTable
     /// The results of the formulas, row by row.
     /// </summary>
     public IEnumerable<FormulaResult> Results => this.results.Values.OrderBy(result => result.Cell.Row).ThenBy(result => result.Cell.Column);
+
+    /// <inheritdoc />
+    public IReadOnlyList<TableColumn> Columns => this.Table.Columns;
+
+    /// <inheritdoc />
+    public int RowCount => this.Table.Rows.Count;
 
     /// <summary>
     /// A table which has nothing to compute.
@@ -80,6 +86,20 @@ internal sealed partial class ComputedTable
             { Boolean: { } boolean } => new(TableColumnType.BOOLEAN, boolean ? TableCells.TRUE_TEXT : TableCells.FALSE_TEXT, result),
             _ => new(TableColumnType.TEXT, result.Value.Text ?? string.Empty, result),
         };
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<IReadOnlyList<TableCell>> ReadRows(CancellationToken token)
+    {
+        for (var rowIndex = 0; rowIndex < this.RowCount; rowIndex++)
+        {
+            token.ThrowIfCancellationRequested();
+            var row = new TableCell[this.Columns.Count];
+            for (var columnIndex = 0; columnIndex < row.Length; columnIndex++)
+                row[columnIndex] = this.CellAt(rowIndex, columnIndex);
+
+            yield return row;
+        }
     }
 
     /// <summary>

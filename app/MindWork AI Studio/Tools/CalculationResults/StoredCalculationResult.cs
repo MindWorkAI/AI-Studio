@@ -77,6 +77,7 @@ public sealed record StoredCalculationResult
     {
         CalculationResultKind.VECTOR => string.Create(CultureInfo.InvariantCulture, $"{this.Id} (vector with {this.RowCount} entries)"),
         CalculationResultKind.MATRIX => string.Create(CultureInfo.InvariantCulture, $"{this.Id} ({this.RowCount} x {this.ColumnCount} matrix)"),
+        CalculationResultKind.TABLE => string.Create(CultureInfo.InvariantCulture, $"{this.Id} (table with {this.RowCount} rows and {this.ColumnCount} columns)"),
         _ => this.Id,
     };
 }

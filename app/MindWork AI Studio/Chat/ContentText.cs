@@ -182,25 +182,42 @@ public sealed class ContentText : IContent, IPromptInjectionRecorder
     public ChatChart? FindChart(string? chartId) => this.Charts.FirstOrDefault(chart => chart.Spec.IsKnown && string.Equals(chart.Id, chartId, StringComparison.Ordinal));
 
     /// <summary>
-    /// The calculation results of this answer which lie in files next to the chat, in the order the tools stored them.
+    /// The calculation results of this answer which lie in files next to the chat, in the order the tools stored them. Among
+    /// them are those of earlier answers which the user wanted to see again, see ShowResultTool.
     /// </summary>
     /// <remarks>
-    /// The answer owns them: once it is deleted, rolled back, or generated anew, their files go the next time the chat is
-    /// stored, see ChatCalculationResults. Until then, tools compute with them by their IDs, also in later messages.<br/><br/>
+    /// The answers own them: once each answer which names a result is deleted, rolled back, or generated anew, its file goes
+    /// the next time the chat is stored, see ChatCalculationResults. Until then, tools compute with it by its ID, also in
+    /// later messages.<br/><br/>
     ///
     /// Replaced as a whole rather than changed, since the chat may be stored meanwhile, see KeepStoredResults.
     /// </remarks>
     public List<StoredCalculationResult> StoredResults { get; set; } = [];
 
     /// <summary>
-    /// Notes the calculation results which a tool call of this answer stored.
+    /// Notes the calculation results which a tool call of this answer stored, or showed again.
     /// </summary>
+    /// <remarks>
+    /// A result which the answer has already stays with the call which stored it.
+    /// </remarks>
     /// <param name="results">The results.</param>
     public void KeepStoredResults(IReadOnlyList<StoredCalculationResult> results)
     {
         if (results.Count > 0)
-            this.StoredResults = [..this.StoredResults, ..results];
+            this.StoredResults = [..this.StoredResults.Concat(results).DistinctBy(result => result.Id, StringComparer.Ordinal)];
     }
+
+    /// <summary>
+    /// Finds the calculation results which the user can look at below this answer, each of them once.
+    /// </summary>
+    /// <remarks>
+    /// An ID which is none, as only a chat from elsewhere may hold, is left out, see ChatThread.FindCalculationResults.
+    /// </remarks>
+    /// <returns>The results, in the order the tools stored them.</returns>
+    public IReadOnlyList<StoredCalculationResult> FindStoredResults() => this.StoredResults
+        .Where(result => CalculationResultId.TryGetNumber(result.Id, out _))
+        .DistinctBy(result => result.Id, StringComparer.Ordinal)
+        .ToList();
 
     /// <summary>
     /// Finds the calculation results which one tool call of this answer stored.

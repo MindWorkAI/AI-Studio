@@ -13,6 +13,30 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// </remarks>
 internal static class FileWriter
 {
+    private const int BUFFER_SIZE = 64 * 1024;
+
+    /// <summary>
+    /// Writes a file whose content came about elsewhere first, see StagedDocument.
+    /// </summary>
+    /// <remarks>
+    /// How large an Office document or a stored result becomes shows only once it is complete.
+    /// </remarks>
+    /// <param name="access">Where the tools may write.</param>
+    /// <param name="target">The file, see FileWritingAccess.ResolveTarget.</param>
+    /// <param name="mode">What to do when it exists.</param>
+    /// <param name="confirmedRequirement">What the user confirmed, see ToolExecutionContext.ConfirmedRequirement.</param>
+    /// <param name="contentPath">The path of the file which holds the complete content.</param>
+    /// <param name="logger">Where the errors of the system go, which hold full paths.</param>
+    /// <param name="token">The cancellation token of the call.</param>
+    /// <returns>What was written.</returns>
+    /// <exception cref="ToolExecutionBlockedException">The file was not written, see FileWritingErrorCodes.</exception>
+    public static Task<FileWriteOutcome> WriteAsync(FileWritingAccess access, FileWriteTarget target, FileWriteMode mode, ToolApprovalRequirement confirmedRequirement, string contentPath, ILogger logger, CancellationToken token) =>
+        WriteAsync(access, target, mode, confirmedRequirement, new FileInfo(contentPath).Length, async (_, stream, writeToken) =>
+        {
+            await using var file = new FileStream(contentPath, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER_SIZE, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await file.CopyToAsync(stream, BUFFER_SIZE, writeToken);
+        }, logger, token);
+
     /// <summary>
     /// Writes a file.
     /// </summary>

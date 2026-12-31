@@ -3,7 +3,8 @@ using PeterO.Numbers;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 
 /// <summary>
-/// Picks the entries of a stored result which one call of read_result returns, while the file is read row by row.
+/// Picks the entries of a stored result which one call of read_result returns, while the file is read row by row. Each row
+/// of a table is one entry.
 /// </summary>
 /// <param name="request">What the call asks for.</param>
 internal sealed class ResultPage(ReadResultRequest request)
@@ -17,11 +18,6 @@ internal sealed class ResultPage(ReadResultRequest request)
     /// How long the entries of one call are together, in characters. A single longer one is returned alone.
     /// </summary>
     private const int MAX_CHARACTERS = 20_000;
-
-    /// <summary>
-    /// What an entry takes in the JSON of the answer besides its texts, such as the names of its properties.
-    /// </summary>
-    private const int CHARACTERS_AROUND_ENTRY = 50;
 
     private readonly string searchedText = WithoutSpaces(request.Value);
 
@@ -56,8 +52,6 @@ internal sealed class ResultPage(ReadResultRequest request)
 
     private bool TakesOutermostEntries => request.Selection is ResultEntrySelection.LARGEST or ResultEntrySelection.SMALLEST;
 
-    private bool ComparesNumbers => this.TakesOutermostEntries || request.Selection is ResultEntrySelection.GREATER_THAN or ResultEntrySelection.LESS_THAN;
-
     /// <summary>
     /// Whether no further entry of the result makes a difference, so that the rest of the file need not be read.
     /// </summary>
@@ -68,7 +62,7 @@ internal sealed class ResultPage(ReadResultRequest request)
     public bool IsDecidedAfter(int row) => request.Selection switch
     {
         ResultEntrySelection.ALL or ResultEntrySelection.COLUMN => this.NextPosition is not null,
-        ResultEntrySelection.ROW => row >= request.Line,
+        ResultEntrySelection.ROW => row >= request.Row,
         _ => false,
     };
 
@@ -78,7 +72,7 @@ internal sealed class ResultPage(ReadResultRequest request)
     /// <param name="entry">The entry, which follows the one before.</param>
     public void Add(ResultEntry entry)
     {
-        if (this.ComparesNumbers && entry.Number is null)
+        if (request.ComparesNumbers && entry.Number is null)
         {
             this.IncomparableCount++;
             return;
@@ -112,9 +106,11 @@ internal sealed class ResultPage(ReadResultRequest request)
 
     private bool Matches(ResultEntry entry) => request.Selection switch
     {
-        ResultEntrySelection.ROW => entry.Row == request.Line,
-        ResultEntrySelection.COLUMN => entry.Column == request.Line,
-        ResultEntrySelection.TEXT => this.Contains(entry.Exact) || this.Contains(entry.Decimal),
+        ResultEntrySelection.ROW => entry.Row == request.Row,
+
+        // A row of a table holds nothing but the cell of this column then:
+        ResultEntrySelection.COLUMN => entry is not ResultValue value || value.Column == request.Column,
+        ResultEntrySelection.TEXT => entry.SearchedTexts.Any(this.Contains),
         ResultEntrySelection.GREATER_THAN => entry.Number!.CompareTo(request.Number) > 0,
         ResultEntrySelection.LESS_THAN => entry.Number!.CompareTo(request.Number) < 0,
         _ => true,
@@ -137,7 +133,7 @@ internal sealed class ResultPage(ReadResultRequest request)
 
     private bool TryTake(ResultEntry entry)
     {
-        this.characters += CHARACTERS_AROUND_ENTRY + (entry.Exact?.Length ?? 0) + (entry.Decimal?.Length ?? 0);
+        this.characters += entry.CharactersAroundTexts + entry.Texts.Sum(text => text?.Length ?? 0);
         if (this.entries.Count > 0 && this.characters > MAX_CHARACTERS)
             return false;
 

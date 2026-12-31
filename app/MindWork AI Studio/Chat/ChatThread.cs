@@ -1105,13 +1105,15 @@ public sealed record ChatThread
     /// The calculation results a tool of this chat may compute with: those of its answers, and those which outlive them.
     /// </summary>
     /// <remarks>
-    /// An ID which is none, as only a chat from elsewhere may hold, is left out.
+    /// An ID which is none, as only a chat from elsewhere may hold, is left out. The numbers of the IDs decide about the order,
+    /// since a later answer may show an old result again.
     /// </remarks>
     /// <returns>The results, the oldest first.</returns>
     public IReadOnlyList<StoredCalculationResult> FindCalculationResults() => this.KeptCalculationResults
         .Concat(this.Blocks.Select(block => block.Content).OfType<ContentText>().SelectMany(text => text.StoredResults))
         .Where(result => CalculationResultId.TryGetNumber(result.Id, out _))
         .DistinctBy(result => result.Id, StringComparer.Ordinal)
+        .OrderBy(result => CalculationResultId.TryGetNumber(result.Id, out var number) ? number : 0)
         .ToList();
 
     /// <summary>

@@ -26,6 +26,8 @@ public sealed class StoredResultsLoopTests : ToolRegistryTestBase
 {
     private const string LINEAR_ALGEBRA = ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID;
     private const string READ_RESULT = ToolSelectionRules.READ_RESULT_TOOL_ID;
+    private const string SHOW_RESULT = ToolSelectionRules.SHOW_RESULT_TOOL_ID;
+    private const string SHOW_FIRST = """{"ids": ["r1"]}""";
     private const string SQUARED_LENGTH = """{"operation": "dot", "vectors": [["r1"], ["r1"]]}""";
     private const string LARGEST = """{"id": "r1", "find": "largest", "value": "", "from": 1}""";
 
@@ -83,6 +85,41 @@ public sealed class StoredResultsLoopTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task AResultWhichALaterAnswerShowsAgainOutlivesTheFirstOne()
+    {
+        var chat = NewChat(AIStudio.Tools.Components.CHAT);
+        await this.AnswerAsync(chat, new Call(LINEAR_ALGEBRA, LONG_VECTOR));
+
+        var results = await this.AnswerAsync(chat, new(LINEAR_ALGEBRA, LONG_VECTOR), new(SHOW_RESULT, SHOW_FIRST));
+
+        var laterAnswer = (ContentText)chat.Blocks[^1].Content!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(results[1].ToJsonString(), Is.EqualTo("""{"shown_with_your_answer":["r1 (vector with 30 entries)"]}"""));
+            Assert.That(laterAnswer.FindStoredResults().Select(result => result.Id), Is.EqualTo(new[] { "r2", "r1" }), "The user finds both below the answer.");
+            Assert.That(laterAnswer.FindStoredResults("call-1").Select(result => result.Id), Is.EqualTo(new[] { "r1" }), "Also at the call which shows it.");
+        }
+
+        chat.Remove(chat.Blocks[0].Content!);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(chat.FindCalculationResults().Select(result => result.Id), Is.EqualTo(new[] { "r1", "r2" }), "The oldest first.");
+            Assert.That((await this.AnswerAsync(chat, new Call(READ_RESULT, LARGEST)))[0]["id"]!.GetValue<string>(), Is.EqualTo("r1"));
+        }
+    }
+
+    [Test]
+    public async Task AResultOfTheSameAnswerIsShownOnlyOnce()
+    {
+        var chat = NewChat(AIStudio.Tools.Components.CHAT);
+
+        await this.AnswerAsync(chat, new(LINEAR_ALGEBRA, LONG_VECTOR), new(SHOW_RESULT, SHOW_FIRST));
+
+        Assert.That(((ContentText)chat.Blocks[^1].Content!).StoredResults.Select(result => result.ToolCallId), Is.EqualTo(new[] { "call-0" }), "It stays with the call which stored it.");
+    }
+
+    [Test]
     public async Task AnAssistantStoresNothingAndGetsAllDigits()
     {
         var chat = NewChat(AIStudio.Tools.Components.TRANSLATION_ASSISTANT);
@@ -115,7 +152,7 @@ public sealed class StoredResultsLoopTests : ToolRegistryTestBase
         var context = new ToolCallingLoopContext
         {
             ChatThread = chat,
-            Offer = OfferOf(new LinearAlgebraTool(SERVICE, null!, guardService, NullLogger<LinearAlgebraTool>.Instance), new ReadResultTool(guardService)),
+            Offer = OfferOf(new LinearAlgebraTool(SERVICE, null!, guardService, NullLogger<LinearAlgebraTool>.Instance), new ReadResultTool(guardService), new ShowResultTool()),
             ToolExecutor = this.CreateToolExecutor(),
             Provider = new NoProvider(),
             CurrentAssistantContent = answer,

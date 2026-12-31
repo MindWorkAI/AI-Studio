@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Tables;
 
@@ -16,6 +18,16 @@ internal static class TextTables
     /// How much of a file is read to find its header.
     /// </summary>
     private const int MAX_HEADER_CHARACTERS = 256 * 1024;
+
+    /// <summary>
+    /// What the model learns about the format of a file which was written.
+    /// </summary>
+    /// <param name="format">The format.</param>
+    public static JsonObject DescribeFormat(TableTextFormat format) => new()
+    {
+        ["separator"] = format.Separator is TableTextFormat.TAB ? "tab" : format.Separator.ToString(),
+        ["decimal_mark"] = format.DecimalMark.ToString(),
+    };
 
     /// <summary>
     /// Finds out how a table goes into its file.

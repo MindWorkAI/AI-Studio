@@ -95,6 +95,14 @@ internal static class TableArguments
         return new(columns, ReadRows(arguments, columns)) { Inputs = ReadInputs(arguments) };
     }
 
+    /// <summary>
+    /// Finds the arguments which hold anything of a table. An empty list says as little as null.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <returns>The names of these arguments.</returns>
+    public static IEnumerable<string> FindFilled(JsonElement arguments) => ((string[])[COLUMNS_ARGUMENT, ROWS_ARGUMENT, INPUTS_ARGUMENT]).Where(name =>
+        arguments.TryGetProperty(name, out var value) && value.ValueKind is not JsonValueKind.Null && !(value.ValueKind is JsonValueKind.Array && value.GetArrayLength() == 0));
+
     private static List<TableColumn> ReadColumns(JsonElement arguments)
     {
         var items = ToolArgumentReader.ReadRequiredObjects(arguments, COLUMNS_ARGUMENT, COLUMN_EXPECTATION);

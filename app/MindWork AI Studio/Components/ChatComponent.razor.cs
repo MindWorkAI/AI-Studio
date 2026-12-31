@@ -8,6 +8,7 @@ using AIStudio.Dialogs;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.CalculationResults;
 using AIStudio.Tools.Databases;
 using AIStudio.Tools.Databases.ProvenanceStore;
 using AIStudio.Tools.FileSearch;
@@ -2950,6 +2951,15 @@ public partial class ChatComponent : MSGComponentBase
     private DocumentExportSource ExportSourceOfChat() => DocumentExportSource.OfChat(this.ChatThread, this.Provider, this.SettingsManager.GetMinimumConfidenceLevel(Tools.Components.CHAT));
 
     /// <summary>
+    /// The results which tools stored in the folder of this chat, or null without a chat.
+    /// </summary>
+    private CalculationResultStore? GetResultStore()
+    {
+        // Not ChatCalculationResults.For: a chat which was only opened does not know its component until something is sent.
+        return this.ChatThread is { } chat ? new(new ChatCalculationResults(chat), this.Logger) : null;
+    }
+
+    /// <summary>
     /// Sends the text of a message of this chat to an assistant, or into a new chat.
     /// </summary>
     /// <remarks>
@@ -3256,8 +3266,8 @@ public partial class ChatComponent : MSGComponentBase
             toolIdsFromContext.Add(ToolSelectionRules.ASK_ABOUT_ATTACHED_IMAGE_TOOL_ID);
 
         var requestedToolIds = this.GetSelectedToolIdsForRequest(thread);
-        if (this.ToolRegistry.IsToolActive(ToolSelectionRules.READ_RESULT_TOOL_ID) && (requestedToolIds.Overlaps(ToolSelectionRules.TOOLS_STORING_RESULTS) || thread.FindCalculationResults().Count > 0))
-            toolIdsFromContext.Add(ToolSelectionRules.READ_RESULT_TOOL_ID);
+        if (requestedToolIds.Overlaps(ToolSelectionRules.TOOLS_STORING_RESULTS) || thread.FindCalculationResults().Count > 0)
+            toolIdsFromContext.AddRange(ToolSelectionRules.TOOLS_USING_STORED_RESULTS.Where(this.ToolRegistry.IsToolActive));
 
         return this.ToolRegistry.EstimateToolsAtStart(this.Provider, requestedToolIds, toolIdsFromContext, thread);
     }

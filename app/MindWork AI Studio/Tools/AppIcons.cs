@@ -506,6 +506,9 @@ public static class AppIcons
     /// <summary>Marks a file filter, such as the file patterns a data source includes.</summary>
     public const string FILE_FILTER = LucideIcons.FUNNEL;
 
+    /// <summary>Marks the Microsoft Excel format for exports.</summary>
+    public const string FILE_FORMAT_EXCEL = LucideIcons.FILE_SPREADSHEET;
+
     /// <summary>Stands for the HTML file format, such as when exporting content.</summary>
     public const string FILE_FORMAT_HTML = LucideIcons.CODE_XML;
 
@@ -1181,6 +1184,9 @@ public static class AppIcons
     /// <summary>Shows the sidebar, such as the workspaces.</summary>
     public const string SHOW_SIDEBAR = LucideIcons.PANEL_LEFT_OPEN;
 
+    /// <summary>Shows the values of a result which a tool stored with the chat.</summary>
+    public const string SHOW_STORED_RESULT = LucideIcons.TABLE_2;
+
     /// <summary>Skips something optional and closes it, such as the window "Another reality" of the BeyondFacts Lab.</summary>
     public const string SKIP = LucideIcons.CHEVRONS_RIGHT;
 
@@ -1297,6 +1303,9 @@ public static class AppIcons
 
     /// <summary>Marks a tool whose calls the user confirms before they run, such as in the tool settings.</summary>
     public const string TOOL_REQUIRES_CONFIRMATION = LucideIcons.HAND;
+
+    /// <summary>Marks the tool that shows stored results of calculations again.</summary>
+    public const string TOOL_SHOW_RESULT = LucideIcons.TABLE_2;
 
     /// <summary>Marks the tool that computes mathematical expressions symbolically.</summary>
     public const string TOOL_SYMBOLIC_MATH = LucideIcons.SQUARE_FUNCTION;

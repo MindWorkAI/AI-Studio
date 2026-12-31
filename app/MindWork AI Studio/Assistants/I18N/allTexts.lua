@@ -8539,6 +8539,9 @@ UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1347725178::INFORMAL"] 
 -- Yes, remove the AI response and edit it
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1350385882"] = "Yes, remove the AI response and edit it"
 
+-- Show this result
+UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1413606249"] = "Show this result"
+
 -- Failed
 UI_TEXT_CONTENT["AISTUDIO::CHAT::CONTENTBLOCKCOMPONENT::T1434043348"] = "Failed"
 
@@ -12714,6 +12717,57 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T2556408625"] = "Show the {0
 
 -- Show the passage the AI received from this source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T3350418006"] = "Show the passage the AI received from this source"
+
+-- Stored results ({0})
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTEXPORTMENUS::T848654721"] = "Stored results ({0})"
+
+-- Go to row
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T1056387796"] = "Go to row"
+
+-- Show the next columns
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T2903439523"] = "Show the next columns"
+
+-- Columns {0} to {1} of {2}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T3170457637"] = "Columns {0} to {1} of {2}"
+
+-- Show the previous rows
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T3774744989"] = "Show the previous rows"
+
+-- Rows {0} to {1} of {2}
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T3780629081"] = "Rows {0} to {1} of {2}"
+
+-- Show the previous columns
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T4254835555"] = "Show the previous columns"
+
+-- Go to column
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T543109786"] = "Go to column"
+
+-- Show the next rows
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTRANGE::T555667933"] = "Show the next rows"
+
+-- Show this result
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTSLIST::T1413606249"] = "Show this result"
+
+-- Stored results
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTSLIST::T1987879408"] = "Stored results"
+
+-- Export this result
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTSLIST::T2751983038"] = "Export this result"
+
+-- The AI received a summary of this result and can look up its values.
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTVIEWER::T1569004999"] = "The AI received a summary of this result and can look up its values."
+
+-- Row
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTVIEWER::T2795025691"] = "Row"
+
+-- Value
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTVIEWER::T3511155050"] = "Value"
+
+-- Decimal numbers
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTVIEWER::T729306898"] = "Decimal numbers"
+
+-- Exact values
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::STOREDRESULTVIEWER::T805316738"] = "Exact values"
 
 -- Kind
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::TEMPLATEPLACEHOLDERHELP::T1073024099"] = "Kind"
@@ -19633,6 +19687,15 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SOURCEPASSAGESDIALOG::T406940705"] = "This i
 -- Passages
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SOURCEPASSAGESDIALOG::T4291613392"] = "Passages"
 
+-- Export to Excel...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::STOREDRESULTDIALOG::T1446880831"] = "Export to Excel..."
+
+-- Export to CSV...
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::STOREDRESULTDIALOG::T3079623798"] = "Export to CSV..."
+
+-- Close
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::STOREDRESULTDIALOG::T3448155331"] = "Close"
+
 -- When the AI reaches the limit of tool calls for one answer, AI Studio adds one more instruction at the end: to answer with what the tools have returned so far.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::SYSTEMPROMPTDIALOG::T1014606529"] = "When the AI reaches the limit of tool calls for one answer, AI Studio adds one more instruction at the end: to answer with what the tools have returned so far."
 
@@ -22651,14 +22714,104 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::AUTHMETHODSV1EXTENSIONS::T810547195"] = "None"
 -- Username & Password
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AUTHMETHODSV1EXTENSIONS::T863358904"] = "Username & Password"
 
+-- The file of this result cannot be read. It may be damaged.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::CALCULATIONRESULTISSUEEXTENSIONS::T1788344972"] = "The file of this result cannot be read. It may be damaged."
+
+-- This result comes from a newer version of AI Studio, which this version cannot read.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::CALCULATIONRESULTISSUEEXTENSIONS::T2121239352"] = "This result comes from a newer version of AI Studio, which this version cannot read."
+
+-- The file of this result no longer exists.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::CALCULATIONRESULTISSUEEXTENSIONS::T4180074488"] = "The file of this result no longer exists."
+
+-- Stored result {0}: table with {1} rows and {2} columns
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T1182965879"] = "Stored result {0}: table with {1} rows and {2} columns"
+
 -- Stored result {0}: {1} × {2} matrix
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T2132880628"] = "Stored result {0}: {1} × {2} matrix"
+
+-- {0}: table with {1} rows and {2} columns
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3165822971"] = "{0}: table with {1} rows and {2} columns"
 
 -- Stored result {0}: vector with {1} entries
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3357038567"] = "Stored result {0}: vector with {1} entries"
 
+-- {0}: vector with {1} entries
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T3681610739"] = "{0}: vector with {1} entries"
+
 -- Stored result {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T4009985741"] = "Stored result {0}"
+
+-- {0}: {1} × {2} matrix
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDCALCULATIONRESULTEXTENSIONS::T834521704"] = "{0}: {1} × {2} matrix"
+
+-- The export failed. Please check that the file is not open in another program and that there is enough free space on the disk.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T1139218919"] = "The export failed. Please check that the file is not open in another program and that there is enough free space on the disk."
+
+-- The export failed. Please check that the file is not open in another program and that there is enough free space on the disk.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T1139218919::INFORMAL"] = "The export failed. Please check that the file is not open in another program and that there is enough free space on the disk."
+
+-- The export succeeded.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T1713926719"] = "The export succeeded."
+
+-- Export stored result
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T2376836415"] = "Export stored result"
+
+-- This result has more rows or columns than an Excel file can hold.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTEXPORT::T488462760"] = "This result has more rows or columns than an Excel file can hold."
+
+-- {0} (imaginary part)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTROWS::T1514627578"] = "{0} (imaginary part)"
+
+-- Value
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTROWS::T3511155050"] = "Value"
+
+-- {0} (real part)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTROWS::T472391845"] = "{0} (real part)"
+
+-- The result failed its check, so it is wrong.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T1115663474"] = "The result failed its check, so it is wrong."
+
+-- The values were computed numerically. How accurate they are is not known.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T124488151"] = "The values were computed numerically. How accurate they are is not known."
+
+-- No
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T1642511898"] = "No"
+
+-- The result passed a numerical check.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T1661208100"] = "The result passed a numerical check."
+
+-- The values are exact.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T1854370103"] = "The values are exact."
+
+-- The result is proved.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T1907721227"] = "The result is proved."
+
+-- Yes
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T3013883440"] = "Yes"
+
+-- The values are exact, and their decimal numbers have {0} significant digits.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T3389082028"] = "The values are exact, and their decimal numbers have {0} significant digits."
+
+-- The table had {0} rows, and the first {1} of them were stored.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T349600152"] = "The table had {0} rows, and the first {1} of them were stored."
+
+-- The result could not be checked.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T3807730031"] = "The result could not be checked."
+
+-- The values were computed numerically, with {0} significant digits.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T4107738250"] = "The values were computed numerically, with {0} significant digits."
+
+-- The result holds under this condition: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T4172760240"] = "The result holds under this condition: {0}."
+
+-- The values were computed numerically. Each of them is off by at most {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTTEXTSFORUSER::T443304669"] = "The values were computed numerically. Each of them is off by at most {0}."
+
+-- Decimal numbers
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTWRITER::T729306898"] = "Decimal numbers"
+
+-- Exact values
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::STOREDRESULTWRITER::T805316738"] = "Exact values"
 
 -- Unexpected error: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CHATARCHIVE::CHATARCHIVEIMPORTER::T2350673880"] = "Unexpected error: {0}"
@@ -23535,6 +23688,9 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXPORTFORMATEXTENSIONS::T530872684"] = "Ta
 
 -- Unknown format
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXPORTFORMATEXTENSIONS::T677355172"] = "Unknown format"
+
+-- Microsoft Excel (.xlsx)
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXPORTFORMATEXTENSIONS::T876897348"] = "Microsoft Excel (.xlsx)"
 
 -- Not a readable spreadsheet
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::FILEEXTRACTIONERRORCODEEXTENSIONS::T1175970425"] = "Not a readable spreadsheet"
@@ -27820,11 +27976,26 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to read the entries of the stored result '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1117035447"] = "The AI wants to read the entries of the stored result '{0}'."
 
+-- The AI wants to find the rows of the stored result '{0}' with a number greater than '{1}' in the column '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1195690717"] = "The AI wants to find the rows of the stored result '{0}' with a number greater than '{1}' in the column '{2}'."
+
 -- The AI wants to find the smallest entries of the stored result '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1216132553"] = "The AI wants to find the smallest entries of the stored result '{0}'."
 
 -- Read Stored Result
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1664882309"] = "Read Stored Result"
+
+-- The AI wants to find the rows of the stored result '{0}' which contain '{1}' in the column '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1698053603"] = "The AI wants to find the rows of the stored result '{0}' which contain '{1}' in the column '{2}'."
+
+-- The AI wants to find the rows of the stored result '{0}' with the largest numbers in the column '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1780421861"] = "The AI wants to find the rows of the stored result '{0}' with the largest numbers in the column '{1}'."
+
+-- The AI wants to find the rows of the stored result '{0}' which contain '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T2177688669"] = "The AI wants to find the rows of the stored result '{0}' which contain '{1}'."
+
+-- The AI wants to read the rows of the stored result '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T2237244064"] = "The AI wants to read the rows of the stored result '{0}'."
 
 -- The AI wants to read column {0} of the stored result '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T2566291733"] = "The AI wants to read column {0} of the stored result '{1}'."
@@ -27832,8 +28003,17 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to find the entries of the stored result '{0}' which are less than '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T2661595702"] = "The AI wants to find the entries of the stored result '{0}' which are less than '{1}'."
 
+-- The AI wants to begin with row {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T2857314127"] = "The AI wants to begin with row {0}."
+
 -- The AI wants to find the largest entries of the stored result '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3053588152"] = "The AI wants to find the largest entries of the stored result '{0}'."
+
+-- The AI wants to find the rows of the stored result '{0}' with the smallest numbers in the column '{1}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3484908502"] = "The AI wants to find the rows of the stored result '{0}' with the smallest numbers in the column '{1}'."
+
+-- The AI wants to find the rows of the stored result '{0}' with a number less than '{1}' in the column '{2}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3550026904"] = "The AI wants to find the rows of the stored result '{0}' with a number less than '{1}' in the column '{2}'."
 
 -- The AI wants to read row {0} of the stored result '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T3772125067"] = "The AI wants to read row {0} of the stored result '{1}'."
@@ -27852,6 +28032,21 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- The AI wants to find the entries of the stored result '{0}' which are greater than '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T500827107"] = "The AI wants to find the entries of the stored result '{0}' which are greater than '{1}'."
+
+-- Show Stored Result
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T1856065384"] = "Show Stored Result"
+
+-- Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722"] = "Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them."
+
+-- Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2019407722::INFORMAL"] = "Lets the AI show you long results of calculations, which AI Studio stores with your chat, once more. They then appear below the new answer, where you can open and export them."
+
+-- The AI wants to show these stored results below its answer: {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T2714125302"] = "The AI wants to show these stored results below its answer: {0}."
+
+-- The AI wants to show the stored result '{0}' below its answer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::SHOWRESULTTOOL::T3563192769"] = "The AI wants to show the stored result '{0}' below its answer."
 
 -- Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CHARTS::RENDERCHARTTOOL::T3290197396"] = "Lets the AI show numbers right in its answer as a chart, such as a bar chart, a line chart, or a pie chart, together with a table of the data. The chart is drawn on your computer."
@@ -28671,6 +28866,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 
 -- Create & Export Files
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::FILEWRITINGTOOLCOLLECTION::T3755352104"] = "Create & Export Files"
+
+-- The number of rows of this result is {0}, and the number of its columns is {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::STOREDRESULTTABLES::T3245556813"] = "The number of rows of this result is {0}, and the number of its columns is {1}."
+
+-- The file will hold the stored result '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::STOREDRESULTTABLES::T3373189128"] = "The file will hold the stored result '{0}'."
 
 -- Lets the AI save a text as a file on your computer, e.g., source code, Markdown, or LaTeX. You confirm every new file and, each time, every change to an existing one.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::WRITEFILETOOL::T2097229166"] = "Lets the AI save a text as a file on your computer, e.g., source code, Markdown, or LaTeX. You confirm every new file and, each time, every change to an existing one."

@@ -1,0 +1,29 @@
+@using AIStudio.Tools.CalculationResults
+@inherits MSGComponentBase
+
+<MudDialog ContentClass="dialog-content-fit">
+    <TitleContent>
+        <MudText Typo="Typo.h6">
+            @this.Result.Description
+        </MudText>
+    </TitleContent>
+    <DialogContent>
+        <StoredResultViewer Result="@this.Result" Store="@this.Store" OnOpened="@(() => this.canExport = true)"/>
+    </DialogContent>
+    <DialogActions>
+        @if (this.canExport)
+        {
+            <MudTooltip Text="@this.WhyNoWorkbook" Placement="Placement.Top">
+                <MudButton OnClick="@(() => this.ExportAsync(FileExportFormat.MICROSOFT_EXCEL))" Variant="Variant.Text" StartIcon="@FileExportFormat.MICROSOFT_EXCEL.Icon" Disabled="@(this.WhyNoWorkbook is not null)">
+                    @T("Export to Excel...")
+                </MudButton>
+            </MudTooltip>
+            <MudButton OnClick="@(() => this.ExportAsync(FileExportFormat.CSV))" Variant="Variant.Text" StartIcon="@FileExportFormat.CSV.Icon">
+                @T("Export to CSV...")
+            </MudButton>
+        }
+        <MudButton OnClick="@this.Close" Variant="Variant.Filled" Color="Color.Primary">
+            @T("Close")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
