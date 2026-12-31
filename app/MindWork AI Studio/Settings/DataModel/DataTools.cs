@@ -129,6 +129,17 @@ public sealed class DataTools(Expression<Func<Data, DataTools>>? configSelection
         new Dictionary<string, string>(StringComparer.Ordinal));
 
     /// <summary>
+    /// What the last test of each scientific database showed. Keys are "settingsOwnerId.group", with the group which holds
+    /// the settings of the database, e.g., "scientific_literature.arxiv".
+    /// </summary>
+    /// <remarks>
+    /// Deliberately not managed: a test tells what the network of this computer allows, which an organization cannot know
+    /// in advance. Only the settings dialog writes it, when the user saves, see ToolSettingsService.SetLastTest. A test
+    /// which the database postponed is not kept, since it showed nothing.
+    /// </remarks>
+    public Dictionary<string, DataToolBackendTest> ScholarlyBackendTests { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Tool settings an organization fixed, which the user cannot change. Keys are
     /// "toolId.fieldName".
     /// </summary>

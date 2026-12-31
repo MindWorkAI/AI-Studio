@@ -76,6 +76,10 @@ public sealed class UnknownSettingsValuesTests
         typeof(LLMProviders),
         typeof(TranscriptionOpusBitrate),
 
+        // The last tests of the databases a tool asks. An unknown outcome is none, so it never counts as a passed test:
+        typeof(ToolBackendCheckOutcome),
+        typeof(ToolBackendPart),
+
         // The data sources. With an unknown way to sign in, AI Studio sends neither a password nor a token:
         typeof(AuthMethod),
         typeof(DataSourceERIUsernamePasswordMode),
@@ -207,6 +211,14 @@ public sealed class UnknownSettingsValuesTests
         var audit = Deserialize<PluginAssistantAudit>($$"""{ "Level": "{{UNKNOWN_NAME}}" }""");
 
         Assert.That(audit.Level, Is.EqualTo(PluginAuditLevel.UNKNOWN));
+    }
+
+    [Test]
+    public void AnUnknownOutcomeOfATestIsNoPassedTest()
+    {
+        var tools = Deserialize<DataTools>($$"""{ "ScholarlyBackendTests": { "scientific_literature.arxiv": { "TestedAtUtc": "2026-12-31T13:05:00+00:00", "Checks": [ { "Part": "{{UNKNOWN_NAME}}", "Server": "arxiv.org", "Outcome": "{{UNKNOWN_NAME}}" } ] } } }""");
+
+        Assert.That(tools.ScholarlyBackendTests["scientific_literature.arxiv"].Checks, Is.EqualTo(new ToolBackendCheck[] { new() { Part = ToolBackendPart.UNKNOWN, Server = "arxiv.org", Outcome = ToolBackendCheckOutcome.UNKNOWN } }));
     }
 
     /// <summary>

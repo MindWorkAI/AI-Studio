@@ -34,10 +34,10 @@
             <MudJustifiedText Typo="Typo.body2">@T("The test could not be completed.") @this.postponedBecause</MudJustifiedText>
         </MudAlert>
     }
-    @if (this.checks.Count > 0)
+    @if (this.LastTest is { } lastTest)
     {
         <MudStack Row="@true" Wrap="Wrap.Wrap" Spacing="4" Class="mt-2">
-            @foreach (var check in this.checks)
+            @foreach (var check in lastTest.Checks)
             {
                 <MudStack Row="@true" AlignItems="AlignItems.Center" Spacing="1">
                     <MudIcon Icon="@GetIcon(check.Outcome)" Color="@GetColor(check.Outcome)" Size="Size.Small"/>
@@ -45,7 +45,10 @@
                 </MudStack>
             }
         </MudStack>
-        @if (this.HasFailedCheck)
+        <MudText Typo="Typo.body2" Class="mt-1">
+            @this.DescribeTime(lastTest)
+        </MudText>
+        @if (HasFailedCheck(lastTest))
         {
             <MudJustifiedText Typo="Typo.body2" Class="mt-2">
                 @TA("Please check your internet connection first, and test again later. The network of an organization may also block single servers. In this case, ask your IT department to allow the access.")

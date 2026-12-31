@@ -1,4 +1,5 @@
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 
@@ -410,6 +411,22 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     /// <returns>The value, or null when the organization suggests none. An empty one suggests nothing.</returns>
     public string? FindOrganizationDefault(ToolDefinition definition, string fieldName) =>
         settingsManager.ConfigurationData.Tools.DefaultToolSettings.TryGetValue(ManagedSettingKey(GetSettingsOwnerId(definition), fieldName), out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
+
+    /// <summary>
+    /// Finds what the last test of a service showed, see IToolBackendHost.
+    /// </summary>
+    /// <param name="definition">A tool which asks the service.</param>
+    /// <param name="groupKey">The group which holds the settings of the service.</param>
+    /// <returns>The last test which the user kept, or null when there is none.</returns>
+    public DataToolBackendTest? FindLastTest(ToolDefinition definition, string groupKey) => settingsManager.ConfigurationData.Tools.ScholarlyBackendTests.GetValueOrDefault(ManagedSettingKey(GetSettingsOwnerId(definition), groupKey));
+
+    /// <summary>
+    /// Keeps what a test of a service showed, in place of the test before. Saving the settings of the tool stores it.
+    /// </summary>
+    /// <param name="definition">A tool which asks the service.</param>
+    /// <param name="groupKey">The group which holds the settings of the service.</param>
+    /// <param name="test">What the test showed.</param>
+    public void SetLastTest(ToolDefinition definition, string groupKey, DataToolBackendTest test) => settingsManager.ConfigurationData.Tools.ScholarlyBackendTests[ManagedSettingKey(GetSettingsOwnerId(definition), groupKey)] = test;
 
     /// <summary>
     /// Decrypts a secret an organization deployed through a configuration plugin.

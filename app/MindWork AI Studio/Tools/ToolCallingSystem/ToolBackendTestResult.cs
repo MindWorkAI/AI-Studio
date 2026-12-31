@@ -5,7 +5,7 @@ namespace AIStudio.Tools.ToolCallingSystem;
 /// </summary>
 /// <remarks>
 /// A service may want no requests right now. That says nothing about whether it can be reached from here, so such a test is
-/// postponed and replaces no earlier result.
+/// postponed and replaces no earlier result, see DataTools.ScholarlyBackendTests.
 /// </remarks>
 public sealed record ToolBackendTestResult
 {

@@ -1,5 +1,7 @@
 using AIStudio.Components;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
+using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -21,6 +23,8 @@ public sealed class ToolBackendHeaderTests
     private const string OFF_LABEL = "Off: the AI does not use this database";
 
     private const string NOT_TESTED = "Not tested yet.";
+
+    private static readonly DateTimeOffset TESTED_AT = new(2026, 12, 31, 13, 5, 0, TimeSpan.Zero);
 
     private AppComponentRenderer renderer = null!;
     private Func<Action<ToolProgress>, CancellationToken, Task<ToolBackendTestResult>> testAsync = null!;
@@ -117,27 +121,65 @@ public sealed class ToolBackendHeaderTests
     }
 
     [Test]
-    public async Task ATestNamesEachServerAndUsesTheSettingsOfTheDialog()
+    public async Task ATestUsesTheSettingsOfTheDialogAndTellsItTheResult()
     {
         var settings = new Dictionary<string, string> { ["paperbase.key"] = "not saved yet" };
-        this.testAsync = (_, _) => Task.FromResult(ResultOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.UNREACHABLE));
-        var html = await this.RenderAsync(new() { [nameof(ToolBackendHeader.SettingsValues)] = settings }, this.PressTestAsync);
+        var result = ResultOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.UNREACHABLE);
+        var tests = new List<DataToolBackendTest>();
+        this.testAsync = (_, _) => Task.FromResult(result);
+        var startedAt = DateTimeOffset.UtcNow;
+        await this.RenderAsync(new()
+        {
+            [nameof(ToolBackendHeader.SettingsValues)] = settings,
+            [nameof(ToolBackendHeader.LastTestChanged)] = EventCallback.Factory.Create<DataToolBackendTest>(this, tests.Add),
+        }, this.PressTestAsync);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(TextOf(html), Does.Contain("Search (api.paperbase.example.org): available").And.Contain("Full texts (paperbase.example.org): could not be reached"));
-            Assert.That(TextOf(html), Does.Contain("ask your IT department to allow the access").And.Not.Contain(NOT_TESTED));
+            Assert.That(this.testedSettings, Is.SameAs(settings));
+            Assert.That(tests.Single().Checks, Is.EqualTo(result.Checks));
+            Assert.That(tests.Single().TestedAtUtc, Is.InRange(startedAt, DateTimeOffset.UtcNow));
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TheLastTestNamesEachServerItsTimeAndWhetherItIsKept(bool isSaved)
+    {
+        var html = await this.RenderAsync(new()
+        {
+            [nameof(ToolBackendHeader.LastTest)] = TestOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.UNREACHABLE),
+            [nameof(ToolBackendHeader.IsLastTestSaved)] = isSaved,
+        });
+
+        var text = TextOf(html);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(text, Does.Contain("Search (api.paperbase.example.org): available").And.Contain("Full texts (paperbase.example.org): could not be reached"));
+            Assert.That(text, Does.Contain($"Tested on {TextOf(TESTED_AT.ToLocalTime().ToString("g", I18N.I.Culture))}."));
+            Assert.That(text, Does.Contain("ask your IT department to allow the access").And.Not.Contain(NOT_TESTED));
+            Assert.That(text.Contains("AI Studio keeps this result once you save.", StringComparison.Ordinal), Is.Not.EqualTo(isSaved));
             Assert.That(ShowsIcon(html, AppIcons.SUCCESS), Is.True);
             Assert.That(ShowsIcon(html, AppIcons.ERROR), Is.True);
-            Assert.That(this.testedSettings, Is.SameAs(settings));
+        }
+    }
+
+    [Test]
+    public async Task WhatANewerVersionTestedIsShownAsUnknown()
+    {
+        var html = await this.RenderAsync(new() { [nameof(ToolBackendHeader.LastTest)] = new DataToolBackendTest { TestedAtUtc = TESTED_AT, Checks = [new() { Server = "files.paperbase.example.org" }] } });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TextOf(html), Does.Contain("Other content (files.paperbase.example.org): unknown result"));
+            Assert.That(ShowsIcon(html, AppIcons.SUCCESS), Is.False);
         }
     }
 
     [Test]
     public async Task WhenEverythingAnswersNobodyHasToAskAnyone()
     {
-        this.testAsync = (_, _) => Task.FromResult(ResultOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.AVAILABLE));
-        var html = await this.RenderAsync([], this.PressTestAsync);
+        var html = await this.RenderAsync(new() { [nameof(ToolBackendHeader.LastTest)] = TestOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.AVAILABLE) });
 
         using (Assert.EnterMultipleScope())
         {
@@ -149,15 +191,19 @@ public sealed class ToolBackendHeaderTests
     [Test]
     public async Task APostponedTestLeavesTheEarlierResult()
     {
-        var results = new Queue<ToolBackendTestResult>([ResultOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.AVAILABLE), ToolBackendTestResult.Postponed("PaperBase refused access.")]);
-        this.testAsync = (_, _) => Task.FromResult(results.Dequeue());
-        var text = TextOf(await this.RenderAsync([], async () =>
+        var tests = new List<DataToolBackendTest>();
+        this.testAsync = (_, _) => Task.FromResult(ToolBackendTestResult.Postponed("PaperBase refused access."));
+        var text = TextOf(await this.RenderAsync(new()
         {
-            await this.PressTestAsync();
-            await this.PressTestAsync();
-        }));
+            [nameof(ToolBackendHeader.LastTest)] = TestOf(ToolBackendCheckOutcome.AVAILABLE, ToolBackendCheckOutcome.AVAILABLE),
+            [nameof(ToolBackendHeader.LastTestChanged)] = EventCallback.Factory.Create<DataToolBackendTest>(this, tests.Add),
+        }, this.PressTestAsync));
 
-        Assert.That(text, Does.Contain("The test could not be completed. PaperBase refused access.").And.Contain("Search (api.paperbase.example.org): available"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(text, Does.Contain("The test could not be completed. PaperBase refused access.").And.Contain("Search (api.paperbase.example.org): available"));
+            Assert.That(tests, Is.Empty);
+        }
     }
 
     [Test]
@@ -214,6 +260,8 @@ public sealed class ToolBackendHeaderTests
         new() { Part = ToolBackendPart.SEARCH, Server = "api.paperbase.example.org", Outcome = search },
         new() { Part = ToolBackendPart.FULL_TEXTS, Server = "paperbase.example.org", Outcome = fullTexts },
     ]);
+
+    private static DataToolBackendTest TestOf(ToolBackendCheckOutcome search, ToolBackendCheckOutcome fullTexts) => new() { TestedAtUtc = TESTED_AT, Checks = [..ResultOf(search, fullTexts).Checks] };
 
     /// <summary>
     /// The button which starts a test, if there is one. The links of the database are buttons as well.

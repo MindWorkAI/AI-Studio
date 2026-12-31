@@ -1,3 +1,5 @@
+using AIStudio.Settings.DataModel;
+using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
@@ -11,7 +13,8 @@ namespace AIStudio.Components;
 /// <remarks>
 /// It reads and stores no settings itself. The settings dialog keeps the position of the switch among the other values and
 /// saves all of them together, see ToolBackend.FindValueToStore.<br/><br/>
-/// A test ends with the dialog: whoever closes it no longer waits for the result.
+/// A test ends with the dialog: whoever closes it no longer waits for the result. The dialog keeps the result of a test
+/// only when the user saves, like everything else they do there.
 /// </remarks>
 public partial class ToolBackendHeader : MSGComponentBase
 {
@@ -75,9 +78,26 @@ public partial class ToolBackendHeader : MSGComponentBase
     [Parameter]
     public IReadOnlyDictionary<string, string> SettingsValues { get; set; } = new Dictionary<string, string>();
 
+    /// <summary>
+    /// What the last test showed, or null when there was none.
+    /// </summary>
+    [Parameter]
+    public DataToolBackendTest? LastTest { get; set; }
+
+    /// <summary>
+    /// Called when a test showed something, so that the dialog passes it on as the last test. A postponed test shows nothing.
+    /// </summary>
+    [Parameter]
+    public EventCallback<DataToolBackendTest> LastTestChanged { get; set; }
+
+    /// <summary>
+    /// Whether the last test is in the settings already.
+    /// </summary>
+    [Parameter]
+    public bool IsLastTestSaved { get; set; } = true;
+
     private readonly CancellationTokenSource testCancellation = new();
 
-    private IReadOnlyList<ToolBackendCheck> checks = [];
     private string postponedBecause = string.Empty;
     private string progressText = string.Empty;
     private bool isTesting;
@@ -105,7 +125,7 @@ public partial class ToolBackendHeader : MSGComponentBase
     /// <summary>
     /// Whether a server did not answer as expected. A network which blocks a server may also answer in its place.
     /// </summary>
-    private bool HasFailedCheck => this.checks.Any(check => check.Outcome is ToolBackendCheckOutcome.UNREACHABLE or ToolBackendCheckOutcome.TIMED_OUT or ToolBackendCheckOutcome.ERROR);
+    private static bool HasFailedCheck(DataToolBackendTest test) => test.Checks.Any(check => check.Outcome is ToolBackendCheckOutcome.UNREACHABLE or ToolBackendCheckOutcome.TIMED_OUT or ToolBackendCheckOutcome.ERROR);
 
     private string SwitchLabel => this.Options.FirstOrDefault(option => option.Value == this.Backend.GetSwitchValue(this.IsSwitchedOn))?.Label ?? this.Backend.Name;
 
@@ -138,7 +158,7 @@ public partial class ToolBackendHeader : MSGComponentBase
             // A test which had to wait says nothing about the connection, so the earlier result stays:
             this.postponedBecause = result.PostponedBecause;
             if (result.Checks.Count > 0)
-                this.checks = result.Checks;
+                await this.LastTestChanged.InvokeAsync(new() { TestedAtUtc = DateTimeOffset.UtcNow, Checks = [..result.Checks] });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -155,6 +175,12 @@ public partial class ToolBackendHeader : MSGComponentBase
         this.progressText = progress.Phase;
         this.StateHasChanged();
     }).Observe($"{nameof(ToolBackendHeader)}: showing the progress of a test");
+
+    private string DescribeTime(DataToolBackendTest test)
+    {
+        var time = string.Format(T("Tested on {0}."), test.TestedAtUtc.ToLocalTime().ToString("g", I18N.I.Culture));
+        return this.IsLastTestSaved ? time : $"{time} {TA("AI Studio keeps this result once you save.")}";
+    }
 
     private string Describe(ToolBackendCheck check)
     {

@@ -38,6 +38,11 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     /// </summary>
     private readonly Dictionary<SectionField, FileExclusionEditor> exclusionEditors = [];
 
+    /// <summary>
+    /// What the tests since the dialog opened showed, by the field which holds the switch of the service. Only saving keeps them.
+    /// </summary>
+    private readonly Dictionary<SectionField, DataToolBackendTest> unsavedTests = [];
+
     private ToolCatalogItem? item;
     private IReadOnlyList<OwnerSection> sections = [];
     private string validationMessage = string.Empty;
@@ -267,6 +272,12 @@ public partial class ToolSettingsDialog : SettingsDialogBase
     private string GetSwitchDefault(BackendSwitch backendSwitch) => this.FindOrganizationDefault(backendSwitch.Field) ?? GetFieldDefaultValue(backendSwitch.Field);
 
     /// <summary>
+    /// What the last test of a service showed: the one of this dialog, or else the one which the user kept.
+    /// </summary>
+    private DataToolBackendTest? FindLastTest(BackendSwitch backendSwitch) =>
+        this.unsavedTests.GetValueOrDefault(backendSwitch.Field) ?? this.ToolSettingsService.FindLastTest(backendSwitch.Field.Tool.Definition, backendSwitch.Field.Definition.Group);
+
+    /// <summary>
     /// What the tools want to say about their settings as they stand right now.
     /// </summary>
     /// <remarks>
@@ -442,12 +453,17 @@ public partial class ToolSettingsDialog : SettingsDialogBase
         }
 
         //
-        // Changed first, so that saving the settings of the tools stores it as well. A collection without
-        // settings, such as the mailboxes, stores it on its own:
+        // Changed first, as are the results of the tests, so that saving the settings of the tools stores them as
+        // well. A collection without settings, such as the mailboxes, has no tests and stores the choice on its own:
         //
         var approvalNeedChanged = !this.IsApprovalNeedLocked && this.approvalNeed != this.item.ApprovalNeed.Need;
         if (approvalNeedChanged)
             this.ToolRegistry.SetApprovalNeed(this.item.Id, this.approvalNeed);
+
+        foreach (var (field, test) in this.unsavedTests)
+            this.ToolSettingsService.SetLastTest(field.Tool.Definition, field.Definition.Group, test);
+
+        this.unsavedTests.Clear();
 
         var keyringIssue = string.Empty;
         var sectionsWithSettings = this.sections.Where(section => section.FieldGroups.Count > 0).ToList();

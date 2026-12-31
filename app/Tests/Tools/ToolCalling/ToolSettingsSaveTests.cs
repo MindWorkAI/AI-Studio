@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
@@ -130,6 +131,25 @@ public sealed class ToolSettingsSaveTests : ToolRegistryTestBase
             this.SettingsManager.ConfigurationData.Tools.DefaultToolSettings[$"{TOOL_ID}.{REQUIRED_SETTING}"] = preset;
 
         Assert.That(this.CreateToolSettingsService().FindOrganizationDefault(Definition(requiresSetting: true), REQUIRED_SETTING), Is.EqualTo(expectedValue));
+    }
+
+    [Test]
+    public void ToolsWhichShareTheirSettingsShareTheLastTests()
+    {
+        var service = this.CreateToolSettingsService();
+        var search = Definition("search_papers") with { SettingsOwnerId = "papers" };
+        var reader = Definition("read_papers") with { SettingsOwnerId = "papers" };
+        var test = new DataToolBackendTest { TestedAtUtc = DateTimeOffset.UnixEpoch };
+        service.SetLastTest(search, "paperbase", new());
+        service.SetLastTest(search, "paperbase", test);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(service.FindLastTest(reader, "paperbase"), Is.SameAs(test), "The newer test replaces the one before.");
+            Assert.That(service.FindLastTest(reader, "otherbase"), Is.Null);
+            Assert.That(service.FindLastTest(Definition(), "paperbase"), Is.Null, "Another collection asks a service of its own.");
+            Assert.That(this.SettingsManager.ConfigurationData.Tools.ScholarlyBackendTests.Keys, Is.EqualTo(new[] { "papers.paperbase" }));
+        }
     }
 
     /// <summary>
