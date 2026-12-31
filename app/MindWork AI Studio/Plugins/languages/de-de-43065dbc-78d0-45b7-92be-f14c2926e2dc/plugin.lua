@@ -12622,7 +12622,7 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T671311234"
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T681692566"] = "Werkzeugaufrufe bestätigen"
 
 -- This tool always takes over the level of '{0}'.
-UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T807912382"] = "Dieses Tool übernimmt immer die Ebene von „{0}“."
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTOOLS::T807912382"] = "Dieses Werkzeug übernimmt immer das Vertrauensniveau von „{0}“."
 
 -- No transcription provider configured yet.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SETTINGS::SETTINGSPANELTRANSCRIPTION::T1079350363"] = "Es ist bisher kein Anbieter für Transkriptionen konfiguriert."
@@ -29182,7 +29182,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T2067506811"] = "Postfächer"
 
 -- Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition; the higher one counts.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T4209126027"] = "Jedes Postfach legt in seinen Einstellungen fest, welche Vertrauensstufe der Chat-Anbieter und der Embedding-Anbieter benötigen, um es lesen zu dürfen. Ohne eine festgelegte Stufe darf niemand darauf zugreifen. Eine hier ausgewählte Stufe gilt zusätzlich für alle Postfächer; maßgeblich ist jeweils die höhere Stufe."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILBOXTOOLCOLLECTION::T4209126027"] = "Jedes Postfach legt in seinen Einstellungen fest, welches Vertrauensniveau der Chat-Anbieter und der Einbettungsanbieter benötigen, um es zu lesen. Ohne Vertrauensniveau liest es niemand. Ein hier gewähltes Vertrauensniveau gilt zusätzlich für alle Postfächer; das höhere zählt."
 
 -- The mails have to be received before {0}.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXES::MAILCALLSENTENCES::T1397712114"] = "Die E-Mails müssen vor dem {0} eingegangen sein."
