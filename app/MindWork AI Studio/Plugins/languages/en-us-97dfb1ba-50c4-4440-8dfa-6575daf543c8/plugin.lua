@@ -29553,11 +29553,20 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- The AI wants to calculate the eigenvectors of the matrix '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LINEARALGEBRATOOL::T993180460"] = "The AI wants to calculate the eigenvectors of the matrix '{0}'."
 
--- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T1371877992"] = "Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer."
+-- The AI wants to look up '{0}' in the formula book.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LOOKUPFORMULATOOL::T1190668091"] = "The AI wants to look up '{0}' in the formula book."
 
--- Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T1371877992::INFORMAL"] = "Lets the AI calculate exactly and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer."
+-- Formula Book
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LOOKUPFORMULATOOL::T780510546"] = "Formula Book"
+
+-- Lets the AI look up formulas instead of stating them from memory, e.g., for the net present value or the payment of a loan. Each formula comes with the meaning of its variables, the conditions under which it holds, and its sources. The formula book is part of AI Studio, so nothing is searched on the web.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::LOOKUPFORMULATOOL::T929385542"] = "Lets the AI look up formulas instead of stating them from memory, e.g., for the net present value or the payment of a loan. Each formula comes with the meaning of its variables, the conditions under which it holds, and its sources. The formula book is part of AI Studio, so nothing is searched on the web."
+
+-- Lets the AI calculate exactly, look formulas up instead of stating them from memory, and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T2400017039"] = "Lets the AI calculate exactly, look formulas up instead of stating them from memory, and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer."
+
+-- Lets the AI calculate exactly, look formulas up instead of stating them from memory, and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T2400017039::INFORMAL"] = "Lets the AI calculate exactly, look formulas up instead of stating them from memory, and work with formulas, vectors, and matrices, such as solving equations, checking an integral, finding the angle between two vectors or the inverse of a matrix, or fitting a line to measured values, right on your computer."
 
 -- Mathematics
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MATHEMATICS::MATHEMATICSTOOLCOLLECTION::T3403411261"] = "Mathematics"
