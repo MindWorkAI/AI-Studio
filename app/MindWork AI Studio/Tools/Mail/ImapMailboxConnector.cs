@@ -29,7 +29,7 @@ namespace AIStudio.Tools.Mail;
 /// the failure code instead. The one exception is what the server says it can do, cf.
 /// MailServerCapabilitiesLog.
 /// </remarks>
-public sealed class ImapMailboxConnector : IAsyncDisposable
+public sealed partial class ImapMailboxConnector : IAsyncDisposable
 {
     /// <summary>
     /// The longest folder name accepted when creating a folder.
@@ -727,10 +727,7 @@ public sealed class ImapMailboxConnector : IAsyncDisposable
         try
         {
             foreach (var batch in uids.Order().Chunk(MAX_UIDS_PER_FETCH))
-            {
-                var uidSet = new UniqueIdSet(batch.Select(uid => new UniqueId((uint)uid)), SortOrder.Ascending);
-                summaries.AddRange(await folder.FetchAsync(uidSet, request, token));
-            }
+                summaries.AddRange(await folder.FetchAsync(ToUidSet(batch), request, token));
         }
         catch (Exception e) when (Classify(e, token) is { } failure)
         {

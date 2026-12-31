@@ -46,7 +46,7 @@ public sealed class MailServerCapabilitiesTests
             Assert.That(log.Entries[0].Level, Is.EqualTo(LogLevel.Information), "A release writes nothing below Info, and the support needs the line from users.");
             Assert.That(log.Entries[0].Message, Is.EqualTo(
                 $"The mail server of mailbox '{MAILBOX_ID}' can: tell in a single answer which folders changed (LIST-STATUS); announce changes in one folder right away (IDLE), so new and deleted mails in the inbox usually arrive in AI Studio within seconds. "
-                + "It cannot: tell which mails got or lost a star since the last sync (CONDSTORE), so such a change may take about an hour to arrive in AI Studio; announce changes in all folders right away (NOTIFY). "
+                + "It cannot: tell which mails got or lost a star since the last sync (CONDSTORE), so such a change may take about an hour to arrive in AI Studio; announce changes in all folders right away (NOTIFY); move single mails without touching any other one (UIDPLUS), so AI Studio moves no mails on this server; move mails in a single step (MOVE). "
                 + "All its capabilities after the sign-in: AUTH=PLAIN, IDLE, IMAP4rev1, LIST-EXTENDED, LIST-STATUS, NAMESPACE, SASL-IR, UNSELECT, X-SOMETHING-NEW."));
         }
     }
@@ -169,18 +169,22 @@ public sealed class MailServerCapabilitiesTests
     [Test]
     public void TheExplanationNamesOnlyWhatThereIsToSay()
     {
-        var everything = MailServerCapabilities.Read(new ImapCapabilities([ImapCapability.Idle, ImapCapability.Notify, ImapCapability.CondStore, ImapCapability.ListStatus], [])).Explanation;
+        var everything = MailServerCapabilities.Read(new ImapCapabilities([ImapCapability.Idle, ImapCapability.Notify, ImapCapability.CondStore, ImapCapability.ListStatus, ImapCapability.UidPlus, ImapCapability.Move], [])).Explanation;
         var nothing = MailServerCapabilities.Read(new ImapCapabilities([])).Explanation;
+        var copying = MailServerCapabilities.Read(new ImapCapabilities([ImapCapability.UidPlus], [])).Explanation;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(everything, Does.StartWith("can: ").And.Not.Contain("cannot"));
             Assert.That(nothing, Does.StartWith("cannot: ").And.Contain("so AI Studio asks about each folder in turn"));
-            foreach (var name in new[] { "IDLE", "NOTIFY", "CONDSTORE", "LIST-STATUS" })
+            foreach (var name in new[] { "IDLE", "NOTIFY", "CONDSTORE", "LIST-STATUS", "UIDPLUS", "MOVE" })
             {
                 Assert.That(everything, Does.Contain($"({name})"), "The name is what an administrator looks for.");
                 Assert.That(nothing, Does.Contain($"({name})"));
             }
+
+            Assert.That(nothing, Does.Contain("so AI Studio moves no mails on this server").And.Not.Contain("copies them"));
+            Assert.That(copying, Does.Contain("so AI Studio copies them into the other folder first").And.Not.Contain("moves no mails"));
         }
     }
 
