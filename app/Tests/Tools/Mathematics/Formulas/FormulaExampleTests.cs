@@ -102,7 +102,7 @@ public sealed class FormulaExampleTests
     {
         var cashFlows = flows.Select(flow => MathExpressionReader.Read(flow, "flow")).ToList();
         var equation = FormulaExpression.Read(InvestmentFormulas.INTERNAL_RATE_OF_RETURN).With(new FormulaValues().SetList(FinancialVariables.CASH_FLOW, cashFlows)).ToText();
-        var answer = ComputeSymbolicallyTool.Compute(new SymbolicRequest(SymbolicOperation.SOLVE, equation, null, 1, null, null, null, ApproachFrom.BothSides, null), NullLogger.Instance, CancellationToken.None);
+        var answer = ComputeSymbolicallyTool.Compute(new SymbolicRequest(SymbolicOperation.SOLVE, equation, null, 1, null, null, null, ApproachFrom.BothSides), NullLogger.Instance, CancellationToken.None);
 
         // Solutions with a closed form have a decimal each, the others share a list of decimals:
         var decimals = answer["solutions"]!.AsArray().SelectMany(solution => solution!["decimals"]?.AsArray() ?? [solution["decimal"]!.DeepClone()]).Select(value => value!.GetValue<string>());
