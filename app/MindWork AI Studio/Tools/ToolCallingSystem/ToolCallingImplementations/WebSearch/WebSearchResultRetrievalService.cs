@@ -24,6 +24,7 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
     /// <param name="maxTotalContentCharacters">The character budget of all pages together.</param>
     /// <param name="minContentCharactersPerResult">The characters reserved for each page.</param>
     /// <param name="createDocumentOptions">Decides for the address of a hit whether a document there is read, and how, or null when documents are refused everywhere, as before Web Search could read them.</param>
+    /// <param name="isLeftToReadPaper">Whether the address of a hit is a paper which Read Paper reads, so that nothing is loaded from there, or null when no hit is one.</param>
     /// <param name="token">The cancellation token.</param>
     public async Task<WebSearchPageRetrievalResult> RetrieveAsync(
         IReadOnlyList<SearchCandidate> candidates,
@@ -32,7 +33,8 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
         int maxTotalContentCharacters,
         int minContentCharactersPerResult,
         CancellationToken token,
-        Func<Uri, WebDocumentOptions?>? createDocumentOptions = null)
+        Func<Uri, WebDocumentOptions?>? createDocumentOptions = null,
+        Func<Uri, bool>? isLeftToReadPaper = null)
     {
         var counters = new RetrievalCounters();
         using var retrievalTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -46,7 +48,12 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
         //
         var retrievalTasks = new List<Task<WebSearchPageResult>>(candidates.Count);
         foreach (var candidate in candidates)
-            retrievalTasks.Add(this.RetrieveCandidateAsync(candidate, pageTimeoutSeconds, createDocumentOptions?.Invoke(candidate.RetrievalUrl), retrievalSemaphore, retrievalTimeoutCts, counters, token));
+        {
+            if (isLeftToReadPaper?.Invoke(candidate.RetrievalUrl) is true)
+                retrievalTasks.Add(Task.FromResult(new WebSearchPageResult(candidate, null, WebSearchPageRetrievalOutcome.LEFT_TO_READ_PAPER)));
+            else
+                retrievalTasks.Add(this.RetrieveCandidateAsync(candidate, pageTimeoutSeconds, createDocumentOptions?.Invoke(candidate.RetrievalUrl), retrievalSemaphore, retrievalTimeoutCts, counters, token));
+        }
 
         var retrievedPages = await Task.WhenAll(retrievalTasks);
         token.ThrowIfCancellationRequested();
@@ -221,10 +228,12 @@ internal sealed class WebSearchResultRetrievalService(WebPageRetrievalService we
     /// <remarks>
     /// Decided after merging, because a hit two services found may owe its title to one of them
     /// and its snippet to the other. What remains here is a bare URL with no title and no
-    /// snippet, which costs tokens and says nothing, so it is dropped as it always was.
+    /// snippet, which costs tokens and says nothing, so it is dropped as it always was. The bare
+    /// address of a paper stays, because it is all Read Paper needs.
     /// </remarks>
     private static bool HasSomethingToReport(WebSearchPageResult result) =>
         result.HasPageContent ||
+        result.Outcome is WebSearchPageRetrievalOutcome.LEFT_TO_READ_PAPER ||
         !string.IsNullOrWhiteSpace(result.Candidate.Snippet) ||
         !string.IsNullOrWhiteSpace(result.Candidate.Title);
 

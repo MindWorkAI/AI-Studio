@@ -1,0 +1,67 @@
+@inherits MSGComponentBase
+
+<ToolSettingsGroupTitle Label="@this.Backend.Name" Links="@this.Links" />
+<MudStack Row="@true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+    <MudStack Row="@true" AlignItems="AlignItems.Center" Justify="Justify.FlexStart" Wrap="Wrap.NoWrap" Spacing="0">
+        @if (this.IsLocked)
+        {
+            @* MudTooltip.RootStyle is set as a workaround for issue -> https://github.com/MudBlazor/MudBlazor/issues/10882 *@
+            <MudTooltip Text="@TA("This switch is managed by your organization.")" Arrow="@true" Placement="Placement.Right" RootStyle="display:inline-flex;">
+                <MudIcon Icon="@AppIcons.LOCK" Color="Color.Error" Size="Size.Small" Class="mr-1"/>
+            </MudTooltip>
+        }
+        <MudSwitch T="bool" Value="@this.IsSwitchedOn" ValueChanged="@this.IsSwitchedOnChanged" Disabled="@this.IsLocked" Color="Color.Primary" Label="@this.SwitchLabel" />
+    </MudStack>
+    @if (this.MayTest)
+    {
+        <MudButton Variant="Variant.Filled" Size="Size.Small" StartIcon="@AppIcons.TEST_PROVIDER" Disabled="@this.isTesting" OnClick="@this.TestAsync">
+            @T("Test")
+        </MudButton>
+    }
+</MudStack>
+@if (this.MayTest)
+{
+    @if (this.isTesting)
+    {
+        <MudStack Row="@true" AlignItems="AlignItems.Center" Spacing="2" Class="mt-2">
+            <MudProgressCircular Size="Size.Small" Indeterminate="@true"/>
+            <MudText Typo="Typo.body2">@this.progressText</MudText>
+        </MudStack>
+    }
+    else if (this.postponedBecause.Length > 0)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="@true" Class="mt-2">
+            <MudJustifiedText Typo="Typo.body2">@T("The test could not be completed.") @this.postponedBecause</MudJustifiedText>
+        </MudAlert>
+    }
+    @if (this.LastTest is { } lastTest)
+    {
+        <MudStack Row="@true" Wrap="Wrap.Wrap" Spacing="4" Class="mt-2">
+            @foreach (var check in lastTest.Checks)
+            {
+                <MudStack Row="@true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudIcon Icon="@GetIcon(check.Outcome)" Color="@GetColor(check.Outcome)" Size="Size.Small"/>
+                    <MudText Typo="Typo.body2">@this.Describe(check)</MudText>
+                </MudStack>
+            }
+        </MudStack>
+        <MudText Typo="Typo.body2" Class="mt-1">
+            @this.DescribeTime(lastTest)
+        </MudText>
+        @if (HasFailedCheck(lastTest))
+        {
+            <MudJustifiedText Typo="Typo.body2" Class="mt-2">
+                @TA("Please check your internet connection first, and test again later. The network of an organization may also block single servers. In this case, ask your IT department to allow the access.")
+            </MudJustifiedText>
+        }
+    }
+    else
+    {
+        <MudJustifiedText Typo="Typo.body2" Class="mt-2">
+            @TA("Not tested yet. A test sends a fixed example request, never anything of yours.")
+        </MudJustifiedText>
+    }
+}
+<MudJustifiedText Typo="Typo.body2" Class="mt-2 mb-3">
+    @this.Description @this.GetDefaultNotice()
+</MudJustifiedText>

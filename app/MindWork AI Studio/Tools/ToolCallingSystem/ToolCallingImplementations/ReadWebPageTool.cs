@@ -714,20 +714,14 @@ internal sealed class ReadWebPageTool(WebPageRetrievalService webPageRetrievalSe
     /// Refuses the address of a scientific paper when the request offers Read Paper, which reads it.
     /// </summary>
     /// <remarks>
-    /// Read Paper keeps each paper, so that nobody loads it twice, reads only the part which a question needs, and asks a
-    /// database no more often than the database allows. Read here, a paper would be loaded anew by every chat, and many of
-    /// them within a minute may get the computer, or a whole organization, banned from the database.<br/><br/>
-    /// Without Read Paper, or with the database switched off, a paper is a page like any other.
+    /// Why, and when a paper is a page like any other, says ScholarlyDatabases.FindPapersForReadPaperAsync.
     /// </remarks>
     /// <param name="url">The address the model asked for.</param>
     /// <param name="offeredToolDefinitions">The tools of the request.</param>
     /// <exception cref="ToolExecutionBlockedException">The address is that of such a paper.</exception>
     private async Task RefusePaperAsync(Uri url, IReadOnlyList<ToolDefinition> offeredToolDefinitions)
     {
-        if (offeredToolDefinitions.FirstOrDefault(definition => definition.Id is ToolSelectionRules.READ_PAPER_TOOL_ID) is not { } readPaper)
-            return;
-
-        if (scholarlyDatabases?.FindPaper(url.OriginalString) is not { } paper || !ScholarlyDatabases.IsEnabled(paper.Provider, await toolSettingsService.GetSettingsAsync(readPaper)))
+        if (scholarlyDatabases is null || (await scholarlyDatabases.FindPapersForReadPaperAsync([url], offeredToolDefinitions, toolSettingsService)).GetValueOrDefault(url) is not { } paper)
             return;
 
         logger.LogInformation("Refused a web page because it is a scientific paper, which another tool reads. Database={Database}", paper.Provider.Name);

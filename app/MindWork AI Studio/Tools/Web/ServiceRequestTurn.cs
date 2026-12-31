@@ -19,7 +19,8 @@ public sealed class ServiceRequestTurn(ServiceRequestGate gate) : IDisposable
     /// </summary>
     /// <param name="statusCode">The status of the response.</param>
     /// <param name="retryAfter">When the service wants to be asked again, or null when it did not say so.</param>
-    public void ReportStatus(HttpStatusCode statusCode, RetryConditionHeaderValue? retryAfter) => gate.PauseAfter(statusCode, retryAfter);
+    /// <returns>When the service may be asked again, so that the user can be told, or null when the status asks for no pause.</returns>
+    public DateTimeOffset? ReportStatus(HttpStatusCode statusCode, RetryConditionHeaderValue? retryAfter) => gate.PauseAfter(statusCode, retryAfter);
 
     #region Implementation of IDisposable
 

@@ -24,7 +24,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// <param name="settingsManager">Tells whether the preview feature is switched on.</param>
 /// <param name="guardService">Filters what the databases return.</param>
 /// <param name="logger">The logger.</param>
-internal sealed class SearchLiteratureTool(ScholarlyDatabases databases, SettingsManager settingsManager, PromptInjectionGuardService guardService, ILogger<SearchLiteratureTool> logger) : IToolImplementation
+internal sealed class SearchLiteratureTool(ScholarlyDatabases databases, SettingsManager settingsManager, PromptInjectionGuardService guardService, ILogger<SearchLiteratureTool> logger) : IToolImplementation, IToolBackendHost
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(SearchLiteratureTool).Namespace, nameof(SearchLiteratureTool));
 
@@ -81,6 +81,11 @@ internal sealed class SearchLiteratureTool(ScholarlyDatabases databases, Setting
     public string GetSettingsGroupLabel(string groupKey) => databases.GetGroupLabel(groupKey);
 
     public IReadOnlyList<ToolSettingsGroupLink> GetSettingsGroupLinks(string groupKey) => databases.GetGroupLinks(groupKey);
+
+    public ToolBackend? FindBackend(string groupKey) => databases.FindBackend(groupKey);
+
+    // Read Paper shares these settings, so only this tool says what there is to know about them:
+    public IReadOnlyList<string> GetSettingsWarnings(IReadOnlyDictionary<string, string> settingsValues) => databases.GetWarnings(settingsValues);
 
     public Task<ToolConfigurationState?> ValidateConfigurationAsync(ToolDefinition definition, IReadOnlyDictionary<string, string> settingsValues, CancellationToken token = default) => Task.FromResult(databases.Validate(settingsValues));
 

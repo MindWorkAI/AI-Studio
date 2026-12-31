@@ -62,6 +62,15 @@ public sealed class WebPageRetrievalOptions
     public bool OnlySource { get; init; }
 
     /// <summary>
+    /// Whether to ask only for the headers of the page, with HTTP HEAD, so that its body stays empty.
+    /// </summary>
+    /// <remarks>
+    /// For finding out whether a page can be reached, on the same way and with the same checks as when it is loaded. Set
+    /// OnlySource along with it, since there is no content to extract. Some servers refuse such a request.
+    /// </remarks>
+    public bool OnlyHeaders { get; init; }
+
+    /// <summary>
     /// Whether and from where documents such as PDFs are read, or null to refuse them all, as
     /// before documents could be read at all.
     /// </summary>

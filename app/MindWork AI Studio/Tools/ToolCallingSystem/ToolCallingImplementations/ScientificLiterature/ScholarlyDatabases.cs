@@ -71,6 +71,41 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     public PaperReference? FindPaper(string text) => this.databases.OfType<IPaperProvider>().Select(database => database.FindReference(text)).FirstOrDefault(reference => reference is not null);
 
     /// <summary>
+    /// Finds the papers among the addresses which another tool is about to load as web pages, so that it leaves them to Read
+    /// Paper.
+    /// </summary>
+    /// <remarks>
+    /// Read Paper keeps each paper, so that nobody loads it twice, reads only the part which a question needs, and asks a
+    /// database no more often than the database allows. Loaded as a web page, a paper would be loaded anew by every chat, and
+    /// many of them within a minute may get the computer, or a whole organization, banned from the database.<br/><br/>
+    /// Without Read Paper, or with the database switched off, a paper is a page like any other. So is one to which only a
+    /// redirect leads, since the address of the other server names no paper.
+    /// </remarks>
+    /// <param name="addresses">The addresses which the other tool is about to load.</param>
+    /// <param name="offeredToolDefinitions">The tools of the request.</param>
+    /// <param name="toolSettingsService">Reads the settings of Read Paper.</param>
+    /// <returns>The papers by their addresses. An address which is missing here is a page for the other tool.</returns>
+    public async Task<IReadOnlyDictionary<Uri, PaperReference>> FindPapersForReadPaperAsync(IEnumerable<Uri> addresses, IReadOnlyList<ToolDefinition> offeredToolDefinitions, ToolSettingsService toolSettingsService)
+    {
+        var papers = new Dictionary<Uri, PaperReference>();
+        if (offeredToolDefinitions.FirstOrDefault(definition => definition.Id is ToolSelectionRules.READ_PAPER_TOOL_ID) is not { } readPaper)
+            return papers;
+
+        foreach (var address in addresses)
+        {
+            if (this.FindPaper(address.OriginalString) is { } paper)
+                papers[address] = paper;
+        }
+
+        if (papers.Count is 0)
+            return papers;
+
+        // Read once for all addresses, and only when one of them is a paper at all:
+        var settingsValues = await toolSettingsService.GetSettingsAsync(readPaper);
+        return papers.Where(entry => IsEnabled(entry.Value.Provider, settingsValues)).ToDictionary();
+    }
+
+    /// <summary>
     /// How many publications a search returns at most.
     /// </summary>
     /// <param name="settingsValues">The settings of the tools.</param>
@@ -103,6 +138,14 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     /// The links below the heading of a group of the settings.
     /// </summary>
     public IReadOnlyList<ToolSettingsGroupLink> GetGroupLinks(string groupKey) => this.FindByGroup(groupKey)?.GetLinks() ?? [];
+
+    /// <summary>
+    /// The database whose settings a group holds, for the header of the group, see IToolBackendHost.
+    /// </summary>
+    /// <returns>The database, or null when the group belongs to none.</returns>
+    public ToolBackend? FindBackend(string groupKey) => this.FindByGroup(groupKey) is { } database
+        ? new(database.Name, GetUseSetting(database), nameof(ScholarlyDatabaseUse.ON), nameof(ScholarlyDatabaseUse.OFF), IsSwitchedOn, database.TestAsync)
+        : null;
 
     /// <summary>
     /// The label of a field.
@@ -144,33 +187,47 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
                 return new ToolConfigurationState { IsConfigured = false, Message = useError };
         }
 
-        if (this.databases.All(database => !IsEnabled(database, settingsValues)))
-            return new ToolConfigurationState { IsConfigured = false, Message = TA("All databases of scientific literature are switched off. Please switch on at least one of them.") };
-
         if (!ToolSettingsValueParser.TryReadBoundedOptionalPositiveInt(settingsValues, MAX_RESULTS_SETTING, MAX_RESULTS, TB("The setting '{0}' must be a positive integer."), TB("The setting '{0}' must be less than or equal to {1}."), out _, out var maxResultsError))
             return new ToolConfigurationState { IsConfigured = false, Message = maxResultsError };
+
+        // Last, since the user may save this, and nothing which is wrong must be saved along with it:
+        if (this.AreAllSwitchedOff(settingsValues))
+            return new ToolConfigurationState { IsConfigured = false, MayBeSaved = true, Message = TA("All databases of scientific literature are switched off. Please switch on at least one of them.") };
 
         return null;
     }
 
     /// <summary>
+    /// What the user should know about the settings although nothing is wrong with them.
+    /// </summary>
+    public IReadOnlyList<string> GetWarnings(IReadOnlyDictionary<string, string> settingsValues) =>
+        this.AreAllSwitchedOff(settingsValues) ? [TB("All databases of scientific literature are switched off. Until one of them is switched on, the AI can neither search for publications nor read papers.")] : [];
+
+    /// <summary>
     /// Whether the tools may ask a database.
+    /// </summary>
+    /// <param name="database">The database.</param>
+    /// <param name="settingsValues">The settings of the tools.</param>
+    public static bool IsEnabled(IScholarlyBackend database, IReadOnlyDictionary<string, string> settingsValues) => IsSwitchedOn(settingsValues.GetValueOrDefault(GetUseSetting(database)));
+
+    /// <summary>
+    /// Whether a value of the field which switches a database on or off switches it on.
     /// </summary>
     /// <remarks>
     /// A value which nobody knows switches the database off, since whoever wrote it may have meant just that. Validate says
     /// what is wrong with it.
     /// </remarks>
-    /// <param name="database">The database.</param>
-    /// <param name="settingsValues">The settings of the tools.</param>
-    public static bool IsEnabled(IScholarlyBackend database, IReadOnlyDictionary<string, string> settingsValues)
+    /// <param name="configuredUse">The value, or nothing for the default.</param>
+    private static bool IsSwitchedOn(string? configuredUse)
     {
-        var configuredUse = settingsValues.GetValueOrDefault(GetUseSetting(database));
         var use = DEFAULT_USE;
         if (!string.IsNullOrWhiteSpace(configuredUse) && !ScholarlyDatabaseUse.TryParseName(configuredUse, out use))
             use = ScholarlyDatabaseUse.OFF;
 
         return use is ScholarlyDatabaseUse.ON;
     }
+
+    private bool AreAllSwitchedOff(IReadOnlyDictionary<string, string> settingsValues) => this.databases.All(database => !IsEnabled(database, settingsValues));
 
     private static string GetUseSetting(IScholarlyBackend database) => $"{database.SettingsGroup}{USE_SETTING_SUFFIX}";
 

@@ -148,8 +148,8 @@ public sealed class ArxivDatabaseTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(refusal.Failure, Is.EqualTo(ScholarlyDatabaseFailure.ACCESS_REFUSED));
-            Assert.That(refusal.Message, Is.EqualTo("arXiv refused access."));
-            Assert.That(refusalWithoutARequest.Message, Does.StartWith("arXiv refused access. AI Studio sends no further requests there until "));
+            Assert.That(refusal.Message, Does.StartWith("arXiv refused access. AI Studio sends no further requests there until "));
+            Assert.That(refusalWithoutARequest.Message, Is.EqualTo(refusal.Message), "Nobody sees another time while the pause lasts.");
             Assert.That(server.Requests, Has.Count.EqualTo(1));
         }
     }
@@ -171,7 +171,7 @@ public sealed class ArxivDatabaseTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(refusal.Message, Is.EqualTo("arXiv accepts no further requests at the moment."));
+            Assert.That(refusal.Message, Does.StartWith("arXiv accepts no further requests until "));
             Assert.That(refusalWithoutARequest.Failure, Is.EqualTo(ScholarlyDatabaseFailure.ASKED_TO_WAIT));
             Assert.That(refusalWithoutARequest.Message, Does.StartWith("arXiv accepts no further requests until "));
             Assert.That(server.Requests, Has.Count.EqualTo(1));

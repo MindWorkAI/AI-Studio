@@ -1,4 +1,5 @@
 using AIStudio.Settings;
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 
@@ -277,12 +278,15 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     /// sent is removed from the keyring.<br/><br/>
     /// A secret the keyring refuses stops nothing: every other field is saved all the same, and the
     /// first refusal is reported. A keyring which refuses one secret refuses the others for the same
-    /// reason, as a rule, such as a locked collection.
+    /// reason, as a rule, such as a locked collection.<br/><br/>
+    /// A field which follows its default is removed instead of written. An empty value would not do: the user set it, so it
+    /// wins over the preset of an organization, see GetSettingsAsync.
     /// </remarks>
     /// <param name="definitions">The tools, all with the same settings owner, see GetSettingsOwnerId.</param>
     /// <param name="values">The values of their fields, by field name.</param>
+    /// <param name="fieldsFollowingDefault">The names of the fields, no secrets among them, which follow their default; null for none.</param>
     /// <returns>NONE when everything was saved, otherwise the first secret the keyring refused.</returns>
-    public async Task<ToolSettingsSaveResult> SaveSettingsAsync(IReadOnlyList<ToolDefinition> definitions, IReadOnlyDictionary<string, string> values)
+    public async Task<ToolSettingsSaveResult> SaveSettingsAsync(IReadOnlyList<ToolDefinition> definitions, IReadOnlyDictionary<string, string> values, IReadOnlySet<string>? fieldsFollowingDefault = null)
     {
         if (definitions.Count is 0)
             return ToolSettingsSaveResult.NONE;
@@ -327,7 +331,10 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
                     continue;
                 }
 
-                storedValues[fieldName] = value;
+                if (fieldsFollowingDefault?.Contains(fieldName) is true)
+                    storedValues.Remove(fieldName);
+                else
+                    storedValues[fieldName] = value;
             }
         }
 
@@ -397,6 +404,29 @@ public sealed partial class ToolSettingsService(SettingsManager settingsManager,
     /// </summary>
     public bool IsFieldLocked(ToolDefinition definition, string fieldName) =>
         settingsManager.ConfigurationData.Tools.LockedToolSettings.ContainsKey(ManagedSettingKey(GetSettingsOwnerId(definition), fieldName));
+
+    /// <summary>
+    /// Finds the value an organization suggests for a setting, which applies until the user chooses one.
+    /// </summary>
+    /// <returns>The value, or null when the organization suggests none. An empty one suggests nothing.</returns>
+    public string? FindOrganizationDefault(ToolDefinition definition, string fieldName) =>
+        settingsManager.ConfigurationData.Tools.DefaultToolSettings.TryGetValue(ManagedSettingKey(GetSettingsOwnerId(definition), fieldName), out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
+
+    /// <summary>
+    /// Finds what the last test of a service showed, see IToolBackendHost.
+    /// </summary>
+    /// <param name="definition">A tool which asks the service.</param>
+    /// <param name="groupKey">The group which holds the settings of the service.</param>
+    /// <returns>The last test which the user kept, or null when there is none.</returns>
+    public DataToolBackendTest? FindLastTest(ToolDefinition definition, string groupKey) => settingsManager.ConfigurationData.Tools.ScholarlyBackendTests.GetValueOrDefault(ManagedSettingKey(GetSettingsOwnerId(definition), groupKey));
+
+    /// <summary>
+    /// Keeps what a test of a service showed, in place of the test before. Saving the settings of the tool stores it.
+    /// </summary>
+    /// <param name="definition">A tool which asks the service.</param>
+    /// <param name="groupKey">The group which holds the settings of the service.</param>
+    /// <param name="test">What the test showed.</param>
+    public void SetLastTest(ToolDefinition definition, string groupKey, DataToolBackendTest test) => settingsManager.ConfigurationData.Tools.ScholarlyBackendTests[ManagedSettingKey(GetSettingsOwnerId(definition), groupKey)] = test;
 
     /// <summary>
     /// Decrypts a secret an organization deployed through a configuration plugin.

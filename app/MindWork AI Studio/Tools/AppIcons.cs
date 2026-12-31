@@ -1283,7 +1283,7 @@ public static class AppIcons
     /// <summary>Marks a test configuration plugin that nobody deployed and that is valid until AI Studio restarts.</summary>
     public const string TEST_CONFIGURATION = LucideIcons.TEST_TUBE_DIAGONAL;
 
-    /// <summary>Tests a provider by sending it a request.</summary>
+    /// <summary>Tests a provider, or a service which a tool asks, by sending it a request.</summary>
     public const string TEST_PROVIDER = LucideIcons.PLUG_ZAP;
 
     /// <summary>Marks a multi-line text input, such as the text area component of an assistant plugin.</summary>

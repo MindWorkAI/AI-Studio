@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 
+using AIStudio.Settings.DataModel;
 using AIStudio.Tools;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
@@ -88,6 +89,67 @@ public sealed class ToolSettingsSaveTests : ToolRegistryTestBase
     {
         var result = await this.CreateToolSettingsService().SaveSettingsAsync(Definition(requiresSetting: true), new Dictionary<string, string> { [REQUIRED_SETTING] = ADDRESS });
         Assert.That(result, Is.EqualTo(ToolSettingsSaveResult.NONE));
+    }
+
+    [TestCase(null, null, TestName = "Without a preset, nothing is left of the choice")]
+    [TestCase("http://preset.example.org", "http://preset.example.org", TestName = "The preset of the organization applies again")]
+    public async Task AFieldWhichFollowsItsDefaultIsForgotten(string? preset, string? expectedValue)
+    {
+        var tools = this.SettingsManager.ConfigurationData.Tools;
+        tools.Settings[TOOL_ID] = new() { [REQUIRED_SETTING] = ADDRESS, ["other"] = "stays" };
+        if (preset is not null)
+            tools.DefaultToolSettings[$"{TOOL_ID}.{REQUIRED_SETTING}"] = preset;
+
+        var service = this.CreateToolSettingsService();
+        await service.SaveSettingsAsync([Definition(requiresSetting: true)], new Dictionary<string, string> { [REQUIRED_SETTING] = ADDRESS }, new HashSet<string> { REQUIRED_SETTING });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tools.Settings[TOOL_ID], Is.EqualTo(new Dictionary<string, string> { ["other"] = "stays" }), "An empty value would win over the preset.");
+            Assert.That((await service.GetSettingsAsync(Definition(requiresSetting: true))).GetValueOrDefault(REQUIRED_SETTING), Is.EqualTo(expectedValue));
+        }
+    }
+
+    [Test]
+    public async Task ALockedFieldKeepsWhatTheUserChoseBefore()
+    {
+        var tools = this.SettingsManager.ConfigurationData.Tools;
+        tools.Settings[TOOL_ID] = new() { [REQUIRED_SETTING] = ADDRESS };
+        tools.LockedToolSettings[$"{TOOL_ID}.{REQUIRED_SETTING}"] = "http://locked.example.org";
+
+        await this.CreateToolSettingsService().SaveSettingsAsync([Definition(requiresSetting: true)], new Dictionary<string, string>(), new HashSet<string> { REQUIRED_SETTING });
+
+        Assert.That(tools.Settings[TOOL_ID][REQUIRED_SETTING], Is.EqualTo(ADDRESS), "It counts again once the organization unlocks the setting.");
+    }
+
+    [TestCase(null, null)]
+    [TestCase("", null)]
+    [TestCase("http://preset.example.org", "http://preset.example.org")]
+    public void AnEmptyPresetSuggestsNothing(string? preset, string? expectedValue)
+    {
+        if (preset is not null)
+            this.SettingsManager.ConfigurationData.Tools.DefaultToolSettings[$"{TOOL_ID}.{REQUIRED_SETTING}"] = preset;
+
+        Assert.That(this.CreateToolSettingsService().FindOrganizationDefault(Definition(requiresSetting: true), REQUIRED_SETTING), Is.EqualTo(expectedValue));
+    }
+
+    [Test]
+    public void ToolsWhichShareTheirSettingsShareTheLastTests()
+    {
+        var service = this.CreateToolSettingsService();
+        var search = Definition("search_papers") with { SettingsOwnerId = "papers" };
+        var reader = Definition("read_papers") with { SettingsOwnerId = "papers" };
+        var test = new DataToolBackendTest { TestedAtUtc = DateTimeOffset.UnixEpoch };
+        service.SetLastTest(search, "paperbase", new());
+        service.SetLastTest(search, "paperbase", test);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(service.FindLastTest(reader, "paperbase"), Is.SameAs(test), "The newer test replaces the one before.");
+            Assert.That(service.FindLastTest(reader, "otherbase"), Is.Null);
+            Assert.That(service.FindLastTest(Definition(), "paperbase"), Is.Null, "Another collection asks a service of its own.");
+            Assert.That(this.SettingsManager.ConfigurationData.Tools.ScholarlyBackendTests.Keys, Is.EqualTo(new[] { "papers.paperbase" }));
+        }
     }
 
     /// <summary>

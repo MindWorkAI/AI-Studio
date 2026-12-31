@@ -24,4 +24,10 @@ internal enum WebSearchPageRetrievalOutcome
     /// protected one, one in a format AI Studio does not read, or one above the size limit.
     /// </summary>
     UNREADABLE_DOCUMENT,
+
+    /// <summary>
+    /// The hit is a scientific paper which Read Paper reads, so its page was never asked for, see
+    /// ScholarlyDatabases.FindPapersForReadPaperAsync. Nothing failed.
+    /// </summary>
+    LEFT_TO_READ_PAPER,
 }

@@ -53,14 +53,15 @@ public sealed class HTMLParser
     /// The timeout covers the redirects and the headers of every response. A document whose download names a longest
     /// pause, see HTMLParserDocumentDownload.MaxPause, is then downloaded as long as its data keeps arriving: a large
     /// document from a slow server would otherwise fail although nothing went wrong, while its size limit and the
-    /// cancellation of the caller still end the download.
+    /// cancellation of the caller still end the download.<br/><br/>
+    /// With onlyHeaders, every request is an HTTP HEAD, and the page comes without its body.
     /// </remarks>
     public async Task<HTMLParserWebPage> LoadWebPageAsync(Uri url, int timeoutSeconds = 30,
         Func<Uri, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveUrlAddressesAsync = null,
         int maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES, ExternalWebAuthenticationMode authenticationMode = ExternalWebAuthenticationMode.NONE,
         ExternalHttpTrustPolicy trustPolicy = ExternalHttpTrustPolicy.ALLOW_CUSTOM_ROOTS_WHEN_HOST_WHITELISTED,
         Func<Uri, IReadOnlyList<IPAddress>, bool>? shouldUseDefaultCredentials = null, Action<string>? validateMediaType = null,
-        HTMLParserDocumentDownload? documentDownload = null, CancellationToken token = default)
+        HTMLParserDocumentDownload? documentDownload = null, bool onlyHeaders = false, CancellationToken token = default)
     {
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
@@ -95,7 +96,7 @@ public sealed class HTMLParser
             // The timeout is the caller's linked token instead, which also covers the redirects:
             httpClient.Timeout = Timeout.InfiniteTimeSpan;
 
-            using var request = CreateRequest(currentUrl);
+            using var request = CreateRequest(currentUrl, onlyHeaders ? HttpMethod.Head : HttpMethod.Get);
             using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
             if (IsRedirect(response.StatusCode))
             {
@@ -138,7 +139,8 @@ public sealed class HTMLParser
 
             validateMediaType?.Invoke(mediaType);
 
-            var body = await HttpContentReader.ReadAsStringWithLimitAsync(response.Content, maxResponseBytes, timeoutCts.Token);
+            // The headers may name the size of a body which never comes, so nothing is measured against the limit then:
+            var body = onlyHeaders ? string.Empty : await HttpContentReader.ReadAsStringWithLimitAsync(response.Content, maxResponseBytes, timeoutCts.Token);
             return new HTMLParserWebPage
             {
                 RequestedUrl = url,
@@ -241,9 +243,9 @@ public sealed class HTMLParser
         throw new HttpRequestException($"Could not connect to a validated address for '{requestUri.Host}'.", innerException);
     }
 
-    private static HttpRequestMessage CreateRequest(Uri url)
+    private static HttpRequestMessage CreateRequest(Uri url, HttpMethod method)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        var request = new HttpRequestMessage(method, url);
         request.Headers.TryAddWithoutValidation("User-Agent", USER_AGENT);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/xhtml+xml"));

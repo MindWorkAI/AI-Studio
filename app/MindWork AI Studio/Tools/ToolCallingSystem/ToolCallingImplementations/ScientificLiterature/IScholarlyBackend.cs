@@ -34,4 +34,16 @@ internal interface IScholarlyBackend
     /// The pages of the operator which help to decide about the database, such as its terms of use.
     /// </summary>
     public IReadOnlyList<ToolSettingsGroupLink> GetLinks();
+
+    /// <summary>
+    /// Finds out whether the database answers, for the button in its settings, see ToolBackend.TestAsync.
+    /// </summary>
+    /// <remarks>
+    /// Name one request per server, see ScholarlyBackendCheck, and leave everything else to ScholarlyBackendTest.
+    /// </remarks>
+    /// <param name="settingsValues">The settings of the tools as they stand in the dialog, also those not saved yet.</param>
+    /// <param name="reportProgress">Tells the user what the test waits for.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>What the test showed.</returns>
+    public Task<ToolBackendTestResult> TestAsync(IReadOnlyDictionary<string, string> settingsValues, Action<ToolProgress> reportProgress, CancellationToken token);
 }

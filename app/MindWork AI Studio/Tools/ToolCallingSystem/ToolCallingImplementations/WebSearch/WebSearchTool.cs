@@ -5,6 +5,7 @@ using AIStudio.Settings;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 using AIStudio.Tools.Web;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
@@ -20,7 +21,13 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 /// service's API belongs to a search backend, and which of them are asked for it belongs to
 /// the dispatcher.
 /// </remarks>
-public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPageRetrievalService webPageRetrievalService, PromptInjectionGuardService promptInjectionGuardService, ILogger<WebSearchTool> logger) : IToolImplementation
+/// <param name="backends">The search services, in the order in which the settings show them.</param>
+/// <param name="webPageRetrievalService">Loads the pages of the hits.</param>
+/// <param name="promptInjectionGuardService">Filters what the tool returns.</param>
+/// <param name="logger">What happened during a search.</param>
+/// <param name="toolSettingsService">Reads the settings of Read Paper. Without it, a paper is a page like any other.</param>
+/// <param name="scholarlyDatabases">Know the addresses of scientific papers, which Read Paper reads. Without them, a paper is a page like any other.</param>
+internal sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPageRetrievalService webPageRetrievalService, PromptInjectionGuardService promptInjectionGuardService, ILogger<WebSearchTool> logger, ToolSettingsService? toolSettingsService = null, ScholarlyDatabases? scholarlyDatabases = null) : IToolImplementation
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(WebSearchTool).Namespace, nameof(WebSearchTool));
 
@@ -590,6 +597,8 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             context.SettingsValues,
             token);
 
+        var papers = scholarlyDatabases is null || toolSettingsService is null ? null : await scholarlyDatabases.FindPapersForReadPaperAsync(searchResponse.Candidates.Select(candidate => candidate.RetrievalUrl), context.OfferedToolDefinitions, toolSettingsService);
+
         // Documents are filtered while the runtime reads them and once more below; the user hears of both together:
         await using var reportingScope = promptInjectionGuardService.BeginAction(within: context.PromptInjectionScope);
         var retrievalResult = await this.pageRetrievalService.RetrieveAsync(
@@ -599,7 +608,8 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
             maxTotalContentCharacters,
             minContentCharactersPerResult,
             token,
-            await CreateDocumentOptionsAsync(context, maxTotalContentCharacters, reportingScope));
+            await CreateDocumentOptionsAsync(context, maxTotalContentCharacters, reportingScope),
+            papers is null ? null : papers.ContainsKey);
 
         //
         // Everything a result carries is untrusted material from the public web, so all of it is
@@ -645,6 +655,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
         }
 
         var retrievedPageCount = retrievalResult.Results.Count(result => result.HasPageContent);
+        var paperCount = retrievalResult.Results.Count(result => result.Outcome is WebSearchPageRetrievalOutcome.LEFT_TO_READ_PAPER);
         var resultObject = new JsonObject
         {
             //
@@ -680,24 +691,30 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
         // is a matter of the pages — and of those, the ones that at least left a snippet to
         // work with are worth telling from the ones that left nothing. Telling them apart is
         // what makes the difference actionable, for the user reading the trace as much as for
-        // the model deciding what to do next.
+        // the model deciding what to do next. Papers left to Read Paper are no failure at all:
+        // without a word about them, the model would report one instead of reading them.
         //
         if (searchResponse.CandidateCount == 0)
             resultObject["diagnostic"] = "No search service returned a hit for this query. Either nothing matches the query, or the configured services have no working engines for it. The notes say what each of them reported.";
         else if (retrievalResult.Results.Count == 0)
             resultObject["diagnostic"] = "The search returned hits, but none of their pages could be retrieved as readable public HTML, and none of the hits carried a snippet to fall back on. Pages may have failed, timed out, been blocked by network safety checks, used an unsupported content type, or contained no readable static content.";
+        else if (paperCount == retrievalResult.Results.Count)
+            resultObject["diagnostic"] = $"Every result is a scientific paper, which this tool does not load. Nothing failed: `{ToolSelectionRules.READ_PAPER_TOOL_ID}` reads the papers, and until then, each result carries only the snippet written by the search service.";
+        else if (retrievedPageCount == 0 && paperCount > 0)
+            resultObject["diagnostic"] = $"Some results are scientific papers, which this tool does not load, because `{ToolSelectionRules.READ_PAPER_TOOL_ID}` reads them. None of the other pages could be retrieved as readable public HTML. Those results carry the snippet written by the search service instead of the page's content, and state why their page is missing. Treat their snippets as all that was found there, and say so rather than presenting them as the pages themselves.";
         else if (retrievedPageCount == 0)
             resultObject["diagnostic"] = "The search returned hits, but none of their pages could be retrieved as readable public HTML. Every result therefore carries the snippet written by the search service instead of the page's content, and states why its page is missing. Treat those snippets as all that was found, and say so rather than presenting them as the pages themselves.";
 
         var retrievalStatistics = retrievalResult.ErrorStatistics;
         logger.LogInformation(
-            "Completed web search. ToolCallId={ToolCallId}, Strategy={Strategy}, Backends={Backends}, CandidateCount={CandidateCount}, ResultCount={ResultCount}, RetrievedPageCount={RetrievedPageCount}, BlockedPageCount={BlockedPageCount}, PageTimeoutCount={PageTimeoutCount}, HttpErrorPageCount={HttpErrorPageCount}, FailedPageCount={FailedPageCount}, EmptyContentCount={EmptyContentCount}, RetrievalTimedOut={RetrievalTimedOut}, ReturnedContentCharacters={ReturnedContentCharacters}, TruncatedResultCount={TruncatedResultCount}, Notes={Notes}",
+            "Completed web search. ToolCallId={ToolCallId}, Strategy={Strategy}, Backends={Backends}, CandidateCount={CandidateCount}, ResultCount={ResultCount}, RetrievedPageCount={RetrievedPageCount}, LeftToReadPaperCount={LeftToReadPaperCount}, BlockedPageCount={BlockedPageCount}, PageTimeoutCount={PageTimeoutCount}, HttpErrorPageCount={HttpErrorPageCount}, FailedPageCount={FailedPageCount}, EmptyContentCount={EmptyContentCount}, RetrievalTimedOut={RetrievalTimedOut}, ReturnedContentCharacters={ReturnedContentCharacters}, TruncatedResultCount={TruncatedResultCount}, Notes={Notes}",
             context.ToolCallId,
             backendStrategy,
             string.Join(", ", searchResponse.Backends.Select(backend => backend.Name)),
             searchResponse.CandidateCount,
             retrievalResult.Results.Count,
             retrievedPageCount,
+            paperCount,
             retrievalStatistics.BlockedCount,
             retrievalStatistics.PageTimedOutCount,
             retrievalStatistics.HttpErrorCount,
@@ -876,6 +893,7 @@ public sealed class WebSearchTool(IEnumerable<IWebSearchBackend> backends, WebPa
         WebSearchPageRetrievalOutcome.RETRIEVAL_TIMED_OUT => "The time budget for loading all result pages ran out before this one was loaded.",
         WebSearchPageRetrievalOutcome.NO_READABLE_CONTENT => "The page was loaded but held no readable static content, which is what a page assembled in the browser looks like from here.",
         WebSearchPageRetrievalOutcome.UNREADABLE_DOCUMENT => "The result is a document whose text could not be read, such as a scanned or protected PDF, a format AI Studio does not read, or one above the size limit.",
+        WebSearchPageRetrievalOutcome.LEFT_TO_READ_PAPER => $"The result is a scientific paper, which this tool does not load. `{ToolSelectionRules.READ_PAPER_TOOL_ID}` reads it: pass the address as `id`.",
         _ => "The page could not be loaded.",
     };
 

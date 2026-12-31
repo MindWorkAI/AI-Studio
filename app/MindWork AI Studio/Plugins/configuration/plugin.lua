@@ -2520,14 +2520,16 @@ CONFIG["SETTINGS"] = {}
 -- while. AI Studio keeps the papers it loaded in the folder scholarlyCache of the data directory, with
 -- a folder for each database. It removes a paper which nobody used for 30 days, and all papers together
 -- take up at most 2 GB. Papers are never attached to a chat. While a chat offers Read Paper, Read Web
--- Page does not load the papers of these databases.
+-- Page does not load the papers of these databases, nor does Web Search.
 -- The tools are part of a preview feature: enable PRE_SCIENTIFIC_LITERATURE_2027 through
 -- DataApp.EnabledPreviewFeatures, see above.
 -- Requires AI Studio v26.12.2 or newer; older versions ignore these fields.
 --   arxiv.enabled  Whether the tools ask arXiv, an open archive with papers from physics,
 --                  mathematics, computer science, and related fields. It needs no account. Allowed
 --                  values are: ON, OFF. Default: ON. While no database is switched on, the tools
---                  cannot be used. A misspelled value keeps the tools from running.
+--                  cannot be used. A misspelled value keeps the tools from running. In the tool
+--                  settings, users can test whether their network lets AI Studio reach the servers
+--                  export.arxiv.org and arxiv.org, unless you lock this setting to OFF.
 --   maxResults     How many publications a search returns at most, as an integer string from 1 to
 --                  20. Default: 10. A value outside of this range keeps the tools from running.
 --
