@@ -111,8 +111,8 @@ internal sealed record PendingMail(DataSourceMailbox Mailbox, MailSummary Summar
     /// </summary>
     /// <remarks>
     /// The mail is measured as the model receives it, so that a search can tell whether it fits.
-    /// Mails are listed without a link, so what the model received of one is all there is to read
-    /// under it.
+    /// The user reads under the source what the model received of the mail, also when the mail itself
+    /// can no longer be opened, for example, because it was deleted.
     /// </remarks>
     /// <param name="texts">The filtered texts of the result.</param>
     /// <param name="timeZone">The time zone of the user.</param>
