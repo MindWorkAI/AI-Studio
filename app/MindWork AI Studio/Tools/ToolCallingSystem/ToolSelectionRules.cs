@@ -79,15 +79,17 @@ public static class ToolSelectionRules
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
-    /// The collections which an organization switches off together with another one, by their own ID.
+    /// The collections which are protected at least as well as another one, by their own ID.
     /// </summary>
     /// <remarks>
-    /// An organization which keeps the AI out of the mailboxes means changing them as well. Mark Mails and Move Mails
-    /// pick their mails by conditions, so they would work without Search Mails, and a configuration written before they
-    /// existed names only the mailboxes. The other way round, the AI may read mails which it must not change. Unlike
-    /// COMPANION_TOOL_IDS, this is not about what a tool needs: Create Table goes on without the Mathematics tools.
+    /// Whoever keeps the AI out of the mailboxes means changing them as well. Mark Mails and Move Mails pick their mails
+    /// by conditions, so they would work without Search Mails, and a configuration written before they existed names only
+    /// the mailboxes. Hence an organization which switches the mailboxes off switches changing them off, too, and the
+    /// provider confidence the mailboxes need is the least which changing them needs. The other way round, the AI may
+    /// read mails which it must not change. Unlike COMPANION_TOOL_IDS, this is not about what a tool needs: Create Table
+    /// goes on without the Mathematics tools.
     /// </remarks>
-    public static readonly FrozenDictionary<string, string> COLLECTIONS_SWITCHED_OFF_ALONG = new Dictionary<string, string>(StringComparer.Ordinal)
+    public static readonly FrozenDictionary<string, string> COLLECTIONS_PROTECTED_ALONG = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [MAILBOX_CHANGES_COLLECTION_ID] = MAILBOXES_COLLECTION_ID,
     }.ToFrozenDictionary(StringComparer.Ordinal);

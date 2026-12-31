@@ -2158,7 +2158,8 @@ CONFIG["SETTINGS"] = {}
 -- create_files = MEDIUM, scientific_literature = VERY_LOW
 -- mailboxes and mailbox_changes offer a provider only the mailboxes whose own confidence level it
 -- meets. Their minimum applies to all mailboxes in addition. Its default is MEDIUM for the same
--- reason as that of files, see below.
+-- reason as that of files, see below. mailbox_changes never needs less than mailboxes: a lower level
+-- has no effect, a higher one does.
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.

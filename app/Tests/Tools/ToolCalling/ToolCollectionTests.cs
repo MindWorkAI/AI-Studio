@@ -208,6 +208,57 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     }
 
     [Test]
+    public async Task ChangingMailboxesNeedsAtLeastTheConfidenceOfReadingThem()
+    {
+        var registry = this.CreateMailboxRegistry();
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, ConfidenceLevel.HIGH);
+        var changes = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single(item => item.Id is ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID);
+
+        // A lower level the user or the organization stored has no effect:
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID, ConfidenceLevel.LOW);
+        var reason = await registry.GetOfferBlockReasonAsync(ToolSelectionRules.MOVE_MAILS_TOOL_ID, LessTrustedProvider(), AIStudio.Tools.Components.CHAT);
+        var counted = registry.FilterToolIdsForProvider(LessTrustedProvider(), [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID], OutboundDataRestriction.UNRESTRICTED);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH), "The level which applies is the one the settings show.");
+            Assert.That(changes.LowestMinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.HIGH), "The settings offer no level which would change nothing.");
+            Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.MARK_MAILS_TOOL_ID), Is.EqualTo(ConfidenceLevel.HIGH));
+            Assert.That(reason, Is.EqualTo(ToolOfferBlockReason.PROVIDER_CONFIDENCE_TOO_LOW), "A provider which may not read the mails could still move all mails which meet a condition.");
+            Assert.That(counted, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task ChangingMailboxesMayNeedMoreConfidenceThanReadingThem()
+    {
+        var registry = this.CreateMailboxRegistry();
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID, ConfidenceLevel.HIGH);
+        var catalog = await registry.GetCatalogAsync(registry.GetAllDefinitions());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.MOVE_MAILS_TOOL_ID), Is.EqualTo(ConfidenceLevel.HIGH));
+            Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.SEARCH_MAILS_TOOL_ID), Is.EqualTo(ConfidenceLevel.MEDIUM), "A provider may read mails which it must not change.");
+            Assert.That(catalog.Single(item => item.Id is ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID).LowestMinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "The user can go back to the level of the mailboxes.");
+            Assert.That(catalog.Single(item => item.Id is ToolSelectionRules.MAILBOXES_COLLECTION_ID).LowestMinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.NONE), "Nothing else limits what the user chooses for the mailboxes.");
+        }
+    }
+
+    [Test]
+    public void LoweringTheConfidenceOfTheMailboxesLeavesThatOfChangingThem()
+    {
+        var registry = this.CreateMailboxRegistry();
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, ConfidenceLevel.LOW);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID), Is.EqualTo(ConfidenceLevel.LOW));
+            Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID), Is.EqualTo(ConfidenceLevel.MEDIUM), "Letting a provider read mails does not mean letting it change them.");
+        }
+    }
+
+    [Test]
     public void SwitchingOffACompanionLeavesTheOtherToolsOn()
     {
         var registry = this.CreateRegistry([new MathematicsToolCollection()], new TestTool(Definition(ToolSelectionRules.CREATE_TABLE_TOOL_ID)), new TestTool(Definition(ToolSelectionRules.CALCULATE_TOOL_ID)));
