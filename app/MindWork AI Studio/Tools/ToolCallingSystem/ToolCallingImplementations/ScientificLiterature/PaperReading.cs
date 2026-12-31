@@ -60,15 +60,29 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         await using var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope);
         var publication = (await PublicationFilter.FilterAsync(guardService, [paper.Publication], reportingScope))[0];
         var source = publication.ToSource();
-        if (paper.FilePath is not { } filePath)
-            return DescribeAbstract(publication, source, request.Paper.Provider.Name, paper.MissingBecause);
+        var databaseName = request.Paper.Provider.Name;
+        var result = paper.FilePath is { } filePath
+            ? await this.ReadTextAsync(context, request, paper, filePath, publication, source, room, reportingScope, token)
+            : DescribeAbstract(publication, source, databaseName, paper.MissingBecause);
 
+        if (paper.MayBeOutdated && result?.JsonContent is JsonObject description)
+            AddIssue(description, $"{databaseName} could not be asked which version of this paper is the latest one, so this is the latest of those which AI Studio loaded before. There may be a newer one.");
+
+        return result;
+    }
+
+    /// <summary>
+    /// Reads the text of a paper, or searches it.
+    /// </summary>
+    private async Task<ToolExecutionResult?> ReadTextAsync(ToolExecutionContext context, ReadPaperRequest request, LoadedPaper paper, string filePath, FilteredPublication publication, Source source, MeasuredRoom room, PromptInjectionReportingScope reportingScope, CancellationToken token)
+    {
         var isMarkdown = PaperLibrary.IsMarkdown(filePath);
         var file = new FileToRead(filePath, PromptInjectionSource.WebContent(publication.Publication.Address), isMarkdown ? "markdown" : null) { IsProse = isMarkdown };
         var outline = await this.ReadOutlineAsync(file, reportingScope, token);
 
         // Whoever reads the paper needs no abstract next to it:
         var description = PublicationJson.Describe(publication with { Publication = publication.Publication with { Abstract = string.Empty } }, request.Paper.Provider.Name);
+
         // The numbers of the pages count only in the document, so whoever reads on names the document:
         var nextId = isMarkdown ? publication.Publication.Id : request.Paper.Provider.GetDocumentAddress(publication.Publication.Id);
         var form = DescribeForm(filePath, request.Paper.WantsDocument);
@@ -198,6 +212,14 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     }
 
     private static FilePartRange? RangeOf(FilePhraseHit hit) => hit.Unit is { } unit ? new FilePartRange(hit.Sheet, unit, unit) : null;
+
+    private static void AddIssue(JsonObject description, string issue)
+    {
+        if (description["issues"] is JsonArray issues)
+            issues.Add(JsonValue.Create(issue));
+        else
+            description["issues"] = new JsonArray(JsonValue.Create(issue));
+    }
 
     private static JsonObject NextArguments(string id) => new() { [ReadPaperArguments.ID_ARGUMENT] = id };
 }

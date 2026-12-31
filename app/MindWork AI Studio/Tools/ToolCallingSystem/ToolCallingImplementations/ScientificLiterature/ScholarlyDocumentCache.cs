@@ -45,6 +45,14 @@ internal sealed class ScholarlyDocumentCache
     /// </summary>
     private const long MAX_BYTES = 2L * 1024 * 1024 * 1024;
 
+    /// <summary>
+    /// For how many hours a version counts as the latest one after its database said so.
+    /// </summary>
+    /// <remarks>
+    /// Authors rarely change a paper, and hardly ever while somebody reads it. So nobody asks for the version with every part.
+    /// </remarks>
+    internal const int LATEST_VERSION_HOURS = 24;
+
     private const string DESCRIPTION_EXTENSION = ".json";
 
     /// <summary>
@@ -108,7 +116,71 @@ internal sealed class ScholarlyDocumentCache
     /// <returns>The paper with the forms which are there, or null when the cache does not know it.</returns>
     public async Task<CachedPaper?> TryFindAsync(string databaseKey, string id, CancellationToken token)
     {
-        var path = this.PathOf(databaseKey, id);
+        // Somebody may have changed the file by hand, and the names of two IDs may be the same. The ID in the file decides:
+        var paper = await this.TryReadAsync(this.PathOf(databaseKey, id), token);
+        return paper?.Publication.Id == id ? paper : null;
+    }
+
+    /// <summary>
+    /// Finds all papers whose IDs start alike, such as the versions of the same paper.
+    /// </summary>
+    /// <param name="databaseKey">The database of the papers, see IScholarlyBackend.SettingsGroup.</param>
+    /// <param name="idStart">How the IDs start. Other papers may start like this as well, so the caller checks what it gets.</param>
+    /// <param name="token">The cancellation token.</param>
+    public async Task<IReadOnlyList<CachedPaper>> FindAllAsync(string databaseKey, string idStart, CancellationToken token)
+    {
+        var pathStart = this.PathOf(databaseKey, idStart);
+        var directory = new DirectoryInfo(Path.GetDirectoryName(pathStart)!);
+        if (!directory.Exists)
+            return [];
+
+        var papers = new List<CachedPaper>();
+        foreach (var file in directory.EnumerateFiles($"{Path.GetFileName(pathStart)}*{DESCRIPTION_EXTENSION}"))
+        {
+            // A copy which somebody made of a file has another name than its paper:
+            if (await this.TryReadAsync(Path.ChangeExtension(file.FullName, null), token) is { } paper && Path.GetFileNameWithoutExtension(file.Name) == FileNameOf(paper.Publication.Id))
+                papers.Add(paper);
+        }
+
+        return papers;
+    }
+
+    /// <summary>
+    /// Whether a version still counts as the latest one, so that nobody has to ask the database.
+    /// </summary>
+    /// <param name="paper">The paper.</param>
+    public bool IsLatestVersion(CachedPaper paper) => paper.LatestAsOf is { } latestAsOf && (this.timeProvider.GetUtcNow() - latestAsOf).Duration() < TimeSpan.FromHours(LATEST_VERSION_HOURS);
+
+    /// <summary>
+    /// Notes that the database just named a version as the latest one. Does nothing when the cache does not hold it.
+    /// </summary>
+    /// <param name="databaseKey">The database of the paper, see IScholarlyBackend.SettingsGroup.</param>
+    /// <param name="id">The ID of the paper with its version, see Publication.Id.</param>
+    /// <param name="token">The cancellation token.</param>
+    public async Task NoteLatestVersionAsync(string databaseKey, string id, CancellationToken token)
+    {
+        await this.changing.WaitAsync(token);
+        try
+        {
+            if (await this.TryFindAsync(databaseKey, id, token) is { } paper)
+                await this.WriteAsync(this.PathOf(databaseKey, id), paper with { LatestAsOf = this.timeProvider.GetUtcNow() }, token);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The next question for the latest version asks the database again; nothing else is lost:
+            this.logger.LogWarning(exception, "AI Studio cannot note which version of a paper is the latest one.");
+        }
+        finally
+        {
+            this.changing.Release();
+        }
+    }
+
+    /// <summary>
+    /// Reads what is known about a paper, or returns null when there is nothing, or not all of it.
+    /// </summary>
+    private async Task<CachedPaper?> TryReadAsync(string path, CancellationToken token)
+    {
         if (!File.Exists(path + DESCRIPTION_EXTENSION))
             return null;
 
@@ -124,14 +196,30 @@ internal sealed class ScholarlyDocumentCache
             return null;
         }
 
-        // Somebody may have changed the file by hand, and the names of two IDs may be the same. The ID in the file decides:
-        if (stored?.Publication is not { } publication || !IsWhole(publication, id))
+        if (stored?.Publication is not { } publication || !IsWhole(publication))
         {
-            this.logger.LogWarning("What AI Studio stored about a paper lacks parts or belongs to another one, so the paper is loaded again.");
+            this.logger.LogWarning("What AI Studio stored about a paper lacks parts, so the paper is loaded again.");
             return null;
         }
 
-        return Describe(path, stored, publication);
+        return new(publication, stored.License, stored.HasNoWebVersion, stored.LatestAsOf, FindFile(path, PaperLibrary.MARKDOWN_EXTENSION), FindFile(path, PaperLibrary.PDF_EXTENSION));
+    }
+
+    /// <summary>
+    /// Writes what is known about a paper next to its files.
+    /// </summary>
+    private async Task WriteAsync(string path, CachedPaper paper, CancellationToken token)
+    {
+        var stored = new StoredPaper
+        {
+            Publication = paper.Publication,
+            License = paper.License,
+            HasNoWebVersion = paper.HasNoWebVersion,
+            LatestAsOf = paper.LatestAsOf,
+        };
+
+        await AtomicFile.WriteJsonAsync(path + DESCRIPTION_EXTENSION, stored, OPTIONS, token, logger: this.logger);
+        UnusedFiles.MarkAsUsed(path + DESCRIPTION_EXTENSION, this.timeProvider.GetUtcNow(), this.logger);
     }
 
     /// <summary>
@@ -184,17 +272,19 @@ internal sealed class ScholarlyDocumentCache
                 File.Move(target + INCOMPLETE_EXTENSION, target, overwrite: true);
             }
 
-            var stored = new StoredPaper
-            {
-                Publication = publication,
-                License = license ?? paperBefore?.License,
-                HasNoWebVersion = !File.Exists(path + PaperLibrary.MARKDOWN_EXTENSION) && (hasNoWebVersion || paperBefore is { HasNoWebVersion: true }),
-            };
+            var webVersionPath = FindFile(path, PaperLibrary.MARKDOWN_EXTENSION);
+            var paper = new CachedPaper(
+                publication,
+                license ?? paperBefore?.License,
+                webVersionPath is null && (hasNoWebVersion || paperBefore is { HasNoWebVersion: true }),
+                paperBefore?.LatestAsOf,
+                webVersionPath,
+                FindFile(path, PaperLibrary.PDF_EXTENSION));
 
-            await AtomicFile.WriteJsonAsync(path + DESCRIPTION_EXTENSION, stored, OPTIONS, token, logger: this.logger);
+            await this.WriteAsync(path, paper, token);
             this.MarkAsUsed(target);
             this.MakeRoom(path, token);
-            return Describe(path, stored, publication);
+            return paper;
         }
         finally
         {
@@ -268,28 +358,19 @@ internal sealed class ScholarlyDocumentCache
             this.logger.LogInformation("Removed {Count} papers from the cache to make room.", removed);
     }
 
-    /// <summary>
-    /// Describes a paper with the files which are there right now.
-    /// </summary>
-    private static CachedPaper Describe(string path, StoredPaper stored, Publication publication)
-    {
-        return new(publication, stored.License, stored.HasNoWebVersion, FindFile(PaperLibrary.MARKDOWN_EXTENSION), FindFile(PaperLibrary.PDF_EXTENSION));
-
-        string? FindFile(string extension) => File.Exists(path + extension) ? path + extension : null;
-    }
+    private static string? FindFile(string path, string extension) => File.Exists(path + extension) ? path + extension : null;
 
     /// <summary>
-    /// Whether the stored description belongs to the paper and lacks nothing the tools rely on.
+    /// Whether the stored description lacks nothing the tools rely on.
     /// </summary>
     /// <remarks>
     /// The JSON of a file which somebody changed by hand may hold null where the types allow none, e.g.,
     /// <c>"authors": null</c>, and a tool would fail on it rather than load the paper again.
     /// </remarks>
-    private static bool IsWhole(Publication publication, string id)
+    private static bool IsWhole(Publication publication)
     {
         // ReSharper disable RedundantAlwaysMatchSubpattern, ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-        return publication.Id == id
-            && publication is { Address: not null, Title: not null, Abstract: not null, Authors: not null }
+        return publication is { Id: not null, Address: not null, Title: not null, Abstract: not null, Authors: not null }
             && publication.Authors.All(author => author is not null);
         // ReSharper restore RedundantAlwaysMatchSubpattern, ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
     }

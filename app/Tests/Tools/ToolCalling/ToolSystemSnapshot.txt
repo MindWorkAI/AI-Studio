@@ -414,6 +414,7 @@ Read scientific papers from databases such as arXiv with `read_paper`, also when
 - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
 - `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.
 - Tell the user where a statement stands: the section, or the page of a PDF file. The lines only serve you to go on reading, so never name them.
+- When `issues` says that there may be a newer version of the paper, tell the user.
 
 ### read_result
 schema version: 1
@@ -1185,6 +1186,7 @@ Read scientific papers from databases such as arXiv with `read_paper`, also when
 - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
 - `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.
 - Tell the user where a statement stands: the section, or the page of a PDF file. The lines only serve you to go on reading, so never name them.
+- When `issues` says that there may be a newer version of the paper, tell the user.
 
 ## Tool `read_result`
 Use `read_result` to look into a stored result, i.e., one which has an ID such as `r1`. Never guess an entry you do not see, and never present a rounded entry as the exact one.

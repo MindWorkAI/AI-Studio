@@ -211,6 +211,22 @@ public sealed class ReadPaperToolTests
         }
     }
 
+    [TestCase("""{"id":"paperbase:42"}""")]
+    [TestCase("""{"id":"paperbase:42","phrases":["score"]}""")]
+    public async Task TheModelLearnsThatThereMayBeANewerVersion(string arguments)
+    {
+        await this.ReadAsync("""{"id":"paperbase:42v2"}""");
+        this.provider.Failure = ScholarlyDatabaseFailure.UNREACHABLE;
+        this.files.Runtime.AnswerNextSearch("""{"format":"text","unit":"line","hits":[],"searched":[{"from":1,"to":11}],"more_follows":false,"findings":[],"redacted_count":0}""");
+        var result = await this.ReadAsync(arguments);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.JsonContent!["id"]!.GetValue<string>(), Is.EqualTo("paperbase:42v2"));
+            Assert.That(result.JsonContent!["issues"]!.AsArray().Select(issue => issue!.GetValue<string>()), Has.One.EqualTo("PaperBase could not be asked which version of this paper is the latest one, so this is the latest of those which AI Studio loaded before. There may be a newer one."));
+        }
+    }
+
     [Test]
     public async Task AHitNamesItsSection()
     {

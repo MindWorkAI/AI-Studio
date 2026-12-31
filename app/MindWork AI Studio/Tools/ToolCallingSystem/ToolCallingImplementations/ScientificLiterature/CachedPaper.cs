@@ -6,9 +6,10 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// <param name="Publication">What its database says about it, unfiltered.</param>
 /// <param name="License">The web address of its license, or null when its database does not say.</param>
 /// <param name="HasNoWebVersion">Whether its database has it only as a document.</param>
+/// <param name="LatestAsOf">When its database last named this version as the latest one, or null when it never did.</param>
 /// <param name="WebVersionPath">The file with the text of its web version, or null when it is not there.</param>
 /// <param name="DocumentPath">The document, such as the PDF file, or null when it is not there.</param>
-internal sealed record CachedPaper(Publication Publication, string? License, bool HasNoWebVersion, string? WebVersionPath, string? DocumentPath)
+internal sealed record CachedPaper(Publication Publication, string? License, bool HasNoWebVersion, DateTimeOffset? LatestAsOf, string? WebVersionPath, string? DocumentPath)
 {
     /// <summary>
     /// Finds the file for whoever wants to read the paper.

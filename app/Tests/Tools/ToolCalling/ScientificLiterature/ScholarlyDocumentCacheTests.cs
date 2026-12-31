@@ -89,6 +89,40 @@ public sealed class ScholarlyDocumentCacheTests
     }
 
     [Test]
+    public async Task TheVersionsOfAPaperAreFoundByWhatTheirIdsShare()
+    {
+        await this.AddAsync("arxiv:hep-th/9711200v3");
+        var paper = await this.AddAsync("arxiv:hep-th/9711200v1");
+        await this.AddAsync("arxiv:2305.06983v2");
+        File.Copy(Path.ChangeExtension(paper.DocumentPath!, ".json"), Path.ChangeExtension(paper.DocumentPath!, " copy.json"));
+
+        var papers = await this.cache.FindAllAsync(DATABASE, "arxiv:hep-th/9711200", CancellationToken.None);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(papers.Select(found => found.Publication.Id), Is.EquivalentTo(new[] { "arxiv:hep-th/9711200v3", "arxiv:hep-th/9711200v1" }));
+            Assert.That(await this.cache.FindAllAsync("paperbase", "paperbase:1", CancellationToken.None), Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task AnotherFormKeepsWhichVersionIsTheLatest()
+    {
+        await this.AddAsync(ID);
+        await this.cache.NoteLatestVersionAsync(DATABASE, ID, CancellationToken.None);
+        await this.cache.NoteLatestVersionAsync(DATABASE, "arxiv:2305.06983v2", CancellationToken.None);
+        var paper = await this.AddAsync(ID, "The web page.", ".md");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.cache.IsLatestVersion(paper), Is.True);
+            Assert.That(this.cache.IsLatestVersion((await this.cache.TryFindAsync(DATABASE, ID, CancellationToken.None))!), Is.True);
+            Assert.That(this.cache.IsLatestVersion(paper with { LatestAsOf = null }), Is.False);
+            Assert.That(this.cache.IsLatestVersion(paper with { LatestAsOf = this.clock.GetUtcNow() + TimeSpan.FromDays(300) }), Is.False, "Somebody set the clock of the computer back.");
+            Assert.That(await this.cache.TryFindAsync(DATABASE, "arxiv:2305.06983v2", CancellationToken.None), Is.Null, "Nothing is noted about a paper which is not there.");
+        }
+    }
+
+    [Test]
     public async Task APdfFileLiesNextToTheWebVersion()
     {
         await this.AddAsync(ID, "The web page.", ".md");

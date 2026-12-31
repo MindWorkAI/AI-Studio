@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 using AIStudio.Tools.ToolCallingSystem;
@@ -26,7 +27,7 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
     /// <summary>
     /// What the database says about its paper.
     /// </summary>
-    public Publication Paper { get; init; } = PAPER;
+    public Publication Paper { get; set; } = PAPER;
 
     /// <summary>
     /// The text of the paper.
@@ -46,6 +47,11 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
     /// Why the database hands out no full text, or null when it does.
     /// </summary>
     public FullTextMissingReason? MissingBecause { get; set; }
+
+    /// <summary>
+    /// Why the database answers no request, or null when it does.
+    /// </summary>
+    public ScholarlyDatabaseFailure? Failure { get; set; }
 
     /// <summary>
     /// Ends once a load may go on.
@@ -79,7 +85,7 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
         var number = match.Groups["number"].Value;
         var address = $"https://paperbase.example.org/abs/{number}{version}";
         var wantsDocument = match.Groups["form"].Value is "pdf";
-        return new(this, $"paperbase:{number}{version}", version.Length > 0, address, [new Uri(address)], wantsDocument);
+        return new(this, $"paperbase:{number}{version}", $"paperbase:{number}", version.Length > 0 ? int.Parse(version[1..], CultureInfo.InvariantCulture) : null, address, [new Uri(address)], wantsDocument);
     }
 
     public string GetDocumentAddress(string id) => $"https://paperbase.example.org/pdf/{id["paperbase:".Length..]}";
@@ -87,6 +93,7 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
     public Task<Publication?> FindPublicationAsync(PaperReference reference, Action<ToolProgress> reportProgress, CancellationToken token)
     {
         this.PublicationRequests++;
+        this.ThrowOnFailure();
         return Task.FromResult(this.Paper.Id.StartsWith(reference.Id, StringComparison.Ordinal) ? this.Paper : null);
     }
 
@@ -94,6 +101,7 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
     {
         this.FullTextRequests++;
         await this.MayLoad.WaitAsync(token);
+        this.ThrowOnFailure();
         if (this.MissingBecause is { } reason)
             return PaperFullText.Missing(reason);
 
@@ -102,6 +110,12 @@ internal sealed partial class FakePaperProvider(string folder) : IPaperProvider
         var filePath = Path.Combine(folder, $"{Guid.NewGuid():N}{fileExtension}");
         await File.WriteAllTextAsync(filePath, document ?? this.Text, token);
         return PaperFullText.Of(filePath, fileExtension, this.License);
+    }
+
+    private void ThrowOnFailure()
+    {
+        if (this.Failure is { } failure)
+            throw new ScholarlyDatabaseException(failure, this.Name);
     }
 
     [GeneratedRegex(@"\A(?:paperbase:|https://paperbase\.example\.org/(?<form>abs|pdf)/)(?<number>[0-9]+)(?<version>v[0-9]+)?\z")]

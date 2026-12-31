@@ -261,11 +261,13 @@ public sealed class ArxivDatabaseTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(database.FindReference("doi:10.1000/1"), Is.Null);
-            Assert.That(withVersion.NamesVersion, Is.True);
+            Assert.That(withVersion.Version, Is.EqualTo(3));
+            Assert.That(withVersion.IdOfAllVersions, Is.EqualTo("arxiv:hep-th/9711200"));
             Assert.That(withVersion.Address, Is.EqualTo("https://arxiv.org/abs/hep-th/9711200v3"));
             Assert.That(withVersion.SharedAddresses, Has.Count.EqualTo(8));
             Assert.That(withVersion.SharedAddresses, Does.Contain(new Uri("https://arxiv.org/pdf/hep-th/9711200")).And.Contain(new Uri("https://arxiv.org/pdf/hep-th/9711200v3.pdf")));
-            Assert.That(withoutVersion.NamesVersion, Is.False);
+            Assert.That(withoutVersion.Version, Is.Null);
+            Assert.That(withoutVersion.IdOfAllVersions, Is.EqualTo(withoutVersion.Id));
             Assert.That(withoutVersion.SharedAddresses, Is.EqualTo(new[] { "abs/2305.06983", "pdf/2305.06983", "pdf/2305.06983.pdf", "html/2305.06983" }.Select(path => new Uri($"https://arxiv.org/{path}"))));
         }
     }

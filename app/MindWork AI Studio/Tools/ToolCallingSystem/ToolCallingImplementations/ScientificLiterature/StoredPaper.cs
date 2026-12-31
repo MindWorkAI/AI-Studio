@@ -19,4 +19,10 @@ internal sealed record StoredPaper
     /// Whether the database has the paper only as a document, such as a PDF file. Nobody then asks for its web version again.
     /// </summary>
     public bool HasNoWebVersion { get; set; }
+
+    /// <summary>
+    /// When the database last named this version of the paper as the latest one, or null when nobody asked it since the paper
+    /// came into the cache.
+    /// </summary>
+    public DateTimeOffset? LatestAsOf { get; set; }
 }

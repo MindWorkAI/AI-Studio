@@ -12,16 +12,20 @@ namespace AIStudio.Tests.Tools.ToolCalling.ScientificLiterature;
 [TestFixture]
 public sealed class PaperLibraryTests
 {
+    private static readonly TimeSpan A_DAY = TimeSpan.FromHours(ScholarlyDocumentCache.LATEST_VERSION_HOURS);
+
     private static readonly WebDocumentSettings DOCUMENTS = new(DocumentAccess.UNRESTRICTED, 1024 * 1024);
 
     private string folder = null!;
+    private ManualClock clock = null!;
     private PaperLibrary library = null!;
 
     [SetUp]
     public void CreateLibrary()
     {
         this.folder = Directory.CreateTempSubdirectory("paper-library-").FullName;
-        var cache = new ScholarlyDocumentCache(NullLogger<ScholarlyDocumentCache>.Instance, new ManualClock(), () => ScholarlyDocumentCache.DirectoryIn(this.folder), 1024 * 1024);
+        this.clock = new ManualClock();
+        var cache = new ScholarlyDocumentCache(NullLogger<ScholarlyDocumentCache>.Instance, this.clock, () => ScholarlyDocumentCache.DirectoryIn(this.folder), 1024 * 1024);
         this.library = new PaperLibrary(cache, NullLogger<PaperLibrary>.Instance);
     }
 
@@ -48,18 +52,122 @@ public sealed class PaperLibraryTests
     }
 
     [Test]
-    public async Task WithoutAVersionOnlyTheDatabaseKnowsTheLatestOne()
+    public async Task TheDatabaseIsAskedForTheLatestVersionOnceADay()
     {
         var provider = new FakePaperProvider(this.folder);
         var first = await this.LoadAsync(provider, "paperbase:42");
+        this.clock.Advance(A_DAY - TimeSpan.FromMinutes(1));
+        await this.LoadAsync(provider, "paperbase:42");
+        var requestsOnTheFirstDay = provider.PublicationRequests;
+        this.clock.Advance(TimeSpan.FromMinutes(2));
+        await this.LoadAsync(provider, "paperbase:42");
         await this.LoadAsync(provider, "paperbase:42");
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(first!.Publication.Id, Is.EqualTo("paperbase:42v2"), "The next call names the version, so that it reads the same text.");
+            Assert.That(first.MayBeOutdated, Is.False);
+            Assert.That(requestsOnTheFirstDay, Is.EqualTo(1));
+            Assert.That(provider.PublicationRequests, Is.EqualTo(2), "The second day counts from the last answer of the database.");
+            Assert.That(provider.FullTextRequests, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task ANewerVersionComesInOnTheNextDay()
+    {
+        var provider = new FakePaperProvider(this.folder);
+        await this.LoadAsync(provider, "paperbase:42");
+        provider.Paper = PaperOf("42v3");
+        provider.Text = "The third version.";
+        var onTheSameDay = await this.LoadAsync(provider, "paperbase:42");
+        this.clock.Advance(A_DAY);
+        var onTheNextDay = await this.LoadAsync(provider, "paperbase:42");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(onTheSameDay!.Publication.Id, Is.EqualTo("paperbase:42v2"));
+            Assert.That(onTheNextDay!.Publication.Id, Is.EqualTo("paperbase:42v3"));
+            Assert.That(await File.ReadAllTextAsync(onTheNextDay.FilePath!), Is.EqualTo("The third version."));
+        }
+    }
+
+    [Test]
+    public async Task OnlyTheDatabaseKnowsWhetherAVersionReadByItsNumberIsTheLatestOne()
+    {
+        var provider = new FakePaperProvider(this.folder);
+        await this.LoadAsync(provider, "paperbase:42v2");
+        await this.LoadAsync(provider, "paperbase:42");
+
+        using (Assert.EnterMultipleScope())
+        {
             Assert.That(provider.PublicationRequests, Is.EqualTo(2));
             Assert.That(provider.FullTextRequests, Is.EqualTo(1));
         }
+    }
+
+    [Test]
+    public async Task WhileTheDatabaseDoesNotAnswerTheLatestVersionWhichIsThereHasToDo()
+    {
+        var provider = new FakePaperProvider(this.folder);
+        foreach (var version in new[] { "42v9", "42v10", "42v2", "421v11" })
+        {
+            provider.Paper = PaperOf(version);
+            provider.Text = version;
+            await this.LoadAsync(provider, $"paperbase:{version}");
+        }
+
+        foreach (var failure in Enum.GetValues<ScholarlyDatabaseFailure>())
+        {
+            provider.Failure = failure;
+            var latest = await this.LoadAsync(provider, "paperbase:42");
+            var second = await this.LoadAsync(provider, "paperbase:42v2");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(latest!.Publication.Id, Is.EqualTo("paperbase:42v10"), "The ID of another paper only starts alike.");
+                Assert.That(await File.ReadAllTextAsync(latest.FilePath!), Is.EqualTo("42v10"));
+                Assert.That(latest.MayBeOutdated, Is.True, failure.ToString());
+                Assert.That(second!.Publication.Id, Is.EqualTo("paperbase:42v2"));
+                Assert.That(second.MayBeOutdated, Is.False, "The text of a version never changes.");
+            }
+        }
+    }
+
+    [TestCase("paperbase:42")]
+    [TestCase("paperbase:42v3")]
+    public async Task APaperWhichIsNotThereNeedsTheDatabase(string id)
+    {
+        var provider = new FakePaperProvider(this.folder) { Paper = PaperOf("421v1") };
+        await this.LoadAsync(provider, "paperbase:421v1");
+        provider.Failure = ScholarlyDatabaseFailure.UNREACHABLE;
+
+        await Assert.ThrowsAsync<ScholarlyDatabaseException>(() => this.LoadAsync(provider, id));
+    }
+
+    [Test]
+    public async Task WhileTheDatabaseDoesNotAnswerTheOtherFormHasToDo()
+    {
+        var provider = new FakePaperProvider(this.folder) { Text = "The web page.", DocumentText = "The PDF file." };
+        await this.LoadAsync(provider, "paperbase:42v2");
+        provider.Failure = ScholarlyDatabaseFailure.TIMED_OUT;
+        var paper = await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42v2");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await File.ReadAllTextAsync(paper!.FilePath!), Is.EqualTo("The web page."));
+            Assert.That(paper.MayBeOutdated, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task WithoutDocumentsAPdfFileIsNoWayOut()
+    {
+        var provider = new FakePaperProvider(this.folder) { DocumentText = "The PDF file." };
+        await this.LoadAsync(provider, "https://paperbase.example.org/pdf/42v2");
+        provider.Failure = ScholarlyDatabaseFailure.UNREACHABLE;
+
+        await Assert.ThrowsAsync<ScholarlyDatabaseException>(() => this.LoadAsync(provider, "paperbase:42v2", DOCUMENTS with { Access = DocumentAccess.OFF }));
     }
 
     [Test]
@@ -140,6 +248,7 @@ public sealed class PaperLibraryTests
             Assert.That(documentAgain!.FilePath, Is.EqualTo(document.FilePath));
             Assert.That(pageAgain!.FilePath, Is.EqualTo(page.FilePath));
             Assert.That(provider.FullTextRequests, Is.EqualTo(2), "Each form is loaded once.");
+            Assert.That(provider.PublicationRequests, Is.EqualTo(2), "What the database says about a version stays true. It is asked only which one is the latest.");
         }
     }
 
@@ -200,6 +309,8 @@ public sealed class PaperLibraryTests
             Assert.That(provider.FullTextRequests, Is.EqualTo(1));
         }
     }
+
+    private static Publication PaperOf(string number) => FakePaperProvider.PAPER with { Id = $"paperbase:{number}", Address = $"https://paperbase.example.org/abs/{number}" };
 
     private Task<LoadedPaper?> LoadAsync(FakePaperProvider provider, string id, WebDocumentSettings? documents = null) => this.library.LoadAsync(provider.FindReference(id)!, documents ?? DOCUMENTS, _ => { }, CancellationToken.None);
 }

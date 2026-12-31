@@ -74,7 +74,7 @@ internal sealed class ArxivDatabase : IPublicationSearch, IPaperProvider
 
     #region Implementation of IPaperProvider
 
-    public PaperReference? FindReference(string text) => ArxivId.TryParse(text, out var id, out var namesPdfFile) ? new(this, id.ToString(), id.Version is not null, id.AbstractAddress, id.SharedAddresses, namesPdfFile) : null;
+    public PaperReference? FindReference(string text) => ArxivId.TryParse(text, out var id, out var namesPdfFile) ? new(this, id.ToString(), (id with { Version = null }).ToString(), id.Version, id.AbstractAddress, id.SharedAddresses, namesPdfFile) : null;
 
     public string GetDocumentAddress(string id) => ReadId(id).PdfAddress;
 
