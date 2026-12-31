@@ -40,6 +40,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.SearXNG;
@@ -256,6 +257,9 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, CreateTableTool>();
         builder.Services.AddSingleton<IToolCollection, FileWritingToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, DescribeDocumentTemplateTool>();
+        builder.Services.AddSingleton<ScholarlyDatabases>();
+        builder.Services.AddSingleton<IToolImplementation, SearchLiteratureTool>();
+        builder.Services.AddSingleton<IToolCollection, ScientificLiteratureToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, SearchToolsTool>();
         builder.Services.AddSingleton<IToolSource, CodeToolSource>();
         builder.Services.AddSingleton<ToolRegistry>();

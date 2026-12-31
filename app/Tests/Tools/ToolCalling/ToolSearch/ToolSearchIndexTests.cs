@@ -37,6 +37,7 @@ public sealed class ToolSearchIndexTests
         ["render_chart"] = "Diagramme",
         ["search_confluence"] = "Confluence durchsuchen",
         ["search_in_file"] = "In Datei suchen",
+        ["search_literature"] = "Literatur suchen",
         ["search_mails"] = "E-Mails durchsuchen",
         ["semantic_search"] = "Semantische Suche",
         ["show_result"] = "Gespeichertes Ergebnis zeigen",
@@ -53,6 +54,7 @@ public sealed class ToolSearchIndexTests
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen, Gleichungen und Gleichungssysteme zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, geprüft, direkt auf Ihrem Rechner.",
         ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner. Bei Messwerten und großen Matrizen erhält die KI Näherungswerte, etwa für eine Ausgleichsgerade oder für Singulärwerte, und erfährt, wie genau diese sind.",
         ["render_chart"] = "Ermöglicht der KI, Zahlen direkt in ihrer Antwort als Diagramm zu zeigen, etwa als Balkendiagramm, Liniendiagramm oder Kreisdiagramm, zusammen mit einer Datentabelle. Das Diagramm wird auf Ihrem Rechner erstellt.",
+        ["search_literature"] = "Durchsucht Datenbanken mit wissenschaftlicher Literatur, etwa arXiv, nach Papern und anderen Veröffentlichungen.",
     };
 
     private ToolSearchIndex index = null!;
@@ -115,6 +117,9 @@ public sealed class ToolSearchIndexTests
     [TestCase("pie chart", "render_chart")]
     [TestCase("visualize the numbers", "render_chart")]
     [TestCase("heatmap", "render_chart")]
+    [TestCase("find scientific papers", "search_literature")]
+    [TestCase("literature review on a topic", "search_literature")]
+    [TestCase("arXiv", "search_literature")]
     public void TheBestToolForAnEnglishQueryComesFirst(string query, string expectedToolId)
     {
         Assert.That(this.index.Search(query).FirstOrDefault(), Is.EqualTo(expectedToolId), string.Join(", ", this.index.Search(query)));
@@ -162,6 +167,8 @@ public sealed class ToolSearchIndexTests
     [TestCase("Gleichungssystem", "compute_symbolically")]
     [TestCase("ein lineares Gleichungssystem lösen", "linear_algebra")]
     [TestCase("Eigenwerte", "linear_algebra")]
+    [TestCase("wissenschaftliche Literatur suchen", "search_literature")]
+    [TestCase("wissenschaftliche Paper", "search_literature")]
     [TestCase("Eigenvektoren einer Matrix", "linear_algebra")]
     [TestCase("Singulärwerte", "linear_algebra")]
     [TestCase("Ausgleichsgerade", "linear_algebra")]

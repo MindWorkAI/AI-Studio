@@ -88,6 +88,25 @@ public static class SourcePassageExtensions
         };
 
         /// <summary>
+        /// Makes the passage of a scientific publication which a tool found or read for the AI, so that the
+        /// user can read under the source of the publication what the AI received of it.
+        /// </summary>
+        /// <remarks>
+        /// Listed and named like the passage of a web page, see ToWebPagePassage.
+        /// </remarks>
+        /// <param name="content">What the model received of the publication, such as its abstract, filtered for prompt injections.</param>
+        /// <returns>The passage of the publication.</returns>
+        public SourcePassage ToPaperPassage(string content) => new()
+        {
+            SourceUrl = source.URL,
+            DataSourceName = source.Title,
+            Path = source.URL,
+            Category = RetrievalContentCategory.TEXT,
+            Type = RetrievalContentType.TEXT_PAPER,
+            Text = content,
+        };
+
+        /// <summary>
         /// Makes the passage of a mail which a tool handed to the AI, so that the user can read under
         /// the source of the mail what the AI received of it.
         /// </summary>

@@ -11,6 +11,7 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.SemanticSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.WebSearch.SearXNG;
@@ -65,6 +66,7 @@ internal static class ToolsOfTheApp
             new CreateDocumentTool(null!, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, null!, NullLogger<CreateDocumentTool>.Instance),
             new CreateTableTool(settingsManager, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new DescribeDocumentTemplateTool(settingsManager, null!, NullLogger<DescribeDocumentTemplateTool>.Instance),
+            new SearchLiteratureTool(new ScholarlyDatabases([]), settingsManager, null!, NullLogger<SearchLiteratureTool>.Instance),
             new SearchToolsTool(),
         ];
     }
@@ -72,5 +74,5 @@ internal static class ToolsOfTheApp
     /// <summary>
     /// The collections of the app, as Program.cs registers them.
     /// </summary>
-    public static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection(), new FileWritingToolCollection()];
+    public static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MathematicsToolCollection(), new FilesToolCollection(), new FileWritingToolCollection(), new ScientificLiteratureToolCollection()];
 }

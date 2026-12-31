@@ -1118,11 +1118,17 @@ public static class AppIcons
     /// <summary>Signals that AI Studio could not save or write something, such as a file, a conversation, or settings.</summary>
     public const string SAVE_FAILED = LucideIcons.SAVE_OFF;
 
+    /// <summary>Stands for the tools that work with databases of scientific literature.</summary>
+    public const string SCIENTIFIC_LITERATURE = LucideIcons.LIBRARY;
+
     /// <summary>Searches or filters items, such as chats, log lines, or the matches of a data source.</summary>
     public const string SEARCH = LucideIcons.SEARCH;
 
     /// <summary>Stands for the database that holds the search index of the data sources.</summary>
     public const string SEARCH_INDEX = LucideIcons.DATABASE_SEARCH;
+
+    /// <summary>Stands for the tool that searches databases of scientific literature.</summary>
+    public const string SEARCH_LITERATURE = LucideIcons.BOOK_SEARCH;
 
     /// <summary>Shows that a search found nothing, such as no chats or no log lines.</summary>
     public const string SEARCH_NO_RESULTS = LucideIcons.SEARCH_X;

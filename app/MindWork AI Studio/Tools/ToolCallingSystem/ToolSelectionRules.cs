@@ -38,6 +38,8 @@ public static class ToolSelectionRules
     public const string DESCRIBE_DOCUMENT_TEMPLATE_TOOL_ID = "describe_document_template";
     public const string READ_RESULT_TOOL_ID = "read_result";
     public const string SHOW_RESULT_TOOL_ID = "show_result";
+    public const string SEARCH_LITERATURE_TOOL_ID = "search_literature";
+    public const string SCIENTIFIC_LITERATURE_COLLECTION_ID = "scientific_literature";
     public const string SEARCH_TOOLS_TOOL_ID = "search_tools";
 
     /// <summary>
