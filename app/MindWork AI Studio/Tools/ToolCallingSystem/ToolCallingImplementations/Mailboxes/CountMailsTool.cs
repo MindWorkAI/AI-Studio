@@ -191,7 +191,7 @@ public sealed class CountMailsTool(SettingsManager settingsManager, MailboxRetri
         // The names of folders and senders came from the mails, so they go through the filter together:
         var texts = new MailTexts();
         var groupNames = counts.Select(count => (count.Outcome.Count?.Groups ?? []).Take(MAX_GROUPS).Select(group => texts.AddName(GetGroupName(group, request.Grouping), count.Mailbox)).ToList()).ToArray();
-        var listedFolders = counts.Select(count => count is { FolderIsMissing: true, Coverage: { } coverage } ? MailToolResults.RegisterFolderList(coverage, count.Mailbox, texts) : null).ToArray();
+        var listedFolders = counts.Select(count => count is { FolderIsMissing: true, Coverage: { } coverage } ? MailToolResults.RegisterFolderList(coverage, count.Mailbox, request.Conditions.Folder, texts) : null).ToArray();
         await texts.SanitizeAsync(guardService, context.PromptInjectionScope);
 
         var mailboxResults = new JsonArray();

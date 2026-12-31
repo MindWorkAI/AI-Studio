@@ -75,6 +75,11 @@ internal static class MailToolResults
     public const int MAX_LISTED_FOLDERS = 50;
 
     /// <summary>
+    /// What separates the parts of a folder path, depending on the mail server.
+    /// </summary>
+    private static readonly char[] FOLDER_SEPARATORS = ['/', '.', '\\'];
+
+    /// <summary>
     /// The conditions as the tool read them, so the model sees how its dates were understood.
     /// </summary>
     /// <remarks>
@@ -161,9 +166,31 @@ internal static class MailToolResults
     /// <summary>
     /// Registers the folders of a mailbox to be listed, because the folder the model asked for does not exist there.
     /// </summary>
+    /// <param name="coverage">What the index knows about the mailbox.</param>
+    /// <param name="mailbox">The mailbox.</param>
+    /// <param name="missingFolder">The path the model gave, or null when it asked for a special folder.</param>
+    /// <param name="texts">The texts of the result, which pass the prompt injection filter together.</param>
     /// <returns>The indices of the folder paths in the texts, at most MAX_LISTED_FOLDERS of them.</returns>
-    public static IReadOnlyList<int> RegisterFolderList(MailboxCoverage coverage, DataSourceMailbox mailbox, MailTexts texts) =>
-        coverage.Folders.Take(MAX_LISTED_FOLDERS).Select(folder => texts.AddName(folder.Path, mailbox)).ToList();
+    public static IReadOnlyList<int> RegisterFolderList(MailboxCoverage coverage, DataSourceMailbox mailbox, string? missingFolder, MailTexts texts) =>
+        OrderBySimilarity(coverage.Folders, missingFolder).Take(MAX_LISTED_FOLDERS).Select(folder => texts.AddName(folder.Path, mailbox)).ToList();
+
+    /// <summary>
+    /// Puts the folders first which the model probably meant: those whose path contains the last part of the path it gave.
+    /// </summary>
+    /// <remarks>
+    /// A model often knows the name of a folder from the user, but not where it lies, and a mailbox may
+    /// have more folders than a result lists. The separators are those of the common mail servers. Where
+    /// one of them belongs to a name, the order says less, but no folder gets lost. Nothing takes such a
+    /// folder in place of the missing one: the model has to name its full path.
+    /// </remarks>
+    /// <param name="folders">The folders of the mailbox, ordered by path.</param>
+    /// <param name="missingFolder">The path the model gave, or null when it asked for a special folder.</param>
+    /// <returns>All folders, ordered by path among those which are similar and among the others.</returns>
+    internal static IEnumerable<MailFolderRecord> OrderBySimilarity(IReadOnlyList<MailFolderRecord> folders, string? missingFolder)
+    {
+        var name = missingFolder?.Split(FOLDER_SEPARATORS, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault();
+        return name is null ? folders : folders.OrderByDescending(folder => folder.Path.Contains(name, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>
     /// Lists the folders of a mailbox which has no folder of those the model named, so the model can pick one.
@@ -187,8 +214,9 @@ internal static class MailToolResults
             _ => $"This mailbox has no folder with the path given in '{MailToolArguments.FOLDER_ARGUMENT}'.",
         };
 
+        var order = specialFolder is null ? ", those with a similar name first" : string.Empty;
         var folderList = folderCount > listedFolders.Count
-            ? $"The first {listedFolders.Count} of its {folderCount} folders are listed in 'folders'."
+            ? $"{listedFolders.Count} of its {folderCount} folders are listed in 'folders'{order}. {ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID} finds the others by their names."
             : "Its folders are listed in 'folders'.";
 
         issues.Add(specialFolder is null

@@ -100,7 +100,8 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(registry.NormalizeSelection([MAILBOX_CHANGES]), Is.EquivalentTo(new[] { MAILBOX_CHANGES, MAILBOXES }), "Without a search, the model knows no mail it could change.");
-            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.MOVE_MAILS_TOOL_ID), Does.Contain(SEARCH_MAILS));
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.MOVE_MAILS_TOOL_ID), Does.Contain(SEARCH_MAILS).And.Contain(LIST_MAIL_FOLDERS), "A user names a folder by its last part, and moving needs its full path.");
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.MARK_MAILS_TOOL_ID), Does.Contain(SEARCH_MAILS).And.Not.Contain(LIST_MAIL_FOLDERS));
         }
     }
 

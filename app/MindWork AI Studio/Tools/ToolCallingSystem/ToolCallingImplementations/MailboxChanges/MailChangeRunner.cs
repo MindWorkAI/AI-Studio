@@ -199,7 +199,7 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
             : throw new ArgumentException($"Argument '{MoveMailsTool.TARGET_FOLDER_ARGUMENT}' names no folder of the mailbox which AI Studio can move mails into. {WhereToFindFolders()}");
     }
 
-    private static string WhereToFindFolders() => $"The result of {ToolSelectionRules.SEARCH_MAILS_TOOL_ID} lists the folders of a mailbox when its argument '{MailToolArguments.FOLDER_ARGUMENT}' names one which does not exist.";
+    private static string WhereToFindFolders() => $"{ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID} finds the folders of a mailbox by their names, and shows the full path to pass.";
 
     private async Task<IReadOnlyList<string>> ReadSubjectsAsync(PreparedMailChange prepared, int maxSubjects, CancellationToken token)
     {

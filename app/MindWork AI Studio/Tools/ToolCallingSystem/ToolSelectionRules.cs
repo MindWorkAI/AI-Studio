@@ -109,17 +109,19 @@ public static class ToolSelectionRules
         .ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>
-    /// The tools which a model soon needs together with another one of the same collection, by the ID of that other tool.
+    /// The tools which a model soon needs together with another one, by the ID of that other tool.
     /// </summary>
     /// <remarks>
-    /// Whoever finds a paper goes on to read it, and a paper names others to look for. Both tools are selected as one
-    /// collection anyway, so this only saves the model a second search for tools, and changes no selection as
-    /// COMPANION_TOOL_IDS does.
+    /// Whoever finds a paper goes on to read it, and a paper names others to look for. Whoever moves mails needs the full
+    /// path of a folder, while the user named only its last part. Wherever the one tool is selected, the other one is as
+    /// well, as part of the same collection or of the one which comes along. So this only saves the model a second search
+    /// for tools, and changes no selection as COMPANION_TOOL_IDS does.
     /// </remarks>
     private static readonly FrozenDictionary<string, string> TOOLS_LOADED_TOGETHER = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [SEARCH_LITERATURE_TOOL_ID] = READ_PAPER_TOOL_ID,
         [READ_PAPER_TOOL_ID] = SEARCH_LITERATURE_TOOL_ID,
+        [MOVE_MAILS_TOOL_ID] = LIST_MAIL_FOLDERS_TOOL_ID,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>

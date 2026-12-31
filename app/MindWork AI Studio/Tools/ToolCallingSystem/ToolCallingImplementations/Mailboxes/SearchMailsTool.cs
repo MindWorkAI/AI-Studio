@@ -94,6 +94,7 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
                 Use `search_mails` to find mails in the mailboxes of the user. AI Studio keeps them in a local index, and the description of the tool lists the mailboxes you may search.
                 - Search whenever a question concerns the mails of the user: what somebody wrote, what arrived, or what is still open.
                 - Put what the question names into the conditions, such as `from`, `after`, `is_unread`, or `folder`, rather than into the query. Without a query, the mails meeting the conditions are listed, the most recently received first.
+                - `folder` takes the full path of a folder. When the user names a folder and no result showed its full path yet, look it up with `list_mail_folders` first instead of guessing the path.
                 - Write a query only to find mails by their content: self-contained, naming the subject, in the language the mails are most likely written in.
                 - The passage of a mail is only an excerpt. When it comes from an attachment, `passage_location` names the attachment and where in it the passage is. Read the whole mail and its attachments with `read_mail` and its `mail_id` before you answer from it. When `read_mail` is not available, answer from the passages and say so.
                 - Dates without an offset are read in the time zone of the user. The `conditions` of the result show how they were read.
@@ -499,7 +500,7 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
             return null;
 
         var texts = new MailTexts();
-        var folders = MailToolResults.RegisterFolderList(coverage, search.Mailbox, texts);
+        var folders = MailToolResults.RegisterFolderList(coverage, search.Mailbox, search.NamedFolder, texts);
         await texts.SanitizeAsync(guardService, reportingScope);
         return folders.Select(folder => texts[folder]).ToList();
     }
@@ -563,12 +564,12 @@ public sealed class SearchMailsTool(SettingsManager settingsManager, MailboxRetr
             var filter = request.Conditions.ForMailbox(coverage?.Folders ?? []);
             var draftSync = coverage is null ? MailSyncDecision.NOT_NEEDED : await MailDraftSync.RequestIfNeededAsync(embeddingService, settingsManager, mailbox, request.Conditions, filter, coverage);
             var folderIsMissing = coverage is not null && request.Conditions.NamesFolder && filter.FolderPaths is { Count: 0 };
-            return new(mailbox, coverage, filter, folderIsMissing, draftSync);
+            return new(mailbox, coverage, filter, request.Conditions.Folder, folderIsMissing, draftSync);
         }
         catch (MailboxNotReadableException)
         {
             // It could be read when the call began, so it changed only a moment ago:
-            return new(mailbox, null, null, FolderIsMissing: false, MailSyncDecision.NOT_NEEDED);
+            return new(mailbox, null, null, request.Conditions.Folder, FolderIsMissing: false, MailSyncDecision.NOT_NEEDED);
         }
     }
 

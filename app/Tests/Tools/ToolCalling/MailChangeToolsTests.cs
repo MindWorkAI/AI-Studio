@@ -281,7 +281,7 @@ public sealed class MailChangeToolsTests : ToolRegistryTestBase
 
         var refusal = await RefusalBeforehandAndInTheRun<ArgumentException>(this.CreateMoveTool(mailbox), argumentsJson, this.DescriptionContext(mailbox));
 
-        Assert.That(refusal, Does.Contain(expected).And.Contain("search_mails").And.Not.Contain("Geheim"), "A refusal may reach the log, which never names a folder.");
+        Assert.That(refusal, Does.Contain(expected).And.Contain("list_mail_folders").And.Not.Contain("Geheim"), "A refusal may reach the log, which never names a folder.");
     }
 
     [Test]
