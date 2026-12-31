@@ -130,6 +130,12 @@ public sealed record SourcePassage
     public string? Section { get; set; }
 
     /// <summary>
+    /// The form in which the AI read the paper the passage is from. NONE for every other passage, also for the abstract of a paper.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public PaperForm PaperForm { get; set; }
+
+    /// <summary>
     /// The slide the passage starts on, counted from one, for a presentation, or null.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

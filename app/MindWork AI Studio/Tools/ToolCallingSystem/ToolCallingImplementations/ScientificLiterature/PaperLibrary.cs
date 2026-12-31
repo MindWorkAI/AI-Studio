@@ -1,3 +1,5 @@
+using AIStudio.Tools.RAG;
+
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 
 /// <summary>
@@ -16,6 +18,11 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
     /// The extension of a text which AI Studio converted, such as from the HTML version of a paper.
     /// </summary>
     public const string MARKDOWN_EXTENSION = ".md";
+
+    /// <summary>
+    /// The extension of a PDF file, as a database hands it out.
+    /// </summary>
+    public const string PDF_EXTENSION = ".pdf";
 
     private readonly SharedRequests<string, LoadedPaper> loads = new();
 
@@ -89,4 +96,17 @@ internal sealed class PaperLibrary(ScholarlyDocumentCache cache, ILogger<PaperLi
     /// </summary>
     /// <param name="filePath">The file, or its extension alone.</param>
     public static bool IsMarkdown(string filePath) => Path.GetExtension(filePath).Equals(MARKDOWN_EXTENSION, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// In which form a file holds its paper.
+    /// </summary>
+    /// <param name="filePath">The file.</param>
+    /// <returns>The form, or NONE for a file of any other type.</returns>
+    public static PaperForm FormOf(string filePath)
+    {
+        if (IsMarkdown(filePath))
+            return PaperForm.WEB_VERSION;
+
+        return Path.GetExtension(filePath).Equals(PDF_EXTENSION, StringComparison.OrdinalIgnoreCase) ? PaperForm.PDF_FILE : PaperForm.NONE;
+    }
 }

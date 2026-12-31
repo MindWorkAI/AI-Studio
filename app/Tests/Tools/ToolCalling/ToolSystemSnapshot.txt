@@ -411,6 +411,7 @@ system prompt instructions:
 - Read a paper with `read_paper` before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
 - A call returns one part. Read on with the arguments in `next`, or start at a section with its `from` in `outline`. To find a passage in a long paper, pass `phrases`.
 - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
+- `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.
 - Tell the user where a statement stands: the section, or the page of a PDF file. The lines only serve you to go on reading, so never name them.
 
 ### read_result
@@ -1181,6 +1182,7 @@ Whenever an answer is to name scientific publications or to rest on them, find t
 - Read a paper with `read_paper` before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
 - A call returns one part. Read on with the arguments in `next`, or start at a section with its `from` in `outline`. To find a passage in a long paper, pass `phrases`.
 - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
+- `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.
 - Tell the user where a statement stands: the section, or the page of a PDF file. The lines only serve you to go on reading, so never name them.
 
 ## Tool `read_result`

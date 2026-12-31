@@ -40,6 +40,11 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     internal const string ATTACHED_FIELD = "attached_in_full";
 
     /// <summary>
+    /// The field which tells in which form the model reads the paper. Without it, a model claims to have read the PDF file.
+    /// </summary>
+    internal const string FORM_FIELD = "text_from";
+
+    /// <summary>
     /// How many headings of a paper the sections of its passages are taken from.
     /// </summary>
     private const int MAX_OUTLINE_ENTRIES = 1_000;
@@ -73,10 +78,14 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         var description = PublicationJson.Describe(publication with { Publication = publication.Publication with { Abstract = string.Empty } }, request.Paper.Provider.Name);
         // The numbers of the pages count only in the document, so whoever reads on names the document:
         var nextId = isMarkdown ? publication.Publication.Id : request.Paper.Provider.GetDocumentAddress(publication.Publication.Id);
+        var form = DescribeForm(filePath, request.Paper.WantsDocument);
+        if (form is not null)
+            description[FORM_FIELD] = form;
+
         description["license"] = paper.License ?? $"Not known here; the page {publication.Publication.Address} names it.";
 
         // Whoever starts at a later place wants that part, or reads a paper on which did not fit:
-        if (attachesPapers && request is { Phrases.Count: 0, StartsAtTheBeginning: true } && await this.ReadWholeAsync(context, file, description, publication, paper.License, source, nextId, reportingScope, token) is { } wholePaper)
+        if (attachesPapers && request is { Phrases.Count: 0, StartsAtTheBeginning: true } && await this.ReadWholeAsync(context, file, description, publication, form, paper.License, source, nextId, reportingScope, token) is { } wholePaper)
             return wholePaper;
 
         var outline = await this.ReadOutlineAsync(file, reportingScope, token);
@@ -94,7 +103,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     /// so there are no passages.
     /// </remarks>
     /// <returns>The result of the tool, or null when the paper cannot be attached, so that the model gets a part of it.</returns>
-    private async Task<ToolExecutionResult?> ReadWholeAsync(ToolExecutionContext context, FileToRead file, JsonObject description, FilteredPublication publication, string? license, Source source, string nextId, PromptInjectionReportingScope reportingScope, CancellationToken token)
+    private async Task<ToolExecutionResult?> ReadWholeAsync(ToolExecutionContext context, FileToRead file, JsonObject description, FilteredPublication publication, string? form, string? license, Source source, string nextId, PromptInjectionReportingScope reportingScope, CancellationToken token)
     {
         var documentRoom = await documentAttacher.MeasureRoomAsync(context, token);
         if (documentRoom.Tokens is not { } roomTokens)
@@ -109,7 +118,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         if (string.IsNullOrWhiteSpace(part.Content))
             return NotAttached(DocumentNotAttachedReason.EMPTY);
 
-        var text = WriteTitlePage(publication, license) + part.Content;
+        var text = WriteTitlePage(publication, form, license) + part.Content;
         if (await this.AttachCopyAsync(file.Path, source, text, context.ChatThread.ChatId) is not { } attachment)
             return NotAttached(DocumentNotAttachedReason.NOT_STORED);
 
@@ -129,6 +138,21 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
             return null;
         }
     }
+
+    /// <summary>
+    /// Tells the model in which form it reads a paper.
+    /// </summary>
+    /// <param name="filePath">The file with the text.</param>
+    /// <param name="wantsDocument">Whether the PDF file was wanted, see PaperReference.WantsDocument.</param>
+    /// <returns>The form, or null when the type of the file says nothing about it.</returns>
+    internal static string? DescribeForm(string filePath, bool wantsDocument) => PaperLibrary.FormOf(filePath) switch
+    {
+        PaperForm.WEB_VERSION when wantsDocument => "the web version of the paper, since its PDF file is not available to AI Studio",
+        PaperForm.WEB_VERSION => "the web version of the paper, not its PDF file",
+        PaperForm.PDF_FILE => "the PDF file of the paper",
+
+        _ => null,
+    };
 
     /// <summary>
     /// Attaches a copy of the file, since the cache of the papers keeps its own.
@@ -157,7 +181,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     /// <summary>
     /// Writes what the text of an attached paper starts with.
     /// </summary>
-    private static string WriteTitlePage(FilteredPublication filteredPublication, string? license)
+    private static string WriteTitlePage(FilteredPublication filteredPublication, string? form, string? license)
     {
         var publication = filteredPublication.Publication;
         var text = new StringBuilder();
@@ -178,6 +202,9 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         if (license is not null)
             text.AppendLineLF($"- License: {license}");
 
+        if (form is not null)
+            text.AppendLineLF($"- Text from: {form}");
+
         return text.AppendLineLF().ToString();
     }
 
@@ -196,7 +223,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         {
             JsonContent = description,
             Sources = [source],
-            Passages = [..part.Sections.Select(section => PassageOf(source, part.Facts, outline, section.Range, section.Text))],
+            Passages = [..part.Sections.Select(section => PassageOf(source, file, part.Facts, outline, section.Range, section.Text))],
         };
     }
 
@@ -215,7 +242,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         {
             JsonContent = Describe(found),
             Sources = [source],
-            Passages = [..found.Hits.Select(hit => PassageOf(source, found.Facts, outline, RangeOf(hit), hit.Excerpt))],
+            Passages = [..found.Hits.Select(hit => PassageOf(source, file, found.Facts, outline, RangeOf(hit), hit.Excerpt))],
         };
 
         JsonObject Describe(FoundPhrases result)
@@ -274,11 +301,11 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     }
 
     /// <summary>
-    /// The passage which the user reads below the answer: with its pages, or with its section where the text has no pages.
+    /// The passage which the user reads below the answer, with the form of the paper: with its pages, or with its section where the text has no pages.
     /// </summary>
-    private static SourcePassage PassageOf(Source source, FileFacts facts, PaperOutline outline, FilePartRange? range, string text)
+    private static SourcePassage PassageOf(Source source, FileToRead file, FileFacts facts, PaperOutline outline, FilePartRange? range, string text)
     {
-        var passage = source.ToPaperPassage(text);
+        var passage = source.ToPaperPassage(text, PaperLibrary.FormOf(file.Path));
         if (range is null || !facts.IsProse)
             return passage.At(facts, range);
 

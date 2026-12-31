@@ -127,6 +127,7 @@ public sealed class UnknownSettingsValuesTests
         typeof(ContentType),
         typeof(EarlyAnswerEndReason),
         typeof(ERIContentType),
+        typeof(PaperForm),
         typeof(PromptInjectionFindingCategory),
         typeof(PromptInjectionSourceKind),
         typeof(RetrievalContentCategory),

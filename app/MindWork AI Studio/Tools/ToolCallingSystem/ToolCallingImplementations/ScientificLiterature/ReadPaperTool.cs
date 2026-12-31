@@ -51,6 +51,7 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
                                    - Read a paper with `read_paper` before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
                                    - A call returns one part. Read on with the arguments in `next`, or start at a section with its `from` in `outline`. To find a passage in a long paper, pass `phrases`.
                                    - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
+                                   - `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.
                                    - Tell the user where a statement stands: the section, or the page of a PDF file. The lines only serve you to go on reading, so never name them.
                                    """,
         Function = new()
@@ -128,7 +129,7 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
         // version, nobody knows yet whether that is the latest one:
         //
         if (request.Paper.NamesVersion && FindAttachedPaper(context.ChatThread, request.Paper.Address, !request.Paper.WantsDocument) is { } attachedPaper)
-            return this.PointToAttachedPaper(context, request.Paper.Id, request.Paper.Address, attachedPaper);
+            return this.PointToAttachedPaper(context, request, request.Paper.Id, request.Paper.Address, attachedPaper);
 
         var room = await contextWindowRoom.MeasureAsync(context, token);
         if (room.Tokens < FilePartReader.LEAST_ROOM_TOKENS)
@@ -139,7 +140,7 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
 
         var paper = await library.LoadAsync(request.Paper, documents, context.ReportProgress, token) ?? throw new ArgumentException($"{request.Paper.Provider.Name} has no paper with the ID '{request.Paper.Id}'.");
         if (FindAttachedPaper(context.ChatThread, paper.Publication.Address, !request.Paper.WantsDocument || paper.FilePath is null || PaperLibrary.IsMarkdown(paper.FilePath)) is { } attachedLatestPaper)
-            return this.PointToAttachedPaper(context, paper.Publication.Id, paper.Publication.Address, attachedLatestPaper);
+            return this.PointToAttachedPaper(context, request, paper.Publication.Id, paper.Publication.Address, attachedLatestPaper);
 
         return await this.reading.ReadAsync(context, request, paper, room, ScholarlyDatabases.AttachesPapers(context.SettingsValues), token) ?? throw new ToolExecutionBlockedException(NoRoomMessage());
     }
@@ -167,20 +168,25 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
     /// <summary>
     /// The result for a paper which a message of the chat holds already. Its title was filtered when it was attached.
     /// </summary>
-    private ToolExecutionResult PointToAttachedPaper(ToolExecutionContext context, string id, string address, ManagedWebDocumentAttachment attachedPaper)
+    private ToolExecutionResult PointToAttachedPaper(ToolExecutionContext context, ReadPaperRequest request, string id, string address, ManagedWebDocumentAttachment attachedPaper)
     {
         logger.LogInformation("The chat holds this paper already, so it is not read again. ToolCallId={ToolCallId}", context.ToolCallId);
+        var description = new JsonObject
+        {
+            [PublicationJson.ID_FIELD] = id,
+            ["title"] = attachedPaper.Title,
+            ["url"] = address,
+            ["file_name"] = attachedPaper.FileName,
+            [PaperReading.ATTACHED_FIELD] = true,
+            ["note"] = "The whole text of this paper is attached to a message of the user in this conversation, as the file named here, so AI Studio did not read it again. Use the text there.",
+        };
+
+        if (PaperReading.DescribeForm(attachedPaper.FilePath, request.Paper.WantsDocument) is { } form)
+            description[PaperReading.FORM_FIELD] = form;
+
         return new()
         {
-            JsonContent = new JsonObject
-            {
-                [PublicationJson.ID_FIELD] = id,
-                ["title"] = attachedPaper.Title,
-                ["url"] = address,
-                ["file_name"] = attachedPaper.FileName,
-                [PaperReading.ATTACHED_FIELD] = true,
-                ["note"] = "The whole text of this paper is attached to a message of the user in this conversation, as the file named here, so AI Studio did not read it again. Use the text there.",
-            },
+            JsonContent = description,
             Sources = [new Source(attachedPaper.Title, address, SourceOrigin.TOOL)],
         };
     }

@@ -17,8 +17,6 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// <param name="logger">The logger.</param>
 internal sealed class ArxivFullTextClient(Func<Uri, WebPageRetrievalOptions, CancellationToken, Task<RetrievedWebPage>> retrieveAsync, ServiceRequestGate gate, ILogger logger)
 {
-    private const string PDF_EXTENSION = ".pdf";
-
     /// <summary>
     /// How many characters the HTML version has at least. One with less holds an error of the conversion rather than a paper.
     /// </summary>
@@ -109,7 +107,7 @@ internal sealed class ArxivFullTextClient(Func<Uri, WebPageRetrievalOptions, Can
             }, reportWaiting, token);
 
             return page.DocumentPath is { } filePath
-                ? PaperFullText.Of(filePath, PDF_EXTENSION, null)
+                ? PaperFullText.Of(filePath, PaperLibrary.PDF_EXTENSION, null)
                 : PaperFullText.Missing(FullTextMissingReason.NOT_OFFERED);
         }
         catch (WebPageHttpErrorException exception) when (IsNotThere(exception.StatusCode))

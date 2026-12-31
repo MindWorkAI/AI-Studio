@@ -112,6 +112,7 @@ public sealed class ReadPaperToolTests
             Assert.That(json["id"]!.GetValue<string>(), Is.EqualTo("paperbase:42v2"));
             Assert.That(json["title"]!.GetValue<string>(), Is.EqualTo(FakePaperProvider.PAPER.Title));
             Assert.That(json["license"]!.GetValue<string>(), Is.EqualTo(LICENSE));
+            Assert.That(json["text_from"]!.GetValue<string>(), Is.EqualTo("the web version of the paper, not its PDF file"));
             Assert.That(json["format"]!.GetValue<string>(), Is.EqualTo("markdown"));
             Assert.That(json.ContainsKey("abstract"), Is.False, "The text holds it already.");
             Assert.That(json["outline"]!.AsArray().Select(entry => $"{entry!["title"]}@{entry["from"]}"), Is.EqualTo(new[] { "1 Introduction@2", "2 Method@7", "2.1 Größen@8", "3 Results@10" }));
@@ -132,6 +133,7 @@ public sealed class ReadPaperToolTests
             Assert.That(result.Sources.Single().URL, Is.EqualTo(FakePaperProvider.PAPER.Address));
             Assert.That(result.Sources.Single().Title, Is.EqualTo(FakePaperProvider.PAPER.Title));
             Assert.That(passage.Section, Is.EqualTo("2.1 Größen – 3 Results"));
+            Assert.That(passage.PaperForm, Is.EqualTo(PaperForm.WEB_VERSION));
             Assert.That(passage.Type, Is.EqualTo(RetrievalContentType.TEXT_PAPER));
             Assert.That(passage.Text, Is.EqualTo("### 2.1 Größen\nThe score is $s$.\n## 3 Results\nIt works."));
         }
@@ -170,6 +172,8 @@ public sealed class ReadPaperToolTests
             Assert.That(result.JsonContent!["unit"]!.GetValue<string>(), Is.EqualTo("page"));
             Assert.That(result.JsonContent!["content"]!.GetValue<string>(), Does.Contain("Method ä ß 日本").And.Not.Contain("Title"));
             Assert.That(passage.PageNumber, Is.EqualTo(2));
+            Assert.That(passage.PaperForm, Is.EqualTo(PaperForm.PDF_FILE));
+            Assert.That(result.JsonContent!["text_from"]!.GetValue<string>(), Is.EqualTo("the PDF file of the paper"));
             Assert.That(passage.Section, Is.Null, "The page says enough, and the user finds it in the file.");
         }
     }
@@ -196,6 +200,18 @@ public sealed class ReadPaperToolTests
     }
 
     [Test]
+    public async Task TheModelLearnsThatItDidNotReadThePdfFileItAskedFor()
+    {
+        var result = await this.ReadAsync("""{"id":"https://paperbase.example.org/pdf/42v2"}""");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.JsonContent!["text_from"]!.GetValue<string>(), Is.EqualTo("the web version of the paper, since its PDF file is not available to AI Studio"));
+            Assert.That(result.Passages.Select(passage => passage.PaperForm), Is.All.EqualTo(PaperForm.WEB_VERSION));
+        }
+    }
+
+    [Test]
     public async Task AHitNamesItsSection()
     {
         this.files.Runtime.AnswerNextSearch("""{"format":"text","unit":"line","hits":[{"unit":9,"start":4,"end":9,"excerpt":"The score is $s$.","phrases":[0]},{"unit":1,"start":0,"end":7,"excerpt":"Vorwort ä ß 日本","phrases":[0]}],"searched":[{"from":1,"to":11}],"more_follows":false,"findings":[],"redacted_count":0}""");
@@ -209,6 +225,7 @@ public sealed class ReadPaperToolTests
             Assert.That(hits[0]!["line"]!.GetValue<int>(), Is.EqualTo(9), "The model reads on there with from.");
             Assert.That(hits[1]!["section"], Is.Null);
             Assert.That(result.Passages.Select(passage => passage.Section), Is.EqualTo(new[] { "2.1 Größen", null }));
+            Assert.That(result.Passages.Select(passage => passage.PaperForm), Is.All.EqualTo(PaperForm.WEB_VERSION));
             Assert.That(result.Passages[1].StartLine, Is.Null, "A line number alone would tell the user nothing.");
         }
     }
@@ -228,7 +245,9 @@ public sealed class ReadPaperToolTests
             Assert.That(json["issues"]![0]!.GetValue<string>(), Is.EqualTo(expectedIssue));
             Assert.That(json["abstract"]!.GetValue<string>(), Is.EqualTo(FakePaperProvider.PAPER.Abstract));
             Assert.That(json.ContainsKey("content"), Is.False);
+            Assert.That(json.ContainsKey("text_from"), Is.False);
             Assert.That(result.Passages.Single().Text, Is.EqualTo(FakePaperProvider.PAPER.Abstract));
+            Assert.That(result.Passages.Single().PaperForm, Is.EqualTo(PaperForm.NONE));
         }
     }
 

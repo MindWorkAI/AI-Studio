@@ -62,7 +62,7 @@ public sealed class AttachPaperTests
             Assert.That(attachment.FileName, Is.EqualTo("Active Retrieval Augmented Generation.md"));
             Assert.That(attachment.SourceAddress, Is.EqualTo(FakePaperProvider.PAPER.Address));
             Assert.That(await File.ReadAllTextAsync(attachment.FilePath), Is.EqualTo(TEXT));
-            Assert.That(storedText, Is.EqualTo($"# Active Retrieval Augmented Generation\n\n- Authors: Zhengbao Jiang, Łukasz Müller, 山中伸弥\n- Year: 2023\n- Address: https://paperbase.example.org/abs/42v2\n- License: https://creativecommons.org/licenses/by/4.0/\n\n{TEXT}"), "A later answer has to cite the paper, too.");
+            Assert.That(storedText, Is.EqualTo($"# Active Retrieval Augmented Generation\n\n- Authors: Zhengbao Jiang, Łukasz Müller, 山中伸弥\n- Year: 2023\n- Address: https://paperbase.example.org/abs/42v2\n- License: https://creativecommons.org/licenses/by/4.0/\n- Text from: the web version of the paper, not its PDF file\n\n{TEXT}"), "A later answer has to cite the paper, too.");
             Assert.That(readAgain.Attachments, Has.Count.EqualTo(1));
             Assert.That(this.provider.FullTextRequests, Is.EqualTo(1), "The cache keeps its own file.");
         }
@@ -144,6 +144,7 @@ public sealed class AttachPaperTests
             Assert.That(result.JsonContent!["id"]!.GetValue<string>(), Is.EqualTo("paperbase:42v2"));
             Assert.That(result.JsonContent!["file_name"]!.GetValue<string>(), Is.EqualTo(document.FileName), "The model finds the text by the name of the file.");
             Assert.That(result.JsonContent!["attached_in_full"]!.GetValue<bool>(), Is.True);
+            Assert.That(result.JsonContent!["text_from"]!.GetValue<string>(), Is.EqualTo("the web version of the paper, not its PDF file"));
             Assert.That(result.Attachments, Is.Empty);
             Assert.That(result.Sources.Single().URL, Is.EqualTo(paper.Address));
         }
