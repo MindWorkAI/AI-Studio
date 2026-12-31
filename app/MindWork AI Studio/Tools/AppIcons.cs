@@ -779,6 +779,9 @@ public static class AppIcons
     /// <summary>Stands for the junk folder of a mailbox.</summary>
     public const string MAIL_FOLDER_JUNK = LucideIcons.BAN;
 
+    /// <summary>Stands for the tool that lists the folders of the user's mailboxes.</summary>
+    public const string MAIL_FOLDER_LIST = LucideIcons.FOLDERS;
+
     /// <summary>Marks the mail folder of sent messages.</summary>
     public const string MAIL_FOLDER_SENT = LucideIcons.SEND;
 

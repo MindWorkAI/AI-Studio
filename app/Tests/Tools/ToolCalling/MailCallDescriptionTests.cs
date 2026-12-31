@@ -12,7 +12,7 @@ using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
 namespace AIStudio.Tests.Tools.ToolCalling;
 
 /// <summary>
-/// Checks what the confirmations of Search Mails, Count Mails, and Read Mail say the call is about to do.
+/// Checks what the confirmations of the tools which read mailboxes say the call is about to do.
 /// </summary>
 /// <remarks>
 /// The model names mailboxes and mails by IDs nobody can read. The confirmation names the mailboxes by the names
@@ -82,12 +82,14 @@ public sealed class MailCallDescriptionTests
 
         var search = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new SearchMailsTool(context.SettingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance), """{"query":"budget"}""", context);
         var count = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new CountMailsTool(context.SettingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance), "{}", context);
+        var folders = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new ListMailFoldersTool(context.SettingsManager, retrievalService, null!, null!, NullLogger<ListMailFoldersTool>.Instance), "{}", context);
         var reading = await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(new ReadMailTool(context.SettingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance), $$"""{"mail_id":"{{MAIL_ID}}"}""", context);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(search, Is.EqualTo("No mailbox can be searched in this chat right now."));
             Assert.That(count, Is.EqualTo("No mailbox can be counted in this chat right now."));
+            Assert.That(folders, Is.EqualTo("No mailbox can be read in this chat right now."));
             Assert.That(reading, Is.EqualTo("No mailbox can be read in this chat right now."));
         }
     }
@@ -105,6 +107,12 @@ public sealed class MailCallDescriptionTests
 
         Assert.That(Show(description), Is.EqualTo(expected));
     }
+
+    [TestCase("{}", "The AI wants to list folders of the mailboxes [Work], [Private].")]
+    [TestCase("""{"name":"invoices 2026"}""", "The AI wants to list folders of the mailboxes [Work], [Private]. The path of each folder has to contain all words of '[invoices 2026]'.")]
+    [TestCase("""{"mailbox_ids":["7c1d9e4b-3a8f-4b2e-9d6c-5e0a2f8b1c73"],"page":3}""", "The AI wants to list folders of the mailbox '[Private]'. The AI asks for page [3] of the folders.")]
+    public void AListOfFoldersNamesItsMailboxesAndWords(string argumentsJson, string expected) =>
+        Assert.That(Show(ListMailFoldersTool.DescribeRequest(ListMailFoldersTool.ReadRequest(Arguments(argumentsJson), OFFERED))), Is.EqualTo(expected));
 
     [Test]
     public void AReadingNamesTheMailByItsSubjectSenderAndArrival()

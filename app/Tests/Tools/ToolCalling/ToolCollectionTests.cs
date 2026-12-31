@@ -368,7 +368,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOXES_COLLECTION_ID));
-            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID }));
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID, ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID }));
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW), "Each mailbox asks for its own level, and none may ask for less.");
             Assert.That(new MailboxToolCollection().GetPerSourceConfidence().Name, Is.EqualTo("Per mailbox"), "The tool settings name the mailboxes rather than a level which says nothing about who reads them.");
         }
@@ -520,6 +520,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         new TestTool(Definition(ToolSelectionRules.SEARCH_MAILS_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.READ_MAIL_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.COUNT_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.MARK_MAILS_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.MOVE_MAILS_TOOL_ID)));
 }

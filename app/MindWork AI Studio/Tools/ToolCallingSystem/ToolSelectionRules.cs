@@ -18,6 +18,7 @@ public static class ToolSelectionRules
     public const string SEARCH_MAILS_TOOL_ID = "search_mails";
     public const string READ_MAIL_TOOL_ID = "read_mail";
     public const string COUNT_MAILS_TOOL_ID = "count_mails";
+    public const string LIST_MAIL_FOLDERS_TOOL_ID = "list_mail_folders";
     public const string MAILBOXES_COLLECTION_ID = "mailboxes";
     public const string MARK_MAILS_TOOL_ID = "mark_mails";
     public const string MOVE_MAILS_TOOL_ID = "move_mails";

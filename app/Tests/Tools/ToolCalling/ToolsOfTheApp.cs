@@ -55,6 +55,7 @@ internal static class ToolsOfTheApp
             new SearchMailsTool(settingsManager, retrievalService, null!, null!, NullLogger<SearchMailsTool>.Instance),
             new ReadMailTool(settingsManager, retrievalService, null!, NullLogger<ReadMailTool>.Instance),
             new CountMailsTool(settingsManager, retrievalService, null!, null!, NullLogger<CountMailsTool>.Instance),
+            new ListMailFoldersTool(settingsManager, retrievalService, null!, null!, NullLogger<ListMailFoldersTool>.Instance),
             new MarkMailsTool(settingsManager, retrievalService, null!, NullLogger<MarkMailsTool>.Instance),
             new MoveMailsTool(settingsManager, retrievalService, null!, NullLogger<MoveMailsTool>.Instance),
             new CalculateTool(computationService),
