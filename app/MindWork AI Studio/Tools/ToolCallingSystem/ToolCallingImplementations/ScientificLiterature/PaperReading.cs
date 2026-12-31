@@ -27,6 +27,15 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     internal const int MAX_CHARACTERS = 50_000;
 
     /// <summary>
+    /// How many characters come along with the outline when a call names no part of the paper.
+    /// </summary>
+    /// <remarks>
+    /// Whoever works with many papers needs a section or two of each, and only the outline tells the model which ones. The
+    /// beginning usually holds the introduction already, and the first pages of a PDF file, which often has no outline.
+    /// </remarks>
+    internal const int OPENING_CHARACTERS = 10_000;
+
+    /// <summary>
     /// The room below which a part comes without the outline, which would take the place of the text.
     /// </summary>
     internal const int LEAST_ROOM_FOR_OUTLINE_TOKENS = 4_000;
@@ -120,7 +129,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
         if (room.Tokens is { } tokens && await contextWindowRoom.CountAsync(context, description.ToJsonString(), token) is { } usedTokens)
             room = MeasuredRoom.Of(Math.Max(tokens - usedTokens, 0));
 
-        var part = await this.reader.ReadAsync(context, file, request.Part, MAX_CHARACTERS, room, reportingScope, token);
+        var part = await this.reader.ReadAsync(context, file, request.Part, request.NamesNoPart ? OPENING_CHARACTERS : MAX_CHARACTERS, room, reportingScope, token);
         if (part is null)
             return null;
 

@@ -20,6 +20,11 @@ public sealed class ReadPaperToolTests
 {
     private const string LICENSE = "https://creativecommons.org/licenses/by/4.0/";
 
+    /// <summary>
+    /// How far a part may go beyond its limit, since the runtime sends whole blocks of lines.
+    /// </summary>
+    private const int BLOCK_CHARACTERS = 1_200;
+
     private const string TEXT = """
                                 Vorwort ä ß 日本
                                 ## 1 Introduction
@@ -84,6 +89,8 @@ public sealed class ReadPaperToolTests
         {
             Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(tool, """{"id":"https://example.org/paper.pdf"}""", Context()), Does.Contain("must be the ID of a paper as search_literature returns it"));
             Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(tool, """{"id":"paperbase:42v2","from":0}""", Context()), Does.Contain("from"));
+            Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(tool, """{"id":"paperbase:42v2","to":0}""", Context()), Does.Contain("to"));
+            Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(tool, """{"id":"paperbase:42v2","from":9,"to":8}""", Context()), Is.EqualTo("Argument 'from' must not lie behind argument 'to', but the part would run from 9 back to 8."));
             Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(tool, """{"id":"paperbase:42v2","phrases":[]}""", Context()), Does.Contain("phrases"));
             Assert.That(await RefusalBeforehandAndInTheRun<ToolExecutionBlockedException>(tool, """{"id":"paperbase:42v2"}""", switchedOff), Is.EqualTo("The settings do not allow using PaperBase."));
             Assert.That(this.provider.PublicationRequests, Is.Zero);
@@ -115,7 +122,7 @@ public sealed class ReadPaperToolTests
             Assert.That(json["text_from"]!.GetValue<string>(), Is.EqualTo("the web version of the paper, not its PDF file"));
             Assert.That(json["format"]!.GetValue<string>(), Is.EqualTo("markdown"));
             Assert.That(json.ContainsKey("abstract"), Is.False, "The text holds it already.");
-            Assert.That(json["outline"]!.AsArray().Select(entry => $"{entry!["title"]}@{entry["from"]}"), Is.EqualTo(new[] { "1 Introduction@2", "2 Method@7", "2.1 Größen@8", "3 Results@10" }));
+            Assert.That(json["outline"]!.AsArray().Select(entry => $"{entry!["title"]}@{entry["from"]}-{entry["to"]}"), Is.EqualTo(new[] { "1 Introduction@2-6", "2 Method@7-9", "2.1 Größen@8-9", "3 Results@10-" }));
             Assert.That(json["content"]!.GetValue<string>(), Is.EqualTo(Unix(TEXT)), "The text comes as it was written, without the numbers of its lines.");
             Assert.That(json["has_more"]!.GetValue<bool>(), Is.False);
         }
@@ -140,22 +147,41 @@ public sealed class ReadPaperToolTests
     }
 
     [Test]
-    public async Task ALongPaperGoesOnWhereTheLastPartEnded()
+    public async Task TheModelReadsASectionByItsPlaceInTheOutline()
     {
-        this.provider.Text = string.Join('\n', Enumerable.Range(1, 1_200).Select(number => $"Sentence {number} is one of many in a long paper: ä ß 日本."));
-        var first = await this.ReadAsync("""{"id":"paperbase:42"}""");
-        var next = first.JsonContent!["next"]!.AsObject();
-        var second = await this.ReadAsync(next.ToJsonString());
+        var opening = await this.ReadAsync("""{"id":"paperbase:42"}""");
+        var section = opening.JsonContent!["outline"]![2]!;
+        var result = await this.ReadAsync($$"""{"id":"paperbase:42v2","from":{{section["from"]}},"to":{{section["to"]}}}""");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(first.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
+            Assert.That(result.JsonContent!["content"]!.GetValue<string>(), Is.EqualTo("### 2.1 Größen\nThe score is $s$."));
+            Assert.That(result.Passages.Single().Section, Is.EqualTo("2.1 Größen"));
+            Assert.That(result.JsonContent!["next"]!["from"]!.GetValue<int>(), Is.EqualTo(10), "The paper goes on behind the section.");
+        }
+    }
+
+    [Test]
+    public async Task ALongPaperGoesOnWhereTheLastPartEnded()
+    {
+        this.provider.Text = string.Join('\n', Enumerable.Range(1, 1_200).Select(number => $"Sentence {number} is one of many in a long paper: ä ß 日本."));
+        var opening = await this.ReadAsync("""{"id":"paperbase:42"}""");
+        var next = opening.JsonContent!["next"]!.AsObject();
+        var second = await this.ReadAsync(next.ToJsonString());
+        var last = await this.ReadAsync(second.JsonContent!["next"]!.ToJsonString());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(opening.JsonContent!["has_more"]!.GetValue<bool>(), Is.True);
             Assert.That(next["id"]!.GetValue<string>(), Is.EqualTo("paperbase:42v2"), "The next call reads the same version.");
-            Assert.That(first.JsonContent["content"]!.GetValue<string>(), Has.Length.LessThanOrEqualTo(PaperReading.MAX_CHARACTERS + 1_200));
-            Assert.That(second.JsonContent!["content"]!.GetValue<string>(), Does.EndWith("Sentence 1200 is one of many in a long paper: ä ß 日本."));
-            Assert.That(second.JsonContent["has_more"]!.GetValue<bool>(), Is.False);
+            Assert.That(ContentOf(opening), Has.Length.LessThanOrEqualTo(PaperReading.OPENING_CHARACTERS + BLOCK_CHARACTERS), "The model decides what else it needs.");
+            Assert.That(ContentOf(second), Has.Length.LessThanOrEqualTo(PaperReading.MAX_CHARACTERS + BLOCK_CHARACTERS).And.Length.GreaterThan(PaperReading.OPENING_CHARACTERS + BLOCK_CHARACTERS));
+            Assert.That(string.Concat(ContentOf(opening), ContentOf(second), ContentOf(last)).Replace("\n", string.Empty), Is.EqualTo(this.provider.Text.Replace("\n", string.Empty)), "Nothing is missing, and nothing comes twice.");
+            Assert.That(last.JsonContent!["has_more"]!.GetValue<bool>(), Is.False);
             Assert.That(this.provider.FullTextRequests, Is.EqualTo(1));
         }
+
+        string ContentOf(ToolExecutionResult result) => result.JsonContent!["content"]!.GetValue<string>();
     }
 
     [Test]
@@ -182,7 +208,7 @@ public sealed class ReadPaperToolTests
     public async Task WhoeverNamesThePdfFileReadsOnInIt()
     {
         this.files.Runtime.PageBreak = "\f";
-        this.provider.DocumentText = string.Join('\f', Enumerable.Range(1, 40).Select(page => $"Page {page} ä ß 日本: {new string('x', 2_000)}"));
+        this.provider.DocumentText = string.Join('\f', Enumerable.Range(1, 20).Select(page => $"Page {page} ä ß 日本: {new string('x', 2_000)}"));
         var first = await this.ReadAsync("""{"id":"https://paperbase.example.org/pdf/42"}""");
         var next = first.JsonContent!["next"]!.AsObject();
         var second = await this.ReadAsync(next.ToJsonString());
@@ -192,7 +218,7 @@ public sealed class ReadPaperToolTests
             Assert.That(first.JsonContent["id"]!.GetValue<string>(), Is.EqualTo("paperbase:42v2"), "The ID names the paper, whichever form was read.");
             Assert.That(first.JsonContent["unit"]!.GetValue<string>(), Is.EqualTo("page"));
             Assert.That(next["id"]!.GetValue<string>(), Is.EqualTo("https://paperbase.example.org/pdf/42v2"), "By the ID, the next call would count the lines of the other form.");
-            Assert.That(second.JsonContent!["content"]!.GetValue<string>(), Does.Contain("Page 40 ä ß 日本"));
+            Assert.That(second.JsonContent!["content"]!.GetValue<string>(), Does.Contain("Page 20 ä ß 日本"));
             Assert.That(second.Passages[0].PageNumber, Is.EqualTo(next["from"]!.GetValue<int>()));
             Assert.That(second.Sources.Single().URL, Is.EqualTo(FakePaperProvider.PAPER.Address), "The source leads to the page of the paper.");
             Assert.That(this.provider.FullTextRequests, Is.EqualTo(1));

@@ -15,7 +15,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// </summary>
 /// <remarks>
 /// An abstract leaves out how a result came about and where it holds. So the model reads the paper itself: it gets the text
-/// with its sections and formulas, reads on where the last part ended, or looks for phrases in the whole paper.<br/><br/>
+/// with its formulas, section by section, or looks for phrases in the whole paper.<br/><br/>
 ///
 /// The database learns which paper is read, as it learns the words of a search. So the tool needs the same trust as
 /// SearchLiteratureTool, and a chat which holds internal content offers both or none. The user need not confirm a paper whose
@@ -55,7 +55,9 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
         SystemPromptInstructions = $"""
                                     {USAGE_RULE}
                                     - Read a paper before you say anything about it which its abstract does not tell, such as its methods, its numbers, or its limits.
-                                    - A call returns one part. Read on with the arguments in `next`, or start at a section with its `from` in `outline`. To find a passage in a long paper, pass `phrases`.
+                                    - Read only what the task needs, since a paper is long. A call with the `id` alone returns the `outline` of the paper and its beginning, which often holds the introduction already. Then read the sections you need, each with its `from` and `to` in `outline`, or without `to` when the outline names none.
+                                    - Many PDF files have no `outline`. Read a range of pages there, or find the passage with `phrases`, which also helps in any long paper.
+                                    - When `has_more` is true, `next` holds the arguments which read on where the part ends. Read a whole paper this way only when the task needs all of it.
                                     - Usually, you read the web version of a paper, which has sections but no pages. When the user gives you the address of a PDF file, or asks for the pages of the paper, pass the address of its PDF file as `id`.
                                     - `text_from` tells in which form you read the paper. Never tell the user that you read the PDF file when it names the web version.
                                     - Tell the user where a statement stands: the section, or the page of a PDF file. The lines only serve you to go on reading, so never name them.
@@ -64,7 +66,7 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
         Function = new()
         {
             Name = ToolSelectionRules.READ_PAPER_TOOL_ID,
-            DescriptionForLLM = "Read the full text of a scientific paper, by the ID which search_literature returned or by its web address at arXiv, also by that of its PDF file. Returns a part of the text with its formulas, the outline of the paper, its license, and where to read on, or finds phrases in the paper.",
+            DescriptionForLLM = "Read the full text of a scientific paper, by the ID which search_literature returned or by its web address at arXiv, also by that of its PDF file. Returns the outline of the paper and the beginning of its text, a single section, or a range of pages, with the formulas, the license, and where to read on, or finds phrases in the paper.",
             Parameters = ReadPaperArguments.BuildSchema(),
         },
     };
@@ -135,7 +137,7 @@ internal sealed class ReadPaperTool(ScholarlyDatabases databases, PaperLibrary l
             throw new ToolExecutionBlockedException(NoRoomMessage());
 
         var documents = await ReadWebPageTool.ReadStoredDocumentSettingsAsync(toolSettingsService);
-        logger.LogInformation("Starting to read a paper. ToolCallId={ToolCallId}, Database={Database}, DocumentAccess={DocumentAccess}, WantsDocument={WantsDocument}, StartsAtTheBeginning={StartsAtTheBeginning}, PhraseCount={PhraseCount}", context.ToolCallId, request.Paper.Provider.Name, documents.Access, request.Paper.WantsDocument, request.StartsAtTheBeginning, request.Phrases.Count);
+        logger.LogInformation("Starting to read a paper. ToolCallId={ToolCallId}, Database={Database}, DocumentAccess={DocumentAccess}, WantsDocument={WantsDocument}, StartsAtTheBeginning={StartsAtTheBeginning}, HasEnd={HasEnd}, PhraseCount={PhraseCount}", context.ToolCallId, request.Paper.Provider.Name, documents.Access, request.Paper.WantsDocument, request.StartsAtTheBeginning, request.Part.To is not null, request.Phrases.Count);
 
         var paper = await library.LoadAsync(request.Paper, documents, context.ReportProgress, token) ?? throw new ArgumentException($"{request.Paper.Provider.Name} has no paper with the ID '{request.Paper.Id}'.");
         return await this.reading.ReadAsync(context, request, paper, room, token) ?? throw new ToolExecutionBlockedException(NoRoomMessage());

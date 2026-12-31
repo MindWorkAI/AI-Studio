@@ -53,8 +53,7 @@ internal sealed class PaperOutline(IReadOnlyList<FileOutlineEntry> entries, File
     /// Writes the outline into the result of a tool.
     /// </summary>
     /// <remarks>
-    /// The place of each entry is named as the argument which starts reading there, so the model passes it on as it is. Where
-    /// an entry ends stays out, since the tool takes no end.
+    /// The places of each entry are named as the arguments which read it, so the model passes them on as they are.
     /// </remarks>
     /// <param name="description">The result.</param>
     public void AddTo(JsonObject description)
@@ -104,13 +103,42 @@ internal sealed class PaperOutline(IReadOnlyList<FileOutlineEntry> entries, File
         return entriesUpToPlace.LastOrDefault(entry => entry.Level < this.topLevel + MAX_LEVELS) ?? entriesUpToPlace.LastOrDefault();
     }
 
-    private List<JsonObject> EntriesOf(int levels) => [..entries.Where(entry => entry.Level < this.topLevel + levels).Select(this.DescribeEntry)];
-
-    private JsonObject DescribeEntry(FileOutlineEntry entry)
+    private List<JsonObject> EntriesOf(int levels)
     {
-        var description = FileOutlineJson.DescribeEntry(entry, unit);
-        description.Remove(FilePartArguments.TO_ARGUMENT);
-        return description;
+        var descriptions = new List<JsonObject>();
+        for (var index = 0; index < entries.Count; index++)
+        {
+            if (entries[index].Level >= this.topLevel + levels)
+                continue;
+
+            var description = FileOutlineJson.DescribeEntry(entries[index], unit);
+            if (this.FindEnd(index) is { } end)
+                description[FilePartArguments.TO_ARGUMENT] = end;
+
+            descriptions.Add(description);
+        }
+
+        return descriptions;
+    }
+
+    /// <summary>
+    /// Finds the last line or page of a section with everything below it, or returns null when no other section follows.
+    /// </summary>
+    /// <remarks>
+    /// A heading tells only where its section starts, so the section ends where the next one of its level, or of a higher one,
+    /// starts. That one may start in the middle of a page, which then belongs to both.
+    /// </remarks>
+    private int? FindEnd(int index)
+    {
+        var entry = entries[index];
+        for (var nextIndex = index + 1; nextIndex < entries.Count; nextIndex++)
+        {
+            // The bookmarks of a PDF file may lead anywhere, also back:
+            if (entries[nextIndex] is { FirstUnit: { } next } nextEntry && nextEntry.Level <= entry.Level && next >= entry.FirstUnit)
+                return unit is FileReadUnit.PAGE ? next : Math.Max(next - 1, entry.FirstUnit.Value);
+        }
+
+        return null;
     }
 
     private static bool Fits(List<JsonObject> shownEntries) => shownEntries.Count <= MAX_ENTRIES && shownEntries.Sum(entry => entry.ToJsonString().Length) <= MAX_CHARACTERS;

@@ -24,17 +24,24 @@ public sealed class PaperOutlineTests
     ], FileReadUnit.LINE, false);
 
     [Test]
-    public void TheOutlineNamesWhereEachSectionStarts()
+    public void TheOutlineNamesWhereEachSectionStartsAndEnds()
     {
         var outline = DescriptionOf(PAPER)["outline"]!.AsArray();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(outline.Select(TitleOf), Is.EqualTo(new[] { "1 Introduction", "2 Method", "2.1 Größen", "2.1.1 Annahmen", "3 Results" }), "Three levels are enough to find a section.");
-            Assert.That(outline[2]!["from"]!.GetValue<int>(), Is.EqualTo(22));
-            Assert.That(outline[2]!["to"], Is.Null, "The tool takes no end.");
+            Assert.That(outline.Select(RangeOf), Is.EqualTo(new[] { "5-19", "20-59", "22-59", "30-59", "60-" }), "A section holds what is below it, and nothing follows the last one.");
             Assert.That(DescriptionOf(PAPER)["outline_has_more"], Is.Null);
         }
+    }
+
+    [Test]
+    public void ThePageOnWhichTheNextSectionStartsBelongsToBoth()
+    {
+        var bookmarks = new PaperOutline([EntryOf("1 Introduction", 1, 1), EntryOf("1.1 Größen", 2, 1), EntryOf("Figure 1", 1, null), EntryOf("2 Method", 1, 3), EntryOf("Cover", 1, 1), EntryOf("3 Results", 1, 3), EntryOf("4 Limits", 1, 8)], FileReadUnit.PAGE, false);
+
+        Assert.That(DescriptionOf(bookmarks)["outline"]!.AsArray().Select(RangeOf), Is.EqualTo(new[] { "1-3", "1-3", "-", "3-3", "1-3", "3-8", "8-" }), "A bookmark may lead nowhere, or back.");
     }
 
     [Test]
@@ -99,5 +106,7 @@ public sealed class PaperOutlineTests
 
     private static string TitleOf(JsonNode? entry) => entry!["title"]!.GetValue<string>();
 
-    private static FileOutlineEntry EntryOf(string title, int level, int from) => new() { Title = title, Level = level, FirstUnit = from, LastUnit = from + 1 };
+    private static string RangeOf(JsonNode? entry) => $"{entry!["from"]}-{entry["to"]}";
+
+    private static FileOutlineEntry EntryOf(string title, int level, int? from) => new() { Title = title, Level = level, FirstUnit = from };
 }
