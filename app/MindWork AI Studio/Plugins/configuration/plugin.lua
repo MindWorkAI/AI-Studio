@@ -2506,8 +2506,10 @@ CONFIG["SETTINGS"] = {}
 -- papers, and Read Paper, read_paper, reads the full text of a paper. The databases receive the
 -- words of each search and the IP address of the computer, or of your organization. They allow only
 -- few requests: when many of your users share one IP address, a database may refuse requests for a
--- while. AI Studio keeps the papers it loaded in the folder scholarlyCache of the data directory,
--- each one for seven days and at most 512 MB in all.
+-- while. AI Studio keeps the papers it loaded in the folder scholarlyCache of the data directory, with
+-- a folder for each database. It removes a paper which nobody used for 30 days, and all papers together
+-- take up at most 2 GB. Papers are never attached to a chat. While a chat offers Read Paper, Read Web
+-- Page does not load the papers of these databases.
 -- The tools are part of a preview feature: enable PRE_SCIENTIFIC_LITERATURE_2027 through
 -- DataApp.EnabledPreviewFeatures, see above.
 -- Requires AI Studio v26.12.2 or newer; older versions ignore these fields.
@@ -2517,15 +2519,6 @@ CONFIG["SETTINGS"] = {}
 --                  cannot be used. A misspelled value keeps the tools from running.
 --   maxResults     How many publications a search returns at most, as an integer string from 1 to
 --                  20. Default: 10. A value outside of this range keeps the tools from running.
---   attachPapers   Whether AI Studio attaches a paper which read_paper reads to the chat, in a chat
---                  only, not in an assistant. When the whole text fits the room left in the context
---                  window of the model, the AI gets all of it at once, and later requests send it
---                  along, as with read_web_page.attachDocuments. The chat folder keeps a copy of the
---                  file. Allowed values are:
---                    OFF -> the AI reads papers part by part, for the current answer only. This is
---                           the default.
---                    ON  -> papers which fit are attached.
---                  A misspelled value keeps the tools from running.
 --
 -- CONFIG["SETTINGS"]["DataTools.LockedToolSettings"] = {
 --     ["web_search.searxng.baseUrl"] = "https://searxng.example.org/",
@@ -2541,8 +2534,7 @@ CONFIG["SETTINGS"] = {}
 --     ["files.searchScope"] = "CHAT_FOLDERS_ONLY",
 --     ["files.exclusions"] = "*finances*/; *salary*; *.kdbx",
 --     ["files.outboundDataRestriction"] = "ONLY_LINKS_FROM_CHAT",
---     ["files.maxFileMegabytes"] = "20",
---     ["scientific_literature.attachPapers"] = "OFF"
+--     ["files.maxFileMegabytes"] = "20"
 -- }
 --
 -- CONFIG["SETTINGS"]["DataTools.DefaultToolSettings"] = {
