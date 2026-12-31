@@ -1,5 +1,4 @@
 using AIStudio.Tools.FileWriting;
-using AIStudio.Tools.OpenXml;
 using AIStudio.Tools.Tables;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
@@ -13,8 +12,6 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWritin
 /// </remarks>
 internal static class Workbooks
 {
-    private const int BUFFER_SIZE = 64 * 1024;
-
     /// <summary>
     /// Checks that an Excel file can hold a table as it is.
     /// </summary>
@@ -67,29 +64,6 @@ internal static class Workbooks
     /// <param name="logger">Where the errors of the system go.</param>
     /// <param name="token">The cancellation token of the call.</param>
     /// <exception cref="ToolExecutionBlockedException">The file was not written.</exception>
-    public static async Task<FileWriteOutcome> WriteAsync(ComputedTable table, FileWriteMode mode, string sheetName, FileWriteTarget target, string description, FileWritingAccess access, ToolApprovalRequirement confirmedRequirement, ILogger logger, CancellationToken token)
-    {
-        // How large the file becomes shows only once it is complete, so it comes about elsewhere first:
-        using var document = StagedDocument.Create(Path.GetExtension(target.PhysicalPath), logger);
-        try
-        {
-            await Task.Run(() =>
-            {
-                using var file = new FileStream(document.FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, BUFFER_SIZE);
-                WorkbookWriter.Write(file, table, sheetName, description, DateTime.UtcNow, token);
-            }, token);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // The message of the system would tell the model a full path:
-            logger.LogError(exception, "Could not create the table '{FilePath}' for the AI.", target.PhysicalPath);
-            throw FileWritingRefusals.TableNotCreated(target);
-        }
-
-        return await FileWriter.WriteAsync(access, target, mode, confirmedRequirement, new FileInfo(document.FilePath).Length, async (_, stream, writeToken) =>
-        {
-            await using var file = new FileStream(document.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read, BUFFER_SIZE, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await file.CopyToAsync(stream, BUFFER_SIZE, writeToken);
-        }, logger, token);
-    }
+    public static Task<FileWriteOutcome> WriteAsync(ComputedTable table, FileWriteMode mode, string sheetName, FileWriteTarget target, string description, FileWritingAccess access, ToolApprovalRequirement confirmedRequirement, ILogger logger, CancellationToken token) =>
+        StagedTables.WriteAsync(stream => WorkbookWriter.Write(stream, table, sheetName, description, DateTime.UtcNow, token), mode, target, access, confirmedRequirement, logger, token);
 }

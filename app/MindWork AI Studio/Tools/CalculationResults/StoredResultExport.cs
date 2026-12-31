@@ -16,21 +16,7 @@ namespace AIStudio.Tools.CalculationResults;
 /// </remarks>
 internal static class StoredResultExport
 {
-    private const string DEFAULT_NAME_OF_DECIMALS = "Decimal numbers";
-
-    private const string DEFAULT_NAME_OF_EXACT_VALUES = "Exact values";
-
-    /// <summary>
-    /// How many characters of a CSV file come together before they go into the file.
-    /// </summary>
-    private const int BLOCK_CHARACTERS = 65_536;
-
     private const int FILE_BUFFER_SIZE = 131_072;
-
-    /// <summary>
-    /// How many rows tell how wide the columns of an Excel file have to be. The rows of a large result take a while to read.
-    /// </summary>
-    private const int MEASURED_ROWS = 1_000;
 
     private static readonly ILogger LOGGER = Program.LOGGER_FACTORY.CreateLogger(nameof(StoredResultExport));
 
@@ -102,7 +88,7 @@ internal static class StoredResultExport
     }
 
     /// <summary>
-    /// Writes a result into a file.
+    /// Writes a result into a file, see StoredResultWriter.
     /// </summary>
     /// <remarks>
     /// The complete file comes about in the temporary folder of AI Studio first, see StagedDocument. It waits for the disk
@@ -126,39 +112,12 @@ internal static class StoredResultExport
         await using (var stream = new FileStream(stagedFile.FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, FILE_BUFFER_SIZE))
         {
             if (format is FileExportFormat.MICROSOFT_EXCEL)
-                WorkbookWriter.Write(stream, SheetsOf(content, targetPath), string.Empty, DateTime.UtcNow, token);
+                StoredResultWriter.WriteWorkbook(stream, StoredResultWriter.SheetsOf(content, targetPath), token);
             else
-            {
-                await using var writer = new StreamWriter(stream, format.FileEncoding);
-                TableTextFormat.ForNewFile(isTabSeparated: false, ietfTag).WriteFile(writer, new StoredResultRows(content, isExact: false, forWorkbook: false), BLOCK_CHARACTERS, token);
-            }
+                StoredResultWriter.WriteText(stream, content, TableTextFormat.ForNewFile(isTabSeparated: false, ietfTag), format.FileEncoding, token);
         }
 
         await stagedFile.WriteIntoAsync(targetPath, token);
         return true;
-    }
-
-    /// <summary>
-    /// The sheets of an Excel file: the decimals, which a spreadsheet computes with, and the exact values, when there are both.
-    /// </summary>
-    private static IReadOnlyList<WorkbookSheet> SheetsOf(StoredResultContent content, string targetPath)
-    {
-        var decimals = new StoredResultRows(content, isExact: false, forWorkbook: true);
-        if (!content.HasBothForms)
-            return [new(WorkbookSheetName.OfFile(targetPath), decimals) { MeasuredRowCount = MEASURED_ROWS }];
-
-        var nameOfDecimals = TB("Decimal numbers");
-        var nameOfExactValues = TB("Exact values");
-        if (!WorkbookSheetName.IsValid(nameOfDecimals) || !WorkbookSheetName.IsValid(nameOfExactValues) || nameOfDecimals.Equals(nameOfExactValues, StringComparison.OrdinalIgnoreCase))
-        {
-            nameOfDecimals = DEFAULT_NAME_OF_DECIMALS;
-            nameOfExactValues = DEFAULT_NAME_OF_EXACT_VALUES;
-        }
-
-        return
-        [
-            new(nameOfDecimals, decimals) { MeasuredRowCount = MEASURED_ROWS },
-            new(nameOfExactValues, new StoredResultRows(content, isExact: true, forWorkbook: true)) { MeasuredRowCount = MEASURED_ROWS },
-        ];
     }
 }
