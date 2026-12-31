@@ -2,6 +2,7 @@ using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.PluginSystem;
+using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
@@ -217,19 +218,47 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         var byDefault = await registry.GetCatalogAsync(registry.GetAllDefinitions());
         registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, ConfidenceLevel.HIGH);
         var raised = await registry.GetCatalogAsync(registry.GetAllDefinitions());
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, ConfidenceLevel.VERY_LOW);
+        var restored = await registry.GetCatalogAsync(registry.GetAllDefinitions());
+        registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, ConfidenceLevel.HIGH);
 
         var reason = await registry.GetOfferBlockReasonAsync(ToolSelectionRules.MOVE_MAILS_TOOL_ID, LessTrustedProvider(), AIStudio.Tools.Components.CHAT);
         var counted = registry.FilterToolIdsForProvider(LessTrustedProvider(), [ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID], OutboundDataRestriction.UNRESTRICTED);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(byDefault.Select(item => item.MinimumProviderConfidence).Distinct().Count(), Is.EqualTo(1));
+            Assert.That(byDefault.Select(item => item.PerSourceConfidence?.Name), Is.EqualTo(new[] { "Per mailbox", "Per mailbox" }));
+            Assert.That(byDefault.Select(item => item.IsConfidenceSetPerSource), Is.All.True, "As long as nobody chose a level, each mailbox decides for both.");
             Assert.That(raised.Select(item => item.MinimumProviderConfidence), Is.All.EqualTo(ConfidenceLevel.HIGH), "The settings show the level which applies for both.");
+            Assert.That(raised.Select(item => item.IsConfidenceSetPerSource), Is.All.False);
+            Assert.That(restored.Select(item => item.IsConfidenceSetPerSource), Is.All.True);
             Assert.That(raised.Single(item => item.Id is ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID).ConfidenceTakenOverFrom, Is.EqualTo("Mailboxes"), "The settings lock the level and say where it comes from.");
             Assert.That(raised.Single(item => item.Id is ToolSelectionRules.MAILBOXES_COLLECTION_ID).ConfidenceTakenOverFrom, Is.Null);
             Assert.That(registry.GetMinimumProviderConfidence(ToolSelectionRules.MARK_MAILS_TOOL_ID), Is.EqualTo(ConfidenceLevel.HIGH));
             Assert.That(reason, Is.EqualTo(ToolOfferBlockReason.PROVIDER_CONFIDENCE_TOO_LOW), "A provider which may not read the mails could still move all mails which meet a condition.");
             Assert.That(counted, Is.Empty);
+        }
+    }
+
+    [TestCase(ConfidenceLevel.HIGH, ConfidenceLevel.LOW, ConfidenceLevel.HIGH)]
+    [TestCase(ConfidenceLevel.LOW, ConfidenceLevel.HIGH, ConfidenceLevel.HIGH)]
+    [TestCase(ConfidenceLevel.MEDIUM, null, ConfidenceLevel.MEDIUM)]
+    public void TheHigherLevelOfTheMailboxAndTheToolsCounts(ConfidenceLevel mailboxLevel, ConfidenceLevel? toolLevel, ConfidenceLevel expectedLevel)
+    {
+        var registry = this.CreateMailboxRegistry();
+        if (toolLevel is { } level)
+            registry.SetMinimumProviderConfidence(ToolSelectionRules.MAILBOXES_COLLECTION_ID, level);
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var toolId in new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.MOVE_MAILS_TOOL_ID })
+            {
+                var admittedLevels = Enum.GetValues<ConfidenceLevel>()
+                    .Where(providerLevel => ToolSelectionRules.IsProviderConfidenceAllowed(providerLevel, registry.GetMinimumProviderConfidence(toolId)))
+                    .Where(providerLevel => MailboxRetrievalService.IsReadable(mailboxLevel, providerLevel, ConfidenceLevel.HIGH));
+
+                Assert.That(admittedLevels.Min(), Is.EqualTo(expectedLevel), "A level chosen for the tools never replaces that of a mailbox.");
+            }
         }
     }
 
@@ -340,7 +369,8 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         {
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.MAILBOXES_COLLECTION_ID));
             Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID }));
-            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "The level the default scheme gives every cloud provider, so a scheme which trusts a provider less keeps the mails from it, whatever level a mailbox asks for.");
+            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW), "Each mailbox asks for its own level, and none may ask for less.");
+            Assert.That(new MailboxToolCollection().GetPerSourceConfidence().Name, Is.EqualTo("Per mailbox"), "The tool settings name the mailboxes rather than a level which says nothing about who reads them.");
         }
     }
 
@@ -449,19 +479,22 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
     [Test]
     public async Task TheLevelsOfTheSourcesShowUntilSomebodyRaisesTheMinimum()
     {
-        var registry = this.CreateRegistry(new TestTool(Definition(minimumConfidence: ConfidenceLevel.VERY_LOW)) { PerSourceConfidence = new("Per source", "Each source sets its own level.") });
+        var registry = this.CreateRegistry(
+            [new TestCollection(COLLECTION_ID, ConfidenceLevel.VERY_LOW, SEARCH_TOOL_ID, READ_TOOL_ID) { PerSourceConfidence = new("Per source", "Each source sets its own level.") }],
+            new TestTool(Definition(SEARCH_TOOL_ID)),
+            new TestTool(Definition(READ_TOOL_ID)));
 
         var byDefault = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
-        registry.SetMinimumProviderConfidence(TOOL_ID, ConfidenceLevel.MEDIUM);
+        registry.SetMinimumProviderConfidence(COLLECTION_ID, ConfidenceLevel.MEDIUM);
         var raised = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
-        registry.SetMinimumProviderConfidence(TOOL_ID, ConfidenceLevel.VERY_LOW);
+        registry.SetMinimumProviderConfidence(COLLECTION_ID, ConfidenceLevel.VERY_LOW);
         var restored = (await registry.GetCatalogAsync(registry.GetAllDefinitions())).Single();
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(byDefault.PerSourceConfidence?.Name, Is.EqualTo("Per source"));
             Assert.That(byDefault.DefaultMinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.VERY_LOW));
-            Assert.That(byDefault.IsConfidenceSetPerSource, Is.True, "Below the levels of the sources, the minimum of the tool says nothing about who reads the content.");
+            Assert.That(byDefault.IsConfidenceSetPerSource, Is.True, "Below the levels of the sources, the minimum of the collection says nothing about who reads the content.");
             Assert.That(raised.IsConfidenceSetPerSource, Is.False, "A raised minimum applies to every source, so the settings show it as a level.");
             Assert.That(raised.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM));
             Assert.That(restored.IsConfidenceSetPerSource, Is.True, "Choosing the default again removes the override.");

@@ -1005,6 +1005,7 @@ public sealed class ToolRegistry
 
         var firstTool = tools[0];
         var confidenceCollectionId = GetConfidenceCollectionId(snapshot, collectionId);
+        var confidenceCollection = snapshot.CollectionsById.GetValueOrDefault(confidenceCollectionId)?.Collection;
         return new()
         {
             Id = collectionId,
@@ -1017,8 +1018,8 @@ public sealed class ToolRegistry
             SwitchOffReason = this.GetSwitchOffReason(snapshot, collectionId),
             MinimumProviderConfidence = this.GetMinimumProviderConfidenceResolution(snapshot, collectionId).ConfidenceLevel,
             DefaultMinimumProviderConfidence = snapshot.GetDefaultMinimumProviderConfidence(confidenceCollectionId),
-            ConfidenceTakenOverFrom = confidenceCollectionId == collectionId ? null : snapshot.CollectionsById.GetValueOrDefault(confidenceCollectionId)?.Collection.GetDisplayName() ?? confidenceCollectionId,
-            PerSourceConfidence = declaredCollection is null ? firstTool.Implementation.GetPerSourceConfidence() : null,
+            ConfidenceTakenOverFrom = confidenceCollectionId == collectionId ? null : confidenceCollection?.GetDisplayName() ?? confidenceCollectionId,
+            PerSourceConfidence = confidenceCollection is not null ? confidenceCollection.GetPerSourceConfidence() : firstTool.Implementation.GetPerSourceConfidence(),
             ApprovalNeed = this.ResolveApprovalNeed(snapshot, collectionId, this.settingsManager.ConfigurationData.Tools.UserToolApprovalByToolId),
             MayRequireApproval = tools.Any(tool => ToolApprovalRules.MayRequireApproval(approvalPolicy, tool.Definition.Id, tool.Implementation)),
             AsksInEveryMode = tools.Any(tool => ToolApprovalRules.AsksInEveryMode(tool.Implementation)),

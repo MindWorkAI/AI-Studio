@@ -179,13 +179,6 @@ public abstract class ToolRegistryTestBase
         public string GetDisplayName() => definition.Id;
 
         /// <summary>
-        /// Whether each source of the content sets its own level; when left out, no, as for most tools.
-        /// </summary>
-        public PerSourceConfidence? PerSourceConfidence { get; init; }
-
-        public PerSourceConfidence? GetPerSourceConfidence() => this.PerSourceConfidence;
-
-        /// <summary>
         /// The defaults of the settings fields, by field name; when left out, none, as for a tool which names no default.
         /// </summary>
         public IReadOnlyDictionary<string, string> SettingsFieldDefaults { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -265,6 +258,11 @@ public abstract class ToolRegistryTestBase
         /// </summary>
         public string SystemPromptInstructions { get; init; } = string.Empty;
 
+        /// <summary>
+        /// Whether each source sets its own level; when left out, no, as for most collections.
+        /// </summary>
+        public PerSourceConfidence? PerSourceConfidence { get; init; }
+
         public ToolCollectionDefinition GetDefinition() => new()
         {
             Id = id,
@@ -278,5 +276,7 @@ public abstract class ToolRegistryTestBase
         public string GetDisplayName() => id;
 
         public string GetDescription() => id;
+
+        public PerSourceConfidence? GetPerSourceConfidence() => this.PerSourceConfidence;
     }
 }

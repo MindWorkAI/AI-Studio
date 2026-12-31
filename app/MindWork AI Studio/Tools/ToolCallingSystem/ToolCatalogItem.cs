@@ -71,7 +71,7 @@ public sealed class ToolCatalogItem
     public string? ConfidenceTakenOverFrom { get; init; }
 
     /// <summary>
-    /// Whether each source of the content sets the provider confidence it needs, see IToolImplementation.GetPerSourceConfidence.
+    /// Whether each source of the content sets the provider confidence it needs, see IToolCollection.GetPerSourceConfidence.
     /// </summary>
     public PerSourceConfidence? PerSourceConfidence { get; init; }
 

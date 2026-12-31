@@ -837,8 +837,8 @@ description for the LLM: Mark mails in the mailboxes of the user as read, unread
 tools: mark_mails, move_mails
 configured: False, missing=[], message=To use this tool, add a mailbox to your data sources first.
 switch-off reason: NONE
-minimum provider confidence: MEDIUM
-per-source confidence: none, shown instead of the minimum: False
+minimum provider confidence: VERY_LOW
+per-source confidence: Per mailbox, shown instead of the minimum: True
 approval need: NOT_REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: True
 
 ### render_chart
@@ -909,8 +909,8 @@ description for the LLM: Search, read, and count the mails in the mailboxes of t
 tools: search_mails, read_mail, count_mails
 configured: False, missing=[], message=To use this tool, add a mailbox to your data sources first.
 switch-off reason: NONE
-minimum provider confidence: MEDIUM
-per-source confidence: none, shown instead of the minimum: False
+minimum provider confidence: VERY_LOW
+per-source confidence: Per mailbox, shown instead of the minimum: True
 approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks in every mode: False
 
 ### mathematics

@@ -17,4 +17,13 @@ public interface IToolCollection
     public string GetDisplayName();
 
     public string GetDescription();
+
+    /// <summary>
+    /// Whether each source of the content of this collection sets the provider confidence it needs, as each mailbox does.
+    /// </summary>
+    /// <remarks>
+    /// The collection answers for all of its tools; what its tools say about it counts no more, as with the name.
+    /// </remarks>
+    /// <returns>The name and an explanation for the tool settings, or null when the minimum of the collection is all there is.</returns>
+    public PerSourceConfidence? GetPerSourceConfidence() => null;
 }

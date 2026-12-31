@@ -10,7 +10,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 /// All three see the same mails, so they need the same trust, and searching without reading or
 /// counting would only get in the way. Each mailbox states the confidence it needs, and only a
 /// provider which meets it may read the mailbox, see MailboxRetrievalService.GetReadableMailboxes.
-/// The minimum of the collection applies to all mailboxes in addition.
+/// A provider below the lowest level a mailbox may ask for cannot read any mailbox, which is why
+/// the collection asks for that level.
 /// </remarks>
 public sealed class MailboxToolCollection : IToolCollection
 {
@@ -22,13 +23,7 @@ public sealed class MailboxToolCollection : IToolCollection
     {
         Id = ToolSelectionRules.MAILBOXES_COLLECTION_ID,
         ToolIds = [ToolSelectionRules.SEARCH_MAILS_TOOL_ID, ToolSelectionRules.READ_MAIL_TOOL_ID, ToolSelectionRules.COUNT_MAILS_TOOL_ID],
-
-        //
-        // Mails are highly confidential, and a mailbox whose own level was chosen too low should not be all that
-        // protects them. Hence the level which the default scheme gives every cloud provider, as for the files of the
-        // user, see FilesToolCollection: a scheme which trusts a provider less keeps all mailboxes from it.
-        //
-        MinimumProviderConfidence = ConfidenceLevel.MEDIUM,
+        MinimumProviderConfidence = ConfidenceLevel.VERY_LOW,
         DescriptionForLLM = "Search, read, and count the mails in the mailboxes of the user, including their attachments. These tools only read: they work with a local index of the mailboxes, and change nothing in them.",
     };
 
@@ -37,4 +32,9 @@ public sealed class MailboxToolCollection : IToolCollection
     public string GetDisplayName() => TB("Mailboxes");
 
     public string GetDescription() => TA("Lets the AI search, read, and count the mails in your mailboxes, including their attachments.");
+
+    // The level of the collection is only the lowest a mailbox may ask for, see the remarks above:
+    public PerSourceConfidence GetPerSourceConfidence() => new(
+        TB("Per mailbox"),
+        TB("Each mailbox sets in its settings which confidence level the provider of the chat and the embedding provider need to read it. Without a level, nobody reads it. A level chosen here applies to all mailboxes in addition; the higher one counts."));
 }

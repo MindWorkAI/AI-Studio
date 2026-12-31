@@ -2153,13 +2153,13 @@ CONFIG["SETTINGS"] = {}
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
 -- semantic_search = NONE, ask_about_attached_image = NONE, create_table = MEDIUM,
--- mailboxes = MEDIUM, mathematics = NONE, files = MEDIUM, create_files = MEDIUM,
+-- mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM, create_files = MEDIUM,
 -- scientific_literature = VERY_LOW
--- mailboxes offers a provider only the mailboxes whose own confidence level it meets. The minimum
--- applies to all mailboxes in addition. Its default is MEDIUM for the same reason as that of files,
--- see below. mailbox_changes always takes over the minimum of mailboxes, so an entry of its own has
--- no effect. To keep the AI from changing mailboxes which it may read, name mailbox_changes in
--- DataTools.DisabledToolIds, see above.
+-- mailboxes offers a provider only the mailboxes whose own confidence level it meets, so its default
+-- is only the lowest level a mailbox may ask for. A minimum set here applies to all mailboxes in
+-- addition, and the higher of the two levels counts. mailbox_changes always takes over the minimum
+-- of mailboxes, so an entry of its own has no effect. To keep the AI from changing mailboxes which
+-- it may read, name mailbox_changes in DataTools.DisabledToolIds, see above.
 -- files shows the model the names of the user's files, which can tell a lot, e.g., about
 -- customers or projects. Its default is MEDIUM, the level the default confidence scheme gives
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
@@ -2181,7 +2181,7 @@ CONFIG["SETTINGS"] = {}
 --     ["semantic_search"] = "NONE",
 --     ["ask_about_attached_image"] = "NONE",
 --     ["create_table"] = "MEDIUM",
---     ["mailboxes"] = "MEDIUM",
+--     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
 --     ["files"] = "MEDIUM",
 --     ["create_files"] = "MEDIUM",

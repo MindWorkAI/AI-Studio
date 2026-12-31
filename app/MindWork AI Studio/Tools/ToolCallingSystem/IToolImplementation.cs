@@ -268,8 +268,8 @@ public interface IToolImplementation
     /// </summary>
     /// <remarks>
     /// Then the minimum of the tool is only a floor below those levels, and the tool settings show the name instead of
-    /// it, see PerSourceConfidence. Counts only for a tool outside a declared collection, since such a collection
-    /// always shows its own minimum.
+    /// it, see PerSourceConfidence. A tool in a declared collection leaves this to the collection, see
+    /// IToolCollection.GetPerSourceConfidence.
     /// </remarks>
     /// <returns>The name and an explanation for the tool settings, or null when the minimum of the tool is all there is.</returns>
     public PerSourceConfidence? GetPerSourceConfidence() => null;
