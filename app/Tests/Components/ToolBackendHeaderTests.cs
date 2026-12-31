@@ -5,6 +5,7 @@ using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 
 using MudBlazor;
 using MudBlazor.Extensions;
@@ -244,15 +245,19 @@ public sealed class ToolBackendHeaderTests
         };
 
         Task? test = null;
-        await this.RenderAsync([], () =>
+        var text = TextOf(await this.renderer.RenderAsync<ClosableDialog>(this.CompleteParameters([]), () =>
         {
             test = this.PressTestAsync();
-            this.renderer.Find<ToolBackendHeader>().Single().Dispose();
+            this.renderer.Find<ClosableDialog>().Single().Close();
             return Task.CompletedTask;
-        });
+        }));
 
         await test!.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.That(test.IsCompletedSuccessfully, Is.True, "Nobody is told about a test which nobody waits for.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(text, Is.Empty, "The header is gone.");
+            Assert.That(test.IsCompletedSuccessfully, Is.True, "Nobody is told about a test which nobody waits for.");
+        }
     }
 
     private static ToolBackendTestResult ResultOf(ToolBackendCheckOutcome search, ToolBackendCheckOutcome fullTexts) => ToolBackendTestResult.Of(
@@ -274,7 +279,12 @@ public sealed class ToolBackendHeaderTests
 
     private Task<string> RenderAsync(Dictionary<string, object?> parameters) => this.RenderAsync(parameters, () => Task.CompletedTask);
 
-    private Task<string> RenderAsync(Dictionary<string, object?> parameters, Func<Task> useAsync)
+    private Task<string> RenderAsync(Dictionary<string, object?> parameters, Func<Task> useAsync) => this.renderer.RenderAsync<ToolBackendHeader>(this.CompleteParameters(parameters), useAsync);
+
+    /// <summary>
+    /// Adds the service and its texts to the parameters of the header, which are the same for every test.
+    /// </summary>
+    private Dictionary<string, object?> CompleteParameters(Dictionary<string, object?> parameters)
     {
         parameters[nameof(ToolBackendHeader.Backend)] = new ToolBackend("PaperBase", "paperbase.enabled", "ON", "OFF", value => value is not "OFF", (settingsValues, reportProgress, token) =>
         {
@@ -284,6 +294,39 @@ public sealed class ToolBackendHeaderTests
         parameters[nameof(ToolBackendHeader.Description)] = "What the database learns.";
         parameters[nameof(ToolBackendHeader.Links)] = new List<ToolSettingsGroupLink> { new("Terms", "https://paperbase.example.org/terms") };
         parameters[nameof(ToolBackendHeader.Options)] = new List<ToolSettingsOption> { new("OFF", OFF_LABEL), new("ON", ON_LABEL) };
-        return this.renderer.RenderAsync<ToolBackendHeader>(parameters, useAsync);
+        return parameters;
+    }
+
+    /// <summary>
+    /// Shows the header until the user closes the dialog. Blazor then disposes the header, once, as in the app.
+    /// </summary>
+    private sealed class ClosableDialog : ComponentBase
+    {
+        private bool isClosed;
+
+        /// <summary>
+        /// The parameters of the header.
+        /// </summary>
+        [Parameter(CaptureUnmatchedValues = true)]
+        public Dictionary<string, object> HeaderParameters { get; set; } = [];
+
+        /// <summary>
+        /// Closes the dialog.
+        /// </summary>
+        public void Close()
+        {
+            this.isClosed = true;
+            this.StateHasChanged();
+        }
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            if (this.isClosed)
+                return;
+
+            builder.OpenComponent<ToolBackendHeader>(0);
+            builder.AddMultipleAttributes(1, this.HeaderParameters);
+            builder.CloseComponent();
+        }
     }
 }
