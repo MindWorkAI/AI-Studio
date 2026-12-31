@@ -71,7 +71,7 @@ internal static class ToolsOfTheApp
             new CreateTableTool(settingsManager, toolSettingsService, new DefaultWriteFolder(null, LinuxPackageType.FLATPAK), null!, null!, null!, NullLogger<CreateTableTool>.Instance),
             new DescribeDocumentTemplateTool(settingsManager, null!, NullLogger<DescribeDocumentTemplateTool>.Instance),
             new SearchLiteratureTool(scholarlyDatabases, settingsManager, null!, NullLogger<SearchLiteratureTool>.Instance),
-            new ReadPaperTool(scholarlyDatabases, null!, settingsManager, toolSettingsService, null!, null!, null!, null!, NullLogger<ReadPaperTool>.Instance),
+            new ReadPaperTool(scholarlyDatabases, null!, settingsManager, toolSettingsService, null!, null!, null!, NullLogger<ReadPaperTool>.Instance),
             new SearchToolsTool(),
         ];
     }

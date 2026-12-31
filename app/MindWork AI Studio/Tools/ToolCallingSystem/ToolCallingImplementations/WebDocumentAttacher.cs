@@ -4,7 +4,7 @@ using AIStudio.Tools.Databases.ProvenanceStore;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
 
 /// <summary>
-/// Keeps a document which Read Web Page or Read Paper read whole in its chat, as an attachment of the question, see ManagedWebDocumentAttachment.
+/// Keeps a document which Read Web Page read whole in its chat, as an attachment of the question, see ManagedWebDocumentAttachment.
 /// </summary>
 /// <remarks>
 /// A document is attached only in a chat, where the next requests send it with the question, and only when its whole

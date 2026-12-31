@@ -32,11 +32,6 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     internal const string MAX_RESULTS_SETTING = "maxResults";
 
     /// <summary>
-    /// The field which holds whether a paper stays attached to the chat, see AttachedPapers.
-    /// </summary>
-    internal const string ATTACH_PAPERS_SETTING = "attachPapers";
-
-    /// <summary>
     /// The most publications a search returns.
     /// </summary>
     /// <remarks>
@@ -56,11 +51,6 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     /// Everybody may ask the databases there are without an account, so they work without any setup.
     /// </summary>
     private const ScholarlyDatabaseUse DEFAULT_USE = ScholarlyDatabaseUse.ON;
-
-    /// <summary>
-    /// A paper is long, and most questions need a part of it. Attached, it takes its room with every message.
-    /// </summary>
-    private const AttachedPapers DEFAULT_ATTACHED_PAPERS = AttachedPapers.OFF;
 
     private readonly IReadOnlyList<IScholarlyBackend> databases = [..backends];
 
@@ -87,32 +77,12 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     public static int ReadMaxResults(IReadOnlyDictionary<string, string> settingsValues) => Math.Min(ToolSettingsValueParser.ReadOptionalPositiveInt(settingsValues, MAX_RESULTS_SETTING) ?? DEFAULT_MAX_RESULTS, MAX_RESULTS);
 
     /// <summary>
-    /// Whether AI Studio attaches a paper to the chat which fits there.
-    /// </summary>
-    /// <remarks>
-    /// A value which nobody knows attaches nothing, and Validate says what is wrong with it.
-    /// </remarks>
-    /// <param name="settingsValues">The settings of the tools.</param>
-    public static bool AttachesPapers(IReadOnlyDictionary<string, string> settingsValues)
-    {
-        var configuredPapers = settingsValues.GetValueOrDefault(ATTACH_PAPERS_SETTING);
-        var attachedPapers = DEFAULT_ATTACHED_PAPERS;
-        if (!string.IsNullOrWhiteSpace(configuredPapers) && !AttachedPapers.TryParseName(configuredPapers, out attachedPapers))
-            attachedPapers = AttachedPapers.OFF;
-
-        return attachedPapers is AttachedPapers.ON;
-    }
-
-    /// <summary>
     /// Adds the shared fields to the settings of a tool.
     /// </summary>
     /// <param name="builder">The settings of the tool, as far as they are built.</param>
     public ToolSettingsSchemaBuilder AddSettings(ToolSettingsSchemaBuilder builder)
     {
-        builder
-            .Optional(MAX_RESULTS_SETTING)
-            .OptionalChoice(ATTACH_PAPERS_SETTING, ToolSettingsOptionSources.ATTACHED_PAPERS);
-
+        builder.Optional(MAX_RESULTS_SETTING);
         foreach (var database in this.databases)
         {
             builder
@@ -140,7 +110,6 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     public string GetLabel(string fieldName) => fieldName switch
     {
         MAX_RESULTS_SETTING => TB("Maximum Results"),
-        ATTACH_PAPERS_SETTING => TB("Attach Papers to the Chat"),
         _ => this.FindByUseSetting(fieldName) is { } database ? string.Format(TB("Use of {0}"), database.Name) : fieldName,
     };
 
@@ -150,7 +119,6 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     public string GetDescription(string fieldName) => fieldName switch
     {
         MAX_RESULTS_SETTING => string.Format(TB("(Optional) How many publications a search returns at most, up to {0}. More publications give the AI more to choose from, but take up more of the context window."), MAX_RESULTS.ToString("N0", I18N.I.Culture)),
-        ATTACH_PAPERS_SETTING => TA("(Optional) Whether AI Studio attaches a paper the AI read to your message in full, as if you had attached the file yourself. You can then ask follow-up questions about it without the paper being loaded again, but it takes up a part of the context window with every message. AI Studio does so only in a chat, and only when it knows the context window of the model and the whole text fits it, up to the share at which AI Studio asks before sending. Otherwise, the AI reads the paper part by part, for the current answer only. The chat keeps a copy of each attached paper in its folder. By default, AI Studio attaches no papers."),
         _ => this.FindByUseSetting(fieldName)?.GetDescription() ?? string.Empty,
     };
 
@@ -160,7 +128,6 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     public string? GetDefaultValue(string fieldName) => fieldName switch
     {
         MAX_RESULTS_SETTING => DEFAULT_MAX_RESULTS.ToString(CultureInfo.InvariantCulture),
-        ATTACH_PAPERS_SETTING => DEFAULT_ATTACHED_PAPERS.ToString(),
         _ => this.FindByUseSetting(fieldName) is null ? null : DEFAULT_USE.ToString(),
     };
 
@@ -170,16 +137,12 @@ internal sealed class ScholarlyDatabases(IEnumerable<IScholarlyBackend> backends
     /// <returns>Why the tools cannot run, or null when they can.</returns>
     public ToolConfigurationState? Validate(IReadOnlyDictionary<string, string> settingsValues)
     {
-        // The dropdowns offer only valid values, but one from an organization's configuration may be misspelled:
-        var unknownOptionMessage = TA("The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values.");
+        // The dropdown offers only valid values, but one from an organization's configuration may be misspelled:
         foreach (var database in this.databases)
         {
-            if (!ToolSettingsValueParser.TryValidateOptionValue(settingsValues, GetUseSetting(database), ToolSettingsOptionSources.SCHOLARLY_DATABASE_USE, unknownOptionMessage, out var useError))
+            if (!ToolSettingsValueParser.TryValidateOptionValue(settingsValues, GetUseSetting(database), ToolSettingsOptionSources.SCHOLARLY_DATABASE_USE, TA("The setting '{0}' holds the value '{1}', which is not one of the available options. Please choose one of the offered values."), out var useError))
                 return new ToolConfigurationState { IsConfigured = false, Message = useError };
         }
-
-        if (!ToolSettingsValueParser.TryValidateOptionValue(settingsValues, ATTACH_PAPERS_SETTING, ToolSettingsOptionSources.ATTACHED_PAPERS, unknownOptionMessage, out var attachedPapersError))
-            return new ToolConfigurationState { IsConfigured = false, Message = attachedPapersError };
 
         if (this.databases.All(database => !IsEnabled(database, settingsValues)))
             return new ToolConfigurationState { IsConfigured = false, Message = TA("All databases of scientific literature are switched off. Please switch on at least one of them.") };

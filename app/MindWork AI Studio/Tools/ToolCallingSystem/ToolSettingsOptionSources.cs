@@ -99,12 +99,7 @@ public static class ToolSettingsOptionSources
     /// </summary>
     public const string SCHOLARLY_DATABASE_USE = "scholarly_database_use";
 
-    /// <summary>
-    /// Whether AI Studio attaches the scientific papers which the AI read to the question of the chat.
-    /// </summary>
-    public const string ATTACHED_PAPERS = "attached_papers";
-
-    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION or DOCUMENT_ACCESS or ATTACHED_DOCUMENTS or FILE_SEARCH_SCOPE or SCHOLARLY_DATABASE_USE or ATTACHED_PAPERS;
+    public static bool IsKnown(string optionSource) => optionSource is COMMON_LANGUAGES or SAFE_SEARCH or WEB_SEARCH_BACKENDS or WEB_SEARCH_BACKEND_STRATEGY or FREE_ADDRESS_CHOICE or OUTBOUND_DATA_RESTRICTION or DOCUMENT_ACCESS or ATTACHED_DOCUMENTS or FILE_SEARCH_SCOPE or SCHOLARLY_DATABASE_USE;
 
     /// <summary>
     /// Resolves one option source to its current values and names.
@@ -169,12 +164,6 @@ public static class ToolSettingsOptionSources
         [
             new(nameof(ScholarlyDatabaseUse.OFF), TB("Off: the AI does not use this database")),
             new(nameof(ScholarlyDatabaseUse.ON), TB("On: the AI uses this database")),
-        ],
-
-        ATTACHED_PAPERS =>
-        [
-            new(nameof(AttachedPapers.OFF), TB("Off: the AI reads papers part by part, for the current answer only")),
-            new(nameof(AttachedPapers.ON), TB("On: papers which fit the context window")),
         ],
 
         _ => [],
