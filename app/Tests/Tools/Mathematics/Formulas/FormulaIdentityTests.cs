@@ -107,6 +107,27 @@ public sealed class FormulaIdentityTests
         AssertEqual(RightOf(AnnuityFormulas.PRESENT_VALUE, new FormulaValues().Set(FinancialVariables.PAYMENT, RightOf(LoanFormulas.PAYMENT))), LOAN);
 
     [Test]
+    public void ThePaymentsOfALoanInAdvanceAreWorthTheLoan()
+    {
+        var number = new FormulaValues().Set(FinancialVariables.PAYMENTS, NUMBER_OF_PERIODS);
+        var payment = new FormulaValues().Set(FinancialVariables.PAYMENTS, NUMBER_OF_PERIODS).Set(FinancialVariables.PAYMENT, RightOf(LoanFormulas.PAYMENT_DUE, number));
+
+        AssertEqual(RightOf(AnnuityFormulas.DUE_PRESENT_VALUE, payment), LOAN);
+    }
+
+    [Test]
+    public void TheFirstPaymentRepaysThePartOfTheLoanWhichWasAgreed()
+    {
+        var payments = MathS.Var(LoanFormulas.PAYMENTS_PER_YEAR.Symbol);
+        var values = new FormulaValues()
+            .Set(LoanFormulas.PAYMENTS_MADE, 1)
+            .Set(FinancialVariables.RATE, MathS.Var(InterestFormulas.NOMINAL_RATE.Symbol) / payments)
+            .Set(FinancialVariables.PAYMENT, RightOf(LoanFormulas.PAYMENT_FROM_INITIAL_REPAYMENT));
+
+        AssertEqual(LOAN - RightOf(LoanFormulas.OUTSTANDING_BALANCE, values), LOAN * MathS.Var(LoanFormulas.INITIAL_REPAYMENT.Symbol) / payments);
+    }
+
+    [Test]
     public void NothingIsLeftAfterTheLastPayment()
     {
         var values = new FormulaValues()
