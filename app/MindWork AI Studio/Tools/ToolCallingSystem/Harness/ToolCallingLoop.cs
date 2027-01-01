@@ -479,6 +479,10 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                             token);
                     }
 
+                    // Before anything keeps the result, so that none of it stays behind in full, see ToolCallingPolicy.ResultOffloader:
+                    if (policy.ResultOffloader is { } offloader && !endsRun && outcome.Trace.Status is ToolInvocationTraceStatus.SUCCESS)
+                        outcome = await offloader.OffloadAsync(outcome, logger, token);
+
                     // The answer keeps saying that the user allowed what the tool sent:
                     outcome.Trace.Approval = approval.Decision;
 

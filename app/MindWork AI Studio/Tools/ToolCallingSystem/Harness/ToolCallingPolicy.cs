@@ -54,6 +54,15 @@ public sealed record ToolCallingPolicy
     public IReadOnlySet<string> EndingToolIds { get; init; } = FrozenSet<string>.Empty;
 
     /// <summary>
+    /// Keeps large tool results out of the context of the model, or null to hand over every result as a whole.
+    /// </summary>
+    /// <remarks>
+    /// Only the result of a successful call is offered to it: the model needs all of a failure to do better, and a tool which
+    /// ends the run brings nothing to read. Only what the model gets counts to the limit of characters.
+    /// </remarks>
+    public IToolResultOffloader? ResultOffloader { get; init; }
+
+    /// <summary>
     /// Asks the caller before each request to the model, or null when nobody has to be asked.
     /// </summary>
     /// <remarks>
