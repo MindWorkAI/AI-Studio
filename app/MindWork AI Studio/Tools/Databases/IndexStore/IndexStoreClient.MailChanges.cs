@@ -1,3 +1,5 @@
+using AIStudio.Tools.Mail;
+
 namespace AIStudio.Tools.Databases.IndexStore;
 
 /// <remarks>
@@ -43,4 +45,18 @@ public abstract partial class IndexStoreClient
     /// <param name="newUids">The UID of each mail in its new folder, by the UID it had in the old one.</param>
     /// <param name="token">The cancellation token.</param>
     public abstract Task MoveMailLocationsAsync(string dataSourceId, string sourceFolderPath, string targetFolderPath, IReadOnlyDictionary<long, long> newUids, CancellationToken token);
+
+    /// <summary>
+    /// Follows a folder which got another name, together with the folders inside it.
+    /// </summary>
+    /// <remarks>
+    /// Where the mails lie and how far the sync got stays as it is, so the next sync has nothing to do.
+    /// When the index still holds a folder under one of the new paths, that one is gone on the server, and
+    /// gives way as with DeleteMailFolderAsync. All of it happens in a single transaction. Calling this a
+    /// second time changes nothing.
+    /// </remarks>
+    /// <param name="dataSourceIds">The mailboxes of the account, which all share its folders. One which does not hold the folder stays as it is.</param>
+    /// <param name="rename">The folder and its new name.</param>
+    /// <param name="token">The cancellation token.</param>
+    public abstract Task RenameMailFolderAsync(IReadOnlyCollection<string> dataSourceIds, MailFolderRename rename, CancellationToken token);
 }

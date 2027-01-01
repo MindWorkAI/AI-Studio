@@ -272,6 +272,82 @@ public sealed class MailServerChangeTests
         Assert.That(folder.FullName, Is.EqualTo("Archiv"), "So whoever must not take over such a folder has to look for it first.");
     }
 
+    [TestCase("Archiv", "Ablage 2026", "RENAME Archiv \"Ablage 2026\"", new[] { "Ablage 2026", "Ablage 2026/Pr&APw-fung", "INBOX" })]
+    [TestCase("Archiv", "日本", "RENAME Archiv &ZeVnLA-", new[] { "&ZeVnLA-", "&ZeVnLA-/Pr&APw-fung", "INBOX" })]
+    [TestCase("Archiv/Prüfung", "Pru\u0308fungen", "RENAME Archiv/Pr&APw-fung Archiv/Pru&Awg-fungen", new[] { "Archiv", "Archiv/Pru&Awg-fungen", "INBOX" })]
+    public async Task ARenamedFolderStaysWhereItIsWithEverythingInside(string folderPath, string newName, string command, string[] folderNames)
+    {
+        var mailbox = new ScriptedMailbox(BASIC_CAPABILITIES);
+        var folders = AddFolders(mailbox);
+        mailbox.AddFolder("Archiv/Pr&APw-fung").Add("grades");
+
+        var server = mailbox.CreateServer();
+        await using var connector = await ConnectAsync(server);
+        await connector.OpenFolderAsync(folderPath, CancellationToken.None);
+        await connector.RenameFolderAsync(folderPath, newName, CancellationToken.None);
+        var listedFolders = await connector.GetFoldersAsync(false, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(server.Commands, Does.Contain(command));
+            Assert.That(mailbox.Folders.Select(folder => folder.Name).Order(StringComparer.Ordinal), Is.EqualTo(folderNames));
+            Assert.That(listedFolders, Has.Count.EqualTo(3), "The client no longer knows the old names.");
+            Assert.That(Names(folders.Archive), Is.EqualTo(new[] { "minutes" }));
+        }
+    }
+
+    [Test]
+    public async Task TheInboxKeepsItsName()
+    {
+        var mailbox = new ScriptedMailbox(BASIC_CAPABILITIES);
+        AddFolders(mailbox);
+
+        var server = mailbox.CreateServer();
+        await using var connector = await ConnectAsync(server);
+
+        using (Assert.EnterMultipleScope())
+        {
+            await Assert.ThatAsync(() => connector.RenameFolderAsync("INBOX", "Eingang", CancellationToken.None), Throws.ArgumentException);
+            await Assert.ThatAsync(() => connector.RenameFolderAsync("Archiv", "2026/Ablage", CancellationToken.None), Throws.ArgumentException, "That would move the folder into another one.");
+            await Assert.ThatAsync(() => connector.RenameFolderAsync("Ablage", "Archiv 2026", CancellationToken.None), Throws.InstanceOf<MailboxConnectionException>());
+            Assert.That(server.Commands.Where(command => command.StartsWith("RENAME", StringComparison.Ordinal)), Is.Empty);
+        }
+    }
+
+    [TestCase(BASIC_CAPABILITIES)]
+    [TestCase(BASIC_CAPABILITIES + " LIST-EXTENDED")]
+    public async Task OtherMailProgramsShowARenamedFolderAsBefore(string capabilities)
+    {
+        var mailbox = new ScriptedMailbox(capabilities);
+        AddFolders(mailbox);
+        mailbox.AddFolder("Archiv/Pr&APw-fung");
+        mailbox.AddFolder("Archiv/Alt");
+        mailbox.AddFolder("Archiv 2025");
+        foreach (var name in new[] { "INBOX", "Archiv", "Archiv/Pr&APw-fung", "Archiv 2025" })
+            mailbox.Subscribe(name);
+
+        await using var connector = await ConnectAsync(mailbox.CreateServer());
+        await connector.GetFoldersAsync(false, CancellationToken.None);
+        await connector.RenameFolderAsync("Archiv", "Ablage", CancellationToken.None);
+        await connector.RenameSubscriptionsAsync(new("Archiv", "Ablage", '/'), CancellationToken.None);
+
+        Assert.That(mailbox.SubscribedFolders, Is.EquivalentTo(new[] { "INBOX", "Ablage", "Ablage/Pr&APw-fung", "Archiv 2025" }), "A folder nobody subscribed to stays hidden.");
+    }
+
+    [Test]
+    public async Task AServerWithoutSubscriptionsRenamesAFolderAllTheSame()
+    {
+        var mailbox = new ScriptedMailbox(BASIC_CAPABILITIES) { RefusesSubscriptions = true };
+        AddFolders(mailbox);
+        mailbox.Subscribe("Archiv");
+
+        await using var connector = await ConnectAsync(mailbox.CreateServer());
+        await connector.RenameFolderAsync("Archiv", "Ablage", CancellationToken.None);
+        await connector.RenameSubscriptionsAsync(new("Archiv", "Ablage", '/'), CancellationToken.None);
+
+        Assert.That(mailbox.SubscribedFolders, Is.EqualTo(new[] { "Archiv" }), "Nobody takes a subscription away without giving the new one.");
+    }
+
     private static TestFolders AddFolders(ScriptedMailbox mailbox)
     {
         var inbox = mailbox.AddFolder("INBOX");

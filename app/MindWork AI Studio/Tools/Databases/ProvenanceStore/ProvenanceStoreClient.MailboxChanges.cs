@@ -1,3 +1,5 @@
+using AIStudio.Tools.Mail;
+
 namespace AIStudio.Tools.Databases.ProvenanceStore;
 
 /// <remarks>
@@ -54,6 +56,18 @@ public abstract partial class ProvenanceStoreClient
     /// <param name="token">The cancellation token.</param>
     /// <returns>The steps in their order, each with those mails only. A step without any is missing.</returns>
     public abstract Task<IReadOnlyList<MailChangeBatch>> GetMailChangeBatchesAsync(Guid changeId, MailChangeState state, CancellationToken token);
+
+    /// <summary>
+    /// Lets the changes follow a folder which got another name, together with the folders inside it, so that they can still be undone.
+    /// </summary>
+    /// <remarks>
+    /// It concerns the changes of every chat, whichever one the folder was renamed in. Calling this a second
+    /// time changes nothing.
+    /// </remarks>
+    /// <param name="mailboxIds">The mailboxes of the account, which all share its folders.</param>
+    /// <param name="rename">The folder and its new name.</param>
+    /// <param name="token">The cancellation token.</param>
+    public abstract Task RenameMailFolderAsync(IReadOnlyCollection<string> mailboxIds, MailFolderRename rename, CancellationToken token);
 
     /// <summary>
     /// Deletes the changes which belong to some chats.

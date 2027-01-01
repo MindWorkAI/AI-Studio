@@ -385,6 +385,76 @@ public sealed partial class ImapMailboxConnector : IAsyncDisposable
     }
 
     /// <summary>
+    /// Gives a folder another name. It stays where it is, and keeps its mails and the folders inside it (RENAME).
+    /// </summary>
+    /// <remarks>
+    /// Never rename the inbox: a server would move all of its mails into the new folder instead and leave
+    /// an empty inbox behind. Many servers refuse a name another folder has, yet do not rely on that.
+    /// Whether the server renamed the folder after a failure tells the list of the folders, as for
+    /// everything else which changes something there.
+    /// </remarks>
+    /// <param name="folderPath">The full path of the folder.</param>
+    /// <param name="newName">The new name, without the path, cf. IsValidFolderName.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <exception cref="ArgumentException">The name is no valid folder name, or the folder is the inbox.</exception>
+    /// <exception cref="MailboxConnectionException">The server did not confirm the new name. The folder may have it all the same.</exception>
+    public async Task RenameFolderAsync(string folderPath, string newName, CancellationToken token)
+    {
+        try
+        {
+            await this.CloseOpenFolderAsync(token);
+
+            var folder = await this.client.GetFolderAsync(folderPath, token);
+            if (ToServerFolder(folder).IsInbox || folder.ParentFolder is not { } parent)
+                throw new ArgumentException("The inbox and the top of the hierarchy cannot be renamed.", nameof(folderPath));
+
+            var folderName = newName.Trim();
+            if (!IsValidFolderName(folderName, folder.DirectorySeparator))
+                throw new ArgumentException("The folder name is empty, too long, or contains a character the server reserves.", nameof(newName));
+
+            await folder.RenameAsync(parent, folderName, token);
+        }
+        catch (Exception e) when (Classify(e, token) is { } failure)
+        {
+            throw new MailboxConnectionException(failure, $"Renaming a folder failed: {failure}.", e);
+        }
+    }
+
+    /// <summary>
+    /// Lets the subscriptions follow a folder which got another name.
+    /// </summary>
+    /// <remarks>
+    /// A server keeps them by name, apart from the folders, and most servers leave them alone when a folder
+    /// gets another name. Mail programs which show only subscribed folders would then show it no longer, or
+    /// under its old name without any mail. Nobody is subscribed to a folder the user does not want to see,
+    /// so only the subscriptions which exist follow.<br/><br/>
+    /// A server which refuses this renamed the folder all the same. Should the connection break, the next
+    /// command notices it.
+    /// </remarks>
+    /// <param name="rename">The folder, which has its new name already.</param>
+    /// <param name="token">The cancellation token.</param>
+    public async Task RenameSubscriptionsAsync(MailFolderRename rename, CancellationToken token)
+    {
+        try
+        {
+            foreach (var folderNamespace in this.client.PersonalNamespaces)
+            {
+                var subscribedFolders = await this.client.GetFoldersAsync(folderNamespace, StatusItems.None, true, token);
+                foreach (var subscribedFolder in subscribedFolders.Where(folder => rename.Affects(folder.FullName)).ToList())
+                {
+                    var renamedFolder = await this.client.GetFolderAsync(rename.GetNewPath(subscribedFolder.FullName), token);
+                    await renamedFolder.SubscribeAsync(token);
+                    await subscribedFolder.UnsubscribeAsync(token);
+                }
+            }
+        }
+        catch (Exception e) when (Classify(e, token) is not null)
+        {
+            // The folder has its new name, and only some mail programs do not show it under that one.
+        }
+    }
+
+    /// <summary>
     /// Opens a folder for the reading methods below, and reads how it stands.
     /// </summary>
     /// <remarks>

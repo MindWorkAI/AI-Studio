@@ -1,3 +1,5 @@
+using AIStudio.Tools.Mail;
+
 namespace AIStudio.Tools.Databases.ProvenanceStore;
 
 public sealed partial class NoProvenanceStoreClient
@@ -17,6 +19,14 @@ public sealed partial class NoProvenanceStoreClient
     public override Task<IReadOnlyList<MailboxChangeOverview>> GetMailboxChangesAsync(Guid ownerId, CancellationToken token) => Task.FromResult<IReadOnlyList<MailboxChangeOverview>>([]);
 
     public override Task<IReadOnlyList<MailChangeBatch>> GetMailChangeBatchesAsync(Guid changeId, MailChangeState state, CancellationToken token) => Task.FromResult<IReadOnlyList<MailChangeBatch>>([]);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// This one does not pretend success either: whoever renames a folder relies on the earlier changes
+    /// staying undoable.
+    /// </remarks>
+    public override Task RenameMailFolderAsync(IReadOnlyCollection<string> mailboxIds, MailFolderRename rename, CancellationToken token) =>
+        Task.FromException(new InvalidOperationException(unavailableReason ?? "The provenance store is not available."));
 
     public override Task<int> DeleteMailboxChangesAsync(IReadOnlyCollection<Guid> ownerIds, CancellationToken token, DateTimeOffset? createdBefore = null) => Task.FromResult(0);
 

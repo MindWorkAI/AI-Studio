@@ -17,7 +17,7 @@ internal sealed class ScriptedMailFolder(string name, string attributes)
 
     private long highestModSeq = 1;
 
-    public string Name => name;
+    public string Name { get; set; } = name;
 
     public string Attributes => attributes;
 
@@ -64,7 +64,7 @@ internal sealed class ScriptedMailFolder(string name, string attributes)
         {
             var unseenCount = this.mails.Count(mail => !mail.Flags.Contains(@"\Seen", StringComparison.Ordinal));
             var modSeq = tracksChanges ? $" HIGHESTMODSEQ {this.highestModSeq}" : string.Empty;
-            return $"* STATUS \"{name}\" (UIDVALIDITY {this.UidValidity} UIDNEXT {this.UidNext} MESSAGES {this.mails.Count} UNSEEN {unseenCount}{modSeq})";
+            return $"* STATUS \"{this.Name}\" (UIDVALIDITY {this.UidValidity} UIDNEXT {this.UidNext} MESSAGES {this.mails.Count} UNSEEN {unseenCount}{modSeq})";
         }
     }
 

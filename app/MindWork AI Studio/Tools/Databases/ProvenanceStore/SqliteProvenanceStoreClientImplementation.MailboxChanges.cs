@@ -1,3 +1,5 @@
+using AIStudio.Tools.Mail;
+
 using Microsoft.EntityFrameworkCore;
 
 namespace AIStudio.Tools.Databases.ProvenanceStore;
@@ -162,6 +164,41 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
             batch.TargetUidNext,
             batch.UndoesBatchId is null ? null : Guid.Parse(batch.UndoesBatchId),
             batch.Mails.Select(mail => new MailChangeEntry(mail.MailId, mail.Uid, mail.WasSeen, mail.WasFlagged, state, mail.NewUid, mail.UndoesUid)).ToList())).ToList();
+    }, token);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Many changes name few folders. So the paths are looked at once each, and nothing compares them with
+    /// the wildcards of SQL, which a folder name may contain.
+    /// </remarks>
+    public override Task RenameMailFolderAsync(IReadOnlyCollection<string> mailboxIds, MailFolderRename rename, CancellationToken token) => Task.Run(async () =>
+    {
+        var mailboxKeys = mailboxIds.Distinct(StringComparer.Ordinal).ToList();
+        await using var context = this.CreateContext();
+        await using var transaction = await context.Database.BeginTransactionAsync(token);
+
+        var changes = context.MailboxChanges.Where(change => mailboxKeys.Contains(change.MailboxId));
+        var changeKeys = changes.Select(change => change.Id);
+        var batches = context.MailChangeBatches.Where(batch => changeKeys.Contains(batch.ChangeId));
+
+        var targetPaths = changes.Select(change => change.TargetFolderPath).Union(batches.Select(batch => batch.TargetFolderPath)).Where(path => path != null).Select(path => path!);
+        foreach (var path in await FindAffectedAsync(targetPaths))
+        {
+            var newPath = rename.GetNewPath(path);
+            await changes.Where(change => change.TargetFolderPath == path).ExecuteUpdateAsync(setters => setters.SetProperty(change => change.TargetFolderPath, newPath), token);
+            await batches.Where(batch => batch.TargetFolderPath == path).ExecuteUpdateAsync(setters => setters.SetProperty(batch => batch.TargetFolderPath, newPath), token);
+        }
+
+        foreach (var path in await FindAffectedAsync(batches.Select(batch => batch.FolderPath)))
+        {
+            var newPath = rename.GetNewPath(path);
+            await batches.Where(batch => batch.FolderPath == path).ExecuteUpdateAsync(setters => setters.SetProperty(batch => batch.FolderPath, newPath), token);
+        }
+
+        await transaction.CommitAsync(token);
+        return;
+
+        async Task<IReadOnlyList<string>> FindAffectedAsync(IQueryable<string> paths) => (await paths.Distinct().ToListAsync(token)).Where(rename.Affects).ToList();
     }, token);
 
     /// <inheritdoc />

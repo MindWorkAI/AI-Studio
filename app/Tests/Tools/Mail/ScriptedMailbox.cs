@@ -13,8 +13,8 @@ namespace AIStudio.Tests.Tools.Mail;
 /// index, and their contents. The search leaves out a mail only when the test says when it arrived. The
 /// mailbox outlasts the servers, since each sync connects anew.<br/><br/>
 /// It also carries out changes: flags, moving mails with the commands its capabilities allow, and
-/// creating folders. It knows neither CLOSE nor EXPUNGE without UIDs, since both remove mails nobody
-/// named, nor DELETE, which removes a folder together with its mails. AI Studio must never send them.
+/// creating and renaming folders. It knows neither CLOSE nor EXPUNGE without UIDs, since both remove mails
+/// nobody named, nor DELETE, which removes a folder together with its mails. AI Studio must never send them.
 /// </remarks>
 /// <param name="capabilities">What its server offers, separated by spaces. LIST-STATUS and CONDSTORE decide what it tells about the folders, MOVE and UIDPLUS how it moves mails.</param>
 internal sealed partial class ScriptedMailbox(string capabilities)
@@ -50,9 +50,14 @@ internal sealed partial class ScriptedMailbox(string capabilities)
     public bool RefusesSubscriptions { get; set; }
 
     /// <summary>
-    /// Whether the server lets nobody create a folder.
+    /// Whether the server lets nobody create a folder, nor rename one.
     /// </summary>
     public bool RefusesNewFolders { get; set; }
+
+    /// <summary>
+    /// Whether the UIDs of a folder are void once it got another name. A server may do so, although most do not.
+    /// </summary>
+    public bool RenamingVoidsUids { get; set; }
 
     public IReadOnlyList<ScriptedMailFolder> Folders => this.folders;
 
@@ -89,6 +94,28 @@ internal sealed partial class ScriptedMailbox(string capabilities)
     /// </summary>
     /// <param name="folder">The folder.</param>
     public void DeleteFolder(ScriptedMailFolder folder) => this.folders = this.folders.Where(otherFolder => otherFolder != folder).ToList();
+
+    /// <summary>
+    /// Gives a folder another name, and its subfolders along with it. The subscriptions keep the old names, as on most servers.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="newName">Its new name as the server writes it, with the path.</param>
+    public void RenameFolder(ScriptedMailFolder folder, string newName)
+    {
+        var oldName = folder.Name;
+        foreach (var renamedFolder in this.folders.Where(otherFolder => otherFolder == folder || otherFolder.Name.StartsWith($"{oldName}/", StringComparison.Ordinal)))
+        {
+            renamedFolder.Name = newName + renamedFolder.Name[oldName.Length..];
+            if (this.RenamingVoidsUids)
+                renamedFolder.UidValidity = this.nextUidValidity++;
+        }
+    }
+
+    /// <summary>
+    /// Lets the user subscribe to a folder in another mail program.
+    /// </summary>
+    /// <param name="name">The name of the folder as the server writes it.</param>
+    public void Subscribe(string name) => this.subscribedFolders[name] = true;
 
     /// <summary>
     /// Makes the server for one connection to the mailbox.
@@ -197,14 +224,44 @@ internal sealed partial class ScriptedMailbox(string capabilities)
             return [];
         });
 
+        server.Answer("RENAME ", command =>
+        {
+            this.BeforeChange?.Invoke(command);
+            if (this.RefusesNewFolders)
+                return ["NO [NOPERM] Not allowed"];
+
+            if (this.Find(command) is not { } folder)
+                return [NO_SUCH_FOLDER];
+
+            var newName = GetArguments(command)[2];
+            if (this.folders.Any(otherFolder => otherFolder.Name == newName))
+                return ["NO [ALREADYEXISTS] The folder exists"];
+
+            this.RenameFolder(folder, newName);
+            this.AfterChange?.Invoke(command);
+            return [];
+        });
+
         server.Answer("SUBSCRIBE ", command =>
         {
             if (this.RefusesSubscriptions)
                 return ["NO Not allowed"];
 
-            this.subscribedFolders[GetArguments(command)[1]] = true;
+            this.Subscribe(GetArguments(command)[1]);
             return [];
         });
+
+        server.Answer("UNSUBSCRIBE ", command =>
+        {
+            this.subscribedFolders.TryRemove(GetArguments(command)[1], out _);
+            return [];
+        });
+
+        // Both list a name somebody subscribed to even when its folder is gone:
+        server.Answer("LSUB ", _ => this.SubscribedFolders.Select(name => $"""* LSUB () "/" "{name}" """).ToList());
+        server.Answer("LIST (SUBSCRIBED) ", _ => this.SubscribedFolders
+            .Select(name => $"""* LIST (\Subscribed {this.folders.FirstOrDefault(folder => folder.Name == name)?.Attributes ?? @"\NonExistent"}) "/" "{name}" """)
+            .ToList());
     }
 
     private ScriptedMailFolder? FindTarget(string[] words) => this.folders.SingleOrDefault(folder => folder.Name == words[3]);
