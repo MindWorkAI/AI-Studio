@@ -34,6 +34,11 @@ public sealed class ResponsesStreamAccumulator
     public EarlyAnswerEnd? EarlyEnd { get; private set; }
 
     /// <summary>
+    /// What the closing event said about the output of the model.
+    /// </summary>
+    public OutputTokenUsage OutputUsage { get; private set; }
+
+    /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
     /// </summary>
     /// <param name="serverSentEvent">The event to read.</param>
@@ -86,6 +91,7 @@ public sealed class ResponsesStreamAccumulator
                 var completedLine = TryDeserialize<ResponsesCompletedStreamLine>(serverSentEvent.Data);
                 this.completedResponse = completedLine?.Response ?? this.completedResponse;
                 this.EarlyEnd ??= ResponsesIncompleteReason.ToEarlyAnswerEnd(completedLine?.Response, eventType is EVENT_INCOMPLETE);
+                this.OutputUsage = completedLine?.Response?.Usage?.ToOutputTokenUsage() ?? this.OutputUsage;
 
                 //
                 // What the request carried, read the same way as on the plain text path and with

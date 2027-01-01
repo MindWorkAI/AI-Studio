@@ -1,4 +1,6 @@
 // ReSharper disable ClassNeverInstantiated.Global
+using System.Text.Json;
+
 namespace AIStudio.Provider.OpenAI;
 
 /// <summary>
@@ -9,8 +11,8 @@ namespace AIStudio.Provider.OpenAI;
 /// not an addition to them, which is why that detail stays unread. Read on 2026-09-24 at
 /// https://developers.openai.com/api/docs/guides/prompt-caching.
 ///
-/// The block states more than this, the output and its reasoning share among it. Those are left
-/// unread on purpose, for the reason given at TokenUsage: no later request carries them.
+/// What the model wrote is read apart from that, as OutputTokenUsage: no later request carries the
+/// thinking, so it says nothing about the size of the conversation, cf. TokenUsage.
 /// </remarks>
 public sealed record ResponsesUsage
 {
@@ -18,6 +20,25 @@ public sealed record ResponsesUsage
     /// What everything sent to the model cost, the cached part included.
     /// </summary>
     public int? InputTokens { get; set; }
+
+    /// <summary>
+    /// What the model wrote, its thinking included.
+    /// </summary>
+    public JsonElement? OutputTokens { get; set; }
+
+    /// <summary>
+    /// The shares of the output, the thinking among them.
+    /// </summary>
+    public JsonElement? OutputTokensDetails { get; set; }
+
+    /// <summary>
+    /// States what the model wrote, as far as this block tells.
+    /// </summary>
+    /// <remarks>
+    /// Also right after a hosted tool, which adds to the input only, cf. ResponsesResponse.GetUsage.
+    /// </remarks>
+    /// <returns>The output, or OutputTokenUsage.UNKNOWN when the block states nothing about it.</returns>
+    public OutputTokenUsage ToOutputTokenUsage() => new(this.OutputTokens.ReadTokens(), this.OutputTokensDetails.Find("reasoning_tokens").ReadTokens());
 
     /// <summary>
     /// States what this block reports, as far as it can be believed.

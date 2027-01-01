@@ -29,7 +29,12 @@ public sealed class AnthropicMessageStreamAccumulator
     private string stopReason = string.Empty;
     private AnthropicStopDetails? stopDetails;
     private bool messageEnded;
-    
+
+    /// <summary>
+    /// What Anthropic said about the output of the model at the end of the message.
+    /// </summary>
+    public OutputTokenUsage OutputUsage { get; private set; }
+
     /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
     /// </summary>
@@ -101,9 +106,12 @@ public sealed class AnthropicMessageStreamAccumulator
                     this.stopDetails = line.Delta.StopDetails;
                     this.messageEnded = true;
                 }
-                
+
+                if (line.GetOutputUsage() is { IsKnown: true } outputUsage)
+                    this.OutputUsage = outputUsage;
+
                 return AnthropicStreamPart.Nothing;
-            
+
             case EVENT_MESSAGE_STOP:
                 this.messageEnded = true;
                 this.MaterializeOpenBlocks();
