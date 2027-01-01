@@ -6,14 +6,14 @@ namespace AIStudio.Tools.ToolCallingSystem.Harness;
 /// Drives a conversation in which a model may call tools before it answers.
 /// </summary>
 /// <remarks>
-/// Resolved through dependency injection so that a different harness can take over later without
-/// touching the providers: an agent mode needs more than "ask, execute, ask again", but it speaks
-/// to providers through the same adapters.
+/// Resolved through dependency injection, so the providers need not know how it works. A caller
+/// which needs more than "ask, execute, ask again", such as an agent mode, brings rules of its own
+/// instead of another loop, see ToolCallingPolicy.
 /// </remarks>
 public interface IToolCallingLoop
 {
     /// <summary>
-    /// Runs the conversation until the model answers, the limits are reached, or the request fails.
+    /// Runs the conversation until the model answers, the limits are reached, the request fails, or the rules of the caller end it.
     /// </summary>
     /// <param name="adapter">The adapter for the provider API in use.</param>
     /// <param name="context">The chat, tools, and UI state this run belongs to.</param>
