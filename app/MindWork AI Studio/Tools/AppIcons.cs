@@ -329,6 +329,9 @@ public static class AppIcons
     /// <summary>Copies content, such as text to the clipboard or prompts into a folder.</summary>
     public const string COPY = LucideIcons.COPY;
 
+    /// <summary>Copies the citation of a source, such as for a list of references.</summary>
+    public const string COPY_CITATION = LucideIcons.QUOTE;
+
     /// <summary>Marks a country, such as the legal framework of a job posting.</summary>
     public const string COUNTRY = LucideIcons.FLAG;
 

@@ -100,6 +100,23 @@
                                 </MudTooltip>
                             }
                         }
+
+                        @if (entry.Citation.Count > 0)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                @foreach (var part in entry.Citation)
+                                {
+                                    if (part.Address is { } address)
+                                    {
+                                        <MudLink Href="@address" Target="_blank" Typo="Typo.body2">@part.Text</MudLink>
+                                    }
+                                    else
+                                    {
+                                        @part.Text
+                                    }
+                                }
+                            </MudText>
+                        }
                     </div>
 
                     @* The passages come last, so their button lines up at the right edge also where a
@@ -111,6 +128,13 @@
                        the mail, so the actions only copy and find it; for a mail, there are none. *@
                     <div class="source-entry-actions">
                         <FileActions Path="@(entry.Document?.Path ?? entry.Link)" ShowOpen="@false" TooltipPlacement="Placement.Left" OnExistenceChecked="@(exists => this.NoteExistence(entry, exists))"/>
+
+                        @if (entry.Reference is { } reference && entry.Citation.Count > 0)
+                        {
+                            <MudTooltip Text="@T("Copy the citation")" Placement="Placement.Left">
+                                <MudIconButton Icon="@AppIcons.COPY_CITATION" Size="Size.Small" Class="icon-button-compact" OnClick="@(() => this.CopyCitation(reference))"/>
+                            </MudTooltip>
+                        }
 
                         @if (entry.Passages.Count > 0)
                         {

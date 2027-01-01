@@ -141,7 +141,7 @@ public partial class SourcesList : MSGComponentBase
                 var name = passages.Count > 0 ? passages[0].DataSourceName : string.Empty;
                 var pages = document is not null && !string.IsNullOrWhiteSpace(name) && passages.GetLocation() is { ArePages: true } pageLocation ? pageLocation : null;
 
-                entries.Add(new(numberedSource.Number, numberedSource.Source.Title, numberedSource.Source.URL, document, mail, numberedSource.Source.HasNoLink(), passages, name, pages));
+                entries.Add(new(numberedSource.Number, numberedSource.Source.Title, numberedSource.Source.URL, document, mail, numberedSource.Source.HasNoLink(), passages, name, pages, numberedSource.Source.Reference, numberedSource.Source.Reference?.ToCitationWithLicense() ?? []));
             }
 
             this.groups.Add(new(group.Heading, entries));
@@ -181,6 +181,8 @@ public partial class SourcesList : MSGComponentBase
         : string.Format(T("Show the {0} passages the AI received from this source"), entry.Passages.Count.CompactCount());
 
     private async Task ShowPassages(SourceEntry entry) => await SourcePassagesDialog.OpenDialogAsync(this.DialogService, entry.Passages, entry.Document);
+
+    private async Task CopyCitation(BibliographicReference reference) => await this.RustService.CopyText2Clipboard(reference.ToCitationText());
 
     private async Task OpenDocument(SourceDocumentLocation document) => await document.OpenAsync(this.RustService);
 
@@ -231,5 +233,7 @@ public partial class SourcesList : MSGComponentBase
     /// <param name="Passages">The passages the AI received from the source; empty when it received none, or the chat is older than these.</param>
     /// <param name="Name">The name of the source without its location, or empty when it has no passages.</param>
     /// <param name="Location">The pages of the passages in the document, each to be opened on its own, or null when there are none.</param>
-    private readonly record struct SourceEntry(int Number, string Title, string Link, SourceDocumentLocation? Document, SourceMailLocation? Mail, bool HasNoLink, IReadOnlyList<SourcePassage> Passages, string Name, PassageLocation? Location);
+    /// <param name="Reference">What somebody needs to cite the source, or null when nobody knows it, as for a web page.</param>
+    /// <param name="Citation">The citation with the license, as shown below the title; empty when there is none.</param>
+    private readonly record struct SourceEntry(int Number, string Title, string Link, SourceDocumentLocation? Document, SourceMailLocation? Mail, bool HasNoLink, IReadOnlyList<SourcePassage> Passages, string Name, PassageLocation? Location, BibliographicReference? Reference, IReadOnlyList<BibliographicReferencePart> Citation);
 }
