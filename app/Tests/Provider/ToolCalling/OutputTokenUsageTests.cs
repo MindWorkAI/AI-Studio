@@ -58,6 +58,33 @@ public sealed class OutputTokenUsageTests
         "[DONE]").OutputUsage, Is.EqualTo(new OutputTokenUsage(293, 265)));
 
     [Test]
+    public void VllmCountsTheThinkingAsOutput() => Assert.That(ReadChatCompletion(
+        """{"id":"chatcmpl-1","created":1,"model":"Qwen/Qwen3.8-Flash-Next-FP8","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"reasoning_content":"We"},"token_ids":null}]}""",
+        """{"id":"chatcmpl-1","created":1,"model":"Qwen/Qwen3.8-Flash-Next-FP8","object":"chat.completion.chunk","system_fingerprint":"vllm-0.29.0","choices":[],"usage":{"completion_tokens":63,"prompt_tokens":74,"total_tokens":137,"completion_tokens_details":{"reasoning_tokens":54}}}""",
+        "[DONE]").OutputUsage, Is.EqualTo(new OutputTokenUsage(63, 54)));
+
+    [Test]
+    public void GwdgCountsTheThinkingAsOutput() => Assert.That(ReadChatCompletion(
+        """{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"qwen3.8-27b","choices":[{"index":0,"delta":{"reasoning":"We"},"logprobs":null,"finish_reason":null,"token_ids":null}],"kv_transfer_params":null}""",
+        """{"id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1, "model": "qwen3.8-27b", "choices": [], "usage": {"prompt_tokens": 74, "total_tokens": 146, "completion_tokens": 72, "completion_tokens_details": {"reasoning_tokens": 63}, "cost": 0.0, "cost_currency": "EUR"}, "system_fingerprint": "vllm-0.34.0"}""",
+        "[DONE]").OutputUsage, Is.EqualTo(new OutputTokenUsage(72, 63)));
+
+    [Test]
+    public void HelmholtzDoesNotSayHowMuchWasThinking()
+    {
+        var answer = ReadChatCompletion(
+            """{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"GPT-OSS-120b","choices":[{"index":0,"delta":{"reasoning":"User"},"logprobs":null,"finish_reason":null,"token_ids":null}]}""",
+            """{"id":"chatcmpl-1","object":"chat.completion.chunk","created":1,"model":"GPT-OSS-120b","choices":[],"usage":{"prompt_tokens":88,"total_tokens":146,"completion_tokens":58}}""",
+            "[DONE]");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer.OutputUsage, Is.EqualTo(new OutputTokenUsage(58, null)));
+            Assert.That(answer.OutputUsage.AnswerTokens, Is.Null, "How much of it was thinking, nobody said.");
+        }
+    }
+
+    [Test]
     public void OpenRouterCountsTheThinkingAsOutput() => Assert.That(ReadChatCompletion(
         """{"id":"gen-1","object":"chat.completion.chunk","created":1,"model":"openai/gpt-oss-120b","provider":"BaseTen","service_tier":null,"choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"stop","native_finish_reason":"stop"}],"usage":{"prompt_tokens":99,"completion_tokens":69,"total_tokens":168,"cost":0.000034188,"is_byok":false,"prompt_tokens_details":{"cached_tokens":64,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.000034188},"completion_tokens_details":{"reasoning_tokens":51,"image_tokens":0,"audio_tokens":0}}}""",
         "[DONE]").OutputUsage, Is.EqualTo(new OutputTokenUsage(69, 51)));
