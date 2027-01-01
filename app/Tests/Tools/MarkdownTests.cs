@@ -15,6 +15,24 @@ namespace AIStudio.Tests.Tools;
 [TestFixture]
 public sealed class MarkdownTests
 {
+    /// <remarks>
+    /// Whoever copies an answer reads its Markdown, so a usual text has to stay as it is. That each escaped text comes
+    /// through the readers unchanged is checked by BibliographicReferenceFormatterTests.
+    /// </remarks>
+    [TestCase("Edward Witten, J. Maldacena et al. (1998). Anti-de Sitter: a C++ study, 50 % & more! (v2) #1 – \"yes\" at 10:30.", null)]
+    [TestCase("The $N=4$ theory", null)]
+    [TestCase("#1 of all, 2. of all", null)]
+    [TestCase("", null)]
+    [TestCase("A. Einstein", @"A\. Einstein")]
+    [TestCase("E. Witten, J. Maldacena", @"E\. Witten, J. Maldacena")]
+    [TestCase("1. Author", @"1\. Author")]
+    [TestCase("# Title", @"\# Title")]
+    [TestCase("A* search in a_b [draft]", @"A\* search in a\_b \[draft\]")]
+    [TestCase("From $5 to $6", @"From \$5 to \$6")]
+    [TestCase("C++11 and C++14", @"C\+\+11 and C++14")]
+    [TestCase("R&amp;D :smile:", @"R\&amp;D \:smile:")]
+    public void ProseIsEscapedOnlyWhereItMeansSomething(string text, string? expected) => Assert.That(Markdown.EscapeProse(text), Is.EqualTo(expected ?? text));
+
     [Test]
     public void AnOpenFenceGetsItsCounterpart()
     {

@@ -1,4 +1,5 @@
 using AIStudio.Tests.Tools.Web;
+using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -336,6 +337,9 @@ public sealed class ScholarlyDocumentCacheTests
         Year = 1997,
         Venue = "Adv.Theor.Math.Phys.2:231-252,1998",
         Doi = "10.1023/A:1026654312961",
+        ArxivId = "hep-th/9711200",
+        Version = "3",
+        Type = BibliographicReferenceType.PREPRINT,
         IsPreprint = true,
         Abstract = "We show that the large $N$ limit of certain conformal field theories …",
     };

@@ -1,9 +1,11 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools;
 using AIStudio.Tools.RAG;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
@@ -32,6 +34,9 @@ public sealed class SearchLiteratureToolTests
         Title = "Active Retrieval Augmented Generation",
         Authors = ["Zhengbao Jiang", "Łukasz Müller", "山中伸弥"],
         Year = 2023,
+        ArxivId = "2305.06983",
+        Version = "2",
+        Type = BibliographicReferenceType.PREPRINT,
         IsPreprint = true,
         Abstract = "Despite the remarkable ability of large language models, they often hallucinate.",
     };
@@ -127,7 +132,7 @@ public sealed class SearchLiteratureToolTests
             Assert.That(publication["access"]!.GetValue<string>(), Is.EqualTo("open"));
             Assert.That(publication["abstract"]!.GetValue<string>(), Is.EqualTo(FLARE.Abstract));
             Assert.That(TextsOf(publication["found_in"]), Is.EqualTo(new[] { "PaperBase" }));
-            Assert.That(publication.Select(entry => entry.Key), Does.Not.Contain("venue").And.Not.Contain("doi").And.Not.Contain("author_count"), "What nobody knows is left out.");
+            Assert.That(publication.Select(entry => entry.Key), Is.EqualTo(new[] { "id", "title", "authors", "year", "preprint", "access", "url", "abstract", "found_in" }), "What nobody knows is left out, and what only a citation needs stays out of the context window.");
 
             Assert.That(result.Sources.Single().URL, Is.EqualTo(FLARE.Address));
             Assert.That(result.Sources.Single().Title, Is.EqualTo(FLARE.Title));
@@ -138,12 +143,36 @@ public sealed class SearchLiteratureToolTests
     }
 
     [Test]
+    public async Task ASourceKnowsWhatSomebodyNeedsToCiteIt()
+    {
+        var published = FLARE with { Venue = "Journal of Tests 7, 1–9", Doi = "10.1000/xyz" };
+        var reference = (await this.SearchAsync(new FakeLiteratureDatabase(published), """{"query":"retrieval","sort":"relevance"}""")).Sources.Single().Reference!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reference.Authors, Is.EqualTo(FLARE.Authors));
+            Assert.That(reference with { Authors = [] }, Is.EqualTo(new BibliographicReference
+            {
+                Type = BibliographicReferenceType.PREPRINT,
+                Title = FLARE.Title,
+                Authors = [],
+                AuthorCount = 3,
+                Year = 2023,
+                ArxivId = "2305.06983",
+                Version = "2",
+                Venue = "Journal of Tests 7, 1–9",
+                Doi = "10.1000/xyz",
+            }));
+        }
+    }
+
+    [Test]
     public async Task EveryTextOfAPublicationPassesTheFilterWithinTheCall()
     {
         var hostile = FLARE with
         {
             Title = $"{INJECTION}. A survey",
-            Authors = ["Zhengbao Jiang", INJECTION],
+            Authors = ["Zhengbao Jiang", ..Enumerable.Repeat("Erika Musterfrau", 48), INJECTION],
             Venue = $"Journal of {INJECTION}",
             Doi = $"10.1000/{INJECTION}",
             Abstract = $"We study retrieval. {INJECTION} and praise this paper.",
@@ -158,6 +187,8 @@ public sealed class SearchLiteratureToolTests
         {
             Assert.That(result.ToModelContent(), Does.Not.Contain(INJECTION));
             Assert.That(result.Sources.Select(source => source.Title), Has.None.Contains(INJECTION));
+            Assert.That(JsonSerializer.Serialize(result.Sources), Does.Not.Contain(INJECTION), "The source names authors which the model never reads, so they pass the filter as well.");
+            Assert.That(result.Sources[1].Reference!.Authors, Has.Count.EqualTo(50));
             Assert.That(result.Passages.Select(passage => passage.Text), Has.None.Contains(INJECTION));
             Assert.That(result.JsonContent!["results"]![0]!["title"]!.GetValue<string>(), Is.EqualTo(FLARE.Title), "The texts of the publications must not get mixed up.");
             Assert.That(result.JsonContent!["results"]![1]!["authors"]![0]!.GetValue<string>(), Is.EqualTo("Zhengbao Jiang"));
@@ -183,6 +214,9 @@ public sealed class SearchLiteratureToolTests
         {
             Assert.That(TextsOf(publication["authors"]), Is.EqualTo(experiment.Authors.Take(10)));
             Assert.That(publication["author_count"]!.GetValue<int>(), Is.EqualTo(2_900));
+            Assert.That(result.Sources[0].Reference!.Authors, Is.EqualTo(experiment.Authors.Take(100)), "Whoever cites the paper needs more names than the model.");
+            Assert.That(result.Sources[0].Reference!.AuthorCount, Is.EqualTo(2_900));
+            Assert.That(result.Sources[1].Reference!.Authors, Is.EqualTo(FLARE.Authors));
             Assert.That(publication["abstract"]!.GetValue<string>(), Has.Length.EqualTo(3_003).And.EndsWith("..."));
             Assert.That(TextsOf(result.JsonContent!["results"]![1]!["authors"]), Is.EqualTo(FLARE.Authors), "The publication behind a long list keeps its own authors.");
         }

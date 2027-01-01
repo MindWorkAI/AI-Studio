@@ -67,6 +67,7 @@ internal static partial class ArxivFeedReader
         {
             Id = id.ToString(),
             Address = id.AbstractAddress,
+            Type = BibliographicReferenceType.PREPRINT,
             Title = ReadText(entry, ATOM + "title"),
             Authors = [..entry.Elements(ATOM + "author").Select(author => ReadText(author, ATOM + "name")).Where(name => name.Length > 0)],
             Year = DateTimeOffset.TryParse(ReadText(entry, ATOM + "published"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var published) ? published.UtcDateTime.Year : null,
@@ -74,6 +75,8 @@ internal static partial class ArxivFeedReader
 
             // Authors may state several DOIs, such as that of an erratum, with a space between them:
             Doi = ReadText(entry, ARXIV + "doi").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(),
+            ArxivId = id.Number,
+            Version = id.Version?.ToString(CultureInfo.InvariantCulture),
             IsPreprint = journal.Length is 0,
             Abstract = ReadText(entry, ATOM + "summary"),
         };

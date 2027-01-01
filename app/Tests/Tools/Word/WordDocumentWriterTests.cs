@@ -1,5 +1,6 @@
 using AIStudio.Chat;
 using AIStudio.Tests.Chat.Charts;
+using AIStudio.Tools;
 using AIStudio.Tools.Word;
 
 using DocumentFormat.OpenXml;
@@ -1084,6 +1085,29 @@ public sealed class WordDocumentWriterTests
             Assert.That(paragraphs[1].ParagraphProperties?.ParagraphStyleId?.Val?.Value, Is.EqualTo(TestWordTemplate.HEADING_1_STYLE_ID));
             Assert.That(paragraphs.Skip(3).Take(2).Select(paragraph => paragraph.Descendants<W.Hyperlink>().Count()), Is.All.EqualTo(1), "Each source links to where it came from.");
             Assert.That(paragraphs[^1].Descendants<W.Bold>(), Is.Not.Empty);
+        }
+    }
+
+    [Test]
+    public void TheCitationOfASourceStandsBelowItsTitle()
+    {
+        IList<Source> sources =
+        [
+            new("A survey (Page 3)", "https://example.org/abs/1", SourceOrigin.TOOL) { Reference = new() { Type = BibliographicReferenceType.PREPRINT, Title = "A survey of C++ & H_2", Authors = ["A. Müller"], AuthorCount = 1, Year = 2023, ArxivId = "2305.06983", Version = "2", Doi = "10.1000/xyz", License = "https://creativecommons.org/licenses/by/4.0/" } },
+            new("Web page", "https://example.org/page", SourceOrigin.TOOL),
+        ];
+
+        using var file = Write($"Mars is close.\n\n{sources.ToExportMarkdown()}");
+        using var document = WordprocessingDocument.Open(file, false);
+
+        var paragraphs = ParagraphsOf(document);
+        var mainPart = document.MainDocumentPart!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ValidationErrorsOf(document), Is.Empty);
+            Assert.That(paragraphs.Skip(3).Select(paragraph => paragraph.InnerText), Is.EqualTo(new[] { "[1] A survey (Page 3)A. Müller (2023). A survey of C++ & H_2. Preprint, arXiv:2305.06983v2. Published at: https://doi.org/10.1000/xyz CC BY 4.0", "[2] Web page" }));
+            Assert.That(paragraphs[3].Descendants<W.Break>().Count(), Is.EqualTo(1));
+            Assert.That(paragraphs[3].Descendants<W.Hyperlink>().Select(link => mainPart.HyperlinkRelationships.Single(relationship => relationship.Id == link.Id?.Value).Uri.ToString()), Is.EqualTo(new[] { "https://example.org/abs/1", "https://doi.org/10.1000/xyz", "https://creativecommons.org/licenses/by/4.0/" }));
         }
     }
 

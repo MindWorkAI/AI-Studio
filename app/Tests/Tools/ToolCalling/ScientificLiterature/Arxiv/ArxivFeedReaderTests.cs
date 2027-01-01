@@ -1,3 +1,4 @@
+using AIStudio.Tools;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.ScientificLiterature.Arxiv;
 
 namespace AIStudio.Tests.Tools.ToolCalling.ScientificLiterature.Arxiv;
@@ -25,6 +26,9 @@ public sealed class ArxivFeedReaderTests
             Assert.That(paper.Authors[5], Is.EqualTo("Jane Dwivedi-Yu"));
             Assert.That(paper.Year, Is.EqualTo(2023));
             Assert.That(paper.IsPreprint, Is.True);
+            Assert.That(paper.Type, Is.EqualTo(BibliographicReferenceType.PREPRINT));
+            Assert.That(paper.ArxivId, Is.EqualTo("2305.06983"));
+            Assert.That(paper.Version, Is.EqualTo("2"));
             Assert.That(paper.Venue, Is.Null, "The comment of the authors names a conference, but anything may stand there.");
             Assert.That(paper.Doi, Is.Null);
             Assert.That(paper.Abstract, Does.StartWith("Despite the remarkable ability").And.EndsWith("https://github.com/jzbjyb/FLARE."));
@@ -45,6 +49,9 @@ public sealed class ArxivFeedReaderTests
             Assert.That(paper.Venue, Is.EqualTo("Adv.Theor.Math.Phys.2:231-252,1998"));
             Assert.That(paper.Doi, Is.EqualTo("10.1023/A:1026654312961"));
             Assert.That(paper.IsPreprint, Is.False);
+            Assert.That(paper.Type, Is.EqualTo(BibliographicReferenceType.PREPRINT), "The model still reads the version of the authors, so nobody may cite it as the one of the journal.");
+            Assert.That(paper.ArxivId, Is.EqualTo("hep-th/9711200"));
+            Assert.That(paper.Version, Is.EqualTo("3"));
             Assert.That(paper.Abstract, Does.StartWith("We show that the large $N$ limit"), "The formulas stay as the authors wrote them.");
         }
     }

@@ -127,6 +127,7 @@ public sealed class UnknownSettingsValuesTests
         typeof(TemplateSlideUse),
 
         // The messages of a chat template, which show what happened, but decide nothing:
+        typeof(BibliographicReferenceType),
         typeof(ChatRole),
         typeof(ContentType),
         typeof(EarlyAnswerEndReason),

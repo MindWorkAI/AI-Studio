@@ -66,6 +66,7 @@ internal sealed class ChatEnumConverterFactory : JsonConverterFactory
         For(RetrievalContentCategory.UNKNOWN),
         For(RetrievalContentType.UNKNOWN),
         For(PaperForm.NONE),
+        For(BibliographicReferenceType.UNKNOWN),
         For(PromptInjectionSourceKind.UNKNOWN),
         For(PromptInjectionFindingCategory.UNKNOWN),
 

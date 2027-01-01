@@ -218,6 +218,34 @@ public sealed partial class PandocExportTests
         }
     }
 
+    [Test]
+    public async Task ACitationComesThroughAsItWas()
+    {
+        IList<Source> sources =
+        [
+            new("A survey", "https://example.org/abs/1", SourceOrigin.TOOL)
+            {
+                Reference = new()
+                {
+                    Title = @"C++11, ~~H~2~O~~, x^2^, a_b_c, *d*, :smile:, $5 and $6, \alpha, [e](f), {g} and $\mathcal{N}=4$",
+                    Authors = ["1. A. Müller"],
+                    AuthorCount = 1,
+                    Doi = "10.1002/(SICI)1097-4571(199806)49:8<693::AID-ASI4>3.0.CO;2-O",
+                    License = "https://creativecommons.org/licenses/by/4.0/",
+                },
+            },
+        ];
+
+        var page = await this.ReadPageAsync(sources.ToExportMarkdown());
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page, Does.Contain(">A survey</a><br />"));
+            Assert.That(page, Does.Contain(@"1. A. Müller. C++11, ~~H~2~O~~, x^2^, a_b_c, *d*, :smile:, $5 and $6, \alpha, [e](f), {g} and <math"));
+            Assert.That(page, Does.Contain("href=\"https://doi.org/10.1002/(SICI)1097-4571(199806)49:8%3C693::AID-ASI4%3E3.0.CO;2-O\""));
+            Assert.That(page, Does.Contain("<a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a>"));
+        }
+    }
+
     [TestCase("![A *picture*](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">A <em>picture</em> (example.org)</a>")]
     [TestCase("![](https://example.org/a.png)", "<a href=\"https://example.org/a.png\">https://example.org/a.png</a>")]
     [TestCase("![A picture](HTTPS://example.org/a.png)", "<a href=\"HTTPS://example.org/a.png\">A picture (example.org)</a>")]

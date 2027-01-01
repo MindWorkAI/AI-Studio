@@ -12738,6 +12738,9 @@ UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCEPASSAGEVIEW::T92473707"] = "Transkr
 -- An image matched here. The AI was told about it and where to find it, but it did not receive the image itself.
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCEPASSAGEVIEW::T989893925"] = "Hier wurde ein passendes Bild gefunden. Die KI hat davon erfahren und weiß, wo es zu finden ist, hat das Bild selbst aber nicht erhalten."
 
+-- Copy the citation
+UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T2432368412"] = "Quellenangabe kopieren"
+
 -- Show the {0} passages the AI received from this source
 UI_TEXT_CONTENT["AISTUDIO::COMPONENTS::SOURCESLIST::T2556408625"] = "Die {0} Textstellen anzeigen, die die KI aus dieser Quelle erhalten hat"
 
@@ -22868,6 +22871,12 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::AUTHMETHODSV1EXTENSIONS::T810547195"] = "Keine
 
 -- Username & Password
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::AUTHMETHODSV1EXTENSIONS::T863358904"] = "Benutzername & Passwort"
+
+-- Published in:
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::BIBLIOGRAPHICREFERENCEFORMATTER::T1064674182"] = "Erschienen in:"
+
+-- Published at:
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::BIBLIOGRAPHICREFERENCEFORMATTER::T2926857676"] = "Erschienen unter:"
 
 -- The file of this result cannot be read. It may be damaged.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::CALCULATIONRESULTS::CALCULATIONRESULTISSUEEXTENSIONS::T1788344972"] = "Die Datei dieses Ergebnisses kann nicht gelesen werden. Möglicherweise ist sie beschädigt."

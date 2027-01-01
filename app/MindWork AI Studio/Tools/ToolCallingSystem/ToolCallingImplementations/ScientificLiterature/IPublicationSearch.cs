@@ -11,7 +11,8 @@ internal interface IPublicationSearch : IScholarlyBackend
     /// <remarks>
     /// The implementation translates the query into the language of its database, and keeps to the limits of the operator,
     /// see ServiceRequestGate. It returns the texts as the database sent them, since the tool filters them all at once. The
-    /// ID and the address of a publication pass no filter, so the implementation builds both itself, from an ID it checked.
+    /// ID and the address of a publication pass no filter, nor do its ID at arXiv and its version, so the implementation
+    /// builds them itself, from an ID it checked.
     /// </remarks>
     /// <param name="query">What to search for.</param>
     /// <param name="reportProgress">Tells the user what the search waits for.</param>

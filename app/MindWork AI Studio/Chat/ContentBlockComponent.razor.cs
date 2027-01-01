@@ -527,10 +527,10 @@ public partial class ContentBlockComponent : MSGComponentBase
                 var textValue = text.Text;
                 hash.Add(textValue.Length);
                 hash.Add(textValue.GetHashCode(StringComparison.Ordinal));
-                hash.Add(text.Sources.Count);
                 hash.Add(text.SourcePassages.Count);
 
-                // The instance, since every new finding replaces the list, also one of a source already in it:
+                // The instances, since whatever is new replaces the list, also when it concerns a source already in it:
+                hash.Add(text.Sources);
                 hash.Add(text.PromptInjections);
                 hash.Add(this.SettingsManager.ConfigurationData.App.ShowPromptInjectionsBelowAnswers);
                 hash.Add(text.ToolInvocations.Count);

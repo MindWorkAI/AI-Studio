@@ -68,7 +68,7 @@ internal sealed class PaperReading(RustService rustService, ContextWindowRoom co
     {
         await using var reportingScope = guardService.BeginAction(within: context.PromptInjectionScope);
         var publication = (await PublicationFilter.FilterAsync(guardService, [paper.Publication], reportingScope))[0];
-        var source = publication.ToSource();
+        var source = publication.ToSource(paper.License);
         var databaseName = request.Paper.Provider.Name;
         var result = paper.FilePath is { } filePath
             ? await this.ReadTextAsync(context, request, paper, filePath, publication, source, room, reportingScope, token)

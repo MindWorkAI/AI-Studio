@@ -267,6 +267,10 @@ public static partial class SourceExtensions
         /// <summary>
         /// Converts a list of sources to a markdown-formatted string.
         /// </summary>
+        /// <remarks>
+        /// Below the title of a source with a bibliographic reference follows its citation. The title may name the parts
+        /// which the AI read, while the citation holds the title alone.
+        /// </remarks>
         /// <param name="keepPageAnchors">Whether a link into a local file may name its page; see the method below.</param>
         /// <returns>A markdown-formatted string representing the sources.</returns>
         public string ToMarkdown(bool keepPageAnchors = true)
@@ -289,6 +293,10 @@ public static partial class SourceExtensions
                         sb.Append(EscapeMarkdownLinkText(numberedSource.Source.Title));
                     else
                         AppendMarkdownLink(sb, numberedSource.Source.Title, keepPageAnchors ? numberedSource.Source.URL : WithoutPageAnchor(numberedSource.Source.URL));
+
+                    // The two spaces end the line, so that the citation follows below the title, within the same entry:
+                    if (numberedSource.Source.Reference?.ToCitationMarkdown() is { Length: > 0 } citation)
+                        sb.AppendLineLF("  ").Append("  ").Append(citation);
 
                     sb.AppendLineLF();
                 }
@@ -320,17 +328,34 @@ public static partial class SourceExtensions
         /// <summary>
         /// Merges a list of added sources into an existing list of sources, avoiding duplicates based on normalized URLs.
         /// </summary>
+        /// <remarks>
+        /// A source which is already there keeps its place, its title, and its origin, since the text of the answer may
+        /// name its number. Only its bibliographic reference learns what it did not know yet: a search for papers does not
+        /// know the license which reading one of them tells, and a model may name a paper before any tool finds it. The
+        /// entry is replaced then, never changed, as the user interface may be reading it.
+        /// </remarks>
         /// <param name="addedSources">The list of sources to add.</param>
         public void MergeSources(IEnumerable<ISource> addedSources)
         {
-            var sourceIdentities = sources
-                .Select(source => GetSourceIdentity(source.URL))
-                .ToHashSet(StringComparer.Ordinal);
+            var indexesByIdentity = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (var index = 0; index < sources.Count; index++)
+                indexesByIdentity.TryAdd(GetSourceIdentity(sources[index].URL), index);
 
-            foreach (var addedSource in addedSources)
+            foreach (var addedSource in addedSources.Cast<Source>())
             {
-                if (sourceIdentities.Add(GetSourceIdentity(addedSource.URL)))
-                    sources.Add((Source)addedSource);
+                var identity = GetSourceIdentity(addedSource.URL);
+                if (indexesByIdentity.TryAdd(identity, sources.Count))
+                {
+                    sources.Add(addedSource);
+                    continue;
+                }
+
+                if (addedSource.Reference is not { } addedReference)
+                    continue;
+
+                var knownIndex = indexesByIdentity[identity];
+                var knownSource = sources[knownIndex];
+                sources[knownIndex] = knownSource with { Reference = knownSource.Reference?.CompleteWith(addedReference) ?? addedReference };
             }
         }
     }

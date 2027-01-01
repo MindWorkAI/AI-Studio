@@ -11,7 +11,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Scientific
 /// of these texts passes the filter before a model reads it, in a tool result as well as in the list of sources. All
 /// publications of one call go to the runtime in a single request, and the user hears of each publication once.<br/><br/>
 ///
-/// The ID and the address need no filter, since the adapter of the database builds them itself, see IPublicationSearch.
+/// The ID, the address, the ID at arXiv, and the version need no filter, since the adapter of the database builds them
+/// itself, see IPublicationSearch.
 /// </remarks>
 internal static class PublicationFilter
 {
@@ -19,6 +20,12 @@ internal static class PublicationFilter
     /// How many authors a model reads. Papers of large experiments have thousands.
     /// </summary>
     internal const int MAX_AUTHORS = 10;
+
+    /// <summary>
+    /// How many authors the source below an answer keeps, for whoever cites the publication. The chat stores them, so they
+    /// are limited as well.
+    /// </summary>
+    internal const int MAX_CITED_AUTHORS = 100;
 
     /// <summary>
     /// How many characters of an abstract a model reads. Few are longer.
@@ -43,7 +50,7 @@ internal static class PublicationFilter
             return [];
 
         List<PromptInjectionText> texts = [];
-        var authorsOfPublications = publications.Select(publication => publication.Authors.Take(MAX_AUTHORS).ToList()).ToList();
+        var authorsOfPublications = publications.Select(publication => publication.Authors.Take(MAX_CITED_AUTHORS).ToList()).ToList();
         for (var index = 0; index < publications.Count; index++)
         {
             var publication = publications[index];
@@ -61,17 +68,18 @@ internal static class PublicationFilter
         for (var index = 0; index < publications.Count; index++)
         {
             var publication = publications[index];
-            var authorCount = authorsOfPublications[index].Count;
+            var filteredAuthorCount = authorsOfPublications[index].Count;
+            List<string> citedAuthors = [..filteredTexts.Skip(offset + SINGLE_TEXT_COUNT).Take(filteredAuthorCount)];
             filteredPublications.Add(new(publication with
             {
                 Title = filteredTexts[offset],
                 Abstract = filteredTexts[offset + 1],
                 Venue = publication.Venue is null ? null : filteredTexts[offset + 2],
                 Doi = publication.Doi is null ? null : filteredTexts[offset + 3],
-                Authors = [..filteredTexts.Skip(offset + SINGLE_TEXT_COUNT).Take(authorCount)],
-            }, publication.Authors.Count));
+                Authors = [..citedAuthors.Take(MAX_AUTHORS)],
+            }, citedAuthors, publication.Authors.Count));
 
-            offset += SINGLE_TEXT_COUNT + authorCount;
+            offset += SINGLE_TEXT_COUNT + filteredAuthorCount;
         }
 
         return filteredPublications;
