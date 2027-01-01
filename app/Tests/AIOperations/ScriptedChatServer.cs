@@ -44,6 +44,11 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
     }
 
     /// <summary>
+    /// Where the server listens, without a path.
+    /// </summary>
+    public string Address => this.app.Urls.Single();
+
+    /// <summary>
     /// How many chat requests arrived.
     /// </summary>
     public int RequestCount => Volatile.Read(ref this.requestCount);
@@ -75,13 +80,21 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
     /// Refuses the next chat request, so that the provider throws a ProviderRequestException at once.
     /// </summary>
     /// <param name="message">What the server says about it. It has to read like the refusal of a model which cannot call tools.</param>
-    public void Refuses(string message) => this.answers.Enqueue(Results.Text(JsonSerializer.Serialize(new { error = new { message } }), "application/json", statusCode: StatusCodes.Status400BadRequest));
+    public void Refuses(string message) => this.Fails(StatusCodes.Status400BadRequest, message);
+
+    /// <summary>
+    /// Answers the next chat request with an error.
+    /// </summary>
+    /// <param name="statusCode">The status of the answer.</param>
+    /// <param name="message">What the server says about it; null for an answer without a body.</param>
+    /// <param name="headers">Further headers of the answer.</param>
+    public void Fails(int statusCode, string? message = null, params KeyValuePair<string, string>[] headers) => this.answers.Enqueue(new ScriptedFailure(statusCode, message, headers));
 
     /// <summary>
     /// The provider settings which lead to this server.
     /// </summary>
     /// <param name="contextWindowTokens">The context window of the model, or null when nobody knows it.</param>
-    public AIStudio.Settings.Provider CreateProviderSettings(int? contextWindowTokens = null) => new(1, Guid.NewGuid().ToString(), "Scripted", LLMProviders.SELF_HOSTED, new(MODEL_ID, null), IsSelfHosted: true, Hostname: this.app.Urls.Single(), Host: Host.VLLM)
+    public AIStudio.Settings.Provider CreateProviderSettings(int? contextWindowTokens = null) => new(1, Guid.NewGuid().ToString(), "Scripted", LLMProviders.SELF_HOSTED, new(MODEL_ID, null), IsSelfHosted: true, Hostname: this.Address, Host: Host.VLLM)
     {
         CapabilityOverrides = new ProviderCapabilityOverrides { ContextWindowTokens = contextWindowTokens },
     };
