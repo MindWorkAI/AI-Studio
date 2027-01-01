@@ -30,7 +30,7 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
     /// <summary>
     /// When to use the tool. The model reads it before it loads the tool as well, see ToolDefinition.RuleBeforeLoading.
     /// </summary>
-    private const string USAGE_RULE = "Use `financial_mathematics` for the net present value and the internal rate of return of cash flows, such as those of an investment or a loan, with or without dates, and for the interest rate of equal payments. Never estimate a rate, and never try values yourself to find one.";
+    private const string USAGE_RULE = "Use `financial_mathematics` for the net present value and the internal rate of return of cash flows, such as those of an investment or a loan, with or without dates, for the interest rate of equal payments, and for the annual percentage rate of a credit. Never estimate a rate, and never try values yourself to find one.";
 
     /// <summary>
     /// How many different amounts the user reads who confirms the call. Hundreds of them would hide what the call does.
@@ -50,6 +50,7 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
                                    {{USAGE_RULE}}
                                    - `{{FinancialArguments.CASH_FLOWS}}` are positive for money received and negative for money paid, all seen by the same person: an investor pays first, `[-10000, 3000, 4200, 6800]`, and a borrower receives first, `[200000, -1432.86]`.
                                    - For a loan, a lease, or a savings plan with equal payments, `interest_rate` finds the rate from the number of payments and the amounts. `{{FinancialArguments.PAYMENT_TIMING}}` changes it: ask the user when it is not clear, except for a loan, whose payments are due at the end of each period.
+                                   - `annual_percentage_rate` is the effective annual rate of a credit by the law of the European Union, in Germany the "effektiver Jahreszins" of the PAngV. `{{FinancialArguments.CASH_FLOWS}}` hold what the borrower receives and every cost the law counts: a fee at the start lowers the first amount. Ask which costs there are when the user names none, and give `annual_percentage_rate_percent`.
                                    - Write equal amounts in a row once, with their number in `{{FinancialArguments.REPETITIONS}}`: `[1, 240]` for the loan above with 240 payments. Check `number_of_cash_flows` and `sum_of_cash_flows` in the result.
                                    - A rate is a fraction: 5% is `0.05`. Without dates, it counts per period, so the rate of monthly cash flows is a monthly one. When the user names a rate per year for them, find out whether it is a nominal or an effective one.
                                    - With `{{FinancialArguments.DATES}}`, rates count per year, and `{{FinancialArguments.DAY_COUNT}}` changes the result. Unless the user or a contract names another convention, take `{{DayCountConvention.ACT_365.Name}}`, as spreadsheet programs do, and say so.
@@ -62,14 +63,14 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
         Function = new()
         {
             Name = ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID,
-            DescriptionForLLM = "Judge the cash flows of an investment or a loan locally: their net present value (NPV) at a discount rate, every internal rate of return (IRR), and the interest rate (RATE) behind equal installments, with each rate per year as well. The cash flows lie one period apart or have any dates, as in the functions XNPV and XIRR of spreadsheet programs. Each result states its conventions and is checked.",
+            DescriptionForLLM = "Judge the cash flows of an investment or a loan locally: their net present value (NPV) at a discount rate, every internal rate of return (IRR), the interest rate (RATE) behind equal installments, and the annual percentage rate (APR, effektiver Jahreszins) of a credit in the European Union, with each rate per year as well. The cash flows lie one period apart or have any dates, as in the functions XNPV and XIRR of spreadsheet programs. Each result states its conventions and is checked.",
             Parameters = ToolParameterSchemaBuilder.Create()
-                .RequiredEnum(FinancialArguments.OPERATION, $"What to do. net_present_value discounts the cash flows at discount_rate and adds them up. internal_rate_of_return finds every rate at which that sum is 0. interest_rate does so for equal payments, which {FinancialArguments.NUMBER_OF_PAYMENTS} and {FinancialArguments.PAYMENT} describe instead of {FinancialArguments.CASH_FLOWS}.", FinancialArguments.OPERATION_NAMES)
+                .RequiredEnum(FinancialArguments.OPERATION, $"What to do. net_present_value discounts the cash flows at discount_rate and adds them up. internal_rate_of_return finds every rate at which that sum is 0. annual_percentage_rate does so with the times which the law of the European Union demands for a credit. interest_rate does so for equal payments, which {FinancialArguments.NUMBER_OF_PAYMENTS} and {FinancialArguments.PAYMENT} describe instead of {FinancialArguments.CASH_FLOWS}.", FinancialArguments.OPERATION_NAMES)
                 .RequiredNumberArray(FinancialArguments.CASH_FLOWS, $"The amounts, positive for money received and negative for money paid, e.g., [-10000, 3000, 4200, 6800] for an investment. The first one is due at the start, and without dates, each further one is due one period later; 0 stands for a period without a cash flow. An amount which occurs several times in a row stands here once, see {FinancialArguments.REPETITIONS}. An empty list for interest_rate. At most {MathLimits.MAX_PAYMENTS} cash flows, each repetition counted.")
                 .OptionalIntegerArray(FinancialArguments.REPETITIONS, $"How often each amount occurs in a row, with one whole number for each amount of {FinancialArguments.CASH_FLOWS}, e.g., [1, 240] for the cash_flows [200000, -1432.86] of a loan with 240 payments. Leave it out when no amount repeats.")
                 .OptionalStringArray(FinancialArguments.DATES, $"The date of each amount of {FinancialArguments.CASH_FLOWS}, e.g., [\"2027-01-31\", \"2027-07-15\"], and for a repeated amount the date of its first payment. The first date is the earliest one. Leave it out for cash flows one period apart.")
-                .OptionalEnum(FinancialArguments.DAY_COUNT, $"Only with {FinancialArguments.DATES}, and required there: how days become years. act/365 divides them by 365, as the functions XNPV and XIRR of spreadsheet programs do, and act/360 by 360, as on the money market. act/act divides the days of a leap year by 366 and all others by 365. 30E/360 counts 30 days for every month and 360 for every year.", FinancialArguments.DAY_COUNT_NAMES)
-                .OptionalInteger(FinancialArguments.PERIODS_PER_YEAR, $"How many periods a year has, e.g., 12 for monthly cash flows. Without {FinancialArguments.DATES}, only for internal_rate_of_return and interest_rate, which then give each rate per year as well. With {FinancialArguments.DATES}, only when an amount repeats, and required there: {FinancialArguments.KNOWN_PERIODS_PER_YEAR}.")
+                .OptionalEnum(FinancialArguments.DAY_COUNT, $"Only with {FinancialArguments.DATES}, and required there except for annual_percentage_rate, whose law counts in its own way: how days become years. act/365 divides them by 365, as the functions XNPV and XIRR of spreadsheet programs do, and act/360 by 360, as on the money market. act/act divides the days of a leap year by 366 and all others by 365. 30E/360 counts 30 days for every month and 360 for every year.", FinancialArguments.DAY_COUNT_NAMES)
+                .OptionalInteger(FinancialArguments.PERIODS_PER_YEAR, $"How many periods a year has, e.g., 12 for monthly cash flows. Without {FinancialArguments.DATES}, only for internal_rate_of_return and interest_rate, which then give each rate per year as well. With {FinancialArguments.DATES}, only when an amount repeats, and required there: {FinancialArguments.KNOWN_PERIODS_PER_YEAR}. Always required for annual_percentage_rate, with one of these numbers.")
                 .OptionalString(FinancialArguments.DISCOUNT_RATE, $"Only for net_present_value, and required there: the discount rate as a fraction, either a number, e.g., 0.05 for 5%, or a formula. It counts per period, or per year with {FinancialArguments.DATES}. For monthly cash flows, 6% per year are 0.06/12 as a nominal rate, and 1.06^(1/12) - 1 as an effective one.")
                 .OptionalInteger(FinancialArguments.NUMBER_OF_PAYMENTS, $"Only for interest_rate, and required there: how many equal payments there are, e.g., 48 for four years of monthly payments. At most {MathLimits.MAX_PAYMENTS}.")
                 .OptionalNumber(FinancialArguments.PAYMENT, "Only for interest_rate, and required there: the amount of each payment, positive when it is received and negative when it is paid, e.g., -200 for the payment of a loan.")
@@ -89,7 +90,7 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
 
     public string GetDisplayName() => TB("Financial Mathematics");
 
-    public string GetDescription() => TA("Lets the AI calculate the net present value and the internal rate of return of an investment or a loan, also when money flows on any dates, and the interest rate behind equal installments. When several rates exist, the AI gets all of them. Everything is computed and checked right on your computer.");
+    public string GetDescription() => TA("Lets the AI calculate the net present value and the internal rate of return of an investment or a loan, also when money flows on any dates, the interest rate behind equal installments, and the annual percentage rate of a credit in the European Union. When several rates exist, the AI gets all of them. Everything is computed and checked right on your computer.");
 
     public ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
         ValueTask.FromResult<ToolCallDescription?>(new(Describe(FinancialArguments.Read(arguments), I18N.I.Culture)));
@@ -108,7 +109,7 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
     internal static JsonObject Compute(FinancialRequest request, CancellationToken token) => request.Operation switch
     {
         FinancialOperation.NET_PRESENT_VALUE => new NetPresentValueComputation(request, token).Compute(),
-        FinancialOperation.INTERNAL_RATE_OF_RETURN or FinancialOperation.INTEREST_RATE => new InterestRateComputation(request, token).Compute(),
+        FinancialOperation.INTERNAL_RATE_OF_RETURN or FinancialOperation.INTEREST_RATE or FinancialOperation.ANNUAL_PERCENTAGE_RATE => new InterestRateComputation(request, token).Compute(),
         _ => throw new ArgumentOutOfRangeException(nameof(request), request.Operation, "Nobody implemented this operation."),
     };
 
@@ -156,8 +157,8 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
 
         if (request.Payments.Rhythm is { } rhythm)
             sentences.Add(rhythm.Months > 0
-                ? new(TB("The time between two repeated payments in months is {0}."), [ToolCallValue.Of(rhythm.Months)])
-                : new(TB("The time between two repeated payments in weeks is {0}."), [ToolCallValue.Of(rhythm.Weeks)]));
+                ? new(TB("The time between two regular payments in months is {0}."), [ToolCallValue.Of(rhythm.Months)])
+                : new(TB("The time between two regular payments in weeks is {0}."), [ToolCallValue.Of(rhythm.Weeks)]));
 
         return sentences;
     }
@@ -166,6 +167,7 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
     {
         FinancialOperation.NET_PRESENT_VALUE when request.DayCount is null => new(TB("The AI wants to calculate the net present value of payments at a discount rate of '{0}' per period."), [ToolCallValue.Of(RateArguments.Show(request.DiscountRate!, culture))]),
         FinancialOperation.NET_PRESENT_VALUE => new(TB("The AI wants to calculate the net present value of payments at a discount rate of '{0}' per year."), [ToolCallValue.Of(RateArguments.Show(request.DiscountRate!, culture))]),
+        FinancialOperation.ANNUAL_PERCENTAGE_RATE => new ToolCallSentence(TB("The AI wants to calculate the annual percentage rate of a credit from its payments, as the law of the European Union defines it.")),
         _ => new ToolCallSentence(TB("The AI wants to find the internal rate of return of payments, i.e., every interest rate at which they are worth nothing in total.")),
     };
 

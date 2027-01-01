@@ -19,4 +19,9 @@ public enum FinancialOperation
     /// The interest rate of equal payments, such as those of a loan.
     /// </summary>
     INTEREST_RATE,
+
+    /// <summary>
+    /// The effective annual rate of a credit as the law of the European Union defines it, in Germany the effektiver Jahreszins.
+    /// </summary>
+    ANNUAL_PERCENTAGE_RATE,
 }

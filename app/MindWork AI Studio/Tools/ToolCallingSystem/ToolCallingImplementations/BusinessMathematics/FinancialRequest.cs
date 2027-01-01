@@ -1,5 +1,7 @@
 using AIStudio.Tools.Mathematics.Finance;
 
+using PeterO.Numbers;
+
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 
 /// <summary>
@@ -15,12 +17,12 @@ internal sealed record FinancialRequest(FinancialOperation Operation, PaymentSer
     public EqualPayments? EqualPayments { get; init; }
 
     /// <summary>
-    /// How the days between two dates become years; null for payments without dates.
+    /// How the days between two dates become years; null for payments without dates, and for an annual percentage rate, whose law has its own way.
     /// </summary>
     public DayCountConvention? DayCount { get; init; }
 
     /// <summary>
-    /// How many periods a year has; null when the result says nothing per year or the payments have dates.
+    /// How many periods a year has; null when the result says nothing per year, or when the rate counts per year already.
     /// </summary>
     public int? PeriodsPerYear { get; init; }
 
@@ -30,7 +32,18 @@ internal sealed record FinancialRequest(FinancialOperation Operation, PaymentSer
     public string? DiscountRate { get; init; }
 
     /// <summary>
-    /// The payments with their times, in periods or in years.
+    /// Whether the rate counts per year, not per period.
     /// </summary>
-    public IReadOnlyList<CashFlow> ToCashFlows() => this.DayCount is { } convention ? this.Payments.ByDate((start, end) => convention.YearsBetween(start, end)) : this.Payments.ByPeriod();
+    public bool IsPerYear => this.Operation is FinancialOperation.ANNUAL_PERCENTAGE_RATE || this.Payments.FirstDate is not null;
+
+    /// <summary>
+    /// The payments with their times, in years when the rate counts per year, and otherwise in periods.
+    /// </summary>
+    public IReadOnlyList<CashFlow> ToCashFlows()
+    {
+        if (this.Operation is FinancialOperation.ANNUAL_PERCENTAGE_RATE && this.Payments.Rhythm is { } rhythm)
+            return this.Payments.FirstDate is null ? this.Payments.ByPeriod(rhythm.Years) : this.Payments.ByDate((start, end) => ConsumerCreditTime.YearsBetween(start, end, rhythm));
+
+        return this.DayCount is { } convention ? this.Payments.ByDate((start, end) => convention.YearsBetween(start, end)) : this.Payments.ByPeriod(ERational.One);
+    }
 }

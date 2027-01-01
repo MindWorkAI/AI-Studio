@@ -77,6 +77,27 @@ internal static class RateWriter
         return result;
     }
 
+    /// <summary>
+    /// Writes an annual percentage rate, also rounded to two decimal places of a percent as it stands in a contract.
+    /// </summary>
+    /// <param name="rate">The rate per year.</param>
+    /// <returns>The same as Write, with the rounded percentage in front when its two decimal places are certain.</returns>
+    public static JsonObject WriteAnnualPercentageRate(InterestRate rate)
+    {
+        var result = Write(rate, periodsPerYear: null);
+        var low = RoundPercentage(rate.Exact?.ToEDecimal(PrecisionContexts.Of(DIGITS_OF_BOUNDS)) ?? rate.Low);
+        var high = RoundPercentage(rate.Exact?.ToEDecimal(PrecisionContexts.Of(DIGITS_OF_BOUNDS)) ?? rate.High);
+        if (low.CompareTo(high) is 0)
+            result.Insert(0, "annual_percentage_rate_percent", high.ToPlainString());
+
+        return result;
+    }
+
+    /// <summary>
+    /// The law rounds a figure of 5 up, see annex III of the directive (EU) 2023/2225, part I, remark d.
+    /// </summary>
+    private static EDecimal RoundPercentage(EDecimal rate) => rate.ScaleByPowerOfTen(2).Quantize(-2, ERounding.HalfUp);
+
     private static EDecimal Round(EDecimal value, ERounding rounding) => value.RoundToPrecision(EContext.ForPrecisionAndRounding(DIGITS_OF_BOUNDS, rounding));
 
     private static EDecimal EffectiveRateOf(EDecimal rate, int periodsPerYear)

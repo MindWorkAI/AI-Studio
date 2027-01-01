@@ -10,8 +10,8 @@ using PeterO.Numbers;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 
 /// <summary>
-/// Finds every rate above -100% at which payments are worth nothing in total: the internal rate of return of cash flows, or the
-/// interest rate of equal payments, which is the same.
+/// Finds every rate above -100% at which payments are worth nothing in total: the internal rate of return of cash flows, the
+/// interest rate of equal payments, or the annual percentage rate of a credit. They differ in nothing but their times.
 /// </summary>
 /// <param name="request">The computation.</param>
 /// <param name="token">The cancellation token of the computation.</param>
@@ -36,7 +36,12 @@ internal sealed class InterestRateComputation(FinancialRequest request, Cancella
 
     private readonly IReadOnlyList<CashFlow> flows = request.ToCashFlows();
 
-    private readonly string nameOfRate = request.Operation is FinancialOperation.INTEREST_RATE ? "interest rate" : "internal rate of return";
+    private readonly string nameOfRate = request.Operation switch
+    {
+        FinancialOperation.INTEREST_RATE => "interest rate",
+        FinancialOperation.ANNUAL_PERCENTAGE_RATE => "annual percentage rate",
+        _ => "internal rate of return",
+    };
 
     /// <summary>
     /// Finds the rates and checks them.
@@ -51,13 +56,12 @@ internal sealed class InterestRateComputation(FinancialRequest request, Cancella
 
         var found = new InterestRateSearch(token).Find(this.flows);
         var shown = found.Rates.Take(MAX_RATES_SHOWN).ToList();
-        var hasDates = request.Payments.FirstDate is not null;
 
         var result = FinancialAnswer.Describe(request);
-        result["rates"] = new JsonArray([..shown.Select(rate => RateWriter.Write(rate, request.PeriodsPerYear))]);
-        result["rates_count_per"] = hasDates ? "year" : "period";
+        result["rates"] = new JsonArray([..shown.Select(rate => request.Operation is FinancialOperation.ANNUAL_PERCENTAGE_RATE ? RateWriter.WriteAnnualPercentageRate(rate) : RateWriter.Write(rate, request.PeriodsPerYear))]);
+        result["rates_count_per"] = request.IsPerYear ? "year" : "period";
         result["complete"] = found is { IsComplete: true, Doubts.Count: 0 } && shown.Count == found.Rates.Count;
-        result["formula"] = FormulaWriter.WriteReference(hasDates ? InvestmentFormulas.NET_PRESENT_VALUE_OF_DATES : InvestmentFormulas.INTERNAL_RATE_OF_RETURN);
+        result["formula"] = FormulaWriter.WriteReference(request.IsPerYear ? InvestmentFormulas.NET_PRESENT_VALUE_OF_DATES : InvestmentFormulas.INTERNAL_RATE_OF_RETURN);
         result["assumptions"] = FinancialAnswer.Write(this.FindAssumptions());
 
         result["verification"] = this.Verify(shown).ResultName;
@@ -74,9 +78,31 @@ internal sealed class InterestRateComputation(FinancialRequest request, Cancella
         {
             yield return $"Each payment is due at the {(payments.Timing is PaymentTiming.BEGINNING_OF_PERIOD ? "beginning" : "end")} of its period.";
             yield return "The present value is due at the start, and the future value at the end of the last period.";
+            yield break;
         }
-        else
-            yield return request.Payments.FirstDate is null ? "The first cash flow is due at the start, and each further one is due one period after the one before." : "Each rate is an effective rate per year.";
+
+        var hasDates = request.Payments.FirstDate is not null;
+        if (!hasDates)
+            yield return "The first cash flow is due at the start, and each further one is due one period after the one before.";
+
+        if (request.Operation is not FinancialOperation.ANNUAL_PERCENTAGE_RATE)
+        {
+            if (hasDates)
+                yield return "Each rate is an effective rate per year.";
+
+            yield break;
+        }
+
+        var unit = request.Payments.Rhythm switch
+        {
+            { Months: 0 } => "weeks, of which a year has 52",
+            { Months: 12 } => "years",
+            _ => "equal months",
+        };
+
+        yield return $"Time is counted as the law of the European Union demands: in whole {unit}{(hasDates ? ", and the days which are left as a part of the year which ends with them" : string.Empty)}.";
+        yield return "The rate covers exactly these cash flows. The tool does not check whether all costs are among them which the law counts.";
+        yield return "For a credit whose amounts, dates, or duration are still open, the law has assumptions of its own, which the tool does not make.";
     }
 
     /// <summary>

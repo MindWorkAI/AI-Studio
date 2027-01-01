@@ -8,7 +8,7 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMa
 /// All payments of a call, either one period apart or with dates.
 /// </summary>
 /// <param name="Groups">The payments in the order of the model, one group at least. Either all of them have a date, or none has.</param>
-/// <param name="Rhythm">How far apart the repeated payments of a group with a date lie, or null when nothing repeats or there are no dates.</param>
+/// <param name="Rhythm">How far apart the regular payments lie, or null when nobody needs to know. Repeated payments with a date need it.</param>
 internal sealed record PaymentSeries(IReadOnlyList<PaymentGroup> Groups, PaymentRhythm? Rhythm)
 {
     /// <summary>
@@ -34,7 +34,8 @@ internal sealed record PaymentSeries(IReadOnlyList<PaymentGroup> Groups, Payment
     /// <summary>
     /// The payments one period apart, the first one at the time 0.
     /// </summary>
-    public IReadOnlyList<CashFlow> ByPeriod() => [..this.Groups.SelectMany(group => Enumerable.Repeat(group.Amount, group.Count)).Select((amount, index) => new CashFlow(amount, ERational.FromInt32(index)))];
+    /// <param name="length">How long a period is, in the unit of time in which the rate counts.</param>
+    public IReadOnlyList<CashFlow> ByPeriod(ERational length) => [..this.Groups.SelectMany(group => Enumerable.Repeat(group.Amount, group.Count)).Select((amount, index) => new CashFlow(amount, length.Multiply(index)))];
 
     /// <summary>
     /// The payments with the years since the first one. They need dates.

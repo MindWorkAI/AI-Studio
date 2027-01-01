@@ -25,7 +25,7 @@ public sealed class BusinessMathematicsToolCollection : IToolCollection
         Id = ToolSelectionRules.BUSINESS_MATHEMATICS_COLLECTION_ID,
         ToolIds = [ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID],
         MinimumProviderConfidence = ConfidenceLevel.NONE,
-        DescriptionForLLM = "Judge investments and loans by their cash flows, with or without dates: net present value, every internal rate of return, and the interest rate of equal payments. Everything is computed locally, names its conventions, and is checked.",
+        DescriptionForLLM = "Judge investments and loans by their cash flows, with or without dates: net present value, every internal rate of return, the interest rate of equal payments, and the annual percentage rate. Everything is computed locally, names its conventions, and is checked.",
     };
 
     public string Icon => AppIcons.BUSINESS_MATHEMATICS;

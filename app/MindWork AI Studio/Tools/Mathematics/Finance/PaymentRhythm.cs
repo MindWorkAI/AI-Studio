@@ -1,5 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 
+using PeterO.Numbers;
+
 namespace AIStudio.Tools.Mathematics.Finance;
 
 /// <summary>
@@ -36,6 +38,11 @@ public sealed record PaymentRhythm
     /// How many weeks lie between two payments; 0 when it is months.
     /// </summary>
     public int Weeks { get; }
+
+    /// <summary>
+    /// The time between two payments in years, where a year has 12 equal months or 52 weeks.
+    /// </summary>
+    public ERational Years => this.Months > 0 ? ERational.Create(this.Months, MONTHS_PER_YEAR) : ERational.Create(this.Weeks, WEEKS_PER_YEAR);
 
     /// <summary>
     /// The rhythm of a number of payments per year.

@@ -8,7 +8,8 @@ namespace AIStudio.Tools.Mathematics.Finance;
 /// <remarks>
 /// It counts whole years, months, or weeks from the last date backwards, where a year has 12 equal months or 52 weeks. The days
 /// which are left are divided by the 365 or 366 days of the year which ends with them. The rule stands in the directives on
-/// consumer credits and on credits for homes, and in Germany in the annex to section 16 of the PAngV, number 1 c.
+/// consumer credits, now in annex III of (EU) 2023/2225, part I, remark c, and on credits for homes, and in Germany in the
+/// annex to section 16 of the PAngV, number 1 c.
 /// </remarks>
 public static class ConsumerCreditTime
 {

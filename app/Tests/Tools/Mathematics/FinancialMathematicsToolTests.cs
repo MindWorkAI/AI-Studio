@@ -206,6 +206,63 @@ public sealed class FinancialMathematicsToolTests
         Assert.That(equal["rates"]!.ToJsonString(), Is.EqualTo(list["rates"]!.ToJsonString()));
     }
 
+    /// <remarks>
+    /// The examples 1, 2, 3, and 6 of the study https://commission.europa.eu/system/files/2016-11/aprc-examples-calculation_en.pdf: a
+    /// credit of 200,000 with a fee of 4,000. The annex III of the directive (EU) 2023/2225 measures time by the same rule.
+    /// </remarks>
+    [TestCase("[196000,-1432.86]", "[1,240]", null, 12, "6.434412", "6.43", TestName = "240 months")]
+    [TestCase("[196000,-1433.57]", "[1,240]", """["2012-01-12","2012-02-15"]""", 12, "6.434185", "6.43", TestName = "240 months after a leap year begins")]
+    [TestCase("[196000,-1433.56]", "[1,240]", """["2013-01-12","2013-02-15"]""", 12, "6.434111", "6.43", TestName = "240 months in a common year")]
+    [TestCase("[196000,-16541.86]", "[1,20]", """["2012-01-12","2012-02-15"]""", 1, "6.282070", "6.28", TestName = "20 years with days left over")]
+    [TestCase("[196000,-1449.53]", "[1,240]", null, 12, "6.588554", "6.59", TestName = "240 months with a cost in every month")]
+    [TestCase("[196000,-1432.86,-1532.86]", "[1,239,1]", null, 12, "6.436359", "6.44", TestName = "240 months with a cost at the end")]
+    public async Task TheAnnualPercentageRateIsThatOfTheStudy(string cashFlows, string repetitions, string? dates, int periodsPerYear, string expectedPercent, string expectedRounded)
+    {
+        var result = await RunAsync($$"""{"operation":"annual_percentage_rate","cash_flows":{{cashFlows}},"repetitions":{{repetitions}},"dates":{{dates ?? "null"}},"periods_per_year":{{periodsPerYear}}}""");
+        var rate = result["rates"]!.AsArray().Single()!.AsObject();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rate.Select(property => property.Key), Is.EqualTo(new[] { "annual_percentage_rate_percent", "rate", "rate_percent", "digits" }));
+            Assert.That(Rounded(rate, "rate_percent", 6), Is.EqualTo(expectedPercent));
+            Assert.That(Text(rate, "annual_percentage_rate_percent"), Is.EqualTo(expectedRounded));
+            Assert.That(Text(result, "rates_count_per"), Is.EqualTo("year"));
+            Assert.That(Text(result, "verification"), Is.EqualTo("passed"));
+        }
+    }
+
+    /// <remarks>
+    /// The examples of the directive 98/7/EC, https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:31998L0007, with whole
+    /// months and years, which today's rule counts in the same way.
+    /// </remarks>
+    [TestCase("[1000,0,0,-1200]", 2, "12.92")]
+    [TestCase("[950,0,0,-1200]", 2, "16.85")]
+    [TestCase("[1000,-600,-600]", 1, "13.07")]
+    public async Task TheAnnualPercentageRateIsThatOfTheDirective(string cashFlows, int periodsPerYear, string expected)
+    {
+        var result = await RunAsync($$"""{"operation":"annual_percentage_rate","cash_flows":{{cashFlows}},"periods_per_year":{{periodsPerYear}}}""");
+
+        Assert.That(Text(result["rates"]!.AsArray().Single()!.AsObject(), "annual_percentage_rate_percent"), Is.EqualTo(expected));
+    }
+
+    [TestCase("[1000,-1100]", 1, "10.00", "in whole years.")]
+    [TestCase("[1000,-1000]", 12, "0.00", "in whole equal months.")]
+    [TestCase("[1000,-1002]", 52, "10.95", "in whole weeks, of which a year has 52.")]
+    public async Task AnAnnualPercentageRateSaysHowItCountsTime(string cashFlows, int periodsPerYear, string expected, string expectedTime)
+    {
+        var result = await RunAsync($$"""{"operation":"annual_percentage_rate","cash_flows":{{cashFlows}},"periods_per_year":{{periodsPerYear}}}""");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text(result["rates"]!.AsArray().Single()!.AsObject(), "annual_percentage_rate_percent"), Is.EqualTo(expected));
+            Assert.That(Texts(result, "assumptions"), Is.EqualTo(new[]
+            {
+                "The first cash flow is due at the start, and each further one is due one period after the one before.",
+                $"Time is counted as the law of the European Union demands: {expectedTime}",
+                "The rate covers exactly these cash flows. The tool does not check whether all costs are among them which the law counts.",
+                "For a credit whose amounts, dates, or duration are still open, the law has assumptions of its own, which the tool does not make.",
+            }));
+        }
+    }
+
     [Test]
     public async Task RepeatedCashFlowsWithDatesFollowTheirRhythm()
     {
@@ -257,6 +314,10 @@ public sealed class FinancialMathematicsToolTests
     [TestCase("""{"operation":"interest_rate","cash_flows":[],"payment":-200,"present_value":8000,"payment_timing":"end_of_period"}""", "Argument 'number_of_payments' is required for the operation 'interest_rate': it says how many equal payments there are.")]
     [TestCase("""{"operation":"interest_rate","cash_flows":[8000,-200],"number_of_payments":48,"payment":-200,"present_value":8000,"payment_timing":"end_of_period"}""", "Argument 'cash_flows' is not used by the operation 'interest_rate'. Leave it out.")]
     [TestCase("""{"operation":"internal_rate_of_return","cash_flows":[8000,-9000],"present_value":8000}""", "Argument 'present_value' is not used by the operation 'internal_rate_of_return'. Leave it out.")]
+    [TestCase("""{"operation":"annual_percentage_rate","cash_flows":[1000,-1100]}""", "Argument 'periods_per_year' is required for the operation 'annual_percentage_rate': it says how often payments are due, e.g., 12 for every month, which decides whether whole years, months, or weeks are counted.")]
+    [TestCase("""{"operation":"annual_percentage_rate","cash_flows":[1000,-1100],"periods_per_year":5}""", "Argument 'periods_per_year' was 5, but has to be 1, 2, 3, 4, 6, 12, 13, 26, or 52 for an annual percentage rate, since the law counts whole years, months, or weeks.")]
+    [TestCase("""{"operation":"annual_percentage_rate","cash_flows":[1000,-1100],"dates":["2027-01-01","2027-02-01"],"periods_per_year":12,"day_count":"act/365"}""", "Argument 'day_count' is not used by the operation 'annual_percentage_rate'. Leave it out.")]
+    [TestCase("""{"operation":"annual_percentage_rate","cash_flows":[1000,1100],"periods_per_year":12}""", "Argument 'cash_flows' has no amount below 0. Money received is positive and money paid negative, and the operation 'annual_percentage_rate' needs both, such as [-10000, 3000, 4200, 6800].")]
     public async Task WhatDoesNotFitTogetherIsRefused(string argumentsJson, string expected)
     {
         Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(TOOL, argumentsJson, Context()), Is.EqualTo(expected));

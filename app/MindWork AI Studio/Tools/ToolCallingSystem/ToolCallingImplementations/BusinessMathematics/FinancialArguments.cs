@@ -43,6 +43,7 @@ internal static class FinancialArguments
         ["net_present_value"] = FinancialOperation.NET_PRESENT_VALUE,
         ["internal_rate_of_return"] = FinancialOperation.INTERNAL_RATE_OF_RETURN,
         ["interest_rate"] = FinancialOperation.INTEREST_RATE,
+        ["annual_percentage_rate"] = FinancialOperation.ANNUAL_PERCENTAGE_RATE,
     };
 
     private static readonly Dictionary<string, DayCountConvention> DAY_COUNTS = Enum.GetValues<DayCountConvention>().ToDictionary(convention => convention.Name, StringComparer.Ordinal);
@@ -87,6 +88,7 @@ internal static class FinancialArguments
         var operation = OPERATIONS[operationName];
         var given = new OperationArguments(operationName);
         var usesEqualPayments = operation is FinancialOperation.INTEREST_RATE;
+        var isConsumerCredit = operation is FinancialOperation.ANNUAL_PERCENTAGE_RATE;
 
         // The schema asks for a list in any case, and an empty one says the same as none:
         IReadOnlyList<EDecimal> amounts = usesEqualPayments && !ToolArgumentReader.TryGetArgument(arguments, CASH_FLOWS, out _) ? [] : NumberArgumentReader.ReadRequiredAmounts(arguments, CASH_FLOWS);
@@ -99,9 +101,10 @@ internal static class FinancialArguments
         given.RefuseUnused(CASH_FLOWS, amounts.Count > 0 ? amounts : null, !usesEqualPayments);
         given.RefuseUnused(REPETITIONS, repetitions, !usesEqualPayments);
         given.RefuseUnused(DATES, dates, !usesEqualPayments);
-        given.RefuseUnused(DAY_COUNT, dayCount, !usesEqualPayments);
+        given.RefuseUnused(DAY_COUNT, dayCount, !usesEqualPayments && !isConsumerCredit);
         given.RefuseUnused(DISCOUNT_RATE, discountRate, operation is FinancialOperation.NET_PRESENT_VALUE);
         given.Require(DISCOUNT_RATE, discountRate, operation is FinancialOperation.NET_PRESENT_VALUE, "it names the rate per period, or per year with dates, at which the cash flows are discounted");
+        given.Require(PERIODS_PER_YEAR, periodsPerYear, isConsumerCredit, "it says how often payments are due, e.g., 12 for every month, which decides whether whole years, months, or weeks are counted");
 
         if (ReadEqualPayments(arguments, operationName, usesEqualPayments) is { } equalPayments)
             return new(operation, equalPayments.ToSeries())
@@ -119,15 +122,15 @@ internal static class FinancialArguments
 
         if (dates is null)
             CheckPeriods(operation, dayCount, periodsPerYear);
-        else if (dayCount is null)
+        else if (dayCount is null && !isConsumerCredit)
             throw new ArgumentException($"Argument '{DAY_COUNT}' is required together with '{DATES}', since the result depends on it: it says how days become years, e.g., act/365 as the functions XNPV and XIRR of spreadsheet programs count.");
         else
             CheckOrder(groups);
 
-        return new(operation, new(groups, dates is null ? null : RhythmOf(groups, periodsPerYear)))
+        return new(operation, new(groups, isConsumerCredit ? RhythmOfCredit(periodsPerYear) : dates is null ? null : RhythmOfDates(groups, periodsPerYear)))
         {
             DayCount = dayCount is null ? null : DAY_COUNTS[dayCount],
-            PeriodsPerYear = dates is null ? periodsPerYear : null,
+            PeriodsPerYear = dates is null && !isConsumerCredit ? periodsPerYear : null,
             DiscountRate = discountRate,
         };
     }
@@ -168,7 +171,7 @@ internal static class FinancialArguments
         if (amounts.Count is 0)
             throw new ArgumentException($"Argument '{CASH_FLOWS}' is empty, but the operation '{operationName}' needs the amounts.");
 
-        if (operation is not FinancialOperation.INTERNAL_RATE_OF_RETURN)
+        if (operation is FinancialOperation.NET_PRESENT_VALUE)
             return;
 
         // Without both, no rate balances anything, and a model which forgot the signs has to hear why:
@@ -206,9 +209,16 @@ internal static class FinancialArguments
     }
 
     /// <summary>
+    /// How far apart the payments of a consumer credit lie.
+    /// </summary>
+    private static PaymentRhythm RhythmOfCredit(int? periodsPerYear) => periodsPerYear is { } number && PaymentRhythm.TryOf(number, out var rhythm)
+        ? rhythm
+        : throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Argument '{PERIODS_PER_YEAR}' was {periodsPerYear}, but has to be {KNOWN_PERIODS_PER_YEAR} for an annual percentage rate, since the law counts whole years, months, or weeks."));
+
+    /// <summary>
     /// How far apart the repeated payments with dates lie, or null when nothing repeats.
     /// </summary>
-    private static PaymentRhythm? RhythmOf(IReadOnlyList<PaymentGroup> groups, int? periodsPerYear)
+    private static PaymentRhythm? RhythmOfDates(IReadOnlyList<PaymentGroup> groups, int? periodsPerYear)
     {
         if (groups.All(group => group.Count is 1))
             return periodsPerYear is null ? null : throw new ArgumentException($"Argument '{PERIODS_PER_YEAR}' is only used together with '{DATES}' when an amount repeats, since a rate with dates always counts per year. Leave it out.");
