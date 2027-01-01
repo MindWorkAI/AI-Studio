@@ -191,10 +191,7 @@ public sealed class ServiceRequestGate(TimeSpan interval, TimeProvider timeProvi
     /// </summary>
     private TimeSpan? GetRequestedPause(RetryConditionHeaderValue? retryAfter)
     {
-        var pause = retryAfter?.Delta ?? retryAfter?.Date - timeProvider.GetUtcNow();
-        if (pause is null || pause <= TimeSpan.Zero)
-            return null;
-
-        return pause < MAX_PAUSE ? pause : MAX_PAUSE;
+        var pause = retryAfter?.GetWait(timeProvider);
+        return pause > MAX_PAUSE ? MAX_PAUSE : pause;
     }
 }

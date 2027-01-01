@@ -268,6 +268,7 @@ public partial class ReadWebContent : MSGComponentBase
                 break;
 
             case WebContentImportIssue.NOT_CLEANED_INCOMPLETE_ANSWER:
+            case WebContentImportIssue.NOT_CLEANED_PROVIDER_FAILED:
                 await this.MessageBus.SendWarning(new(AppIcons.AI_OPERATION, string.Format(T("The content was loaded, but not cleaned: {0}"), result.ErrorMessage)));
                 break;
 

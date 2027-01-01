@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 
+using AIStudio.Provider;
+
 namespace AIStudio.Tools.DocumentSegments;
 
 /// <summary>
@@ -19,12 +21,20 @@ namespace AIStudio.Tools.DocumentSegments;
 /// split instead. A segment whose tags still do not fit keeps the words of the model: the format writes
 /// them without parts of the inline structure, which serves the user better than the original text.
 /// </para>
+/// <para>
+/// A provider which fails ends the work, since every further request would probably fail as well, often after
+/// minutes of waiting. What the model did until then counts, and the rest of the segments fail.
+/// </para>
 /// </remarks>
 /// <param name="instructions">What the model does with each text, e.g., "Translate each text into German.", in English.</param>
-/// <param name="ask">Sends a request in a thread of its own and returns the answer of the model; an empty answer when the provider failed. It must not throw, except when the token cancels.</param>
+/// <param name="ask">Sends a request in a thread of its own and returns the answer of the model; an empty answer when the model said nothing. It throws a ProviderRequestException when the provider failed, and nothing else, except when the token cancels.</param>
 /// <param name="logger">Notes the answers which could not be used.</param>
 public sealed class SegmentTransformer(string instructions, Func<string, CancellationToken, Task<string>> ask, ILogger logger)
 {
+    /// <summary>
+    /// Why the provider failed, which ended the last work early; null when it did not.
+    /// </summary>
+    public ProviderRequestException? ProviderFailure { get; private set; }
 
     /// <summary>
     /// Works on all batches, one after the other.
@@ -38,10 +48,22 @@ public sealed class SegmentTransformer(string instructions, Func<string, Cancell
         var outcomes = new Dictionary<string, SegmentOutcome>(StringComparer.Ordinal);
         var totalSegments = batches.Sum(batch => batch.Count);
         var doneSegments = 0;
+        this.ProviderFailure = null;
         foreach (var batch in batches)
         {
             token.ThrowIfCancellationRequested();
-            await this.TransformBatchAsync(batch, outcomes, token);
+            try
+            {
+                await this.TransformBatchAsync(batch, outcomes, token);
+            }
+            catch (ProviderRequestException exception)
+            {
+                this.ProviderFailure = exception;
+                var openSegments = batches.SelectMany(segments => segments).Where(segment => !outcomes.ContainsKey(segment.Key)).ToList();
+                logger.LogWarning("The provider failed after {DoneCount} of {TotalCount} segments, so the other {OpenCount} keep their text.", outcomes.Count, totalSegments, openSegments.Count);
+                MarkFailed(openSegments, outcomes);
+                break;
+            }
 
             doneSegments += batch.Count;
             if (onProgress is not null)
@@ -99,7 +121,13 @@ public sealed class SegmentTransformer(string instructions, Func<string, Cancell
 
         var notes = new StringBuilder("Your previous answer did not fit for the texts below:");
         foreach (var (numbered, segmentIssue) in segmentsToRepair)
+        {
             notes.Append(CultureInfo.InvariantCulture, $"\n- Text {numbered.Id}: {segmentIssue}");
+
+            // The words we have already count, should the provider fail before the better ones arrive:
+            if (firstTexts.GetValueOrDefault(numbered.Id) is { } firstText && !string.IsNullOrWhiteSpace(firstText))
+                outcomes[numbered.Segment.Key] = SegmentOutcome.Transformed(firstText);
+        }
 
         var repairAnswer = await this.AskAsync(this.RequestFor(segmentsToRepair.Select(entry => entry.Numbered), notes.ToString()), token);
         var repairedTexts = SegmentJson.TryRead(repairAnswer, out var repairedBatch, out _, out _) ? TextsByIdOf(repairedBatch) : new Dictionary<int, string>();

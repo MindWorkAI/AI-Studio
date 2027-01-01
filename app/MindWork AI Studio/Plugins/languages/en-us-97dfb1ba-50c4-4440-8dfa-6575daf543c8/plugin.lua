@@ -21885,6 +21885,12 @@ UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1069211263"] = "The request 
 -- The request to the LLM provider '{0}' (type={1}) timed out after {2} while {3}. Please try again or check whether the provider is still responding.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1069211263::INFORMAL"] = "The request to the LLM provider '{0}' (type={1}) timed out after {2} while {3}. Please try again or check whether the provider is still responding."
 
+-- The provider '{0}' is overloaded right now. AI Studio keeps trying by itself for a few minutes.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1102841948"] = "The provider '{0}' is overloaded right now. AI Studio keeps trying by itself for a few minutes."
+
+-- The provider '{0}' accepts no more requests right now. AI Studio keeps trying by itself for a few minutes.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1111287312"] = "The provider '{0}' accepts no more requests right now. AI Studio keeps trying by itself for a few minutes."
+
 -- The provider '{0}' refused the request. Your account might not be allowed to use the selected model, or the provider might not serve your region.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T1133173666"] = "The provider '{0}' refused the request. Your account might not be allowed to use the selected model, or the provider might not serve your region."
 
@@ -21921,6 +21927,9 @@ UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T2304106455"] = "The provider
 -- The provider '{0}' was not able to read the audio file. It probably does not support the WebM/Opus format which AI Studio sends. Please contact the provider about it.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T2304106455::INFORMAL"] = "The provider '{0}' was not able to read the audio file. It probably does not support the WebM/Opus format which AI Studio sends. Please contact the provider about it."
 
+-- The provider '{0}' reported a problem: '{1}'. AI Studio keeps trying by itself for a few minutes.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T2328908513"] = "The provider '{0}' reported a problem: '{1}'. AI Studio keeps trying by itself for a few minutes."
+
 -- The provider '{0}' cannot create embeddings. Please select a provider which offers an embedding model.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T2337053319"] = "The provider '{0}' cannot create embeddings. Please select a provider which offers an embedding model."
 
@@ -21954,9 +21963,6 @@ UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T3016479965"] = "The text was
 -- The text was longer than the selected model accepts. Please select a model which takes longer texts, or reduce the chunk size of the data source.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T3016479965::INFORMAL"] = "The text was longer than the selected model accepts. Please select a model which takes longer texts, or reduce the chunk size of the data source."
 
--- We tried to communicate with the LLM provider '{0}' (type={1}). Even after {2} retries, there were some problems with the request. The provider message is: '{3}'.
-UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T3049689432"] = "We tried to communicate with the LLM provider '{0}' (type={1}). Even after {2} retries, there were some problems with the request. The provider message is: '{3}'."
-
 -- We tried to communicate with the LLM provider '{0}' (type={1}). The data of the chat, including all file attachments and the passages of your data sources, is probably too large for the selected model and provider. The provider message is: '{2}'
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T349154708"] = "We tried to communicate with the LLM provider '{0}' (type={1}). The data of the chat, including all file attachments and the passages of your data sources, is probably too large for the selected model and provider. The provider message is: '{2}'"
 
@@ -21968,6 +21974,12 @@ UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T3573577433"] = "Tried to com
 
 -- The provider '{0}' sent an answer AI Studio was not able to read.
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T364882899"] = "The provider '{0}' sent an answer AI Studio was not able to read."
+
+-- The provider '{0}' accepts requests again only from {1} on. Please try again then, or select another provider.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T368253735"] = "The provider '{0}' accepts requests again only from {1} on. Please try again then, or select another provider."
+
+-- The provider '{0}' accepts requests again only from {1} on. Please try again then, or select another provider.
+UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T368253735::INFORMAL"] = "The provider '{0}' accepts requests again only from {1} on. Please try again then, or select another provider."
 
 -- We tried to communicate with the LLM provider '{0}' (type={1}). The required message format might be changed. The provider message is: '{2}'
 UI_TEXT_CONTENT["AISTUDIO::PROVIDER::BASEPROVIDER::T3759732886"] = "We tried to communicate with the LLM provider '{0}' (type={1}). The required message format might be changed. The provider message is: '{2}'"

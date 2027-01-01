@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using AIStudio.Provider;
 using AIStudio.Tools.DocumentSegments;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -126,6 +127,39 @@ public sealed class SegmentTransformerTests
             Assert.That(model.Requests, Has.Count.EqualTo(2), "A provider which delivered nothing gets asked once more.");
             Assert.That(outcomes.Values, Has.All.EqualTo(SegmentOutcome.FAILED));
         }
+    }
+
+    [Test]
+    public async Task AProviderWhichFailsEndsTheWorkAndKeepsWhatIsDone()
+    {
+        var batches = SegmentBatchPlanner.Plan(Segments("a", "b", "c"), maxCharacters: 1_000, maxSegments: 1);
+        var model = new FakeModel(
+            batch => Answer(batch, text => text.ToUpperInvariant()),
+            _ => throw new ProviderRequestException(ProviderRequestFailureReason.PROVIDER_UNAVAILABLE, "The provider is overloaded."));
+        var transformer = new SegmentTransformer("Translate each text into German.", model.AskAsync, NullLogger.Instance);
+
+        var outcomes = await transformer.TransformAsync(batches, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(model.Requests, Has.Count.EqualTo(2), "Every further batch would only wait for the same provider.");
+            Assert.That(outcomes["a"], Is.EqualTo(SegmentOutcome.Transformed("A")));
+            Assert.That(outcomes["b"], Is.EqualTo(SegmentOutcome.FAILED));
+            Assert.That(outcomes["c"], Is.EqualTo(SegmentOutcome.FAILED));
+            Assert.That(transformer.ProviderFailure?.UserMessage, Is.EqualTo("The provider is overloaded."));
+        }
+    }
+
+    [Test]
+    public async Task WordsOfTheFirstAnswerCountWhenTheProviderFailsAfterwards()
+    {
+        var model = new FakeModel(
+            batch => Answer(batch, _ => "Klicken Sie hier."),
+            _ => throw new ProviderRequestException(ProviderRequestFailureReason.PROVIDER_UNAVAILABLE, "The provider is overloaded."));
+
+        var outcomes = await Transform(model, Segments("Click <1>here</1>."));
+
+        Assert.That(outcomes["Click <1>here</1>."], Is.EqualTo(SegmentOutcome.Transformed("Klicken Sie hier.")));
     }
 
     [Test]

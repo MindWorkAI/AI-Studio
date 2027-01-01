@@ -20,7 +20,7 @@ public sealed class AssistantPluginAuditService(PluginAuditOperation auditOperat
     /// <param name="plugin">The plugin to audit.</param>
     /// <param name="providerAtHand">A provider somebody picked for something else, e.g., the assistant they are building; the audit falls back on it last.</param>
     /// <param name="token">The cancellation token.</param>
-    /// <returns>The audit, which names the provider it ran with.</returns>
+    /// <returns>The audit, which names the provider it ran with. Its level is unknown when the provider failed.</returns>
     public async Task<PluginAssistantAudit> RunAuditAsync(PluginAssistants plugin, Settings.Provider? providerAtHand = null, CancellationToken token = default)
     {
         var request = new PluginAuditRequest(plugin);
@@ -28,7 +28,25 @@ public sealed class AssistantPluginAuditService(PluginAuditOperation auditOperat
 
         PluginAuditResult result;
         if (choice.HasProvider)
-            result = await auditOperation.RunAsync(request, new(choice.Provider), token);
+        {
+            try
+            {
+                result = await auditOperation.RunAsync(request, new(choice.Provider), token);
+            }
+            catch (ProviderRequestException exception)
+            {
+                //
+                // The pages and dialogs which ask for an audit show its level and its summary. An exception would
+                // end the page instead, also for an automatic audit which nobody asked for:
+                //
+                await MessageBus.INSTANCE.SendError(new (AppIcons.PROVIDER_ERROR, exception.UserMessage));
+                result = new PluginAuditResult
+                {
+                    Level = nameof(PluginAuditLevel.UNKNOWN),
+                    Summary = exception.UserMessage,
+                };
+            }
+        }
         else
         {
             var issue = GetRelevantIssue(choice);

@@ -108,6 +108,10 @@ public abstract partial class DocumentAssistantBase<TSettings>
         var results = filteredSegments.ResultsOf(await transformer.TransformAsync(batches, progress => this.PublishDocumentProgressAsync(progress), token));
         this.Logger.LogInformation("The assistant '{AssistantTitle}' worked on {TransformedCount} sections of '{DocumentPath}' in {BatchCount} batches; {FilteredCount} had nothing left after the prompt injection filter, {FailedCount} failed, and {NoticeCount} got a notice in place of a suspicious passage.", this.Title, results.CountOf(SegmentStatus.TRANSFORMED), sourcePath, batches.Count, results.CountOf(SegmentStatus.FILTERED), results.CountOf(SegmentStatus.FAILED), results.CountWithNotices());
 
+        // The sections done until then are worth keeping, so the user hears why the others stayed as they were:
+        if (transformer.ProviderFailure is { } failure)
+            await this.MessageBus.SendError(new(AppIcons.PROVIDER_ERROR, failure.UserMessage));
+
         this.editedDocument = new(sourcePath, results, request.LanguageTag, request.Label, removedPassages.ToRecords());
         await this.OfferSavingOrExplainAsync(results.Outcome);
     }

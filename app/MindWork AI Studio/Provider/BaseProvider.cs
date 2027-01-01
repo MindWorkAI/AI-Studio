@@ -48,6 +48,11 @@ public abstract class BaseProvider : IProvider, ISecretId
     protected static readonly JsonSerializerOptions JSON_SERIALIZER_OPTIONS = ProviderJsonOptions.OPTIONS;
 
     /// <summary>
+    /// The status with which Anthropic says that it is overloaded, and for which .NET has no name.
+    /// </summary>
+    private const HttpStatusCode OVERLOADED = (HttpStatusCode)529;
+
+    /// <summary>
     /// Constructor for the base provider.
     /// </summary>
     /// <param name="provider">The provider enum value.</param>
@@ -110,6 +115,11 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// load does, such as reporting the windows, stays the same.
     /// </remarks>
     internal bool LoadsModelsQuietly { get; set; }
+
+    /// <summary>
+    /// Tells the time and waits between two attempts of a request.
+    /// </summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <inheritdoc />
     public string TokenizerPath { get; init; } = string.Empty;
@@ -820,31 +830,32 @@ public abstract class BaseProvider : IProvider, ISecretId
     private string GetContextTooLargeUserMessage(string? providerMessage) => string.Format(TA("We tried to communicate with the LLM provider '{0}' (type={1}). The data of the chat, including all file attachments and the passages of your data sources, is probably too large for the selected model and provider. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,providerMessage);
 
     /// <summary>
-    /// Sends a request and handles rate limiting by exponential backoff.
+    /// Sends a request, and sends it again after a while when the provider is overloaded or has a temporary problem.
     /// </summary>
     /// <remarks>
-    /// Two cancellation tokens, so one of them cannot be the last parameter: the user token
-    /// survives a retry, while the request token belongs to the single attempt being made.
+    /// Two cancellation tokens, so one of them cannot be the last parameter: the user token tells a stop by the
+    /// user, while the request token also ends with the time limit, which holds for all attempts together. When and
+    /// how often a request goes out again is decided by ProviderRetryPolicy.
     /// </remarks>
     /// <param name="requestBuilder">A function that builds the request.</param>
     /// <param name="userCancellationToken">The user cancellation token.</param>
     /// <param name="requestCancellationToken">The token to use for the HTTP request.</param>
     /// <returns>The status object of the request.</returns>
+    /// <exception cref="ProviderRequestException">The provider has no credits left for us, or its problem lasted longer than AI Studio waits.</exception>
     private async Task<HttpRateLimitedStreamResult> SendRequest(Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken userCancellationToken = default, CancellationToken requestCancellationToken = default)
     {
-        const int MAX_RETRIES = 6;
-        const double RETRY_DELAY_SECONDS = 4;
         var effectiveCancellationToken = requestCancellationToken.CanBeCanceled ? requestCancellationToken : userCancellationToken;
         
-        var retry = 0;
+        var startedAt = this.Clock.GetTimestamp();
+        var failedAttempts = 0;
         var response = default(HttpResponseMessage);
-        var errorMessage = string.Empty;
-        var failureAlreadyExplained = false;
-        var lastProviderRequestFailure = ProviderRequestFailureReason.NONE;
+        string? errorMessage;
+        ProviderRequestFailureReason lastProviderRequestFailure;
         HttpStatusCode? lastResponseStatusCode = null;
         var lastResponseReasonPhrase = string.Empty;
         var lastErrorBody = string.Empty;
-        while (retry++ < MAX_RETRIES)
+        await using var waitNotice = new ProviderWaitNotice(string.IsNullOrWhiteSpace(this.ConfiguredProviderId) ? $"{this.Provider}-{this.InstanceName}" : this.ConfiguredProviderId);
+        while (true)
         {
             using var request = await requestBuilder();
             
@@ -894,7 +905,6 @@ public abstract class BaseProvider : IProvider, ISecretId
                 await MessageBus.INSTANCE.SendError(new(AppIcons.BLOCKED, string.Format(TA("We tried to communicate with the LLM provider '{0}' (type={1}). You might not be able to use this provider from your location. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
-                failureAlreadyExplained = true;
                 break;
             }
             
@@ -919,7 +929,6 @@ public abstract class BaseProvider : IProvider, ISecretId
                 await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, this.GetContextTooLargeUserMessage(tooLargeMessage)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
-                failureAlreadyExplained = true;
                 break;
             }
 
@@ -969,7 +978,6 @@ public abstract class BaseProvider : IProvider, ISecretId
 
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
-                failureAlreadyExplained = true;
                 break;
             }
             
@@ -978,7 +986,6 @@ public abstract class BaseProvider : IProvider, ISecretId
                 await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). Something was not found. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
-                failureAlreadyExplained = true;
                 break;
             }
             
@@ -987,28 +994,9 @@ public abstract class BaseProvider : IProvider, ISecretId
                 await MessageBus.INSTANCE.SendError(new(AppIcons.KEY, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The API key might be invalid. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
-                failureAlreadyExplained = true;
                 break;
             }
             
-            if(nextResponse.StatusCode is HttpStatusCode.InternalServerError)
-            {
-                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The server might be down or having issues. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
-                this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
-                errorMessage = nextResponse.ReasonPhrase;
-                failureAlreadyExplained = true;
-                break;
-            }
-            
-            if(nextResponse.StatusCode is HttpStatusCode.ServiceUnavailable)
-            {
-                await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The provider is overloaded. The message is: '{2}'"), this.NameForUser, this.TypeForUser,nextResponse.ReasonPhrase)));
-                this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
-                errorMessage = nextResponse.ReasonPhrase;
-                failureAlreadyExplained = true;
-                break;
-            }
-
             //
             // Everything else the provider answers in the 400 range is about this request itself,
             // and sending the very same request again cannot change that answer. Only 408 and 429
@@ -1030,17 +1018,24 @@ public abstract class BaseProvider : IProvider, ISecretId
                 await MessageBus.INSTANCE.SendError(new(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The provider turned the request down with the status code {2} and would turn it down again, so we stopped trying. The provider message is: '{3}'"), this.NameForUser, this.TypeForUser,(int)nextResponse.StatusCode, refusalMessage)));
                 this.logger.LogError("Failed request with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
                 errorMessage = nextResponse.ReasonPhrase;
-                failureAlreadyExplained = true;
                 break;
             }
 
-            errorMessage = nextResponse.ReasonPhrase;
-            var timeSeconds = Math.Pow(RETRY_DELAY_SECONDS, retry + 1);
-            if(timeSeconds > 90)
-                timeSeconds = 90;
-            
-            this.logger.LogDebug("Failed request with status code {ResponseStatusCode} (message = '{ErrorMessage}'). Retrying in {TimeSeconds:0.00} seconds.", nextResponse.StatusCode, errorMessage, timeSeconds);
-            await Task.Delay(TimeSpan.FromSeconds(timeSeconds), effectiveCancellationToken);
+            // What is left over may work again in a moment:
+            failedAttempts++;
+            var remainingTime = this.HttpClient.Timeout - this.Clock.GetElapsedTime(startedAt);
+            var decision = ProviderRetryPolicy.Decide(nextResponse.StatusCode, nextResponse.Headers.RefusesRetry, nextResponse.Headers.GetRequestedWait(this.Clock), failedAttempts, remainingTime, Random.Shared.NextDouble());
+            if (decision.Wait is not { } wait)
+            {
+                this.logger.LogError("The request to provider '{ProviderInstanceName}' (provider={ProviderType}) failed for good after {FailedAttempts} attempts with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}').", this.InstanceName, this.Provider, failedAttempts, nextResponse.StatusCode, nextResponse.ReasonPhrase, errorBody);
+                throw this.CreateTemporaryFailureException(nextResponse, errorBody, decision.AvailableIn);
+            }
+
+            await waitNotice.ShowAsync(this.DescribeWait(nextResponse, errorBody));
+
+            // Nobody reads this answer anymore, and it would hold its connection for the whole wait:
+            nextResponse.Dispose();
+            await this.WaitBeforeNextAttemptAsync(nextResponse.StatusCode, failedAttempts, wait, effectiveCancellationToken);
         }
         
         //
@@ -1056,24 +1051,90 @@ public abstract class BaseProvider : IProvider, ISecretId
             if (lastProviderRequestFailure is not ProviderRequestFailureReason.NONE)
             {
                 var userMessage = this.GetProviderRequestFailureUserMessage(lastProviderRequestFailure);
-                this.logger.LogError("The request to provider '{ProviderInstanceName}' (provider={ProviderType}) failed after {MaxRetries} retries with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}'): {ErrorMessage}", this.InstanceName, this.Provider, MAX_RETRIES, lastResponseStatusCode, lastResponseReasonPhrase, lastErrorBody, userMessage);
+                this.logger.LogError("The request to provider '{ProviderInstanceName}' (provider={ProviderType}) failed with status code {ResponseStatusCode} (message = '{ResponseReasonPhrase}', error body = '{ErrorBody}'): {ErrorMessage}", this.InstanceName, this.Provider, lastResponseStatusCode, lastResponseReasonPhrase, lastErrorBody, userMessage);
                 throw new ProviderRequestException(lastProviderRequestFailure, userMessage, lastResponseStatusCode, lastResponseReasonPhrase, lastErrorBody);
             }
 
-            //
-            // This is the message for a failure nobody was able to explain. Where one of the
-            // branches above named the cause, it has to stay silent: it speaks of all retries
-            // having been spent, while those branches stop after the very first answer. Sending
-            // both leaves the user with two messages which contradict each other, and the one
-            // which explains nothing is the one arriving last.
-            //
-            if(!failureAlreadyExplained)
-                await MessageBus.INSTANCE.SendError(new DataErrorMessage(AppIcons.PROVIDER_ERROR, string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). Even after {2} retries, there were some problems with the request. The provider message is: '{3}'."), this.NameForUser, this.TypeForUser,MAX_RETRIES, errorMessage)));
-
-            return new HttpRateLimitedStreamResult(false, true, errorMessage ?? $"Failed after {MAX_RETRIES} retries; no provider message available", response);
+            // The branch which ended the loop told the user already what went wrong:
+            return new HttpRateLimitedStreamResult(false, true, errorMessage ?? "No provider message available", response);
         }
 
         return new HttpRateLimitedStreamResult(true, false, string.Empty, response);
+    }
+
+    /// <summary>
+    /// Waits until a request goes out again which the provider could not answer.
+    /// </summary>
+    /// <remarks>
+    /// The only place where a request waits for its provider.
+    /// </remarks>
+    /// <param name="statusCode">The status the provider answered with.</param>
+    /// <param name="failedAttempts">How many attempts failed so far.</param>
+    /// <param name="wait">How long to wait.</param>
+    /// <param name="token">Ends the wait, e.g., when the user stops the answer.</param>
+    private async Task WaitBeforeNextAttemptAsync(HttpStatusCode statusCode, int failedAttempts, TimeSpan wait, CancellationToken token)
+    {
+        this.logger.LogWarning("The provider '{ProviderInstanceName}' (provider={ProviderType}) answered attempt {FailedAttempts} of {MaxAttempts} with status code {ResponseStatusCode}. The request goes out again in {WaitSeconds:0.0} seconds.", this.InstanceName, this.Provider, failedAttempts, ProviderRetryPolicy.MAX_ATTEMPTS, statusCode, wait.TotalSeconds);
+        await Task.Delay(wait, this.Clock, token);
+    }
+
+    /// <summary>
+    /// Tells the user why a request waits for its provider.
+    /// </summary>
+    /// <param name="response">The answer of the provider.</param>
+    /// <param name="errorBody">The body of that answer.</param>
+    private string DescribeWait(HttpResponseMessage response, string errorBody) => response.StatusCode switch
+    {
+        HttpStatusCode.ServiceUnavailable or OVERLOADED => string.Format(TB("The provider '{0}' is overloaded right now. AI Studio keeps trying by itself for a few minutes."), this.NameForUser),
+        HttpStatusCode.TooManyRequests => string.Format(TB("The provider '{0}' accepts no more requests right now. AI Studio keeps trying by itself for a few minutes."), this.NameForUser),
+
+        _ => string.Format(TB("The provider '{0}' reported a problem: '{1}'. AI Studio keeps trying by itself for a few minutes."), this.NameForUser, ReadTemporaryFailureMessage(response, errorBody)),
+    };
+
+    /// <summary>
+    /// Builds the failure of a request whose provider is overloaded or has a problem, once AI Studio waits no longer.
+    /// </summary>
+    /// <param name="response">The last answer of the provider.</param>
+    /// <param name="errorBody">The body of that answer.</param>
+    /// <param name="availableIn">When the provider accepts requests again, in case it said so and the time is too far ahead.</param>
+    private ProviderRequestException CreateTemporaryFailureException(HttpResponseMessage response, string errorBody, TimeSpan? availableIn)
+    {
+        var failureReason = response.StatusCode is HttpStatusCode.TooManyRequests ? ProviderRequestFailureReason.TOO_MANY_REQUESTS : ProviderRequestFailureReason.PROVIDER_UNAVAILABLE;
+        var userMessage = response.StatusCode switch
+        {
+            _ when availableIn is { } time => string.Format(TA("The provider '{0}' accepts requests again only from {1} on. Please try again then, or select another provider."), this.NameForUser, this.DescribeTimeIn(time)),
+            HttpStatusCode.TooManyRequests => this.GetProviderRequestFailureUserMessage(failureReason),
+            HttpStatusCode.ServiceUnavailable or OVERLOADED => string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The provider is overloaded. The message is: '{2}'"), this.NameForUser, this.TypeForUser, ReadTemporaryFailureMessage(response, errorBody)),
+
+            _ => string.Format(TB("We tried to communicate with the LLM provider '{0}' (type={1}). The server might be down or having issues. The provider message is: '{2}'"), this.NameForUser, this.TypeForUser, ReadTemporaryFailureMessage(response, errorBody)),
+        };
+
+        return new(failureReason, userMessage, response.StatusCode, response.ReasonPhrase ?? string.Empty, errorBody);
+    }
+
+    /// <summary>
+    /// What the provider said about its problem. Its status has to do when it said nothing, and no name exists for some of them.
+    /// </summary>
+    private static string ReadTemporaryFailureMessage(HttpResponseMessage response, string errorBody)
+    {
+        var message = ReadProviderErrorMessage(errorBody);
+        if (string.IsNullOrWhiteSpace(message))
+            message = response.ReasonPhrase;
+
+        return string.IsNullOrWhiteSpace(message) ? $"HTTP {(int)response.StatusCode}" : message;
+    }
+
+    /// <summary>
+    /// Names a point in time as the user reads it. It counts up to the next full minute, so that nobody tries again a few seconds early.
+    /// </summary>
+    private string DescribeTimeIn(TimeSpan duration)
+    {
+        var time = this.Clock.GetUtcNow() + duration;
+        var beyondFullMinute = TimeSpan.FromTicks(time.Ticks % TimeSpan.TicksPerMinute);
+        if (beyondFullMinute > TimeSpan.Zero)
+            time += TimeSpan.FromMinutes(1) - beyondFullMinute;
+
+        return time.ToLocalTime().ToString("g", I18N.I.Culture);
     }
 
     /// <summary>
@@ -1100,7 +1161,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         var timeoutToken = timeoutTokenSource.Token;
         try
         {
-            // Send the request using exponential backoff:
+            // Send the request, several times when the provider is overloaded:
             var responseData = await this.SendRequest(requestBuilder, token, timeoutToken);
             if(responseData.IsFailedAfterAllRetries)
             {

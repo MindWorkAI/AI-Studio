@@ -148,6 +148,11 @@ public partial class AssistantPluginRevisionDialog : MSGComponentBase
 
             this.issue = this.revisionCheckResult.Issue;
         }
+        catch (ProviderRequestException e)
+        {
+            LOGGER.LogError(e, "The provider request failed while revising the assistant plugin '{PluginId}'. Status={StatusCode}, Reason='{ReasonPhrase}'", this.PluginId, e.StatusCode, e.ReasonPhrase);
+            this.issue = e.UserMessage;
+        }
         finally
         {
             this.isGenerating = false;
