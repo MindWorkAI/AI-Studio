@@ -29,6 +29,12 @@ public sealed record ToolCallingRequestReport(int Round, int Attempt, bool IsLas
     public ModelRequestFailure? Failure { get; init; }
 
     /// <summary>
+    /// The attempts which failed before the last one, in the order they went out. Not the attempts at the round, which are
+    /// requests of their own.
+    /// </summary>
+    public IReadOnlyList<ModelRequestFailedAttempt> FailedAttempts { get; init; } = [];
+
+    /// <summary>
     /// How many tokens the request carried, as the provider counted them.
     /// </summary>
     public int? PromptTokens { get; init; }

@@ -838,11 +838,12 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// how often a request goes out again is decided by ProviderRetryPolicy.
     /// </remarks>
     /// <param name="requestBuilder">A function that builds the request.</param>
+    /// <param name="requestTracker">Hears about every failed attempt and every wait, or null when nobody measures the request.</param>
     /// <param name="userCancellationToken">The user cancellation token.</param>
     /// <param name="requestCancellationToken">The token to use for the HTTP request.</param>
     /// <returns>The status object of the request.</returns>
     /// <exception cref="ProviderRequestException">The provider has no credits left for us, or its problem lasted longer than AI Studio waits.</exception>
-    private async Task<HttpRateLimitedStreamResult> SendRequest(Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken userCancellationToken = default, CancellationToken requestCancellationToken = default)
+    private async Task<HttpRateLimitedStreamResult> SendRequest(Func<Task<HttpRequestMessage>> requestBuilder, ModelRequestTracker? requestTracker, CancellationToken userCancellationToken = default, CancellationToken requestCancellationToken = default)
     {
         var effectiveCancellationToken = requestCancellationToken.CanBeCanceled ? requestCancellationToken : userCancellationToken;
         
@@ -876,6 +877,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             {
                 await this.SendTimeoutError("waiting for the chat response");
                 this.logger.LogError(e, "Timed out while sending a streaming request to provider '{ProviderInstanceName}' (provider={ProviderType}).", this.InstanceName, this.Provider);
+                requestTracker?.Fail(ModelRequestFailureKind.TIME_LIMIT);
                 return new HttpRateLimitedStreamResult(false, true, e.Message, response);
             }
 
@@ -1035,7 +1037,9 @@ public abstract class BaseProvider : IProvider, ISecretId
 
             // Nobody reads this answer anymore, and it would hold its connection for the whole wait:
             nextResponse.Dispose();
+            requestTracker?.FailAttempt(nextResponse.StatusCode);
             await this.WaitBeforeNextAttemptAsync(nextResponse.StatusCode, failedAttempts, wait, effectiveCancellationToken);
+            requestTracker?.StartNextAttempt();
         }
         
         //
@@ -1056,6 +1060,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             }
 
             // The branch which ended the loop told the user already what went wrong:
+            requestTracker?.Fail(ModelRequestFailureKind.PROVIDER_ERROR, lastResponseStatusCode);
             return new HttpRateLimitedStreamResult(false, true, errorMessage ?? "No provider message available", response);
         }
 
@@ -1152,9 +1157,13 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// Marked once the provider closed the stream, and left alone when a stop, a timeout, or a
     /// broken connection cut it off. Null for a caller to whom both are the same.
     /// </param>
+    /// <param name="requestTracker">
+    /// Hears about the failed attempts, and why the stream ended without an exception. A stop by the user is no failure, so
+    /// it does not hear about one. Null when nobody measures the request.
+    /// </param>
     /// <param name="token">The cancellation token to use.</param>
     /// <returns>The events of the stream, in the order they arrived.</returns>
-    protected async IAsyncEnumerable<ServerSentEvent> ReadServerSentEventsAsync(string providerName, string operationName, Func<Task<HttpRequestMessage>> requestBuilder, ServerSentEventStreamEnd? streamEnd, [EnumeratorCancellation] CancellationToken token = default)
+    protected async IAsyncEnumerable<ServerSentEvent> ReadServerSentEventsAsync(string providerName, string operationName, Func<Task<HttpRequestMessage>> requestBuilder, ServerSentEventStreamEnd? streamEnd, ModelRequestTracker? requestTracker, [EnumeratorCancellation] CancellationToken token = default)
     {
         StreamReader? streamReader = null;
         using var timeoutTokenSource = ExternalHttpClientTimeout.CreateTimeoutTokenSource(token);
@@ -1162,7 +1171,7 @@ public abstract class BaseProvider : IProvider, ISecretId
         try
         {
             // Send the request, several times when the provider is overloaded:
-            var responseData = await this.SendRequest(requestBuilder, token, timeoutToken);
+            var responseData = await this.SendRequest(requestBuilder, requestTracker, token, timeoutToken);
             if(responseData.IsFailedAfterAllRetries)
             {
                 this.logger.LogError("The {ProviderName} {OperationName} failed: {ErrorMessage}", providerName, operationName, responseData.ErrorMessage);
@@ -1189,11 +1198,13 @@ public abstract class BaseProvider : IProvider, ISecretId
             {
                 await this.SendTimeoutError("opening the chat response stream");
                 this.logger.LogError(e, "Timed out while opening the {OperationName} stream from {ProviderName} '{ProviderInstanceName}'.", operationName, providerName, this.InstanceName);
+                requestTracker?.Fail(ModelRequestFailureKind.TIME_LIMIT);
             }
             else
             {
                 await MessageBus.INSTANCE.SendError(new(AppIcons.ANSWER_STREAM, string.Format(TB("Tried to communicate with the LLM provider '{0}'. There were some problems with the request. The provider message is: '{1}'"), this.NameForUser, e.Message)));
                 this.logger.LogError(e, "Failed to stream the {OperationName} from {ProviderName} '{ProviderInstanceName}': {ErrorMessage}", operationName, providerName, this.InstanceName, e.Message);
+                requestTracker?.Fail(IsConnectionFailure(e) ? ModelRequestFailureKind.NO_CONNECTION : ModelRequestFailureKind.UNKNOWN);
             }
         }
 
@@ -1234,11 +1245,13 @@ public abstract class BaseProvider : IProvider, ISecretId
                     {
                         await this.SendTimeoutError("reading the chat response stream");
                         this.logger.LogError(e, "Timed out while reading the {OperationName} stream from {ProviderName} '{ProviderInstanceName}'.", operationName, providerName, this.InstanceName);
+                        requestTracker?.Fail(ModelRequestFailureKind.TIME_LIMIT);
                     }
                     else
                     {
                         await MessageBus.INSTANCE.SendError(new(AppIcons.ANSWER_STREAM, string.Format(TB("Tried to stream the LLM provider '{0}' answer. Was not able to read the stream. The message is: '{1}'"), this.NameForUser, e.Message)));
                         this.logger.LogError(e, "Failed to read the stream from {ProviderName} '{ProviderInstanceName}': {ErrorMessage}", providerName, this.InstanceName, e.Message);
+                        requestTracker?.Fail(ModelRequestFailureKind.STREAM_BROKE_OFF);
                     }
 
                     break;
@@ -1289,7 +1302,7 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
     protected IAsyncEnumerable<ContentStreamChunk> StreamChatCompletionInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
-        => InlineThinkingSeparator.SeparateAsync(ReadChatCompletionStream<TDelta, TAnnotation>(this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, streamEnd: null, token), token), token).WithEarlyEndLast(this.logger, this.InstanceName, this.Provider, token);
+        => InlineThinkingSeparator.SeparateAsync(ReadChatCompletionStream<TDelta, TAnnotation>(this.ReadServerSentEventsAsync(providerName, "chat completion", requestBuilder, streamEnd: null, requestTracker: null, token), token), token).WithEarlyEndLast(this.logger, this.InstanceName, this.Provider, token);
 
     /// <summary>
     /// Reads the chat completion from the provider using the Chat Completion API, as the provider sends it.
@@ -1426,7 +1439,7 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// <typeparam name="TAnnotation">The type of the annotation lines inside the stream.</typeparam>
     /// <returns>The stream of content chunks.</returns>
     protected IAsyncEnumerable<ContentStreamChunk> StreamResponsesInternal<TDelta, TAnnotation>(string providerName, Func<Task<HttpRequestMessage>> requestBuilder, CancellationToken token = default) where TDelta : IResponseStreamLine where TAnnotation : IAnnotationStreamLine
-        => InlineThinkingSeparator.SeparateAsync(ReadResponsesStream<TDelta, TAnnotation>(this.ReadServerSentEventsAsync(providerName, "responses call", requestBuilder, streamEnd: null, token), token), token).WithEarlyEndLast(this.logger, this.InstanceName, this.Provider, token);
+        => InlineThinkingSeparator.SeparateAsync(ReadResponsesStream<TDelta, TAnnotation>(this.ReadServerSentEventsAsync(providerName, "responses call", requestBuilder, streamEnd: null, requestTracker: null, token), token), token).WithEarlyEndLast(this.logger, this.InstanceName, this.Provider, token);
 
     /// <summary>
     /// Reads the chat completion from the provider using the Responses API, as the provider sends it.
@@ -1661,8 +1674,9 @@ public abstract class BaseProvider : IProvider, ISecretId
 
             if (chatThread.NeedsToolCallingLoop(offer))
             {
+                var requestTracker = new ModelRequestTracker(this.Clock);
                 var adapter = new ChatCompletionToolCallingAdapter<TRequest>(requestFactory, systemPrompt, apiParameters, offer, enforcesStrictToolSchemas, mayAskForSequentialToolCalls,
-                    (requestDto, streamEnd, requestToken) => this.StreamChatCompletionRequest(requestDto, providerName, requestPath, requestedSecret, requestHeadersAction, streamEnd, requestToken),
+                    (requestDto, streamEnd, requestToken) => this.StreamChatCompletionRequest(requestDto, providerName, requestPath, requestedSecret, requestHeadersAction, streamEnd, requestTracker, requestToken),
                     ChatCompletionSourceReader.Read<TDelta, TAnnotation>,
                     this.logger);
 
@@ -1679,6 +1693,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                     ProviderType = this.Provider,
                     ModelId = chatModel.Id,
                     ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
+                    RequestTracker = requestTracker,
                 };
 
                 await foreach (var content in loop.RunAsync(adapter, loopContext, token))
@@ -1755,7 +1770,7 @@ public abstract class BaseProvider : IProvider, ISecretId
     /// belongs to the shared stream reader, which the tool rounds used to go without.
     /// </remarks>
     private IAsyncEnumerable<ServerSentEvent> StreamChatCompletionRequest(ChatCompletionAPIRequest requestDto, string providerName, string requestPath,
-        RequestedSecret requestedSecret, Action<HttpRequestHeaders>? headersAction, ServerSentEventStreamEnd streamEnd, CancellationToken token)
+        RequestedSecret requestedSecret, Action<HttpRequestHeaders>? headersAction, ServerSentEventStreamEnd streamEnd, ModelRequestTracker requestTracker, CancellationToken token)
     {
         async Task<HttpRequestMessage> RequestBuilder()
         {
@@ -1768,7 +1783,7 @@ public abstract class BaseProvider : IProvider, ISecretId
             return request;
         }
 
-        return this.ReadServerSentEventsAsync(providerName, "chat completion", RequestBuilder, streamEnd, token);
+        return this.ReadServerSentEventsAsync(providerName, "chat completion", RequestBuilder, streamEnd, requestTracker, token);
     }
 
     /// <summary>

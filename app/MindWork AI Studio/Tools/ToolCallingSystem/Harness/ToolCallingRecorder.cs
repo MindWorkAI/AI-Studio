@@ -76,14 +76,18 @@ internal sealed class ToolCallingRecorder(ToolCallingLoopContext context, ILogge
             return;
 
         this.isRequestOpen = false;
+
+        // First, since an exception may have ended the request while it waited for its next attempt:
+        var times = this.tracker.Stop();
         var report = new ToolCallingRequestReport(this.round, this.attempt, this.isLastRound)
         {
             Outcome = outcome,
             EarlyEnd = earlyEnd,
-            Failure = outcome is ToolCallingRequestOutcome.FAILED ? this.failure ?? ModelRequestFailure.UNKNOWN : null,
+            Failure = outcome is ToolCallingRequestOutcome.FAILED ? this.failure ?? this.tracker.Failure ?? ModelRequestFailure.UNKNOWN : null,
+            FailedAttempts = this.tracker.FailedAttempts,
             PromptTokens = this.promptTokens,
             OutputUsage = this.tracker.OutputUsage,
-            Times = this.tracker.Stop(),
+            Times = times,
             ServerTimings = this.tracker.ServerTimings,
         };
 

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 
 using AIStudio.Chat;
@@ -8,6 +9,8 @@ using AIStudio.Provider.OpenAI;
 using AIStudio.Settings;
 using AIStudio.Tests.AIOperations;
 using AIStudio.Tests.Tools;
+using AIStudio.Tests.Tools.ToolCalling.Harness;
+using AIStudio.Tests.Tools.Web;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
@@ -17,10 +20,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Host = AIStudio.Provider.SelfHosted.Host;
+using ProviderSelfHosted = AIStudio.Provider.SelfHosted.ProviderSelfHosted;
+
 namespace AIStudio.Tests.Provider.ToolCalling;
 
 /// <summary>
-/// Checks which requests without tools go through the tool calling loop: those of a caller with rules of its own, and no others.
+/// Checks which requests without tools go through the tool calling loop: those of a caller with rules of its own, and no
+/// others. It also checks what such a caller hears when the provider fails.
 /// </summary>
 /// <remarks>
 /// The requests go to a real server on this computer. The provider finds the tools and the loop through the static state of
@@ -31,6 +38,8 @@ namespace AIStudio.Tests.Provider.ToolCalling;
 public sealed class RequestsWithOwnRulesTests
 {
     private const string ANSWER = "Here is the answer.";
+
+    private static readonly TimeSpan LONGEST_WAIT = ProviderRetryPolicy.MAX_REQUESTED_WAIT * (1 + ProviderRetryPolicy.MAX_JITTER);
 
     private ScriptedChatServer server = null!;
     private FakeRuntime runtime = null!;
@@ -112,6 +121,95 @@ public sealed class RequestsWithOwnRulesTests
     }
 
     [Test]
+    public async Task TheCallerHearsAboutAFailedAttempt()
+    {
+        var clock = new ManualClock();
+        var observer = new RecordingObserver();
+        this.server.Fails(503, "Loading the model.");
+        this.server.Answers(ANSWER);
+
+        var request = this.AskAsync(new ToolCallingPolicy { Observer = observer }, this.CreateProvider(clock));
+        clock.WaitForTimer(LONGEST_WAIT);
+        clock.Advance(LONGEST_WAIT);
+        var answer = await request;
+
+        var report = observer.Requests.Single();
+        var failedAttempt = report.FailedAttempts.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer, Is.EqualTo(ANSWER));
+            Assert.That(report.Outcome, Is.EqualTo(ToolCallingRequestOutcome.ANSWERED));
+            Assert.That(report.Attempt, Is.EqualTo(1), "The same request went out again, which is no new attempt at the round.");
+            Assert.That(failedAttempt.StatusCode, Is.EqualTo(HttpStatusCode.ServiceUnavailable));
+            Assert.That(failedAttempt.Duration + failedAttempt.Wait + report.Times.Prefill + report.Times.Writing, Is.EqualTo(report.Times.Total));
+        }
+    }
+
+    [Test]
+    public async Task TheCallerHearsWhyAProviderWhichStaysBusyGaveNoAnswer()
+    {
+        var clock = new ManualClock();
+        var observer = new RecordingObserver();
+        for (var attempt = 0; attempt < ProviderRetryPolicy.MAX_ATTEMPTS; attempt++)
+            this.server.Fails(529, "All our computers are busy.");
+
+        var request = this.AskAsync(new ToolCallingPolicy { Observer = observer }, this.CreateProvider(clock));
+        for (var wait = 1; wait < ProviderRetryPolicy.MAX_ATTEMPTS; wait++)
+        {
+            clock.WaitForTimer(LONGEST_WAIT);
+            clock.Advance(LONGEST_WAIT);
+        }
+
+        await Assert.ThatAsync(() => request, Throws.TypeOf<ProviderRequestException>());
+
+        var report = observer.Requests.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(observer.Outcomes, Is.EqualTo(new[] { "request FAILED", "run FAILED" }));
+            Assert.That(report.Failure, Is.EqualTo(new ModelRequestFailure(ModelRequestFailureKind.PROVIDER_ERROR, (HttpStatusCode)529, ProviderRequestFailureReason.PROVIDER_UNAVAILABLE)));
+            Assert.That(report.FailedAttempts, Has.Count.EqualTo(ProviderRetryPolicy.MAX_ATTEMPTS - 1));
+        }
+    }
+
+    [Test]
+    public async Task TheCallerTellsAStopDuringTheWaitFromAFailure()
+    {
+        var clock = new ManualClock();
+        var observer = new RecordingObserver();
+        using var stop = new CancellationTokenSource();
+        this.server.Fails(503, "All our computers are busy.");
+
+        var request = this.AskAsync(new ToolCallingPolicy { Observer = observer }, this.CreateProvider(clock), stop.Token);
+        clock.WaitForTimer(LONGEST_WAIT);
+        await stop.CancelAsync();
+        await request;
+
+        var report = observer.Requests.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(observer.Outcomes, Is.EqualTo(new[] { "request STOPPED", "run STOPPED" }));
+            Assert.That(report.Failure, Is.Null);
+            Assert.That(report.FailedAttempts, Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task TheCallerHearsWhyASilentEndHappened()
+    {
+        var observer = new RecordingObserver();
+        this.server.Fails(401, "Who are you?");
+
+        var answer = await this.AskAsync(new ToolCallingPolicy { Observer = observer });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(answer, Is.Empty);
+            Assert.That(observer.Outcomes, Is.EqualTo(new[] { "request FAILED", "run FAILED" }));
+            Assert.That(observer.Requests.Single().Failure, Is.EqualTo(new ModelRequestFailure(ModelRequestFailureKind.PROVIDER_ERROR, HttpStatusCode.Unauthorized)));
+        }
+    }
+
+    [Test]
     public async Task TheProviderGetsTheSameRequestEitherWay()
     {
         this.server.Answers(ANSWER);
@@ -179,7 +277,12 @@ public sealed class RequestsWithOwnRulesTests
         }
     }
 
-    private async Task<string> AskAsync(ToolCallingPolicy? policy)
+    /// <summary>
+    /// A provider whose waits only end when the clock of the test moves.
+    /// </summary>
+    private ProviderSelfHosted CreateProvider(ManualClock clock) => new(Host.VLLM, this.server.Address) { InstanceName = "Scripted", Clock = clock };
+
+    private async Task<string> AskAsync(ToolCallingPolicy? policy, IProvider? provider = null, CancellationToken token = default)
     {
         var settings = this.server.CreateProviderSettings();
         var thread = new ChatThread
@@ -198,7 +301,7 @@ public sealed class RequestsWithOwnRulesTests
         };
 
         var answer = new StringBuilder();
-        await foreach (var chunk in settings.CreateProvider().StreamChatCompletion(settings.Model, thread, this.settingsManager))
+        await foreach (var chunk in (provider ?? settings.CreateProvider()).StreamChatCompletion(settings.Model, thread, this.settingsManager, token))
             answer.Append(chunk.Content);
 
         return answer.ToString();

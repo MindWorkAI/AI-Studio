@@ -239,6 +239,7 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
                 }
                 catch (ProviderRequestException e) when (e.FailureReason is ProviderRequestFailureReason.TOOL_SCHEMAS_TOO_LARGE && this.offeredTools.Any(tool => tool.Strict))
                 {
+                    this.requestTracker?.FailAttempt(e.StatusCode);
                     isRefused = true;
                     break;
                 }
@@ -253,6 +254,7 @@ public sealed class AnthropicToolCallingAdapter(Model chatModel, ModelProfile mo
         logger.LogWarning("The strict tools are too large together for the model '{ChatModelId}'. The request is sent again with all tools out of strict mode. These tools were strict: {ToolNames}.", chatModel.Id, string.Join(", ", this.offeredTools.Where(tool => tool.Strict).Select(tool => tool.Name)));
         strictToolRefusals.Add(chatModel.Id, this.offeredTools);
         this.offeredTools = AnthropicStrictToolBudget.WithoutStrictMode(this.offeredTools);
+        this.requestTracker?.StartNextAttempt();
         await foreach (var serverSentEvent in streamRequestAsync(request with { Tools = this.offeredTools }, streamEnd, token))
             yield return serverSentEvent;
     }

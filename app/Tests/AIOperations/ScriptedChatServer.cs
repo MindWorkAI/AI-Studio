@@ -99,6 +99,24 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
     public void Fails(int statusCode, string? message = null, params KeyValuePair<string, string>[] headers) => this.answers.Enqueue(new ScriptedFailure(statusCode, message, headers));
 
     /// <summary>
+    /// Begins to answer the next chat request and breaks the connection off in the middle of it.
+    /// </summary>
+    /// <param name="text">The text which still arrives.</param>
+    public void BreaksOff(string text) => this.answers.Enqueue(Results.Stream(async stream =>
+    {
+        await stream.WriteAsync(Encoding.UTF8.GetBytes(LineOf(text, null)));
+        await stream.FlushAsync();
+
+        // The server then closes the connection without the end of the answer, and everything before that still arrives:
+        throw new IOException("The connection breaks off.");
+    }, "text/event-stream"));
+
+    /// <summary>
+    /// Takes the next chat request and never answers it.
+    /// </summary>
+    public void KeepsSilent() => this.answers.Enqueue(new ScriptedSilence());
+
+    /// <summary>
     /// The provider settings which lead to this server.
     /// </summary>
     /// <param name="contextWindowTokens">The context window of the model, or null when nobody knows it.</param>

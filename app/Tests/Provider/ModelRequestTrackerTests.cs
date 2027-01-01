@@ -1,3 +1,5 @@
+using System.Net;
+
 using AIStudio.Provider;
 using AIStudio.Tests.Tools.Web;
 
@@ -111,6 +113,55 @@ public sealed class ModelRequestTrackerTests
             Assert.That(first, Is.EqualTo(Times(1, 1, null, 0)));
             Assert.That(again, Is.EqualTo(first));
             Assert.That(second, Is.EqualTo(Times(2, 2, null, null)));
+        }
+    }
+
+    [Test]
+    public void AFailedAttemptAndItsWaitAreNoPrefill()
+    {
+        this.tracker.Start();
+        this.Pass(1);
+        this.tracker.FailAttempt(HttpStatusCode.ServiceUnavailable);
+        this.Pass(16);
+        this.tracker.StartNextAttempt();
+        this.Pass(2);
+        this.tracker.FailAttempt(null);
+        this.Pass(64);
+        this.tracker.StartNextAttempt();
+        this.Pass(3);
+        this.tracker.Write();
+        this.Pass(4);
+        var times = this.tracker.Stop();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(times, Is.EqualTo(Times(90, 3, null, 4)));
+            Assert.That(this.tracker.FailedAttempts, Is.EqualTo(new ModelRequestFailedAttempt[]
+            {
+                new(HttpStatusCode.ServiceUnavailable, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(16)),
+                new(null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(64)),
+            }));
+        }
+    }
+
+    [Test]
+    public void TheNextRequestInheritsNoFailure()
+    {
+        this.tracker.Start();
+        this.tracker.FailAttempt(HttpStatusCode.TooManyRequests);
+        this.tracker.StartNextAttempt();
+        this.tracker.Fail(ModelRequestFailureKind.TIME_LIMIT);
+        this.tracker.Stop();
+        var failedAttempts = this.tracker.FailedAttempts;
+        var failure = this.tracker.Failure;
+        this.tracker.Start();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failedAttempts, Has.Count.EqualTo(1), "A report keeps what it got.");
+            Assert.That(failure, Is.EqualTo(new ModelRequestFailure(ModelRequestFailureKind.TIME_LIMIT)));
+            Assert.That(this.tracker.FailedAttempts, Is.Empty);
+            Assert.That(this.tracker.Failure, Is.Null);
         }
     }
 

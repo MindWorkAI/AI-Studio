@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace AIStudio.Provider;
 
 /// <summary>
@@ -5,7 +7,8 @@ namespace AIStudio.Provider;
 /// </summary>
 /// <remarks>
 /// The tool calling loop starts and ends each measurement, since only it knows which request this is. In between, everyone
-/// says what they see: the loop the text and the thinking, the adapter the tool calls and the numbers of the provider.
+/// says what they see: the provider the failed attempts and why no answer came, the loop the text and the thinking, and
+/// the adapter the tool calls and the numbers of the provider.
 /// </remarks>
 /// <param name="clock">The clock which measures the requests.</param>
 public sealed class ModelRequestTracker(TimeProvider clock)
@@ -13,6 +16,8 @@ public sealed class ModelRequestTracker(TimeProvider clock)
     private long startedAt;
     private TimeSpan phaseStartedAt;
     private Phase phase = Phase.NONE;
+    private HttpStatusCode? failedStatusCode;
+    private TimeSpan failedDuration;
     private TimeSpan prefill;
     private TimeSpan? thinking;
     private TimeSpan? writing;
@@ -34,12 +39,27 @@ public sealed class ModelRequestTracker(TimeProvider clock)
     public ServerTimings ServerTimings { get; private set; }
 
     /// <summary>
+    /// The attempts which failed before the last one. What became of the last one is what became of the request.
+    /// </summary>
+    /// <remarks>
+    /// When somebody stops the request while it waits, the attempt before the wait is the last of these, and nothing came after it.
+    /// </remarks>
+    public IReadOnlyList<ModelRequestFailedAttempt> FailedAttempts { get; private set; } = [];
+
+    /// <summary>
+    /// Why the request got no whole answer, as far as the provider said so without an exception, or null.
+    /// </summary>
+    public ModelRequestFailure? Failure { get; private set; }
+
+    /// <summary>
     /// Starts to measure the next request.
     /// </summary>
     public void Start()
     {
         this.startedAt = clock.GetTimestamp();
         this.phaseStartedAt = TimeSpan.Zero;
+        this.FailedAttempts = [];
+        this.Failure = null;
         this.prefill = TimeSpan.Zero;
         this.thinking = null;
         this.writing = null;
@@ -47,6 +67,35 @@ public sealed class ModelRequestTracker(TimeProvider clock)
         this.ServerTimings = ServerTimings.UNKNOWN;
         this.phase = Phase.PREFILL;
     }
+
+    /// <summary>
+    /// Notes that the provider turned the current attempt down, and that another one follows. From now on, the request waits.
+    /// </summary>
+    /// <param name="statusCode">The status the provider answered with, or null when nobody knows it.</param>
+    public void FailAttempt(HttpStatusCode? statusCode)
+    {
+        if (this.phase is not Phase.PREFILL)
+            return;
+
+        this.failedStatusCode = statusCode;
+        this.Enter(Phase.WAITING);
+    }
+
+    /// <summary>
+    /// Notes that the next attempt goes out after a failed one.
+    /// </summary>
+    public void StartNextAttempt()
+    {
+        if (this.phase is Phase.WAITING)
+            this.Enter(Phase.PREFILL);
+    }
+
+    /// <summary>
+    /// Notes why the request gets no whole answer, for a failure which throws nothing. Nothing else would tell it from a stop.
+    /// </summary>
+    /// <param name="kind">What kept the request from getting one.</param>
+    /// <param name="statusCode">The status the provider answered with, or null when it gave none.</param>
+    public void Fail(ModelRequestFailureKind kind, HttpStatusCode? statusCode = null) => this.Failure = new(kind, statusCode);
 
     /// <summary>
     /// Notes that the model thinks.
@@ -108,8 +157,16 @@ public sealed class ModelRequestTracker(TimeProvider clock)
         var duration = now - this.phaseStartedAt;
         switch (this.phase)
         {
+            case Phase.PREFILL when next is Phase.WAITING:
+                this.failedDuration = duration;
+                break;
+
             case Phase.PREFILL:
-                this.prefill += duration;
+                this.prefill = duration;
+                break;
+
+            case Phase.WAITING:
+                this.FailedAttempts = [..this.FailedAttempts, new(this.failedStatusCode, this.failedDuration, duration)];
                 break;
 
             case Phase.THINKING:
@@ -134,6 +191,11 @@ public sealed class ModelRequestTracker(TimeProvider clock)
         /// No request is being measured.
         /// </summary>
         NONE,
+
+        /// <summary>
+        /// An attempt failed, and the next one has not gone out yet.
+        /// </summary>
+        WAITING,
 
         PREFILL,
         THINKING,
