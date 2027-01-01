@@ -54,7 +54,7 @@ public sealed class PresentValue(IReadOnlyList<CashFlow> flows, CancellationToke
             factors.Add(factor);
         }
 
-        var amounts = payments.Select(flow => EDecimal.FromDecimal(flow.Amount)).ToList();
+        var amounts = payments.Select(flow => flow.Amount).ToList();
         var value = Discount(amounts, factors, (sum, factor, amount) => sum.MultiplyAndAdd(factor, amount, context)).Multiply(factors[0], context);
         var size = Discount([..amounts.Select(amount => amount.Abs())], factors, (sum, factor, amount) => sum.MultiplyAndAdd(factor, amount, context)).Multiply(factors[0], context);
 

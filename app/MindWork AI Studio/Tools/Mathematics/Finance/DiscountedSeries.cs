@@ -1,3 +1,5 @@
+using PeterO.Numbers;
+
 namespace AIStudio.Tools.Mathematics.Finance;
 
 /// <summary>
@@ -27,18 +29,25 @@ internal sealed class DiscountedSeries
 
     private readonly double total;
 
-    /// <summary>
-    /// Creates the series.
-    /// </summary>
-    /// <param name="amounts">The payments, none of them 0.</param>
-    /// <param name="times">When each of them is paid, 0 or more, the one with 0 first.</param>
-    /// <param name="total">The sum of all payments, which is the value at the exponent 0.</param>
-    public DiscountedSeries(double[] amounts, double[] times, decimal total)
+    private DiscountedSeries(double[] amounts, double[] times, double total)
     {
         this.amounts = amounts;
         this.times = times;
-        this.total = (double)total;
+        this.total = total;
         this.Duration = times.Max();
+    }
+
+    /// <summary>
+    /// Creates the series.
+    /// </summary>
+    /// <param name="flows">The payments in any order, one at least.</param>
+    /// <param name="fromEnd">Whether to count the time backwards from the last payment, for rates below 0, or from the first one.</param>
+    /// <returns>The series, whose values are those at the time it counts from.</returns>
+    public static DiscountedSeries Of(IReadOnlyList<CashFlow> flows, bool fromEnd)
+    {
+        var ordered = (fromEnd ? flows.OrderByDescending(flow => flow.Time) : flows.OrderBy(flow => flow.Time)).ToList();
+        var total = ordered.Aggregate(EDecimal.Zero, (sum, flow) => sum.Add(flow.Amount));
+        return new([..ordered.Select(flow => flow.Amount.ToDouble())], [..ordered.Select(flow => (flow.Time - ordered[0].Time).Abs().ToDouble())], total.ToDouble());
     }
 
     /// <summary>

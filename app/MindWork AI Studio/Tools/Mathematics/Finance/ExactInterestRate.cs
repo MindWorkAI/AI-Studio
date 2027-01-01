@@ -36,7 +36,7 @@ internal sealed class ExactInterestRate
         if (flows.Any(flow => !flow.Time.IsInteger()))
             return null;
 
-        var numbers = flows.Select(flow => EDecimal.FromDecimal(flow.Amount)).ToList();
+        var numbers = flows.Select(flow => flow.Amount).ToList();
         var decimals = numbers.Max(number => -number.Exponent.ToInt32Checked());
         return new([..numbers.Select(number => number.ScaleByPowerOfTen(Math.Max(decimals, 0)).ToEInteger())], [..flows.Select(flow => flow.Time.ToInt32Checked())]);
     }

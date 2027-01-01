@@ -31,7 +31,7 @@ public sealed class PresentValueTests
     [TestCase("0.08", 0, new[] { -40_000.0, 8_000, 9_200, 10_000, 12_000, 14_500, -9_000 }, -3_749.47)]
     public void ThePeriodsAreThoseOfTheSpreadsheet(string rate, int firstTime, double[] amounts, double expected)
     {
-        var flows = amounts.Select((amount, index) => new CashFlow((decimal)amount, ERational.FromInt32(firstTime + index))).ToList();
+        var flows = amounts.Select((amount, index) => new CashFlow(EDecimal.FromDecimal((decimal)amount), ERational.FromInt32(firstTime + index))).ToList();
 
         Assert.That(ValueOf(flows, rate).Value.ToDouble(), Is.EqualTo(expected).Within(0.005));
     }
@@ -72,10 +72,10 @@ public sealed class PresentValueTests
     {
         var random = new Random(5);
         var start = new DateOnly(2027, 1, 1);
-        var flows = Enumerable.Range(0, 1_200).Select(_ => new CashFlow(random.Next(-100_000, 100_000) / 100m, DayCountConvention.ACT_ACT.YearsBetween(start, start.AddDays(random.Next(36_500))))).ToList();
+        var flows = Enumerable.Range(0, 1_200).Select(_ => new CashFlow(EDecimal.FromDecimal(random.Next(-100_000, 100_000) / 100m), DayCountConvention.ACT_ACT.YearsBetween(start, start.AddDays(random.Next(36_500))))).ToList();
         var context = EContext.ForPrecision(100);
         var logarithm = EDecimal.FromString(rateText).Add(EDecimal.One).Log(context);
-        var expected = flows.Aggregate(EDecimal.Zero, (sum, flow) => sum.Add(EDecimal.FromDecimal(flow.Amount).Multiply(logarithm.Multiply(flow.Time.ToEDecimal(context), context).Negate().Exp(context), context), context));
+        var expected = flows.Aggregate(EDecimal.Zero, (sum, flow) => sum.Add(flow.Amount.Multiply(logarithm.Multiply(flow.Time.ToEDecimal(context), context).Negate().Exp(context), context), context));
 
         var found = ValueOf(flows, rateText);
 
@@ -83,6 +83,25 @@ public sealed class PresentValueTests
         {
             Assert.That(found.Value.Subtract(expected, context).Abs().CompareTo(found.Error), Is.LessThanOrEqualTo(0), string.Create(CultureInfo.InvariantCulture, $"{found.Value} instead of {expected}"));
             Assert.That(found.CountDigits(30), Is.EqualTo(30));
+        }
+    }
+
+    /// <summary>
+    /// The check computes with floating-point numbers, so it has to agree with the right value and to notice an error in the twelfth digit.
+    /// </summary>
+    [Test]
+    public void TheCheckTellsTheRightValueFromAWrongOne([Values("0.0831", "-0.27", "0", "0.9")] string rateText, [Values(0, 3)] int firstYear)
+    {
+        var random = new Random(11);
+        var flows = Enumerable.Range(0, 1_200).Select(index => new CashFlow(EDecimal.FromDecimal(random.Next(1, 100_000) / 100m), ERational.Create(365 * firstYear + index * 30, 365))).ToList();
+        var rate = EDecimal.FromString(rateText);
+        var value = ValueOf(flows, rateText).Value;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PresentValueCheck.Confirms(flows, rate, value), Is.True);
+            Assert.That(PresentValueCheck.Confirms(flows, rate, value.Multiply(EDecimal.FromString("1.00000000001"))), Is.False);
+            Assert.That(PresentValueCheck.Confirms(flows, rate, value.Multiply(EDecimal.FromString("0.99999999999"))), Is.False);
         }
     }
 

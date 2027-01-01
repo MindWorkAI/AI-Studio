@@ -133,7 +133,7 @@ public sealed class InterestRateSearchTests
         var random = new Random(seed);
         var start = new DateOnly(2027, 1, 31);
         var flows = Enumerable.Range(0, 5 * seed * seed).Select(index => new CashFlow(
-            random.Next(-100_000, 100_000) / 100m,
+            EDecimal.FromDecimal(random.Next(-100_000, 100_000) / 100m),
             withDates ? DayCountConvention.ACT_ACT.YearsBetween(start, start.AddDays(random.Next(20_000))) : ERational.FromInt32(index))).ToList();
 
         var found = RatesOf(flows);
@@ -170,6 +170,23 @@ public sealed class InterestRateSearchTests
         var expected = roots.OfType<Entity.Number.Real>().Select(root => root.EDecimal.ToDouble()).Where(root => root > 0).Select(root => 1 / root - 1).Order().ToList();
 
         Assert.That(RatesOf(CashFlows.Of(amounts.Select(amount => (decimal)amount))).Rates.Select(ValueOf), Is.EqualTo(expected).Within(1e-9).Percent);
+    }
+
+    /// <summary>
+    /// A model passes on what it computed before, with twenty digits and more. In the first series, a hair is missing to the sum of 0, which a shorter number would lose.
+    /// </summary>
+    [Test]
+    public void AmountsKeepAllOfTheirDigits()
+    {
+        const string AMOUNT = "1000000000000000.00000000000000000001";
+        CashFlow[] almostZero = [new(EDecimal.FromString("-1000000000000000"), ERational.Zero), new(EDecimal.FromString(AMOUNT), ERational.One)];
+        CashFlow[] zero = [new(EDecimal.FromString("-" + AMOUNT), ERational.Zero), new(EDecimal.FromString(AMOUNT), ERational.One)];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(RatesOf(almostZero).Rates.Select(rate => rate.Exact), Does.Not.Contain(ERational.Zero));
+            Assert.That(RatesOf(zero).Rates.Single().Exact, Is.EqualTo(ERational.Zero));
+        }
     }
 
     /// <summary>

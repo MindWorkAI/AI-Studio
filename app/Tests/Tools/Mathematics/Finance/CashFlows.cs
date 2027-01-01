@@ -14,7 +14,7 @@ internal static class CashFlows
     /// <summary>
     /// Payments one period apart, the first one at the time 0.
     /// </summary>
-    public static IReadOnlyList<CashFlow> Of(params IEnumerable<decimal> amounts) => [..amounts.Select((amount, index) => new CashFlow(amount, ERational.FromInt32(index)))];
+    public static IReadOnlyList<CashFlow> Of(params IEnumerable<decimal> amounts) => [..amounts.Select((amount, index) => new CashFlow(EDecimal.FromDecimal(amount), ERational.FromInt32(index)))];
 
     /// <summary>
     /// A loan: what somebody gets, and equal payments from one period later on.
@@ -25,7 +25,7 @@ internal static class CashFlows
     /// Payments with dates, whose times are counted in years from the first one.
     /// </summary>
     public static IReadOnlyList<CashFlow> OfDates(DayCountConvention convention, IReadOnlyList<string> dates, params IReadOnlyList<decimal> amounts) =>
-        [..amounts.Select((amount, index) => new CashFlow(amount, convention.YearsBetween(Date(dates[0]), Date(dates[index]))))];
+        [..amounts.Select((amount, index) => new CashFlow(EDecimal.FromDecimal(amount), convention.YearsBetween(Date(dates[0]), Date(dates[index]))))];
 
     /// <summary>
     /// The example with five dates from https://support.microsoft.com/en-us/office/xirr-function-de1242ec-6477-445b-b11b-a303ad9adc9d.

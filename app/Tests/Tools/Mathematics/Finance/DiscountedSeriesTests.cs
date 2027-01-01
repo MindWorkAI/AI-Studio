@@ -19,7 +19,8 @@ public sealed class DiscountedSeriesTests
         var random = new Random(seed);
         var amounts = Enumerable.Range(0, 1_000).Select(_ => random.Next(-10_000, 10_000) + 0.5m).ToArray();
         var times = Enumerable.Range(0, 1_000).Select(index => index is 0 ? ERational.Zero : ERational.Create(random.Next(1, 36_500), 365)).ToArray();
-        var point = new DiscountedSeries([..amounts.Select(amount => (double)amount)], [..times.Select(time => time.ToDouble())], amounts.Sum()).At(exponent);
+        var flows = amounts.Select((amount, index) => new CashFlow(EDecimal.FromDecimal(amount), times[index])).ToList();
+        var point = DiscountedSeries.Of(flows, fromEnd: false).At(exponent);
 
         var context = EContext.ForPrecision(60);
         var value = EDecimal.Zero;

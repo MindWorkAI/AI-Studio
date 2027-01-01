@@ -61,32 +61,28 @@ public sealed class InterestRateSearch(CancellationToken token)
     {
         var series = flows
             .GroupBy(flow => flow.Time.ToLowestTerms())
-            .Select(group => new CashFlow(group.Sum(flow => flow.Amount), group.Key))
-            .Where(flow => flow.Amount != 0)
+            .Select(group => new CashFlow(SumOf(group), group.Key))
+            .Where(flow => !flow.Amount.IsZero)
             .OrderBy(flow => flow.Time)
             .ToList();
 
-        if (series.Count < 2 || series.All(flow => flow.Amount > 0) || series.All(flow => flow.Amount < 0))
+        if (series.Count < 2 || series.All(flow => flow.Amount.Sign > 0) || series.All(flow => flow.Amount.Sign < 0))
             return new([], [], true);
 
         var start = series[0].Time;
-        var end = series[^1].Time;
-        var total = series.Sum(flow => flow.Amount);
         var exactRate = ExactInterestRate.For([..series.Select(flow => flow with { Time = (flow.Time - start).ToLowestTerms() })]);
 
         // For rates below 0, time runs backwards from the last payment, and they come out from the largest to the smallest:
-        var above = new DiscountedSeries([..series.Select(flow => (double)flow.Amount)], [..series.Select(flow => (flow.Time - start).ToDouble())], total);
-        series.Reverse();
-        var below = new DiscountedSeries([..series.Select(flow => (double)flow.Amount)], [..series.Select(flow => (end - flow.Time).ToDouble())], total);
-
-        var findingsBelow = this.Search(below, exponent => RateOf(-exponent), exactRate);
-        var findingsAbove = this.Search(above, RateOf, exactRate);
-        IReadOnlyList<InterestRate> zero = total is 0 ? [new(EDecimal.Zero, EDecimal.Zero, ERational.Zero)] : [];
+        var findingsBelow = this.Search(DiscountedSeries.Of(series, fromEnd: true), exponent => RateOf(-exponent), exactRate);
+        var findingsAbove = this.Search(DiscountedSeries.Of(series, fromEnd: false), RateOf, exactRate);
+        IReadOnlyList<InterestRate> zero = SumOf(series).IsZero ? [new(EDecimal.Zero, EDecimal.Zero, ERational.Zero)] : [];
         return new(
             [..findingsBelow.Rates.Reverse(), ..zero, ..findingsAbove.Rates],
             [..findingsBelow.Doubts.Reverse(), ..findingsAbove.Doubts],
             findingsBelow.IsComplete && findingsAbove.IsComplete);
     }
+
+    private static EDecimal SumOf(IEnumerable<CashFlow> flows) => flows.Aggregate(EDecimal.Zero, (sum, flow) => sum.Add(flow.Amount));
 
     private static EDecimal RateOf(double logarithm)
     {
