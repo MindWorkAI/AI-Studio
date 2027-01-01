@@ -32,6 +32,7 @@ public static class ToolSelectionRules
     public const string LOOK_UP_FORMULA_TOOL_ID = "look_up_formula";
     public const string MATHEMATICS_COLLECTION_ID = "mathematics";
     public const string FINANCIAL_MATHEMATICS_TOOL_ID = "financial_mathematics";
+    public const string AMORTIZATION_SCHEDULE_TOOL_ID = "amortization_schedule";
     public const string BUSINESS_MATHEMATICS_COLLECTION_ID = "business_mathematics";
     public const string RENDER_CHART_TOOL_ID = "render_chart";
     public const string FIND_FILES_TOOL_ID = "find_files";
@@ -59,7 +60,7 @@ public static class ToolSelectionRules
     /// <remarks>
     /// Next to each of them, the request offers the tools which work with what they stored, see TOOLS_USING_STORED_RESULTS.
     /// </remarks>
-    public static readonly IReadOnlyList<string> TOOLS_STORING_RESULTS = [LINEAR_ALGEBRA_TOOL_ID];
+    public static readonly IReadOnlyList<string> TOOLS_STORING_RESULTS = [LINEAR_ALGEBRA_TOOL_ID, AMORTIZATION_SCHEDULE_TOOL_ID];
 
     /// <summary>
     /// The tools which offer themselves for the stored results of a chat: Read Result looks into them for the model, and
@@ -83,6 +84,7 @@ public static class ToolSelectionRules
         [SEARCH_CONFLUENCE_TOOL_ID] = READ_WEB_PAGE_TOOL_ID,
         [CREATE_TABLE_TOOL_ID] = CALCULATE_TOOL_ID,
         [FINANCIAL_MATHEMATICS_TOOL_ID] = CALCULATE_TOOL_ID,
+        [AMORTIZATION_SCHEDULE_TOOL_ID] = CALCULATE_TOOL_ID,
         [MARK_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
         [MOVE_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
         [DELETE_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,

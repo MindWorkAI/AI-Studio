@@ -2108,7 +2108,7 @@ CONFIG["SETTINGS"] = {}
 -- while the mailbox preview is enabled), mailbox_changes (mark_mails, move_mails, delete_mails,
 -- create_mail_folder, and rename_mail_folder; under the same condition), mathematics (calculate,
 -- compute_symbolically, linear_algebra, and look_up_formula), business_mathematics
--- (financial_mathematics),
+-- (financial_mathematics and amortization_schedule),
 -- files (find_files, get_file_outline, search_in_file, read_file, read_image, and transcribe_media),
 -- create_files (write_file and create_document), scientific_literature (search_literature and
 -- read_paper; while the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)
@@ -2133,9 +2133,10 @@ CONFIG["SETTINGS"] = {}
 -- offers create_document and there is a Word template to fill. Disabling it makes the model fill
 -- such templates without knowing their placeholders beforehand.
 -- read_result lets the model look into long results of calculations, which AI Studio stores with the
--- chat. Nobody selects it either: it offers itself whenever a chat offers mathematics or holds such a
--- result. Disabling it leaves the model with the rounded values; it can still compute with the
--- stored ones.
+-- chat, such as a large matrix or a repayment schedule. Nobody selects it either: it offers itself
+-- whenever a chat offers mathematics or business_mathematics, or holds such a result. Disabling it
+-- leaves the model with rounded values, or with the sums of a schedule; it can still compute with
+-- stored matrices.
 -- show_result lets the model show such a long result below its answer again when somebody asks for it.
 -- Nobody selects it either: it offers itself under the same conditions as read_result. Disabling it
 -- changes nothing about the results below the answers which calculated them.

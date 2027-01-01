@@ -67,6 +67,7 @@ internal static class ToolsOfTheApp
             new LinearAlgebraTool(computationService, null!, null!, NullLogger<LinearAlgebraTool>.Instance),
             new LookUpFormulaTool(computationService),
             new FinancialMathematicsTool(computationService),
+            new AmortizationScheduleTool(computationService),
             new ReadResultTool(null!),
             new ShowResultTool(),
             new RenderChartTool(),

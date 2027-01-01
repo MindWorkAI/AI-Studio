@@ -19,6 +19,7 @@ public sealed class ToolSearchIndexTests
     /// </summary>
     private static readonly Dictionary<string, string> GERMAN_NAMES = new(StringComparer.Ordinal)
     {
+        ["amortization_schedule"] = "Tilgungsplan",
         ["ask_about_attached_image"] = "Zu angehängtem Bild nachfragen",
         ["calculate"] = "Berechnen",
         ["compute_symbolically"] = "Symbolisch berechnen",
@@ -60,6 +61,7 @@ public sealed class ToolSearchIndexTests
     /// </summary>
     private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
     {
+        ["amortization_schedule"] = "Ermöglicht der KI, den Tilgungsplan eines Kredits zu berechnen, etwa einer Baufinanzierung, mit jeder Rate, ihren Zinsen und der Restschuld, auch mit Sondertilgungen. Sie erhalten den Plan als Tabelle unter der Antwort und können ihn als Excel-Datei speichern. Alles wird direkt auf Ihrem Rechner berechnet und geprüft.",
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen, Gleichungen und Gleichungssysteme zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, geprüft, direkt auf Ihrem Rechner.",
         ["financial_mathematics"] = "Ermöglicht der KI, den Kapitalwert und den internen Zinsfuß einer Investition oder Finanzierung zu berechnen, auch für Zahlungen an beliebigen Tagen, den Zinssatz hinter gleich hohen Raten sowie den effektiven Jahreszins eines Kredits in der Europäischen Union (Effektivzins). Gibt es mehrere Zinssätze, erhält die KI alle. Alles wird direkt auf Ihrem Rechner berechnet und geprüft.",
         ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner. Bei Messwerten und großen Matrizen erhält die KI Näherungswerte, etwa für eine Ausgleichsgerade oder für Singulärwerte, und erfährt, wie genau diese sind.",
@@ -137,10 +139,13 @@ public sealed class ToolSearchIndexTests
     [TestCase("discount cash flows", "financial_mathematics")]
     [TestCase("XIRR", "financial_mathematics")]
     [TestCase("return of an investment", "financial_mathematics")]
-    [TestCase("interest rate of a loan", "financial_mathematics")]
-    [TestCase("interest rate of a lease", "financial_mathematics")]
     [TestCase("APR", "financial_mathematics")]
     [TestCase("annual percentage rate of a consumer credit", "financial_mathematics")]
+    [TestCase("repayment schedule of a loan", "amortization_schedule")]
+    [TestCase("amortization schedule", "amortization_schedule")]
+    [TestCase("amortization table of a mortgage", "amortization_schedule")]
+    [TestCase("extra payments on a mortgage", "amortization_schedule")]
+    [TestCase("remaining balance of a loan", "amortization_schedule")]
     [TestCase("transcribe an interview", "transcribe_media")]
     [TestCase("find files by name", "find_files")]
     [TestCase("look at a photo", "read_image")]
@@ -174,6 +179,8 @@ public sealed class ToolSearchIndexTests
     [TestCase("Gleichungssysteme lösen", "compute_symbolically")]
     [TestCase("Gleichungssysteme lösen", "linear_algebra")]
     [TestCase("monthly payment of a loan", "look_up_formula")]
+    [TestCase("interest rate of a loan", "financial_mathematics")]
+    [TestCase("interest rate of a lease", "financial_mathematics")]
     [TestCase("audio recording of a meeting", "transcribe_media")]
     [TestCase("Rang einer Matrix", "linear_algebra")]
     [TestCase("find scientific papers", "search_literature")]
@@ -245,6 +252,10 @@ public sealed class ToolSearchIndexTests
     [TestCase("Kapitalwert einer Investition", "financial_mathematics")]
     [TestCase("Finanzmathematik", "financial_mathematics")]
     [TestCase("Zinssatz", "financial_mathematics")]
+    [TestCase("Tilgungsplan", "amortization_schedule")]
+    [TestCase("Tilgungsplan für eine Baufinanzierung", "amortization_schedule")]
+    [TestCase("Sondertilgung", "amortization_schedule")]
+    [TestCase("Restschuld eines Kredits", "amortization_schedule")]
     [TestCase("Effektivzins", "financial_mathematics")]
     [TestCase("effektiver Jahreszins eines Kredits", "financial_mathematics")]
     public void TheBestToolForAGermanQueryComesFirst(string query, string expectedToolId)

@@ -24,6 +24,7 @@ public sealed class MathematicsCallDescriptionTests
     private static readonly LinearAlgebraTool LINEAR_ALGEBRA = new(SERVICE, null!, null!, NullLogger<LinearAlgebraTool>.Instance);
     private static readonly LookUpFormulaTool LOOK_UP_FORMULA = new(SERVICE);
     private static readonly FinancialMathematicsTool FINANCIAL_MATHEMATICS = new(SERVICE);
+    private static readonly AmortizationScheduleTool AMORTIZATION_SCHEDULE = new(SERVICE);
 
     [TestCase("""{"expression":"547 / 57576"}""", "The AI wants to calculate '[547 / 57576]' to [20] significant digits.")]
     [TestCase("""{"expression":"integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15","digits":50}""", "The AI wants to calculate '[integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15]' to [50] significant digits.")]
@@ -45,6 +46,18 @@ public sealed class MathematicsCallDescriptionTests
     public async Task APaymentIsShownWithItsNumberAndItsDate(string argumentsJson, string expected)
     {
         var description = await FINANCIAL_MATHEMATICS.DescribeCallAsync(Arguments(argumentsJson), Context());
+
+        Assert.That(Show(description), Is.EqualTo(expected));
+    }
+
+    [TestCase("""{"loan_amount":200000,"annual_rate":"0.035","periods_per_year":12,"repayment":"equal_payments","payment_timing":"end_of_period","rounding":"cents","currency":"EUR","extra_payment_periods":[],"extra_payment_amounts":[],"number_of_payments":1200}""", "The AI wants to calculate the repayment schedule of a loan of '[200,000.00 €]' with an interest rate of '[3.5 %]' per year, which is repaid in equal payments. The number of payments per year is [12], each due at the end of its period. The total number of payments is [1,200].")]
+    [TestCase("""{"loan_amount":9000.5,"annual_rate":"0.05","periods_per_year":4,"repayment":"equal_payments","payment_timing":"beginning_of_period","rounding":"none","extra_payment_periods":[8,4],"extra_payment_amounts":[100,200.125],"payment":500,"first_payment_date":"2027-01-31"}""", "The AI wants to calculate the repayment schedule of a loan of '[9,000.50]' with an interest rate of '[5 %]' per year, which is repaid in equal payments. The number of payments per year is [4], each due at the beginning of its period. Each payment is '[500.00]'. The first payment is due on [01/31/2027]. The extra payments are [200.125 (4)], [100.00 (8)]. The number in brackets says with which payment each of them is due.")]
+    [TestCase("""{"loan_amount":9000,"annual_rate":"0.05","periods_per_year":1,"repayment":"equal_payments","payment_timing":"end_of_period","rounding":"cents","currency":"CHF","extra_payment_periods":[],"extra_payment_amounts":[],"initial_repayment_rate":0.02}""", "The AI wants to calculate the repayment schedule of a loan of '[9,000.00 CHF]' with an interest rate of '[5 %]' per year, which is repaid in equal payments. The number of payments per year is [1], each due at the end of its period. The initial repayment is '[2 %]' of the loan per year.")]
+    [TestCase("""{"loan_amount":9000,"annual_rate":"0.05","periods_per_year":1,"repayment":"equal_principal","payment_timing":"end_of_period","rounding":"cents","extra_payment_periods":[1,2,3,4,5,6,7,8,9,10,11,12,13],"extra_payment_amounts":[1,1,1,1,1,1,1,1,1,1,1,1,1],"number_of_payments":30}""", "The AI wants to calculate the repayment schedule of a loan of '[9,000.00]' with an interest rate of '[5 %]' per year, of which each payment repays the same part. The number of payments per year is [1], each due at the end of its period. The total number of payments is [30]. There are [13] extra payments, beginning with [1.00 (1)], [1.00 (2)], [1.00 (3)], [1.00 (4)], [1.00 (5)], [1.00 (6)], [1.00 (7)], [1.00 (8)], [1.00 (9)], [1.00 (10)], [1.00 (11)], [1.00 (12)]. The number in brackets says with which payment each of them is due.")]
+    [TestCase("""{"loan_amount":9000,"annual_rate":"0.05","periods_per_year":1,"repayment":"interest_only","payment_timing":"end_of_period","rounding":"cents","extra_payment_periods":[],"extra_payment_amounts":[],"number_of_payments":3}""", "The AI wants to calculate the repayment schedule of a loan of '[9,000.00]' with an interest rate of '[5 %]' per year, which is repaid as a whole with the last payment. The number of payments per year is [1], each due at the end of its period. The total number of payments is [3].")]
+    public async Task ALoanIsShownWithItsTerms(string argumentsJson, string expected)
+    {
+        var description = await AMORTIZATION_SCHEDULE.DescribeCallAsync(Arguments(argumentsJson), Context());
 
         Assert.That(Show(description), Is.EqualTo(expected));
     }

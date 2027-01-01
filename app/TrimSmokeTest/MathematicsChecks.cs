@@ -339,6 +339,16 @@ public static class MathematicsChecks
             ["verification"] = "proved",
         });
 
+        //
+        // A repayment schedule, whose payment follows from a formula of the book:
+        //
+        Expect(failures, "compute a repayment schedule", RepaymentSchedule("""{"loan_amount":1000,"annual_rate":"0.12","periods_per_year":12,"repayment":"equal_payments","payment_timing":"end_of_period","rounding":"cents","number_of_payments":3}"""), new()
+        {
+            ["payment"] = "340.02",
+            ["last_payment"] = "340.03",
+            ["verification"] = "PASSED",
+        });
+
         return failures;
     }
 
@@ -349,6 +359,19 @@ public static class MathematicsChecks
         using var document = JsonDocument.Parse(argumentsJson);
         var request = FinancialArguments.Read(document.RootElement);
         return SERVICE.ComputeAsync(token => FinancialMathematicsTool.Compute(request, token)).GetAwaiter().GetResult();
+    };
+
+    private static Func<JsonObject> RepaymentSchedule(string argumentsJson) => () =>
+    {
+        using var document = JsonDocument.Parse(argumentsJson);
+        var request = AmortizationArguments.Read(document.RootElement);
+        return SERVICE.ComputeAsync(token =>
+        {
+            var answer = new AmortizationComputation(request, token).Compute();
+            var summary = answer.Summary;
+            summary["verification"] = answer.Verification.ToString();
+            return summary;
+        }).GetAwaiter().GetResult();
     };
 
     private static Func<JsonObject> Calculation(string expression, int digits) => () => SERVICE.ComputeAsync(token => CalculateTool.Calculate(expression, digits, token)).GetAwaiter().GetResult();

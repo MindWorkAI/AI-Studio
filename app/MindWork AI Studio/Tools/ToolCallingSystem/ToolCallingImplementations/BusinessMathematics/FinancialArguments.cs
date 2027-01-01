@@ -36,7 +36,7 @@ internal static class FinancialArguments
     /// <summary>
     /// The most periods of a year, which are its days.
     /// </summary>
-    private const int MAX_PERIODS_PER_YEAR = 366;
+    public const int MAX_PERIODS_PER_YEAR = 366;
 
     private static readonly Dictionary<string, FinancialOperation> OPERATIONS = new(StringComparer.Ordinal)
     {
@@ -48,7 +48,10 @@ internal static class FinancialArguments
 
     private static readonly Dictionary<string, DayCountConvention> DAY_COUNTS = Enum.GetValues<DayCountConvention>().ToDictionary(convention => convention.Name, StringComparer.Ordinal);
 
-    private static readonly Dictionary<string, PaymentTiming> TIMINGS = Enum.GetValues<PaymentTiming>().ToDictionary(timing => timing.Name, StringComparer.Ordinal);
+    /// <summary>
+    /// The times at which payments are due, by the names the model uses.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, PaymentTiming> TIMINGS = Enum.GetValues<PaymentTiming>().ToDictionary(timing => timing.Name, StringComparer.Ordinal);
 
     /// <summary>
     /// The operations, as the model names them.

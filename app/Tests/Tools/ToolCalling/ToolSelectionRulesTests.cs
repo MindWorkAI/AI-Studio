@@ -93,6 +93,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         {
             Assert.That(this.CreateAppRegistry().NormalizeSelection([BUSINESS_MATHEMATICS]), Is.EquivalentTo(new[] { BUSINESS_MATHEMATICS, MATHEMATICS }), "The payment of a loan is a formula of the book, and Calculate puts the numbers in.");
             Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID), Is.EquivalentTo(new[] { ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID, ToolSelectionRules.CALCULATE_TOOL_ID }));
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.AMORTIZATION_SCHEDULE_TOOL_ID), Is.EquivalentTo(ToolSelectionRules.TOOLS_USING_STORED_RESULTS.Append(ToolSelectionRules.CALCULATE_TOOL_ID)), "The model looks up single payments in the stored table.");
         }
     }
 
@@ -315,6 +316,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         new TestTool(Definition(ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.AMORTIZATION_SCHEDULE_TOOL_ID)),
         new TestTool(Definition(WEB_SEARCH)),
         new TestTool(Definition(READ_WEB_PAGE)),
         new TestTool(Definition(SEARCH_CONFLUENCE)),
