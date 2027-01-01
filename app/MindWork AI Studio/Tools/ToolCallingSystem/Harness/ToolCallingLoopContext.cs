@@ -73,6 +73,11 @@ public sealed class ToolCallingLoopContext
     public ToolApprovalPolicy ToolApproval { get; init; } = ToolApprovalPolicy.DEFAULT;
 
     /// <summary>
+    /// Measures the requests of this run, with the clock of its provider.
+    /// </summary>
+    public ModelRequestTracker RequestTracker { get; init; } = new(TimeProvider.System);
+
+    /// <summary>
     /// What the model knows of the files of the user in the answer of this run, so that no tool replaces one it has not read.
     /// </summary>
     public KnownFileContents KnownFileContents { get; } = new();

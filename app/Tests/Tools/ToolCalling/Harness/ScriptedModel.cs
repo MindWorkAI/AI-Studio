@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 
+using AIStudio.Provider;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
@@ -8,8 +9,8 @@ namespace AIStudio.Tests.Tools.ToolCalling.Harness;
 /// <summary>
 /// A model which answers each request as it is told to, and keeps what the loop sent and handed back.
 /// </summary>
-/// <param name="answer">The events with which the model answers a request.</param>
-internal sealed class ScriptedModel(Func<ScriptedRequest, IReadOnlyList<ToolCallingStreamEvent>> answer) : IToolCallingProviderAdapter
+/// <param name="answer">The events with which the model answers a request, asked for one by one, so that time may pass in between.</param>
+internal sealed class ScriptedModel(Func<ScriptedRequest, IEnumerable<ToolCallingStreamEvent>> answer) : IToolCallingProviderAdapter
 {
     /// <summary>
     /// A model which answers with one list of events per request, and fails once they are used up.
@@ -28,6 +29,14 @@ internal sealed class ScriptedModel(Func<ScriptedRequest, IReadOnlyList<ToolCall
     /// The tool results, in the order the loop handed them back.
     /// </summary>
     public List<ScriptedToolResult> Results { get; } = [];
+
+    /// <summary>
+    /// Where the model says what no event carries.
+    /// </summary>
+    public ModelRequestTracker Tracker { get; private set; } = new(TimeProvider.System);
+
+    /// <inheritdoc />
+    public void ReportTo(ModelRequestTracker tracker) => this.Tracker = tracker;
 
     /// <inheritdoc />
     public IReadOnlyList<string> RecordedRequestTexts => this.Results.Select(result => result.Content).ToList();

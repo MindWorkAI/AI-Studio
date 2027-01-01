@@ -63,6 +63,11 @@ public sealed record ToolCallingPolicy
     public IToolResultOffloader? ResultOffloader { get; init; }
 
     /// <summary>
+    /// Hears about every request, every tool call, and the end of the run, or null when nobody wants to know.
+    /// </summary>
+    public IToolCallingObserver? Observer { get; init; }
+
+    /// <summary>
     /// Asks the caller before each request to the model, or null when nobody has to be asked.
     /// </summary>
     /// <remarks>

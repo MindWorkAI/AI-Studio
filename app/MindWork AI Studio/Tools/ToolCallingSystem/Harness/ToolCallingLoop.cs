@@ -50,6 +50,46 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         ToolCallingLoopContext context,
         [EnumeratorCancellation] CancellationToken token = default)
     {
+        //
+        // The observer of the caller hears how the run ended however it did: through an answer, an exception, or a
+        // reader who went away. No iterator may hand on a chunk from within a try with a catch, hence by hand:
+        //
+        var recorder = new ToolCallingRecorder(context, logger);
+        try
+        {
+            await using var chunks = this.RunAsync(adapter, context, recorder, token).GetAsyncEnumerator(token);
+            while (true)
+            {
+                try
+                {
+                    if (!await chunks.MoveNextAsync())
+                        break;
+                }
+                catch (Exception exception)
+                {
+                    recorder.Fail(exception, token.IsCancellationRequested);
+                    throw;
+                }
+
+                yield return chunks.Current;
+            }
+        }
+        finally
+        {
+            await recorder.EndRunAsync();
+        }
+    }
+
+    /// <summary>
+    /// Runs the conversation, and tells the recorder what happens in it.
+    /// </summary>
+    private async IAsyncEnumerable<ContentStreamChunk> RunAsync(
+        IToolCallingProviderAdapter adapter,
+        ToolCallingLoopContext context,
+        ToolCallingRecorder recorder,
+        [EnumeratorCancellation] CancellationToken token)
+    {
+        adapter.ReportTo(context.RequestTracker);
         var policy = context.Policy;
         var toolCallCount = 0;
         var toolResultCharacterCount = 0L;
@@ -91,6 +131,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 var decision = await AskCallerAsync(beforeRequestAsync, new(roundNumber, discardedAttempts + 1, toolCallCount, toolResultCharacterCount, finalResponseInstruction is not null), token);
                 if (decision.EndsRun || token.IsCancellationRequested)
                 {
+                    recorder.RunOutcome = token.IsCancellationRequested ? ToolCallingRunOutcome.STOPPED : ToolCallingRunOutcome.ENDED_BY_CALLER;
                     await context.ResetToolRuntimeStatusAsync();
                     if (toolSources.Count > 0 || toolPassages.Count > 0)
                         yield return WithWhatTheToolsContributed(string.Empty);
@@ -139,6 +180,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             // writes before a tool call -- "let me look that up" -- which used to be dropped on
             // the floor because only the round's outcome was ever shown.
             //
+            recorder.BeginRequest(roundNumber, discardedAttempts + 1, finalResponseRequired);
             await foreach (var streamEvent in adapter.ExecuteRoundAsync(finalResponseInstruction, !finalResponseRequired, token))
             {
                 if (streamEvent.Kind is ToolCallingStreamEventKind.ROUND_COMPLETED)
@@ -157,6 +199,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     continue;
 
                 var delta = thinking.Separate(streamEvent.Delta);
+                recorder.Observe(delta);
                 if (!passesOnUsage && delta.Usage.IsKnown)
                 {
                     // A delta which carried nothing but the usage has nothing left to hand over:
@@ -176,6 +219,8 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 yield return delta;
             }
 
+            recorder.EndStream();
+
             //
             // The provider says only at the end that the answer must not be used, when its text is out
             // already. That text goes away again: left in the answer, it would return to the model with
@@ -185,6 +230,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             //
             if (discardReason is not null && !token.IsCancellationRequested)
             {
+                await recorder.ReportRequestAsync(ToolCallingRequestOutcome.DISCARDED);
                 if (roundCharacters > 0)
                     yield return new ContentStreamChunk(string.Empty, []) { CharactersTakenBack = roundCharacters };
 
@@ -210,6 +256,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     context.ProviderType,
                     context.ModelId);
 
+                recorder.RunOutcome = ToolCallingRunOutcome.WITHOUT_ANSWER;
                 await context.ResetToolRuntimeStatusAsync();
                 if (hasStreamedTextBefore)
                     yield return new ContentStreamChunk(ROUND_TEXT_SEPARATOR, []);
@@ -244,6 +291,8 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             //
             if (round is null || token.IsCancellationRequested)
             {
+                recorder.RunOutcome = token.IsCancellationRequested ? ToolCallingRunOutcome.STOPPED : ToolCallingRunOutcome.FAILED;
+                await recorder.ReportRequestAsync(token.IsCancellationRequested ? ToolCallingRequestOutcome.STOPPED : ToolCallingRequestOutcome.FAILED);
                 await context.ResetToolRuntimeStatusAsync();
                 if (toolSources.Count > 0 || toolPassages.Count > 0)
                     yield return WithWhatTheToolsContributed(string.Empty);
@@ -284,16 +333,22 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     context.ProviderType,
                     context.ModelId);
 
+                var shownEnd = earlyEnd with { LeftOutToolCalls = round.Calls.Count > 0 };
+                recorder.RunOutcome = ToolCallingRunOutcome.ENDED_EARLY;
+                await recorder.ReportRequestAsync(ToolCallingRequestOutcome.ENDED_EARLY, shownEnd);
                 await context.ResetToolRuntimeStatusAsync();
                 yield return WithWhatTheToolsContributed(string.Empty) with
                 {
                     CharactersTakenBack = takesBackText ? roundCharacters : 0,
                     EndsWithoutAnswer = takesBackText || !roundAnswered,
-                    EarlyEnd = earlyEnd with { LeftOutToolCalls = round.Calls.Count > 0 },
+                    EarlyEnd = shownEnd,
                 };
 
                 yield break;
             }
+
+            var asksForTools = round.Calls.Count > 0 && !finalResponseRequired;
+            await recorder.ReportRequestAsync(asksForTools ? ToolCallingRequestOutcome.REQUESTED_TOOLS : roundHasText ? ToolCallingRequestOutcome.ANSWERED : ToolCallingRequestOutcome.EMPTY);
 
             //
             // A call without an ID cannot be answered: the provider correlates the result by that
@@ -305,6 +360,10 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                 toolCallCount++;
                 var unanswerable = context.ToolExecutor.CreateInvalidToolCallResult(string.Empty, toolCallCount);
                 await context.AddToolInvocationAsync(unanswerable.Trace);
+
+                // The user reads the error, the model nothing anymore:
+                await recorder.ReportToolCallAsync(unanswerable.Trace, resultCharacters: 0);
+                recorder.RunOutcome = ToolCallingRunOutcome.WITHOUT_ANSWER;
                 await context.ResetToolRuntimeStatusAsync();
                 yield return WithWhatTheToolsContributed(unanswerable.Content);
                 yield break;
@@ -312,6 +371,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
             if (finalResponseRequired)
             {
+                recorder.RunOutcome = roundAnswered ? ToolCallingRunOutcome.ANSWERED : ToolCallingRunOutcome.WITHOUT_ANSWER;
                 await context.ResetToolRuntimeStatusAsync();
                 
                 //
@@ -325,6 +385,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
             if (round.Calls.Count is 0)
             {
+                recorder.RunOutcome = roundAnswered ? ToolCallingRunOutcome.ANSWERED : ToolCallingRunOutcome.WITHOUT_ANSWER;
                 await context.ResetToolRuntimeStatusAsync();
                 if (roundAnswered)
                 {
@@ -384,6 +445,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                         toolResultCharacterCount += invalid.Content.Length;
                         await context.AddToolInvocationAsync(invalid.Trace);
                         adapter.RecordToolResult(call.CallId, invalid.Content, isError: true);
+                        await recorder.ReportToolCallAsync(invalid.Trace, invalid.Content.Length);
                         await context.PublishPendingToolConversationAsync(adapter);
                         continue;
                     }
@@ -447,6 +509,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                         toolResultCharacterCount += withoutRun.Content.Length;
                         await context.AddToolInvocationAsync(withoutRun.Trace);
                         adapter.RecordToolResult(call.CallId, withoutRun.Content, isError: true);
+                        await recorder.ReportToolCallAsync(withoutRun.Trace, withoutRun.Content.Length);
                         await context.PublishPendingToolConversationAsync(adapter);
                         continue;
                     }
@@ -460,6 +523,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
 
                     // The progress ends with the call, before the answer shows the call as finished:
                     ToolCallOutcome outcome;
+                    var toolStartedAt = context.RequestTracker.Clock.GetTimestamp();
                     using (var progress = new ToolProgressReporter(context.CurrentAssistantContent, TimeProvider.System))
                     {
                         outcome = await context.ToolExecutor.ExecuteAsync(
@@ -478,6 +542,9 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                             approval.ConfirmedCall,
                             token);
                     }
+
+                    // Without storing the result somewhere else, and nothing ran for a tool nobody offered:
+                    TimeSpan? toolDuration = tool is null ? null : context.RequestTracker.Clock.GetElapsedTime(toolStartedAt);
 
                     // Before anything keeps the result, so that none of it stays behind in full, see ToolCallingPolicy.ResultOffloader:
                     if (policy.ResultOffloader is { } offloader && !endsRun && outcome.Trace.Status is ToolInvocationTraceStatus.SUCCESS)
@@ -506,6 +573,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
                     // A blocked call counts as a failure towards the model as much as an errored
                     // one does: in both cases it did not get the data it asked for.
                     adapter.RecordToolResult(call.CallId, resultForModel, outcome.Trace.Status is not ToolInvocationTraceStatus.SUCCESS);
+                    await recorder.ReportToolCallAsync(outcome.Trace, resultForModel.Length, toolDuration, outcome.OffloadId);
                     await context.PublishPendingToolConversationAsync(adapter);
 
                     //
@@ -554,6 +622,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             // The tool handed over what the run is about, so it needs no answer on top:
             if (isEndedByTool)
             {
+                recorder.RunOutcome = ToolCallingRunOutcome.ENDED_BY_TOOL;
                 yield return WithWhatTheToolsContributed(string.Empty);
                 yield break;
             }

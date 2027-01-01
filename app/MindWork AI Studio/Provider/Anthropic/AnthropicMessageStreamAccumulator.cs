@@ -67,8 +67,9 @@ public sealed class AnthropicMessageStreamAccumulator
                 return usage.IsKnown ? new AnthropicStreamPart(string.Empty, usage) : AnthropicStreamPart.Nothing;
 
             case EVENT_BLOCK_START:
-                this.openBlocks[line.Index] = new AnthropicContentBlockBuilder(line.ContentBlock);
-                return AnthropicStreamPart.Nothing;
+                var startedBlock = new AnthropicContentBlockBuilder(line.ContentBlock);
+                this.openBlocks[line.Index] = startedBlock;
+                return new AnthropicStreamPart(string.Empty) { StartsThinking = startedBlock.IsThinking, StartsToolCall = startedBlock.IsToolUse };
             
             case EVENT_BLOCK_DELTA:
                 if (!this.openBlocks.TryGetValue(line.Index, out var openBlock))

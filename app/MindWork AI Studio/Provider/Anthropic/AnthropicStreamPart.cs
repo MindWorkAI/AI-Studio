@@ -32,4 +32,18 @@ public readonly record struct AnthropicStreamPart(string TextDelta, TokenUsage U
     /// The thinking itself still does not show; only that it happens does.
     /// </remarks>
     public bool IsReasoning { get; init; }
+
+    /// <summary>
+    /// Whether a block of thinking opened on this line.
+    /// </summary>
+    /// <remarks>
+    /// The newer models keep their thinking to themselves unless they are asked for it: the block opens and closes, and no
+    /// delta comes in between. Nothing of it shows, only its time counts, see ModelRequestTracker.
+    /// </remarks>
+    public bool StartsThinking { get; init; }
+
+    /// <summary>
+    /// Whether the model began to write a tool call on this line. Nothing of it shows, only its time counts, see ModelRequestTracker.
+    /// </summary>
+    public bool StartsToolCall { get; init; }
 }

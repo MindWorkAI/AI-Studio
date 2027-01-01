@@ -114,22 +114,24 @@ public sealed class ChatCompletionToolCallAccumulator(Func<ServerSentEvent, ILis
 
         var isReasoning = delta.IsReasoning;
 
+        var toolCallsBefore = this.toolCalls.Count;
         foreach (var toolCallDelta in delta.ToolCalls ?? [])
         {
             if (toolCallDelta is null)
                 continue;
-            
+
             this.Apply(toolCallDelta);
         }
 
+        var startsToolCall = this.toolCalls.Count > toolCallsBefore;
         var textDelta = delta.Content;
         if (textDelta.Length is 0)
             return isReasoning
-                ? new ChatCompletionStreamPart(string.Empty, sources, usage) { IsReasoning = true }
-                : WithSources(string.Empty, sources, usage);
+                ? new ChatCompletionStreamPart(string.Empty, sources, usage) { IsReasoning = true, StartsToolCall = startsToolCall }
+                : WithSources(string.Empty, sources, usage) with { StartsToolCall = startsToolCall };
 
         this.text.Append(textDelta);
-        return new ChatCompletionStreamPart(textDelta, sources, usage) { IsReasoning = isReasoning };
+        return new ChatCompletionStreamPart(textDelta, sources, usage) { IsReasoning = isReasoning, StartsToolCall = startsToolCall };
     }
     
     /// <summary>
