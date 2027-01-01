@@ -27,6 +27,7 @@ public static class PreviewVisibilityExtensions
                 features.Add(PreviewFeatures.PRE_MAILBOXES_2026);
                 features.Add(PreviewFeatures.PRE_BEYOND_FACTS_LAB_2026);
                 features.Add(PreviewFeatures.PRE_SCIENTIFIC_LITERATURE_2027);
+                features.Add(PreviewFeatures.PRE_AGENT_MODE_2027);
             }
 
             if (visibility >= PreviewVisibility.EXPERIMENTAL)

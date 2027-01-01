@@ -26,6 +26,7 @@ public static class PreviewFeaturesExtensions
             PreviewFeatures.PRE_MATHEMATICS_2026 => TA("Mathematics: Let the AI calculate exactly and work with formulas, right on your computer"),
             PreviewFeatures.PRE_BEYOND_FACTS_LAB_2026 => TA("BeyondFacts Lab: Prepare for challenging conversations about your research, step by step"),
             PreviewFeatures.PRE_SCIENTIFIC_LITERATURE_2027 => TA("Scientific Literature: Let the AI search for scientific papers and read them for you"),
+            PreviewFeatures.PRE_AGENT_MODE_2027 => TA("Agent Team: Will let a team of AI agents work on larger tasks for you. Still being built, so it does nothing yet"),
 
             _ => TB("Unknown preview feature")
         };

@@ -49,4 +49,7 @@ public enum Components
     AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS,
     AI_TASK_DOCUMENT_TEMPLATE_FILLING,
     AI_TASK_IMAGE_DESCRIPTION,
+
+    // The agent team, whose runs work on their own in threads which nobody sees:
+    AGENT_MODE,
 }

@@ -1011,6 +1011,7 @@ AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, deprecia
 AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, depreciation_schedule, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, amortization_schedule, search_confluence, search_literature, search_mails, web_search
 AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, depreciation_schedule, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, amortization_schedule, search_confluence, search_literature, search_mails, web_search
 AI_TASK_IMAGE_DESCRIPTION: calculate, compute_symbolically, count_mails, depreciation_schedule, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, amortization_schedule, search_confluence, search_literature, search_mails, web_search
+AGENT_MODE: calculate, compute_symbolically, count_mails, depreciation_schedule, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, amortization_schedule, search_confluence, search_literature, search_mails, web_search
 
 ## Catalog of all definitions
 ### ask_about_attached_image
