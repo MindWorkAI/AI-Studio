@@ -117,6 +117,45 @@ public sealed class MailFolderPickerTests
         }
     }
 
+    [Test]
+    public void WithoutAFolderAroundThemTheFoldersFollowTheEntryForNone()
+    {
+        var items = MailFolderPicker.BuildList([Folder("Projects"), Folder("Projects/Alpha", "Projects"), Folder("INBOX", isInbox: true)], "Projects/Alpha", "No folder");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Select(item => item.Value), Is.EqualTo(new[] { string.Empty, "INBOX", "Projects" }));
+            Assert.That(items[0].Text, Is.EqualTo("No folder"));
+            Assert.That(items[0].Expandable, Is.False);
+            Assert.That(items[2].Expanded, Is.True, "The way to the picked folder is collapsed.");
+            Assert.That(MailFolderPicker.BuildList([], string.Empty, "No folder"), Has.Count.EqualTo(1));
+        }
+    }
+
+    /// <remarks>
+    /// MudBlazor gives a disabled item a style which reaches everything inside it, so nobody could open the folder or pick one in there.
+    /// </remarks>
+    [Test]
+    public async Task AFolderWhichCannotBePickedStillLeadsToThoseInsideIt()
+    {
+        await using var renderer = new AppComponentRenderer();
+        await renderer.RenderAsync<MailFolderPicker>(new()
+        {
+            [nameof(MailFolderPicker.Folders)] = new[] { Folder("INBOX", isInbox: true), Folder("INBOX/Rechnungen", "INBOX"), Folder("Entwürfe"), Folder("Entwürfe/Alt", "Entwürfe") },
+            [nameof(MailFolderPicker.SelectedFolder)] = "INBOX/Rechnungen",
+            [nameof(MailFolderPicker.NoFolderText)] = "No folder",
+            [nameof(MailFolderPicker.CanPick)] = (Func<MailServerFolder, bool>)(folder => folder.FullName is "INBOX/Rechnungen"),
+        });
+
+        var items = renderer.Find<MudTreeViewItem<string>>().Where(item => item.Value is not null).DistinctBy(item => item.Value).ToDictionary(item => item.Value!);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((items[string.Empty].Disabled, items[string.Empty].ReadOnly), Is.EqualTo((false, false)));
+            Assert.That((items["INBOX"].Disabled, items["INBOX"].ReadOnly), Is.EqualTo((false, true)));
+            Assert.That((items["INBOX/Rechnungen"].Disabled, items["INBOX/Rechnungen"].ReadOnly), Is.EqualTo((false, false)));
+            Assert.That(items["Entwürfe"].Disabled, Is.True, "There is nothing to pick inside.");
+        }
+    }
+
     private static MailServerFolder Folder(string fullName, string parentFullName = "", char separator = '/', MailFolderSpecialUse specialUse = MailFolderSpecialUse.NONE, bool isInbox = false)
     {
         var name = fullName[(fullName.LastIndexOf(separator) + 1)..];

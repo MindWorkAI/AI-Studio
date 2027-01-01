@@ -3,7 +3,8 @@
 
 <MudTreeView T="string" Items="@this.treeItems" SelectionMode="SelectionMode.SingleSelection" SelectedValue="@this.SelectedFolder" SelectedValueChanged="@this.SelectFolder" Hover="@true" Dense="@true" Disabled="@this.Disabled" Class="mb-3">
     <ItemTemplate Context="item">
-        <MudTreeViewItem T="string" Value="@item.Value" Text="@item.Text" Icon="@item.Icon" @bind-Expanded="@item.Expanded" CanExpand="@item.Expandable" Items="@item.Children" Disabled="@(!this.CanBeSelected(item.Value))"/>
+        @* A disabled item disables all items inside it, so one with a folder to pick inside is read-only instead and can still be expanded. *@
+        <MudTreeViewItem T="string" Value="@item.Value" Text="@item.Text" TextClass="@this.GetTextClass(item)" Icon="@item.Icon" @bind-Expanded="@item.Expanded" CanExpand="@item.Expandable" Items="@item.Children" ReadOnly="@(!this.CanBeSelected(item.Value))" Disabled="@(!this.HoldsSelectable(item))"/>
     </ItemTemplate>
 </MudTreeView>
 

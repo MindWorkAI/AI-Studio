@@ -244,7 +244,7 @@ public sealed class MailFolderSelectionTests
 
     private static MailFolderSelection Select(IReadOnlyList<MailServerFolder> serverFolders, string rootFolder, bool includeSentAndDrafts, params string[] deletionFolders) => MailFolderSelection.Select(serverFolders, rootFolder, includeSentAndDrafts, deletionFolders);
 
-    private static MailServerFolder Folder(string fullName,MailFolderSpecialUse specialUse = MailFolderSpecialUse.NONE, bool isInbox = false, bool canSelect = true, char separator = '/')
+    private static MailServerFolder Folder(string fullName, MailFolderSpecialUse specialUse = MailFolderSpecialUse.NONE, bool isInbox = false, bool canSelect = true, char separator = '/')
     {
         var separatorIndex = separator is '\0' ? -1 : fullName.LastIndexOf(separator);
         var parentFullName = separatorIndex < 0 ? string.Empty : fullName[..separatorIndex];

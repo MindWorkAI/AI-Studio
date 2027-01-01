@@ -50,7 +50,7 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
         var hasRootFolder = !string.IsNullOrEmpty(rootFolder);
         var foldersOfDeletedMails = MailDeletionFolder.FindAll(serverFolders, deletionFolders).Where(folder => !hasRootFolder || !ContainsAny(folder, [rootFolder], serverFolders)).ToList();
         var folders = serverFolders
-            .Where(folder => folder.CanSelect && !IsDiscarded(folder, serverFolders) && !foldersOfDeletedMails.Any(deletionFolder => IsAtOrBelow(folder, deletionFolder.FullName)))
+            .Where(folder => folder.CanSelect && !IsDiscarded(folder, serverFolders) && !IsWithin(folder, foldersOfDeletedMails))
             .Where(folder => !hasRootFolder || IsAtOrBelow(folder, rootFolder) || (includeSentAndDrafts && folder.SpecialUse is (MailFolderSpecialUse.SENT or MailFolderSpecialUse.DRAFTS)))
             .Where(folder => folder.SpecialUse is not (MailFolderSpecialUse.FLAGGED or MailFolderSpecialUse.IMPORTANT) || (hasRootFolder && IsRootFolder(folder, rootFolder)))
             .OrderBy(GetSyncRank)
@@ -82,7 +82,14 @@ public sealed record MailFolderSelection(IReadOnlyList<MailServerFolder> Folders
     /// <param name="specialUse">What the other folder is for, as the server marks it.</param>
     /// <param name="serverFolders">The folders as the server lists them.</param>
     public static bool IsWithin(MailServerFolder folder, MailFolderSpecialUse specialUse, IReadOnlyList<MailServerFolder> serverFolders) =>
-        serverFolders.Any(otherFolder => otherFolder.SpecialUse == specialUse && IsAtOrBelow(folder, otherFolder.FullName));
+        IsWithin(folder, serverFolders.Where(otherFolder => otherFolder.SpecialUse == specialUse));
+
+    /// <summary>
+    /// Whether a folder is one of other folders, or lies inside one of them.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <param name="otherFolders">The other folders.</param>
+    public static bool IsWithin(MailServerFolder folder, IEnumerable<MailServerFolder> otherFolders) => otherFolders.Any(otherFolder => IsAtOrBelow(folder, otherFolder.FullName));
 
     /// <summary>
     /// Whether a folder is one of the named folders, or contains one of them.

@@ -11,6 +11,8 @@ namespace AIStudio.Components;
 /// The whole mailbox is the root of the tree and stands for no folder at all, i.e., an empty full
 /// name. The trash, the junk folder, and the folders inside them cannot be picked: the
 /// synchronization leaves them out, so a mailbox restricted to one of them would never hold a mail.
+/// Whoever picks a folder for something else says with CanPick which folders will do, and with
+/// NoFolderText what it means to pick none.
 /// </remarks>
 public partial class MailFolderPicker : MSGComponentBase
 {
@@ -36,6 +38,18 @@ public partial class MailFolderPicker : MSGComponentBase
     public bool Disabled { get; set; }
 
     /// <summary>
+    /// What it means to pick no folder, as an entry next to the folders. Null for the whole mailbox, which contains them.
+    /// </summary>
+    [Parameter]
+    public string? NoFolderText { get; set; }
+
+    /// <summary>
+    /// Whether a folder can be picked. Null for the rule in the remarks of this component.
+    /// </summary>
+    [Parameter]
+    public Func<MailServerFolder, bool>? CanPick { get; set; }
+
+    /// <summary>
     /// Creates a folder on the server, from the full name of the folder to create it in (empty at
     /// the top level) and the name of the new folder.
     /// </summary>
@@ -49,6 +63,7 @@ public partial class MailFolderPicker : MSGComponentBase
     private IReadOnlyCollection<TreeItemData<string>> treeItems = [];
     private IReadOnlyList<MailServerFolder>? treeFolders;
     private Dictionary<string, MailServerFolder> foldersByName = new(StringComparer.Ordinal);
+    private HashSet<string> selectableFolders = new(StringComparer.Ordinal);
     private string newFolderName = string.Empty;
     private bool isCreatingFolder;
 
@@ -60,8 +75,13 @@ public partial class MailFolderPicker : MSGComponentBase
         {
             this.treeFolders = this.Folders;
             this.foldersByName = IndexByName(this.Folders);
-            this.treeItems = BuildTree(this.Folders, this.SelectedFolder, T("Whole mailbox"));
+            this.treeItems = this.NoFolderText is { } noFolderText
+                ? BuildList(this.Folders, this.SelectedFolder, noFolderText)
+                : BuildTree(this.Folders, this.SelectedFolder, T("Whole mailbox"));
         }
+
+        // The rule may depend on other settings than the folders, so it is asked anew each time:
+        this.selectableFolders = this.foldersByName.Values.Where(this.CanPick ?? (folder => CanBeSelected(folder, this.Folders))).Select(folder => folder.FullName).ToHashSet(StringComparer.Ordinal);
 
         base.OnParametersSet();
     }
@@ -89,16 +109,14 @@ public partial class MailFolderPicker : MSGComponentBase
         }
     }
 
-    private bool CanBeSelected(string? fullName)
-    {
-        if (fullName is null)
-            return false;
+    private bool CanBeSelected(string? fullName) => fullName is not null && (fullName.Length == 0 || this.selectableFolders.Contains(fullName));
 
-        if (fullName.Length == 0)
-            return true;
+    /// <summary>
+    /// Whether an item, or any item inside it, can be picked.
+    /// </summary>
+    private bool HoldsSelectable(ITreeItemData<string> item) => this.CanBeSelected(item.Value) || item.Children?.Any(this.HoldsSelectable) is true;
 
-        return this.foldersByName.TryGetValue(fullName, out var folder) && CanBeSelected(folder, this.Folders);
-    }
+    private string GetTextClass(ITreeItemData<string> item) => this.CanBeSelected(item.Value) ? string.Empty : "mud-text-disabled";
 
     private async Task SelectFolder(string? fullName)
     {
@@ -137,6 +155,19 @@ public partial class MailFolderPicker : MSGComponentBase
     /// <param name="folder">The folder.</param>
     /// <param name="folders">The folders as the server lists them.</param>
     internal static bool CanBeSelected(MailServerFolder folder, IReadOnlyList<MailServerFolder> folders) => !MailFolderSelection.IsDiscarded(folder, folders);
+
+    /// <summary>
+    /// Builds the tree of folders next to an entry for no folder, cf. BuildTree.
+    /// </summary>
+    /// <param name="folders">The folders as the server lists them.</param>
+    /// <param name="selectedFolder">The full name of the picked folder, or empty for none.</param>
+    /// <param name="noFolderText">The text of the entry for no folder.</param>
+    /// <returns>The entry for no folder, and the folders of the top level after it.</returns>
+    internal static List<TreeItemData<string>> BuildList(IReadOnlyList<MailServerFolder> folders, string selectedFolder, string noFolderText) =>
+    [
+        new() { Value = string.Empty, Text = noFolderText, Icon = AppIcons.FOLDER, Expandable = false },
+        ..BuildTree(folders, selectedFolder, string.Empty).Single().Children?.Cast<TreeItemData<string>>() ?? [],
+    ];
 
     /// <summary>
     /// Builds the tree of folders below the whole mailbox, with the way to the picked folder expanded.
