@@ -70,6 +70,12 @@ public sealed class OutputTokenUsageTests
         "[DONE]").OutputUsage, Is.EqualTo(new OutputTokenUsage(72, 63)));
 
     [Test]
+    public void IonosCountsTheThinkingAsOutput() => Assert.That(ReadChatCompletion(
+        """{"choices":[{"delta":{"reasoning":"User","tool_calls":null},"finish_reason":null,"index":0,"logprobs":null,"token_ids":null}],"created":1,"id":"chatcmpl-1","model":"openai/gpt-oss-120b","object":"chat.completion.chunk"}""",
+        """{"choices":[],"created":1,"id":"chatcmpl-1","model":"openai/gpt-oss-120b","object":"chat.completion.chunk","usage":{"prompt_tokens":88,"completion_tokens":57,"total_tokens":145,"completion_tokens_details":{"reasoning_tokens":39}}}""",
+        "[DONE]").OutputUsage, Is.EqualTo(new OutputTokenUsage(57, 39)));
+
+    [Test]
     public void HelmholtzDoesNotSayHowMuchWasThinking()
     {
         var answer = ReadChatCompletion(

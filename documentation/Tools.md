@@ -195,7 +195,7 @@ The time of the tools, of a confirmation, and of `BeforeRequestAsync` is no part
 | Google | without the thinking | only as the gap to `total_tokens` | – | an answer |
 | xAI | without the thinking | `reasoning_tokens` | – | the documentation |
 | Mistral | with the thinking | `reasoning_tokens` | – | an answer |
-| OpenRouter | with the thinking | `reasoning_tokens` | – | an answer |
+| OpenRouter, IONOS | with the thinking | `reasoning_tokens` | – | an answer of each |
 | vLLM, also at Hetzner and GWDG | with the thinking | `reasoning_tokens`, from v0.28.0 on and with a reasoning parser | `metrics`: queue and prefill, from v0.25.0 on and with `--enable-per-request-metrics` | answers of three servers, none of which states times; the times from the source code |
 | Helmholtz | with the thinking | not stated | – | an answer |
 | Ollama from v0.35.0 on, llama.cpp | with the thinking | not stated | `timings.prompt_ms`: prefill | an answer of Ollama |
