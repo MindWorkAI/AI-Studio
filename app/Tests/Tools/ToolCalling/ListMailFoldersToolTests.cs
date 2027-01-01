@@ -169,7 +169,7 @@ public sealed class ListMailFoldersToolTests : ToolRegistryTestBase
         {
             Assert.That(PathsOf(description), Is.Empty);
             Assert.That(description["matching_folder_count"]!.GetValue<int>(), Is.Zero);
-            Assert.That(issue, Does.Contain("AI Studio leaves out the trash and the junk folder, together with the folders inside them"));
+            Assert.That(issue, Does.Contain("AI Studio leaves out the trash, the junk folder, and the folder for deleted mails, together with the folders inside them"));
             Assert.That(issue.Contains("limited this mailbox to one folder", StringComparison.Ordinal), Is.EqualTo(namesTheRootFolder));
         }
     }
