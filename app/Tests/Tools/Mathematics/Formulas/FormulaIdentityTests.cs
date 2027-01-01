@@ -88,6 +88,17 @@ public sealed class FormulaIdentityTests
     }
 
     [Test]
+    public void CashFlowsOnDatesWholeYearsApartAreWorthTheSameAsPeriodicOnes()
+    {
+        List<Entity> amounts = [..Enumerable.Range(0, NUMBER_OF_PERIODS).Select(Entity (index) => MathS.Var($"CF_{index}"))];
+        List<Entity> times = [..Enumerable.Range(0, NUMBER_OF_PERIODS).Select(Entity (index) => index)];
+
+        AssertEqual(
+            RightOf(InvestmentFormulas.NET_PRESENT_VALUE_OF_DATES, new FormulaValues().SetList(InvestmentFormulas.DATED_CASH_FLOW, amounts).SetList(InvestmentFormulas.TIME, times)),
+            RightOf(InvestmentFormulas.NET_PRESENT_VALUE, new FormulaValues().SetList(FinancialVariables.CASH_FLOW, amounts)));
+    }
+
+    [Test]
     public void APerpetuityWithoutGrowthIsAPerpetuity() =>
         AssertEqual(RightOf(AnnuityFormulas.GROWING_PERPETUITY, new FormulaValues().Set(AnnuityFormulas.PAYMENT_GROWTH, 0)), RightOf(AnnuityFormulas.PERPETUITY));
 
