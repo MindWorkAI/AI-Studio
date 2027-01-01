@@ -224,6 +224,54 @@ public sealed class MailServerChangeTests
         }
     }
 
+    [TestCase("", "Quotes 2027", "Quotes 2027", "Quotes 2027")]
+    [TestCase("", "Prüfung 日本", "Pr&APw-fung &ZeVnLA-", "Prüfung 日本")]
+    [TestCase("Archiv", "Quotes 2027", "Archiv/Quotes 2027", "Archiv/Quotes 2027")]
+    public async Task OtherMailProgramsShowANewFolder(string parentPath, string name, string nameOnServer, string path)
+    {
+        var mailbox = new ScriptedMailbox(BASIC_CAPABILITIES);
+        AddFolders(mailbox);
+
+        await using var connector = await ConnectAsync(mailbox.CreateServer());
+        var folder = await connector.CreateFolderAsync(parentPath, name, CancellationToken.None);
+        var folders = await connector.GetFoldersAsync(false, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(folder.FullName, Is.EqualTo(path));
+            Assert.That(folders.Select(otherFolder => otherFolder.FullName), Does.Contain(path));
+            Assert.That(mailbox.SubscribedFolders, Is.EqualTo(new[] { nameOnServer }), "Many mail programs show only the folders somebody subscribed to.");
+        }
+    }
+
+    [Test]
+    public async Task AServerWithoutSubscriptionsCreatesAFolderAllTheSame()
+    {
+        var mailbox = new ScriptedMailbox(BASIC_CAPABILITIES) { RefusesSubscriptions = true };
+        AddFolders(mailbox);
+
+        await using var connector = await ConnectAsync(mailbox.CreateServer());
+        var folder = await connector.CreateFolderAsync("Archiv", "Quotes", CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(folder.FullName, Is.EqualTo("Archiv/Quotes"));
+            Assert.That(mailbox.SubscribedFolders, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task AFolderWhichExistsAlreadyCountsAsCreated()
+    {
+        var mailbox = new ScriptedMailbox(BASIC_CAPABILITIES);
+        AddFolders(mailbox);
+
+        await using var connector = await ConnectAsync(mailbox.CreateServer());
+        var folder = await connector.CreateFolderAsync(string.Empty, "Archiv", CancellationToken.None);
+
+        Assert.That(folder.FullName, Is.EqualTo("Archiv"), "So whoever must not take over such a folder has to look for it first.");
+    }
+
     private static TestFolders AddFolders(ScriptedMailbox mailbox)
     {
         var inbox = mailbox.AddFolder("INBOX");

@@ -332,14 +332,21 @@ public sealed partial class ImapMailboxConnector : IAsyncDisposable
     }
 
     /// <summary>
-    /// Creates a folder for mails.
+    /// Creates a folder for mails, and subscribes to it.
     /// </summary>
+    /// <remarks>
+    /// Many mail programs show only the folders somebody subscribed to, and a server does not do that
+    /// on its own. A server which refuses the subscription created the folder all the same. Should the
+    /// connection break in between, the next command notices it.<br/><br/>
+    /// Do not rely on a failure when the folder exists already: the IMAP client takes the answer
+    /// ALREADYEXISTS for a success. Whoever needs to know looks into the list of the folders first.
+    /// </remarks>
     /// <param name="parentFullName">The full name of the folder to create it in, or empty for the top level.</param>
     /// <param name="name">The name of the new folder, cf. IsValidFolderName.</param>
     /// <param name="token">The cancellation token.</param>
     /// <returns>The folder the server created.</returns>
     /// <exception cref="ArgumentException">The name is no valid folder name.</exception>
-    /// <exception cref="MailboxConnectionException">The server did not create the folder, e.g., because it exists already.</exception>
+    /// <exception cref="MailboxConnectionException">The server did not create the folder, e.g., because the user may not do so there.</exception>
     public async Task<MailServerFolder> CreateFolderAsync(string parentFullName, string name, CancellationToken token)
     {
         try
@@ -356,11 +363,24 @@ public sealed partial class ImapMailboxConnector : IAsyncDisposable
             if (createdFolder is null)
                 throw new MailboxConnectionException(MailboxConnectionFailure.SERVER_ERROR, "The IMAP server did not report the folder it created.");
 
+            await SubscribeIfPossibleAsync(createdFolder, token);
             return ToServerFolder(createdFolder);
         }
         catch (Exception e) when (Classify(e, token) is { } failure)
         {
             throw new MailboxConnectionException(failure, $"Creating the folder failed: {failure}.", e);
+        }
+    }
+
+    private static async Task SubscribeIfPossibleAsync(IMailFolder folder, CancellationToken token)
+    {
+        try
+        {
+            await folder.SubscribeAsync(token);
+        }
+        catch (Exception e) when (Classify(e, token) is not null)
+        {
+            // The folder is there, and only some mail programs do not show it, cf. CreateFolderAsync.
         }
     }
 

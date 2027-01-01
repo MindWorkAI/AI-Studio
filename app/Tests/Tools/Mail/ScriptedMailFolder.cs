@@ -8,7 +8,7 @@ namespace AIStudio.Tests.Tools.Mail;
 /// <remarks>
 /// A test may change it while the server answers about it on another thread.
 /// </remarks>
-/// <param name="name">The name of the folder, in ASCII and without spaces.</param>
+/// <param name="name">The name of the folder as the server writes it, i.e., beyond ASCII in the encoding of IMAP.</param>
 /// <param name="attributes">What the server says about the folder, e.g., "\HasNoChildren \Drafts".</param>
 internal sealed class ScriptedMailFolder(string name, string attributes)
 {
@@ -64,7 +64,7 @@ internal sealed class ScriptedMailFolder(string name, string attributes)
         {
             var unseenCount = this.mails.Count(mail => !mail.Flags.Contains(@"\Seen", StringComparison.Ordinal));
             var modSeq = tracksChanges ? $" HIGHESTMODSEQ {this.highestModSeq}" : string.Empty;
-            return $"* STATUS {name} (UIDVALIDITY {this.UidValidity} UIDNEXT {this.UidNext} MESSAGES {this.mails.Count} UNSEEN {unseenCount}{modSeq})";
+            return $"* STATUS \"{name}\" (UIDVALIDITY {this.UidValidity} UIDNEXT {this.UidNext} MESSAGES {this.mails.Count} UNSEEN {unseenCount}{modSeq})";
         }
     }
 
