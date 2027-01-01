@@ -87,6 +87,20 @@ public sealed class ToolParameterSchemaBuilderTests
     }
 
     [Test]
+    public void ARequiredNumberAndAListOfWholeNumbersAreRequired()
+    {
+        var schema = Built(ToolParameterSchemaBuilder.Create().RequiredNumber("amount", "How much.").RequiredIntegerArray("numbers", "Which ones."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(schema["properties"]!["amount"]!["type"]!.GetValue<string>(), Is.EqualTo("number"));
+            Assert.That(schema["properties"]!["numbers"]!["type"]!.GetValue<string>(), Is.EqualTo("array"));
+            Assert.That(schema["properties"]!["numbers"]!["items"]!["type"]!.GetValue<string>(), Is.EqualTo("integer"));
+            Assert.That(schema["required"]!.AsArray().Select(name => name!.GetValue<string>()), Is.EqualTo(new[] { "amount", "numbers" }));
+        }
+    }
+
+    [Test]
     public void ARequiredListTakesAnyStringAndIsRequired()
     {
         var schema = Built(ToolParameterSchemaBuilder.Create()

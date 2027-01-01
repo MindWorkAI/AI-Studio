@@ -46,6 +46,16 @@ public sealed class NumberArgumentReaderTests
     public void AnythingElseIsNoSingleAmount(string json, string expectedMessage) =>
         Assert.That(() => NumberArgumentReader.ReadOptionalAmount(Arguments(json), "amount", WHEN_LEFT_OUT), Throws.ArgumentException.With.Message.EqualTo(expectedMessage));
 
+    [TestCase("""{"amount":200000.0}""", "2E+5")]
+    [TestCase("""{"amount":" 1432.86 "}""", "1432.86")]
+    public void ARequiredAmountKeepsItsDigits(string json, string expected) => Assert.That(NumberArgumentReader.ReadRequiredAmount(Arguments(json), "amount").ToString(), Is.EqualTo(expected));
+
+    [TestCase("""{}""", "Missing required argument 'amount'.")]
+    [TestCase("""{"amount":"200,000"}""", "Argument 'amount' must be a plain number such as -1432.86, but was \"200,000\".")]
+    [TestCase("""{"amount":1e16}""", "Argument 'amount' was 1e16, but an amount is at most 10^15 and has at most 30 decimal places.")]
+    public void ARequiredAmountIsRefusedWithoutAdviceToLeaveItOut(string json, string expectedMessage) =>
+        Assert.That(() => NumberArgumentReader.ReadRequiredAmount(Arguments(json), "amount"), Throws.ArgumentException.With.Message.EqualTo(expectedMessage));
+
     [TestCase("""{}""", null)]
     [TestCase("""{"counts":null}""", null)]
     [TestCase("""{"counts":[]}""", new int[0])]
@@ -73,6 +83,24 @@ public sealed class NumberArgumentReaderTests
     [TestCase("""{"dates":[20270131]}""", "Every value of argument 'dates' must be a date such as 2027-01-31, but value 1 was 20270131.")]
     [TestCase("""{"dates":["0227-01-31"]}""", "Every date of argument 'dates' must lie between 1900 and 2999, but value 1 was \"0227-01-31\".")]
     public void AnythingElseIsNoDate(string json, string expectedMessage) => Assert.That(() => DatesOf(json), Throws.ArgumentException.With.Message.EqualTo(expectedMessage));
+
+    [Test]
+    public void ASingleDateIsRead()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(DateOf("""{"date":" 2027-01-31 "}"""), Is.EqualTo(new DateOnly(2027, 1, 31)));
+            Assert.That(DateOf("{}"), Is.Null);
+            Assert.That(DateOf("""{"date":null}"""), Is.Null);
+        }
+    }
+
+    [TestCase("""{"date":"31.01.2027"}""", "Argument 'date' must be a date such as 2027-01-31, but was \"31.01.2027\". Leave it out when nothing repeats.")]
+    [TestCase("""{"date":20270131}""", "Argument 'date' must be a date such as 2027-01-31, but was 20270131. Leave it out when nothing repeats.")]
+    [TestCase("""{"date":"0227-01-31"}""", "Argument 'date' must be a date between 1900 and 2999, but was \"0227-01-31\". Leave it out when nothing repeats.")]
+    public void AnythingElseIsNoSingleDate(string json, string expectedMessage) => Assert.That(() => DateOf(json), Throws.ArgumentException.With.Message.EqualTo(expectedMessage));
+
+    private static DateOnly? DateOf(string json) => ToolArgumentReader.ReadOptionalDate(Arguments(json), "date", WHEN_LEFT_OUT);
 
     private static IReadOnlyList<DateOnly>? DatesOf(string json) => ToolArgumentReader.ReadOptionalDates(Arguments(json), "dates", WHEN_LEFT_OUT);
 }

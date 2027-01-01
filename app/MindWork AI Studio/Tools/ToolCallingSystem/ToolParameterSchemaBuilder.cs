@@ -29,6 +29,8 @@ public sealed class ToolParameterSchemaBuilder
 
     public ToolParameterSchemaBuilder OptionalInteger(string name, string description) => this.Add(name, "integer", description, isRequired: false);
 
+    public ToolParameterSchemaBuilder RequiredNumber(string name, string description) => this.Add(name, "number", description, isRequired: true);
+
     public ToolParameterSchemaBuilder OptionalNumber(string name, string description) => this.Add(name, "number", description, isRequired: false);
 
     public ToolParameterSchemaBuilder OptionalBoolean(string name, string description) => this.Add(name, "boolean", description, isRequired: false);
@@ -94,6 +96,18 @@ public sealed class ToolParameterSchemaBuilder
     {
         this.requiredNames.Add(name);
         return this.AddArray(name, description, "number");
+    }
+
+    /// <summary>
+    /// An argument the model always has to pass, as a list of whole numbers, such as the numbers of payments.
+    /// </summary>
+    /// <remarks>
+    /// How many entries the list holds is for the tool to check, like everything else a model passes.
+    /// </remarks>
+    public ToolParameterSchemaBuilder RequiredIntegerArray(string name, string description)
+    {
+        this.requiredNames.Add(name);
+        return this.OptionalIntegerArray(name, description);
     }
 
     /// <summary>

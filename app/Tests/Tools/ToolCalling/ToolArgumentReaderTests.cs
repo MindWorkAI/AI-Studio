@@ -69,6 +69,17 @@ public sealed class ToolArgumentReaderTests
     public void ANumberOutsideOfItsRangeIsRefused(string value) =>
         Assert.That(Refusal(() => ToolArgumentReader.ReadOptionalInt(Arguments($$"""{"exponent":{{value}}}"""), "exponent", -1_000, 1_000, WHEN_LEFT_OUT)), Is.EqualTo($"Argument 'exponent' must be a whole number from -1,000 to 1,000, but was {value}. Leave it out to search all of them."));
 
+    [TestCase("1")]
+    [TestCase("366")]
+    public void ARequiredNumberWithinItsRangeComesThrough(string value) =>
+        Assert.That(ToolArgumentReader.ReadRequiredInt(Arguments($$"""{"periods":{{value}}}"""), "periods", 1, 366).ToString(CultureInfo.InvariantCulture), Is.EqualTo(value));
+
+    [TestCase("{}", "Missing required argument 'periods'.")]
+    [TestCase("""{"periods":0}""", "Argument 'periods' must be a whole number from 1 to 366, but was 0.")]
+    [TestCase("""{"periods":"12"}""", "Argument 'periods' must be a whole number from 1 to 366, but was \"12\".")]
+    public void ARequiredNumberOutsideOfItsRangeIsRefused(string json, string expectedMessage) =>
+        Assert.That(Refusal(() => ToolArgumentReader.ReadRequiredInt(Arguments(json), "periods", 1, 366)), Is.EqualTo(expectedMessage));
+
     [Test]
     public void ARequiredLineAndNumberComeThrough()
     {

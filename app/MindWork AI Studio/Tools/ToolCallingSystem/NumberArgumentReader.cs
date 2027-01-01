@@ -41,6 +41,17 @@ internal static class NumberArgumentReader
         [..ToolArgumentReader.ReadRequiredValues(arguments, argument, AMOUNTS_EXPECTATION).Select((value, index) => ReadAmount(value, argument, index))];
 
     /// <summary>
+    /// Reads an amount of money which the model always has to pass.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="argument">The name of the argument.</param>
+    /// <returns>The amount with all of its digits.</returns>
+    /// <exception cref="ArgumentException">The argument is missing, or anything but a number within the limits of MathLimits.</exception>
+    public static EDecimal ReadRequiredAmount(JsonElement arguments, string argument) => ToolArgumentReader.TryGetArgument(arguments, argument, out var value)
+        ? ReadAmount(value, argument, string.Empty)
+        : throw new ArgumentException($"Missing required argument '{argument}'.");
+
+    /// <summary>
     /// Reads an amount of money which the model may leave out.
     /// </summary>
     /// <param name="arguments">The arguments the model passed.</param>
@@ -48,13 +59,14 @@ internal static class NumberArgumentReader
     /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
     /// <returns>The amount with all of its digits, or null when the model left the argument out.</returns>
     /// <exception cref="ArgumentException">The argument is anything but a number within the limits of MathLimits.</exception>
-    public static EDecimal? ReadOptionalAmount(JsonElement arguments, string argument, string whenLeftOut)
-    {
-        if (!ToolArgumentReader.TryGetArgument(arguments, argument, out var value))
-            return null;
+    public static EDecimal? ReadOptionalAmount(JsonElement arguments, string argument, string whenLeftOut) => ToolArgumentReader.TryGetArgument(arguments, argument, out var value)
+        ? ReadAmount(value, argument, $" Leave it out {whenLeftOut}.")
+        : null;
 
+    private static EDecimal ReadAmount(JsonElement value, string argument, string hint)
+    {
         if (!TryReadNumber(value, out var number))
-            throw new ArgumentException($"Argument '{argument}' must be {AMOUNT_EXPECTATION}, but was {ToolArgumentReader.Echo(value)}. Leave it out {whenLeftOut}.");
+            throw new ArgumentException($"Argument '{argument}' must be {AMOUNT_EXPECTATION}, but was {ToolArgumentReader.Echo(value)}.{hint}");
 
         return IsWithinLimits(number) ? number : throw new ArgumentException($"Argument '{argument}' was {ToolArgumentReader.Echo(value)}, {AMOUNT_LIMITS}");
     }

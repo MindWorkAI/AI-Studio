@@ -42,6 +42,8 @@ internal static class ToolArgumentReader
 
     private const string DATE_FORMAT = "yyyy-MM-dd";
 
+    private const string DATE_EXPECTATION = "a date such as 2027-01-31";
+
     private static readonly string[] DATE_TIME_FORMATS_WITH_OFFSET = ["yyyy-MM-dd'T'HH:mmzzz", "yyyy-MM-dd'T'HH:mm:sszzz", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"];
 
     private static readonly string[] DATE_TIME_FORMATS_IN_UTC = ["yyyy-MM-dd'T'HH:mm'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'"];
@@ -172,6 +174,19 @@ internal static class ToolArgumentReader
         : null;
 
     /// <summary>
+    /// Reads an argument the model always has to pass, and which has to be a whole number within a range, such as how many payments a year has.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="minimum">The smallest number allowed.</param>
+    /// <param name="maximum">The largest number allowed.</param>
+    /// <returns>The value.</returns>
+    /// <exception cref="ArgumentException">The argument is missing, no whole number, or outside of the range.</exception>
+    public static int ReadRequiredInt(JsonElement arguments, string propertyName, int minimum, int maximum) => TryGetArgument(arguments, propertyName, out var value)
+        ? ReadInt(propertyName, value, minimum, maximum, whenLeftOut: null)
+        : throw new ArgumentException($"Missing required argument '{propertyName}'.");
+
+    /// <summary>
     /// Reads an optional argument which has to be a whole number within a range, such as an exponent, which may be negative.
     /// </summary>
     /// <param name="arguments">The arguments the model passed.</param>
@@ -181,15 +196,13 @@ internal static class ToolArgumentReader
     /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
     /// <returns>The value, or null when the model left the argument out.</returns>
     /// <exception cref="ArgumentException">The argument is no whole number, or outside of the range.</exception>
-    public static int? ReadOptionalInt(JsonElement arguments, string propertyName, int minimum, int maximum, string whenLeftOut)
-    {
-        if (!TryGetArgument(arguments, propertyName, out var value))
-            return null;
+    public static int? ReadOptionalInt(JsonElement arguments, string propertyName, int minimum, int maximum, string whenLeftOut) => TryGetArgument(arguments, propertyName, out var value)
+        ? ReadInt(propertyName, value, minimum, maximum, whenLeftOut)
+        : null;
 
-        return value.ValueKind is JsonValueKind.Number && value.TryGetInt32(out var number) && number >= minimum && number <= maximum
-            ? number
-            : throw InvalidArgument(propertyName, value, string.Create(CultureInfo.InvariantCulture, $"a whole number from {minimum:N0} to {maximum:N0}"), whenLeftOut);
-    }
+    private static int ReadInt(string propertyName, JsonElement value, int minimum, int maximum, string? whenLeftOut) => value.ValueKind is JsonValueKind.Number && value.TryGetInt32(out var number) && number >= minimum && number <= maximum
+        ? number
+        : throw InvalidArgument(propertyName, value, string.Create(CultureInfo.InvariantCulture, $"a whole number from {minimum:N0} to {maximum:N0}"), whenLeftOut);
 
     /// <summary>
     /// Reads an optional argument which has to be true or false.
@@ -460,14 +473,43 @@ internal static class ToolArgumentReader
     public static IReadOnlyList<DateOnly>? ReadOptionalDates(JsonElement arguments, string propertyName, string whenLeftOut) =>
         ReadOptionalValues(arguments, propertyName, whenLeftOut, "a list of dates such as [\"2027-01-31\", \"2027-02-28\"]") is { } values ? [..values.Select((value, index) => ReadDate(value, propertyName, index))] : null;
 
+    /// <summary>
+    /// Reads an optional day of the calendar, such as the date of the first payment, see ReadOptionalDates.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
+    /// <returns>The date, or null when the model left the argument out.</returns>
+    /// <exception cref="ArgumentException">The argument is no date in the accepted form and range.</exception>
+    public static DateOnly? ReadOptionalDate(JsonElement arguments, string propertyName, string whenLeftOut)
+    {
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            return null;
+
+        if (!TryReadDate(value, out var date))
+            throw InvalidArgument(propertyName, value, DATE_EXPECTATION, whenLeftOut);
+
+        return IsInRange(date) ? date : throw InvalidArgument(propertyName, value, $"a date between {FIRST_YEAR} and {LAST_YEAR}", whenLeftOut);
+    }
+
     private static DateOnly ReadDate(JsonElement value, string propertyName, int index)
     {
-        if (!TryGetText(value, out var text) || !DateOnly.TryParseExact(text.Trim(), DATE_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-            throw new ArgumentException($"Every value of argument '{propertyName}' must be a date such as 2027-01-31, but value {index + 1} was {Echo(value)}.");
+        if (!TryReadDate(value, out var date))
+            throw new ArgumentException($"Every value of argument '{propertyName}' must be {DATE_EXPECTATION}, but value {index + 1} was {Echo(value)}.");
 
-        // A year with a digit too few or too many is a slip, and would still be computed with:
-        return date.Year is >= FIRST_YEAR and <= LAST_YEAR ? date : throw new ArgumentException($"Every date of argument '{propertyName}' must lie between {FIRST_YEAR} and {LAST_YEAR}, but value {index + 1} was {Echo(value)}.");
+        return IsInRange(date) ? date : throw new ArgumentException($"Every date of argument '{propertyName}' must lie between {FIRST_YEAR} and {LAST_YEAR}, but value {index + 1} was {Echo(value)}.");
     }
+
+    private static bool TryReadDate(JsonElement value, out DateOnly date)
+    {
+        date = default;
+        return TryGetText(value, out var text) && DateOnly.TryParseExact(text.Trim(), DATE_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+    }
+
+    /// <summary>
+    /// A year with a digit too few or too many is a slip, and would still be computed with.
+    /// </summary>
+    private static bool IsInRange(DateOnly date) => date.Year is >= FIRST_YEAR and <= LAST_YEAR;
 
     /// <summary>
     /// Reads a list of lists which the model always has to pass, such as the rows of a table.

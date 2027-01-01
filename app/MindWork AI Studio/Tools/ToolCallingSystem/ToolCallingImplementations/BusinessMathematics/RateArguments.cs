@@ -34,6 +34,17 @@ internal static class RateArguments
     private const int MAX_SHOWN_LENGTH = 60;
 
     /// <summary>
+    /// Reads a rate which the model always has to pass, see ReadOptional.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="argument">The name of the argument.</param>
+    /// <returns>The number or the formula as the model wrote it.</returns>
+    /// <exception cref="ArgumentException">The argument is missing, neither of them, or a number which is no fraction above -1 and up to 1.</exception>
+    public static string ReadRequired(JsonElement arguments, string argument) => ToolArgumentReader.TryGetArgument(arguments, argument, out var value)
+        ? Read(value, argument, string.Empty)
+        : throw new ArgumentException($"Missing required argument '{argument}'.");
+
+    /// <summary>
     /// Reads a rate which the model may leave out, and refuses a plain number which cannot be one.
     /// </summary>
     /// <remarks>
@@ -44,16 +55,17 @@ internal static class RateArguments
     /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
     /// <returns>The number or the formula as the model wrote it, or null when it left the argument out.</returns>
     /// <exception cref="ArgumentException">The argument is neither, or a number which is no fraction above -1 and up to 1.</exception>
-    public static string? ReadOptional(JsonElement arguments, string argument, string whenLeftOut)
-    {
-        if (!ToolArgumentReader.TryGetArgument(arguments, argument, out var value))
-            return null;
+    public static string? ReadOptional(JsonElement arguments, string argument, string whenLeftOut) => ToolArgumentReader.TryGetArgument(arguments, argument, out var value)
+        ? Read(value, argument, $" Leave it out {whenLeftOut}.")
+        : null;
 
+    private static string Read(JsonElement value, string argument, string hint)
+    {
         if (NumberArgumentReader.TryReadNumber(value, out var number))
             return Problem(number) is { } problem ? throw new ArgumentException($"Argument '{argument}' was {ToolArgumentReader.Echo(value)}{problem}") : number.ToString();
 
         if (!ToolArgumentReader.TryGetText(value, out var text) || string.IsNullOrWhiteSpace(text))
-            throw new ArgumentException($"Argument '{argument}' must be a number or a formula for one, such as \"0.05\" or \"0.06/12\", but was {ToolArgumentReader.Echo(value)}. Leave it out {whenLeftOut}.");
+            throw new ArgumentException($"Argument '{argument}' must be a number or a formula for one, such as \"0.05\" or \"0.06/12\", but was {ToolArgumentReader.Echo(value)}.{hint}");
 
         if (text.Contains('%'))
             throw new ArgumentException($"Argument '{argument}' was {ToolArgumentReader.Echo(value)}, but a rate is written as a fraction without a percent sign: 3.5% is 0.035.");
