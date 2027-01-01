@@ -471,6 +471,11 @@ public static class MathLimits
     public const int MAX_PAYMENTS = 1_200;
 
     /// <summary>
+    /// The longest useful life of an asset in years. No table of a tax office names a longer one, not even for a building.
+    /// </summary>
+    public const int MAX_USEFUL_LIFE = 100;
+
+    /// <summary>
     /// The largest amount of money, as a power of ten: a quadrillion, so that every sum of MAX_PAYMENTS amounts leaves room for the cents among the digits which are returned.
     /// </summary>
     public const int MAX_AMOUNT_EXPONENT = 15;
