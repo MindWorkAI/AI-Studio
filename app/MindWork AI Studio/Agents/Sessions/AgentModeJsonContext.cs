@@ -13,4 +13,6 @@ namespace AIStudio.Agents.Sessions;
 [JsonSerializable(typeof(AgentSession))]
 [JsonSerializable(typeof(AgentSessionEvent))]
 [JsonSerializable(typeof(AgentFileVersion))]
+[JsonSerializable(typeof(AgentMaterial))]
+[JsonSerializable(typeof(List<AgentMaterialPassage>))]
 internal sealed partial class AgentModeJsonContext : JsonSerializerContext;

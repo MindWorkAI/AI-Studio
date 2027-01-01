@@ -26,6 +26,9 @@ internal sealed class AgentEnumConverterFactory : JsonConverterFactory
         For(AgentSessionStatus.INTERRUPTED),
         For(AgentPlanStepStatus.OPEN),
 
+        // Neither a report nor a result of the team:
+        For(AgentMaterialKind.TOOL_RESULT),
+
         // The numbers of a budget count, not its level:
         For(AgentBudgetLevel.SMALL),
     }.ToFrozenDictionary();

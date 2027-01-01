@@ -93,6 +93,29 @@ public sealed class ChatRestrictionsTests
         }
     }
 
+    /// <summary>
+    /// Whoever is bound as strictly already may learn of content without being bound any further.
+    /// </summary>
+    [Test]
+    public void EachPartDecidesWhetherRestrictionsAreStrictEnough()
+    {
+        var bound = new ChatRestrictions(ConfidenceLevel.MEDIUM, DataSourceSecurity.ALLOW_ANY, new(OutboundDataRestriction.ONLY_LINKS_FROM_CHAT, OutboundDataOrigin.DATA_SOURCE, DATA_SOURCE_ID), []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ChatRestrictions.NONE.IsAtLeastAsStrictAs(ChatRestrictions.NONE), Is.True);
+            Assert.That(bound.IsAtLeastAsStrictAs(bound), Is.True);
+            Assert.That(bound.IsAtLeastAsStrictAs(ChatRestrictions.NONE), Is.True);
+            Assert.That(bound.IsAtLeastAsStrictAs(bound.WithWebAddressesWrittenByModelIn("See https://example.org/report.")), Is.True, "An address which a model wrote keeps nobody from reading the content.");
+            Assert.That(ChatRestrictions.NONE.IsAtLeastAsStrictAs(bound with { DataSecurity = DataSourceSecurity.ALLOW_ANY, ProviderConfidence = ConfidenceLevel.NONE, OutboundData = OutboundDataRequirement.NONE }), Is.True, "Data for any provider demands nothing.");
+
+            Assert.That(bound.IsAtLeastAsStrictAs(bound with { ProviderConfidence = ConfidenceLevel.HIGH }), Is.False);
+            Assert.That(bound.IsAtLeastAsStrictAs(bound with { DataSecurity = DataSourceSecurity.SELF_HOSTED }), Is.False);
+            Assert.That(bound.IsAtLeastAsStrictAs(bound with { OutboundData = new(OutboundDataRestriction.ONLY_CONFIGURED_SERVICES, OutboundDataOrigin.MAILBOX, MAILBOX_ID) }), Is.False);
+            Assert.That(bound.IsAtLeastAsStrictAs(bound with { OutboundData = new((OutboundDataRestriction)99, OutboundDataOrigin.MAILBOX, MAILBOX_ID) }), Is.False, "A restriction which nobody knows counts as the strictest one.");
+        }
+    }
+
     [Test]
     public void TheRestrictionsOfAChatComeAlongIntoAnother()
     {

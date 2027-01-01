@@ -307,6 +307,7 @@ internal sealed class Program
         builder.Services.AddSingleton<VisualBriefingPreviewTokenService>();
         builder.Services.AddSingleton<IMediaTranscriptStorage, VisualBriefingTranscriptStorage>();
         builder.Services.AddSingleton<AgentStorage>();
+        builder.Services.AddSingleton<AgentMaterialStore>();
         builder.Services.AddSingleton<BeyondFactsLabStore>();
         builder.Services.AddSingleton<BflConversationService>();
         builder.Services.AddSingleton<BflWorkStateGenerator>();

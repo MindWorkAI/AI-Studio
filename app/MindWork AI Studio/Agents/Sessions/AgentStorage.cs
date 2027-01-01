@@ -18,6 +18,7 @@ namespace AIStudio.Agents.Sessions;
 /// agentWorkspaces/&lt;workspace&gt;/&lt;session&gt;/events.jsonl              what happened, one line each, only ever added to
 /// agentWorkspaces/&lt;workspace&gt;/&lt;session&gt;/runs/1/episode-01.json    the chats of the runs
 /// agentWorkspaces/&lt;workspace&gt;/&lt;session&gt;/runs/1/report.md          what a run reported
+/// agentWorkspaces/&lt;workspace&gt;/&lt;session&gt;/materials/m1.md          what is too long for the models, see AgentMaterialStore
 /// agentWorkspaces/&lt;workspace&gt;/&lt;session&gt;/result.md                 what the team hands over
 /// </code>
 /// Every path follows from IDs and numbers, and none is stored, so a backup works on another computer as well.<br/><br/>
@@ -221,7 +222,14 @@ public sealed partial class AgentStorage(ILogger<AgentStorage> logger, AgentStor
     /// <returns>The stream.</returns>
     internal static FileStream OpenForReading(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, BUFFER_SIZE, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
-    private static async Task<T?> ReadJsonAsync<T>(string path, CancellationToken token) where T : class
+    /// <summary>
+    /// Reads a JSON file of a session.
+    /// </summary>
+    /// <typeparam name="T">The type of its value.</typeparam>
+    /// <param name="path">The full path of the file.</param>
+    /// <param name="token">The cancellation token.</param>
+    /// <returns>The value.</returns>
+    internal static async Task<T?> ReadJsonAsync<T>(string path, CancellationToken token) where T : class
     {
         await using var stream = OpenForReading(path);
         return await JsonSerializer.DeserializeAsync<T>(stream, AgentModeJson.OPTIONS, token);
