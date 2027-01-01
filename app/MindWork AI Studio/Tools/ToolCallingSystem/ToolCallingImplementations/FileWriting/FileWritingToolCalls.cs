@@ -130,6 +130,7 @@ internal static class FileWritingToolCalls
     {
         (FileSearchRootKind.CHAT, _) => $"- {root.Label} (chosen by the user for this chat)",
         (_, true) => $"- {root.Label} (for files which belong into none of the other folders)",
+        (FileSearchRootKind.WRITE, false) => $"- {root.Label} (for the files of this task)",
         _ => $"- {root.Label}",
     };
 

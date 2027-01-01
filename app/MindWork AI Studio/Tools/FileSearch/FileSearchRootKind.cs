@@ -17,6 +17,7 @@ internal enum FileSearchRootKind
 
     /// <summary>
     /// The write folder of the settings. The Files tools reach it while a tool may write into it, see FileWriteRootSet.FindReadableRoots.
+    /// For work which runs out of sight, the folder which AI Studio keeps for its files instead, see FileWriteScope.OwnFolder.
     /// </summary>
     WRITE,
 }

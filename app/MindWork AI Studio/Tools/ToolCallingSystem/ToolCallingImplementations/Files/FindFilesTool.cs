@@ -273,7 +273,7 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Defau
         var homeFolder = FolderList.HomeFolder;
         var chatThread = context.ChatThread;
         var writing = await FilesRoots.LoadWritingAsync(toolSettingsService, defaultWriteFolder, context);
-        var roots = FilesRoots.Resolve(settings, chatThread.Folders, homeFolder, writing);
+        var roots = FilesRoots.Resolve(settings, chatThread.Folders, homeFolder, writing, chatThread.RuntimeFileWriteScope);
         var request = ReadRequest(arguments, roots.Roots, settings.Exclusions, context.TimeZone);
         var argumentsJson = arguments.GetRawText();
         return new ToolCallAdjustment
@@ -306,12 +306,12 @@ public sealed class FindFilesTool(ToolSettingsService toolSettingsService, Defau
         if (FileSearchRoots.NormalizeFolderPath(folder) is not { } fullPath)
             return ToolCallAdjustmentResult.Refused(ChatSearchFolderNotices.MissingFolder(folder));
 
-        var roots = FilesRoots.Resolve(settings, chatThread.Folders, homeFolder, writing);
+        var roots = FilesRoots.Resolve(settings, chatThread.Folders, homeFolder, writing, chatThread.RuntimeFileWriteScope);
         var root = FindRoot(roots, fullPath);
         if (root is null)
         {
             var additions = ChatSearchFolders.Add(chatThread.Folders, [fullPath], ChatFolderAccess.READ, homeFolder, settings.Exclusions);
-            roots = FilesRoots.Resolve(settings, additions.Folders, homeFolder, writing);
+            roots = FilesRoots.Resolve(settings, additions.Folders, homeFolder, writing, chatThread.RuntimeFileWriteScope);
             root = FindRoot(roots, fullPath);
 
             // Refused right away, or chosen before and out of reach right now:

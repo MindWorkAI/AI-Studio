@@ -38,6 +38,7 @@ public sealed partial class AgentStorage(ILogger<AgentStorage> logger, AgentStor
 
     private const string WORKSPACE_FILE_NAME = "workspace.json";
     private const string SESSION_FILE_NAME = "session.json";
+    private const string OUTPUT_DIRECTORY_NAME = "output";
     private const int BUFFER_SIZE = 65_536;
 
     private readonly ConcurrentDictionary<AgentSessionKey, SemaphoreSlim> sessionLocks = [];
@@ -187,6 +188,13 @@ public sealed partial class AgentStorage(ILogger<AgentStorage> logger, AgentStor
     /// <param name="key">The session.</param>
     /// <returns>The full path.</returns>
     internal string GetSessionDirectory(AgentSessionKey key) => Path.Join(this.GetWorkspaceDirectory(key.WorkspaceId), key.SessionId.ToString("D"));
+
+    /// <summary>
+    /// The folder for the files which the team writes in a session, see FileWriteScope.OwnFolder. It exists once the first file was written.
+    /// </summary>
+    /// <param name="key">The session.</param>
+    /// <returns>The full path.</returns>
+    public string GetOutputDirectory(AgentSessionKey key) => Path.Join(this.GetSessionDirectory(key), OUTPUT_DIRECTORY_NAME);
 
     /// <summary>
     /// Writes something into the folder of a session, while nobody else does.
