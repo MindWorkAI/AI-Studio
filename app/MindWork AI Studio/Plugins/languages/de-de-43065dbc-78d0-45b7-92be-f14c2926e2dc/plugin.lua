@@ -15535,7 +15535,7 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2267317284"] = "Ze
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T236253137"] = "Erforderliches Vertrauensniveau des Anbieters"
 
 -- Folder of AI Studio: {0}
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2379097546"] = "AI-Studio-Ordner: {0}"
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2379097546"] = "Ordner von AI Studio: {0}"
 
 -- Please enter a token limit of at least 1.
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T2406580478"] = "Bitte geben Sie ein Token-Limit von mindestens 1 ein."
@@ -15688,10 +15688,10 @@ UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3611739483"] = "Ze
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T3804576966"] = "Port"
 
 -- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, or create and rename folders, it does so only in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder. The mails the AI deletes go into a folder of their own, which you find below.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4034191458"] = "Wählen Sie den Ordner aus, den AI Studio einschließlich seiner Unterordner indiziert. Die KI liest nur aus diesem Ordner sowie aus Ihren gesendeten E-Mails und Entwürfen, wenn Sie diese unten einbeziehen. Wenn Sie die KI E-Mails ändern oder Ordner erstellen und umbenennen lassen, geschieht dies nur in diesem Ordner und seinen Unterordnern. Wenn Sie keinen Ordner auswählen, gilt all dies für das gesamte Postfach – mit Ausnahme des Papierkorbs und des Spamordners. Die von der KI gelöschten E-Mails werden in einen eigenen Ordner verschoben, den Sie weiter unten finden."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4034191458"] = "Wählen Sie den Ordner aus, den AI Studio einschließlich seiner Unterordner indexiert. Die KI liest nur aus diesem Ordner und, wenn Sie sie unten einbeziehen, aus Ihren gesendeten E-Mails und Entwürfen. Wenn Sie die KI E-Mails ändern oder Ordner anlegen und umbenennen lassen, geschieht das nur in diesem Ordner und seinen Unterordnern. Wenn Sie keinen Ordner auswählen, gilt all das für das gesamte Postfach – mit Ausnahme des Papierkorbs und des Spam-Ordners. E-Mails, die die KI löscht, kommen in einen eigenen Ordner, den Sie weiter unten finden."
 
 -- Select the folder AI Studio indexes, together with its subfolders. The AI only reads from this folder, and from your sent mails and drafts when you include them below. When you let the AI change mails, or create and rename folders, it does so only in this folder and its subfolders. Without a folder, all of this applies to the whole mailbox, apart from the trash and the junk folder. The mails the AI deletes go into a folder of their own, which you find below.
-UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4034191458::INFORMAL"] = "Wähle den Ordner aus, den AI Studio einschließlich seiner Unterordner indiziert. Die KI liest nur aus diesem Ordner sowie aus deinen gesendeten E-Mails und Entwürfen, wenn du diese unten einbeziehst. Wenn du die KI E-Mails ändern oder Ordner erstellen und umbenennen lässt, geschieht dies nur in diesem Ordner und seinen Unterordnern. Wenn du keinen Ordner auswählst, gilt all dies für das gesamte Postfach – mit Ausnahme des Papierkorbs und des Spamordners. Die von der KI gelöschten E-Mails werden in einen eigenen Ordner verschoben, den du weiter unten findest."
+UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4034191458::INFORMAL"] = "Wähle den Ordner aus, den AI Studio einschließlich seiner Unterordner indexiert. Die KI liest nur aus diesem Ordner und, wenn du sie unten einbeziehst, aus deinen gesendeten E-Mails und Entwürfen. Wenn du die KI E-Mails ändern oder Ordner anlegen und umbenennen lässt, geschieht das nur in diesem Ordner und seinen Unterordnern. Wenn du keinen Ordner auswählst, gilt all das für das gesamte Postfach – mit Ausnahme des Papierkorbs und des Spam-Ordners. E-Mails, die die KI löscht, kommen in einen eigenen Ordner, den du weiter unten findest."
 
 -- Test again with {0}
 UI_TEXT_CONTENT["AISTUDIO::DIALOGS::DATASOURCEMAILBOXDIALOG::T4041320769"] = "Mit {0} erneut testen"
@@ -27037,7 +27037,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T59210871::
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::LOCALINDEXSEARCHSERVICE::T934856625"] = "Die Datenquelle „{0}“ wurde bei der Antwort nicht berücksichtigt, weil die Suche darin fehlgeschlagen ist."
 
 -- The folder for deleted mails cannot take them, e.g., because AI Studio indexes it. The settings of the mailbox can name another one.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1132385591"] = "Der Ordner für gelöschte E-Mails kann die Nachrichten nicht aufnehmen, z. B. weil AI Studio ihn indiziert. In den Einstellungen des Postfachs können Sie einen anderen Ordner festlegen."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1132385591"] = "Der Ordner für gelöschte E-Mails kann keine E-Mails aufnehmen, z. B. weil AI Studio ihn indexiert. In den Einstellungen des Postfachs kann ein anderer Ordner festgelegt werden."
 
 -- Marked as read, and the flag removed
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1163108153"] = "Als gelesen markiert, Kennzeichnung entfernt"
@@ -27073,7 +27073,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1927437878"] = "Als ungelesen markiert, Kennzeichnung entfernt"
 
 -- The folder no longer exists on the mail server, or AI Studio may not change anything there.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1961433677"] = "Der Ordner ist auf dem Mailserver nicht mehr vorhanden, oder AI Studio darf dort möglicherweise nichts ändern."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1961433677"] = "Der Ordner ist auf dem Mailserver nicht mehr vorhanden, oder AI Studio darf dort nichts ändern."
 
 -- Flag removed
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T1968779371"] = "Kennzeichnung entfernt"
@@ -27151,7 +27151,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T414024484"] = "Dieser Ordner behält seinen Namen, da der Mailserver oder die Einstellungen eines Postfachs auf ihn oder einen darin enthaltenen Ordner angewiesen sind. Beispiele sind der Posteingang, der Ordner für gesendete E-Mails und der Papierkorb."
 
 -- The mail server has a folder which shows all mails, so the mails which the AI deletes have to go into the trash. The settings of the mailbox do not name the trash yet.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4166450814"] = "Der Mailserver hat einen Ordner, in dem alle E-Mails angezeigt werden. Daher müssen die von der KI gelöschten E-Mails in den Papierkorb verschoben werden. In den Postfacheinstellungen ist der Papierkorb noch nicht festgelegt."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4166450814"] = "Der Mailserver hat einen Ordner, in dem alle E-Mails angezeigt werden. Daher müssen E-Mails, die die KI löscht, in den Papierkorb verschoben werden. In den Einstellungen des Postfachs ist der Papierkorb noch nicht festgelegt."
 
 -- Mailbox: {0}
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T4190382125"] = "Postfach: {0}"
@@ -27178,10 +27178,10 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T883248910"] = "Als gelesen markiert und gekennzeichnet"
 
 -- Deleted, and kept in the folder '{0}'
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T964056499"] = "Gelöscht und im Ordner „{0}“ behalten"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T964056499"] = "Gelöscht und im Ordner „{0}“ aufbewahrt"
 
 -- The mail server did not change the folders, e.g., because the user may not do so in this place.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T991851159"] = "Der Mailserver hat die Ordner nicht geändert, z. B. weil Sie dies an dieser Stelle möglicherweise nicht dürfen."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MAILBOXCHANGES::MAILBOXCHANGETEXTS::T991851159"] = "Der Mailserver hat die Ordner nicht geändert, z. B. weil an dieser Stelle die Berechtigung dafür fehlt."
 
 -- The configured transcription provider could not be created.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::SERVICES::MEDIATRANSCRIPTIONSERVICE::T1235984176"] = "Der konfigurierte Transkriptionsanbieter konnte nicht erstellt werden."
@@ -29185,28 +29185,28 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::FILEWRITING::WRITEFILETOOL::T3452951298"] = "Datei schreiben"
 
 -- Create Mail Folder
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::CREATEMAILFOLDERTOOL::T101187684"] = "E-Mail-Ordner erstellen"
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::CREATEMAILFOLDERTOOL::T101187684"] = "E-Mail-Ordner anlegen"
 
 -- Lets the AI create folders in your mailboxes, e.g., to sort mails into them.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::CREATEMAILFOLDERTOOL::T3922507624"] = "Ermöglicht der KI, Ordner in Ihren Postfächern zu erstellen, z. B. um E-Mails darin zu sortieren."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::CREATEMAILFOLDERTOOL::T3922507624"] = "Ermöglicht der KI, Ordner in Ihren Postfächern anzulegen, z. B. um E-Mails dort einzusortieren."
 
 -- Lets the AI create folders in your mailboxes, e.g., to sort mails into them.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::CREATEMAILFOLDERTOOL::T3922507624::INFORMAL"] = "Ermöglicht der KI, Ordner in deinen Postfächern zu erstellen, z. B. um E-Mails darin zu sortieren."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::CREATEMAILFOLDERTOOL::T3922507624::INFORMAL"] = "Ermöglicht der KI, Ordner in deinen Postfächern anzulegen, z. B. um E-Mails dort einzusortieren."
 
 -- Delete Mails
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::DELETEMAILSTOOL::T2846342794"] = "E-Mails löschen"
 
 -- Lets the AI delete mails. AI Studio moves them into a folder for deleted mails, which you choose in the settings of the mailbox, and never removes them for good.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::DELETEMAILSTOOL::T3457322104"] = "Ermöglicht der KI, E-Mails zu löschen. AI Studio verschiebt sie in einen Ordner für gelöschte E-Mails, den Sie in den Postfacheinstellungen auswählen, und entfernt sie niemals endgültig."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::DELETEMAILSTOOL::T3457322104"] = "Ermöglicht der KI, E-Mails zu löschen. AI Studio verschiebt sie in einen Ordner für gelöschte E-Mails, den Sie in den Einstellungen des Postfachs auswählen, und löscht sie niemals endgültig."
 
 -- Lets the AI delete mails. AI Studio moves them into a folder for deleted mails, which you choose in the settings of the mailbox, and never removes them for good.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::DELETEMAILSTOOL::T3457322104::INFORMAL"] = "Ermöglicht der KI, E-Mails zu löschen. AI Studio verschiebt sie in einen Ordner für gelöschte E-Mails, den du in den Postfacheinstellungen auswählst, und entfernt sie niemals endgültig."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::DELETEMAILSTOOL::T3457322104::INFORMAL"] = "Ermöglicht der KI, E-Mails zu löschen. AI Studio verschiebt sie in einen Ordner für gelöschte E-Mails, den du in den Einstellungen des Postfachs auswählst, und löscht sie niemals endgültig."
 
 -- Lets the AI mark mails in your mailboxes as read or flagged, move them into other folders, and delete them. The AI can also create and rename folders. You confirm the changes. What happened to your mails can be undone below the answer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T1082772922"] = "Damit kann die KI E-Mails in Ihren Postfächern als gelesen markieren oder mit einem Fähnchen versehen, in andere Ordner verschieben und löschen. Die KI kann außerdem Ordner erstellen und umbenennen. Sie bestätigen die Änderungen. Änderungen an Ihren E-Mails können Sie unterhalb der Antwort rückgängig machen."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T1082772922"] = "Ermöglicht der KI, E-Mails in Ihren Postfächern als gelesen oder gekennzeichnet zu markieren, in andere Ordner zu verschieben und zu löschen. Außerdem kann die KI Ordner anlegen und umbenennen. Sie bestätigen die Änderungen. Was mit Ihren E-Mails geschehen ist, können Sie unter der Antwort rückgängig machen."
 
 -- Lets the AI mark mails in your mailboxes as read or flagged, move them into other folders, and delete them. The AI can also create and rename folders. You confirm the changes. What happened to your mails can be undone below the answer.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T1082772922::INFORMAL"] = "Damit kann die KI E-Mails in deinen Postfächern als gelesen markieren oder mit einem Fähnchen versehen, in andere Ordner verschieben und löschen. Die KI kann außerdem Ordner erstellen und umbenennen. Du bestätigst die Änderungen. Änderungen an deinen E-Mails kannst du unterhalb der Antwort rückgängig machen."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T1082772922::INFORMAL"] = "Ermöglicht der KI, E-Mails in deinen Postfächern als gelesen oder gekennzeichnet zu markieren, in andere Ordner zu verschieben und zu löschen. Außerdem kann die KI Ordner anlegen und umbenennen. Du bestätigst die Änderungen. Was mit deinen E-Mails geschehen ist, kannst du unter der Antwort rückgängig machen."
 
 -- Change Mailboxes
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILBOXCHANGETOOLCOLLECTION::T3902468053"] = "Postfächer ändern"
@@ -29227,7 +29227,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3238021146"] = "In diesem Chat kann derzeit kein Postfach geändert werden."
 
 -- Mails get deleted only after a confirmation, so nothing changed.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3764131753"] = "E-Mails werden erst nach einer Bestätigung gelöscht. Es wurde also nichts geändert."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3764131753"] = "E-Mails werden erst nach einer Bestätigung gelöscht. Daher wurde nichts geändert."
 
 -- No mail in the index of AI Studio meets these conditions, so nothing changed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGERUNNER::T3940352270"] = "Keine E-Mail im Index von AI Studio erfüllt diese Bedingungen. Daher wurde nichts geändert."
@@ -29257,7 +29257,7 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2460679256"] = "E-Mails, die sich auch in einem anderen Ordner befinden, bleiben dort."
 
 -- The mails can be brought back below the answer as long as they lie in the folder for deleted mails.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2710629255"] = "Die E-Mails können unterhalb der Antwort wiederhergestellt werden, solange sie sich im Ordner „Gelöschte E-Mails“ befinden."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2710629255"] = "Die E-Mails können unter der Antwort zurückgeholt werden, solange sie im Ordner für gelöschte E-Mails liegen."
 
 -- The AI wants to move mails of the mailbox '{0}' into the folder '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILCHANGESENTENCES::T2750777523"] = "Die KI möchte E-Mails des Postfachs „{0}“ in den Ordner „{1}“ verschieben."
@@ -29308,40 +29308,40 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T18033939"] = "Der Aufruf wurde abgebrochen, daher hat sich nichts geändert."
 
 -- The index of the mailboxes cannot be read right now, so nobody can tell which folders there are.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T2110769688"] = "Der Index der Postfächer kann derzeit nicht gelesen werden. Daher ist nicht erkennbar, welche Ordner vorhanden sind."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T2110769688"] = "Der Index der Postfächer kann derzeit nicht gelesen werden. Daher lässt sich nicht feststellen, welche Ordner es gibt."
 
 -- Folders get another name only after a confirmation, so nothing changed.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T3151072855"] = "Ordner werden erst nach einer Bestätigung umbenannt. Daher wurde nichts geändert."
 
 -- AI Studio could not find out beforehand which folder this is about, so nothing changed.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T942520365"] = "AI Studio konnte nicht vorab feststellen, um welchen Ordner es geht. Daher wurde nichts geändert."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERRUNNER::T942520365"] = "AI Studio konnte nicht im Voraus feststellen, um welchen Ordner es geht. Daher wurde nichts geändert."
 
 -- The new folder goes into the folder '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T1635467969"] = "Der neue Ordner wird im Ordner „{0}“ angelegt."
 
 -- There is no undo for this in AI Studio. The folder gets its old name back only when somebody renames it once more.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2086840177"] = "Dieser Vorgang kann in AI Studio nicht rückgängig gemacht werden. Der Ordner erhält seinen alten Namen nur zurück, wenn ihn jemand erneut umbenennt."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2086840177"] = "In AI Studio lässt sich das nicht rückgängig machen. Der Ordner bekommt seinen alten Namen nur zurück, wenn ihn jemand noch einmal umbenennt."
 
 -- Allowing this for the whole chat covers every further folder which the AI creates.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2111263399"] = "Wenn Sie dies für den gesamten Chat zulassen, gilt das auch für alle weiteren Ordner, die die KI erstellt."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2111263399"] = "Eine Erlaubnis für den gesamten Chat gilt auch für jeden weiteren Ordner, den die KI anlegt."
 
 -- The new folder goes to the top level of the mailbox.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2463287015"] = "Der neue Ordner wird auf der obersten Ebene des Postfachs erstellt."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2463287015"] = "Der neue Ordner wird auf der obersten Ebene des Postfachs angelegt."
 
 -- The AI wants to rename the folder '{0}' of the mailbox '{1}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2744112340"] = "Die KI möchte den Ordner „{0}“ des Postfachs „{1}“ umbenennen."
 
 -- The mails and the folders inside it stay there.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2957309849"] = "Die E-Mails und die darin enthaltenen Ordner bleiben dort."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T2957309849"] = "Die E-Mails und die Ordner darin bleiben, wo sie sind."
 
 -- There is no undo for this in AI Studio, but the folder can be deleted in a mail program.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T3052616641"] = "In AI Studio lässt sich dies nicht rückgängig machen, aber Sie können den Ordner in einem E-Mail-Programm löschen."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T3052616641"] = "In AI Studio lässt sich das nicht rückgängig machen, aber der Ordner kann in einem E-Mail-Programm gelöscht werden."
 
 -- Rules of the mail server which sort mails into this folder may fail afterward, because they look for its old name.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T3841675056"] = "Regeln des Mailservers, die E-Mails in diesen Ordner einsortieren, funktionieren danach möglicherweise nicht mehr, da sie nach dem alten Namen suchen."
 
 -- The AI wants to create the folder '{0}' in the mailbox '{1}'.
-UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T4212801832"] = "Die KI möchte den Ordner „{0}“ im Postfach „{1}“ erstellen."
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T4212801832"] = "Die KI möchte den Ordner „{0}“ im Postfach „{1}“ anlegen."
 
 -- The new name of the folder is '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::MAILBOXCHANGES::MAILFOLDERSENTENCES::T979258783"] = "Der neue Name des Ordners ist „{0}“."
