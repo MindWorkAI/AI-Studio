@@ -1,3 +1,6 @@
+using AIStudio.Settings.DataModel;
+using AIStudio.Tools.Databases.IndexStore;
+
 namespace AIStudio.Tools.Mail;
 
 /// <summary>
@@ -40,6 +43,20 @@ public static class MailDeletionFolder
     /// </remarks>
     /// <param name="serverFolders">The folders as the server lists them.</param>
     public static bool NeedsChoice(IReadOnlyList<MailServerFolder> serverFolders) => serverFolders.Any(folder => folder.SpecialUse is MailFolderSpecialUse.ALL);
+
+    /// <summary>
+    /// Whether the user still has to choose the folder of a mailbox, as far as its index tells. It may not know every folder of the server.
+    /// </summary>
+    /// <param name="mailbox">The mailbox.</param>
+    /// <param name="storedFolders">The folders the index knows.</param>
+    public static bool IsChoiceMissing(DataSourceMailbox mailbox, IReadOnlyList<MailFolderRecord> storedFolders) =>
+        string.IsNullOrEmpty(mailbox.DeletionFolder) && storedFolders.Any(folder => folder.SpecialUse is MailFolderSpecialUse.ALL);
+
+    /// <summary>
+    /// What to call the folder of a mailbox without asking its server: the full name of the chosen one, or the name of the one AI Studio creates.
+    /// </summary>
+    /// <param name="mailbox">The mailbox.</param>
+    public static string GetName(DataSourceMailbox mailbox) => string.IsNullOrEmpty(mailbox.DeletionFolder) ? DEFAULT_NAME : mailbox.DeletionFolder;
 
     /// <summary>
     /// Whether a folder can take the deleted mails.

@@ -383,6 +383,9 @@ public static class AppIcons
     /// <summary>Deletes the current chat and starts a new one.</summary>
     public const string DELETE_CHAT_AND_START_NEW = LucideIcons.MESSAGE_SQUARE_X;
 
+    /// <summary>Marks the tool which deletes mails.</summary>
+    public const string DELETE_MAILS = LucideIcons.TRASH;
+
     /// <summary>Marks a free-text description or context, such as the description of a data source, a plugin, or the context of a word.</summary>
     public const string DESCRIPTION = LucideIcons.SCROLL_TEXT;
 

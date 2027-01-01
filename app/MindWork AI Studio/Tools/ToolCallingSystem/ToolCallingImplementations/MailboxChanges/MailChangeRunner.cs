@@ -2,6 +2,7 @@ using AIStudio.Provider;
 using AIStudio.Settings;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.Databases.ProvenanceStore;
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.MailboxChanges;
@@ -10,10 +11,10 @@ using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 
 /// <summary>
-/// Describes and carries out the calls of Mark Mails and Move Mails.
+/// Describes and carries out the calls of Mark Mails, Move Mails, and Delete Mails.
 /// </summary>
 /// <remarks>
-/// Both find out in the same way which mails a call changes, once for the confirmation and once more for the run. In
+/// All of them find out in the same way which mails a call changes, once for the confirmation and once more for the run. In
 /// between, mails may arrive which meet the conditions as well. The run leaves them alone: it changes only mails which
 /// meet the conditions both times, so never more than the user agreed to, see ConfirmedMails.<br/><br/>
 /// A refusal may reach the log. So none of them names a folder, an address, or a subject, not even one the model wrote.
@@ -59,7 +60,10 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
     {
         var prepared = await this.PrepareAsync(call, context.ChatThread.ChatId, null, token);
         var subjects = await this.ReadSubjectsAsync(prepared, call.MailIds is null ? MAX_EXAMPLES : MailChangeArguments.MAX_MAIL_IDS, token);
-        return new(MailChangeSentences.Describe(call, prepared, subjects, settingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat, context.TimeZone))
+
+        // Delete Mails asks for every call, whatever the user allowed for the chat:
+        var mayAllowForChat = settingsManager.ConfigurationData.Tools.AllowApprovingToolsForWholeChat && !call.IsDeletion;
+        return new(MailChangeSentences.Describe(call, prepared, subjects, mayAllowForChat, context.TimeZone))
         {
             Scope = new ConfirmedMails(prepared.Mailboxes.SelectMany(change => change.Request.MailIds).ToHashSet(StringComparer.Ordinal)),
         };
@@ -77,6 +81,10 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
     public async Task<ToolExecutionResult> RunAsync(MailChangeCall call, ToolExecutionContext context, TimeZoneInfo timeZone, CancellationToken stopToken)
     {
         var prepared = await this.PrepareAsync(call, context.ChatThread.ChatId, GetConfirmedMails(context), stopToken);
+
+        // Delete Mails asks for every call, so this happens only when somebody runs it around the loop:
+        if (call.IsDeletion && context.ConfirmedCall is null)
+            throw new ToolExecutionBlockedException(TB("Mails get deleted only after a confirmation, so nothing changed."));
         var outcomes = await this.ChangeAsync(prepared, context.ReportProgress, stopToken);
 
         var changeIds = outcomes.Values.Select(outcome => outcome.ChangeId).OfType<Guid>().ToList();
@@ -143,15 +151,18 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
             throw new ArgumentException($"Argument '{(call.Conditions.Folder is null ? MailToolArguments.SPECIAL_FOLDER_ARGUMENT : MailToolArguments.FOLDER_ARGUMENT)}' names no folder in the index of AI Studio. {WhereToFindFolders()}");
 
         // A folder belongs to one mailbox, so mails cannot move into it from another one:
-        if (call.TargetFolder is not null && picks.Count(pick => pick.MailIds.Count > 0) > 1)
-            throw new ArgumentException($"The mails given in '{MailChangeArguments.MAIL_IDS_ARGUMENT}' lie in several mailboxes, but one call moves mails within one mailbox only.");
+        if ((call.IsDeletion || call.TargetFolder is not null) && picks.Count(pick => pick.MailIds.Count > 0) > 1)
+            throw new ArgumentException($"The mails given in '{MailChangeArguments.MAIL_IDS_ARGUMENT}' lie in several mailboxes, but one call {(call.IsDeletion ? "deletes mails of" : "moves mails within")} one mailbox only.");
+
+        // Nobody has to ask the user about a call which fails for sure:
+        if (call.IsDeletion && picks.Any(pick => pick.MailIds.Count > 0 && MailDeletionFolder.IsChoiceMissing(pick.Mailbox, pick.Coverage.Folders)))
+            throw new ToolExecutionBlockedException(MailboxChangeTexts.DescribeFailure(MailboxChangeStatus.DELETION_FOLDER_NOT_CHOSEN)!);
 
         var changes = new List<PreparedMailboxChange>();
         var unconfirmedCount = 0;
         foreach (var pick in picks)
         {
-            var action = call.TargetFolder is null ? MailChangeAction.Mark(call.SetRead, call.SetFlagged) : MailChangeAction.MoveTo(pick.MailIds.Count is 0 ? call.TargetFolder : FindTargetFolder(pick, call.TargetFolder));
-            var request = new MailboxChangeRequest(chatId, pick.Mailbox.Id, action, pick.MailIds, pick.SourceFolderPaths);
+            var request = new MailboxChangeRequest(chatId, pick.Mailbox.Id, GetAction(call, pick), pick.MailIds, pick.SourceFolderPaths);
             var preview = await changeService.PreviewAsync(pick.Mailbox, request, token) ?? throw IndexNotReadable();
             var mailIds = confirmed is null ? preview.ChangeableMailIds : preview.ChangeableMailIds.Where(confirmed.MailIds.Contains).ToList();
             unconfirmedCount += preview.ChangeableMailIds.Count - mailIds.Count;
@@ -180,6 +191,21 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
             return new(mailbox, coverage, [], filter.FolderPaths, true);
 
         return new(mailbox, coverage, await changeService.FindMailIdsAsync(mailbox, filter, token) ?? throw IndexNotReadable(), filter.FolderPaths, false);
+    }
+
+    /// <summary>
+    /// What becomes of the mails of one mailbox.
+    /// </summary>
+    /// <exception cref="ArgumentException">The mails are to move, but the mailbox has no such folder.</exception>
+    private static MailChangeAction GetAction(MailChangeCall call, PickedMails pick)
+    {
+        if (call.IsDeletion)
+            return MailChangeAction.Delete();
+
+        if (call.TargetFolder is null)
+            return MailChangeAction.Mark(call.SetRead, call.SetFlagged);
+
+        return MailChangeAction.MoveTo(pick.MailIds.Count is 0 ? call.TargetFolder : FindTargetFolder(pick, call.TargetFolder));
     }
 
     /// <summary>

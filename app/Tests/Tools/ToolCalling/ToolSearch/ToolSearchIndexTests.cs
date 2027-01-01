@@ -25,6 +25,7 @@ public sealed class ToolSearchIndexTests
         ["count_mails"] = "E-Mails zählen",
         ["create_document"] = "Dokument erstellen",
         ["create_table"] = "Tabelle erstellen",
+        ["delete_mails"] = "E-Mails löschen",
         ["describe_document_template"] = "Dokumentvorlage beschreiben",
         ["find_files"] = "Dateien finden",
         ["get_file_outline"] = "Gliederung einer Datei",
@@ -93,6 +94,7 @@ public sealed class ToolSearchIndexTests
     [TestCase("mark mails as read", "mark_mails")]
     [TestCase("flag an email", "mark_mails")]
     [TestCase("move mails into another folder", "move_mails")]
+    [TestCase("delete mails", "delete_mails")]
     [TestCase("list mail folders", "list_mail_folders")]
     [TestCase("which folders does my mailbox have", "list_mail_folders")]
     [TestCase("create an Excel spreadsheet", "create_table")]
@@ -155,7 +157,6 @@ public sealed class ToolSearchIndexTests
     [TestCase("Gleichungssysteme lösen", "compute_symbolically")]
     [TestCase("Gleichungssysteme lösen", "linear_algebra")]
     [TestCase("audio recording of a meeting", "transcribe_media")]
-    [TestCase("Mailsuche", "search_mails")]
     [TestCase("Rang einer Matrix", "linear_algebra")]
     [TestCase("find scientific papers", "search_literature")]
     [TestCase("arXiv", "search_literature")]
@@ -168,11 +169,23 @@ public sealed class ToolSearchIndexTests
         Assert.That(this.index.Search(query), Does.Contain(expectedToolId), "Several tools share these words, and a search loads all which fit about as well.");
     }
 
+    /// <remarks>
+    /// More mail tools fit such a word than a search finds, but those which change mails bring the search along.
+    /// </remarks>
+    [TestCase("Mailsuche", "search_mails")]
+    public void TheRightToolGetsLoadedEvenWhenOthersFitBetter(string query, string expectedToolId)
+    {
+        var loadedToolIds = this.index.Search(query).SelectMany(toolId => ToolSelectionRules.GetToolsLoadedAlong(toolId).Prepend(toolId));
+
+        Assert.That(loadedToolIds, Does.Contain(expectedToolId));
+    }
+
     [TestCase("Websuche", "web_search")]
     [TestCase("E-Mails durchsuchen", "search_mails")]
     [TestCase("ungelesene Mails zählen", "count_mails")]
     [TestCase("E-Mails markieren", "mark_mails")]
     [TestCase("Mails verschieben", "move_mails")]
+    [TestCase("Mails löschen", "delete_mails")]
     [TestCase("Ordner im Postfach auflisten", "list_mail_folders")]
     [TestCase("eine Tabelle erstellen", "create_table")]
     [TestCase("Webseiten lesen", "read_web_page")]

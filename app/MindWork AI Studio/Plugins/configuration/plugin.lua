@@ -2105,8 +2105,9 @@ CONFIG["SETTINGS"] = {}
 -- whole collection or sets its confidence, and of several levels set for a collection and its
 -- tools, the highest applies.
 -- Collection IDs include: mailboxes (search_mails, read_mail, count_mails, and list_mail_folders;
--- while the mailbox preview is enabled), mailbox_changes (mark_mails and move_mails; under the same
--- condition), mathematics (calculate, compute_symbolically, linear_algebra, and look_up_formula),
+-- while the mailbox preview is enabled), mailbox_changes (mark_mails, move_mails, and delete_mails;
+-- under the same condition), mathematics (calculate, compute_symbolically, linear_algebra, and
+-- look_up_formula),
 -- files (find_files, get_file_outline, search_in_file, read_file, read_image, and transcribe_media),
 -- create_files (write_file and create_document), scientific_literature (search_literature and
 -- read_paper; while the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)

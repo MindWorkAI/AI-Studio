@@ -44,7 +44,7 @@ public sealed class MoveMailsTool(SettingsManager settingsManager, MailboxRetrie
         // No minimum confidence of its own: the collection states it, see MailboxChangeToolCollection.
         SystemPromptInstructions = """
                                    Use `move_mails` to move mails into another folder of the same mailbox when the user asks for it.
-                                   - `folder` is a condition which picks the mails, `target_folder` is where they go. The target folder has to exist already, since you cannot create one. When you do not know its full path, look it up with `list_mail_folders` first, and when it is not found there, tell the user instead of choosing another folder. The trash and the junk folder are no targets, together with the folders inside them, and neither are folders which only show the mails of others, such as "All Mail".
+                                   - `folder` is a condition which picks the mails, `target_folder` is where they go. The target folder has to exist already, since you cannot create one. When you do not know its full path, look it up with `list_mail_folders` first, and when it is not found there, tell the user instead of choosing another folder. The trash, the junk folder, and the folder for deleted mails are no targets, together with the folders inside them, and neither are folders which only show the mails of others, such as "All Mail".
                                    - A mail which lies in several folders leaves only one of them: the one the conditions name, or else the inbox.
                                    - A moved mail keeps its `mail_id`.
                                    """,
@@ -73,7 +73,7 @@ public sealed class MoveMailsTool(SettingsManager settingsManager, MailboxRetrie
     private static JsonElement BuildParameters(params string[] mailboxIds) => ToolParameterSchemaBuilder.Create()
         .RequiredString(TARGET_FOLDER_ARGUMENT, $"The full path of the folder to move the mails into, exactly as list_mail_folders or a result of search_mails shows it, such as 'Archive/2026'. At most {MailToolArguments.MAX_FOLDER_CHARACTERS} characters.")
         .AddMailIds()
-        .OptionalStringArray(MailToolArguments.MAILBOX_IDS_ARGUMENT, $"The ID of the one mailbox to move mails in, out of those listed in the description of this tool. Required with conditions when there are several mailboxes. Can be left out with {MailChangeArguments.MAIL_IDS_ARGUMENT}.", mailboxIds)
+        .AddSingleMailbox("move mails in", mailboxIds)
         .AddMailConditions()
         .Build();
 
@@ -123,13 +123,9 @@ public sealed class MoveMailsTool(SettingsManager settingsManager, MailboxRetrie
         var targetFolder = ToolArgumentReader.ReadRequiredLine(arguments, TARGET_FOLDER_ARGUMENT, MailToolArguments.MAX_FOLDER_CHARACTERS);
         var mailIds = MailChangeArguments.ReadMailIds(arguments);
         var conditions = MailChangeArguments.ReadConditions(arguments, mailIds, timeZone);
-        var requestedIds = ToolArgumentReader.ReadOptionalChoices(arguments, MailToolArguments.MAILBOX_IDS_ARGUMENT, offeredMailboxes.Select(mailbox => mailbox.Id).ToList(), $"only with '{MailChangeArguments.MAIL_IDS_ARGUMENT}'");
-        var mailboxes = requestedIds is null ? offeredMailboxes : offeredMailboxes.Where(mailbox => requestedIds.Contains(mailbox.Id, StringComparer.Ordinal)).ToList();
 
         // Every mailbox has folders of its own, so the same path stands for several folders:
-        if (mailIds is null && mailboxes.Count > 1)
-            throw new ArgumentException($"Argument '{MailToolArguments.MAILBOX_IDS_ARGUMENT}' must name exactly one mailbox when conditions pick the mails, but the call is about {mailboxes.Count}. The target folder belongs to one mailbox.");
-
+        var mailboxes = MailChangeArguments.ReadSingleMailbox(arguments, mailIds, offeredMailboxes, "The target folder belongs to one mailbox.");
         return new(mailboxes, mailIds, conditions) { TargetFolder = targetFolder };
     }
 }

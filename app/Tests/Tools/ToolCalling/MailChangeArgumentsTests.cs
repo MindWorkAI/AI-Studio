@@ -10,7 +10,7 @@ using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
 namespace AIStudio.Tests.Tools.ToolCalling;
 
 /// <summary>
-/// Checks how Mark Mails and Move Mails read which mails the model picks, and what becomes of them.
+/// Checks how Mark Mails, Move Mails, and Delete Mails read which mails the model picks, and what becomes of them.
 /// </summary>
 /// <remarks>
 /// A call which leaves open what it means would change the wrong mails of a real mailbox. So mails and conditions at
@@ -107,6 +107,23 @@ public sealed class MailChangeArgumentsTests
     public void AMoveNeedsATarget(string argumentsJson) => Assert.That(Refusal(() => Move(argumentsJson, [WORK])), Does.Contain("'target_folder'"));
 
     [Test]
+    public void ADeletionByConditionsBelongsToOneMailbox()
+    {
+        const string BY_CONDITION = """{"from":"alice"}""";
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Refusal(() => Delete(BY_CONDITION, OFFERED)), Does.Contain("'mailbox_ids' must name exactly one mailbox").And.Contain("a folder for deleted mails of its own"));
+            Assert.That(Delete(BY_CONDITION, [WORK]), Has.Property(nameof(MailChangeCall.IsDeletion)).True.And.Property(nameof(MailChangeCall.Mailboxes)).EqualTo(new[] { WORK }));
+            Assert.That(Delete($$"""{"mail_ids":["{{FIRST_MAIL_ID}}"]}""", OFFERED).Mailboxes, Is.EqualTo(OFFERED), "The ids tell the mailbox.");
+        }
+    }
+
+    [TestCase("{}")]
+    [TestCase("""{"mailbox_ids":["2b7e4c1a-9d3f-4e8b-a6c5-1f0d8e3b7a92"]}""")]
+    public void NobodyDeletesAWholeMailbox(string argumentsJson) => Assert.That(Refusal(() => Delete(argumentsJson, [WORK])), Does.Contain("Either 'mail_ids' or at least one condition"));
+
+    [Test]
     public void TheMailboxesAreListedByTheirIds()
     {
         var description = MailChangeArguments.DescribeMailboxes("Move mails.", OFFERED);
@@ -121,6 +138,8 @@ public sealed class MailChangeArgumentsTests
     private static MailChangeCall Mark(string argumentsJson) => MarkMailsTool.ReadRequest(Arguments(argumentsJson), OFFERED, TimeZoneInfo.Utc);
 
     private static MailChangeCall Move(string argumentsJson, IReadOnlyList<DataSourceMailbox> offeredMailboxes) => MoveMailsTool.ReadRequest(Arguments(argumentsJson), offeredMailboxes, TimeZoneInfo.Utc);
+
+    private static MailChangeCall Delete(string argumentsJson, IReadOnlyList<DataSourceMailbox> offeredMailboxes) => DeleteMailsTool.ReadRequest(Arguments(argumentsJson), offeredMailboxes, TimeZoneInfo.Utc);
 
     private static string Refusal(Func<object> read) => Assert.Throws<ArgumentException>(() => read())!.Message;
 }

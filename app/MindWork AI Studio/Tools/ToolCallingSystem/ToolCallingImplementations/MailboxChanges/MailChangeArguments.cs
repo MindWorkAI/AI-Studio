@@ -33,6 +33,15 @@ internal static class MailChangeArguments
         /// <returns>The schema, for further arguments.</returns>
         public ToolParameterSchemaBuilder AddMailIds() => builder
             .OptionalStringArray(MAIL_IDS_ARGUMENT, $"Optional: exactly these mails change, each given by its mail_id as results of search_mails show it. At most {MAX_MAIL_IDS}. Cannot be combined with conditions such as {MailToolArguments.FROM_ARGUMENT} or {MailToolArguments.FOLDER_ARGUMENT}. Leave it out {WHEN_LEFT_OUT}.");
+
+        /// <summary>
+        /// Adds the argument which names the mailbox, for a tool which works in a single one per call, see ReadSingleMailbox.
+        /// </summary>
+        /// <param name="action">What the tool does in the mailbox, e.g., "move mails in".</param>
+        /// <param name="mailboxIds">The IDs the model may pass, or none while no mailboxes are known.</param>
+        /// <returns>The schema, for further arguments.</returns>
+        public ToolParameterSchemaBuilder AddSingleMailbox(string action, params string[] mailboxIds) => builder
+            .OptionalStringArray(MailToolArguments.MAILBOX_IDS_ARGUMENT, $"The ID of the one mailbox to {action}, out of those listed in the description of this tool. Required with conditions when there are several mailboxes. Can be left out with {MAIL_IDS_ARGUMENT}.", mailboxIds);
     }
 
     /// <summary>
@@ -91,5 +100,23 @@ internal static class MailChangeArguments
             (null, false) => throw new ArgumentException($"Either '{MAIL_IDS_ARGUMENT}' or at least one condition such as '{MailToolArguments.FROM_ARGUMENT}' or '{MailToolArguments.FOLDER_ARGUMENT}' is required, but both were left out."),
             _ => conditions,
         };
+    }
+
+    /// <summary>
+    /// Reads in which mailboxes to look for the mails, for a tool which takes them into a folder. Conditions pick mails in a single mailbox only.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="mailIds">The mails the model named, or null. They tell the mailbox themselves, so several ones may be looked into.</param>
+    /// <param name="offeredMailboxes">The mailboxes the model may change, in the order they are offered.</param>
+    /// <param name="reason">Why it has to be a single one, as a sentence for the model.</param>
+    /// <returns>The mailboxes.</returns>
+    /// <exception cref="ArgumentException">The argument is wrong, or conditions would pick mails in several mailboxes.</exception>
+    public static IReadOnlyList<DataSourceMailbox> ReadSingleMailbox(JsonElement arguments, IReadOnlyList<string>? mailIds, IReadOnlyList<DataSourceMailbox> offeredMailboxes, string reason)
+    {
+        var requestedIds = ToolArgumentReader.ReadOptionalChoices(arguments, MailToolArguments.MAILBOX_IDS_ARGUMENT, offeredMailboxes.Select(mailbox => mailbox.Id).ToList(), $"only with '{MAIL_IDS_ARGUMENT}'");
+        var mailboxes = requestedIds is null ? offeredMailboxes : offeredMailboxes.Where(mailbox => requestedIds.Contains(mailbox.Id, StringComparer.Ordinal)).ToList();
+        return mailIds is null && mailboxes.Count > 1
+            ? throw new ArgumentException($"Argument '{MailToolArguments.MAILBOX_IDS_ARGUMENT}' must name exactly one mailbox when conditions pick the mails, but the call is about {mailboxes.Count}. {reason}")
+            : mailboxes;
     }
 }

@@ -1,16 +1,18 @@
 using System.Text.Json.Nodes;
 
+using AIStudio.Tools.Mail;
 using AIStudio.Tools.Services.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 
 /// <summary>
-/// Tells the model what came of a call of Mark Mails or Move Mails.
+/// Tells the model what came of a call of Mark Mails, Move Mails, or Delete Mails.
 /// </summary>
 /// <remarks>
 /// Only AI Studio's own values: ids, counts, points in time, and sentences of its own, besides what the model wrote
-/// itself and the names the user gave the mailboxes. So there is nothing to filter for prompt injections.
+/// itself, the names the user gave the mailboxes, and the folder the user chose for deleted mails. So there is nothing
+/// to filter for prompt injections.
 /// </remarks>
 internal static class MailChangeResults
 {
@@ -59,6 +61,9 @@ internal static class MailChangeResults
             ["changed_mail_count"] = results.Values.Count(result => result is MailChangeResult.CHANGED),
         };
 
+        if (call.IsDeletion)
+            description["deletion_folder"] = MailDeletionFolder.GetName(change.Mailbox);
+
         var unchanged = results.Values.Where(result => result is not MailChangeResult.CHANGED).CountBy(result => result).OrderBy(group => group.Key).ToList();
         if (unchanged.Count > 0)
             description["unchanged_mails"] = new JsonArray([..unchanged.Select(group => new JsonObject { ["result"] = GetName(group.Key), ["mail_count"] = group.Value, ["meaning"] = Explain(group.Key) })]);
@@ -81,7 +86,7 @@ internal static class MailChangeResults
             MailToolResults.DescribeCoverage(description, issues, change.Coverage, timeZone);
 
         if (outcome is { ElsewhereCount: > 0 })
-            issues.Add($"{outcome.ElsewhereCount} of the moved mails also lie in another folder of the user, where they stay.");
+            issues.Add($"{outcome.ElsewhereCount} of the {(call.IsDeletion ? "deleted" : "moved")} mails also lie in another folder of the user, where they stay.");
 
         if (outcome is { LeftIndexCount: > 0 })
             issues.Add($"{outcome.LeftIndexCount} of the changed mails are older than the period AI Studio indexes, so none of your tools finds them any more. The user can still undo the change.");
@@ -105,11 +110,11 @@ internal static class MailChangeResults
         MailChangeResult.ALREADY_DONE => "They were already as requested.",
         MailChangeResult.OUTSIDE_ROOT => "They lie outside the folder in which AI Studio may change mails of this mailbox.",
         MailChangeResult.NOT_FOUND => "They no longer lie where the index knew them, so somebody moved or deleted them.",
-        MailChangeResult.FOLDER_MISSING => "Their folder or the target folder no longer exists on the mail server.",
+        MailChangeResult.FOLDER_MISSING => "Their folder, or the one they were to go into, no longer exists on the mail server.",
         MailChangeResult.INDEX_OUTDATED => "The mail server numbered their folder anew, so nobody can tell them apart before the next sync.",
         MailChangeResult.FOLDER_READ_ONLY => "The mail server lets nobody change this in their folder.",
         MailChangeResult.REFUSED => "The mail server was asked to change them, but left them as they were.",
-        MailChangeResult.COPIED_ONLY => "The mail server copied them into the target folder, but left them in their old folder as well.",
+        MailChangeResult.COPIED_ONLY => "The mail server copied them into the other folder, but left them in their old one as well.",
         MailChangeResult.UNCERTAIN => "The connection broke while the mail server was changing them, so nobody knows what became of them.",
         _ => "The call ended before it was their turn.",
     };
