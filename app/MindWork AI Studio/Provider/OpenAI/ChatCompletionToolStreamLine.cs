@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace AIStudio.Provider.OpenAI;
 
 /// <summary>
@@ -22,4 +24,26 @@ public sealed record ChatCompletionToolStreamLine(string? Id, IList<ChatCompleti
     /// positional parameter, because nobody but the serializer ever builds this line.
     /// </remarks>
     public ChatCompletionUsage? Usage { get; set; }
+
+    /// <summary>
+    /// The times of the request at vLLM, whose operator has to switch them on.
+    /// </summary>
+    public JsonElement? Metrics { get; set; }
+
+    /// <summary>
+    /// The times of the request at llama.cpp, and at Ollama, which runs it.
+    /// </summary>
+    public JsonElement? Timings { get; set; }
+
+    /// <summary>
+    /// States what the server said about the time before the first token.
+    /// </summary>
+    /// <remarks>
+    /// The time to the first token counts from the turn of the request at vLLM, so the queue is no part of it. Read in
+    /// the sources of vLLM on 2027-01-01; nobody has seen such an answer yet.
+    /// </remarks>
+    /// <returns>The times, or ServerTimings.UNKNOWN when the line states none.</returns>
+    public ServerTimings GetServerTimings() => new(
+        this.Metrics.Find("queue_time_ms").ReadMilliseconds(),
+        this.Metrics.Find("time_to_first_token_ms").ReadMilliseconds() ?? this.Timings.Find("prompt_ms").ReadMilliseconds());
 }

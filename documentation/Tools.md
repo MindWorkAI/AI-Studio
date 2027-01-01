@@ -24,7 +24,9 @@ When these tools would take too much of the context window, the model gets a sea
 
 A tool states its function once, in its `ToolDefinition`, and the adapters generate each API's request shape from it. What differs is naming and nesting: Chat Completions compatible APIs put the function under a `function` object, the OpenAI Responses API takes the same fields flat, and the Anthropic messages API calls the schema `input_schema` and nests nothing. Keep that difference inside `ProviderToolAdapters`; a tool implementation never learns which shape was used.
 
-Adding a provider API means writing an `IToolCallingProviderAdapter`, not another loop. The existing ones are `ChatCompletionToolCallingAdapter` and `ResponsesToolCallingAdapter` in `Provider/OpenAI/`, and `AnthropicToolCallingAdapter` in `Provider/Anthropic/`. They translate between one provider API's wire format and the loop that drives every provider, `ToolCallingLoop`. Replacing that loop — for an agent mode, say — means another `IToolCallingLoop`; the adapters stay as they are.
+Adding a provider API means writing an `IToolCallingProviderAdapter`, not another loop. The existing ones are `ChatCompletionToolCallingAdapter` and `ResponsesToolCallingAdapter` in `Provider/OpenAI/`, and `AnthropicToolCallingAdapter` in `Provider/Anthropic/`. They translate between one provider API's wire format and the loop that drives every provider, `ToolCallingLoop`. An adapter also tells the `ModelRequestTracker` from `ReportTo` when the model begins to write a tool call, and what the provider says about its tokens and times, see "What A Run Reports".
+
+A caller which needs more than an answer, such as an agent, does not replace the loop either. It gives the loop rules of its own, see "Callers With Rules Of Their Own".
 
 ### Optional Parameters Are Written The Ordinary Way
 
@@ -76,7 +78,7 @@ A round which has to be requested once more, see "Answers Which Claude Calls Unu
 
 ### The Final Round After The Limit
 
-An answer may call only so many tools, and their results may have only so many characters together, see `ToolSelectionRules`. Once either limit is reached, `ToolCallingLoop` asks for one more round in which the model may call nothing, and passes on an instruction which says so. Where that instruction goes, and how the calls are forbidden, is up to the adapter.
+An answer may call only so many tools, and their results may have only so many characters together, see `ToolSelectionRules`. A caller may set other limits, see "Callers With Rules Of Their Own". Once either limit is reached, `ToolCallingLoop` asks for one more round in which the model may call nothing, and passes on an instruction which says so. Where that instruction goes, and how the calls are forbidden, is up to the adapter.
 
 **For Claude, the final request only adds to the one before.** Models such as Claude Opus 5.6 bind their thinking to the system prompt, the tools, and all messages before it. The thinking of the earlier rounds has to go back with every request, and the API refuses it with "bound to a different conversation" once any of these changed. So the system prompt and the tools stay as they are, `tool_choice` with the type `none` forbids the calls, and the instruction follows as a message of the user behind the results. Anthropic does not check the tool choice, recommends this way of turning tools off, and offers it for every model, so older ones get the same request. A tool choice from the additional API parameters of the provider holds until then and is left out of the final request.
 
@@ -119,6 +121,89 @@ The user reads the reason in a notice below the answer. It is not part of the te
 With tools, the adapter names the reason in `ToolCallingRound.EarlyEnd` and still hands over all calls, and `ToolCallingLoop` decides what follows, for all wire formats alike. Without tools, the line of the stream names it through `IResponseStreamLine.GetEarlyEnd`, and `ContentStreamExtensions.WithEarlyEndLast` moves it behind the last text. Both write a warning into the log. `EndsWithoutAnswer` is set as well when no answer is left, so that code which stores the answer as a result notices it.
 
 **Whoever stores an answer as a result asks for `ContentText.EarlyEnd`**, since an incomplete answer may read like a finished one, and nobody sees the notice there. `EarlyAnswerEndReason.ResultFailure` says why in one sentence. In a batch run, the file fails with this sentence, so continuing the run processes it again. The hidden requests of the BeyondFacts Lab fail with it as well, and what the lab stored before stays, see `BflHiddenRequest.ThrowIfEndedEarly`. In a model comparison, the model counts as one which did not answer. The SWOT analysis keeps what its shared research found until then, tells the user the reason, and tells the later requests that the research is incomplete, see `SwotSharedResearch.BuildContext`. An AI operation whose answer is plain text asks through `AIOperationBase.AskForAnswerAsync`, whose `AIOperationAnswer` holds the reason: compressing a chat then fails with it instead of leaving a new chat which lacks something, and a web page stays uncleaned. The operations which read JSON use `AskAsync` and refuse a cut-off answer anyway, and so do the segments of a document.
+
+## Callers With Rules Of Their Own
+
+The chat and the assistants run the loop under `ToolCallingPolicy.CHAT`. A caller which works for longer than one answer, such as an agent, puts a policy of its own into `ChatThread.RuntimeToolCallingPolicy` before it sends the chat. `ToolCallingLoopContext.Policy` reads it from there, so no provider has to hand it on, and it is never stored with the chat.
+
+| Rule | What it decides | In the chat |
+|---|---|---|
+| `MaxToolCalls`, `MaxToolResultCharacters` | When the model gets its last round, see "The Final Round After The Limit". | 15 calls, 300,000 characters |
+| `MaxToolSearches` | How often the model may search its tools, see "Tool Search". | 5 |
+| `LimitInstruction` | What the model is told for its last round once a limit is reached. | It is asked for its final answer. |
+| `EndingToolIds` | Which tools end the run, see below. | none |
+| `ResultOffloader` | Which results stay out of the context, see below. | none |
+| `BeforeRequestAsync` | Whether the next request goes out. | Nobody is asked. |
+| `Observer` | Who hears what happened, see below. | nobody |
+
+A request of such a caller goes through the loop even when it offers no tool, see `ChatThread.NeedsToolCallingLoop`. Otherwise, nobody would ask the caller or report to it. The provider gets the same request either way.
+
+**The caller is asked before every request**, the second attempt at a discarded answer included. `ToolCallingRequestStart` tells it the round, the attempt, what the tools used up so far, and whether this is the last round anyway. It lets the request go out (`CONTINUE`), makes it the last one with an instruction of its own (`LastRound`), or ends the run right away (`STOP`). It may take its time, e.g., while the user paused the work, since nothing is measured yet. A stop by the user ends the wait and the run as quietly as every stop, and any other exception reaches whoever reads the answer.
+
+### Tools Which End The Run
+
+A tool in `EndingToolIds` ends the run once its call succeeded, such as one which hands over a report. The run then needs no text, so no notice takes the place of an answer. The tool itself knows nothing of this.
+
+- **It runs last**, after all other calls of its round, whatever the order of the model. After the first one which succeeds, no further one runs.
+- **When another call of the round failed, it does not run**, since it may claim what did just not work. The model reads that it was not run and gets another round.
+- **Once a limit is reached, it runs all the same**, also after a failed call: no later round could call it.
+- **When it fails itself**, or the user declines it, the run goes on within its limits, and the model may try again.
+
+### Large Results
+
+`IToolResultOffloader` stores a large result somewhere else and leaves only its beginning to the model, with the size, an ID, and a hint how to read the rest. It decides itself what is too large. The caller offers the model a tool which reads the rest, and returns null for the results of that tool: otherwise, reading would never end.
+
+- Only the result of a successful call is offered, after the prompt injection filter. The model needs all of a failure to do better.
+- What the model did not get does not count as read. So the passages are gone from the answer, and a file counts as unread, which keeps the model from overwriting it. The offloader gets the passages, for whoever reads the rest later.
+- The details of the call in the answer show what the model read, so the whole result does not stay in memory with the chat.
+- The sources, the restrictions, the charts, and the web addresses of the result stay. Only what the model got counts towards the limit of characters.
+- When storing fails, the log says so, and the model gets the whole result.
+
+A tool which reads the rest sets `ToolExecutionResult.WebAddressesCountAsGiven` to false. The loop knows the addresses of the result already, and another one may come from the model itself.
+
+### What A Run Reports
+
+`IToolCallingObserver` hears about every request to the model, every tool call, and the end of the run, one after the other as they end. Its exceptions go to the log, and the answer goes on. Without an observer, nobody hears anything, and a run is the same with and without one.
+
+| Report | What it holds |
+|---|---|
+| `ToolCallingRequestReport` | The round, the attempt, what became of the request, why it failed or ended early, its tokens, and its times. |
+| `ToolCallReport` | The tool, what became of the call, how long the tool took without the confirmation by the user, and how much the model got to read. |
+| `ToolCallingRunOutcome` | How the run ended, also when an exception left the loop. |
+
+The reported calls are those which the answer lists. Calls which only loaded tools, which came after a limit was reached, or which a stop cut off are missing in both.
+
+**Null means that nobody knows**, and 0 is a value. Never show or add up a missing number as 0. Some servers fill in a 0 for what they do not know; it is dropped when the answer itself proves it wrong, see `OutputTokenUsage.WithoutDisprovedZeros`.
+
+**The times of a request** come from `ModelRequestTracker`, which goes by the clock of the provider (`BaseProvider.Clock`). These parts add up to `ModelRequestTimes.Total`:
+
+- the attempts which the provider turned down, each with the wait after it (`ModelRequestFailedAttempt`),
+- the prefill: the time from the last attempt until the first text, thinking, or tool call,
+- the thinking, or null when the provider never showed any. Hidden thinking therefore counts as prefill,
+- the writing of text and tool calls.
+
+The time of the tools, of a confirmation, and of `BeforeRequestAsync` is no part of a request.
+
+**Why a request failed** stands in `ModelRequestFailure`. The user reads the reason as in every chat, and most of these requests then just end without an answer. Only the report tells them apart: an error of the provider with its status, no connection, a stream which broke off, or the time limit of the app settings. A stop by the user is no failure. `BaseProvider.ReadServerSentEventsAsync` tells the tracker, so a provider only has to hand it on with the request.
+
+### What The Servers State
+
+| Server | What the model wrote | Its thinking | Times of the server | Known from |
+|---|---|---|---|---|
+| OpenAI, both APIs | with the thinking | `reasoning_tokens` | – | an answer |
+| Anthropic | with the thinking, only in the last `message_delta` | `output_tokens_details.thinking_tokens` | – | an answer; thinking above 0 from the documentation |
+| Google | without the thinking | only as the gap to `total_tokens` | – | an answer |
+| xAI | without the thinking | `reasoning_tokens` | – | the documentation |
+| Mistral | with the thinking | `reasoning_tokens` | – | an answer |
+| OpenRouter, IONOS | with the thinking | `reasoning_tokens` | – | an answer of each |
+| vLLM, also at Hetzner and GWDG | with the thinking | `reasoning_tokens`, from v0.28.0 on and with a reasoning parser | `metrics`: queue and prefill, from v0.25.0 on and with `--enable-per-request-metrics` | answers of three servers, none of which states times; the times from the source code |
+| Helmholtz | with the thinking | not stated | – | an answer |
+| Ollama from v0.35.0 on, llama.cpp | with the thinking | not stated | `timings.prompt_ms`: prefill | an answer of Ollama |
+| LM Studio | with the thinking | `reasoning_tokens`, depending on the version | – | the documentation |
+
+The answers were recorded on 2027-01-01, and `OutputTokenUsageTests` holds shortened ones. Groq states times without naming their unit, and Fireworks states some only when asked for them, so neither is read.
+
+`ChatCompletionUsage.ToOutputTokenUsage` makes one number of these habits: when `total_tokens` exceeds the prompt and the completion together, the rest counts as written, too. The fields are read as `JsonElement`, so that a strange value costs only itself and never the text on the same line. Do the same for a field you add, and record a real answer first.
 
 ## Writing A Tool
 

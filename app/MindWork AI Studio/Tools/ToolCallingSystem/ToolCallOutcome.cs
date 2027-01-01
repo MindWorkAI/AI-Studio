@@ -84,6 +84,11 @@ public sealed record ToolCallOutcome(string Content, ToolInvocationTrace Trace)
     public IReadOnlyList<string> LoadedToolIds { get; init; } = [];
 
     /// <summary>
+    /// The ID under which the whole result is stored while the model reads only its beginning, or null when the model gets all of it, see IToolResultOffloader.
+    /// </summary>
+    public string? OffloadId { get; init; }
+
+    /// <summary>
     /// How many characters of the result count against ToolSelectionRules.MAX_TOOL_RESULT_CHARACTERS.
     /// </summary>
     /// <remarks>

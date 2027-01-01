@@ -22,9 +22,13 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, ModelProfile mo
     private readonly List<object> pendingTools = [];
     private readonly List<string> recordedRequestTexts = [];
     private ResponsesResponse? lastResponse;
+    private ModelRequestTracker? requestTracker;
 
     /// <inheritdoc />
     public IReadOnlyList<string> RecordedRequestTexts => this.recordedRequestTexts;
+
+    /// <inheritdoc />
+    public void ReportTo(ModelRequestTracker tracker) => this.requestTracker = tracker;
 
     /// <summary>
     /// The tools offered to the model: our local functions.
@@ -87,6 +91,11 @@ public sealed class ResponsesToolCallingAdapter(Model chatModel, ModelProfile mo
             var part = accumulator.Process(serverSentEvent);
             if (part.HasContent || part.Usage.IsKnown || part.IsReasoning)
                 yield return ToolCallingStreamEvent.TextDelta(new ContentStreamChunk(part.TextDelta, part.Sources, Usage: part.Usage) { IsReasoning = part.IsReasoning });
+
+            // With every line, since the stream may end at any of them:
+            this.requestTracker?.Report(accumulator.OutputUsage);
+            if (part.StartsToolCall)
+                this.requestTracker?.Write();
         }
 
         // A stream which was cut off ends the round without an outcome, cf. IToolCallingProviderAdapter.ExecuteRoundAsync:

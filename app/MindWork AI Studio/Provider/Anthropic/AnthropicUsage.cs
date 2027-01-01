@@ -15,8 +15,8 @@ namespace AIStudio.Provider.Anthropic;
 /// its own -- somebody could, though, through the additional API parameters. A missing input part
 /// is different, and without it the block states nothing.
 ///
-/// The output tokens are left unread on purpose, for the reason given at TokenUsage: they include
-/// the model's thinking, which no later request carries.
+/// The output tokens of this block are left unread on purpose: the model has hardly written anything
+/// yet. The end of the message states them, cf. AnthropicStreamLine.GetOutputUsage.
 /// </remarks>
 public sealed record AnthropicUsage
 {

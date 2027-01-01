@@ -13,6 +13,7 @@ using AIStudio.Tools.FileSearch;
 using AIStudio.Tools.FileWriting;
 using AIStudio.Tools.Security;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ERIClient.DataModel;
 using AIStudio.Tools.Web;
 
@@ -308,6 +309,12 @@ public sealed record ChatThread
     public AIStudio.Tools.Components RuntimeComponent { get; set; } = AIStudio.Tools.Components.NONE;
 
     /// <summary>
+    /// The rules under which the model may call tools in this thread, or null for those of the chat, see ToolCallingPolicy.CHAT.
+    /// </summary>
+    [JsonIgnore]
+    public ToolCallingPolicy? RuntimeToolCallingPolicy { get; set; }
+
+    /// <summary>
     /// The name of the assistant plugin running this thread, or empty for any other component.
     /// </summary>
     [JsonIgnore]
@@ -514,6 +521,16 @@ public sealed record ChatThread
     /// Whether this thread may run tools at all.
     /// </summary>
     public bool MayRunTools(SettingsManager settingsManager) => this.RuntimeToolsAreAssistantManaged || settingsManager.IsToolSelectionVisible(this.RuntimeComponent);
+
+    /// <summary>
+    /// Whether a request of this thread goes through the tool calling loop instead of straight to the provider.
+    /// </summary>
+    /// <remarks>
+    /// A caller which brings rules of its own relies on them also when the model has no tools, e.g., to be asked before
+    /// each request, and only the loop knows them.
+    /// </remarks>
+    /// <param name="offer">The tools the model may call.</param>
+    public bool NeedsToolCallingLoop(ToolOffer offer) => !offer.IsEmpty || this.RuntimeToolCallingPolicy is not null;
     
     /// <summary>
     /// Prepares the system prompt for the chat thread, and remembers what it was built from.

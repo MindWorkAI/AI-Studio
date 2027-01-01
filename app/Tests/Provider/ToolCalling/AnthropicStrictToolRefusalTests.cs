@@ -6,6 +6,7 @@ using AIStudio.Provider;
 using AIStudio.Provider.Anthropic;
 using AIStudio.Provider.OpenAI;
 using AIStudio.Tests.Serialization;
+using AIStudio.Tests.Tools.Web;
 using AIStudio.Tools.ToolCallingSystem;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -53,6 +54,31 @@ public sealed class AnthropicStrictToolRefusalTests
             Assert.That(requests, Has.Count.EqualTo(2));
             Assert.That(requests[0], Does.Contain(STRICT));
             Assert.That(requests[1], Is.EqualTo(requests[0].Replace(STRICT, NOT_STRICT)), "Nothing but strict mode changes.");
+        }
+    }
+
+    [Test]
+    public async Task ARefusedRequestCountsAsAFailedAttempt()
+    {
+        var clock = new ManualClock();
+        var tracker = new ModelRequestTracker(clock);
+        var adapter = Adapter([], new(), request =>
+        {
+            clock.Advance(TimeSpan.FromSeconds(3));
+            return IsStrict(request);
+        });
+
+        adapter.ReportTo(tracker);
+        tracker.Start();
+        await ScriptedStream.RoundCompletesAsync(adapter);
+        var times = tracker.Stop();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tracker.FailedAttempts, Is.EqualTo(new ModelRequestFailedAttempt[] { new(HttpStatusCode.BadRequest, TimeSpan.FromSeconds(3), TimeSpan.Zero) }));
+            Assert.That(tracker.Failure, Is.Null);
+            Assert.That(times.Total, Is.EqualTo(TimeSpan.FromSeconds(6)));
+            Assert.That(times.Prefill, Is.EqualTo(TimeSpan.FromSeconds(3)));
         }
     }
 

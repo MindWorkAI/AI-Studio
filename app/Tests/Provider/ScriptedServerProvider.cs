@@ -35,6 +35,26 @@ internal sealed class ScriptedServerProvider(ScriptedChatServer server) : BasePr
     public override bool HasModelLoadingCapability => false;
 
     /// <summary>
+    /// How long the server may take until it answers, shorter than the settings of the app allow.
+    /// </summary>
+    public TimeSpan TimeLimit
+    {
+        init => this.HttpClient.Timeout = value;
+    }
+
+    /// <summary>
+    /// Sends a request the way the tool calling loop does, and reads its stream to the end.
+    /// </summary>
+    /// <param name="requestTracker">Hears what becomes of the request.</param>
+    /// <param name="token">Stops the request, as the user does.</param>
+    public async Task ReadStreamAsync(ModelRequestTracker requestTracker, CancellationToken token = default)
+    {
+        await foreach (var _ in this.ReadServerSentEventsAsync("scripted provider", "chat completion", BuildRequestAsync, streamEnd: null, requestTracker, token))
+        {
+        }
+    }
+
+    /// <summary>
     /// Asks for an answer and waits for all of it.
     /// </summary>
     public async Task<string> AskAsync(CancellationToken token = default)
@@ -47,7 +67,7 @@ internal sealed class ScriptedServerProvider(ScriptedChatServer server) : BasePr
     }
 
     public override IAsyncEnumerable<ContentStreamChunk> StreamChatCompletion(Model chatModel, ChatThread chatThread, SettingsManager settingsManager, CancellationToken token = default)
-        => this.StreamChatCompletionInternal<ChatCompletionDeltaStreamLine, NoChatCompletionAnnotationStreamLine>("scripted provider", () => Task.FromResult(new HttpRequestMessage(HttpMethod.Post, "/v1/chat/completions")), token);
+        => this.StreamChatCompletionInternal<ChatCompletionDeltaStreamLine, NoChatCompletionAnnotationStreamLine>("scripted provider", BuildRequestAsync, token);
 
     public override IAsyncEnumerable<ImageURL> StreamImageCompletion(Model imageModel, string promptPositive, string promptNegative = FilterOperator.String.Empty, ImageURL referenceImageURL = default, CancellationToken token = default) => throw new NotSupportedException();
 
@@ -66,4 +86,6 @@ internal sealed class ScriptedServerProvider(ScriptedChatServer server) : BasePr
     protected override ProviderRequestFailureReason ClassifyProviderRequestFailure(HttpStatusCode statusCode, string responseBody) => statusCode is HttpStatusCode.TooManyRequests && responseBody.Contains(OUT_OF_CREDITS, StringComparison.Ordinal)
         ? ProviderRequestFailureReason.INSUFFICIENT_QUOTA
         : base.ClassifyProviderRequestFailure(statusCode, responseBody);
+
+    private static Task<HttpRequestMessage> BuildRequestAsync() => Task.FromResult(new HttpRequestMessage(HttpMethod.Post, "/v1/chat/completions"));
 }

@@ -141,10 +141,11 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
                 }, chatThread.RuntimeSelectedToolIds, chatThread.MayRunTools(settingsManager), token);
 
         var systemPrompt = chatThread.PrepareSystemPrompt(settingsManager, offer.ToolsAtStart.Select(x => x.Definition));
-        if (toolExecutor is not null && !offer.IsEmpty)
+        if (toolExecutor is not null && chatThread.NeedsToolCallingLoop(offer))
         {
+            var requestTracker = new ModelRequestTracker(this.Clock);
             var adapter = new AnthropicToolCallingAdapter(chatModel, providerSettings.GetModelProfile(), [..messages], systemPrompt, maxTokens, apiParameters, offer,
-                (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestToken), STRICT_TOOL_REFUSALS, LOGGER);
+                (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestTracker, requestToken), STRICT_TOOL_REFUSALS, LOGGER);
 
             var loop = Program.SERVICE_PROVIDER.GetRequiredService<IToolCallingLoop>();
             var loopContext = new ToolCallingLoopContext
@@ -159,6 +160,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
                 ProviderType = this.Provider,
                 ModelId = chatModel.Id,
                 ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
+                RequestTracker = requestTracker,
             };
 
             await foreach (var content in loop.RunAsync(adapter, loopContext, token))
@@ -211,7 +213,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
     /// classification come from the shared stream reader, which the tool rounds used to go
     /// without; reading the events is the adapter's business.
     /// </remarks>
-    private IAsyncEnumerable<ServerSentEvent> StreamMessagesRequest(ChatRequest requestDto, RequestedSecret requestedSecret, ServerSentEventStreamEnd streamEnd, CancellationToken token)
+    private IAsyncEnumerable<ServerSentEvent> StreamMessagesRequest(ChatRequest requestDto, RequestedSecret requestedSecret, ServerSentEventStreamEnd streamEnd, ModelRequestTracker requestTracker, CancellationToken token)
     {
         async Task<HttpRequestMessage> RequestBuilder()
         {
@@ -222,7 +224,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
             return request;
         }
 
-        return this.ReadServerSentEventsAsync("Anthropic", "messages call", RequestBuilder, streamEnd, token);
+        return this.ReadServerSentEventsAsync("Anthropic", "messages call", RequestBuilder, streamEnd, requestTracker, token);
     }
 
     #pragma warning disable CS1998 // Async method lacks 'await' operators and will run synchronously

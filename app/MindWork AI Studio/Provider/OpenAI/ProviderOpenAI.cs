@@ -200,15 +200,16 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
         var baseInput = new List<object> { systemPrompt };
         baseInput.AddRange(messages);
 
-        if (usingResponsesAPI && toolExecutor is not null && !offer.IsEmpty)
+        if (usingResponsesAPI && toolExecutor is not null && chatThread.NeedsToolCallingLoop(offer))
         {
+            var requestTracker = new ModelRequestTracker(this.Clock);
             var adapter = new ResponsesToolCallingAdapter(
                 chatModel,
                 modelProfile,
                 baseInput,
                 additionalApiParameters,
                 offer,
-                (requestDto, streamEnd, requestToken) => this.StreamResponsesRequest(requestDto, requestedSecret, streamEnd, requestToken));
+                (requestDto, streamEnd, requestToken) => this.StreamResponsesRequest(requestDto, requestedSecret, streamEnd, requestTracker, requestToken));
 
             var loop = Program.SERVICE_PROVIDER.GetRequiredService<IToolCallingLoop>();
             var loopContext = new ToolCallingLoopContext
@@ -223,6 +224,7 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
                 ProviderType = this.Provider,
                 ModelId = chatModel.Id,
                 ToolApproval = ToolApprovalPolicy.From(settingsManager, toolRegistry),
+                RequestTracker = requestTracker,
             };
 
             await foreach (var content in loop.RunAsync(adapter, loopContext, token))
@@ -299,9 +301,9 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
     /// classification come from the shared stream reader, which the tool calling rounds used to
     /// go without; reading the events is the adapter's business.
     /// </remarks>
-    private IAsyncEnumerable<ServerSentEvent> StreamResponsesRequest(ResponsesAPIRequest requestDto, RequestedSecret requestedSecret, ServerSentEventStreamEnd streamEnd, CancellationToken token)
+    private IAsyncEnumerable<ServerSentEvent> StreamResponsesRequest(ResponsesAPIRequest requestDto, RequestedSecret requestedSecret, ServerSentEventStreamEnd streamEnd, ModelRequestTracker requestTracker, CancellationToken token)
     {
-        return this.ReadServerSentEventsAsync("OpenAI", "responses call", RequestBuilder, streamEnd, token);
+        return this.ReadServerSentEventsAsync("OpenAI", "responses call", RequestBuilder, streamEnd, requestTracker, token);
 
         async Task<HttpRequestMessage> RequestBuilder()
         {

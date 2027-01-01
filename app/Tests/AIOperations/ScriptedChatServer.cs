@@ -25,6 +25,7 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
     private const string MODEL_ID = "test-model";
 
     private readonly ConcurrentQueue<IResult> answers = new();
+    private readonly ConcurrentQueue<string> requestBodies = new();
     private readonly WebApplication app;
     private int requestCount;
 
@@ -36,8 +37,10 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
 
         this.app = builder.Build();
         this.app.MapGet("/v1/models", () => Results.Text(JsonSerializer.Serialize(new { @object = "list", data = new[] { new { id = MODEL_ID, @object = "model" } } }), "application/json"));
-        this.app.MapPost("/v1/chat/completions", () =>
+        this.app.MapPost("/v1/chat/completions", async (HttpRequest request) =>
         {
+            using var body = new StreamReader(request.Body);
+            this.requestBodies.Enqueue(await body.ReadToEndAsync());
             Interlocked.Increment(ref this.requestCount);
             return this.answers.TryDequeue(out var answer) ? answer : Results.NotFound();
         });
@@ -52,6 +55,11 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
     /// How many chat requests arrived.
     /// </summary>
     public int RequestCount => Volatile.Read(ref this.requestCount);
+
+    /// <summary>
+    /// What the chat requests said, in the order they arrived.
+    /// </summary>
+    public IReadOnlyList<string> RequestBodies => [..this.requestBodies];
 
     public static async Task<ScriptedChatServer> StartAsync()
     {
@@ -89,6 +97,24 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
     /// <param name="message">What the server says about it; null for an answer without a body.</param>
     /// <param name="headers">Further headers of the answer.</param>
     public void Fails(int statusCode, string? message = null, params KeyValuePair<string, string>[] headers) => this.answers.Enqueue(new ScriptedFailure(statusCode, message, headers));
+
+    /// <summary>
+    /// Begins to answer the next chat request and breaks the connection off in the middle of it.
+    /// </summary>
+    /// <param name="text">The text which still arrives.</param>
+    public void BreaksOff(string text) => this.answers.Enqueue(Results.Stream(async stream =>
+    {
+        await stream.WriteAsync(Encoding.UTF8.GetBytes(LineOf(text, null)));
+        await stream.FlushAsync();
+
+        // The server then closes the connection without the end of the answer, and everything before that still arrives:
+        throw new IOException("The connection breaks off.");
+    }, "text/event-stream"));
+
+    /// <summary>
+    /// Takes the next chat request and never answers it.
+    /// </summary>
+    public void KeepsSilent() => this.answers.Enqueue(new ScriptedSilence());
 
     /// <summary>
     /// The provider settings which lead to this server.

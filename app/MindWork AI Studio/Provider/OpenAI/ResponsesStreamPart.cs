@@ -19,6 +19,11 @@ public readonly record struct ResponsesStreamPart(string TextDelta, IList<ISourc
     public static ResponsesStreamPart Reasoning => new(string.Empty, []) { IsReasoning = true };
 
     /// <summary>
+    /// The part of a line with which the model begins to write a tool call.
+    /// </summary>
+    public static ResponsesStreamPart ToolCall => new(string.Empty, []) { StartsToolCall = true };
+
+    /// <summary>
     /// Whether this part has anything to show at all.
     /// </summary>
     /// <remarks>
@@ -31,4 +36,9 @@ public readonly record struct ResponsesStreamPart(string TextDelta, IList<ISourc
     /// Whether this line says that the model reasons, see ContentStreamChunk.IsReasoning.
     /// </summary>
     public bool IsReasoning { get; init; }
+
+    /// <summary>
+    /// Whether the model began to write a tool call on this line. Nothing of it shows, only its time counts, see ModelRequestTracker.
+    /// </summary>
+    public bool StartsToolCall { get; init; }
 }

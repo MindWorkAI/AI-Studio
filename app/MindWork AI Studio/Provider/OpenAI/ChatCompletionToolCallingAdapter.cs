@@ -41,9 +41,13 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
     private readonly List<string> recordedRequestTexts = [];
     private ChatCompletionResponseMessage? lastResponseMessage;
     private List<ChatCompletionToolCall> lastToolCalls = [];
+    private ModelRequestTracker? requestTracker;
 
     /// <inheritdoc />
     public IReadOnlyList<string> RecordedRequestTexts => this.recordedRequestTexts;
+
+    /// <inheritdoc />
+    public void ReportTo(ModelRequestTracker tracker) => this.requestTracker = tracker;
 
     /// <inheritdoc />
     public async IAsyncEnumerable<ToolCallingStreamEvent> ExecuteRoundAsync(string? finalResponseInstruction, bool mayCallTools, [EnumeratorCancellation] CancellationToken token = default)
@@ -54,7 +58,8 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
                 Content = $"{systemPrompt.Content}\n\n{finalResponseInstruction}",
             };
 
-        ChatCompletionAPIRequest requestDtoBase = await requestFactory(requestSystemPrompt, apiParameters, mayCallTools ? this.offeredTools : null);
+        // No list rather than an empty one, which some providers reject:
+        ChatCompletionAPIRequest requestDtoBase = await requestFactory(requestSystemPrompt, apiParameters, mayCallTools && this.offeredTools.Count > 0 ? this.offeredTools : null);
         var requestDto = requestDtoBase with
         {
             Messages = [..requestDtoBase.Messages, ..this.internalMessages],
@@ -82,6 +87,11 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
             var part = accumulator.Process(serverSentEvent);
             if (part.HasContent || part.Usage.IsKnown || part.IsReasoning)
                 yield return ToolCallingStreamEvent.TextDelta(new ContentStreamChunk(part.TextDelta, part.Sources, Usage: part.Usage) { IsReasoning = part.IsReasoning });
+
+            // With every line, since the stream may end at any of them:
+            this.requestTracker?.Report(accumulator.OutputUsage, accumulator.ServerTimings);
+            if (part.StartsToolCall)
+                this.requestTracker?.Write();
         }
 
         // A stream which was cut off ends the round without an outcome, cf. IToolCallingProviderAdapter.ExecuteRoundAsync:

@@ -20,6 +20,7 @@ public sealed class AnthropicContentBlockBuilder
     private const string TYPE_TEXT = "text";
     private const string TYPE_TOOL_USE = "tool_use";
     private const string TYPE_THINKING = "thinking";
+    private const string TYPE_REDACTED_THINKING = "redacted_thinking";
     
     private const string DELTA_TEXT = "text_delta";
     private const string DELTA_INPUT_JSON = "input_json_delta";
@@ -67,6 +68,16 @@ public sealed class AnthropicContentBlockBuilder
     /// What kind of block this is: text, a tool use, thinking, or something we do not know.
     /// </summary>
     public string BlockType { get; }
+
+    /// <summary>
+    /// Whether the model thinks in this block, also when the provider keeps the thinking to itself.
+    /// </summary>
+    public bool IsThinking => this.BlockType is TYPE_THINKING or TYPE_REDACTED_THINKING;
+
+    /// <summary>
+    /// Whether the model calls a tool of AI Studio with this block.
+    /// </summary>
+    public bool IsToolUse => this.BlockType is TYPE_TOOL_USE;
     
     /// <summary>
     /// The ID of the tool use, for a tool use block.

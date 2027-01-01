@@ -29,7 +29,12 @@ public sealed class AnthropicMessageStreamAccumulator
     private string stopReason = string.Empty;
     private AnthropicStopDetails? stopDetails;
     private bool messageEnded;
-    
+
+    /// <summary>
+    /// What Anthropic said about the output of the model at the end of the message.
+    /// </summary>
+    public OutputTokenUsage OutputUsage { get; private set; }
+
     /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
     /// </summary>
@@ -62,8 +67,9 @@ public sealed class AnthropicMessageStreamAccumulator
                 return usage.IsKnown ? new AnthropicStreamPart(string.Empty, usage) : AnthropicStreamPart.Nothing;
 
             case EVENT_BLOCK_START:
-                this.openBlocks[line.Index] = new AnthropicContentBlockBuilder(line.ContentBlock);
-                return AnthropicStreamPart.Nothing;
+                var startedBlock = new AnthropicContentBlockBuilder(line.ContentBlock);
+                this.openBlocks[line.Index] = startedBlock;
+                return new AnthropicStreamPart(string.Empty) { StartsThinking = startedBlock.IsThinking, StartsToolCall = startedBlock.IsToolUse };
             
             case EVENT_BLOCK_DELTA:
                 if (!this.openBlocks.TryGetValue(line.Index, out var openBlock))
@@ -101,9 +107,12 @@ public sealed class AnthropicMessageStreamAccumulator
                     this.stopDetails = line.Delta.StopDetails;
                     this.messageEnded = true;
                 }
-                
+
+                if (line.GetOutputUsage() is { IsKnown: true } outputUsage)
+                    this.OutputUsage = outputUsage;
+
                 return AnthropicStreamPart.Nothing;
-            
+
             case EVENT_MESSAGE_STOP:
                 this.messageEnded = true;
                 this.MaterializeOpenBlocks();

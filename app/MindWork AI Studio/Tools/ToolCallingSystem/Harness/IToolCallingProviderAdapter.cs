@@ -107,4 +107,17 @@ public interface IToolCallingProviderAdapter
     /// the adapter.
     /// </remarks>
     public IReadOnlyList<string> RecordedRequestTexts { get; }
+
+    /// <summary>
+    /// Names the tracker to which the adapter reports what no event carries: when the model begins to think or to write a
+    /// tool call, and what the provider says about the output and its own times.
+    /// </summary>
+    /// <remarks>
+    /// Called once, before the first round. Nothing of it reaches the answer, so an adapter which leaves it out only lacks
+    /// these values in the reports, see IToolCallingObserver.
+    /// </remarks>
+    /// <param name="tracker">The tracker of the run.</param>
+    public void ReportTo(ModelRequestTracker tracker)
+    {
+    }
 }

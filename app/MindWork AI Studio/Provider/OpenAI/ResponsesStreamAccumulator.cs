@@ -24,6 +24,7 @@ public sealed class ResponsesStreamAccumulator
     private const string EVENT_REASONING_SUMMARY_DELTA = "response.reasoning_summary_text.delta";
     private const string EVENT_REASONING_DELTA = "response.reasoning_text.delta";
     private const string ITEM_TYPE_REASONING = "reasoning";
+    private const string ITEM_TYPE_FUNCTION_CALL = "function_call";
 
     private readonly List<JsonElement> completedOutputItems = [];
     private ResponsesResponse? completedResponse;
@@ -32,6 +33,11 @@ public sealed class ResponsesStreamAccumulator
     /// Why the provider ended the response before the model was done with it, or null as long as no line said so.
     /// </summary>
     public EarlyAnswerEnd? EarlyEnd { get; private set; }
+
+    /// <summary>
+    /// What the closing event said about the output of the model.
+    /// </summary>
+    public OutputTokenUsage OutputUsage { get; private set; }
 
     /// <summary>
     /// Takes the next event of the stream and returns what it has to show.
@@ -64,15 +70,20 @@ public sealed class ResponsesStreamAccumulator
 
             //
             // The API mostly keeps its reasoning to itself: all it says is that a reasoning item
-            // opened, and then nothing until the item is done. That opening is the signal.
+            // opened, and then nothing until the item is done. That opening is the signal. A tool
+            // call opens the same way.
             //
             if (eventType is EVENT_OUTPUT_ITEM_ADDED &&
                 root.TryGetProperty("item", out var addedItem) &&
                 addedItem.ValueKind is JsonValueKind.Object &&
                 addedItem.TryGetProperty("type", out var addedItemType) &&
-                addedItemType.ValueKind is JsonValueKind.String &&
-                addedItemType.GetString() is ITEM_TYPE_REASONING)
-                return ResponsesStreamPart.Reasoning;
+                addedItemType.ValueKind is JsonValueKind.String)
+                return addedItemType.GetString() switch
+                {
+                    ITEM_TYPE_REASONING => ResponsesStreamPart.Reasoning,
+                    ITEM_TYPE_FUNCTION_CALL => ResponsesStreamPart.ToolCall,
+                    _ => ResponsesStreamPart.Nothing,
+                };
         }
         catch (JsonException)
         {
@@ -86,6 +97,7 @@ public sealed class ResponsesStreamAccumulator
                 var completedLine = TryDeserialize<ResponsesCompletedStreamLine>(serverSentEvent.Data);
                 this.completedResponse = completedLine?.Response ?? this.completedResponse;
                 this.EarlyEnd ??= ResponsesIncompleteReason.ToEarlyAnswerEnd(completedLine?.Response, eventType is EVENT_INCOMPLETE);
+                this.OutputUsage = completedLine?.Response?.Usage?.ToOutputTokenUsage() ?? this.OutputUsage;
 
                 //
                 // What the request carried, read the same way as on the plain text path and with

@@ -19,6 +19,14 @@ public sealed class ToolCallingLoopContext
     public required ChatThread ChatThread { get; init; }
 
     /// <summary>
+    /// The rules of this run, those of the chat unless its caller set others.
+    /// </summary>
+    /// <remarks>
+    /// Read from the chat instead of set along with the rest, so that no provider which builds a context can forget them.
+    /// </remarks>
+    public ToolCallingPolicy Policy => this.ChatThread.RuntimeToolCallingPolicy ?? ToolCallingPolicy.CHAT;
+
+    /// <summary>
     /// The tools the model may call in this run.
     /// </summary>
     public required ToolOffer Offer { get; init; }
@@ -63,6 +71,11 @@ public sealed class ToolCallingLoopContext
     /// for every call the defaults ask for rather than letting an allowance count which the organization forbade.
     /// </remarks>
     public ToolApprovalPolicy ToolApproval { get; init; } = ToolApprovalPolicy.DEFAULT;
+
+    /// <summary>
+    /// Measures the requests of this run, with the clock of its provider.
+    /// </summary>
+    public ModelRequestTracker RequestTracker { get; init; } = new(TimeProvider.System);
 
     /// <summary>
     /// What the model knows of the files of the user in the answer of this run, so that no tool replaces one it has not read.

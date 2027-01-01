@@ -26,4 +26,9 @@ public readonly record struct ChatCompletionStreamPart(string TextDelta, IList<I
     /// Whether this line carried reasoning of the model, see ContentStreamChunk.IsReasoning.
     /// </summary>
     public bool IsReasoning { get; init; }
+
+    /// <summary>
+    /// Whether the model began to write a tool call on this line. Nothing of it shows, only its time counts, see ModelRequestTracker.
+    /// </summary>
+    public bool StartsToolCall { get; init; }
 }

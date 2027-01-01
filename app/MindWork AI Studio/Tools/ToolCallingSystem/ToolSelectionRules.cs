@@ -3,6 +3,7 @@ using System.Collections.Frozen;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
+using AIStudio.Tools.ToolCallingSystem.Harness;
 
 namespace AIStudio.Tools.ToolCallingSystem;
 
@@ -205,17 +206,48 @@ public static class ToolSelectionRules
     /// </remarks>
     public static readonly IReadOnlyList<string> TOOLS_WRITING_FILES = [WRITE_FILE_TOOL_ID, CREATE_DOCUMENT_TOOL_ID, CREATE_TABLE_TOOL_ID];
 
-    public static string GetMaxToolCallsFinalResponseInstruction() => $"The maximum of {MAX_TOOL_CALLS} tool calls has been reached. No more tools are available. Provide the best possible final answer to the user based on the tool results already available.";
+    public static string GetMaxToolCallsFinalResponseInstruction(int maxToolCalls = MAX_TOOL_CALLS) => $"The maximum of {maxToolCalls} tool calls has been reached. No more tools are available. Provide the best possible final answer to the user based on the tool results already available.";
 
-    public static string GetMaxToolResultCharactersFinalResponseInstruction() => $"The maximum total of {MAX_TOOL_RESULT_CHARACTERS} characters across tool call results has been exceeded. Do not make any more tool calls. Provide the best possible final answer to the user based on the tool results already available.";
+    public static string GetMaxToolResultCharactersFinalResponseInstruction(long maxToolResultCharacters = MAX_TOOL_RESULT_CHARACTERS) => $"The maximum total of {maxToolResultCharacters} characters across tool call results has been exceeded. Do not make any more tool calls. Provide the best possible final answer to the user based on the tool results already available.";
 
-    public static string? GetToolCallsUnavailableInstruction(int toolCallCount, long toolResultCharacterCount)
+    /// <summary>
+    /// What the model is told for its last round, once the run reached a limit.
+    /// </summary>
+    /// <param name="policy">The rules of the run.</param>
+    /// <param name="toolCallCount">How many tools the run called so far.</param>
+    /// <param name="toolResultCharacterCount">How many characters their results have together.</param>
+    /// <returns>The instruction, or null while the model may call tools.</returns>
+    public static string? GetToolCallsUnavailableInstruction(ToolCallingPolicy policy, int toolCallCount, long toolResultCharacterCount)
     {
-        if (toolResultCharacterCount > MAX_TOOL_RESULT_CHARACTERS)
-            return GetMaxToolResultCharactersFinalResponseInstruction();
+        if (toolResultCharacterCount > policy.MaxToolResultCharacters)
+            return policy.LimitInstruction ?? GetMaxToolResultCharactersFinalResponseInstruction(policy.MaxToolResultCharacters);
 
-        return toolCallCount >= MAX_TOOL_CALLS
-            ? GetMaxToolCallsFinalResponseInstruction()
+        return toolCallCount >= policy.MaxToolCalls
+            ? policy.LimitInstruction ?? GetMaxToolCallsFinalResponseInstruction(policy.MaxToolCalls)
+            : null;
+    }
+
+    /// <summary>
+    /// What the model reads as the result of a call which comes after the run reached a limit within the same round.
+    /// </summary>
+    /// <remarks>
+    /// The same text as for the last round, which follows, unless the caller brings an instruction of its own: that one would
+    /// not say what became of the call.
+    /// </remarks>
+    /// <param name="policy">The rules of the run.</param>
+    /// <param name="toolCallCount">How many tools the run called so far.</param>
+    /// <param name="toolResultCharacterCount">How many characters their results have together.</param>
+    /// <returns>The result, or null while the model may call tools.</returns>
+    public static string? GetResultBeyondLimit(ToolCallingPolicy policy, int toolCallCount, long toolResultCharacterCount)
+    {
+        if (policy.LimitInstruction is null)
+            return GetToolCallsUnavailableInstruction(policy, toolCallCount, toolResultCharacterCount);
+
+        if (toolResultCharacterCount > policy.MaxToolResultCharacters)
+            return $"The tool was not run, because the maximum total of {policy.MaxToolResultCharacters} characters across tool call results has been exceeded.";
+
+        return toolCallCount >= policy.MaxToolCalls
+            ? $"The tool was not run, because the maximum of {policy.MaxToolCalls} tool calls has been reached."
             : null;
     }
 
