@@ -128,6 +128,10 @@ partial class ProvenanceStoreDbContextModelSnapshot : ModelSnapshot
                 .HasColumnType("TEXT")
                 .HasColumnName("created_at_utc");
 
+            entity.Property<bool>("IsDeletion")
+                .HasColumnType("INTEGER")
+                .HasColumnName("is_deletion");
+
             entity.Property<string>("MailboxId")
                 .IsRequired()
                 .HasColumnType("TEXT")

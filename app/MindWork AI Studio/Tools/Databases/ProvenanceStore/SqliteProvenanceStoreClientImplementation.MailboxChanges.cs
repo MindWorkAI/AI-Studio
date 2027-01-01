@@ -6,6 +6,9 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
 {
     public override Task<bool> BeginMailboxChangeAsync(MailboxChange change, CancellationToken token) => Task.Run(async () =>
     {
+        if (change.Action is { IsDeletion: true, TargetFolderPath: null })
+            throw new ArgumentException("A deletion is noted once its folder is known, or nobody could undo it.", nameof(change));
+
         await using var context = this.CreateContext();
         context.MailboxChanges.Add(new MailboxChangeEntity
         {
@@ -15,6 +18,7 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
             SetSeen = change.Action.SetSeen,
             SetFlagged = change.Action.SetFlagged,
             TargetFolderPath = change.Action.TargetFolderPath,
+            IsDeletion = change.Action.IsDeletion,
             CreatedAtUtc = change.CreatedAtUtc,
             UndoesChangeId = change.UndoesChangeId is { } undoesChangeId ? ToKey(undoesChangeId) : null,
         });
@@ -189,7 +193,7 @@ public sealed partial class SqliteProvenanceStoreClientImplementation
         Guid.Parse(change.Id),
         Guid.Parse(change.OwnerId),
         change.MailboxId,
-        ToMailChangeAction(change.SetSeen, change.SetFlagged, change.TargetFolderPath),
+        change is { IsDeletion: true, TargetFolderPath: { } deletionFolderPath } ? MailChangeAction.DeleteInto(deletionFolderPath) : ToMailChangeAction(change.SetSeen, change.SetFlagged, change.TargetFolderPath),
         change.CreatedAtUtc,
         change.UndoesChangeId is null ? null : Guid.Parse(change.UndoesChangeId));
 

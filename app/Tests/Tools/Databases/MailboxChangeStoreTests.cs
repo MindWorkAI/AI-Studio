@@ -1,5 +1,9 @@
 using AIStudio.Tools.Databases.ProvenanceStore;
 
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+
 namespace AIStudio.Tests.Tools.Databases;
 
 /// <summary>
@@ -154,6 +158,40 @@ public sealed class MailboxChangeStoreTests
             Assert.That(overview.UndoableCount, Is.Zero);
             Assert.That(() => MailChangeAction.Mark(null, null), Throws.ArgumentException);
         }
+    }
+
+    /// <remarks>
+    /// The steps only move mails. Whether the user wanted them deleted is known to the change alone.
+    /// </remarks>
+    [Test]
+    public async Task ADeletionIsToldApartFromAMoveIntoTheSameFolder()
+    {
+        var ownerId = Guid.NewGuid();
+        var deletion = Change(ownerId, MailChangeAction.DeleteInto(ARCHIVE));
+        var move = Change(ownerId, MailChangeAction.MoveTo(ARCHIVE)) with { CreatedAtUtc = CREATED.AddMinutes(1) };
+        await this.Client.BeginMailboxChangeAsync(deletion, TOKEN);
+        await this.Client.BeginMailboxChangeAsync(move, TOKEN);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await this.Client.GetMailboxChangesAsync(ownerId, TOKEN)).Select(overview => overview.Change), Is.EqualTo(new[] { deletion, move }));
+            await Assert.ThatAsync(() => this.Client.BeginMailboxChangeAsync(Change(ownerId, MailChangeAction.Delete()), TOKEN), Throws.ArgumentException, "Nobody could undo it without knowing the folder.");
+        }
+    }
+
+    [Test]
+    public async Task AChangeFromBeforeTheAIDeletedMailsIsNoDeletion()
+    {
+        var ownerId = Guid.NewGuid();
+        await using (var context = this.store.CreateContext())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("20261231000000_MailboxChanges");
+            await context.Database.ExecuteSqlAsync($"INSERT INTO mailbox_changes (id, owner_id, mailbox_id, target_folder_path, created_at_utc) VALUES ({Guid.NewGuid().ToString()}, {ownerId.ToString()}, {MAILBOX_ID}, {ARCHIVE}, '2026-12-31T10:00:00.0000000+00:00')");
+        }
+
+        await this.store.MigrateAsync();
+        var change = (await this.Client.GetMailboxChangesAsync(ownerId, TOKEN)).Single().Change;
+        Assert.That(change.Action, Is.EqualTo(MailChangeAction.MoveTo(ARCHIVE)));
     }
 
     [Test]
