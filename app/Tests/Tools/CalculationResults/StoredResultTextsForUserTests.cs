@@ -34,7 +34,16 @@ public sealed class StoredResultTextsForUserTests
     [TestCase(TableColumnType.BOOLEAN, "false", "No")]
     [TestCase(TableColumnType.TEXT, "1.5", "1.5")]
     [TestCase(TableColumnType.TEXT, null, "–")]
-    public void ACellIsWordedByTheTypeOfItsColumn(object type, string? cell, string expected) => Assert.That(StoredResultTextsForUser.OfCell((TableColumnType)type, cell, CultureInfo.GetCultureInfo("de-DE")), Is.EqualTo(expected));
+    public void ACellIsWordedByTheTypeOfItsColumn(object type, string? cell, string expected) => Assert.That(StoredResultTextsForUser.OfCell((TableColumnType)type, null, cell, CultureInfo.GetCultureInfo("de-DE")), Is.EqualTo(expected));
+
+    [TestCase("-1234.5", "-1.234,50 €")]
+    [TestCase("damaged", "damaged")]
+    [TestCase(null, "–")]
+    public void AnAmountOfMoneyIsShownWithTheFormatOfItsColumn(string? cell, string expected)
+    {
+        var euro = TableNumberFormat.TryRead("#,##0.00 €", out var format) ? format : throw new AssertionException("The format is unknown.");
+        Assert.That(StoredResultTextsForUser.OfCell(TableColumnType.NUMBER, euro, cell, CultureInfo.GetCultureInfo("de-DE")), Is.EqualTo(expected));
+    }
 
     [Test]
     public void ALongValueIsShortened() => Assert.That(StoredResultTextsForUser.OfValue(new('x', 10_000), CultureInfo.InvariantCulture), Has.Length.LessThan(70));

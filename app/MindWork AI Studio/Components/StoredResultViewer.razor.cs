@@ -116,7 +116,7 @@ public partial class StoredResultViewer : MSGComponentBase
                 return [..numbers.Select(number => new StoredResultColumn(number, header.Kind is CalculationResultKind.VECTOR ? T("Value") : StoredResultTextsForUser.Count(number), TableColumnType.NUMBER))];
 
             var columns = header.TableColumns;
-            return [..numbers.Select(number => new StoredResultColumn(number, StoredResultTextsForUser.OfColumnName(columns[number - 1].Name), columns[number - 1].Type))];
+            return [..numbers.Select(number => new StoredResultColumn(number, StoredResultTextsForUser.OfColumnName(columns[number - 1].Name), columns[number - 1].Type, columns[number - 1].Format))];
         }
     }
 
@@ -124,7 +124,7 @@ public partial class StoredResultViewer : MSGComponentBase
     {
         var index = column.Number - 1;
         if (row.Cells is { } cells)
-            return StoredResultTextsForUser.OfCell(column.Type, cells[index], I18N.I.Culture);
+            return StoredResultTextsForUser.OfCell(column.Type, column.Format, cells[index], I18N.I.Culture);
 
         return StoredResultTextsForUser.OfValue(this.showsExactValues && row.Exact is { } exact ? exact[index] : row.DecimalOrExactAt(index), I18N.I.Culture);
     }

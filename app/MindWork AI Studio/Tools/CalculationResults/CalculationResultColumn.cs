@@ -32,12 +32,21 @@ public sealed record CalculationResultColumn
     public string? TypeName { get; set; }
 
     /// <summary>
+    /// How a spreadsheet and the user see the numbers of the column, e.g., #,##0.00 €, see TableNumberFormat.Text; null when nothing says so.
+    /// </summary>
+    /// <remarks>
+    /// The cells keep all of their digits. Only what TableNumberFormat.TryRead knows is taken from a file, since it may come
+    /// from a chat which somebody imported, and a format which Excel cannot read damages a whole file.
+    /// </remarks>
+    public string? Format { get; set; }
+
+    /// <summary>
     /// Turns a column of a table into the one its file keeps.
     /// </summary>
-    /// <param name="column">The column. Nothing keeps the format of its numbers.</param>
+    /// <param name="column">The column.</param>
     /// <exception cref="InvalidOperationException">The column holds formulas, which is a mistake of the caller.</exception>
     internal static CalculationResultColumn Of(TableColumn column) => TYPES.ContainsKey(column.Type.ToString())
-        ? new() { Name = column.Name, TypeName = NameOf(column.Type) }
+        ? new() { Name = column.Name, TypeName = NameOf(column.Type), Format = column.Format?.Text }
         : throw new InvalidOperationException($"A stored table cannot have a column of the type {column.Type}.");
 
     /// <summary>
@@ -47,7 +56,13 @@ public sealed record CalculationResultColumn
     internal static string NameOf(TableColumnType type) => type.ToString().ToLowerInvariant();
 
     /// <summary>
-    /// The column as every other table has it. One whose type this version of AI Studio does not know holds texts.
+    /// The column as every other table has it. One whose type this version of AI Studio does not know holds texts, and a
+    /// format which it does not know is left out.
     /// </summary>
-    internal TableColumn ToTableColumn() => new(this.Name ?? string.Empty, TYPES.GetValueOrDefault(this.TypeName ?? string.Empty, TableColumnType.TEXT));
+    internal TableColumn ToTableColumn()
+    {
+        var type = TYPES.GetValueOrDefault(this.TypeName ?? string.Empty, TableColumnType.TEXT);
+        var format = type is TableColumnType.NUMBER && TableNumberFormat.TryRead(this.Format ?? string.Empty, out var knownFormat) ? knownFormat : null;
+        return new(this.Name ?? string.Empty, type, format);
+    }
 }

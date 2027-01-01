@@ -77,7 +77,7 @@ internal sealed class StoredResultRows(StoredResultContent content, bool isExact
     private void AddCells(List<TableCell> cells, CalculationResultRow row, int index)
     {
         if (row.Cells is { } cellsOfTable)
-            cells.Add(this.ToCell(this.Columns[index].Type, cellsOfTable[index], keepsAllDigits: false));
+            cells.Add(this.ToCell(this.Columns[index].Type, cellsOfTable[index], keepsAllDigits: false, this.Columns[index].Format));
         else if (isExact)
             cells.Add(this.ToCell(TableColumnType.TEXT, row.Exact?[index], keepsAllDigits: true));
         else
@@ -108,7 +108,8 @@ internal sealed class StoredResultRows(StoredResultContent content, bool isExact
     /// <param name="type">What the column holds.</param>
     /// <param name="value">The value; null when it is missing.</param>
     /// <param name="keepsAllDigits">Whether a number with more digits than Excel keeps becomes a text as well, since it is exact.</param>
-    private TableCell ToCell(TableColumnType type, string? value, bool keepsAllDigits)
+    /// <param name="format">How an Excel file shows the number; null leaves that to the spreadsheet.</param>
+    private TableCell ToCell(TableColumnType type, string? value, bool keepsAllDigits, TableNumberFormat? format = null)
     {
         if (string.IsNullOrEmpty(value))
             return new(type, string.Empty);
@@ -118,7 +119,7 @@ internal sealed class StoredResultRows(StoredResultContent content, bool isExact
 
         var issue = forWorkbook ? WorkbookCells.Check(type, cell) : TableCellIssue.NONE;
         return issue is TableCellIssue.NONE || (issue is TableCellIssue.TOO_MANY_DIGITS && !keepsAllDigits)
-            ? new(type, cell)
+            ? new(type, cell, Format: format)
             : new(TableColumnType.TEXT, cell);
     }
 }
