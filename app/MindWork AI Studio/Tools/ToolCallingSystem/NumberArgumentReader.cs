@@ -19,10 +19,14 @@ internal static class NumberArgumentReader
 {
     private const string AMOUNTS_EXPECTATION = "a list of plain numbers, such as [-10000, 1432.86]";
 
+    private const string AMOUNT_EXPECTATION = "a plain number such as -1432.86";
+
     /// <summary>
     /// The largest power of ten a number may have, above and below 1. Nothing which a tool takes comes near it.
     /// </summary>
     private const int MAX_EXPONENT = 300;
+
+    private static readonly string AMOUNT_LIMITS = string.Create(CultureInfo.InvariantCulture, $"but an amount is at most 10^{MathLimits.MAX_AMOUNT_EXPONENT} and has at most {MathLimits.MAX_AMOUNT_DECIMALS} decimal places.");
 
     private static readonly EDecimal LARGEST_AMOUNT = EDecimal.Create(1, MathLimits.MAX_AMOUNT_EXPONENT);
 
@@ -35,6 +39,25 @@ internal static class NumberArgumentReader
     /// <exception cref="ArgumentException">The argument is missing, no list, or holds anything but numbers within the limits of MathLimits.</exception>
     public static IReadOnlyList<EDecimal> ReadRequiredAmounts(JsonElement arguments, string argument) =>
         [..ToolArgumentReader.ReadRequiredValues(arguments, argument, AMOUNTS_EXPECTATION).Select((value, index) => ReadAmount(value, argument, index))];
+
+    /// <summary>
+    /// Reads an amount of money which the model may leave out.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="argument">The name of the argument.</param>
+    /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
+    /// <returns>The amount with all of its digits, or null when the model left the argument out.</returns>
+    /// <exception cref="ArgumentException">The argument is anything but a number within the limits of MathLimits.</exception>
+    public static EDecimal? ReadOptionalAmount(JsonElement arguments, string argument, string whenLeftOut)
+    {
+        if (!ToolArgumentReader.TryGetArgument(arguments, argument, out var value))
+            return null;
+
+        if (!TryReadNumber(value, out var number))
+            throw new ArgumentException($"Argument '{argument}' must be {AMOUNT_EXPECTATION}, but was {ToolArgumentReader.Echo(value)}. Leave it out {whenLeftOut}.");
+
+        return IsWithinLimits(number) ? number : throw new ArgumentException($"Argument '{argument}' was {ToolArgumentReader.Echo(value)}, {AMOUNT_LIMITS}");
+    }
 
     /// <summary>
     /// Reads a list of whole numbers from 1 on which the model may leave out, such as how often something happens.
@@ -51,13 +74,12 @@ internal static class NumberArgumentReader
     private static EDecimal ReadAmount(JsonElement value, string argument, int index)
     {
         if (!TryReadNumber(value, out var number))
-            throw new ArgumentException($"Every value of argument '{argument}' must be a plain number such as -1432.86, but value {index + 1} was {ToolArgumentReader.Echo(value)}.");
+            throw new ArgumentException($"Every value of argument '{argument}' must be {AMOUNT_EXPECTATION}, but value {index + 1} was {ToolArgumentReader.Echo(value)}.");
 
-        if (number.Exponent.CompareTo(-MathLimits.MAX_AMOUNT_DECIMALS) < 0 || number.Abs().CompareTo(LARGEST_AMOUNT) > 0)
-            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Value {index + 1} of argument '{argument}' was {ToolArgumentReader.Echo(value)}, but an amount is at most 10^{MathLimits.MAX_AMOUNT_EXPONENT} and has at most {MathLimits.MAX_AMOUNT_DECIMALS} decimal places."));
-
-        return number;
+        return IsWithinLimits(number) ? number : throw new ArgumentException($"Value {index + 1} of argument '{argument}' was {ToolArgumentReader.Echo(value)}, {AMOUNT_LIMITS}");
     }
+
+    private static bool IsWithinLimits(EDecimal amount) => amount.Exponent.CompareTo(-MathLimits.MAX_AMOUNT_DECIMALS) >= 0 && amount.Abs().CompareTo(LARGEST_AMOUNT) <= 0;
 
     private static int ReadCount(JsonElement value, string argument, int index, int maximum) => TryReadNumber(value, out var number) && number.IsInteger() && number.Sign > 0 && number.CompareTo(maximum) <= 0
         ? number.ToInt32Checked()

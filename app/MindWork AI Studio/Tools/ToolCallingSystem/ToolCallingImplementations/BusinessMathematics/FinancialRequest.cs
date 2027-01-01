@@ -10,6 +10,11 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMa
 internal sealed record FinancialRequest(FinancialOperation Operation, PaymentSeries Payments)
 {
     /// <summary>
+    /// The equal payments which the model named instead of a list, or null. The payments say the same.
+    /// </summary>
+    public EqualPayments? EqualPayments { get; init; }
+
+    /// <summary>
     /// How the days between two dates become years; null for payments without dates.
     /// </summary>
     public DayCountConvention? DayCount { get; init; }

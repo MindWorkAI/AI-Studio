@@ -162,6 +162,50 @@ public sealed class FinancialMathematicsToolTests
         }
     }
 
+    /// <remarks>
+    /// The example of https://support.microsoft.com/en-us/office/rate-function-9f665657-4a7e-4bb7-a030-83fc59e748ce, and those of
+    /// https://support.microsoft.com/en-us/office/pmt-function-0214da64-9a63-4996-bc20-214433fa6441 and
+    /// https://support.microsoft.com/en-us/excel/functions/fv-function, whose results lead back to the rates they started from.
+    /// </remarks>
+    [TestCase(""" "number_of_payments":48,"payment":-200,"present_value":8000,"payment_timing":"end_of_period" """, "9.24", TestName = "RATE of a loan")]
+    [TestCase(""" "number_of_payments":10,"payment":-1037.03,"present_value":10000,"payment_timing":"end_of_period" """, "8.00", TestName = "PMT at the end of each period")]
+    [TestCase(""" "number_of_payments":10,"payment":-1030.16,"present_value":10000,"payment_timing":"beginning_of_period" """, "8.00", TestName = "PMT at the beginning of each period")]
+    [TestCase(""" "number_of_payments":216,"payment":-129.08,"future_value":50000,"payment_timing":"end_of_period" """, "6.00", TestName = "PMT of a savings plan")]
+    [TestCase(""" "number_of_payments":10,"payment":-200,"present_value":-500,"future_value":2581.40,"payment_timing":"beginning_of_period" """, "6.00", TestName = "FV of a savings plan")]
+    [TestCase(""" "number_of_payments":12,"payment":-1000,"present_value":0,"future_value":12682.50,"payment_timing":"end_of_period" """, "12.00", TestName = "FV without an amount at the start")]
+    public async Task TheInterestRateOfEqualPaymentsIsThatOfTheReference(string payments, string expectedPercent)
+    {
+        var result = await RunAsync($$"""{"operation":"interest_rate","cash_flows":[],"periods_per_year":12,{{payments}}}""");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Rounded(result["rates"]!.AsArray().Single()!.AsObject(), "nominal_annual_rate_percent", 2), Is.EqualTo(expectedPercent));
+            Assert.That(result["complete"]!.GetValue<bool>(), Is.True);
+            Assert.That(Text(result, "verification"), Is.EqualTo("passed"));
+        }
+    }
+
+    [Test]
+    public async Task AnInterestRateRepeatsThePayments()
+    {
+        var result = await RunAsync("""{"operation":"interest_rate","number_of_payments":1,"payment":-110,"present_value":100,"payment_timing":"end_of_period"}""");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Select(property => property.Key), Is.EqualTo(new[] { "operation", "number_of_payments", "payment", "present_value", "future_value", "payment_timing", "rates", "rates_count_per", "complete", "formula", "assumptions", "verification" }));
+            Assert.That(Text(result, "future_value"), Is.EqualTo("0"));
+            Assert.That(Text(result["rates"]!.AsArray().Single()!.AsObject(), "exact"), Is.EqualTo("1/10"));
+            Assert.That(Texts(result, "assumptions"), Is.EqualTo(new[] { "Each payment is due at the end of its period.", "The present value is due at the start, and the future value at the end of the last period." }));
+        }
+    }
+
+    [Test]
+    public async Task EqualPaymentsAreTheSameAsTheirList()
+    {
+        var equal = await RunAsync("""{"operation":"interest_rate","number_of_payments":3,"payment":-20,"present_value":100,"future_value":-50,"payment_timing":"beginning_of_period"}""");
+        var list = await RunAsync("""{"operation":"internal_rate_of_return","cash_flows":[80,-20,-20,-50]}""");
+
+        Assert.That(equal["rates"]!.ToJsonString(), Is.EqualTo(list["rates"]!.ToJsonString()));
+    }
+
     [Test]
     public async Task RepeatedCashFlowsWithDatesFollowTheirRhythm()
     {
@@ -208,6 +252,11 @@ public sealed class FinancialMathematicsToolTests
     [TestCase("""{"operation":"net_present_value","cash_flows":[-100,110],"discount_rate":-1}""", "Argument 'discount_rate' was -1, but a rate has to be above -1, i.e., above -100%.")]
     [TestCase("""{"operation":"net_present_value","cash_flows":[-100,110],"discount_rate":"3.5%"}""", "Argument 'discount_rate' was \"3.5%\", but a rate is written as a fraction without a percent sign: 3.5% is 0.035.")]
     [TestCase("""{"operation":"net_present_value","cash_flows":[-100,110],"discount_rate":["0.05"]}""", "Argument 'discount_rate' must be a number or a formula for one, such as \"0.05\" or \"0.06/12\", but was [\"0.05\"]. Leave it out for any operation but net_present_value.")]
+    [TestCase("""{"operation":"interest_rate","cash_flows":[],"number_of_payments":48,"payment":200,"present_value":8000,"payment_timing":"end_of_period"}""", "The arguments 'payment', 'present_value', and 'future_value' have no negative amount. Money received is positive and money paid negative, and an interest rate needs both, such as a present_value of 8000 and a payment of -200 for a loan.")]
+    [TestCase("""{"operation":"interest_rate","cash_flows":[],"number_of_payments":48,"payment":-200,"present_value":8000}""", "Argument 'payment_timing' is required for the operation 'interest_rate': it says whether each payment is due at the end of its period, as for nearly every loan, or at its beginning, and the rate depends on it.")]
+    [TestCase("""{"operation":"interest_rate","cash_flows":[],"payment":-200,"present_value":8000,"payment_timing":"end_of_period"}""", "Argument 'number_of_payments' is required for the operation 'interest_rate': it says how many equal payments there are.")]
+    [TestCase("""{"operation":"interest_rate","cash_flows":[8000,-200],"number_of_payments":48,"payment":-200,"present_value":8000,"payment_timing":"end_of_period"}""", "Argument 'cash_flows' is not used by the operation 'interest_rate'. Leave it out.")]
+    [TestCase("""{"operation":"internal_rate_of_return","cash_flows":[8000,-9000],"present_value":8000}""", "Argument 'present_value' is not used by the operation 'internal_rate_of_return'. Leave it out.")]
     public async Task WhatDoesNotFitTogetherIsRefused(string argumentsJson, string expected)
     {
         Assert.That(await RefusalBeforehandAndInTheRun<ArgumentException>(TOOL, argumentsJson, Context()), Is.EqualTo(expected));

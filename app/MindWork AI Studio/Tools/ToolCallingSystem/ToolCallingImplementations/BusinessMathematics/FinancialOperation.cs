@@ -14,4 +14,9 @@ public enum FinancialOperation
     /// Every rate at which cash flows are worth nothing.
     /// </summary>
     INTERNAL_RATE_OF_RETURN,
+
+    /// <summary>
+    /// The interest rate of equal payments, such as those of a loan.
+    /// </summary>
+    INTEREST_RATE,
 }

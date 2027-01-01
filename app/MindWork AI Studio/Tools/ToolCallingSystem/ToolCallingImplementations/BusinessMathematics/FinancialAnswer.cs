@@ -23,6 +23,17 @@ internal static class FinancialAnswer
     /// <returns>The beginning of the result.</returns>
     public static JsonObject Describe(FinancialRequest request)
     {
+        if (request.EqualPayments is { } payments)
+            return new()
+            {
+                ["operation"] = FinancialArguments.NameOf(request.Operation),
+                ["number_of_payments"] = payments.Count,
+                ["payment"] = MathFormatting.FormatDecimal(payments.Payment, DIGITS_OF_SUM),
+                ["present_value"] = MathFormatting.FormatDecimal(payments.PresentValue, DIGITS_OF_SUM),
+                ["future_value"] = MathFormatting.FormatDecimal(payments.FutureValue, DIGITS_OF_SUM),
+                ["payment_timing"] = payments.Timing.Name,
+            };
+
         var result = new JsonObject
         {
             ["operation"] = FinancialArguments.NameOf(request.Operation),

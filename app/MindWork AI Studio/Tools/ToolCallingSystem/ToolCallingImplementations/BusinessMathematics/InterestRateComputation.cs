@@ -10,11 +10,12 @@ using PeterO.Numbers;
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 
 /// <summary>
-/// Finds every rate above -100% at which cash flows are worth nothing.
+/// Finds every rate above -100% at which payments are worth nothing in total: the internal rate of return of cash flows, or the
+/// interest rate of equal payments, which is the same.
 /// </summary>
 /// <param name="request">The computation.</param>
 /// <param name="token">The cancellation token of the computation.</param>
-internal sealed class InternalRateOfReturnComputation(FinancialRequest request, CancellationToken token)
+internal sealed class InterestRateComputation(FinancialRequest request, CancellationToken token)
 {
     /// <summary>
     /// The most rates the result lists. Real investments have one, and rarely two or three.
@@ -35,6 +36,8 @@ internal sealed class InternalRateOfReturnComputation(FinancialRequest request, 
 
     private readonly IReadOnlyList<CashFlow> flows = request.ToCashFlows();
 
+    private readonly string nameOfRate = request.Operation is FinancialOperation.INTEREST_RATE ? "interest rate" : "internal rate of return";
+
     /// <summary>
     /// Finds the rates and checks them.
     /// </summary>
@@ -44,7 +47,7 @@ internal sealed class InternalRateOfReturnComputation(FinancialRequest request, 
     {
         var signs = this.FindSigns();
         if (signs.Count is 0)
-            throw new MathComputationException("The cash flows cancel each other out at every point in time, so they are worth 0 at every rate, and none of them is the internal rate of return.");
+            throw new MathComputationException($"The cash flows cancel each other out at every point in time, so they are worth 0 at every rate, and none of them is the {this.nameOfRate}.");
 
         var found = new InterestRateSearch(token).Find(this.flows);
         var shown = found.Rates.Take(MAX_RATES_SHOWN).ToList();
@@ -55,9 +58,7 @@ internal sealed class InternalRateOfReturnComputation(FinancialRequest request, 
         result["rates_count_per"] = hasDates ? "year" : "period";
         result["complete"] = found is { IsComplete: true, Doubts.Count: 0 } && shown.Count == found.Rates.Count;
         result["formula"] = FormulaWriter.WriteReference(hasDates ? InvestmentFormulas.NET_PRESENT_VALUE_OF_DATES : InvestmentFormulas.INTERNAL_RATE_OF_RETURN);
-        result["assumptions"] = FinancialAnswer.Write(hasDates
-            ? ["Each rate is an effective rate per year."]
-            : ["The first cash flow is due at the start, and each further one is due one period after the one before."]);
+        result["assumptions"] = FinancialAnswer.Write(this.FindAssumptions());
 
         result["verification"] = this.Verify(shown).ResultName;
         string[] issues = [..this.FindIssues(found, signs)];
@@ -65,6 +66,17 @@ internal sealed class InternalRateOfReturnComputation(FinancialRequest request, 
             result["issues"] = FinancialAnswer.Write(issues);
 
         return result;
+    }
+
+    private IEnumerable<string> FindAssumptions()
+    {
+        if (request.EqualPayments is { } payments)
+        {
+            yield return $"Each payment is due at the {(payments.Timing is PaymentTiming.BEGINNING_OF_PERIOD ? "beginning" : "end")} of its period.";
+            yield return "The present value is due at the start, and the future value at the end of the last period.";
+        }
+        else
+            yield return request.Payments.FirstDate is null ? "The first cash flow is due at the start, and each further one is due one period after the one before." : "Each rate is an effective rate per year.";
     }
 
     /// <summary>
@@ -104,7 +116,7 @@ internal sealed class InternalRateOfReturnComputation(FinancialRequest request, 
         var changes = signs.Zip(signs.Skip(1)).Count(pair => pair.First != pair.Second);
         var isComplete = found is { IsComplete: true, Doubts.Count: 0 };
         if (found.Rates.Count is 0 && isComplete)
-            yield return $"There is no internal rate of return: at every rate above -100%, the cash flows are worth {(new PresentValue(this.flows, token).At(EDecimal.Zero).Sign > 0 ? "more" : "less")} than 0.";
+            yield return $"There is no {this.nameOfRate}: at every rate above -100%, the cash flows are worth {(new PresentValue(this.flows, token).At(EDecimal.Zero).Sign > 0 ? "more" : "less")} than 0.";
 
         if (found.Rates.Count > 1)
             yield return string.Create(CultureInfo.InvariantCulture, $"The cash flows change their sign {changes} times, and {found.Rates.Count} rates solve the equation. None of them alone tells whether the cash flows are worth it; their net present value at the rate which somebody asks for does.");

@@ -35,6 +35,18 @@ public sealed class NumberArgumentReaderTests
         Assert.That(() => NumberArgumentReader.ReadRequiredAmounts(Arguments(json), "amounts"), Throws.ArgumentException.With.Message.EqualTo(expectedMessage));
 
     [TestCase("""{}""", null)]
+    [TestCase("""{"amount":null}""", null)]
+    [TestCase("""{"amount":-1432.860}""", "-1432.86")]
+    [TestCase("""{"amount":"0"}""", "0")]
+    public void AnAmountMayBeLeftOut(string json, string? expected) => Assert.That(NumberArgumentReader.ReadOptionalAmount(Arguments(json), "amount", WHEN_LEFT_OUT)?.ToString(), Is.EqualTo(expected));
+
+    [TestCase("""{"amount":"5%"}""", "Argument 'amount' must be a plain number such as -1432.86, but was \"5%\". Leave it out when nothing repeats.")]
+    [TestCase("""{"amount":[5]}""", "Argument 'amount' must be a plain number such as -1432.86, but was [5]. Leave it out when nothing repeats.")]
+    [TestCase("""{"amount":1e16}""", "Argument 'amount' was 1e16, but an amount is at most 10^15 and has at most 30 decimal places.")]
+    public void AnythingElseIsNoSingleAmount(string json, string expectedMessage) =>
+        Assert.That(() => NumberArgumentReader.ReadOptionalAmount(Arguments(json), "amount", WHEN_LEFT_OUT), Throws.ArgumentException.With.Message.EqualTo(expectedMessage));
+
+    [TestCase("""{}""", null)]
     [TestCase("""{"counts":null}""", null)]
     [TestCase("""{"counts":[]}""", new int[0])]
     [TestCase("""{"counts":[1, 240, "12", 2.0]}""", new[] { 1, 240, 12, 2 })]
