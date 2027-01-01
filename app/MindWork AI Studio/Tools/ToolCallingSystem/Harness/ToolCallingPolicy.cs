@@ -38,4 +38,14 @@ public sealed record ToolCallingPolicy
     /// For a caller who wants something else than an answer to the user then, such as a note on how far the work got.
     /// </remarks>
     public string? LimitInstruction { get; init; }
+
+    /// <summary>
+    /// Asks the caller before each request to the model, or null when nobody has to be asked.
+    /// </summary>
+    /// <remarks>
+    /// Each attempt at a round is a request of its own. The caller may take its time, e.g., while the user paused the run:
+    /// nothing is measured yet, and a stop ends the wait through the token. An exception leaves the loop as it is, except
+    /// for the one of a stop, which ends the run as quietly as every stop.
+    /// </remarks>
+    public Func<ToolCallingRequestStart, CancellationToken, Task<ToolCallingRequestDecision>>? BeforeRequestAsync { get; init; }
 }

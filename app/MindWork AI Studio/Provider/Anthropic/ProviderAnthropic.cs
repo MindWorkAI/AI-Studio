@@ -141,7 +141,7 @@ public sealed class ProviderAnthropic() : BaseProvider(LLMProviders.ANTHROPIC, n
                 }, chatThread.RuntimeSelectedToolIds, chatThread.MayRunTools(settingsManager), token);
 
         var systemPrompt = chatThread.PrepareSystemPrompt(settingsManager, offer.ToolsAtStart.Select(x => x.Definition));
-        if (toolExecutor is not null && !offer.IsEmpty)
+        if (toolExecutor is not null && chatThread.NeedsToolCallingLoop(offer))
         {
             var adapter = new AnthropicToolCallingAdapter(chatModel, providerSettings.GetModelProfile(), [..messages], systemPrompt, maxTokens, apiParameters, offer,
                 (requestDto, streamEnd, requestToken) => this.StreamMessagesRequest(requestDto, requestedSecret, streamEnd, requestToken), STRICT_TOOL_REFUSALS, LOGGER);

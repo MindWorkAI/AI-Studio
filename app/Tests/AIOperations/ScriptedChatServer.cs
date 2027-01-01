@@ -25,6 +25,7 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
     private const string MODEL_ID = "test-model";
 
     private readonly ConcurrentQueue<IResult> answers = new();
+    private readonly ConcurrentQueue<string> requestBodies = new();
     private readonly WebApplication app;
     private int requestCount;
 
@@ -36,8 +37,10 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
 
         this.app = builder.Build();
         this.app.MapGet("/v1/models", () => Results.Text(JsonSerializer.Serialize(new { @object = "list", data = new[] { new { id = MODEL_ID, @object = "model" } } }), "application/json"));
-        this.app.MapPost("/v1/chat/completions", () =>
+        this.app.MapPost("/v1/chat/completions", async (HttpRequest request) =>
         {
+            using var body = new StreamReader(request.Body);
+            this.requestBodies.Enqueue(await body.ReadToEndAsync());
             Interlocked.Increment(ref this.requestCount);
             return this.answers.TryDequeue(out var answer) ? answer : Results.NotFound();
         });
@@ -52,6 +55,11 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
     /// How many chat requests arrived.
     /// </summary>
     public int RequestCount => Volatile.Read(ref this.requestCount);
+
+    /// <summary>
+    /// What the chat requests said, in the order they arrived.
+    /// </summary>
+    public IReadOnlyList<string> RequestBodies => [..this.requestBodies];
 
     public static async Task<ScriptedChatServer> StartAsync()
     {

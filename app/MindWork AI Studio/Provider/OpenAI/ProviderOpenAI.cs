@@ -200,7 +200,7 @@ public sealed class ProviderOpenAI() : BaseProvider(LLMProviders.OPEN_AI, new Ur
         var baseInput = new List<object> { systemPrompt };
         baseInput.AddRange(messages);
 
-        if (usingResponsesAPI && toolExecutor is not null && !offer.IsEmpty)
+        if (usingResponsesAPI && toolExecutor is not null && chatThread.NeedsToolCallingLoop(offer))
         {
             var adapter = new ResponsesToolCallingAdapter(
                 chatModel,

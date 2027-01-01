@@ -521,6 +521,16 @@ public sealed record ChatThread
     /// Whether this thread may run tools at all.
     /// </summary>
     public bool MayRunTools(SettingsManager settingsManager) => this.RuntimeToolsAreAssistantManaged || settingsManager.IsToolSelectionVisible(this.RuntimeComponent);
+
+    /// <summary>
+    /// Whether a request of this thread goes through the tool calling loop instead of straight to the provider.
+    /// </summary>
+    /// <remarks>
+    /// A caller which brings rules of its own relies on them also when the model has no tools, e.g., to be asked before
+    /// each request, and only the loop knows them.
+    /// </remarks>
+    /// <param name="offer">The tools the model may call.</param>
+    public bool NeedsToolCallingLoop(ToolOffer offer) => !offer.IsEmpty || this.RuntimeToolCallingPolicy is not null;
     
     /// <summary>
     /// Prepares the system prompt for the chat thread, and remembers what it was built from.

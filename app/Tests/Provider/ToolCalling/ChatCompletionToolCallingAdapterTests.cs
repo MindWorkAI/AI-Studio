@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Provider.OpenAI;
+using AIStudio.Tests.Serialization;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 
@@ -387,7 +388,7 @@ public sealed class ChatCompletionToolCallingAdapterTests
             (_, _, tools) => Task.FromResult(new ChatCompletionAPIRequest("model-a", [], true) { Tools = tools }),
             new TextMessage("You are a helpful assistant.", "system"),
             new Dictionary<string, object>(),
-            ToolOffer.EMPTY,
+            ToolOffer.Direct([new(JsonSampleRequests.Tool(), null!)]),
             false,
             mayAskForSequentialToolCalls,
             (request, streamEnd, token) =>

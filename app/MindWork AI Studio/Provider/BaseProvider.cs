@@ -1659,7 +1659,7 @@ public abstract class BaseProvider : IProvider, ISecretId
                 Content = chatThread.PrepareSystemPrompt(settingsManager, offer.ToolsAtStart.Select(x => x.Definition)),
             };
 
-            if (!offer.IsEmpty)
+            if (chatThread.NeedsToolCallingLoop(offer))
             {
                 var adapter = new ChatCompletionToolCallingAdapter<TRequest>(requestFactory, systemPrompt, apiParameters, offer, enforcesStrictToolSchemas, mayAskForSequentialToolCalls,
                     (requestDto, streamEnd, requestToken) => this.StreamChatCompletionRequest(requestDto, providerName, requestPath, requestedSecret, requestHeadersAction, streamEnd, requestToken),

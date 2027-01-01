@@ -54,7 +54,8 @@ public sealed class ChatCompletionToolCallingAdapter<TRequest>(
                 Content = $"{systemPrompt.Content}\n\n{finalResponseInstruction}",
             };
 
-        ChatCompletionAPIRequest requestDtoBase = await requestFactory(requestSystemPrompt, apiParameters, mayCallTools ? this.offeredTools : null);
+        // No list rather than an empty one, which some providers reject:
+        ChatCompletionAPIRequest requestDtoBase = await requestFactory(requestSystemPrompt, apiParameters, mayCallTools && this.offeredTools.Count > 0 ? this.offeredTools : null);
         var requestDto = requestDtoBase with
         {
             Messages = [..requestDtoBase.Messages, ..this.internalMessages],

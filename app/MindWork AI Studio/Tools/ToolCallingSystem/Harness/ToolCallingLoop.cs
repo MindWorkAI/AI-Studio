@@ -52,6 +52,7 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         var toolPassages = new List<SourcePassage>();
         var hasStreamedTextBefore = false;
         var isFirstRound = true;
+        var roundNumber = 0;
         var discardedAttempts = 0;
         var loadingCalls = new ToolLoadingCalls(context, logger);
 
@@ -69,6 +70,32 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
             // tools left and is asked for its best answer from what it already has.
             //
             var finalResponseInstruction = ToolSelectionRules.GetToolCallsUnavailableInstruction(policy, toolCallCount, toolResultCharacterCount);
+
+            // A second attempt is still the same round:
+            if (discardedAttempts is 0)
+                roundNumber++;
+
+            //
+            // The caller has the last word on every request, see ToolCallingPolicy.BeforeRequestAsync.
+            // When it ends the run, or the user stops while it takes its time, the answer keeps what
+            // was written so far, and with it what the tools contributed. Neither is an error, and
+            // neither asks for a notice in place of an answer.
+            //
+            if (policy.BeforeRequestAsync is { } beforeRequestAsync)
+            {
+                var decision = await AskCallerAsync(beforeRequestAsync, new(roundNumber, discardedAttempts + 1, toolCallCount, toolResultCharacterCount, finalResponseInstruction is not null), token);
+                if (decision.EndsRun || token.IsCancellationRequested)
+                {
+                    await context.ResetToolRuntimeStatusAsync();
+                    if (toolSources.Count > 0 || toolPassages.Count > 0)
+                        yield return WithWhatTheToolsContributed(string.Empty);
+
+                    yield break;
+                }
+
+                finalResponseInstruction = decision.LastRoundInstruction ?? finalResponseInstruction;
+            }
+
             var finalResponseRequired = finalResponseInstruction is not null;
 
             ToolCallingRound? round = null;
@@ -508,6 +535,22 @@ public sealed class ToolCallingLoop(ILogger<ToolCallingLoop> logger) : IToolCall
         // the two apart without reading the text:
         //
         ContentStreamChunk WithoutAnswer(string notice) => WithWhatTheToolsContributed(notice) with { EndsWithoutAnswer = true };
+    }
+
+    /// <summary>
+    /// Asks the caller what happens with the next request, see ToolCallingPolicy.BeforeRequestAsync.
+    /// </summary>
+    /// <returns>The decision of the caller, or STOP when the user stopped while it took its time.</returns>
+    private static async Task<ToolCallingRequestDecision> AskCallerAsync(Func<ToolCallingRequestStart, CancellationToken, Task<ToolCallingRequestDecision>> beforeRequestAsync, ToolCallingRequestStart start, CancellationToken token)
+    {
+        try
+        {
+            return await beforeRequestAsync(start, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return ToolCallingRequestDecision.STOP;
+        }
     }
 
     /// <summary>
