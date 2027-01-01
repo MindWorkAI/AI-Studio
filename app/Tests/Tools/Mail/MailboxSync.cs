@@ -177,6 +177,16 @@ internal sealed class MailboxSync : IAsyncDisposable
         this.Indexer.ChangeAsync(this.Store.Client, MAILBOX_ID, () => this.Configured, waitLimit ?? Timeout.InfiniteTimeSpan, this.Pauses, this.SignInForLeaseAsync, changeAsync, stopToken);
 
     /// <summary>
+    /// Changes what all mailboxes of the account have in common, while nobody else works with any of them.
+    /// </summary>
+    /// <param name="changeAsync">The work.</param>
+    /// <param name="waitLimit">How long to wait for the mailboxes and the end of a pause, or null to wait until it is the turn of the work.</param>
+    /// <param name="stopToken">Tells that the user stopped the change.</param>
+    /// <param name="otherMailbox">The settings of the mailbox whose connection does the work, or null for the first one.</param>
+    public Task<MailboxLeaseResult<T>> ChangeAccountAsync<T>(Func<MailboxChangeLease, Task<T>> changeAsync, TimeSpan? waitLimit = null, CancellationToken stopToken = default, DataSourceMailbox? otherMailbox = null) =>
+        this.Indexer.ChangeAccountAsync(this.Store.Client, otherMailbox?.Id ?? MAILBOX_ID, () => otherMailbox ?? this.Configured, waitLimit ?? Timeout.InfiniteTimeSpan, this.Pauses, this.SignInForLeaseAsync, changeAsync, stopToken);
+
+    /// <summary>
     /// Does what the timer does for every tracked mailbox at the interval.
     /// </summary>
     public Task AskForARoundAsync() => this.Indexer.RequestSyncIfNeededAsync(MAILBOX_ID, DataSourceEmbeddingRefreshMode.INTERVAL_CHECK, this.RequestRunAsync);

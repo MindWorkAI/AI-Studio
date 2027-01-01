@@ -143,6 +143,13 @@ internal static class MailboxChangeTexts
         MailboxChangeStatus.DELETION_FOLDER_MISSING => TB("The folder for deleted mails no longer exists on the mail server. The settings of the mailbox can name another one."),
         MailboxChangeStatus.DELETION_FOLDER_UNSUITABLE => TB("The folder for deleted mails cannot take them, e.g., because AI Studio indexes it. The settings of the mailbox can name another one."),
         MailboxChangeStatus.SERVER_REFUSED => TB("The mail server reported an error, e.g., because the mailbox is full."),
+        MailboxChangeStatus.FOLDER_NAME_INVALID => TB("The mail server does not allow this name for a folder, e.g., because it contains the character which separates the folders of a path."),
+        MailboxChangeStatus.FOLDER_NAME_TAKEN => TB("There is already a folder with this name in the same place."),
+        MailboxChangeStatus.FOLDER_NAME_RESERVED => TB("This name is reserved, since the settings of a mailbox rely on a folder with this name, e.g., for the mails which the AI deletes."),
+        MailboxChangeStatus.FOLDER_NOT_AVAILABLE => TB("The folder no longer exists on the mail server, or AI Studio may not change anything there."),
+        MailboxChangeStatus.FOLDER_KEEPS_NAME => TB("This folder keeps its name, since the mail server or the settings of a mailbox rely on it or on a folder inside it. Examples are the inbox, the folder for sent mails, and the trash."),
+        MailboxChangeStatus.FOLDER_REFUSED => TB("The mail server did not change the folders, e.g., because the user may not do so in this place."),
+        MailboxChangeStatus.FOLDER_UNCERTAIN => TB("The connection to the mail server broke, so it is unclear whether the mail server changed the folder."),
         _ => TB("The mailbox or its index cannot be reached right now."),
     };
 

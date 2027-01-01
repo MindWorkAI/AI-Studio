@@ -48,6 +48,24 @@ public interface IMailboxAccess
     public Task<MailboxLeaseResult<T>> ChangeMailboxAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken);
 
     /// <summary>
+    /// Changes what all mailboxes of an account have in common, such as the name of a folder, once nobody works with any of them.
+    /// </summary>
+    /// <remarks>
+    /// The same as ChangeMailboxAsync, except that the other mailboxes of the account are not synced meanwhile
+    /// either. So let their indexes follow as well, cf. MailAccount.OtherMailboxIds: a sync which read one in
+    /// between would find a folder gone and another one new.<br/><br/>
+    /// It keeps several mailboxes waiting, so use it only where that is needed.
+    /// </remarks>
+    /// <param name="mailboxId">The id of the mailbox whose connection does the work.</param>
+    /// <param name="waitLimit">How long to wait at most until it is the turn of the work, or Timeout.InfiniteTimeSpan.</param>
+    /// <param name="changeAsync">The work, cf. ChangeMailboxAsync.</param>
+    /// <param name="stopToken">Tells that the user stopped the change, cf. ChangeMailboxAsync.</param>
+    /// <typeparam name="T">What the work returns.</typeparam>
+    /// <returns>What came of it. Whether the work is done tells the status.</returns>
+    /// <exception cref="OperationCanceledException">The user stopped the change before it was the turn of the work.</exception>
+    public Task<MailboxLeaseResult<T>> ChangeAccountAsync<T>(string mailboxId, TimeSpan waitLimit, Func<MailboxChangeLease, Task<T>> changeAsync, CancellationToken stopToken);
+
+    /// <summary>
     /// When the index of a mailbox last held everything the server had.
     /// </summary>
     /// <param name="mailboxId">The id of the mailbox.</param>

@@ -332,6 +332,11 @@ public sealed partial class ImapMailboxConnector : IAsyncDisposable
     }
 
     /// <summary>
+    /// The full name of the folder in which CreateFolderAsync creates the folders of the top level. Empty, unless the server keeps all folders of a user inside another one, mostly the inbox.
+    /// </summary>
+    public string TopLevelFolderPath => this.client.GetFolder(this.client.PersonalNamespaces[0]).FullName;
+
+    /// <summary>
     /// Creates a folder for mails, and subscribes to it.
     /// </summary>
     /// <remarks>

@@ -27,7 +27,7 @@ public sealed partial class MailboxChangeService
     /// <remarks>
     /// A sync gives the connection back after five minutes at the latest.
     /// </remarks>
-    private static readonly TimeSpan WAIT_LIMIT = TimeSpan.FromMinutes(6);
+    internal static readonly TimeSpan WAIT_LIMIT = TimeSpan.FromMinutes(6);
 
     private readonly IMailboxAccess mailboxAccess;
     private readonly Func<CancellationToken, Task<IndexStoreClient>> getIndexStore;
@@ -201,19 +201,8 @@ public sealed partial class MailboxChangeService
                     continue;
 
                 default:
-                    return ToChangeStatus(leaseStatus);
+                    return leaseStatus.ToChangeStatus();
             }
         }
     }
-
-    private static MailboxChangeStatus ToChangeStatus(MailboxLeaseStatus status) => status switch
-    {
-        MailboxLeaseStatus.BUSY => MailboxChangeStatus.BUSY,
-        MailboxLeaseStatus.SERVER_NOT_ALLOWED => MailboxChangeStatus.SERVER_NOT_ALLOWED,
-        MailboxLeaseStatus.SIGN_IN_REFUSED => MailboxChangeStatus.SIGN_IN_REFUSED,
-        MailboxLeaseStatus.PASSWORD_UNREADABLE => MailboxChangeStatus.PASSWORD_UNREADABLE,
-        MailboxLeaseStatus.CONNECTION_FAILED or MailboxLeaseStatus.TIMED_OUT => MailboxChangeStatus.CONNECTION_FAILED,
-
-        _ => MailboxChangeStatus.NOT_AVAILABLE,
-    };
 }

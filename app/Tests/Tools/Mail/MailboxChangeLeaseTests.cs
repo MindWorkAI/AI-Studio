@@ -141,6 +141,105 @@ public sealed class MailboxChangeLeaseTests
         }
     }
 
+    /// <remarks>
+    /// The other mailbox has an index of its own, which the same change concerns. Were it synced meanwhile, the run
+    /// would find a folder gone.
+    /// </remarks>
+    [Test]
+    public async Task AChangeOfTheAccountKeepsTheOtherMailboxesWaiting()
+    {
+        await using var mailbox = await ChangeableMailbox.CreateAsync();
+        await mailbox.SyncAsync();
+        await mailbox.AddOtherMailboxAsync();
+        var run = Task.CompletedTask;
+        var result = await mailbox.Sync.ChangeAccountAsync(async lease =>
+        {
+            run = mailbox.SyncOtherMailboxAsync();
+            await Task.Delay(50);
+            return !run.IsCompleted && lease.Account.OtherMailboxIds.SequenceEqual([ChangeableMailbox.OTHER_MAILBOX_ID]);
+        });
+
+        await run;
+        Assert.That(result, Is.EqualTo(new MailboxLeaseResult<bool>(MailboxLeaseStatus.DONE, true)));
+    }
+
+    /// <remarks>
+    /// Each of them needs the connection of the other mailbox. Without an order, each would hold its own and wait forever.
+    /// </remarks>
+    [Test]
+    public async Task TwoChangesOfAnAccountComeOneAfterTheOther()
+    {
+        await using var mailbox = await ChangeableMailbox.CreateAsync();
+        await mailbox.AddOtherMailboxAsync();
+        var otherMailbox = mailbox.Sync.Settings.ConfigurationData.Mailboxes.Single();
+        mailbox.Sync.Settings.ConfigurationData.Mailboxes.Add(mailbox.Sync.Configured!.Value);
+        var otherChange = Task.FromResult(new MailboxLeaseResult<bool>(MailboxLeaseStatus.BUSY));
+        var change = await mailbox.Sync.ChangeAccountAsync(async _ =>
+        {
+            otherChange = mailbox.Sync.ChangeAccountAsync(lease => Task.FromResult(lease.Account.OtherMailboxIds.SequenceEqual([MailboxSync.MAILBOX_ID])), otherMailbox: otherMailbox);
+            await Task.Delay(50);
+            return !otherChange.IsCompleted;
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(change, Is.EqualTo(new MailboxLeaseResult<bool>(MailboxLeaseStatus.DONE, true)));
+            Assert.That(await otherChange.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(new MailboxLeaseResult<bool>(MailboxLeaseStatus.DONE, true)));
+        }
+    }
+
+    /// <remarks>
+    /// The change holds its own mailbox already and waits for the other one when the backup begins. It must neither keep
+    /// the backup waiting nor hold any mailbox until the backup is over.
+    /// </remarks>
+    [Test]
+    public async Task AChangeOfTheAccountLeavesTheBackupAlone()
+    {
+        await using var mailbox = await ChangeableMailbox.CreateAsync();
+        await mailbox.AddOtherMailboxAsync();
+        mailbox.Sync.Inbox.Add("arrives later");
+        var hasChanged = false;
+        var change = Task.CompletedTask;
+        await mailbox.Sync.RunAsync(DataSourceEmbeddingRefreshMode.HASH_CHECK, mailbox.Sync.Inbox, () =>
+        {
+            change = mailbox.Sync.ChangeAccountAsync(_ => Task.FromResult(hasChanged = true));
+            mailbox.Sync.Pauses.Begin();
+        }, mailbox.Sync.Settings.ConfigurationData.Mailboxes.Single());
+
+        await mailbox.Sync.Pauses.WaitForWritersAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        var ownLease = await mailbox.Sync.LeaseAsync(_ => Task.FromResult(true), TimeSpan.FromSeconds(10));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ownLease.Status, Is.EqualTo(MailboxLeaseStatus.DONE));
+            Assert.That(hasChanged, Is.False);
+        }
+
+        mailbox.Sync.Pauses.End();
+        await change.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(hasChanged, Is.True);
+    }
+
+    [Test]
+    public async Task AChangeOfTheAccountGivesUpAfterItsTime()
+    {
+        await using var mailbox = await ChangeableMailbox.CreateAsync();
+        await mailbox.AddOtherMailboxAsync();
+        mailbox.Sync.Inbox.Add("arrives later");
+        var change = Task.FromResult(new MailboxLeaseResult<bool>(MailboxLeaseStatus.DONE));
+        await mailbox.Sync.RunAsync(DataSourceEmbeddingRefreshMode.HASH_CHECK, mailbox.Sync.Inbox, () =>
+        {
+            change = mailbox.Sync.ChangeAccountAsync(_ => Task.FromResult(true), TimeSpan.FromMilliseconds(50));
+            change.Wait(TimeSpan.FromSeconds(10));
+        }, mailbox.Sync.Settings.ConfigurationData.Mailboxes.Single());
+
+        var nextChange = await mailbox.Sync.ChangeAccountAsync(_ => Task.FromResult(true), TimeSpan.FromSeconds(10));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await change).Status, Is.EqualTo(MailboxLeaseStatus.BUSY));
+            Assert.That(nextChange.Status, Is.EqualTo(MailboxLeaseStatus.DONE), "Nothing is held any longer.");
+        }
+    }
+
     private static async Task<int> MoveAllToProjectsAsync(MailboxChangeLease lease)
     {
         await lease.Connector.OpenFolderForChangesAsync("INBOX", lease.CommandToken);

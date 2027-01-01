@@ -45,6 +45,7 @@ internal sealed class ChangeableMailbox : IAsyncDisposable
         this.store = store;
         this.Access = new(sync);
         this.Service = new(this.Access, _ => Task.FromResult<IndexStoreClient>(sync.Store.Client), _ => Task.FromResult(this.HasJournal ? store.Client : (ProvenanceStoreClient?)null), this.log);
+        this.FolderService = new(this.Access, _ => Task.FromResult(this.HasJournal ? store.Client : (ProvenanceStoreClient?)null), this.log);
     }
 
     public MailboxSync Sync { get; }
@@ -52,6 +53,8 @@ internal sealed class ChangeableMailbox : IAsyncDisposable
     public SyncedMailboxAccess Access { get; }
 
     public MailboxChangeService Service { get; }
+
+    public MailboxFolderService FolderService { get; }
 
     public ProvenanceStoreClient Journal => this.store.Client;
 
@@ -212,5 +215,5 @@ internal sealed class ChangeableMailbox : IAsyncDisposable
         await this.Sync.DisposeAsync();
     }
 
-    private sealed class ServiceLog : LogRecorder, ILogger<MailboxChangeService>;
+    private sealed class ServiceLog : LogRecorder, ILogger<MailboxChangeService>, ILogger<MailboxFolderService>;
 }
