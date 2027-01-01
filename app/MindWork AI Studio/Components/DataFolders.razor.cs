@@ -17,9 +17,15 @@ public partial class DataFolders : MSGComponentBase
 {
     private static readonly DataBackupLocation[] LOCATIONS = [DataBackupLocation.DATA_DIRECTORY, DataBackupLocation.CONFIG_DIRECTORY];
 
-    private static readonly IReadOnlyList<DataBackupEntry> INCLUDED_ENTRIES = DataBackupContents.ENTRIES.Where(entry => entry.IsIncluded).ToList();
-
     private static readonly IReadOnlyList<DataBackupEntry> EXCLUDED_ENTRIES = DataBackupContents.ENTRIES.Where(entry => !entry.IsIncluded).ToList();
+
+    /// <summary>
+    /// The entries which belong into a backup.
+    /// </summary>
+    /// <remarks>
+    /// The agent team is still a prototype. Whoever never used it would look for its folder in vain, so it shows only once it exists.
+    /// </remarks>
+    private static IEnumerable<DataBackupEntry> IncludedEntries => DataBackupContents.ENTRIES.Where(entry => entry.IsIncluded && (entry.Kind is not DataBackupEntryKind.AGENT_SESSIONS || Directory.Exists(Path.Join(FolderPath(entry.Location), entry.RelativePath))));
 
     /// <summary>
     /// Tells everybody but experts where to go instead.
@@ -74,6 +80,7 @@ public partial class DataFolders : MSGComponentBase
         DataBackupEntryKind.VISUAL_BRIEFINGS => TA("Your projects in the Visual Briefing Assistant."),
         DataBackupEntryKind.BEYOND_FACTS_LAB => TA("Your preparations in the BeyondFacts Lab, with their material and conversations."),
         DataBackupEntryKind.MODEL_COMPARISONS => TA("Your presets, results, and comparison series with their chats in the Model Comparison assistant."),
+        DataBackupEntryKind.AGENT_SESSIONS => TA("Your tasks for the agent team, with their plans, chats, materials, and results."),
         DataBackupEntryKind.DATA_SOURCE_INDEX => TA("The index of your local data sources: which files AI Studio embedded, and their text."),
         DataBackupEntryKind.VECTOR_STORES => TA("The embeddings of your local data sources."),
         DataBackupEntryKind.MEDIA_TRANSCRIPTS => TA("The transcripts of the audio and video files in your local data sources, and of the recordings which the AI had transcribed in your folders. AI Studio removes the transcript of such a recording when nobody used it for 30 days, but never the recording itself."),

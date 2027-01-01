@@ -62,6 +62,10 @@ public sealed class DataBackupWriterTests
         this.WriteDataFile("visualBriefings/briefing/manifest.json", "{}");
         this.WriteDataFile("beyondFactsLab/preparation/project.json", "{}");
         this.WriteDataFile("modelComparisons/presets/preset.json", "{}");
+        this.WriteDataFile($"agentWorkspaces/{WORKSPACE_ID}/workspace.json", "{}");
+        this.WriteDataFile($"agentWorkspaces/{WORKSPACE_ID}/{CHAT_ID}/session.json", "{}");
+        this.WriteDataFile($"agentWorkspaces/{WORKSPACE_ID}/{CHAT_ID}/runs/1/episode-01.json", "{}");
+        this.WriteDataFile($"agentWorkspaces/{WORKSPACE_ID}/{CHAT_ID}/output/report.docx", "a document which the team wrote");
         this.WriteDataFile(IMAGE_DESCRIPTION, "{}");
         this.WriteDataFile(DOCUMENT_TEMPLATE_ANALYSIS, "{}");
         this.WriteDataFile("tmp/operation/transcript.md", "temporary");
@@ -105,6 +109,10 @@ public sealed class DataBackupWriterTests
             "data/visualBriefings/briefing/manifest.json",
             "data/beyondFactsLab/preparation/project.json",
             "data/modelComparisons/presets/preset.json",
+            $"data/agentWorkspaces/{WORKSPACE_ID}/workspace.json",
+            $"data/agentWorkspaces/{WORKSPACE_ID}/{CHAT_ID}/session.json",
+            $"data/agentWorkspaces/{WORKSPACE_ID}/{CHAT_ID}/runs/1/episode-01.json",
+            $"data/agentWorkspaces/{WORKSPACE_ID}/{CHAT_ID}/output/report.docx",
             $"data/{FILE_TRANSCRIPT}",
             $"data/{IMAGE_DESCRIPTION}",
             $"data/{DOCUMENT_TEMPLATE_ANALYSIS}",

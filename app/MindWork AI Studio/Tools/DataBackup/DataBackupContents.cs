@@ -1,3 +1,4 @@
+using AIStudio.Agents.Sessions;
 using AIStudio.Tools.DocumentTemplateFilling;
 using AIStudio.Tools.ImageDescriptions;
 using AIStudio.Tools.Media;
@@ -52,6 +53,7 @@ public static class DataBackupContents
         new(DataBackupLocation.DATA_DIRECTORY, "visualBriefings/", DataBackupEntryKind.VISUAL_BRIEFINGS),
         new(DataBackupLocation.DATA_DIRECTORY, "beyondFactsLab/", DataBackupEntryKind.BEYOND_FACTS_LAB),
         new(DataBackupLocation.DATA_DIRECTORY, "modelComparisons/", DataBackupEntryKind.MODEL_COMPARISONS),
+        new(DataBackupLocation.DATA_DIRECTORY, $"{AgentStorage.ROOT_DIRECTORY_NAME}/", DataBackupEntryKind.AGENT_SESSIONS),
         new(DataBackupLocation.DATA_DIRECTORY, "databases/sqlite/", DataBackupEntryKind.DATA_SOURCE_INDEX),
         new(DataBackupLocation.DATA_DIRECTORY, "databases/vector_database/stores/", DataBackupEntryKind.VECTOR_STORES),
         new(DataBackupLocation.DATA_DIRECTORY, $"{MediaTranscriptFolder.NAME}/", DataBackupEntryKind.MEDIA_TRANSCRIPTS),

@@ -52,7 +52,7 @@ const SETTINGS_FILE_NAME: &str = "settings.json";
 /// (`DataBackupContents`) includes. The runtime refuses a plan which names anything else, so that
 /// whatever goes wrong in the app, a restore never replaces the logs, the downloaded tools, or the
 /// data folder as a whole.
-const REPLACEABLE_ELEMENTS: [(Location, &str); 14] = [
+const REPLACEABLE_ELEMENTS: [(Location, &str); 15] = [
     (Location::ConfigDirectory, SETTINGS_FILE_NAME),
     (Location::DataDirectory, "workspaces/"),
     (Location::DataDirectory, "tempChats/"),
@@ -62,6 +62,7 @@ const REPLACEABLE_ELEMENTS: [(Location, &str); 14] = [
     (Location::DataDirectory, "visualBriefings/"),
     (Location::DataDirectory, "beyondFactsLab/"),
     (Location::DataDirectory, "modelComparisons/"),
+    (Location::DataDirectory, "agentWorkspaces/"),
     (Location::DataDirectory, "databases/sqlite/"),
     (Location::DataDirectory, "databases/vector_database/stores/"),
     (Location::DataDirectory, "mediaTranscripts/"),
@@ -843,6 +844,21 @@ mod tests {
         assert_eq!(outcome, Some(RestoreOutcome::Applied));
         assert_eq!(test.read(Location::DataDirectory, "documentTemplateAnalyses/restored.json").as_deref(), Some("restored analysis"));
         assert!(!test.exists(Location::DataDirectory, "documentTemplateAnalyses/current.json"));
+    }
+
+    #[test]
+    fn a_restore_replaces_the_sessions_of_the_agent_team() {
+        let test = TestFolders::new();
+        test.write_current_data();
+        test.write(Location::DataDirectory, "agentWorkspaces/workspace/current/session.json", "current session");
+        test.prepare_restore(r#"{ "location": "DATA_DIRECTORY", "relative_path": "agentWorkspaces/", "keep": [] }"#);
+        test.write(Location::DataDirectory, ".restore-pending/agentWorkspaces/workspace/restored/session.json", "restored session");
+
+        let outcome = apply_pending_restore_in(&test.folders(), &[]);
+
+        assert_eq!(outcome, Some(RestoreOutcome::Applied));
+        assert_eq!(test.read(Location::DataDirectory, "agentWorkspaces/workspace/restored/session.json").as_deref(), Some("restored session"));
+        assert!(!test.exists(Location::DataDirectory, "agentWorkspaces/workspace/current"));
     }
 
     #[test]

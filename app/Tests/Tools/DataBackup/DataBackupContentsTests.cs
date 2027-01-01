@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+
 using AIStudio.Tools.DataBackup;
 using AIStudio.Tools.PluginSystem;
 
@@ -38,6 +41,27 @@ public sealed class DataBackupContentsTests
         }
     }
 
+    /// <summary>
+    /// The runtime refuses a whole restore which names an entry it does not know, and only a user who restores a backup would notice.
+    /// </summary>
+    [Test]
+    public void TheRuntimeReplacesExactlyTheIncludedEntries()
+    {
+        var source = ReadRuntimeSource();
+        var list = Regex.Match(source, """const REPLACEABLE_ELEMENTS: \[\(Location, &str\); \d+\] = \[(.*?)\];""", RegexOptions.Singleline);
+        Assert.That(list.Success, Is.True, "The runtime holds no list of the elements a restore may replace.");
+
+        var settingsFileName = Regex.Match(source, """const SETTINGS_FILE_NAME: &str = "([^"]+)";""").Groups[1].Value;
+        var replaceable = Regex.Matches(list.Groups[1].Value, """\(Location::(\w+), (?:"([^"]+)"|SETTINGS_FILE_NAME)\)""")
+            .Select(match => $"{match.Groups[1].Value}:{(match.Groups[2].Success ? match.Groups[2].Value : settingsFileName)}");
+
+        var included = DataBackupContents.ENTRIES
+            .Where(entry => entry.IsIncluded)
+            .Select(entry => $"{(entry.Location is DataBackupLocation.CONFIG_DIRECTORY ? "ConfigDirectory" : "DataDirectory")}:{entry.RelativePath}");
+
+        Assert.That(replaceable, Is.EquivalentTo(included));
+    }
+
     [Test]
     public void EveryKindAppearsInTheList()
     {
@@ -61,6 +85,8 @@ public sealed class DataBackupContentsTests
 
         Assert.That(found, Is.EqualTo(new[] { "plugins/company-assistant/" }), "The folder of the configuration server is left out as a whole already, and a plugin outside of the data folder is no part of a backup anyway.");
     }
+
+    private static string ReadRuntimeSource([CallerFilePath] string sourceFilePath = "") => File.ReadAllText(Path.Combine(Path.GetDirectoryName(sourceFilePath)!, "..", "..", "..", "..", "runtime", "src", "data_restore.rs"));
 
     private static string PluginFolder(params string[] parts) => Path.Combine(DATA_DIRECTORY, "plugins", Path.Combine(parts));
 
