@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 
+using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Mathematics.Formulas;
+using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using AngouriMath;
@@ -20,6 +22,8 @@ public sealed partial class FormulaBookTests
     private const int MAX_DESCRIPTION_LENGTH = 420;
 
     private static readonly IReadOnlyList<TestCaseData> FORMULAS = [..FormulaBook.ALL.Select(formula => new TestCaseData(formula).SetArgDisplayNames(formula.Id))];
+
+    private static readonly IReadOnlyList<string> TOOL_IDS = [..ToolsOfTheApp.CreateCollections().SelectMany(collection => collection.GetDefinition().ToolIds)];
 
     private static IEnumerable<string> NamesIn(Entity expression) => MathVariables.FreeIn(expression).Select(variable => variable.Name);
 
@@ -60,10 +64,13 @@ public sealed partial class FormulaBookTests
     [TestCaseSource(nameof(FORMULAS))]
     public void SomeMathematicsToolComputesWithIt(Formula formula)
     {
-        if (formula.ComputedBy is { } toolId)
-            Assert.That(new MathematicsToolCollection().GetDefinition().ToolIds, Does.Contain(toolId));
-        else
-            Assert.That(formula.IsExplicit, Is.True, "Calculate takes an expression, not an equation.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(formula.ComputedBy, Is.Unique.And.SubsetOf(TOOL_IDS));
+            Assert.That(new MathematicsToolCollection().GetDefinition().ToolIds, Does.Contain(formula.ComputedBy[^1]), "The other collections may be missing in a chat which offers the formula book.");
+            if (!formula.IsExplicit)
+                Assert.That(formula.ComputedBy, Does.Not.Contain(ToolSelectionRules.CALCULATE_TOOL_ID), "Calculate takes an expression, not an equation.");
+        }
     }
 
     [TestCaseSource(nameof(FORMULAS))]

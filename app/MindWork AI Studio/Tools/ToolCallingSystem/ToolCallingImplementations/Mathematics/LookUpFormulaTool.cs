@@ -88,7 +88,8 @@ public sealed class LookUpFormulaTool(MathComputationService computationService)
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default)
     {
         var query = ReadQuery(arguments);
-        return new ToolExecutionResult { JsonContent = await computationService.ComputeAsync(_ => LookUp(query), token) };
+        var offeredToolIds = context.OfferedToolDefinitions.Select(definition => definition.Id).ToHashSet(StringComparer.Ordinal);
+        return new ToolExecutionResult { JsonContent = await computationService.ComputeAsync(_ => LookUp(query, offeredToolIds), token) };
     }
 
     private static string ReadQuery(JsonElement arguments)
@@ -103,7 +104,9 @@ public sealed class LookUpFormulaTool(MathComputationService computationService)
     /// <summary>
     /// Finds the formulas which fit a query and writes them for the model.
     /// </summary>
-    internal static JsonObject LookUp(string query)
+    /// <param name="query">What the model asks for.</param>
+    /// <param name="offeredToolIds">The IDs of the tools which the model may call, of which an entry names one.</param>
+    internal static JsonObject LookUp(string query, IReadOnlySet<string> offeredToolIds)
     {
         var formulas = FormulaSearch.Search(query);
         if (formulas.Count is 0)
@@ -113,7 +116,7 @@ public sealed class LookUpFormulaTool(MathComputationService computationService)
                 ["message"] = $"The formula book holds no formula which fits these words. It covers {AREAS}.",
             };
 
-        var result = new JsonObject { ["formulas"] = new JsonArray([..formulas.Take(MAX_FULL_ENTRIES).Select(FormulaWriter.WriteEntry)]) };
+        var result = new JsonObject { ["formulas"] = new JsonArray([..formulas.Take(MAX_FULL_ENTRIES).Select(formula => FormulaWriter.WriteEntry(formula, offeredToolIds))]) };
         if (formulas.Count > MAX_FULL_ENTRIES)
             result["further_formulas"] = new JsonObject(formulas.Skip(MAX_FULL_ENTRIES).Select(formula => KeyValuePair.Create<string, JsonNode?>(formula.Id, formula.Name)));
 

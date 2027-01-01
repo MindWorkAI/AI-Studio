@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Rust;
+using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using AngouriMath.Core;
@@ -323,7 +324,7 @@ public static class MathematicsChecks
         return failures;
     }
 
-    private static Func<JsonObject> Formula(string query) => () => SERVICE.ComputeAsync(_ => LookUpFormulaTool.LookUp(query)).GetAwaiter().GetResult();
+    private static Func<JsonObject> Formula(string query) => () => SERVICE.ComputeAsync(_ => LookUpFormulaTool.LookUp(query, new HashSet<string>(StringComparer.Ordinal) { ToolSelectionRules.CALCULATE_TOOL_ID })).GetAwaiter().GetResult();
 
     private static Func<JsonObject> Calculation(string expression, int digits) => () => SERVICE.ComputeAsync(token => CalculateTool.Calculate(expression, digits, token)).GetAwaiter().GetResult();
 

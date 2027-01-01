@@ -45,7 +45,7 @@ public static class InvestmentFormulas
             FinancialConditions.RATE_ABOVE_MINUS_ONE,
             new("the cash flows change their sign exactly once; with more changes, several rates may solve the equation, or none"),
         ],
-        ComputedBy = ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID,
+        ComputedBy = [ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID],
         Related = ["net_present_value"],
         Sources = [new("Internal rate of return - Wikipedia", "https://en.wikipedia.org/wiki/Internal_rate_of_return")],
     };
