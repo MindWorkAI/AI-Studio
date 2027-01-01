@@ -55,6 +55,7 @@ public static class ToolSelectionRules
     public const string READ_PAPER_TOOL_ID = "read_paper";
     public const string SCIENTIFIC_LITERATURE_COLLECTION_ID = "scientific_literature";
     public const string SEARCH_TOOLS_TOOL_ID = "search_tools";
+    public const string READ_MATERIAL_TOOL_ID = "read_material";
 
     /// <summary>
     /// The tools which store long results with the chat, see CalculationResultStore.

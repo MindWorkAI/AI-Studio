@@ -154,7 +154,8 @@ A tool in `EndingToolIds` ends the run once its call succeeded, such as one whic
 `IToolResultOffloader` stores a large result somewhere else and leaves only its beginning to the model, with the size, an ID, and a hint how to read the rest. It decides itself what is too large. The caller offers the model a tool which reads the rest, and returns null for the results of that tool: otherwise, reading would never end.
 
 - Only the result of a successful call is offered, after the prompt injection filter. The model needs all of a failure to do better.
-- What the model did not get does not count as read. So the passages are gone from the answer, and a file counts as unread, which keeps the model from overwriting it. The offloader gets the passages, for whoever reads the rest later.
+- What the model did not get does not count as read. So the passages are gone from the answer, and a file counts as unread, which keeps the model from overwriting it. The offloader gets the passages, the sources, and the web addresses, for whoever reads the rest later.
+- The offloader is asked before the chat takes over what the result demands. It therefore stores the stricter of the two, `OffloadableToolResult.Restrictions` and `ChatThread.CaptureRestrictions`. With those of the chat alone, a mail would pass for public content.
 - The details of the call in the answer show what the model read, so the whole result does not stay in memory with the chat.
 - The sources, the restrictions, the charts, and the web addresses of the result stay. Only what the model got counts towards the limit of characters.
 - When storing fails, the log says so, and the model gets the whole result.
