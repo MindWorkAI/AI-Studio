@@ -1,17 +1,11 @@
 using System.Text.Json.Nodes;
 
-using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tests.Tools.Mail;
 using AIStudio.Tools.Mail;
-using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem;
-using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
-
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 
 using static AIStudio.Tests.Tools.ToolCalling.DescribedToolCall;
 
@@ -26,21 +20,10 @@ namespace AIStudio.Tests.Tools.ToolCalling;
 /// </remarks>
 [TestFixture]
 [NonParallelizable]
-public sealed class MailChangeToolsTests : ToolRegistryTestBase
+public sealed class MailChangeToolsTests : MailboxChangeToolTestBase
 {
     private const string UNREAD_TO_PROJECTS = """{"is_unread":true,"folder":"INBOX","target_folder":"Projekte"}""";
     private const string UNREAD = """{"is_unread":true}""";
-
-    private readonly List<ToolProgress> progress = [];
-
-    private ToolLog log = null!;
-
-    [SetUp]
-    public void ForgetEarlierCalls()
-    {
-        this.progress.Clear();
-        this.log = new();
-    }
 
     [Test]
     public async Task OnlyTheConfirmedMailsMoveAndTheUserCanTakeThemBack()
@@ -132,8 +115,8 @@ public sealed class MailChangeToolsTests : ToolRegistryTestBase
             Assert.That(content["set_flagged"]!.GetValue<bool>(), Is.True);
             Assert.That(content["mailboxes"]![0]!["changed_mail_count"]!.GetValue<int>(), Is.EqualTo(200));
             Assert.That(content.ContainsKey("unconfirmed_mail_count"), Is.False);
-            Assert.That(this.progress.Select(step => step.Phase), Does.Contain("Changing mails: 90 of 200").And.Contain("Changing mails: 200 of 200"));
-            Assert.That(this.progress.Select(step => step.Share), Is.Ordered);
+            Assert.That(this.Progress.Select(step => step.Phase), Does.Contain("Changing mails: 90 of 200").And.Contain("Changing mails: 200 of 200"));
+            Assert.That(this.Progress.Select(step => step.Share), Is.Ordered);
             Assert.That(result.RequiredProviderConfidence, Is.EqualTo(ConfidenceLevel.MEDIUM), "How many mails there are tells something about the mailbox as well.");
         }
     }
@@ -467,62 +450,9 @@ public sealed class MailChangeToolsTests : ToolRegistryTestBase
 
         await tool.ExecuteAsync(arguments, this.RunContext(mailbox, tool, await tool.DescribeCallAsync(arguments, this.DescriptionContext(mailbox))));
 
-        var lines = string.Join('\n', this.log.Entries.Concat(mailbox.Log.Entries).Select(entry => entry.Message));
+        var lines = string.Join('\n', this.Log.Entries.Concat(mailbox.Log.Entries).Select(entry => entry.Message));
         Assert.That(lines, Does.Contain("Changing mails finished").And.Not.Contain("Projekte").And.Not.Contain("INBOX").And.Not.Contain("mail 0").And.Not.Contain(MailDeletionFolder.DEFAULT_NAME));
     }
 
-    /// <summary>
-    /// Creates a mailbox which is in the index, and which the tools of this test offer.
-    /// </summary>
-    private async Task<ChangeableMailbox> CreateMailboxAsync(int mailCount = 0, Func<DataSourceMailbox, DataSourceMailbox>? change = null)
-    {
-        var mailbox = await ChangeableMailbox.CreateAsync(mailCount: mailCount);
-        mailbox.Configure(change ?? (settings => settings));
-        await mailbox.SyncAsync();
-        this.Offer(mailbox);
-        return mailbox;
-    }
-
-    private void Offer(ChangeableMailbox mailbox)
-    {
-        mailbox.Configure(settings => settings with { ConfidenceLevel = ConfidenceLevel.MEDIUM });
-        var data = this.SettingsManager.ConfigurationData;
-        data.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_RAG_2024);
-        data.App.EnabledPreviewFeatures.Add(PreviewFeatures.PRE_MAILBOXES_2026);
-        data.EmbeddingProviders.Add(MailboxSync.EmbeddingProvider);
-        data.Mailboxes.Add(mailbox.Sync.Configured!.Value);
-    }
-
-    private MarkMailsTool CreateMarkTool(ChangeableMailbox mailbox) => new(this.SettingsManager, this.CreateRetrievalService(), mailbox.Service, this.log);
-
-    private MoveMailsTool CreateMoveTool(ChangeableMailbox mailbox) => new(this.SettingsManager, this.CreateRetrievalService(), mailbox.Service, this.log);
-
-    private DeleteMailsTool CreateDeleteTool(ChangeableMailbox mailbox) => new(this.SettingsManager, this.CreateRetrievalService(), mailbox.Service, this.log);
-
-    // Finding the mailboxes a provider may read needs none of its other services:
-    private MailboxRetrievalService CreateRetrievalService() => new(this.SettingsManager, null!, null!, NullLogger<MailboxRetrievalService>.Instance);
-
-    private ToolCallDescriptionContext DescriptionContext(ChangeableMailbox mailbox, ConfidenceLevel confidence = ConfidenceLevel.HIGH) =>
-        Context(chatThread: new ChatThread { ChatId = mailbox.ChatId }, confidence: confidence, settingsManager: this.SettingsManager);
-
-    /// <param name="mailbox">The mailbox.</param>
-    /// <param name="tool">The tool.</param>
-    /// <param name="confirmation">What the user agreed to, or null when nobody asked.</param>
-    private ToolExecutionContext RunContext(ChangeableMailbox mailbox, IToolImplementation tool, ToolCallDescription? confirmation) => new()
-    {
-        Definition = tool.GetDefinition(),
-        ChatThread = new ChatThread { ChatId = mailbox.ChatId },
-        Provider = new NoProvider(),
-        ProviderConfidence = ConfidenceLevel.HIGH,
-        SettingsManager = this.SettingsManager,
-        SettingsValues = new Dictionary<string, string>(StringComparer.Ordinal),
-        ConfirmedCall = confirmation is null ? null : new ProposedToolCall("{}", tool.ApprovalRequirement, confirmation, null),
-        ReportProgress = this.progress.Add,
-    };
-
-    private static IEnumerable<string> Issues(JsonNode mailbox) => mailbox["issues"]!.AsArray().Select(issue => issue!.GetValue<string>());
-
     private static int CountValues(ToolCallDescription? description, string template) => ToolCallSentenceTemplate.Render([description!.Sentences.Single(sentence => sentence.Template == template)]).Count(part => part.IsValue);
-
-    private sealed class ToolLog : LogRecorder, ILogger<MarkMailsTool>, ILogger<MoveMailsTool>, ILogger<DeleteMailsTool>;
 }

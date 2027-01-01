@@ -59,6 +59,8 @@ internal static class ToolsOfTheApp
             new MarkMailsTool(settingsManager, retrievalService, null!, NullLogger<MarkMailsTool>.Instance),
             new MoveMailsTool(settingsManager, retrievalService, null!, NullLogger<MoveMailsTool>.Instance),
             new DeleteMailsTool(settingsManager, retrievalService, null!, NullLogger<DeleteMailsTool>.Instance),
+            new CreateMailFolderTool(settingsManager, retrievalService, null!, null!, NullLogger<CreateMailFolderTool>.Instance),
+            new RenameMailFolderTool(settingsManager, retrievalService, null!, null!, NullLogger<RenameMailFolderTool>.Instance),
             new CalculateTool(computationService),
             new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
             new LinearAlgebraTool(computationService, null!, null!, NullLogger<LinearAlgebraTool>.Instance),

@@ -24,6 +24,7 @@ public sealed class ToolSearchIndexTests
         ["compute_symbolically"] = "Symbolisch berechnen",
         ["count_mails"] = "E-Mails zählen",
         ["create_document"] = "Dokument erstellen",
+        ["create_mail_folder"] = "E-Mail-Ordner anlegen",
         ["create_table"] = "Tabelle erstellen",
         ["delete_mails"] = "E-Mails löschen",
         ["describe_document_template"] = "Dokumentvorlage beschreiben",
@@ -40,6 +41,7 @@ public sealed class ToolSearchIndexTests
         ["read_paper"] = "Paper lesen",
         ["read_result"] = "Gespeichertes Ergebnis lesen",
         ["read_web_page"] = "Webseite lesen",
+        ["rename_mail_folder"] = "E-Mail-Ordner umbenennen",
         ["render_chart"] = "Diagramme",
         ["search_confluence"] = "Confluence durchsuchen",
         ["search_in_file"] = "In Datei suchen",
@@ -95,6 +97,10 @@ public sealed class ToolSearchIndexTests
     [TestCase("flag an email", "mark_mails")]
     [TestCase("move mails into another folder", "move_mails")]
     [TestCase("delete mails", "delete_mails")]
+    [TestCase("create a mail folder", "create_mail_folder")]
+    [TestCase("create a folder in my mailbox", "create_mail_folder")]
+    [TestCase("rename a mail folder", "rename_mail_folder")]
+    [TestCase("give a folder another name", "rename_mail_folder")]
     [TestCase("list mail folders", "list_mail_folders")]
     [TestCase("which folders does my mailbox have", "list_mail_folders")]
     [TestCase("create an Excel spreadsheet", "create_table")]
@@ -187,6 +193,8 @@ public sealed class ToolSearchIndexTests
     [TestCase("Mails verschieben", "move_mails")]
     [TestCase("Mails löschen", "delete_mails")]
     [TestCase("Ordner im Postfach auflisten", "list_mail_folders")]
+    [TestCase("Ordner im Postfach anlegen", "create_mail_folder")]
+    [TestCase("Ordner umbenennen", "rename_mail_folder")]
     [TestCase("eine Tabelle erstellen", "create_table")]
     [TestCase("Webseiten lesen", "read_web_page")]
     [TestCase("Dokumente erstellen", "create_document")]

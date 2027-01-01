@@ -41,7 +41,7 @@ public sealed class ListMailFoldersTool(SettingsManager settingsManager, Mailbox
     /// <summary>
     /// What the tool does, before the mailboxes it offers in a request are listed.
     /// </summary>
-    private const string DESCRIPTION = "List the folders of the mailboxes of the user, or find folders by the words of their names. Returns the full path of each folder, which the other mail tools need, together with how many mails it holds on the server. Empty folders are listed as well. The trash and the junk folder are left out, together with the folders inside them.";
+    private const string DESCRIPTION = "List the folders of the mailboxes of the user, or find folders by the words of their names. Returns the full path of each folder, which the other mail tools need, together with how many mails it holds on the server. Empty folders are listed as well. The trash and the junk folder of a mailbox are left out, together with the folders inside them.";
 
     /// <summary>
     /// How many folders a page holds: all of them in most mailboxes, and a few pages in those with several hundred.

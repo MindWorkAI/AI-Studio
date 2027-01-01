@@ -20,10 +20,9 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxCha
 /// A refusal may reach the log. So none of them names a folder, an address, or a subject, not even one the model wrote.
 /// </remarks>
 /// <param name="settingsManager">The settings.</param>
-/// <param name="retrievalService">Knows which mailboxes the provider of a chat may read. Only those can be changed.</param>
 /// <param name="changeService">Changes the mails.</param>
 /// <param name="logger">The log.</param>
-internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxRetrievalService retrievalService, MailboxChangeService changeService, ILogger logger)
+internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxChangeService changeService, ILogger logger)
 {
     private static string TB(string fallbackEN) => I18N.I.T(fallbackEN, typeof(MailChangeRunner).Namespace, nameof(MailChangeRunner));
 
@@ -39,10 +38,11 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
     /// Rounds may have passed since the mailboxes were offered. Meanwhile, the user may have lowered the confidence of a
     /// provider or removed a mailbox.
     /// </remarks>
+    /// <param name="retrievalService">Knows which mailboxes the provider of a chat may read. Only those can be changed.</param>
     /// <param name="providerConfidence">The confidence of the provider the call came from.</param>
     /// <returns>The mailboxes, at least one.</returns>
     /// <exception cref="ToolExecutionBlockedException">No mailbox can be changed.</exception>
-    public IReadOnlyList<DataSourceMailbox> GetChangeableMailboxes(ConfidenceLevel providerConfidence)
+    public static IReadOnlyList<DataSourceMailbox> GetChangeableMailboxes(MailboxRetrievalService retrievalService, ConfidenceLevel providerConfidence)
     {
         var mailboxes = retrievalService.GetReadableMailboxes(providerConfidence);
         return mailboxes.Count > 0 ? mailboxes : throw new ToolExecutionBlockedException(TB("No mailbox can be changed in this chat right now."));
@@ -148,7 +148,7 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
             picks.Add(await this.PickAsync(mailbox, call, token));
 
         if (picks.All(pick => pick.FolderIsMissing))
-            throw new ArgumentException($"Argument '{(call.Conditions.Folder is null ? MailToolArguments.SPECIAL_FOLDER_ARGUMENT : MailToolArguments.FOLDER_ARGUMENT)}' names no folder in the index of AI Studio. {WhereToFindFolders()}");
+            throw new ArgumentException($"Argument '{(call.Conditions.Folder is null ? MailToolArguments.SPECIAL_FOLDER_ARGUMENT : MailToolArguments.FOLDER_ARGUMENT)}' names no folder in the index of AI Studio. {MailFolderArguments.WHERE_TO_FIND_FOLDERS}");
 
         // A folder belongs to one mailbox, so mails cannot move into it from another one:
         if ((call.IsDeletion || call.TargetFolder is not null) && picks.Count(pick => pick.MailIds.Count > 0) > 1)
@@ -215,17 +215,9 @@ internal sealed class MailChangeRunner(SettingsManager settingsManager, MailboxR
     private static string FindTargetFolder(PickedMails pick, string targetFolder)
     {
         var folders = ChangeableMailFolders.FromIndex(pick.Coverage.Folders, pick.Mailbox.RootFolder);
-        var paths = pick.Coverage.Folders.Select(folder => folder.Path).Where(folders.TakesMails).ToList();
-        if (paths.Contains(targetFolder, StringComparer.Ordinal))
-            return targetFolder;
-
-        var similarPaths = paths.Where(path => path.Equals(targetFolder, StringComparison.OrdinalIgnoreCase)).ToList();
-        return similarPaths.Count is 1
-            ? similarPaths[0]
-            : throw new ArgumentException($"Argument '{MoveMailsTool.TARGET_FOLDER_ARGUMENT}' names no folder of the mailbox which AI Studio can move mails into. {WhereToFindFolders()}");
+        return MailFolderArguments.FindFolder(pick.Coverage.Folders.Select(folder => folder.Path).Where(folders.TakesMails).ToList(), targetFolder)
+               ?? throw new ArgumentException($"Argument '{MoveMailsTool.TARGET_FOLDER_ARGUMENT}' names no folder of the mailbox which AI Studio can move mails into. {MailFolderArguments.WHERE_TO_FIND_FOLDERS}");
     }
-
-    private static string WhereToFindFolders() => $"{ToolSelectionRules.LIST_MAIL_FOLDERS_TOOL_ID} finds the folders of a mailbox by their names, and shows the full path to pass.";
 
     private async Task<IReadOnlyList<string>> ReadSubjectsAsync(PreparedMailChange prepared, int maxSubjects, CancellationToken token)
     {

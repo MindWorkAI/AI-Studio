@@ -116,6 +116,13 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         }
     }
 
+    [TestCase(ToolSelectionRules.CREATE_MAIL_FOLDER_TOOL_ID)]
+    [TestCase(ToolSelectionRules.RENAME_MAIL_FOLDER_TOOL_ID)]
+    public void ChangingFoldersBringsTheToolAlongWhichFindsThem(string toolId)
+    {
+        Assert.That(ToolSelectionRules.GetToolsLoadedAlong(toolId), Is.EqualTo(new[] { LIST_MAIL_FOLDERS }), "Without the list, the model knows no folder, while it needs no mail.");
+    }
+
     [TestCase(READ_WEB_PAGE)]
     [TestCase(WEB_SEARCH)]
     [TestCase(MATHEMATICS)]
@@ -305,5 +312,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         new TestTool(Definition(LIST_MAIL_FOLDERS)),
         new TestTool(Definition(ToolSelectionRules.MARK_MAILS_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.MOVE_MAILS_TOOL_ID)),
-        new TestTool(Definition(ToolSelectionRules.DELETE_MAILS_TOOL_ID)));
+        new TestTool(Definition(ToolSelectionRules.DELETE_MAILS_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.CREATE_MAIL_FOLDER_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.RENAME_MAIL_FOLDER_TOOL_ID)));
 }

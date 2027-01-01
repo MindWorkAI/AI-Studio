@@ -29,7 +29,7 @@ public sealed class MoveMailsTool(SettingsManager settingsManager, MailboxRetrie
     /// </summary>
     private const string DESCRIPTION = "Move mails into another folder of the same mailbox. Moves either the mails named in mail_ids, or every mail which meets the conditions, which are the same as those of search_mails. The user confirms the call and can undo it.";
 
-    private readonly MailChangeRunner runner = new(settingsManager, retrievalService, changeService, logger);
+    private readonly MailChangeRunner runner = new(settingsManager, changeService, logger);
 
     public string ImplementationKey => ToolSelectionRules.MOVE_MAILS_TOOL_ID;
 
@@ -44,7 +44,7 @@ public sealed class MoveMailsTool(SettingsManager settingsManager, MailboxRetrie
         // No minimum confidence of its own: the collection states it, see MailboxChangeToolCollection.
         SystemPromptInstructions = """
                                    Use `move_mails` to move mails into another folder of the same mailbox when the user asks for it.
-                                   - `folder` is a condition which picks the mails, `target_folder` is where they go. The target folder has to exist already, since you cannot create one. When you do not know its full path, look it up with `list_mail_folders` first, and when it is not found there, tell the user instead of choosing another folder. The trash, the junk folder, and the folder for deleted mails are no targets, together with the folders inside them, and neither are folders which only show the mails of others, such as "All Mail".
+                                   - `folder` is a condition which picks the mails, `target_folder` is where they go. The target folder has to exist already. When you do not know its full path, look it up with `list_mail_folders` first. When it is not found there, tell the user instead of choosing another folder; `create_mail_folder` creates it when the user wants that. The trash, the junk folder, and the folder for deleted mails are no targets, together with the folders inside them, and neither are folders which only show the mails of others, such as "All Mail".
                                    - A mail which lies in several folders leaves only one of them: the one the conditions name, or else the inbox.
                                    - A moved mail keeps its `mail_id`.
                                    """,
@@ -105,10 +105,10 @@ public sealed class MoveMailsTool(SettingsManager settingsManager, MailboxRetrie
         Task.FromResult(MailToolConfiguration.GetState(settingsManager));
 
     public async ValueTask<ToolCallDescription?> DescribeCallAsync(JsonElement arguments, ToolCallDescriptionContext context, CancellationToken token = default) =>
-        await this.runner.DescribeAsync(ReadRequest(arguments, this.runner.GetChangeableMailboxes(context.ProviderConfidence), context.TimeZone), context, token);
+        await this.runner.DescribeAsync(ReadRequest(arguments, MailChangeRunner.GetChangeableMailboxes(retrievalService, context.ProviderConfidence), context.TimeZone), context, token);
 
     public async Task<ToolExecutionResult> ExecuteAsync(JsonElement arguments, ToolExecutionContext context, CancellationToken token = default) =>
-        await this.runner.RunAsync(ReadRequest(arguments, this.runner.GetChangeableMailboxes(context.ProviderConfidence), TimeZoneInfo.Local), context, TimeZoneInfo.Local, token);
+        await this.runner.RunAsync(ReadRequest(arguments, MailChangeRunner.GetChangeableMailboxes(retrievalService, context.ProviderConfidence), TimeZoneInfo.Local), context, TimeZoneInfo.Local, token);
 
     /// <summary>
     /// Reads what the model asked for, and refuses what does not fit the mailboxes offered.

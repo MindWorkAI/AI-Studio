@@ -119,7 +119,12 @@ internal static class MailFolderChangeRules
             : null;
     }
 
-    private static bool IsSameName(string name, string otherName) => Compose(name).Equals(Compose(otherName), StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Whether two names, or two paths, look the same to a reader but for the case.
+    /// </summary>
+    /// <param name="name">The one name.</param>
+    /// <param name="otherName">The other name.</param>
+    public static bool IsSameName(string name, string otherName) => Compose(name).Equals(Compose(otherName), StringComparison.OrdinalIgnoreCase);
 
     private static string Compose(string name)
     {

@@ -243,6 +243,8 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, MarkMailsTool>();
         builder.Services.AddSingleton<IToolImplementation, MoveMailsTool>();
         builder.Services.AddSingleton<IToolImplementation, DeleteMailsTool>();
+        builder.Services.AddSingleton<IToolImplementation, CreateMailFolderTool>();
+        builder.Services.AddSingleton<IToolImplementation, RenameMailFolderTool>();
         builder.Services.AddSingleton<IToolCollection, MailboxChangeToolCollection>();
         builder.Services.AddSingleton<MathComputationService>();
         builder.Services.AddSingleton<IToolImplementation, CalculateTool>();
