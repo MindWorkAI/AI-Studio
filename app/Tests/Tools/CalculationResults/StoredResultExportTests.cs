@@ -112,6 +112,25 @@ public sealed class StoredResultExportTests
     }
 
     [Test]
+    public async Task AnAmountOfMoneyLooksLikeOneInAnExcelFileAndKeepsItsDigitsInACsvFile()
+    {
+        var euro = TableNumberFormat.TryRead("#,##0.00 €", out var format) ? format : throw new AssertionException("The format is unknown.");
+        IReadOnlyList<TableColumn> columns = [new("Nr.", TableColumnType.NUMBER), new("Saldo", TableColumnType.NUMBER, euro)];
+        var result = await this.place.AddAsync(NewCalculationResult.OfTable("call-1", "finance", "amortize", "schedule", columns, 2, SymbolicVerification.PASSED, [["1", "1234.5678"], ["2", null]]));
+
+        using var document = await this.ExportWorkbookAsync(result);
+        var text = await this.ExportTextAsync(result, GERMAN);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CellsOf(document, 0), Is.EqualTo(new[] { "A1 text Nr.", "B1 text Saldo", "A2 number 1", "B2 number 1234.5678", "A3 number 2" }));
+            Assert.That(FormatCodeOf(document, "A2"), Is.Null);
+            Assert.That(FormatCodeOf(document, "B2"), Is.EqualTo("#,##0.00\" €\""));
+            Assert.That(text, Is.EqualTo("Nr.;Saldo\r\n1;1234,5678\r\n2;\r\n"));
+        }
+    }
+
+    [Test]
     public async Task WhatSomebodyPutIntoAnImportedChatStaysAText()
     {
         var longestText = new string('x', CalculationResultLimits.MAX_TEXT_LENGTH);
@@ -214,6 +233,19 @@ public sealed class StoredResultExportTests
         var sheet = workbook.Workbook!.Sheets!.Elements<Sheet>().ElementAt(sheetIndex);
         var cells = ((WorksheetPart)workbook.GetPartById(sheet.Id!.Value!)).Worksheet!.Descendants<Cell>();
         return [..cells.Select(cell => $"{cell.CellReference} {TypeOf(cell)} {cell.InnerText}")];
+    }
+
+    /// <summary>
+    /// The number format of a cell on the first sheet, or null when it has none of its own.
+    /// </summary>
+    private static string? FormatCodeOf(SpreadsheetDocument document, string reference)
+    {
+        var workbook = document.WorkbookPart!;
+        var sheet = workbook.Workbook!.Sheets!.Elements<Sheet>().First();
+        var cell = ((WorksheetPart)workbook.GetPartById(sheet.Id!.Value!)).Worksheet!.Descendants<Cell>().Single(cell => cell.CellReference == reference);
+        var styles = workbook.WorkbookStylesPart!.Stylesheet!;
+        var formatId = styles.CellFormats!.Elements<CellFormat>().ElementAt((int)(cell.StyleIndex?.Value ?? 0)).NumberFormatId;
+        return styles.NumberingFormats?.Elements<NumberingFormat>().FirstOrDefault(format => format.NumberFormatId?.Value == formatId?.Value)?.FormatCode?.Value;
     }
 
     private static string TypeOf(Cell cell) => cell.DataType?.InnerText switch

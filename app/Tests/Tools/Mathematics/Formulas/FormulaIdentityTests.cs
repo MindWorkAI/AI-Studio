@@ -88,12 +88,44 @@ public sealed class FormulaIdentityTests
     }
 
     [Test]
+    public void CashFlowsOnDatesWholeYearsApartAreWorthTheSameAsPeriodicOnes()
+    {
+        List<Entity> amounts = [..Enumerable.Range(0, NUMBER_OF_PERIODS).Select(Entity (index) => MathS.Var($"CF_{index}"))];
+        List<Entity> times = [..Enumerable.Range(0, NUMBER_OF_PERIODS).Select(Entity (index) => index)];
+
+        AssertEqual(
+            RightOf(InvestmentFormulas.NET_PRESENT_VALUE_OF_DATES, new FormulaValues().SetList(InvestmentFormulas.DATED_CASH_FLOW, amounts).SetList(InvestmentFormulas.TIME, times)),
+            RightOf(InvestmentFormulas.NET_PRESENT_VALUE, new FormulaValues().SetList(FinancialVariables.CASH_FLOW, amounts)));
+    }
+
+    [Test]
     public void APerpetuityWithoutGrowthIsAPerpetuity() =>
         AssertEqual(RightOf(AnnuityFormulas.GROWING_PERPETUITY, new FormulaValues().Set(AnnuityFormulas.PAYMENT_GROWTH, 0)), RightOf(AnnuityFormulas.PERPETUITY));
 
     [Test]
     public void ThePaymentsOfALoanAreWorthTheLoan() =>
         AssertEqual(RightOf(AnnuityFormulas.PRESENT_VALUE, new FormulaValues().Set(FinancialVariables.PAYMENT, RightOf(LoanFormulas.PAYMENT))), LOAN);
+
+    [Test]
+    public void ThePaymentsOfALoanInAdvanceAreWorthTheLoan()
+    {
+        var number = new FormulaValues().Set(FinancialVariables.PAYMENTS, NUMBER_OF_PERIODS);
+        var payment = new FormulaValues().Set(FinancialVariables.PAYMENTS, NUMBER_OF_PERIODS).Set(FinancialVariables.PAYMENT, RightOf(LoanFormulas.PAYMENT_DUE, number));
+
+        AssertEqual(RightOf(AnnuityFormulas.DUE_PRESENT_VALUE, payment), LOAN);
+    }
+
+    [Test]
+    public void TheFirstPaymentRepaysThePartOfTheLoanWhichWasAgreed()
+    {
+        var payments = MathS.Var(LoanFormulas.PAYMENTS_PER_YEAR.Symbol);
+        var values = new FormulaValues()
+            .Set(LoanFormulas.PAYMENTS_MADE, 1)
+            .Set(FinancialVariables.RATE, MathS.Var(InterestFormulas.NOMINAL_RATE.Symbol) / payments)
+            .Set(FinancialVariables.PAYMENT, RightOf(LoanFormulas.PAYMENT_FROM_INITIAL_REPAYMENT));
+
+        AssertEqual(LOAN - RightOf(LoanFormulas.OUTSTANDING_BALANCE, values), LOAN * MathS.Var(LoanFormulas.INITIAL_REPAYMENT.Symbol) / payments);
+    }
 
     [Test]
     public void NothingIsLeftAfterTheLastPayment()

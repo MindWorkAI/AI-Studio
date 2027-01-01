@@ -137,7 +137,7 @@ public static class CalculationResultFile
     /// </summary>
     internal static bool HasPossibleTexts(CalculationResultHeader header) =>
         ArePossible([header.Id, header.Name, header.Tool, header.Operation, header.Condition, header.VerificationName])
-        && (header.Columns ?? []).All(column => ArePossible([column?.Name, column?.TypeName]));
+        && (header.Columns ?? []).All(column => ArePossible([column?.Name, column?.TypeName, column?.Format]));
 
     /// <summary>
     /// Whether a row has the values of its kind of result, one for each column, and none which is longer than CalculationResultLimits.MAX_TEXT_LENGTH.

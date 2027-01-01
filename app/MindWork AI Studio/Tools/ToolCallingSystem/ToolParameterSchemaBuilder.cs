@@ -29,6 +29,10 @@ public sealed class ToolParameterSchemaBuilder
 
     public ToolParameterSchemaBuilder OptionalInteger(string name, string description) => this.Add(name, "integer", description, isRequired: false);
 
+    public ToolParameterSchemaBuilder RequiredNumber(string name, string description) => this.Add(name, "number", description, isRequired: true);
+
+    public ToolParameterSchemaBuilder OptionalNumber(string name, string description) => this.Add(name, "number", description, isRequired: false);
+
     public ToolParameterSchemaBuilder OptionalBoolean(string name, string description) => this.Add(name, "boolean", description, isRequired: false);
 
     public ToolParameterSchemaBuilder RequiredEnum(string name, string description, params string[] allowedValues) => this.Add(name, "string", description, isRequired: true, allowedValues);
@@ -90,16 +94,29 @@ public sealed class ToolParameterSchemaBuilder
     /// </remarks>
     public ToolParameterSchemaBuilder RequiredNumberArray(string name, string description)
     {
-        this.properties[name] = new JsonObject
-        {
-            ["type"] = "array",
-            ["description"] = description,
-            ["items"] = new JsonObject { ["type"] = "number" }
-        };
-
         this.requiredNames.Add(name);
-        return this;
+        return this.AddArray(name, description, "number");
     }
+
+    /// <summary>
+    /// An argument the model always has to pass, as a list of whole numbers, such as the numbers of payments.
+    /// </summary>
+    /// <remarks>
+    /// How many entries the list holds is for the tool to check, like everything else a model passes.
+    /// </remarks>
+    public ToolParameterSchemaBuilder RequiredIntegerArray(string name, string description)
+    {
+        this.requiredNames.Add(name);
+        return this.OptionalIntegerArray(name, description);
+    }
+
+    /// <summary>
+    /// An argument the model may leave out or pass as a list of whole numbers, such as how often each of several things happens.
+    /// </summary>
+    /// <remarks>
+    /// How many entries the list holds is for the tool to check, like everything else a model passes.
+    /// </remarks>
+    public ToolParameterSchemaBuilder OptionalIntegerArray(string name, string description) => this.AddArray(name, description, "integer");
 
     /// <summary>
     /// An argument the model always has to pass, as a list of lists of strings, such as the rows of a table.
@@ -200,6 +217,18 @@ public sealed class ToolParameterSchemaBuilder
 
         if (isRequired)
             this.requiredNames.Add(name);
+
+        return this;
+    }
+
+    private ToolParameterSchemaBuilder AddArray(string name, string description, string itemType)
+    {
+        this.properties[name] = new JsonObject
+        {
+            ["type"] = "array",
+            ["description"] = description,
+            ["items"] = new JsonObject { ["type"] = itemType },
+        };
 
         return this;
     }

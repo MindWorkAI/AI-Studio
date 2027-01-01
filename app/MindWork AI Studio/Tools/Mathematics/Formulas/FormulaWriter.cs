@@ -1,7 +1,5 @@
 using System.Text.Json.Nodes;
 
-using AIStudio.Tools.ToolCallingSystem;
-
 namespace AIStudio.Tools.Mathematics.Formulas;
 
 /// <summary>
@@ -16,6 +14,11 @@ public static class FormulaWriter
     /// What a formula without a source says instead, so that no model makes one up.
     /// </summary>
     public const string NO_SOURCE = "No source is listed: this formula is common knowledge.";
+
+    /// <summary>
+    /// What a formula says when the chat offers none of the tools which compute with it, so that no model calls one which is missing.
+    /// </summary>
+    public const string NO_TOOL = "This chat has no tool which computes with this formula.";
 
     /// <summary>
     /// The last value of the index in the example of a sum which is written out. It shows three terms for a sum from 0.
@@ -37,8 +40,9 @@ public static class FormulaWriter
     /// Writes everything the book knows about a formula.
     /// </summary>
     /// <param name="formula">The formula.</param>
+    /// <param name="offeredToolIds">The IDs of the tools which the model may call.</param>
     /// <returns>The whole entry.</returns>
-    public static JsonObject WriteEntry(Formula formula)
+    public static JsonObject WriteEntry(Formula formula, IReadOnlySet<string> offeredToolIds)
     {
         var expression = FormulaExpression.Read(formula);
         var entry = WriteReference(formula);
@@ -52,7 +56,11 @@ public static class FormulaWriter
         if (formula.AllVariables.Any(variable => variable.Index is not null))
             entry["written_out_example"] = expression.WriteOut(LAST_POSITION_OF_EXAMPLE).ToText();
 
-        entry["compute_with"] = formula.ComputedBy ?? ToolSelectionRules.CALCULATE_TOOL_ID;
+        if (formula.ComputedBy.FirstOrDefault(offeredToolIds.Contains) is { } toolId)
+            entry["compute_with"] = toolId;
+        else
+            entry["compute_note"] = NO_TOOL;
+
         if (formula.Related.Count > 0)
             entry["related"] = WriteList(formula.Related);
 

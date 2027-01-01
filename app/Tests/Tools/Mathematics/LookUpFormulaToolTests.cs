@@ -23,9 +23,16 @@ public sealed class LookUpFormulaToolTests
 
     private static readonly IReadOnlyList<TestCaseData> FORMULAS = [..FormulaBook.ALL.Select(formula => new TestCaseData(formula).SetArgDisplayNames(formula.Id))];
 
+    /// <summary>
+    /// A chat with the Mathematics collection, whose tools the model may call together.
+    /// </summary>
+    private static readonly IReadOnlySet<string> MATHEMATICS_TOOL_IDS = new MathematicsToolCollection().GetDefinition().ToolIds.ToHashSet(StringComparer.Ordinal);
+
+    private static JsonObject LookUp(string query) => LookUpFormulaTool.LookUp(query, MATHEMATICS_TOOL_IDS);
+
     private static JsonArray Entries(JsonObject result) => result["formulas"]!.AsArray();
 
-    private static JsonObject Entry(string id) => Entries(LookUpFormulaTool.LookUp(id)).Single()!.AsObject();
+    private static JsonObject Entry(string id) => Entries(LookUp(id)).Single()!.AsObject();
 
     private static string Text(JsonObject entry, string property) => entry[property]!.GetValue<string>();
 
@@ -73,6 +80,36 @@ public sealed class LookUpFormulaToolTests
         }
     }
 
+    /// <summary>
+    /// A model which reads the name of a missing tool calls it all the same, so an entry names only what the chat offers.
+    /// </summary>
+    [TestCase("first_tool,second_tool", "first_tool", TestName = "The best tool comes first")]
+    [TestCase("second_tool", "second_tool", TestName = "The next tool takes the place of a missing one")]
+    [TestCase("another_tool", null, TestName = "Without any of them, no tool is named")]
+    public void AnEntryNamesTheBestToolWhichTheChatOffers(string offeredToolIds, string? expectedToolId)
+    {
+        var formula = InterestFormulas.COMPOUND_INTEREST with { ComputedBy = ["first_tool", "second_tool"] };
+        var entry = FormulaWriter.WriteEntry(formula, offeredToolIds.Split(',').ToHashSet(StringComparer.Ordinal));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entry["compute_with"]?.GetValue<string>(), Is.EqualTo(expectedToolId));
+            Assert.That(entry["compute_note"]?.GetValue<string>(), Is.EqualTo(expectedToolId is null ? "This chat has no tool which computes with this formula." : null));
+        }
+    }
+
+    [Test]
+    public async Task TheToolsOfTheRequestAreTheOnesItMayName()
+    {
+        var tool = new LookUpFormulaTool(new MathComputationService(NullLogger<MathComputationService>.Instance));
+        var withCalculate = await tool.ExecuteAsync(DescribedToolCall.Arguments("""{"query":"loan_payment"}"""), ContextWith(ToolSelectionRules.CALCULATE_TOOL_ID));
+        var withoutCalculate = await tool.ExecuteAsync(DescribedToolCall.Arguments("""{"query":"loan_payment"}"""), ContextWith(ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(withCalculate.ToModelContent(), Does.Contain("\"compute_with\":\"calculate\""));
+            Assert.That(withoutCalculate.ToModelContent(), Does.Not.Contain("compute_with").And.Contain("compute_note"));
+        }
+    }
+
     [TestCaseSource(nameof(FORMULAS))]
     public void TheExpressionReadsAsTheFormulaItself(Formula formula)
     {
@@ -88,7 +125,7 @@ public sealed class LookUpFormulaToolTests
     [Test]
     public void AFormulaWithoutASourceSaysSo()
     {
-        var entry = FormulaWriter.WriteEntry(InterestFormulas.COMPOUND_INTEREST with { Sources = [] });
+        var entry = FormulaWriter.WriteEntry(InterestFormulas.COMPOUND_INTEREST with { Sources = [] }, MATHEMATICS_TOOL_IDS);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Text(entry, "source_note"), Is.EqualTo("No source is listed: this formula is common knowledge."));
@@ -110,7 +147,7 @@ public sealed class LookUpFormulaToolTests
     [Test]
     public void FurtherFormulasAreOnlyNamed()
     {
-        var result = LookUpFormulaTool.LookUp("loan_payment, present_value, net_present_value, simple_interest, compound_interest");
+        var result = LookUp("loan_payment, present_value, net_present_value, simple_interest, compound_interest");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Entries(result).Select(entry => entry!["id"]!.GetValue<string>()), Is.EqualTo(new[] { "loan_payment", "present_value", "net_present_value" }));
@@ -121,7 +158,7 @@ public sealed class LookUpFormulaToolTests
     [Test]
     public void WithoutAMatchTheResultOnlyStatesSo()
     {
-        var result = LookUpFormulaTool.LookUp("Ohm's law");
+        var result = LookUp("Ohm's law");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Entries(result), Is.Empty);
@@ -140,7 +177,7 @@ public sealed class LookUpFormulaToolTests
     [TestCaseSource(nameof(FORMULAS))]
     public void AResultStaysShort(Formula formula)
     {
-        var result = new ToolExecutionResult { JsonContent = LookUpFormulaTool.LookUp(formula.Name) };
+        var result = new ToolExecutionResult { JsonContent = LookUp(formula.Name) };
 
         Assert.That(result.ToModelContent(), Has.Length.LessThanOrEqualTo(MAX_RESULT_LENGTH));
     }
@@ -149,8 +186,22 @@ public sealed class LookUpFormulaToolTests
     public async Task TheSourcesOfAFormulaAreNoSourcesOfTheAnswer()
     {
         var tool = new LookUpFormulaTool(new MathComputationService(NullLogger<MathComputationService>.Instance));
-        var result = await tool.ExecuteAsync(DescribedToolCall.Arguments("""{"query":"net_present_value"}"""), null!);
+        var result = await tool.ExecuteAsync(DescribedToolCall.Arguments("""{"query":"net_present_value"}"""), ContextWith(ToolSelectionRules.CALCULATE_TOOL_ID));
 
         Assert.That(result.Sources, Is.Empty, "The tool never read these pages, so the model names them in its answer.");
+    }
+
+    private static ToolExecutionContext ContextWith(string offeredToolId)
+    {
+        var context = DescribedToolCall.Context();
+        return new()
+        {
+            Definition = new(),
+            ChatThread = context.ChatThread,
+            Provider = context.Provider,
+            SettingsManager = context.SettingsManager,
+            SettingsValues = context.SettingsValues,
+            OfferedToolDefinitions = [new() { Id = offeredToolId }],
+        };
     }
 }

@@ -76,11 +76,13 @@ internal static class StoredResultTextsForUser
     /// Words a cell of a table.
     /// </summary>
     /// <param name="type">What its column holds.</param>
+    /// <param name="format">How its column shows numbers; null for all of their digits.</param>
     /// <param name="cell">The cell, in the form of TableCells; null when it is missing.</param>
     /// <param name="culture">How the language of the user writes numbers and dates.</param>
-    public static string OfCell(TableColumnType type, string? cell, CultureInfo culture) => (type, cell) switch
+    public static string OfCell(TableColumnType type, TableNumberFormat? format, string? cell, CultureInfo culture) => (type, cell) switch
     {
         (_, null) => MISSING_VALUE,
+        (TableColumnType.NUMBER, _) when format?.Show(cell, culture) is { } number => number,
         (TableColumnType.NUMBER, _) => OfValue(cell, culture),
         (TableColumnType.DATE, _) when DateOnly.TryParseExact(cell, TableCells.DATE_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) => date.ToString("d", culture),
         (TableColumnType.BOOLEAN, TableCells.TRUE_TEXT) => TB("Yes"),

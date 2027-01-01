@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using AIStudio.Tools.Tables;
 
 namespace AIStudio.Tests.Tools.Tables;
@@ -72,11 +74,50 @@ public sealed class TableNumberFormatTests
     [TestCase("0.00", 1E-30, "0.00")]
     public void AComputedNumberIsRoundedToTheDecimalsOfItsFormat(string text, double number, string expected) => Assert.That(FormatOf(text).Round(number), Is.EqualTo(expected));
 
-    [TestCase("#,##0.00 €", 1234567.891, "1,234,567.89 €")]
-    [TestCase("\"CHF\" 0", -5, "CHF -5")]
-    [TestCase("0.0%", 0.035, "3.5%")]
-    [TestCase("0.00E+00", 299792458, "3.00E+08")]
-    public void ANumberIsShownAsInASpreadsheet(string text, double number, string expected) => Assert.That(FormatOf(text).Show(number), Is.EqualTo(expected));
+    [TestCase("#,##0.00 €", "1234567.891", "1,234,567.89 €")]
+    [TestCase("\"CHF\" 0", "-5", "-CHF 5")]
+    [TestCase("$#,##0.00", "-0.001", "$0.00", Description = "No spreadsheet shows a negative zero.")]
+    [TestCase("#,##0.00 €", "1.005", "1.01 €")]
+    [TestCase("0.0%", "0.035", "3.5%")]
+    [TestCase("0.00E+00", "299792458", "3.00E+08")]
+    [TestCase("0.00E+00", "-1e-320", "-1.00E-320")]
+    [TestCase("#,##0.00 €", "999999999999999.99", "999,999,999,999,999.99 €", Description = "More digits than a double has.")]
+    public void ANumberIsShownAsInASpreadsheet(string text, string number, string expected) => Assert.That(FormatOf(text).Show(number, CultureInfo.InvariantCulture), Is.EqualTo(expected));
+
+    [TestCase("#,##0.00 €", "-1234567.891", "-1.234.567,89 €")]
+    [TestCase("0.0%", "0.035", "3,5%")]
+    [TestCase("0.00E+00", "299792458", "3,00E+08")]
+    public void ANumberHasTheSeparatorsOfTheLanguage(string text, string number, string expected) => Assert.That(FormatOf(text).Show(number, CultureInfo.GetCultureInfo("de-DE")), Is.EqualTo(expected));
+
+    [TestCase("damaged")]
+    [TestCase("")]
+    [TestCase("NaN")]
+    public void WhatIsNoNumberIsNotShown(string number) => Assert.That(FormatOf("#,##0.00 €").Show(number, CultureInfo.InvariantCulture), Is.Null);
+
+    /// <summary>
+    /// A file keeps the format as this text, so what comes back has to be the same format.
+    /// </summary>
+    [TestCase("0")]
+    [TestCase("#,##0.0000000000")]
+    [TestCase("#,##0%")]
+    [TestCase("0.00E+00")]
+    [TestCase("#,##0.00 €")]
+    [TestCase("#,##0.00\u00A0€")]
+    [TestCase("$#,##0.00")]
+    [TestCase("¥ 0")]
+    [TestCase("\"CHF\" #,##0.00")]
+    [TestCase("0.00\"SEK\"")]
+    [TestCase("#,##0.00 \"PLN\"")]
+    public void TheTextOfAFormatIsReadAgain(string text)
+    {
+        var format = FormatOf(text);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(format.Text, Is.EqualTo(text));
+            Assert.That(FormatOf(format.Text), Is.EqualTo(format));
+        }
+    }
 
     [Test]
     public void TheSameFormatIsEqual()

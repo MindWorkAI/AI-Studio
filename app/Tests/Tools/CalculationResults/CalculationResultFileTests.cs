@@ -66,10 +66,12 @@ public sealed class CalculationResultFileTests
         Kind = CalculationResultKind.TABLE,
         RowCount = 2,
         ColumnCount = 4,
-        Columns = [new() { Name = "Due", TypeName = "date" }, new() { Name = "Balance", TypeName = "number" }, new() { Name = "Paid", TypeName = "boolean" }, new() { Name = "Note", TypeName = "text" }],
+        Columns = [new() { Name = "Due", TypeName = "date" }, new() { Name = "Balance", TypeName = "number", Format = "#,##0.00 €" }, new() { Name = "Paid", TypeName = "boolean" }, new() { Name = "Note", TypeName = "text" }],
         FullRowCount = 7,
         Verification = SymbolicVerification.PASSED,
     };
+
+    private static readonly TableNumberFormat EURO = TableNumberFormat.TryRead("#,##0.00 €", out var format) ? format : throw new InvalidOperationException("The format is unknown.");
 
     private static readonly CalculationResultRow[] TABLE_ROWS =
     [
@@ -95,7 +97,8 @@ public sealed class CalculationResultFileTests
                                           },
                                           {
                                             "name": "Balance",
-                                            "type": "number"
+                                            "type": "number",
+                                            "format": "#,##0.00 €"
                                           },
                                           {
                                             "name": "Paid",
@@ -200,7 +203,7 @@ public sealed class CalculationResultFileTests
         {
             Assert.That(await File.ReadAllTextAsync(this.FilePath), Is.EqualTo(TABLE_FILE.ReplaceLineEndings("\n")));
             Assert.That(reader.Header.Columns, Is.EqualTo(TABLE.Columns));
-            Assert.That(reader.Header.TableColumns, Is.EqualTo(new TableColumn[] { new("Due", TableColumnType.DATE), new("Balance", TableColumnType.NUMBER), new("Paid", TableColumnType.BOOLEAN), new("Note", TableColumnType.TEXT) }));
+            Assert.That(reader.Header.TableColumns, Is.EqualTo(new TableColumn[] { new("Due", TableColumnType.DATE), new("Balance", TableColumnType.NUMBER, EURO), new("Paid", TableColumnType.BOOLEAN), new("Note", TableColumnType.TEXT) }));
             Assert.That(reader.Header.FullRowCount, Is.EqualTo(7));
             Assert.That(rows.Select(row => row.Cells), Is.EqualTo(TABLE_ROWS.Select(row => row.Cells)));
         }
@@ -224,6 +227,21 @@ public sealed class CalculationResultFileTests
             Assert.That(reader.Header.TableColumns[1], Is.EqualTo(new TableColumn("Balance", TableColumnType.TEXT)));
             Assert.That(await reader.ReadRowsAsync().CountAsync(), Is.EqualTo(2));
         }
+    }
+
+    /// <summary>
+    /// A stranger may have written the file, and Excel calls a whole file damaged when it cannot read a format.
+    /// </summary>
+    [TestCase("#,##0.00;[Red]-0.00")]
+    [TestCase("yyyy")]
+    [TestCase("")]
+    public async Task AFormatNobodyKnowsIsLeftOut(string format)
+    {
+        await this.WriteTextAsync(TABLE_FILE.Replace("#,##0.00 €", format, StringComparison.Ordinal));
+
+        await using var reader = await CalculationResultReader.OpenAsync(this.FilePath, CancellationToken.None);
+
+        Assert.That(reader.Header.TableColumns[1], Is.EqualTo(new TableColumn("Balance", TableColumnType.NUMBER)));
     }
 
     [TestCase("\"columnCount\": 4", "\"columnCount\": 3", TestName = "Refuses a table with more columns than its header says")]

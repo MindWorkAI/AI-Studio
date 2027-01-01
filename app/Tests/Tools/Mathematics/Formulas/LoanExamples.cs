@@ -43,6 +43,33 @@ public static class LoanExamples
         },
         new()
         {
+            Formula = LoanFormulas.PAYMENT_DUE,
+            Origin = "https://support.microsoft.com/en-us/office/pmt-function-0214da64-9a63-4996-bc20-214433fa6441",
+            Values = new Dictionary<FormulaVariable, string>
+            {
+                [LoanFormulas.LOAN] = "10000",
+                [FinancialVariables.RATE] = "0.08/12",
+                [FinancialVariables.PAYMENTS] = "10",
+            },
+            Expected = 1030.16,
+            Tolerance = 0.005,
+        },
+        new()
+        {
+            Formula = LoanFormulas.PAYMENT_FROM_INITIAL_REPAYMENT,
+            Origin = "https://www.finanz.de/finanzierung/tilgung/",
+            Values = new Dictionary<FormulaVariable, string>
+            {
+                [LoanFormulas.LOAN] = "300000",
+                [InterestFormulas.NOMINAL_RATE] = "0.04",
+                [LoanFormulas.INITIAL_REPAYMENT] = "0.02",
+                [LoanFormulas.PAYMENTS_PER_YEAR] = "12",
+            },
+            Expected = 1500,
+            Tolerance = 0.005,
+        },
+        new()
+        {
             Formula = LoanFormulas.NUMBER_OF_PAYMENTS,
             Origin = "https://de.wikipedia.org/wiki/Annuit%C3%A4tendarlehen",
             Values = new Dictionary<FormulaVariable, string>

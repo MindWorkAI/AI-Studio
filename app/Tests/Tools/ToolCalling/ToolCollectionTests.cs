@@ -4,6 +4,7 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.PluginSystem;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.FileWriting;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
@@ -413,6 +414,28 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
             Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID, ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID, ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID }));
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.NONE), "The tools see nothing but what the model writes into their arguments.");
         }
+    }
+
+    [Test]
+    public void TheBusinessMathematicsCollectionGathersTheToolsOfBusinessPeople()
+    {
+        var definition = new BusinessMathematicsToolCollection().GetDefinition();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.BUSINESS_MATHEMATICS_COLLECTION_ID));
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID, ToolSelectionRules.AMORTIZATION_SCHEDULE_TOOL_ID, ToolSelectionRules.DEPRECIATION_SCHEDULE_TOOL_ID }));
+            Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.NONE), "The tools see nothing but what the model writes into their arguments.");
+        }
+    }
+
+    [Test]
+    public void SwitchingOffMathematicsLeavesBusinessMathematicsOn()
+    {
+        var registry = this.CreateRegistry([new MathematicsToolCollection(), new BusinessMathematicsToolCollection()], new TestTool(Definition(ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID)), new TestTool(Definition(ToolSelectionRules.CALCULATE_TOOL_ID)));
+        this.SettingsManager.ConfigurationData.Tools.DisabledToolIds.Add(ToolSelectionRules.MATHEMATICS_COLLECTION_ID);
+
+        Assert.That(registry.IsToolActive(ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID), Is.True, "It computes on its own; only the formulas are missing.");
     }
 
     [Test]

@@ -31,6 +31,10 @@ public static class ToolSelectionRules
     public const string LINEAR_ALGEBRA_TOOL_ID = "linear_algebra";
     public const string LOOK_UP_FORMULA_TOOL_ID = "look_up_formula";
     public const string MATHEMATICS_COLLECTION_ID = "mathematics";
+    public const string FINANCIAL_MATHEMATICS_TOOL_ID = "financial_mathematics";
+    public const string AMORTIZATION_SCHEDULE_TOOL_ID = "amortization_schedule";
+    public const string DEPRECIATION_SCHEDULE_TOOL_ID = "depreciation_schedule";
+    public const string BUSINESS_MATHEMATICS_COLLECTION_ID = "business_mathematics";
     public const string RENDER_CHART_TOOL_ID = "render_chart";
     public const string FIND_FILES_TOOL_ID = "find_files";
     public const string GET_FILE_OUTLINE_TOOL_ID = "get_file_outline";
@@ -57,7 +61,7 @@ public static class ToolSelectionRules
     /// <remarks>
     /// Next to each of them, the request offers the tools which work with what they stored, see TOOLS_USING_STORED_RESULTS.
     /// </remarks>
-    public static readonly IReadOnlyList<string> TOOLS_STORING_RESULTS = [LINEAR_ALGEBRA_TOOL_ID];
+    public static readonly IReadOnlyList<string> TOOLS_STORING_RESULTS = [LINEAR_ALGEBRA_TOOL_ID, AMORTIZATION_SCHEDULE_TOOL_ID, DEPRECIATION_SCHEDULE_TOOL_ID];
 
     /// <summary>
     /// The tools which offer themselves for the stored results of a chat: Read Result looks into them for the model, and
@@ -70,7 +74,8 @@ public static class ToolSelectionRules
     /// </summary>
     /// <remarks>
     /// Search Confluence only finds pages, which Read Web Page opens. Create Table writes the numbers of a table, which
-    /// a model gets wrong when it works them out in its head, so the Mathematics tools come along to compute them. The
+    /// a model gets wrong when it works them out in its head, so the Mathematics tools come along to compute them. They
+    /// come along with the Business Mathematics tools as well, which leave every single formula to them. The
     /// tools which change mails need Search Mails, without which the model knows no mail, and those which change folders need
     /// List Mail Folders, without which it knows no folder. The collection of the other tool is selected as a whole.
     /// No tool brings one along which brings yet another one, see ToolRegistry.NormalizeSelection.
@@ -79,6 +84,9 @@ public static class ToolSelectionRules
     {
         [SEARCH_CONFLUENCE_TOOL_ID] = READ_WEB_PAGE_TOOL_ID,
         [CREATE_TABLE_TOOL_ID] = CALCULATE_TOOL_ID,
+        [FINANCIAL_MATHEMATICS_TOOL_ID] = CALCULATE_TOOL_ID,
+        [AMORTIZATION_SCHEDULE_TOOL_ID] = CALCULATE_TOOL_ID,
+        [DEPRECIATION_SCHEDULE_TOOL_ID] = CALCULATE_TOOL_ID,
         [MARK_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
         [MOVE_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
         [DELETE_MAILS_TOOL_ID] = SEARCH_MAILS_TOOL_ID,
@@ -121,7 +129,8 @@ public static class ToolSelectionRules
     /// <remarks>
     /// Whoever finds a paper goes on to read it, and a paper names others to look for. Whoever moves mails needs the full
     /// path of a folder, while the user named only its last part. Whoever looks up a formula mostly puts numbers into it,
-    /// while a calculation needs no formula from the book. Wherever the one tool is selected, the other one is as
+    /// while a calculation needs no formula from the book. Whoever judges a loan or an investment needs its formulas, too,
+    /// such as the one for the payment of the loan. Wherever the one tool is selected, the other one is as
     /// well, as part of the same collection or of the one which comes along. So this only saves the model a second search
     /// for tools, and changes no selection as COMPANION_TOOL_IDS does.
     /// </remarks>
@@ -131,6 +140,7 @@ public static class ToolSelectionRules
         [READ_PAPER_TOOL_ID] = SEARCH_LITERATURE_TOOL_ID,
         [MOVE_MAILS_TOOL_ID] = LIST_MAIL_FOLDERS_TOOL_ID,
         [LOOK_UP_FORMULA_TOOL_ID] = CALCULATE_TOOL_ID,
+        [FINANCIAL_MATHEMATICS_TOOL_ID] = LOOK_UP_FORMULA_TOOL_ID,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>

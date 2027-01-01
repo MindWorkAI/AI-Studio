@@ -28275,6 +28275,189 @@ UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS:
 -- AI Studio sends the image to an AI model, which answers the question.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::ASKABOUTATTACHEDIMAGETOOL::T756538864"] = "AI Studio sendet das Bild an ein KI-Modell, das die Frage beantwortet."
 
+-- No.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONCOMPUTATION::T1379757020"] = "Nr."
+
+-- Principal
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONCOMPUTATION::T1435381961"] = "Tilgung"
+
+-- Closing balance
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONCOMPUTATION::T2368622704"] = "Restschuld"
+
+-- Opening balance
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONCOMPUTATION::T282683387"] = "Anfangsschuld"
+
+-- Extra payment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONCOMPUTATION::T2849615455"] = "Sondertilgung"
+
+-- Interest
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONCOMPUTATION::T3532622067"] = "Zinsen"
+
+-- Due date
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONCOMPUTATION::T3649810923"] = "Fälligkeit"
+
+-- Payment
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONCOMPUTATION::T553009425"] = "Rate"
+
+-- Each payment is '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T1476206110"] = "Jede Rate beträgt „{0}“."
+
+-- The first payment is due on {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T1751848585"] = "Die erste Rate ist am {0} fällig."
+
+-- The AI wants to calculate the repayment schedule of a loan of '{0}' with an interest rate of '{1}' per year, which is repaid as a whole with the last payment.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T1975196364"] = "Die KI möchte den Tilgungsplan eines Kredits über „{0}“ berechnen, der mit „{1}“ pro Jahr verzinst und mit der letzten Rate vollständig zurückgezahlt wird."
+
+-- There are {0} extra payments, beginning with {1}. The number in brackets says with which payment each of them is due.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T2358199803"] = "Es gibt {0} Sondertilgungen, beginnend mit {1}. Die Zahl in Klammern gibt an, mit welcher Rate sie jeweils fällig sind."
+
+-- The number of payments per year is {0}, each due at the beginning of its period.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T2391219009"] = "Die Anzahl der Raten pro Jahr beträgt {0}, jeweils fällig am Anfang ihrer Periode."
+
+-- The total number of payments is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T2392635967"] = "Die Gesamtzahl der Raten beträgt {0}."
+
+-- The extra payments are {0}. The number in brackets says with which payment each of them is due.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T2416954480"] = "Die Sondertilgungen betragen {0}. Die Zahl in Klammern gibt an, mit welcher Rate sie jeweils fällig sind."
+
+-- The AI wants to calculate the repayment schedule of a loan of '{0}' with an interest rate of '{1}' per year, which is repaid in equal payments.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T3383786381"] = "Die KI möchte den Tilgungsplan eines Kredits über „{0}“ berechnen, der mit „{1}“ pro Jahr verzinst und in gleich hohen Raten zurückgezahlt wird."
+
+-- The number of payments per year is {0}, each due at the end of its period.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T3542565111"] = "Die Anzahl der Raten pro Jahr beträgt {0}, jeweils fällig am Ende ihrer Periode."
+
+-- The initial repayment is '{0}' of the loan per year.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T354599215"] = "Die anfängliche Tilgung beträgt „{0}“ des Kredits pro Jahr."
+
+-- Repayment Schedule
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T43723231"] = "Tilgungsplan"
+
+-- Lets the AI calculate the repayment schedule of a loan, such as a mortgage, with every payment, its interest, and what is still owed, also with extra payments. You get the schedule as a table below the answer, which you can save as an Excel file. Everything is computed and checked right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T791649130"] = "Ermöglicht der KI, den Tilgungsplan eines Kredits zu berechnen, etwa einer Baufinanzierung, mit jeder Rate, ihren Zinsen und der Restschuld, auch mit Sondertilgungen. Sie erhalten den Plan als Tabelle unter der Antwort und können ihn als Excel-Datei speichern. Alles wird direkt auf Ihrem Rechner berechnet und geprüft."
+
+-- Lets the AI calculate the repayment schedule of a loan, such as a mortgage, with every payment, its interest, and what is still owed, also with extra payments. You get the schedule as a table below the answer, which you can save as an Excel file. Everything is computed and checked right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T791649130::INFORMAL"] = "Ermöglicht der KI, den Tilgungsplan eines Kredits zu berechnen, etwa einer Baufinanzierung, mit jeder Rate, ihren Zinsen und der Restschuld, auch mit Sondertilgungen. Du erhältst den Plan als Tabelle unter der Antwort und kannst ihn als Excel-Datei speichern. Alles wird direkt auf deinem Rechner berechnet und geprüft."
+
+-- The AI wants to calculate the repayment schedule of a loan of '{0}' with an interest rate of '{1}' per year, of which each payment repays the same part.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::AMORTIZATIONSCHEDULETOOL::T930499282"] = "Die KI möchte den Tilgungsplan eines Kredits über „{0}“ berechnen, der mit „{1}“ pro Jahr verzinst wird und von dem jede Rate den gleichen Teil tilgt."
+
+-- Lets the AI calculate with investments and loans instead of estimating, for example, the net present value, the internal rate of return, or the schedule of a loan or a depreciation, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::BUSINESSMATHEMATICSTOOLCOLLECTION::T1559525157"] = "Ermöglicht der KI, mit Investitionen und Krediten zu rechnen, statt zu schätzen. So berechnet sie zum Beispiel den Kapitalwert, den internen Zinsfuß, einen Tilgungsplan oder einen Abschreibungsplan, direkt auf Ihrem Rechner."
+
+-- Lets the AI calculate with investments and loans instead of estimating, for example, the net present value, the internal rate of return, or the schedule of a loan or a depreciation, right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::BUSINESSMATHEMATICSTOOLCOLLECTION::T1559525157::INFORMAL"] = "Ermöglicht der KI, mit Investitionen und Krediten zu rechnen, statt zu schätzen. So berechnet sie zum Beispiel den Kapitalwert, den internen Zinsfuß, einen Tilgungsplan oder einen Abschreibungsplan, direkt auf deinem Rechner."
+
+-- Business Mathematics
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::BUSINESSMATHEMATICSTOOLCOLLECTION::T1583441529"] = "Wirtschaftsmathematik"
+
+-- Months
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONCOMPUTATION::T133026274"] = "Monate"
+
+-- Book value at the end
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONCOMPUTATION::T1348097944"] = "Buchwert am Ende"
+
+-- Book value at the start
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONCOMPUTATION::T2390099017"] = "Buchwert am Anfang"
+
+-- Depreciation
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONCOMPUTATION::T3309386296"] = "Abschreibung"
+
+-- Year
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONCOMPUTATION::T358540348"] = "Jahr"
+
+-- Output
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONCOMPUTATION::T4000727844"] = "Leistung"
+
+-- Depreciation Schedule
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T1367463253"] = "Abschreibungsplan"
+
+-- Each year takes as much as the asset is used. There are {0} years, whose use begins with {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T1459604476"] = "Jedes Jahr wird entsprechend der Nutzung des Anlageguts abgeschrieben. Die Nutzung ist für {0} Jahre angegeben, beginnend mit {1}."
+
+-- Each year takes the same share of the book value, so that the value at the end is reached.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T1731563365"] = "Jedes Jahr wird der gleiche Anteil des Buchwerts abgeschrieben, sodass am Ende dieser Wert übrig bleibt."
+
+-- The AI wants to calculate the depreciation schedule of an asset which cost '{0}' and is worth '{1}' at the end.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T1970056750"] = "Die KI möchte den Abschreibungsplan eines Anlageguts berechnen, das „{0}“ gekostet hat und am Ende noch „{1}“ wert ist."
+
+-- Each year takes the same amount.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T1972355658"] = "Jedes Jahr wird der gleiche Betrag abgeschrieben."
+
+-- Each year takes '{0}' of the book value.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T221856125"] = "Jedes Jahr werden „{0}“ des Buchwerts abgeschrieben."
+
+-- The schedule begins in the year {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T2771302416"] = "Der Plan beginnt im Jahr {0}."
+
+-- Lets the AI calculate how an asset loses its value, such as a machine, a car, or a building: what each year takes, and the book value at the end of it. You get the schedule as a table below the answer, which you can save as an Excel file. Everything is computed and checked right on your computer. Tax rules are not checked.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T2811547131"] = "Ermöglicht der KI zu berechnen, wie ein Anlagegut an Wert verliert, etwa eine Maschine, ein Auto oder ein Gebäude: die lineare oder degressive Abschreibung (AfA) jedes Jahres und den Buchwert am Ende. Sie erhalten den Plan als Tabelle unter der Antwort und können ihn als Excel-Datei speichern. Alles wird direkt auf Ihrem Rechner berechnet und geprüft. Steuerliche Vorgaben werden nicht geprüft."
+
+-- Lets the AI calculate how an asset loses its value, such as a machine, a car, or a building: what each year takes, and the book value at the end of it. You get the schedule as a table below the answer, which you can save as an Excel file. Everything is computed and checked right on your computer. Tax rules are not checked.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T2811547131::INFORMAL"] = "Ermöglicht der KI zu berechnen, wie ein Anlagegut an Wert verliert, etwa eine Maschine, ein Auto oder ein Gebäude: die lineare oder degressive Abschreibung (AfA) jedes Jahres und den Buchwert am Ende. Du erhältst den Plan als Tabelle unter der Antwort und kannst ihn als Excel-Datei speichern. Alles wird direkt auf deinem Rechner berechnet und geprüft. Steuerliche Vorgaben werden nicht geprüft."
+
+-- Each year takes '{0}' of the book value, until spreading the rest evenly takes more.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T3538310989"] = "Jedes Jahr werden „{0}“ des Buchwerts abgeschrieben, bis es mehr ergibt, den Rest gleichmäßig zu verteilen."
+
+-- Over its whole life, the asset can be used {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T3540542373"] = "Die gesamte Nutzung des Anlageguts über seine Lebensdauer beträgt {0}."
+
+-- The useful life in months is {0}. The number of months which count in the first year is {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T3800258644"] = "Die Nutzungsdauer in Monaten beträgt {0}. Die Anzahl der Monate, die im ersten Jahr zählen, beträgt {1}."
+
+-- Each year takes as much as the asset is used. The use of the years is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::DEPRECIATIONSCHEDULETOOL::T471582924"] = "Jedes Jahr wird entsprechend der Nutzung des Anlageguts abgeschrieben. Die Nutzung in den einzelnen Jahren beträgt {0}."
+
+-- The payments are {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T126707003"] = "Die Zahlungen sind {0}."
+
+-- The amount at the end is '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T1315403071"] = "Der Betrag am Ende ist „{0}“."
+
+-- The time between two regular payments in weeks is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T1325720156"] = "Der Abstand zwischen zwei regelmäßigen Zahlungen in Wochen beträgt {0}."
+
+-- The time between two regular payments in months is {0}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T1381220280"] = "Der Abstand zwischen zwei regelmäßigen Zahlungen in Monaten beträgt {0}."
+
+-- The AI wants to calculate the net present value of payments at a discount rate of '{0}' per period.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T1487122146"] = "Die KI möchte den Kapitalwert von Zahlungen bei einem Kalkulationszinssatz von „{0}“ pro Periode berechnen."
+
+-- The AI wants to calculate the annual percentage rate of a credit from its payments, as the law of the European Union defines it.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T1552729598"] = "Die KI möchte aus den Zahlungen eines Kredits dessen effektiven Jahreszins berechnen, wie ihn das Recht der Europäischen Union festlegt."
+
+-- There are {0} payments, beginning with {1}.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T1761671428"] = "Es gibt {0} Zahlungen, beginnend mit {1}."
+
+-- Financial Mathematics
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T2193583562"] = "Finanzmathematik"
+
+-- Lets the AI calculate the net present value and the internal rate of return of an investment or a loan, also when money flows on any dates, the interest rate behind equal installments, and the annual percentage rate of a credit in the European Union. When several rates exist, the AI gets all of them. Everything is computed and checked right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T2736444869"] = "Ermöglicht der KI, den Kapitalwert und den internen Zinsfuß einer Investition oder Finanzierung zu berechnen, auch für Zahlungen an beliebigen Tagen, den Zinssatz hinter gleich hohen Raten sowie den effektiven Jahreszins eines Kredits in der Europäischen Union (Effektivzins). Gibt es mehrere Zinssätze, erhält die KI alle. Alles wird direkt auf Ihrem Rechner berechnet und geprüft."
+
+-- Lets the AI calculate the net present value and the internal rate of return of an investment or a loan, also when money flows on any dates, the interest rate behind equal installments, and the annual percentage rate of a credit in the European Union. When several rates exist, the AI gets all of them. Everything is computed and checked right on your computer.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T2736444869::INFORMAL"] = "Ermöglicht der KI, den Kapitalwert und den internen Zinsfuß einer Investition oder Finanzierung zu berechnen, auch für Zahlungen an beliebigen Tagen, den Zinssatz hinter gleich hohen Raten sowie den effektiven Jahreszins eines Kredits in der Europäischen Union (Effektivzins). Gibt es mehrere Zinssätze, erhält die KI alle. Alles wird direkt auf deinem Rechner berechnet und geprüft."
+
+-- The AI wants to find the interest rate of {0} equal payments of '{1}', each at the end of its period.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T2939895594"] = "Die KI möchte den Zinssatz von {0} gleich hohen Zahlungen von „{1}“ ermitteln, die jeweils am Ende ihrer Periode fällig sind."
+
+-- The AI wants to find the interest rate of {0} equal payments of '{1}', each at the beginning of its period.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T3006049464"] = "Die KI möchte den Zinssatz von {0} gleich hohen Zahlungen von „{1}“ ermitteln, die jeweils am Anfang ihrer Periode fällig sind."
+
+-- The AI wants to count the days between the payments by the convention '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T3417803592"] = "Die KI möchte die Tage zwischen den Zahlungen nach der Konvention „{0}“ zählen."
+
+-- The AI wants to find the internal rate of return of payments, i.e., every interest rate at which they are worth nothing in total.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T3562627937"] = "Die KI möchte den internen Zinsfuß von Zahlungen ermitteln, also jeden Zinssatz, bei dem sie zusammen nichts wert sind."
+
+-- The amount at the start is '{0}'.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T3707476462"] = "Der Betrag am Anfang ist „{0}“."
+
+-- The AI also wants the rate per year, which has {0} periods.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T78873766"] = "Die KI möchte außerdem den Zinssatz pro Jahr. Die Anzahl der Perioden pro Jahr beträgt {0}."
+
+-- The AI wants to calculate the net present value of payments at a discount rate of '{0}' per year.
+UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::BUSINESSMATHEMATICS::FINANCIALMATHEMATICSTOOL::T841364762"] = "Die KI möchte den Kapitalwert von Zahlungen bei einem Kalkulationszinssatz von „{0}“ pro Jahr berechnen."
+
 -- The AI wants to read the entries of the stored result '{0}'.
 UI_TEXT_CONTENT["AISTUDIO::TOOLS::TOOLCALLINGSYSTEM::TOOLCALLINGIMPLEMENTATIONS::CALCULATIONRESULTS::READRESULTTOOL::T1117035447"] = "Die KI möchte die Einträge des gespeicherten Ergebnisses „{0}“ lesen."
 

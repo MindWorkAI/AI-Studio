@@ -35,6 +35,7 @@ using AIStudio.Tools.Services;
 using AIStudio.Tools.Services.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.Harness;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
@@ -252,6 +253,10 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolImplementation, LinearAlgebraTool>();
         builder.Services.AddSingleton<IToolImplementation, LookUpFormulaTool>();
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
+        builder.Services.AddSingleton<IToolImplementation, FinancialMathematicsTool>();
+        builder.Services.AddSingleton<IToolImplementation, AmortizationScheduleTool>();
+        builder.Services.AddSingleton<IToolImplementation, DepreciationScheduleTool>();
+        builder.Services.AddSingleton<IToolCollection, BusinessMathematicsToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, ReadResultTool>();
         builder.Services.AddSingleton<IToolImplementation, ShowResultTool>();
         builder.Services.AddSingleton<IToolImplementation, RenderChartTool>();

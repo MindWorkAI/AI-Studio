@@ -56,6 +56,11 @@ internal sealed partial record TableNumberFormat
     public string Code => $"{Quote(this.prefix)}{this.digits}{Quote(this.suffix)}";
 
     /// <summary>
+    /// The format the way TryRead takes it, for a file which AI Studio reads again. TryRead refuses most codes of an Excel file, such as 0.00" €".
+    /// </summary>
+    public string Text => $"{TextOf(this.prefix)}{this.digits}{TextOf(this.suffix)}";
+
+    /// <summary>
     /// Reads a format which somebody else wrote, such as a model.
     /// </summary>
     /// <remarks>
@@ -94,10 +99,29 @@ internal sealed partial record TableNumberFormat
     }
 
     /// <summary>
-    /// The text a spreadsheet shows for a number, with the separators of US English.
+    /// The text a spreadsheet shows for a number.
     /// </summary>
-    /// <param name="number">The number.</param>
-    public string Show(double number) => $"{this.prefix}{number.ToString(this.digits, CultureInfo.InvariantCulture)}{this.suffix}";
+    /// <remarks>
+    /// As in a spreadsheet, the sign stands before the currency, and the number is rounded as a decimal, see Round. Unlike
+    /// a spreadsheet, which keeps 15 digits, this shows all digits of a large amount.
+    /// </remarks>
+    /// <param name="number">The number, in the form of TableCells.</param>
+    /// <param name="culture">How the language of the user writes numbers.</param>
+    /// <returns>The text, or null when the other text is no number.</returns>
+    public string? Show(string number, CultureInfo culture)
+    {
+        if (this.decimals is { } places && decimal.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var exactNumber))
+        {
+            var rounded = Math.Round(exactNumber, places, MidpointRounding.AwayFromZero);
+            return this.Show(rounded < 0, Math.Abs(rounded).ToString(this.digits, culture), culture);
+        }
+
+        return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var approximateNumber) && double.IsFinite(approximateNumber)
+            ? this.Show(approximateNumber < 0, Math.Abs(approximateNumber).ToString(this.digits, culture), culture)
+            : null;
+    }
+
+    private string Show(bool isNegative, string size, CultureInfo culture) => $"{(isNegative ? culture.NumberFormat.NegativeSign : string.Empty)}{this.prefix}{size}{this.suffix}";
 
     /// <summary>
     /// Rounds a computed number to the decimals which the user sees, for a place which shows it without the format.
@@ -117,6 +141,15 @@ internal sealed partial record TableNumberFormat
     }
 
     private static string Quote(string text) => text.Length == 0 ? string.Empty : $"\"{text}\"";
+
+    /// <summary>
+    /// A currency the way TryRead takes it: a code of letters in quotes, a sign without them, and the space between it and the digits outside.
+    /// </summary>
+    private static string TextOf(string currencyWithSpace)
+    {
+        var currency = currencyWithSpace.Trim();
+        return currency.Length > 1 ? currencyWithSpace.Replace(currency, $"\"{currency}\"", StringComparison.Ordinal) : currencyWithSpace;
+    }
 
     // \p{Sc} is the sign of a currency, and \p{Zs} a space of any width:
     [GeneratedRegex("""^(?<prefix>(?:\p{Sc}|"\p{Sc}"|"[A-Z]{3}")\p{Zs}?)?(?<digits>(?:0|\#,\#\#0)(?:\.(?<decimals>0{1,10}))?)(?<end>(?<percent>%)|(?<exponent>E\+00)|(?<suffix>\p{Zs}?(?:\p{Sc}|"\p{Sc}"|"[A-Z]{3}")))?\z""", RegexOptions.CultureInvariant)]

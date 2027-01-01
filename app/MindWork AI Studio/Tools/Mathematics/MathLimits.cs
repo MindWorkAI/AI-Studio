@@ -454,4 +454,34 @@ public static class MathLimits
     /// On a Mac, each of them takes 40 to 100 milliseconds.
     /// </remarks>
     public const int MAX_DOUBTFUL_VALUES = 25;
+
+    /// <summary>
+    /// The most payments which the search for interest rates discounts, over all rates it tries, see InterestRateSearch.
+    /// </summary>
+    /// <remarks>
+    /// 1,200 payments take 90,000 for a loan, 170,000 for random dates and amounts, and 290,000 when every payment has another sign than the one before, all
+    /// of it within 20 milliseconds on a Mac. Only payments which were made up for it come close to the limit, such as those with ten rates from 1% to 10%.
+    /// The search then takes up to 1.3 seconds and says that it did not look everywhere.
+    /// </remarks>
+    public const long MAX_RATE_SEARCH_WORK = 20_000_000;
+
+    /// <summary>
+    /// The most payments of one computation, each of the repeated ones counted: a hundred years of monthly payments.
+    /// </summary>
+    public const int MAX_PAYMENTS = 1_200;
+
+    /// <summary>
+    /// The longest useful life of an asset in years. For comparison: the 2% per year which section 7 (4) of the German income tax law sets for many buildings are 50 years.
+    /// </summary>
+    public const int MAX_USEFUL_LIFE = 100;
+
+    /// <summary>
+    /// The largest amount of money, as a power of ten: a quadrillion, so that every sum of MAX_PAYMENTS amounts leaves room for the cents among the digits which are returned.
+    /// </summary>
+    public const int MAX_AMOUNT_EXPONENT = 15;
+
+    /// <summary>
+    /// The most decimal places of an amount of money. A tool returns up to MAX_DIGITS digits, but nobody needs more of an amount.
+    /// </summary>
+    public const int MAX_AMOUNT_DECIMALS = 30;
 }

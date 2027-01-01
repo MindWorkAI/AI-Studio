@@ -9,7 +9,8 @@ namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematic
 /// asked for by name.
 /// </remarks>
 /// <param name="operationName">The operation, as the model names it.</param>
-internal sealed class OperationArguments(string operationName)
+/// <param name="argumentName">The argument which names the operation, or which decides in another way what the tool takes, such as how a loan is repaid.</param>
+internal sealed class OperationArguments(string operationName, string argumentName = "operation")
 {
     /// <summary>
     /// Refuses an argument which was given, but which the operation does not use.
@@ -21,7 +22,7 @@ internal sealed class OperationArguments(string operationName)
     public void RefuseUnused(string argument, object? value, bool isUsed)
     {
         if (value is not null && !isUsed)
-            throw new ArgumentException($"Argument '{argument}' is not used by the operation '{operationName}'. Leave it out.");
+            throw new ArgumentException($"Argument '{argument}' is not used by the {argumentName} '{operationName}'. Leave it out.");
     }
 
     /// <summary>
@@ -35,6 +36,6 @@ internal sealed class OperationArguments(string operationName)
     public void Require(string argument, object? value, bool isRequired, string meaning)
     {
         if (value is null && isRequired)
-            throw new ArgumentException($"Argument '{argument}' is required for the operation '{operationName}': {meaning}.");
+            throw new ArgumentException($"Argument '{argument}' is required for the {argumentName} '{operationName}': {meaning}.");
     }
 }

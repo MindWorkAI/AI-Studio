@@ -1,3 +1,5 @@
+using AIStudio.Tools.ToolCallingSystem;
+
 namespace AIStudio.Tools.Mathematics.Formulas;
 
 /// <summary>
@@ -67,9 +69,13 @@ public sealed record Formula
     public IReadOnlyList<FormulaCondition> Conditions { get; init; } = [];
 
     /// <summary>
-    /// The ID of the tool which computes with the formula, or null when calculate does, which needs nothing but the right side.
+    /// The IDs of the tools which compute with the formula, the best one first. Calculate takes nothing but the right side.
     /// </summary>
-    public string? ComputedBy { get; init; }
+    /// <remarks>
+    /// A model reads only the first one which its chat offers, see FormulaWriter. A tool of another collection may be
+    /// missing there, so the last one belongs to the Mathematics collection, like the formula book itself.
+    /// </remarks>
+    public IReadOnlyList<string> ComputedBy { get; init; } = [ToolSelectionRules.CALCULATE_TOOL_ID];
 
     /// <summary>
     /// The IDs of formulas which somebody may confuse with this one, or need next.

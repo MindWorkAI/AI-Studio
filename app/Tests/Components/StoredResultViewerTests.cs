@@ -93,6 +93,19 @@ public sealed class StoredResultViewerTests
     }
 
     [Test]
+    public async Task AnAmountOfMoneyHasTheFormatOfItsColumn()
+    {
+        var dollars = TableNumberFormat.TryRead("$#,##0.00", out var format) ? format : throw new AssertionException("The format is unknown.");
+        IReadOnlyList<TableColumn> columns = [new("Number", TableColumnType.NUMBER), new("Balance", TableColumnType.NUMBER, dollars)];
+        var result = await this.place.AddAsync(NewCalculationResult.OfTable("call-1", "finance", "amortize", "schedule", columns, 1, SymbolicVerification.PASSED, [["12345", "-1900.5"]]));
+
+        await using var renderer = new AppComponentRenderer();
+        var text = AppComponentRenderer.TextOf(await renderer.RenderAsync<StoredResultViewer>(this.ParametersFor(result)));
+
+        Assert.That(text, Does.EndWith("Number Balance 1 12345 -$1,900.50"));
+    }
+
+    [Test]
     public async Task AMissingFileIsNamedInsteadOfATable()
     {
         var result = await this.AddMatrixAsync(2, 2);

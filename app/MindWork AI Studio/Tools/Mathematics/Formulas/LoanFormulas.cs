@@ -11,6 +11,10 @@ public static class LoanFormulas
 
     public static readonly FormulaVariable PAYMENTS_MADE = new("t", "number of payments made so far, e.g., 24 after two years of monthly payments");
 
+    public static readonly FormulaVariable PAYMENTS_PER_YEAR = new("m", "number of payments per year, e.g., 12 for monthly payments");
+
+    public static readonly FormulaVariable INITIAL_REPAYMENT = new("s", "initial repayment per year as a fraction of the loan, e.g., 0.02 for 2%; the first payment repays PV*s/m");
+
     public static readonly Formula PAYMENT = new()
     {
         Id = "loan_payment",
@@ -27,12 +31,51 @@ public static class LoanFormulas
             FinancialConditions.RATE_ABOVE_MINUS_ONE,
             new("the rate is not 0; without interest, the payment is PV/n") { Relation = "r <> 0" },
         ],
-        Related = ["outstanding_balance", "number_of_payments", "annuity_present_value"],
+        Related = ["loan_payment_due", "loan_payment_from_initial_repayment", "outstanding_balance", "number_of_payments", "annuity_present_value"],
         Sources =
         [
             new("Mortgage calculator - Wikipedia", "https://en.wikipedia.org/wiki/Mortgage_calculator"),
             new("Annuitätendarlehen – Wikipedia", "https://de.wikipedia.org/wiki/Annuit%C3%A4tendarlehen") { Language = FormulaSource.GERMAN },
         ],
+    };
+
+    public static readonly Formula PAYMENT_DUE = new()
+    {
+        Id = "loan_payment_due",
+        Area = FormulaArea.FINANCE,
+        Name = "Payment of an annuity loan in advance",
+        Description = "The constant payment at the start of each period which pays off a loan with n payments, as is usual for a lease. The first one is due with the loan itself and contains no interest. Nearly every loan of a bank is paid at the end of each period instead, see loan_payment.",
+        SearchWords = ["lease payment", "payments in advance", "annuity due", "Leasingrate", "vorschüssig", "vorschüssige Rate", "vorschüssige Annuität"],
+        Left = "A",
+        Right = "PV*r*(1 + r)^(n - 1)/((1 + r)^n - 1)",
+        SolvesFor = FinancialVariables.PAYMENT,
+        Variables = [LOAN, FinancialVariables.RATE, FinancialVariables.PAYMENTS],
+        Conditions =
+        [
+            FinancialConditions.RATE_ABOVE_MINUS_ONE,
+            new("the rate is not 0; without interest, the payment is PV/n") { Relation = "r <> 0" },
+        ],
+        Related = ["loan_payment", "annuity_due_present_value"],
+        Sources = [new("Rentenrechnung – Wikipedia", "https://de.wikipedia.org/wiki/Rentenrechnung") { Language = FormulaSource.GERMAN }],
+    };
+
+    public static readonly Formula PAYMENT_FROM_INITIAL_REPAYMENT = new()
+    {
+        Id = "loan_payment_from_initial_repayment",
+        Area = FormulaArea.FINANCE,
+        Name = "Payment of a loan from its initial repayment",
+        Description = "The constant payment of a mortgage which is agreed by its initial repayment rather than by its term, as is usual in Germany, e.g., 4% interest and 2% initial repayment. The share of the repayment then grows from payment to payment, so the loan is paid off long before 1/s years.",
+        SearchWords = ["initial repayment rate", "mortgage in Germany", "anfängliche Tilgung", "Anfangstilgung", "Tilgungssatz", "Prozentannuität", "Baufinanzierung", "Immobilienkredit"],
+        Left = "A",
+        Right = "PV*(r_nom + s)/m",
+        SolvesFor = FinancialVariables.PAYMENT,
+        Variables = [LOAN, InterestFormulas.NOMINAL_RATE, INITIAL_REPAYMENT, PAYMENTS_PER_YEAR],
+        Conditions =
+        [
+            new("the initial repayment is positive; otherwise, the loan is never paid off") { Relation = "s > 0" },
+        ],
+        Related = ["loan_payment", "number_of_payments", "outstanding_balance"],
+        Sources = [new("Annuitätendarlehen – Wikipedia", "https://de.wikipedia.org/wiki/Annuit%C3%A4tendarlehen") { Language = FormulaSource.GERMAN }],
     };
 
     public static readonly Formula NUMBER_OF_PAYMENTS = new()
@@ -83,6 +126,8 @@ public static class LoanFormulas
     public static readonly IReadOnlyList<Formula> ALL =
     [
         PAYMENT,
+        PAYMENT_DUE,
+        PAYMENT_FROM_INITIAL_REPAYMENT,
         NUMBER_OF_PAYMENTS,
         OUTSTANDING_BALANCE,
     ];

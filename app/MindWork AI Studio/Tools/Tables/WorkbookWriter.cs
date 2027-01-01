@@ -537,7 +537,7 @@ internal static partial class WorkbookWriter
     /// </remarks>
     private static int WidthOf(TableCell cell) => cell switch
     {
-        { Type: TableColumnType.NUMBER, Format: { } format, Text.Length: > 0 } => WidthOf(format.Show(double.Parse(cell.Text, NumberStyles.Float, CultureInfo.InvariantCulture))) + NUMBER_RESERVE,
+        { Type: TableColumnType.NUMBER, Format: { } format, Text.Length: > 0 } => WidthOf(format.Show(cell.Text, CultureInfo.InvariantCulture) ?? cell.Text) + NUMBER_RESERVE,
         { Formula: null } or { Type: TableColumnType.TEXT } => WidthOf(cell.Text),
         _ => 0,
     };

@@ -6,6 +6,7 @@ using AIStudio.Tools.Rust;
 using AIStudio.Tools.Services;
 using AIStudio.Tools.ToolCallingSystem;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.CalculationResults;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Charts;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Files;
@@ -65,6 +66,9 @@ internal static class ToolsOfTheApp
             new ComputeSymbolicallyTool(computationService, NullLogger<ComputeSymbolicallyTool>.Instance),
             new LinearAlgebraTool(computationService, null!, null!, NullLogger<LinearAlgebraTool>.Instance),
             new LookUpFormulaTool(computationService),
+            new FinancialMathematicsTool(computationService),
+            new AmortizationScheduleTool(computationService),
+            new DepreciationScheduleTool(computationService),
             new ReadResultTool(null!),
             new ShowResultTool(),
             new RenderChartTool(),
@@ -87,5 +91,5 @@ internal static class ToolsOfTheApp
     /// <summary>
     /// The collections of the app, as Program.cs registers them.
     /// </summary>
-    public static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MailboxChangeToolCollection(), new MathematicsToolCollection(), new FilesToolCollection(), new FileWritingToolCollection(), new ScientificLiteratureToolCollection()];
+    public static IToolCollection[] CreateCollections() => [new MailboxToolCollection(), new MailboxChangeToolCollection(), new MathematicsToolCollection(), new BusinessMathematicsToolCollection(), new FilesToolCollection(), new FileWritingToolCollection(), new ScientificLiteratureToolCollection()];
 }
