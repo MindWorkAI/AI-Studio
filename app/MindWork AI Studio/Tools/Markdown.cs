@@ -13,10 +13,11 @@ using Markdig.Extensions.GenericAttributes;
 using Markdig.Extensions.Mathematics;
 using Markdig.Syntax;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace AIStudio.Tools;
 
-public static class Markdown
+public static partial class Markdown
 {
     /// <summary>
     /// The pipeline for any Markdown text AI Studio shows, unless one of the others fits better.
@@ -142,6 +143,85 @@ public static class Markdown
 
         return escaped.ToString();
     }
+
+    /// <summary>Escapes a text for a line of Markdown, but only where it would mean something there.</summary>
+    /// <remarks>
+    /// EscapeInlineText escapes every punctuation mark. That is right where the text is only shown, but somebody who copies
+    /// an answer reads the Markdown itself, and there "J\. Smith \(2023\)\." is a nuisance. So this method escapes only what
+    /// Pandoc or READING_MARKDOWN_PIPELINE would read as a notation, and the start of the line only as far as it could end
+    /// the paragraph it continues. A formula between dollar signs stays one, as titles of papers use them.
+    /// </remarks>
+    /// <param name="text">The text, which has no line breaks. It may start a line, or go on behind other text with a space.</param>
+    /// <returns>The escaped text.</returns>
+    public static string EscapeProse(string text)
+    {
+        var escaped = new StringBuilder(text.Length + 16);
+        var position = 0;
+        if (StartOfBlockRegex().Match(text) is { Success: true } start)
+        {
+            // One character decides that a block starts here, which is the last one of the match, e.g., the period of "1. ":
+            escaped.Append(text, 0, start.Length - 1).Append('\\').Append(text[start.Length - 1]);
+            position = start.Length;
+        }
+
+        while (position < text.Length)
+        {
+            var character = text[position];
+            switch (character)
+            {
+                case '$' when InlineFormulaRegex().Match(text, position) is { Success: true } formula:
+                    escaped.Append(formula.ValueSpan);
+                    position += formula.Length;
+                    continue;
+
+                case '\\' or '`' or '*' or '_' or '[' or ']' or '<' or '|' or '~' or '^' or '{' or '$':
+                case '&' when HtmlEntityRegex().IsMatch(text, position):
+                case ':' when EmojiNameRegex().IsMatch(text, position):
+                    escaped.Append('\\').Append(character);
+                    break;
+
+                // Two of them mark what follows, up to the next two, as in ++this++. So a single "C++" stays readable:
+                case '+' or '=' or '"' when PairedMarkRegex().Match(text, position) is { Success: true } mark:
+                    for (var index = 0; index < mark.Length; index++)
+                        escaped.Append('\\').Append(character);
+
+                    position += mark.Length;
+                    continue;
+
+                default:
+                    escaped.Append(character);
+                    break;
+            }
+
+            position++;
+        }
+
+        return escaped.ToString();
+    }
+
+    /// <summary>
+    /// What would start a heading, a list, a quote, or another block on a line within a paragraph. A numbered list may do
+    /// that only with a 1, but Markdig also knows lists with letters and Roman numerals. These may start anywhere, and so
+    /// would the initial of an author, such as "E. Witten".
+    /// </summary>
+    [GeneratedRegex(@"\A(?:#(?=#{0,5}(?:\s|\z))|>|[-+](?=\s|\z)|[-=](?=[-=]*\s*\z)|:(?=[\s:])|(?:1|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)](?=\s|\z))")]
+    private static partial Regex StartOfBlockRegex();
+
+    /// <summary>
+    /// A formula as Pandoc reads it: no space next to the dollar signs within it, and no digit behind it, so that prices
+    /// are none.
+    /// </summary>
+    [GeneratedRegex(@"\G\$(?![\s$])(?:\\.|[^\\$])+(?<!\s)\$(?![0-9$])")]
+    private static partial Regex InlineFormulaRegex();
+
+    [GeneratedRegex(@"\G&(?:#[0-9]+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]*);")]
+    private static partial Regex HtmlEntityRegex();
+
+    [GeneratedRegex(@"\G:[A-Za-z0-9_+-]+:")]
+    private static partial Regex EmojiNameRegex();
+
+    [GeneratedRegex(@"\G([+=""])\1+(?=.*\1\1)")]
+    private static partial Regex PairedMarkRegex();
 
     /// <summary>Closes a code fence which the text opened but never closed.</summary>
     /// <remarks>

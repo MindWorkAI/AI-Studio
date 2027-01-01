@@ -267,6 +267,10 @@ public static partial class SourceExtensions
         /// <summary>
         /// Converts a list of sources to a markdown-formatted string.
         /// </summary>
+        /// <remarks>
+        /// Below the title of a source with a bibliographic reference follows its citation. The title may name the parts
+        /// which the AI read, while the citation holds the title alone.
+        /// </remarks>
         /// <param name="keepPageAnchors">Whether a link into a local file may name its page; see the method below.</param>
         /// <returns>A markdown-formatted string representing the sources.</returns>
         public string ToMarkdown(bool keepPageAnchors = true)
@@ -289,6 +293,10 @@ public static partial class SourceExtensions
                         sb.Append(EscapeMarkdownLinkText(numberedSource.Source.Title));
                     else
                         AppendMarkdownLink(sb, numberedSource.Source.Title, keepPageAnchors ? numberedSource.Source.URL : WithoutPageAnchor(numberedSource.Source.URL));
+
+                    // The two spaces end the line, so that the citation follows below the title, within the same entry:
+                    if (numberedSource.Source.Reference?.ToCitationMarkdown() is { Length: > 0 } citation)
+                        sb.AppendLineLF("  ").Append("  ").Append(citation);
 
                     sb.AppendLineLF();
                 }

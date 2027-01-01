@@ -36,6 +36,46 @@ public sealed class SourceExtensionsTests
         }), "What the AI cited comes first, then what the tools read, then what the data providers gave -- and a reader can follow the numbers straight down the list.");
     }
 
+    /// <remarks>
+    /// The export must not change for a source nobody can cite, so this compares every character.
+    /// </remarks>
+    [Test]
+    public void OnlyACitableSourceGetsACitationBelowItsTitle()
+    {
+        var reference = new BibliographicReference { Type = BibliographicReferenceType.PREPRINT, Title = "A survey", Authors = ["Erika Musterfrau"], AuthorCount = 1, Year = 2023, ArxivId = "2305.06983", Version = "2", License = "https://creativecommons.org/licenses/by/4.0/" };
+        IList<Source> sources =
+        [
+            new("A survey (Web version: 1 Introduction)", "https://example.org/abs/1", SourceOrigin.TOOL) { Reference = reference },
+            new("Web page", "https://example.org/page", SourceOrigin.TOOL),
+            new("Nothing known", "https://example.org/unknown", SourceOrigin.TOOL) { Reference = new() },
+        ];
+
+        Assert.That(sources.ToMarkdown(), Is.EqualTo(string.Join('\n',
+            $"## {sources.GroupSources()[0].Heading}",
+            "- [1] [A survey (Web version: 1 Introduction)](<https://example.org/abs/1>)  ",
+            "  Erika Musterfrau (2023). A survey. Preprint, arXiv:2305.06983v2. [CC BY 4.0](<https://creativecommons.org/licenses/by/4.0/>)",
+            "- [2] [Web page](<https://example.org/page>)",
+            "- [3] [Nothing known](<https://example.org/unknown>)",
+            string.Empty)));
+    }
+
+    [TestCase(FileExportFormat.HTML, "-->")]
+    [TestCase(FileExportFormat.LATEX, "%")]
+    public void ACitationStaysWithinTheCommentOfAFile(FileExportFormat format, string mark)
+    {
+        IList<Source> sources = [new("A survey", "https://example.org/abs/1", SourceOrigin.TOOL) { Reference = new() { Title = "From --> to --!> there", Authors = ["Erika Musterfrau"], AuthorCount = 1, Doi = "10.1000/a-->b" } }];
+        format.TryToComment(sources.ToExportMarkdown(), out var comment);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(comment, Does.Contain("Erika Musterfrau"));
+            if (format is FileExportFormat.HTML)
+                Assert.That(comment.IndexOf(mark, StringComparison.Ordinal), Is.EqualTo(comment.Length - mark.Length));
+            else
+                Assert.That(comment.Split('\n'), Is.All.StartsWith(mark));
+        }
+    }
+
     [Test]
     public void ATitleCannotBreakOutOfItsLink()
     {
