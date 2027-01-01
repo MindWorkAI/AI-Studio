@@ -464,4 +464,19 @@ public static class MathLimits
     /// The search then takes up to 1.3 seconds and says that it did not look everywhere.
     /// </remarks>
     public const long MAX_RATE_SEARCH_WORK = 20_000_000;
+
+    /// <summary>
+    /// The most payments of one computation, each of the repeated ones counted: a hundred years of monthly payments.
+    /// </summary>
+    public const int MAX_PAYMENTS = 1_200;
+
+    /// <summary>
+    /// The largest amount of money, as a power of ten: a quadrillion, so that every sum of MAX_PAYMENTS amounts leaves room for the cents among the digits which are returned.
+    /// </summary>
+    public const int MAX_AMOUNT_EXPONENT = 15;
+
+    /// <summary>
+    /// The most decimal places of an amount of money. A tool returns up to MAX_DIGITS digits, but nobody needs more of an amount.
+    /// </summary>
+    public const int MAX_AMOUNT_DECIMALS = 30;
 }

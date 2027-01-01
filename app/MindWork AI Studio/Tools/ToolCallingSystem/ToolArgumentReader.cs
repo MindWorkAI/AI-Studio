@@ -30,6 +30,18 @@ internal static class ToolArgumentReader
     /// </remarks>
     private const int MAX_ARGUMENT_ECHO_LENGTH = 40;
 
+    /// <summary>
+    /// The first year of a date without a time, see ReadOptionalDates.
+    /// </summary>
+    private const int FIRST_YEAR = 1900;
+
+    /// <summary>
+    /// The last year of a date without a time, see ReadOptionalDates.
+    /// </summary>
+    private const int LAST_YEAR = 2999;
+
+    private const string DATE_FORMAT = "yyyy-MM-dd";
+
     private static readonly string[] DATE_TIME_FORMATS_WITH_OFFSET = ["yyyy-MM-dd'T'HH:mmzzz", "yyyy-MM-dd'T'HH:mm:sszzz", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"];
 
     private static readonly string[] DATE_TIME_FORMATS_IN_UTC = ["yyyy-MM-dd'T'HH:mm'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'"];
@@ -415,6 +427,46 @@ internal static class ToolArgumentReader
             return null;
 
         return value.ValueKind is JsonValueKind.Array ? [..value.EnumerateArray()] : throw InvalidArgument(propertyName, value, expectation, whenLeftOut);
+    }
+
+    /// <summary>
+    /// Reads a list which the model always has to pass, and whose values only the tool can judge.
+    /// </summary>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="expectation">What the argument has to be, completing "must be ...".</param>
+    /// <returns>The values in the order the model named them, which may be none.</returns>
+    /// <exception cref="ArgumentException">The argument is missing or no list.</exception>
+    public static IReadOnlyList<JsonElement> ReadRequiredValues(JsonElement arguments, string propertyName, string expectation)
+    {
+        if (!TryGetArgument(arguments, propertyName, out var value))
+            throw new ArgumentException($"Missing required argument '{propertyName}'. It must be {expectation}.");
+
+        return value.ValueKind is JsonValueKind.Array ? [..value.EnumerateArray()] : throw InvalidArgument(propertyName, value, expectation, whenLeftOut: null);
+    }
+
+    /// <summary>
+    /// Reads an optional list of days of the calendar, such as the dates of payments.
+    /// </summary>
+    /// <remarks>
+    /// Unlike the points in time of ReadOptionalDateTime, they belong to no time zone. Every date stays where it stands, also one
+    /// which is there twice.
+    /// </remarks>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="whenLeftOut">What happens without the argument, completing "Leave it out ...".</param>
+    /// <returns>The dates in the order the model named them, which may be none, or null when it left the argument out.</returns>
+    /// <exception cref="ArgumentException">The argument is no list, or holds anything but dates in the accepted form and range.</exception>
+    public static IReadOnlyList<DateOnly>? ReadOptionalDates(JsonElement arguments, string propertyName, string whenLeftOut) =>
+        ReadOptionalValues(arguments, propertyName, whenLeftOut, "a list of dates such as [\"2027-01-31\", \"2027-02-28\"]") is { } values ? [..values.Select((value, index) => ReadDate(value, propertyName, index))] : null;
+
+    private static DateOnly ReadDate(JsonElement value, string propertyName, int index)
+    {
+        if (!TryGetText(value, out var text) || !DateOnly.TryParseExact(text.Trim(), DATE_FORMAT, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+            throw new ArgumentException($"Every value of argument '{propertyName}' must be a date such as 2027-01-31, but value {index + 1} was {Echo(value)}.");
+
+        // A year with a digit too few or too many is a slip, and would still be computed with:
+        return date.Year is >= FIRST_YEAR and <= LAST_YEAR ? date : throw new ArgumentException($"Every date of argument '{propertyName}' must lie between {FIRST_YEAR} and {LAST_YEAR}, but value {index + 1} was {Echo(value)}.");
     }
 
     /// <summary>
