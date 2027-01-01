@@ -22,6 +22,11 @@ internal sealed record ScheduleTable(string ToolId, string Operation, IReadOnlyL
     private const string NAME = "schedule";
 
     /// <summary>
+    /// The format of a column which numbers the rows, or names a year: without decimals, and without a separator for thousands.
+    /// </summary>
+    public static readonly TableNumberFormat PLAIN_NUMBERS = TableNumberFormat.TryRead("0", out var format) ? format : throw new InvalidOperationException("Plain numbers have no format.");
+
+    /// <summary>
     /// Creates the table.
     /// </summary>
     /// <param name="toolId">The ID of the tool which computed it.</param>

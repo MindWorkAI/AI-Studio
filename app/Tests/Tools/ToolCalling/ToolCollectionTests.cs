@@ -424,7 +424,7 @@ public sealed class ToolCollectionTests : ToolRegistryTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(definition.Id, Is.EqualTo(ToolSelectionRules.BUSINESS_MATHEMATICS_COLLECTION_ID));
-            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID, ToolSelectionRules.AMORTIZATION_SCHEDULE_TOOL_ID }));
+            Assert.That(definition.ToolIds, Is.EqualTo(new[] { ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID, ToolSelectionRules.AMORTIZATION_SCHEDULE_TOOL_ID, ToolSelectionRules.DEPRECIATION_SCHEDULE_TOOL_ID }));
             Assert.That(definition.MinimumProviderConfidence, Is.EqualTo(ConfidenceLevel.NONE), "The tools see nothing but what the model writes into their arguments.");
         }
     }

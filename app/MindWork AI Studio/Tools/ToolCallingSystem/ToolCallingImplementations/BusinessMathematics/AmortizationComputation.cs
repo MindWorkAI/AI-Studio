@@ -34,8 +34,6 @@ internal sealed class AmortizationComputation(AmortizationRequest request, Cance
     /// </summary>
     private const int DIGITS_OF_PAYMENT = 60;
 
-    private static readonly TableNumberFormat NUMBER_FORMAT = TableNumberFormat.TryRead("0", out var format) ? format : throw new InvalidOperationException("Plain numbers have no format.");
-
     private readonly ScheduleAmounts amounts = request.Amounts;
 
     /// <summary>
@@ -148,7 +146,7 @@ internal sealed class AmortizationComputation(AmortizationRequest request, Cance
     {
         List<ScheduleColumn<LoanPeriod<EDecimal>>> columns =
         [
-            new("number", new(TB("No."), TableColumnType.NUMBER, NUMBER_FORMAT), period => period.Number.ToString(CultureInfo.InvariantCulture)),
+            new("number", new(TB("No."), TableColumnType.NUMBER, ScheduleTable.PLAIN_NUMBERS), period => period.Number.ToString(CultureInfo.InvariantCulture)),
             this.AmountColumn("opening_balance", TB("Opening balance"), period => period.OpeningBalance),
             this.AmountColumn("payment", TB("Payment"), period => period.Payment),
             this.AmountColumn("interest", TB("Interest"), period => period.Interest),

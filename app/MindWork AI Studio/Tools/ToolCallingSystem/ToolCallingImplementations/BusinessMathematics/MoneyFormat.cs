@@ -95,9 +95,16 @@ internal sealed record MoneyFormat
         if (this.HasOnlyWholeUnits(amount) && this.ColumnFormat.Show(amount.ToString(), culture) is { } text)
             return text;
 
-        var digits = amount.ToDecimal().ToString("#,##0.############", culture);
+        var digits = ShowNumber(amount, culture);
         return this.Currency is null ? digits : $"{digits} {this.Currency}";
     }
+
+    /// <summary>
+    /// A number with all of its digits and without a currency, the way the language in use writes it.
+    /// </summary>
+    /// <param name="number">The number.</param>
+    /// <param name="culture">The culture of the language in use.</param>
+    public static string ShowNumber(EDecimal number, CultureInfo culture) => number.ToDecimal().ToString("#,##0.############", culture);
 
     /// <summary>
     /// Whether an amount has no more decimal places than the smallest unit of the currency.

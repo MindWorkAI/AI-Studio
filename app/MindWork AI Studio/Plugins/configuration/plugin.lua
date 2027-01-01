@@ -2108,7 +2108,7 @@ CONFIG["SETTINGS"] = {}
 -- while the mailbox preview is enabled), mailbox_changes (mark_mails, move_mails, delete_mails,
 -- create_mail_folder, and rename_mail_folder; under the same condition), mathematics (calculate,
 -- compute_symbolically, linear_algebra, and look_up_formula), business_mathematics
--- (financial_mathematics and amortization_schedule),
+-- (financial_mathematics, amortization_schedule, and depreciation_schedule),
 -- files (find_files, get_file_outline, search_in_file, read_file, read_image, and transcribe_media),
 -- create_files (write_file and create_document), scientific_literature (search_literature and
 -- read_paper; while the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)

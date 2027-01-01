@@ -255,6 +255,7 @@ internal sealed class Program
         builder.Services.AddSingleton<IToolCollection, MathematicsToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, FinancialMathematicsTool>();
         builder.Services.AddSingleton<IToolImplementation, AmortizationScheduleTool>();
+        builder.Services.AddSingleton<IToolImplementation, DepreciationScheduleTool>();
         builder.Services.AddSingleton<IToolCollection, BusinessMathematicsToolCollection>();
         builder.Services.AddSingleton<IToolImplementation, ReadResultTool>();
         builder.Services.AddSingleton<IToolImplementation, ShowResultTool>();

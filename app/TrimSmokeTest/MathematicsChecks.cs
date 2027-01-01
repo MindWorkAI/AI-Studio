@@ -349,6 +349,16 @@ public static class MathematicsChecks
             ["verification"] = "PASSED",
         });
 
+        //
+        // A depreciation schedule, whose rate follows from a formula of the book:
+        //
+        Expect(failures, "compute a depreciation schedule", DepreciationSchedule("""{"cost":10000,"residual_value":2401,"useful_life":4,"method":"declining_balance","months_in_first_year":12,"rounding":"cents","outputs":[]}"""), new()
+        {
+            ["rate"] = "0.3",
+            ["final_book_value"] = "2401",
+            ["verification"] = "PASSED",
+        });
+
         return failures;
     }
 
@@ -365,14 +375,23 @@ public static class MathematicsChecks
     {
         using var document = JsonDocument.Parse(argumentsJson);
         var request = AmortizationArguments.Read(document.RootElement);
-        return SERVICE.ComputeAsync(token =>
-        {
-            var answer = new AmortizationComputation(request, token).Compute();
-            var summary = answer.Summary;
-            summary["verification"] = answer.Verification.ToString();
-            return summary;
-        }).GetAwaiter().GetResult();
+        return SummaryOf(token => new AmortizationComputation(request, token).Compute());
     };
+
+    private static Func<JsonObject> DepreciationSchedule(string argumentsJson) => () =>
+    {
+        using var document = JsonDocument.Parse(argumentsJson);
+        var request = DepreciationArguments.Read(document.RootElement);
+        return SummaryOf(token => new DepreciationComputation(request, token).Compute());
+    };
+
+    private static JsonObject SummaryOf(Func<CancellationToken, ScheduleAnswer> compute)
+    {
+        var answer = SERVICE.ComputeAsync(compute).GetAwaiter().GetResult();
+        var summary = answer.Summary;
+        summary["verification"] = answer.Verification.ToString();
+        return summary;
+    }
 
     private static Func<JsonObject> Calculation(string expression, int digits) => () => SERVICE.ComputeAsync(token => CalculateTool.Calculate(expression, digits, token)).GetAwaiter().GetResult();
 

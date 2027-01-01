@@ -23,14 +23,14 @@ public sealed class BusinessMathematicsToolCollection : IToolCollection
     public ToolCollectionDefinition GetDefinition() => new()
     {
         Id = ToolSelectionRules.BUSINESS_MATHEMATICS_COLLECTION_ID,
-        ToolIds = [ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID, ToolSelectionRules.AMORTIZATION_SCHEDULE_TOOL_ID],
+        ToolIds = [ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID, ToolSelectionRules.AMORTIZATION_SCHEDULE_TOOL_ID, ToolSelectionRules.DEPRECIATION_SCHEDULE_TOOL_ID],
         MinimumProviderConfidence = ConfidenceLevel.NONE,
-        DescriptionForLLM = "Judge investments and loans by their cash flows, with or without dates: net present value, every internal rate of return, the interest rate of equal payments, and the annual percentage rate. Compute the repayment schedule of a loan. Everything is computed locally, names its conventions, and is checked.",
+        DescriptionForLLM = "Judge investments and loans by their cash flows, with or without dates: net present value, every internal rate of return, the interest rate of equal payments, and the annual percentage rate. Compute the repayment schedule of a loan, and the depreciation schedule of an asset. Everything is computed locally, names its conventions, and is checked.",
     };
 
     public string Icon => AppIcons.BUSINESS_MATHEMATICS;
 
     public string GetDisplayName() => TB("Business Mathematics");
 
-    public string GetDescription() => TA("Lets the AI calculate with investments and loans instead of estimating, for example, the net present value, the internal rate of return, or a repayment schedule, right on your computer.");
+    public string GetDescription() => TA("Lets the AI calculate with investments and loans instead of estimating, for example, the net present value, the internal rate of return, or the schedule of a loan or a depreciation, right on your computer.");
 }

@@ -6,8 +6,6 @@ using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Mathematics.Finance;
 using AIStudio.Tools.PluginSystem;
 
-using PeterO.Numbers;
-
 namespace AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 
 /// <summary>
@@ -130,7 +128,7 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
 
     private static List<ToolCallSentence> DescribeEqualPayments(EqualPayments payments, CultureInfo culture)
     {
-        ToolCallValue[] values = [ToolCallValue.Of(payments.Count), ToolCallValue.Of(Show(payments.Payment, culture))];
+        ToolCallValue[] values = [ToolCallValue.Of(payments.Count), ToolCallValue.Of(MoneyFormat.ShowNumber(payments.Payment, culture))];
         List<ToolCallSentence> sentences =
         [
             payments.Timing is PaymentTiming.BEGINNING_OF_PERIOD
@@ -139,10 +137,10 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
         ];
 
         if (!payments.PresentValue.IsZero)
-            sentences.Add(new(TB("The amount at the start is '{0}'."), [ToolCallValue.Of(Show(payments.PresentValue, culture))]));
+            sentences.Add(new(TB("The amount at the start is '{0}'."), [ToolCallValue.Of(MoneyFormat.ShowNumber(payments.PresentValue, culture))]));
 
         if (!payments.FutureValue.IsZero)
-            sentences.Add(new(TB("The amount at the end is '{0}'."), [ToolCallValue.Of(Show(payments.FutureValue, culture))]));
+            sentences.Add(new(TB("The amount at the end is '{0}'."), [ToolCallValue.Of(MoneyFormat.ShowNumber(payments.FutureValue, culture))]));
 
         return sentences;
     }
@@ -176,10 +174,8 @@ public sealed class FinancialMathematicsTool(MathComputationService computationS
     /// </summary>
     private static string Show(PaymentGroup group, CultureInfo culture)
     {
-        var amount = Show(group.Amount, culture);
+        var amount = MoneyFormat.ShowNumber(group.Amount, culture);
         var repeated = group.Count is 1 ? amount : $"{group.Count.ToString("N0", culture)} × {amount}";
         return group.Date is { } date ? $"{repeated} ({date.ToString("d", culture)})" : repeated;
     }
-
-    private static string Show(EDecimal amount, CultureInfo culture) => amount.ToDecimal().ToString("#,##0.############", culture);
 }

@@ -68,6 +68,7 @@ internal static class ToolsOfTheApp
             new LookUpFormulaTool(computationService),
             new FinancialMathematicsTool(computationService),
             new AmortizationScheduleTool(computationService),
+            new DepreciationScheduleTool(computationService),
             new ReadResultTool(null!),
             new ShowResultTool(),
             new RenderChartTool(),

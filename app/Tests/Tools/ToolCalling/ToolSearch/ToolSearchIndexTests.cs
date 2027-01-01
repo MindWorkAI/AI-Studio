@@ -28,6 +28,7 @@ public sealed class ToolSearchIndexTests
         ["create_mail_folder"] = "E-Mail-Ordner anlegen",
         ["create_table"] = "Tabelle erstellen",
         ["delete_mails"] = "E-Mails löschen",
+        ["depreciation_schedule"] = "Abschreibungsplan",
         ["describe_document_template"] = "Dokumentvorlage beschreiben",
         ["financial_mathematics"] = "Finanzmathematik",
         ["find_files"] = "Dateien finden",
@@ -63,6 +64,7 @@ public sealed class ToolSearchIndexTests
     {
         ["amortization_schedule"] = "Ermöglicht der KI, den Tilgungsplan eines Kredits zu berechnen, etwa einer Baufinanzierung, mit jeder Rate, ihren Zinsen und der Restschuld, auch mit Sondertilgungen. Sie erhalten den Plan als Tabelle unter der Antwort und können ihn als Excel-Datei speichern. Alles wird direkt auf Ihrem Rechner berechnet und geprüft.",
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen, Gleichungen und Gleichungssysteme zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, geprüft, direkt auf Ihrem Rechner.",
+        ["depreciation_schedule"] = "Ermöglicht der KI zu berechnen, wie ein Anlagegut an Wert verliert, etwa eine Maschine, ein Auto oder ein Gebäude: die lineare oder degressive Abschreibung (AfA) jedes Jahres und den Buchwert am Ende. Sie erhalten den Plan als Tabelle unter der Antwort und können ihn als Excel-Datei speichern. Alles wird direkt auf Ihrem Rechner berechnet und geprüft. Steuerliche Vorgaben werden nicht geprüft.",
         ["financial_mathematics"] = "Ermöglicht der KI, den Kapitalwert und den internen Zinsfuß einer Investition oder Finanzierung zu berechnen, auch für Zahlungen an beliebigen Tagen, den Zinssatz hinter gleich hohen Raten sowie den effektiven Jahreszins eines Kredits in der Europäischen Union (Effektivzins). Gibt es mehrere Zinssätze, erhält die KI alle. Alles wird direkt auf Ihrem Rechner berechnet und geprüft.",
         ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner. Bei Messwerten und großen Matrizen erhält die KI Näherungswerte, etwa für eine Ausgleichsgerade oder für Singulärwerte, und erfährt, wie genau diese sind.",
         ["look_up_formula"] = "Ermöglicht der KI, Formeln nachzuschlagen, statt sie aus dem Gedächtnis zu nennen, etwa für den Kapitalwert oder die Rate eines Kredits. Zu jeder Formel gehören die Bedeutung ihrer Variablen, die Bedingungen, unter denen sie gilt, und ihre Quellen. Das Formelbuch ist Teil von AI Studio, es wird also nichts im Internet gesucht.",
@@ -146,6 +148,11 @@ public sealed class ToolSearchIndexTests
     [TestCase("amortization table of a mortgage", "amortization_schedule")]
     [TestCase("extra payments on a mortgage", "amortization_schedule")]
     [TestCase("remaining balance of a loan", "amortization_schedule")]
+    [TestCase("depreciation schedule", "depreciation_schedule")]
+    [TestCase("depreciation of a machine", "depreciation_schedule")]
+    [TestCase("straight-line depreciation", "depreciation_schedule")]
+    [TestCase("declining balance", "depreciation_schedule")]
+    [TestCase("book value of an asset", "depreciation_schedule")]
     [TestCase("transcribe an interview", "transcribe_media")]
     [TestCase("find files by name", "find_files")]
     [TestCase("look at a photo", "read_image")]
@@ -256,6 +263,12 @@ public sealed class ToolSearchIndexTests
     [TestCase("Tilgungsplan für eine Baufinanzierung", "amortization_schedule")]
     [TestCase("Sondertilgung", "amortization_schedule")]
     [TestCase("Restschuld eines Kredits", "amortization_schedule")]
+    [TestCase("Abschreibungsplan", "depreciation_schedule")]
+    [TestCase("Abschreibung einer Maschine", "depreciation_schedule")]
+    [TestCase("lineare Abschreibung", "depreciation_schedule")]
+    [TestCase("degressive Abschreibung", "depreciation_schedule")]
+    [TestCase("AfA", "depreciation_schedule")]
+    [TestCase("Buchwert", "depreciation_schedule")]
     [TestCase("Effektivzins", "financial_mathematics")]
     [TestCase("effektiver Jahreszins eines Kredits", "financial_mathematics")]
     public void TheBestToolForAGermanQueryComesFirst(string query, string expectedToolId)

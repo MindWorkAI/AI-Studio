@@ -25,6 +25,7 @@ public sealed class MathematicsCallDescriptionTests
     private static readonly LookUpFormulaTool LOOK_UP_FORMULA = new(SERVICE);
     private static readonly FinancialMathematicsTool FINANCIAL_MATHEMATICS = new(SERVICE);
     private static readonly AmortizationScheduleTool AMORTIZATION_SCHEDULE = new(SERVICE);
+    private static readonly DepreciationScheduleTool DEPRECIATION_SCHEDULE = new(SERVICE);
 
     [TestCase("""{"expression":"547 / 57576"}""", "The AI wants to calculate '[547 / 57576]' to [20] significant digits.")]
     [TestCase("""{"expression":"integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15","digits":50}""", "The AI wants to calculate '[integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15]' to [50] significant digits.")]
@@ -58,6 +59,19 @@ public sealed class MathematicsCallDescriptionTests
     public async Task ALoanIsShownWithItsTerms(string argumentsJson, string expected)
     {
         var description = await AMORTIZATION_SCHEDULE.DescribeCallAsync(Arguments(argumentsJson), Context());
+
+        Assert.That(Show(description), Is.EqualTo(expected));
+    }
+
+    [TestCase("""{"cost":30000,"residual_value":7500,"useful_life":10,"method":"straight_line","months_in_first_year":3,"rounding":"cents","currency":"EUR","outputs":[],"first_year":2027}""", "The AI wants to calculate the depreciation schedule of an asset which cost '[30,000.00 €]' and is worth '[7,500.00 €]' at the end. Each year takes the same amount. The useful life in months is [120]. The number of months which count in the first year is [3]. The schedule begins in the year [2027].")]
+    [TestCase("""{"cost":30000,"residual_value":7500,"useful_life":10,"method":"declining_balance","months_in_first_year":12,"rounding":"cents","outputs":[]}""", "The AI wants to calculate the depreciation schedule of an asset which cost '[30,000.00]' and is worth '[7,500.00]' at the end. Each year takes the same share of the book value, so that the value at the end is reached. The useful life in months is [120]. The number of months which count in the first year is [12].")]
+    [TestCase("""{"cost":30000,"residual_value":0,"useful_life":10,"method":"declining_balance","months_in_first_year":12,"rounding":"cents","outputs":[],"rate":"2/7"}""", "The AI wants to calculate the depreciation schedule of an asset which cost '[30,000.00]' and is worth '[0.00]' at the end. Each year takes '[2/7]' of the book value. The useful life in months is [120]. The number of months which count in the first year is [12].")]
+    [TestCase("""{"cost":30000,"residual_value":0,"useful_life":"33.33","method":"declining_balance_then_straight_line","months_in_first_year":12,"rounding":"cents","outputs":[],"rate":0.3}""", "The AI wants to calculate the depreciation schedule of an asset which cost '[30,000.00]' and is worth '[0.00]' at the end. Each year takes '[30 %]' of the book value, until spreading the rest evenly takes more. The useful life in months is [400]. The number of months which count in the first year is [12].")]
+    [TestCase("""{"cost":30000,"residual_value":0,"useful_life":3,"method":"units_of_production","months_in_first_year":12,"rounding":"cents","outputs":[12000.5,15000],"total_output":100000}""", "The AI wants to calculate the depreciation schedule of an asset which cost '[30,000.00]' and is worth '[0.00]' at the end. Each year takes as much as the asset is used. The use of the years is [12,000.5], [15,000]. Over its whole life, the asset can be used [100,000].")]
+    [TestCase("""{"cost":30000,"residual_value":0,"useful_life":13,"method":"units_of_production","months_in_first_year":12,"rounding":"cents","outputs":[1,2,3,4,5,6,7,8,9,10,11,12,13]}""", "The AI wants to calculate the depreciation schedule of an asset which cost '[30,000.00]' and is worth '[0.00]' at the end. Each year takes as much as the asset is used. There are [13] years, whose use begins with [1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11], [12]. Over its whole life, the asset can be used [91].")]
+    public async Task AnAssetIsShownWithItsMethod(string argumentsJson, string expected)
+    {
+        var description = await DEPRECIATION_SCHEDULE.DescribeCallAsync(Arguments(argumentsJson), Context());
 
         Assert.That(Show(description), Is.EqualTo(expected));
     }
