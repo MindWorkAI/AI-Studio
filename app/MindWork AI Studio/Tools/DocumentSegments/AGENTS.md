@@ -18,7 +18,8 @@ the repository root and to `app/AGENTS.md`, which apply here as well.
 3. `SegmentBatchPlanner` groups these segments into batches, each text once.
 4. `SegmentTransformer` sends each batch as JSON (`SegmentBatch`, written and read by `SegmentJson`) with the
    instructions of the assistant, checks the answer, and asks once more for what is missing or whose tags do
-   not fit. An answer which breaks off splits its batch.
+   not fit. An answer which breaks off splits its batch. A provider which fails ends the work: what the model
+   did until then counts, and the assistant tells the user why the rest stays as it was (`ProviderFailure`).
 5. `FilteredSegments.ResultsOf` puts a notice in place of each suspicious passage, and `SegmentResults` keeps what
    became of each segment, by its text. The format reads the source again, writes
    nothing when the results miss one of its segments (`SegmentWriteOutcome.SOURCE_CHANGED`), and otherwise

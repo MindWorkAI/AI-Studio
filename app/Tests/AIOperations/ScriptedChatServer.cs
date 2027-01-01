@@ -24,7 +24,7 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
 {
     private const string MODEL_ID = "test-model";
 
-    private readonly ConcurrentQueue<string> answers = new();
+    private readonly ConcurrentQueue<IResult> answers = new();
     private readonly WebApplication app;
     private int requestCount;
 
@@ -39,7 +39,7 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
         this.app.MapPost("/v1/chat/completions", () =>
         {
             Interlocked.Increment(ref this.requestCount);
-            return this.answers.TryDequeue(out var answer) ? Results.Text(answer, "text/event-stream") : Results.NotFound();
+            return this.answers.TryDequeue(out var answer) ? answer : Results.NotFound();
         });
     }
 
@@ -68,8 +68,14 @@ internal sealed class ScriptedChatServer : IAsyncDisposable
 
         stream.Append(LineOf(string.Empty, finishReason));
         stream.Append("data: [DONE]\n\n");
-        this.answers.Enqueue(stream.ToString());
+        this.answers.Enqueue(Results.Text(stream.ToString(), "text/event-stream"));
     }
+
+    /// <summary>
+    /// Refuses the next chat request, so that the provider throws a ProviderRequestException at once.
+    /// </summary>
+    /// <param name="message">What the server says about it. It has to read like the refusal of a model which cannot call tools.</param>
+    public void Refuses(string message) => this.answers.Enqueue(Results.Text(JsonSerializer.Serialize(new { error = new { message } }), "application/json", statusCode: StatusCodes.Status400BadRequest));
 
     /// <summary>
     /// The provider settings which lead to this server.

@@ -229,6 +229,12 @@ public sealed class WebContentImportService(
 
             return new(request.Url, cleaningResult.Markdown, cleaningResult.IsCleaned ? WebContentImportIssue.NONE : WebContentImportIssue.NOT_CLEANED_NO_ANSWER);
         }
+        catch (ProviderRequestException exception)
+        {
+            // Only the content cleaner asks a provider, so the page is there, and its text serves the user as it is:
+            logger.LogWarning(exception, "Could not clean the web content from '{ProvidedUrl}', because the provider failed.", request.Url);
+            return new(request.Url, markdown, WebContentImportIssue.NOT_CLEANED_PROVIDER_FAILED, exception.UserMessage);
+        }
         catch (WebPageHttpErrorException exception)
         {
             // The doing of the server, e.g., a page which is gone, so a stack trace would say nothing:
