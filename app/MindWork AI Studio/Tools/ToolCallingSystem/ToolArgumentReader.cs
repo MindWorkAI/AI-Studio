@@ -593,7 +593,11 @@ internal static class ToolArgumentReader
     /// <summary>
     /// Looks up an argument, treating null the same as leaving it out.
     /// </summary>
-    private static bool TryGetArgument(JsonElement arguments, string propertyName, out JsonElement value) =>
+    /// <param name="arguments">The arguments the model passed.</param>
+    /// <param name="propertyName">The argument.</param>
+    /// <param name="value">What the model passed for it.</param>
+    /// <returns>False when the model left the argument out.</returns>
+    public static bool TryGetArgument(JsonElement arguments, string propertyName, out JsonElement value) =>
         arguments.TryGetProperty(propertyName, out value) && value.ValueKind is not JsonValueKind.Null;
 
     private static string ReadString(string propertyName, JsonElement value, string? whenLeftOut) => ReadUntrimmedString(propertyName, value, whenLeftOut).Trim();

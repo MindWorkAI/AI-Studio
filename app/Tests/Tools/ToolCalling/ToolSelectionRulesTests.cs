@@ -2,6 +2,7 @@ using AIStudio.Chat;
 using AIStudio.Provider;
 using AIStudio.Settings.DataModel;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.MailboxChanges;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mailboxes;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
@@ -32,6 +33,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
     private const string MAILBOX_CHANGES = ToolSelectionRules.MAILBOX_CHANGES_COLLECTION_ID;
     private const string CREATE_TABLE = ToolSelectionRules.CREATE_TABLE_TOOL_ID;
     private const string MATHEMATICS = ToolSelectionRules.MATHEMATICS_COLLECTION_ID;
+    private const string BUSINESS_MATHEMATICS = ToolSelectionRules.BUSINESS_MATHEMATICS_COLLECTION_ID;
 
     // A connection of a plugin, whose collection tells the model what the tools reach:
     private const string CONNECTION = "acme_hr";
@@ -81,6 +83,16 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         {
             Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID), Is.EqualTo(new[] { ToolSelectionRules.CALCULATE_TOOL_ID }));
             Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.CALCULATE_TOOL_ID), Is.Empty, "Most calculations need no formula from the book.");
+        }
+    }
+
+    [Test]
+    public void BusinessMathematicsBringsTheWholeMathematicsCollectionAlong()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(this.CreateAppRegistry().NormalizeSelection([BUSINESS_MATHEMATICS]), Is.EquivalentTo(new[] { BUSINESS_MATHEMATICS, MATHEMATICS }), "The payment of a loan is a formula of the book, and Calculate puts the numbers in.");
+            Assert.That(ToolSelectionRules.GetToolsLoadedAlong(ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID), Is.EquivalentTo(new[] { ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID, ToolSelectionRules.CALCULATE_TOOL_ID }));
         }
     }
 
@@ -196,7 +208,7 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(catalog.Select(item => item.Id), Is.EquivalentTo(new[] { MAILBOXES, MAILBOX_CHANGES, WEB_SEARCH, READ_WEB_PAGE, SEARCH_CONFLUENCE, CREATE_TABLE, MATHEMATICS }), "Semantic Search is nobody's to select, and the tools of a collection are one entry.");
+            Assert.That(catalog.Select(item => item.Id), Is.EquivalentTo(new[] { MAILBOXES, MAILBOX_CHANGES, WEB_SEARCH, READ_WEB_PAGE, SEARCH_CONFLUENCE, CREATE_TABLE, MATHEMATICS, BUSINESS_MATHEMATICS }), "Semantic Search is nobody's to select, and the tools of a collection are one entry.");
             Assert.That(mailboxes.Tools.Select(tool => tool.Definition.Id), Is.EqualTo(new[] { SEARCH_MAILS, READ_MAIL, COUNT_MAILS, LIST_MAIL_FOLDERS }), "In the order the collection lists them.");
         }
     }
@@ -293,15 +305,16 @@ public sealed class ToolSelectionRulesTests : ToolRegistryTestBase
         new TestTool(Definition(CONNECTION_SEARCH) with { SystemPromptInstructions = SEARCH_INSTRUCTIONS }));
 
     /// <summary>
-    /// The tools of the app as far as selecting them goes, with the mailbox and the Mathematics collection.
+    /// The tools of the app as far as selecting them goes, with the mailbox and the mathematics collections.
     /// </summary>
     private ToolRegistry CreateAppRegistry() => this.CreateRegistry(
-        [new MailboxToolCollection(), new MailboxChangeToolCollection(), new MathematicsToolCollection()],
+        [new MailboxToolCollection(), new MailboxChangeToolCollection(), new MathematicsToolCollection(), new BusinessMathematicsToolCollection()],
         new TestTool(Definition(CREATE_TABLE)),
         new TestTool(Definition(ToolSelectionRules.CALCULATE_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID)),
         new TestTool(Definition(ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID)),
+        new TestTool(Definition(ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID)),
         new TestTool(Definition(WEB_SEARCH)),
         new TestTool(Definition(READ_WEB_PAGE)),
         new TestTool(Definition(SEARCH_CONFLUENCE)),

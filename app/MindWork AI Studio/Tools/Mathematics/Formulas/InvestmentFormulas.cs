@@ -39,6 +39,7 @@ public static class InvestmentFormulas
         SolvesFor = VALUE,
         Variables = [FinancialVariables.CASH_FLOW, DISCOUNT_RATE, FinancialVariables.LAST_PERIOD],
         Conditions = [FinancialConditions.RATE_ABOVE_MINUS_ONE],
+        ComputedBy = [ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID, ToolSelectionRules.CALCULATE_TOOL_ID],
         Related = ["internal_rate_of_return", "net_present_value_of_dates", "present_value"],
         Sources = [new("Net present value - Wikipedia", "https://en.wikipedia.org/wiki/Net_present_value")],
     };
@@ -55,6 +56,7 @@ public static class InvestmentFormulas
         SolvesFor = VALUE,
         Variables = [DATED_CASH_FLOW, TIME, ANNUAL_DISCOUNT_RATE, LAST_CASH_FLOW],
         Conditions = [FinancialConditions.RATE_ABOVE_MINUS_ONE],
+        ComputedBy = [ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID, ToolSelectionRules.CALCULATE_TOOL_ID],
         Related = ["net_present_value", "internal_rate_of_return"],
         Sources = [new("Internal rate of return (section \"Exact dates of cash flows\") - Wikipedia", "https://en.wikipedia.org/wiki/Internal_rate_of_return")],
     };
@@ -75,7 +77,7 @@ public static class InvestmentFormulas
             FinancialConditions.RATE_ABOVE_MINUS_ONE,
             new("the cash flows change their sign exactly once; with more changes, several rates may solve the equation, or none"),
         ],
-        ComputedBy = [ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID],
+        ComputedBy = [ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID, ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID],
         Related = ["net_present_value", "net_present_value_of_dates"],
         Sources = [new("Internal rate of return - Wikipedia", "https://en.wikipedia.org/wiki/Internal_rate_of_return")],
     };

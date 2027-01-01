@@ -1,4 +1,5 @@
 using AIStudio.Tools.Mathematics;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -22,12 +23,25 @@ public sealed class MathematicsCallDescriptionTests
     private static readonly ComputeSymbolicallyTool COMPUTE_SYMBOLICALLY = new(SERVICE, NullLogger<ComputeSymbolicallyTool>.Instance);
     private static readonly LinearAlgebraTool LINEAR_ALGEBRA = new(SERVICE, null!, null!, NullLogger<LinearAlgebraTool>.Instance);
     private static readonly LookUpFormulaTool LOOK_UP_FORMULA = new(SERVICE);
+    private static readonly FinancialMathematicsTool FINANCIAL_MATHEMATICS = new(SERVICE);
 
     [TestCase("""{"expression":"547 / 57576"}""", "The AI wants to calculate '[547 / 57576]' to [20] significant digits.")]
     [TestCase("""{"expression":"integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15","digits":50}""", "The AI wants to calculate '[integral(x^3/(e^x - 1), x, 0, +oo) = pi^4/15]' to [50] significant digits.")]
     public async Task ACalculationNamesItsExpressionAndDigits(string argumentsJson, string expected)
     {
         var description = await CALCULATE.DescribeCallAsync(Arguments(argumentsJson), Context());
+
+        Assert.That(Show(description), Is.EqualTo(expected));
+    }
+
+    [TestCase("""{"operation":"net_present_value","cash_flows":[-10000,3000,4200.5],"discount_rate":"0.045"}""", "The AI wants to calculate the net present value of payments at a discount rate of '[4.5 %]' per period. The payments are [-10,000], [3,000], [4,200.5].")]
+    [TestCase("""{"operation":"net_present_value","cash_flows":[-10000,3000],"discount_rate":"1.06^(1/12) - 1"}""", "The AI wants to calculate the net present value of payments at a discount rate of '[1.06^(1/12) - 1]' per period. The payments are [-10,000], [3,000].")]
+    [TestCase("""{"operation":"net_present_value","cash_flows":[-300,100],"repetitions":[1,3],"dates":["2027-01-01","2027-01-31"],"day_count":"30E/360","periods_per_year":12,"discount_rate":0.05}""", "The AI wants to calculate the net present value of payments at a discount rate of '[5 %]' per year. The payments are [-300 (01/01/2027)], [3 × 100 (01/31/2027)]. The time between two repeated payments in months is [1]. The AI wants to count the days between the payments by the convention '[30E/360]'.")]
+    [TestCase("""{"operation":"internal_rate_of_return","cash_flows":[196000,-1432.86],"repetitions":[1,1100],"periods_per_year":12}""", "The AI wants to find the internal rate of return of payments, i.e., every interest rate at which they are worth nothing in total. The payments are [196,000], [1,100 × -1,432.86]. The AI also wants the rate per year, which has [12] periods.")]
+    [TestCase("""{"operation":"internal_rate_of_return","cash_flows":[-9,1,2,3,4,5,6,7,8,9,10,11,12,13]}""", "The AI wants to find the internal rate of return of payments, i.e., every interest rate at which they are worth nothing in total. There are [14] payments, beginning with [-9], [1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11].")]
+    public async Task APaymentIsShownWithItsNumberAndItsDate(string argumentsJson, string expected)
+    {
+        var description = await FINANCIAL_MATHEMATICS.DescribeCallAsync(Arguments(argumentsJson), Context());
 
         Assert.That(Show(description), Is.EqualTo(expected));
     }

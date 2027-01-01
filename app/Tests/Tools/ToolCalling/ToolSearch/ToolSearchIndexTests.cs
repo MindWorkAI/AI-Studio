@@ -28,6 +28,7 @@ public sealed class ToolSearchIndexTests
         ["create_table"] = "Tabelle erstellen",
         ["delete_mails"] = "E-Mails löschen",
         ["describe_document_template"] = "Dokumentvorlage beschreiben",
+        ["financial_mathematics"] = "Finanzmathematik",
         ["find_files"] = "Dateien finden",
         ["get_file_outline"] = "Gliederung einer Datei",
         ["linear_algebra"] = "Lineare Algebra",
@@ -60,6 +61,7 @@ public sealed class ToolSearchIndexTests
     private static readonly Dictionary<string, string> GERMAN_DESCRIPTIONS = new(StringComparer.Ordinal)
     {
         ["compute_symbolically"] = "Ermöglicht der KI, mit Formeln zu arbeiten: sie zu vereinfachen und zu faktorisieren, abzuleiten und zu integrieren, Grenzwerte zu berechnen, Gleichungen und Gleichungssysteme zu lösen und zu beweisen, dass zwei Formeln gleich sind. Jedes Ergebnis wird, wo möglich, geprüft, direkt auf Ihrem Rechner.",
+        ["financial_mathematics"] = "Ermöglicht der KI, den Kapitalwert und den internen Zinsfuß einer Investition oder Finanzierung zu berechnen, auch für Zahlungen an beliebigen Tagen. Gibt es mehrere interne Zinsfüße, erhält die KI alle. Alles wird direkt auf Ihrem Rechner berechnet und geprüft.",
         ["linear_algebra"] = "Ermöglicht der KI, mit Vektoren und Matrizen zu rechnen und lineare Gleichungssysteme zu lösen. Bei Vektoren berechnet sie Summen, Skalarprodukte, Kreuzprodukte, Längen, Abstände, Winkel und Projektionen; bei Matrizen Summen, Produkte, Potenzen, Determinanten, Inverse, Ränge, Eigenwerte und Eigenvektoren. Die Ergebnisse bleiben exakt und werden, wo möglich, geprüft, direkt auf Ihrem Rechner. Bei Messwerten und großen Matrizen erhält die KI Näherungswerte, etwa für eine Ausgleichsgerade oder für Singulärwerte, und erfährt, wie genau diese sind.",
         ["look_up_formula"] = "Ermöglicht der KI, Formeln nachzuschlagen, statt sie aus dem Gedächtnis zu nennen, etwa für den Kapitalwert oder die Rate eines Kredits. Zu jeder Formel gehören die Bedeutung ihrer Variablen, die Bedingungen, unter denen sie gilt, und ihre Quellen. Das Formelbuch ist Teil von AI Studio, es wird also nichts im Internet gesucht.",
         ["read_paper"] = "Liest den Volltext wissenschaftlicher Paper aus Datenbanken wie arXiv.",
@@ -130,6 +132,12 @@ public sealed class ToolSearchIndexTests
     [TestCase("formula for the net present value", "look_up_formula")]
     [TestCase("monthly payment of a loan", "look_up_formula")]
     [TestCase("what does each variable of a formula mean", "look_up_formula")]
+    [TestCase("internal rate of return", "financial_mathematics")]
+    [TestCase("IRR of an investment", "financial_mathematics")]
+    [TestCase("calculate the NPV", "financial_mathematics")]
+    [TestCase("discount cash flows", "financial_mathematics")]
+    [TestCase("XIRR", "financial_mathematics")]
+    [TestCase("return of an investment", "financial_mathematics")]
     [TestCase("transcribe an interview", "transcribe_media")]
     [TestCase("find files by name", "find_files")]
     [TestCase("look at a photo", "read_image")]
@@ -228,6 +236,10 @@ public sealed class ToolSearchIndexTests
     [TestCase("eine Formel nachschlagen", "look_up_formula")]
     [TestCase("Formel für den Kapitalwert", "look_up_formula")]
     [TestCase("Kreditrate", "look_up_formula")]
+    [TestCase("interner Zinsfuß", "financial_mathematics")]
+    [TestCase("interner Zinsfuss", "financial_mathematics")]
+    [TestCase("Kapitalwert einer Investition", "financial_mathematics")]
+    [TestCase("Finanzmathematik", "financial_mathematics")]
     public void TheBestToolForAGermanQueryComesFirst(string query, string expectedToolId)
     {
         using (Assert.EnterMultipleScope())

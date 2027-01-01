@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using AIStudio.Tools.Mathematics;
 using AIStudio.Tools.Rust;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 using AngouriMath.Core;
@@ -321,10 +322,34 @@ public static class MathematicsChecks
             ["formulas/0/written_out_example"] = "CF_0 / (1 + r) ^ 0 + CF_1 / (1 + r) ^ 1 + CF_2 / (1 + r) ^ 2",
         });
 
+        //
+        // Cash flows: a discount rate as a formula, and all interest rates, with a formula of the book for the year:
+        //
+        Expect(failures, "compute a net present value", Financial("""{"operation":"net_present_value","cash_flows":[-121,0,121],"discount_rate":"1/10"}"""), new()
+        {
+            ["net_present_value"] = "-21",
+            ["verification"] = "passed",
+        });
+
+        Expect(failures, "find two internal rates of return", Financial("""{"operation":"internal_rate_of_return","cash_flows":[-100,230,-132],"periods_per_year":1}"""), new()
+        {
+            ["rates/0/exact"] = "1/10",
+            ["rates/1/effective_annual_rate_percent"] = "20",
+            ["complete"] = "true",
+            ["verification"] = "proved",
+        });
+
         return failures;
     }
 
     private static Func<JsonObject> Formula(string query) => () => SERVICE.ComputeAsync(_ => LookUpFormulaTool.LookUp(query, new HashSet<string>(StringComparer.Ordinal) { ToolSelectionRules.CALCULATE_TOOL_ID })).GetAwaiter().GetResult();
+
+    private static Func<JsonObject> Financial(string argumentsJson) => () =>
+    {
+        using var document = JsonDocument.Parse(argumentsJson);
+        var request = FinancialArguments.Read(document.RootElement);
+        return SERVICE.ComputeAsync(token => FinancialMathematicsTool.Compute(request, token)).GetAwaiter().GetResult();
+    };
 
     private static Func<JsonObject> Calculation(string expression, int digits) => () => SERVICE.ComputeAsync(token => CalculateTool.Calculate(expression, digits, token)).GetAwaiter().GetResult();
 

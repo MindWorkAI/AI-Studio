@@ -206,6 +206,9 @@ public static class AppIcons
     /// <summary>Marks a build tool, such as the .NET SDK or the Rust compiler.</summary>
     public const string BUILD_TOOLCHAIN = LucideIcons.HAMMER;
 
+    /// <summary>Marks the tools for computations of business people and economists, such as those for loans and investments.</summary>
+    public const string BUSINESS_MATHEMATICS = LucideIcons.LANDMARK;
+
     /// <summary>Marks businesses that support AI Studio.</summary>
     public const string BUSINESS_SUPPORTER = LucideIcons.BUILDING;
 
@@ -1324,6 +1327,9 @@ public static class AppIcons
 
     /// <summary>Marks a tool call which waits for the user to confirm it, such as in a workspace or on an assistant tile.</summary>
     public const string TOOL_CALL_AWAITS_CONFIRMATION = LucideIcons.TRIANGLE_EXCLAMATION_POINT;
+
+    /// <summary>Marks the tool that computes net present values and interest rates.</summary>
+    public const string TOOL_FINANCIAL_MATHEMATICS = LucideIcons.PERCENT;
 
     /// <summary>Marks the tool that looks up formulas in the formula book.</summary>
     public const string TOOL_FORMULA_BOOK = LucideIcons.BOOK_MARKED;

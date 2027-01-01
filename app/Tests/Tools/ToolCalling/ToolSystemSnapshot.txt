@@ -283,6 +283,33 @@ Use `get_file_outline` to see what a file on the computer of the user holds and 
 - When `has_more` is true, pass the next `page` to see further entries.
 - Looking at the outline of a file makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you look at the outlines of files.
 
+### financial_mathematics
+schema version: 1
+implementation key: financial_mathematics
+collection: business_mathematics
+settings owner: financial_mathematics
+activation: SELECTION
+minimum provider confidence: NONE
+visible in: chat=True, assistants=True, allowed=[], denied=[]
+function: financial_mathematics, strict=True
+function description: Judge the cash flows of an investment or a loan locally: their net present value (NPV) at a discount rate, and every internal rate of return (IRR), with each rate per year as well. The cash flows lie one period apart or have any dates, as in the functions XNPV and XIRR of spreadsheet programs. Each result states its conventions and is checked.
+function parameters: {"type":"object","properties":{"operation":{"type":"string","description":"What to do. net_present_value discounts the cash flows at discount_rate and adds them up. internal_rate_of_return finds every rate at which that sum is 0.","enum":["net_present_value","internal_rate_of_return"]},"cash_flows":{"type":"array","description":"The amounts, positive for money received and negative for money paid, e.g., [-10000, 3000, 4200, 6800] for an investment. The first one is due at the start, and without dates, each further one is due one period later; 0 stands for a period without a cash flow. An amount which occurs several times in a row stands here once, see repetitions. At most 1200 cash flows, each repetition counted.","items":{"type":"number"}},"repetitions":{"type":"array","description":"How often each amount occurs in a row, with one whole number for each amount of cash_flows, e.g., [1, 240] for the cash_flows [200000, -1432.86] of a loan with 240 payments. Leave it out when no amount repeats.","items":{"type":"integer"}},"dates":{"type":"array","description":"The date of each amount of cash_flows, e.g., [\u00222027-01-31\u0022, \u00222027-07-15\u0022], and for a repeated amount the date of its first payment. The first date is the earliest one. Leave it out for cash flows one period apart.","items":{"type":"string"}},"day_count":{"type":"string","description":"Only with dates, and required there: how days become years. act/365 divides them by 365, as the functions XNPV and XIRR of spreadsheet programs do, and act/360 by 360, as on the money market. act/act divides the days of a leap year by 366 and all others by 365. 30E/360 counts 30 days for every month and 360 for every year.","enum":["act/365","act/360","act/act","30E/360"]},"periods_per_year":{"type":"integer","description":"How many periods a year has, e.g., 12 for monthly cash flows. Without dates, only for internal_rate_of_return, which then gives each rate per year as well. With dates, only when an amount repeats, and required there: 1, 2, 3, 4, 6, 12, 13, 26, or 52."},"discount_rate":{"type":"string","description":"Only for net_present_value, and required there: the discount rate as a fraction, either a number, e.g., 0.05 for 5%, or a formula. It counts per period, or per year with dates. For monthly cash flows, 6% per year are 0.06/12 as a nominal rate, and 1.06^(1/12) - 1 as an effective one."}},"required":["operation","cash_flows"],"additionalProperties":false}
+settings schema: type=object, required=[]
+result filtering: NONE, execution timeout: none
+outbound data: NONE, enforces outbound data restriction: False, approval requirement: BY_MODE
+rule before loading: Use `financial_mathematics` for the net present value and the internal rate of return of cash flows, such as those of an investment or a loan, with or without dates. Never estimate a rate, and never try values yourself to find one.
+system prompt instructions:
+Use `financial_mathematics` for the net present value and the internal rate of return of cash flows, such as those of an investment or a loan, with or without dates. Never estimate a rate, and never try values yourself to find one.
+- `cash_flows` are positive for money received and negative for money paid, all seen by the same person: an investor pays first, `[-10000, 3000, 4200, 6800]`, and a borrower receives first, `[200000, -1432.86]`.
+- Write equal amounts in a row once, with their number in `repetitions`: `[1, 240]` for the loan above with 240 payments. Check `number_of_cash_flows` and `sum_of_cash_flows` in the result.
+- A rate is a fraction: 5% is `0.05`. Without dates, it counts per period, so the rate of monthly cash flows is a monthly one. When the user names a rate per year for them, find out whether it is a nominal or an effective one.
+- With `dates`, rates count per year, and `day_count` changes the result. Unless the user or a contract names another convention, take `act/365`, as spreadsheet programs do, and say so.
+- `rates` lists every internal rate of return above -100%, not only one. Give all of them. An empty list with `complete` means that there is none: say so, and never offer an estimate instead. When `complete` is `false`, `issues` says what is missing.
+- `rate` is a fraction and `rate_percent` the same in percent. `nominal_annual_rate_percent` is the rate per period times the periods per year, and `effective_annual_rate_percent` includes compound interest. Say which one you give.
+- Mention the `assumptions` in your answer, and what `issues` says.
+- Round amounts of money to cents and rates to two decimal places of a percent, unless the user asks for more, and never give more than `digits`.
+- `verification` says how the result was checked: `proved`, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
+
 ### find_files
 schema version: 1
 implementation key: find_files
@@ -889,44 +916,44 @@ system prompt instructions:
 
 
 ## Definitions per component
-NONE: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-GRAMMAR_SPELLING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-ICON_FINDER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-REWRITE_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-PROMPT_OPTIMIZER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-TRANSLATION_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AGENDA_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-CODING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-TEXT_SUMMARIZER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-SWOT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-EMAIL_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-LEGAL_CHECK_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-SYNONYMS_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-MY_TASKS_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-JOB_POSTING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-BIAS_DAY_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-ERI_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-DOCUMENT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-SLIDE_BUILDER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-META_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-I18N_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-CHAT: ask_about_attached_image, calculate, render_chart, compute_symbolically, count_mails, create_document, create_mail_folder, create_table, delete_mails, describe_document_template, get_file_outline, find_files, look_up_formula, linear_algebra, list_mail_folders, mark_mails, move_mails, read_file, read_image, read_mail, read_paper, read_result, read_web_page, rename_mail_folder, search_confluence, search_in_file, search_literature, search_mails, semantic_search, show_result, transcribe_media, web_search, write_file
-DYNAMIC_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-WRITER: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-APP_SETTINGS: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_TEXT_CONTENT_CLEANER: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_DATA_SOURCE_SELECTION: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_RETRIEVAL_CONTEXT_VALIDATION: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_ASSISTANT_PLUGIN_AUDIT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-LOG_VIEWER_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-VISUAL_BRIEFING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-BATCH_PROCESSING_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-BEYOND_FACTS_LAB_ASSISTANT: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-MODEL_COMPARISON_ASSISTANT: ask_about_attached_image, calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, semantic_search, web_search
-AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
-AI_TASK_IMAGE_DESCRIPTION: calculate, compute_symbolically, count_mails, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+NONE: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+GRAMMAR_SPELLING_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+ICON_FINDER_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+REWRITE_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+PROMPT_OPTIMIZER_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+TRANSLATION_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AGENDA_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+CODING_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+TEXT_SUMMARIZER_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+SWOT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+EMAIL_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+LEGAL_CHECK_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+SYNONYMS_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+MY_TASKS_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+JOB_POSTING_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+BIAS_DAY_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+ERI_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+DOCUMENT_ANALYSIS_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+SLIDE_BUILDER_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+META_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+I18N_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+CHAT: ask_about_attached_image, calculate, render_chart, compute_symbolically, count_mails, create_document, create_mail_folder, create_table, delete_mails, describe_document_template, get_file_outline, financial_mathematics, find_files, look_up_formula, linear_algebra, list_mail_folders, mark_mails, move_mails, read_file, read_image, read_mail, read_paper, read_result, read_web_page, rename_mail_folder, search_confluence, search_in_file, search_literature, search_mails, semantic_search, show_result, transcribe_media, web_search, write_file
+DYNAMIC_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+WRITER: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+APP_SETTINGS: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_TEXT_CONTENT_CLEANER: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_DATA_SOURCE_SELECTION: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_RETRIEVAL_CONTEXT_VALIDATION: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_ASSISTANT_PLUGIN_AUDIT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+LOG_VIEWER_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+VISUAL_BRIEFING_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+BATCH_PROCESSING_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+BEYOND_FACTS_LAB_ASSISTANT: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+MODEL_COMPARISON_ASSISTANT: ask_about_attached_image, calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, semantic_search, web_search
+AI_TASK_CHAT_COMPRESSION: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_DOCUMENT_STRUCTURE_ANALYSIS: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_DOCUMENT_TEMPLATE_FILLING: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
+AI_TASK_IMAGE_DESCRIPTION: calculate, compute_symbolically, count_mails, financial_mathematics, look_up_formula, linear_algebra, list_mail_folders, read_mail, read_paper, read_web_page, search_confluence, search_literature, search_mails, web_search
 
 ## Catalog of all definitions
 ### ask_about_attached_image
@@ -935,6 +962,18 @@ icon: lucide/
 description: Lets the AI ask about details of the images you attached to a chat. An AI model which reads images looks at them and answers.
 description for the LLM: Ask a question about an image which is attached to a message of this chat, e.g., about a detail which its description leaves out. Another AI model looks at the image and answers.
 tools: ask_about_attached_image
+configured: True, missing=[], message=
+switch-off reason: NONE
+minimum provider confidence: NONE
+per-source confidence: none, shown instead of the minimum: False
+approval need: NOT_REQUIRED, source=DEFAULT, may require approval: False, asks in every mode: False
+
+### business_mathematics
+display name: Business Mathematics
+icon: lucide/
+description: Lets the AI judge investments and loans by their payments instead of estimating, for example, by their net present value or their internal rate of return, right on your computer.
+description for the LLM: Judge investments and loans by their cash flows, with or without dates: net present value and every internal rate of return. Everything is computed locally, names its conventions, and is checked.
+tools: financial_mathematics
 configured: True, missing=[], message=
 switch-off reason: NONE
 minimum provider confidence: NONE
@@ -1122,7 +1161,7 @@ per-source confidence: none, shown instead of the minimum: False
 approval need: REQUIRED, source=DEFAULT, may require approval: True, asks in every mode: False
 
 ## Catalog of the chat
-mailbox_changes, render_chart, create_files, create_table, files, mailboxes, mathematics, read_web_page, scientific_literature, search_confluence, web_search
+business_mathematics, mailbox_changes, render_chart, create_files, create_table, files, mailboxes, mathematics, read_web_page, scientific_literature, search_confluence, web_search
 
 ## Tool usage instructions of all definitions
 # Tool usage instructions:
@@ -1341,6 +1380,18 @@ Use `transcribe_media` to learn what is said in an audio or video file on the co
 - Of a video, you learn what is said, not what the picture shows.
 - Name the recording which your answer draws on.
 - Transcribing recordings makes `web_search` unavailable for the rest of this chat. When a task needs `web_search` as well, search the web before you transcribe recordings.
+
+## Tool `financial_mathematics`
+Use `financial_mathematics` for the net present value and the internal rate of return of cash flows, such as those of an investment or a loan, with or without dates. Never estimate a rate, and never try values yourself to find one.
+- `cash_flows` are positive for money received and negative for money paid, all seen by the same person: an investor pays first, `[-10000, 3000, 4200, 6800]`, and a borrower receives first, `[200000, -1432.86]`.
+- Write equal amounts in a row once, with their number in `repetitions`: `[1, 240]` for the loan above with 240 payments. Check `number_of_cash_flows` and `sum_of_cash_flows` in the result.
+- A rate is a fraction: 5% is `0.05`. Without dates, it counts per period, so the rate of monthly cash flows is a monthly one. When the user names a rate per year for them, find out whether it is a nominal or an effective one.
+- With `dates`, rates count per year, and `day_count` changes the result. Unless the user or a contract names another convention, take `act/365`, as spreadsheet programs do, and say so.
+- `rates` lists every internal rate of return above -100%, not only one. Give all of them. An empty list with `complete` means that there is none: say so, and never offer an estimate instead. When `complete` is `false`, `issues` says what is missing.
+- `rate` is a fraction and `rate_percent` the same in percent. `nominal_annual_rate_percent` is the rate per period times the periods per year, and `effective_annual_rate_percent` includes compound interest. Say which one you give.
+- Mention the `assumptions` in your answer, and what `issues` says.
+- Round amounts of money to cents and rates to two decimal places of a percent, unless the user asks for more, and never give more than `digits`.
+- `verification` says how the result was checked: `proved`, `passed`, when it was only checked numerically, `failed`, or `not_possible`. Never present a result with `failed` as correct, and say when the check was `not_possible`.
 
 ## Tool `look_up_formula`
 Look up a formula with `look_up_formula` before you state it or compute with it, even when you know it by heart. This holds for the areas which the description of the tool names.

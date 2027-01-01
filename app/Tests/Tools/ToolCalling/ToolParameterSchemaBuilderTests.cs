@@ -74,6 +74,19 @@ public sealed class ToolParameterSchemaBuilderTests
     }
 
     [Test]
+    public void AnOptionalListOfWholeNumbersIsNotRequired()
+    {
+        var schema = Built(ToolParameterSchemaBuilder.Create().OptionalIntegerArray("repetitions", "How often."));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(schema["properties"]!["repetitions"]!["type"]!.GetValue<string>(), Is.EqualTo("array"));
+            Assert.That(schema["properties"]!["repetitions"]!["items"]!["type"]!.GetValue<string>(), Is.EqualTo("integer"));
+            Assert.That(schema["required"]?.AsArray() ?? [], Is.Empty);
+        }
+    }
+
+    [Test]
     public void ARequiredListTakesAnyStringAndIsRequired()
     {
         var schema = Built(ToolParameterSchemaBuilder.Create()

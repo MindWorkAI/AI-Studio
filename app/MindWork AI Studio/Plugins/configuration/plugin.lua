@@ -2107,14 +2107,16 @@ CONFIG["SETTINGS"] = {}
 -- Collection IDs include: mailboxes (search_mails, read_mail, count_mails, and list_mail_folders;
 -- while the mailbox preview is enabled), mailbox_changes (mark_mails, move_mails, delete_mails,
 -- create_mail_folder, and rename_mail_folder; under the same condition), mathematics (calculate,
--- compute_symbolically, linear_algebra, and look_up_formula),
+-- compute_symbolically, linear_algebra, and look_up_formula), business_mathematics
+-- (financial_mathematics),
 -- files (find_files, get_file_outline, search_in_file, read_file, read_image, and transcribe_media),
 -- create_files (write_file and create_document), scientific_literature (search_literature and
 -- read_paper; while the preview feature PRE_SCIENTIFIC_LITERATURE_2027 is enabled)
 -- Some tools bring others along wherever somebody selects them: search_confluence brings
 -- read_web_page, which opens the pages found, create_table brings mathematics, which computes the
--- numbers of a table, and mailbox_changes brings mailboxes, which finds the mails to change. The
--- first two work without them as well, e.g., when you disable mathematics.
+-- numbers of a table, business_mathematics brings mathematics as well, which has the formulas and
+-- puts numbers into them, and mailbox_changes brings mailboxes, which finds the mails to change.
+-- All but the last one work without them as well, e.g., when you disable mathematics.
 
 -- Disable individual tools or tool collections by their stable ID. The default is an empty set.
 -- Unknown IDs are safely ignored and can be deployed before a future tool is installed.
@@ -2150,12 +2152,13 @@ CONFIG["SETTINGS"] = {}
 -- collections.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
 -- ask_about_attached_image, create_table
--- Collection IDs include: mailboxes, mathematics, files, create_files, scientific_literature
+-- Collection IDs include: mailboxes, mathematics, business_mathematics, files, create_files,
+-- scientific_literature
 -- Allowed values are: NONE, VERY_LOW, LOW, MODERATE, MEDIUM, HIGH
 -- Defaults: web_search = VERY_LOW, read_web_page = VERY_LOW, search_confluence = HIGH,
 -- semantic_search = NONE, ask_about_attached_image = NONE, create_table = MEDIUM,
--- mailboxes = VERY_LOW, mathematics = NONE, files = MEDIUM, create_files = MEDIUM,
--- scientific_literature = VERY_LOW
+-- mailboxes = VERY_LOW, mathematics = NONE, business_mathematics = NONE, files = MEDIUM,
+-- create_files = MEDIUM, scientific_literature = VERY_LOW
 -- mailboxes offers a provider only the mailboxes whose own confidence level it meets, so its default
 -- is only the lowest level a mailbox may ask for. A minimum set here applies to all mailboxes in
 -- addition, and the higher of the two levels counts. mailbox_changes always takes over the minimum
@@ -2166,8 +2169,8 @@ CONFIG["SETTINGS"] = {}
 -- every cloud provider, so that a scheme which trusts a provider less keeps the names from it.
 -- create_files and create_table let the model write files onto the computer of the user, so they
 -- start with the same level: a scheme which trusts a provider less keeps it from writing any.
--- mathematics computes locally and sees nothing but what the model writes into its arguments and
--- what it stored in the same chat, so it needs no minimum of its own.
+-- mathematics and business_mathematics compute locally and see nothing but what the model writes
+-- into their arguments and what they stored in the same chat, so they need no minimum of their own.
 -- search_confluence always searches with a HIGH-confidence provider only, whatever value is
 -- set here.
 -- semantic_search offers a provider only the data sources whose own confidence level it meets,
@@ -2184,6 +2187,7 @@ CONFIG["SETTINGS"] = {}
 --     ["create_table"] = "MEDIUM",
 --     ["mailboxes"] = "VERY_LOW",
 --     ["mathematics"] = "NONE",
+--     ["business_mathematics"] = "NONE",
 --     ["files"] = "MEDIUM",
 --     ["create_files"] = "MEDIUM",
 --     ["scientific_literature"] = "VERY_LOW"
@@ -2196,8 +2200,8 @@ CONFIG["SETTINGS"] = {}
 -- you run them yourself.
 -- Tool IDs include: web_search, read_web_page, search_confluence, semantic_search,
 -- ask_about_attached_image, create_table
--- Collection IDs include: mailboxes, mailbox_changes, mathematics, files, create_files,
--- scientific_literature
+-- Collection IDs include: mailboxes, mailbox_changes, mathematics, business_mathematics, files,
+-- create_files, scientific_literature
 -- Allowed values are: REQUIRED, NOT_REQUIRED
 -- Defaults: web_search = REQUIRED, read_web_page = REQUIRED, scientific_literature = REQUIRED,
 -- every other tool = NOT_REQUIRED
@@ -3071,7 +3075,7 @@ CONFIG["CHAT_TEMPLATES"] = {}
 --     -- organization switched off. A tool has to meet the confidence requirements of the
 --     -- provider in use, so it may stay unavailable even though this template names it.
 --     -- Tool IDs include: web_search, read_web_page, search_confluence
---     -- Collection IDs include: mailboxes, mathematics
+--     -- Collection IDs include: mailboxes, mathematics, business_mathematics
 --     -- Selecting search_confluence also selects read_web_page. semantic_search and
 --     -- ask_about_attached_image cannot be selected here: they offer themselves whenever the
 --     -- chat has data sources to search or attached images.
@@ -3242,7 +3246,7 @@ CONFIG["DOCUMENT_ANALYSIS_POLICIES"] = {}
 --     -- A listed tool must still meet the confidence requirements of the provider in
 --     -- use, so a tool may stay unavailable even though this policy permits it.
 --     -- Tool IDs include: web_search, read_web_page, search_confluence
---     -- Collection IDs include: mailboxes, mathematics
+--     -- Collection IDs include: mailboxes, mathematics, business_mathematics
 --     -- Allowing search_confluence also allows read_web_page.
 --     ["AllowedToolIds"] = { "web_search" },
 --

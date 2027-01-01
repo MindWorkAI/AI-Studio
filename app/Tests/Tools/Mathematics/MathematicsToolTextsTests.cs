@@ -1,23 +1,39 @@
 using AIStudio.Tests.Tools.ToolCalling;
 using AIStudio.Tools.ToolCallingSystem;
+using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.BusinessMathematics;
 using AIStudio.Tools.ToolCallingSystem.ToolCallingImplementations.Mathematics;
 
 namespace AIStudio.Tests.Tools.Mathematics;
 
 /// <summary>
-/// Checks what every tool of the Mathematics collection tells a model about itself.
+/// Checks what every tool of the collections which compute tells a model about itself.
 /// </summary>
 [TestFixture]
 public sealed class MathematicsToolTextsTests : ToolRegistryTestBase
 {
     /// <summary>
+    /// Checks that no tool names a tool of another collection, which an organization may have switched off.
+    /// </summary>
+    [Test]
+    public void NoBusinessToolNamesAToolOfTheMathematicsCollection()
+    {
+        var businessToolIds = new BusinessMathematicsToolCollection().GetDefinition().ToolIds;
+        var definitions = ToolsOfTheApp.CreateTools(this.SettingsManager, this.CreateToolSettingsService()).Select(tool => tool.GetDefinition()).Where(definition => businessToolIds.Contains(definition.Id));
+        using (Assert.EnterMultipleScope())
+            foreach (var definition in definitions)
+                foreach (var toolId in new MathematicsToolCollection().GetDefinition().ToolIds)
+                    Assert.That($"{definition.SystemPromptInstructions} {definition.Function.DescriptionForLLM} {definition.Function.Parameters.GetRawText()}", Does.Not.Contain($"`{toolId}`"), definition.Id);
+    }
+
+    /// <summary>
     /// Checks that no tool names the library which computes.
     /// </summary>
-    /// <param name="toolId">The tool. MathematicsToolCollection lists the same ones, see EveryToolOfTheCollectionIsChecked.</param>
+    /// <param name="toolId">The tool. The collections list the same ones, see EveryToolOfTheCollectionsIsChecked.</param>
     [TestCase(ToolSelectionRules.CALCULATE_TOOL_ID)]
     [TestCase(ToolSelectionRules.COMPUTE_SYMBOLICALLY_TOOL_ID)]
     [TestCase(ToolSelectionRules.LINEAR_ALGEBRA_TOOL_ID)]
     [TestCase(ToolSelectionRules.LOOK_UP_FORMULA_TOOL_ID)]
+    [TestCase(ToolSelectionRules.FINANCIAL_MATHEMATICS_TOOL_ID)]
     public void NoToolNamesTheLibrary(string toolId)
     {
         var definition = ToolsOfTheApp.CreateTools(this.SettingsManager, this.CreateToolSettingsService()).Select(tool => tool.GetDefinition()).Single(definition => definition.Id == toolId);
@@ -31,10 +47,10 @@ public sealed class MathematicsToolTextsTests : ToolRegistryTestBase
     }
 
     [Test]
-    public void EveryToolOfTheCollectionIsChecked()
+    public void EveryToolOfTheCollectionsIsChecked()
     {
         var checkedTools = typeof(MathematicsToolTextsTests).GetMethod(nameof(this.NoToolNamesTheLibrary))!.GetCustomAttributes(typeof(TestCaseAttribute), false).Cast<TestCaseAttribute>().Select(testCase => testCase.Arguments[0]);
 
-        Assert.That(checkedTools, Is.EquivalentTo(new MathematicsToolCollection().GetDefinition().ToolIds));
+        Assert.That(checkedTools, Is.EquivalentTo(new IToolCollection[] { new MathematicsToolCollection(), new BusinessMathematicsToolCollection() }.SelectMany(collection => collection.GetDefinition().ToolIds)));
     }
 }
